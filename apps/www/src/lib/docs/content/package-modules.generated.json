@@ -782,6 +782,7 @@
       "models-web",
       "polyphony",
       "rack",
+      "use-device-controls",
       "use-device-engines",
       "use-device-loop",
       "use-device-signal",
@@ -2956,7 +2957,9 @@
     ],
     "from": "@/lib/models/agent",
     "package": "@audio-ui/models-agent",
-    "usedBy": []
+    "usedBy": [
+      "use-device-controls"
+    ]
   },
   {
     "audiojs": [],
@@ -3245,7 +3248,8 @@
     "package": "@audio-ui/models-device",
     "usedBy": [
       "drum-machine",
-      "instrument-controls"
+      "instrument-controls",
+      "use-device-controls"
     ]
   },
   {

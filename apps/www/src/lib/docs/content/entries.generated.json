@@ -3354,6 +3354,73 @@
   },
   {
     "dependencies": [],
+    "description": "A device's state held by its controls as models, where a useState would hold it: the state for its panel's value and its engine, the setter for its onValueChange, and the controls, which the page's agent reads and sets by name.",
+    "exports": [
+      {
+        "kind": "function",
+        "name": "useDeviceControls",
+        "summary": "A device's state held by its controls as models, where a `useState` would hold it: the state for its panel's `value` and its engine, and the setter for the panel's `onValueChange`, which sets every control, to its default where the state names none."
+      }
+    ],
+    "files": [
+      "hooks/use-device-controls.ts"
+    ],
+    "from": "@/hooks/use-device-controls",
+    "kind": "hook",
+    "name": "use-device-controls",
+    "registryDependencies": [],
+    "usedBy": [
+      "block-auto-pan",
+      "block-bass-enhancer",
+      "block-binaural-panner",
+      "block-channel-eq",
+      "block-chorus",
+      "block-compander",
+      "block-compressor",
+      "block-deesser",
+      "block-delay",
+      "block-distortion",
+      "block-drum-synth",
+      "block-ducker",
+      "block-electric-piano",
+      "block-equalizer",
+      "block-exciter",
+      "block-expander",
+      "block-filter",
+      "block-fm-synth",
+      "block-frequency-shifter",
+      "block-gate",
+      "block-graphic-eq",
+      "block-guitar",
+      "block-limiter",
+      "block-lofi",
+      "block-mid-side",
+      "block-mono-synth",
+      "block-multiband",
+      "block-organ",
+      "block-overdrive",
+      "block-phaser",
+      "block-pocket-synth",
+      "block-poly-synth",
+      "block-redux",
+      "block-reverb",
+      "block-rotary",
+      "block-sampler",
+      "block-saturator",
+      "block-string-machine",
+      "block-stutter",
+      "block-tape-keys",
+      "block-tilt-eq",
+      "block-transient",
+      "block-unlimiter",
+      "block-utility",
+      "block-vibe",
+      "block-wah",
+      "block-wave-shaper"
+    ]
+  },
+  {
+    "dependencies": [],
     "description": "The engines of a device on a page: as many as asked, made on a destination's context from the state of the moment, each following the state and the host's tempo, disposed when the destination changes and on unmount, never updated once disposed. One for an effect, one per voice for an instrument.",
     "exports": [
       {

@@ -2,11 +2,11 @@ import { type DragEvent, useCallback, useEffect, useState } from "react";
 import { midiToHz } from "@/engine/pitch";
 import {
   type SamplerNote,
-  type SamplerState,
   samplerDevice,
 } from "@/registry/bases/shared/devices/sampler/device";
 import { createSamplerEngine } from "@/registry/bases/shared/devices/sampler/engine";
 import { SamplerPanel } from "@/registry/bases/shared/devices/sampler/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
 import { usePolyphony } from "@/registry/bases/shared/hooks/devices/use-polyphony";
 import { useMidiInput } from "@/registry/bases/shared/hooks/input/use-midi-input";
@@ -22,9 +22,7 @@ const PANEL_NOTE = "panel";
  * file on it and it plays that instead of its own sample.
  */
 export default function BlockSampler() {
-  const [state, setState] = useState<SamplerState>(() =>
-    samplerDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(samplerDevice);
   const master = useMasterBus(1);
   const { engines, noteOff, noteOn } = usePolyphony({
     create: createSamplerEngine,

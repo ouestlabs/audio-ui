@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type StutterState,
-  stutterDevice,
-} from "@/registry/bases/shared/devices/stutter/device";
+import { stutterDevice } from "@/registry/bases/shared/devices/stutter/device";
 import { createStutterEngine } from "@/registry/bases/shared/devices/stutter/engine";
 import { StutterPanel } from "@/registry/bases/shared/devices/stutter/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -18,9 +15,7 @@ const MASTER_VOLUME = 0.7;
  * the loop and switch it on: it catches a slice and repeats it.
  */
 export default function BlockStutter() {
-  const [state, setState] = useState<StutterState>(() =>
-    stutterDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(stutterDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

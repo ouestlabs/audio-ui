@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type AutoPanState,
-  autoPanDevice,
-} from "@/registry/bases/shared/devices/auto-pan/device";
+import { autoPanDevice } from "@/registry/bases/shared/devices/auto-pan/device";
 import { createAutoPanEngine } from "@/registry/bases/shared/devices/auto-pan/engine";
 import { AutoPanPanel } from "@/registry/bases/shared/devices/auto-pan/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -18,9 +15,7 @@ const START = { division: "1/2", sync: true };
  * An auto pan you can plug in: its state, a panel that draws the movement and an engine that plays it, each its own file. Play the loop, pick a waveform and switch to tremolo.
  */
 export default function BlockAutoPan() {
-  const [state, setState] = useState<AutoPanState>(
-    () => autoPanDevice.apply(autoPanDevice.defaults(), START).state
-  );
+  const [state, setState] = useDeviceControls(autoPanDevice, { state: START });
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine, tempo } = useDeviceLoop({

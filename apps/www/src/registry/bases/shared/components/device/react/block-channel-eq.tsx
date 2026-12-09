@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type ChannelEqState,
-  channelEqDevice,
-} from "@/registry/bases/shared/devices/channel-eq/device";
+import { channelEqDevice } from "@/registry/bases/shared/devices/channel-eq/device";
 import { createChannelEqEngine } from "@/registry/bases/shared/devices/channel-eq/engine";
 import { ChannelEqPanel } from "@/registry/bases/shared/devices/channel-eq/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -19,9 +16,7 @@ const MASTER_VOLUME = 0.7;
  * spectrum behind is what comes out.
  */
 export default function BlockChannelEq() {
-  const [state, setState] = useState<ChannelEqState>(() =>
-    channelEqDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(channelEqDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

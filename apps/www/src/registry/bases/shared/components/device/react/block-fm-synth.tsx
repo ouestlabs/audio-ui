@@ -1,12 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { midiToHz } from "@/engine/pitch";
 import {
   type FmSynthNote,
-  type FmSynthState,
   fmSynthDevice,
 } from "@/registry/bases/shared/devices/fm-synth/device";
 import { createFmSynthEngine } from "@/registry/bases/shared/devices/fm-synth/engine";
 import { FmSynthPanel } from "@/registry/bases/shared/devices/fm-synth/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
 import { usePolyphony } from "@/registry/bases/shared/hooks/devices/use-polyphony";
 import { useMidiInput } from "@/registry/bases/shared/hooks/input/use-midi-input";
@@ -21,9 +21,7 @@ const PANEL_NOTE = "panel";
  * keyboard, or connect a MIDI keyboard and play chords on it.
  */
 export default function BlockFmSynth() {
-  const [state, setState] = useState<FmSynthState>(() =>
-    fmSynthDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(fmSynthDevice);
   const master = useMasterBus(1);
   const { noteOff, noteOn } = usePolyphony({
     create: createFmSynthEngine,

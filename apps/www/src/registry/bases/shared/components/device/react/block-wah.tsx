@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type WahState,
-  wahDevice,
-} from "@/registry/bases/shared/devices/wah/device";
+import { wahDevice } from "@/registry/bases/shared/devices/wah/device";
 import { createWahEngine } from "@/registry/bases/shared/devices/wah/engine";
 import { WahPanel } from "@/registry/bases/shared/devices/wah/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -18,7 +15,7 @@ const MASTER_VOLUME = 0.7;
  * others. Play the loop: the louder the hit, the higher the band.
  */
 export default function BlockWah() {
-  const [state, setState] = useState<WahState>(() => wahDevice.defaults());
+  const [state, setState] = useDeviceControls(wahDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

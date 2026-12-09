@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type BassEnhancerState,
-  bassEnhancerDevice,
-} from "@/registry/bases/shared/devices/bass-enhancer/device";
+import { bassEnhancerDevice } from "@/registry/bases/shared/devices/bass-enhancer/device";
 import { createBassEnhancerEngine } from "@/registry/bases/shared/devices/bass-enhancer/engine";
 import { BassEnhancerPanel } from "@/registry/bases/shared/devices/bass-enhancer/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -19,9 +16,7 @@ const MASTER_VOLUME = 0.7;
  * the amount: the bass comes through.
  */
 export default function BlockBassEnhancer() {
-  const [state, setState] = useState<BassEnhancerState>(() =>
-    bassEnhancerDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(bassEnhancerDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

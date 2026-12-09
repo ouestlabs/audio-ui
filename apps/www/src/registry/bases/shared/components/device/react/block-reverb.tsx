@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type ReverbState,
-  reverbDevice,
-} from "@/registry/bases/shared/devices/reverb/device";
+import { reverbDevice } from "@/registry/bases/shared/devices/reverb/device";
 import { createReverbEngine } from "@/registry/bases/shared/devices/reverb/engine";
 import { ReverbPanel } from "@/registry/bases/shared/devices/reverb/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -18,9 +15,7 @@ const MASTER_VOLUME = 0.7;
  * Play the loop and drag the handle along: the decay time.
  */
 export default function BlockReverb() {
-  const [state, setState] = useState<ReverbState>(() =>
-    reverbDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(reverbDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

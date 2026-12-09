@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type GateState,
-  gateDevice,
-} from "@/registry/bases/shared/devices/gate/device";
+import { gateDevice } from "@/registry/bases/shared/devices/gate/device";
 import { createGateEngine } from "@/registry/bases/shared/devices/gate/engine";
 import { GatePanel } from "@/registry/bases/shared/devices/gate/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -27,9 +24,7 @@ const START = {
  * cut shorter.
  */
 export default function BlockGate() {
-  const [state, setState] = useState<GateState>(
-    () => gateDevice.apply(gateDevice.defaults(), START).state
-  );
+  const [state, setState] = useDeviceControls(gateDevice, { state: START });
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

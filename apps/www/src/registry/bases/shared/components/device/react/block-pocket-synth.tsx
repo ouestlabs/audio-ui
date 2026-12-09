@@ -1,11 +1,11 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import {
   type PocketSynthNote,
-  type PocketSynthState,
   pocketSynthDevice,
 } from "@/registry/bases/shared/devices/pocket-synth/device";
 import { createPocketSynthEngine } from "@/registry/bases/shared/devices/pocket-synth/engine";
 import { PocketSynthPanel } from "@/registry/bases/shared/devices/pocket-synth/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceEngines } from "@/registry/bases/shared/hooks/devices/use-device-engines";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
 
@@ -15,9 +15,7 @@ import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-b
  * Press the pad and move: pitch goes across, the filter cutoff up.
  */
 export default function BlockPocketSynth() {
-  const [state, setState] = useState<PocketSynthState>(() =>
-    pocketSynthDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(pocketSynthDevice);
   const master = useMasterBus(1);
   const [engine] = useDeviceEngines({
     create: createPocketSynthEngine,

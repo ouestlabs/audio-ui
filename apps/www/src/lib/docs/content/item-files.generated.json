@@ -1852,6 +1852,9 @@
   "use-demo-source": [
     "hooks/use-demo-source.ts"
   ],
+  "use-device-controls": [
+    "hooks/use-device-controls.ts"
+  ],
   "use-device-engines": [
     "hooks/use-device-engines.ts"
   ],

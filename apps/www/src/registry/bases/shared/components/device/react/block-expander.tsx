@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type ExpanderState,
-  expanderDevice,
-} from "@/registry/bases/shared/devices/expander/device";
+import { expanderDevice } from "@/registry/bases/shared/devices/expander/device";
 import { createExpanderEngine } from "@/registry/bases/shared/devices/expander/engine";
 import { ExpanderPanel } from "@/registry/bases/shared/devices/expander/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -19,9 +16,7 @@ const MASTER_VOLUME = 0.7;
  * the peaks are lifted.
  */
 export default function BlockExpander() {
-  const [state, setState] = useState<ExpanderState>(() =>
-    expanderDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(expanderDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

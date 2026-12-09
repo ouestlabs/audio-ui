@@ -1,12 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { midiToHz } from "@/engine/pitch";
 import {
   type GuitarNote,
-  type GuitarState,
   guitarDevice,
 } from "@/registry/bases/shared/devices/guitar/device";
 import { createGuitarEngine } from "@/registry/bases/shared/devices/guitar/engine";
 import { GuitarPanel } from "@/registry/bases/shared/devices/guitar/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
 import { usePolyphony } from "@/registry/bases/shared/hooks/devices/use-polyphony";
 import { useMidiInput } from "@/registry/bases/shared/hooks/input/use-midi-input";
@@ -21,9 +21,7 @@ const PANEL_NOTE = "panel";
  * connect a MIDI keyboard and play chords on it.
  */
 export default function BlockGuitar() {
-  const [state, setState] = useState<GuitarState>(() =>
-    guitarDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(guitarDevice);
   const master = useMasterBus(1);
   const { noteOff, noteOn } = usePolyphony({
     create: createGuitarEngine,

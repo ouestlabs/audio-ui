@@ -1,11 +1,11 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import {
   type WaveShaperNote,
-  type WaveShaperState,
   waveShaperDevice,
 } from "@/registry/bases/shared/devices/wave-shaper/device";
 import { createWaveShaperEngine } from "@/registry/bases/shared/devices/wave-shaper/engine";
 import { WaveShaperPanel } from "@/registry/bases/shared/devices/wave-shaper/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceEngines } from "@/registry/bases/shared/hooks/devices/use-device-engines";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
 
@@ -15,9 +15,7 @@ import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-b
  * the others. Press the pad and move: pitch goes across, the resonance up.
  */
 export default function BlockWaveShaper() {
-  const [state, setState] = useState<WaveShaperState>(() =>
-    waveShaperDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(waveShaperDevice);
   const master = useMasterBus(1);
   const [engine] = useDeviceEngines({
     create: createWaveShaperEngine,

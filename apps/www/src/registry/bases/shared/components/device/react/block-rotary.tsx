@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type RotaryState,
-  rotaryDevice,
-} from "@/registry/bases/shared/devices/rotary/device";
+import { rotaryDevice } from "@/registry/bases/shared/devices/rotary/device";
 import { createRotaryEngine } from "@/registry/bases/shared/devices/rotary/engine";
 import { RotaryPanel } from "@/registry/bases/shared/devices/rotary/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -18,9 +15,7 @@ const MASTER_VOLUME = 0.7;
  * others. Play the loop and switch to Fast: the rotors wind up.
  */
 export default function BlockRotary() {
-  const [state, setState] = useState<RotaryState>(() =>
-    rotaryDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(rotaryDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

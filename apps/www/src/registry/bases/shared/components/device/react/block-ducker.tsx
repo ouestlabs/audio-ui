@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type DuckerState,
-  duckerDevice,
-} from "@/registry/bases/shared/devices/ducker/device";
+import { duckerDevice } from "@/registry/bases/shared/devices/ducker/device";
 import { createDuckerEngine } from "@/registry/bases/shared/devices/ducker/engine";
 import { DuckerPanel } from "@/registry/bases/shared/devices/ducker/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -26,9 +23,7 @@ const START = {
  * raise the range and it pumps harder, lengthen the release and it breathes.
  */
 export default function BlockDucker() {
-  const [state, setState] = useState<DuckerState>(
-    () => duckerDevice.apply(duckerDevice.defaults(), START).state
-  );
+  const [state, setState] = useDeviceControls(duckerDevice, { state: START });
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("chord", { key: true });
   const { engine } = useDeviceLoop({

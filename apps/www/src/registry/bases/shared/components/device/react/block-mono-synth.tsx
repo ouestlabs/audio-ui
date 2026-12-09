@@ -1,12 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { midiToHz } from "@/engine/pitch";
 import {
   type MonoSynthNote,
-  type MonoSynthState,
   monoSynthDevice,
 } from "@/registry/bases/shared/devices/mono-synth/device";
 import { createMonoSynthEngine } from "@/registry/bases/shared/devices/mono-synth/engine";
 import { MonoSynthPanel } from "@/registry/bases/shared/devices/mono-synth/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceEngines } from "@/registry/bases/shared/hooks/devices/use-device-engines";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
 import { useMidiInput } from "@/registry/bases/shared/hooks/input/use-midi-input";
@@ -22,9 +22,7 @@ const PANEL_NOTE = "panel";
  * MIDI keyboard and play legato lines on it.
  */
 export default function BlockMonoSynth() {
-  const [state, setState] = useState<MonoSynthState>(() =>
-    monoSynthDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(monoSynthDevice);
   const master = useMasterBus(1);
   const [engine] = useDeviceEngines({
     create: createMonoSynthEngine,

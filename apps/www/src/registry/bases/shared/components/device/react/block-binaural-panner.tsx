@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type BinauralPannerState,
-  binauralPannerDevice,
-} from "@/registry/bases/shared/devices/binaural-panner/device";
+import { binauralPannerDevice } from "@/registry/bases/shared/devices/binaural-panner/device";
 import { createBinauralPannerEngine } from "@/registry/bases/shared/devices/binaural-panner/engine";
 import { BinauralPannerPanel } from "@/registry/bases/shared/devices/binaural-panner/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -18,9 +15,7 @@ const MASTER_VOLUME = 0.7;
  * the others. Put headphones on, play the loop and drag the sound around.
  */
 export default function BlockBinauralPanner() {
-  const [state, setState] = useState<BinauralPannerState>(() =>
-    binauralPannerDevice.defaults()
-  );
+  const [state, setState] = useDeviceControls(binauralPannerDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({

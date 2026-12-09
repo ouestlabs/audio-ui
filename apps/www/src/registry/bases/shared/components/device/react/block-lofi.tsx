@@ -1,10 +1,7 @@
-import { useState } from "react";
-import {
-  type LofiState,
-  lofiDevice,
-} from "@/registry/bases/shared/devices/lofi/device";
+import { lofiDevice } from "@/registry/bases/shared/devices/lofi/device";
 import { createLofiEngine } from "@/registry/bases/shared/devices/lofi/engine";
 import { LofiPanel } from "@/registry/bases/shared/devices/lofi/panel";
+import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
 import { useDeviceLoop } from "@/registry/bases/shared/hooks/devices/use-device-loop";
 import { useDeviceSignal } from "@/registry/bases/shared/hooks/devices/use-device-signal";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
@@ -18,7 +15,7 @@ const MASTER_VOLUME = 0.7;
  * Play the loop and turn up the wow and the crackle: it ages like a worn tape.
  */
 export default function BlockLofi() {
-  const [state, setState] = useState<LofiState>(() => lofiDevice.defaults());
+  const [state, setState] = useDeviceControls(lofiDevice);
   const master = useMasterBus(MASTER_VOLUME);
   const sound = useDemoSound("groove");
   const { engine } = useDeviceLoop({
