@@ -283,7 +283,7 @@
   },
   {
     "categories": ["piano-roll", "synth"],
-    "description": "A one-bar piano roll on loop with a metronome, played by a synth, which hears edits on its next pass",
+    "description": "A bar of notes on loop over the models: a sequence edited in a piano roll and played by a transport through the arrangement's player, which hears an edit on its next pass",
     "name": "piano-roll-playback-demo",
     "title": "Piano roll playback demo"
   },
@@ -667,7 +667,7 @@
   },
   {
     "categories": ["pad"],
-    "description": "Four drum pads that play harder near the top; the closed hat cuts the open one short",
+    "description": "Four drum pads over the models: a strike, harder near the top, strikes a trigger that sounds the drum machine's kit; the closed hat cuts the open one short",
     "name": "pad-demo",
     "title": "Pad demo"
   },
@@ -697,13 +697,13 @@
   },
   {
     "categories": ["spectrum"],
-    "description": "Press play, or play a MIDI keyboard, and watch the spectrum: each sawtooth note lights its pitch and every harmonic above it, and the peaks hold a moment",
+    "description": "Press play, or play a MIDI keyboard, and watch the spectrum: each note of the poly synth lights its pitch and every harmonic above it, and the peaks hold a moment",
     "name": "spectrum-analyzer-demo",
     "title": "Spectrum analyzer demo"
   },
   {
     "categories": ["sequencer"],
-    "description": "A drum machine: draw a pattern and hear it. Press a step or drag across several; the playing column lights up",
+    "description": "A drum pattern over the models: a row of steps per pad of the drum machine's kit, held by a sequence and played in a loop by a transport. Press a step or drag across several; the step playing is marked",
     "name": "sequencer-demo",
     "title": "Sequencer demo"
   },

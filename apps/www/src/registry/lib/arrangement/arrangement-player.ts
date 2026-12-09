@@ -27,6 +27,7 @@ import type { Parameter } from "@/models/parameter";
 import type { NoteEvent } from "@/models/recording";
 import type { Sequence } from "@/models/sequence";
 import type { AudioSource, Sources } from "@/models/sources";
+import { notesIn } from "@/models/sources/played";
 import { playedLane, type Track, type Tracks } from "@/models/tracks";
 import type { Transport } from "@/models/transport";
 import {
@@ -674,4 +675,72 @@ export function createArrangementPlayer(models: {
   };
 
   return { dispose, monitor, setInstrument };
+}
+
+const unchanging = () => () => undefined;
+
+/**
+ * A melody heard as a transport plays it: the arrangement's player, given
+ * `notes` as one MIDI track holding one clip as long as the meter, so they
+ * play through the electric piano on the audio clock, round the loop, with
+ * the metronome's clicks and the count-in's, and an edit is heard on the
+ * next pass. `play` sounds a key played live through the same instrument.
+ * Its audio is made on the `context` the first play asks for.
+ */
+export function createMelodyPlayer({
+  context,
+  meter,
+  notes,
+  transport,
+}: {
+  context: () => AudioContext | null;
+  meter: Pick<Meter, "get" | "length" | "subscribe">;
+  notes: Pick<Sequence, "get" | "id" | "label" | "subscribe">;
+  transport: Pick<Transport, "beat" | "countdown" | "state" | "subscribe">;
+}) {
+  const track: Track = { id: notes.id, kind: "midi", name: notes.label };
+  const player = createArrangementPlayer({
+    automation: {
+      held: () => undefined,
+      points: () => [],
+      subscribe: unchanging,
+    },
+    context,
+    meter,
+    sequence: {
+      get: () => [
+        {
+          id: `${notes.id}-clip`,
+          lane: track.id,
+          length: meter.length(),
+          source: notes.id,
+          start: 0,
+        },
+      ],
+      subscribe: meter.subscribe,
+    },
+    sources: {
+      notesOf: () =>
+        notesIn(notes.get(), {
+          at: 0,
+          length: meter.length(),
+          offset: 0,
+          reversed: false,
+          source: notes.id,
+        }),
+      source: () => undefined,
+      subscribe: notes.subscribe,
+    },
+    tracks: {
+      get: () => [track],
+      heard: () => true,
+      parameters: () => [],
+      subscribe: unchanging,
+    },
+    transport,
+  });
+  return {
+    dispose: player.dispose,
+    play: (event: NoteEvent) => player.monitor([track.id], event),
+  };
 }

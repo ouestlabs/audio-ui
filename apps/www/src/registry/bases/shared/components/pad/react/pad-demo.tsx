@@ -1,102 +1,52 @@
-import { useCallback, useRef } from "react";
+import { useEffect, useMemo } from "react";
+import { pageAgent } from "@/models/agent";
+import { useTrigger } from "@/models/react";
+import { createTrigger, type PadTriggerSpec } from "@/models/trigger";
 import { Pad, PadItem } from "@/registry/bases/shared/audio-ui/elements/pad";
-import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";
-import {
-  triggerHihat,
-  triggerKick,
-  triggerSnare,
-} from "@/registry/lib/drums/drum-synthesis";
+import { KIT } from "@/registry/lib/drums/drum-machine";
+import { createKitSound } from "@/registry/lib/drums/drum-machine-sound";
 import { webAudio } from "@/registry/lib/web-audio";
-import type {
-  PadOffDetails,
-  PadOnDetails,
-} from "@/registry/primitives/pad/core";
 
-const VOLUME = 0.7;
-/** How long the open hat rings, in seconds, unless the closed one chokes it. */
-const OPEN_HAT_DECAY = 0.6;
-/** How fast a choked sound fades out, as a time constant in seconds. */
-const CHOKE_FADE = 0.01;
+/** Four pads of the drum machine's kit, by their ids in it; the hats share a choke group. */
+const PADS: PadTriggerSpec = {
+  id: "drum-pads",
+  kind: "pads",
+  label: "Drum pads",
+  pads: [
+    { id: "kit-kick", label: "Kick" },
+    { id: "kit-snare", label: "Snare" },
+    { id: "kit-closed-hat", label: "Closed hat" },
+    { id: "kit-open-hat", label: "Open hat" },
+  ],
+};
 
-type Trigger = (
-  ctx: AudioContext,
-  destination: AudioNode,
-  time: number
-) => void;
+const HATS = new Set(["kit-closed-hat", "kit-open-hat"]);
 
-const PADS: {
-  chokeGroup?: string;
-  label: string;
-  trigger: Trigger;
-  value: string;
-}[] = [
-  { label: "Kick", trigger: triggerKick, value: "kick" },
-  { label: "Snare", trigger: triggerSnare, value: "snare" },
-  {
-    chokeGroup: "hat",
-    label: "Closed hat",
-    trigger: triggerHihat,
-    value: "closed-hat",
-  },
-  {
-    chokeGroup: "hat",
-    label: "Open hat",
-    trigger: (ctx, destination, time) =>
-      triggerHihat(ctx, destination, time, { decay: OPEN_HAT_DECAY }),
-    value: "open-hat",
-  },
-];
-
-/** Four drum pads: strike harder near the top. The closed hat cuts the open one short, as on a drum machine. */
+/**
+ * Four drum pads over the models: a strike, harder near the top, strikes a
+ * trigger, which sounds the drum machine's kit. The closed hat cuts the open
+ * one short, as on a drum machine. An agent strikes the same pads through
+ * the page's agent.
+ */
 export default function PadDemo() {
-  const master = useMasterBus(VOLUME);
-  // The hits each pad still has ringing, so a choke can silence them.
-  const ringing = useRef(new Map<string, GainNode[]>());
-
-  const strike = useCallback(
-    (value: string, details: PadOnDetails) => {
-      const ctx = webAudio.resume();
-      const pad = PADS.find((item) => item.value === value);
-      if (!(ctx && master && pad)) {
-        return;
-      }
-      // Each hit goes through a gain of its own: how hard the pad was struck.
-      const hit = ctx.createGain();
-      hit.gain.value = details.velocity;
-      hit.connect(master);
-      pad.trigger(ctx, hit, ctx.currentTime);
-      if (pad.chokeGroup) {
-        ringing.current.set(value, [
-          ...(ringing.current.get(value) ?? []),
-          hit,
-        ]);
-      }
-    },
-    [master]
+  const pads = useMemo(() => createTrigger(PADS), []);
+  const sound = useMemo(
+    () => createKitSound(KIT, { context: () => webAudio.resume() }),
+    []
   );
-
-  // Drum hits ring on after the pad is released: only a choke stops them.
-  const choke = useCallback((value: string, details: PadOffDetails) => {
-    const ctx = webAudio.resume();
-    if (!ctx || details.reason !== "choke") {
-      return;
-    }
-    for (const hit of ringing.current.get(value) ?? []) {
-      hit.gain.setTargetAtTime(0, ctx.currentTime, CHOKE_FADE);
-    }
-    ringing.current.delete(value);
-  }, []);
+  useEffect(() => () => sound.dispose(), [sound]);
+  useEffect(() => pads.onNote(sound.play), [pads, sound]);
+  useEffect(() => pageAgent().register(pads), [pads]);
+  const { pads: bound } = useTrigger(pads);
 
   return (
-    <Pad
-      aria-label="Drum pads"
-      className="max-w-56"
-      columns={2}
-      onPadOff={choke}
-      onPadOn={strike}
-    >
-      {PADS.map((pad) => (
-        <PadItem chokeGroup={pad.chokeGroup} key={pad.value} value={pad.value}>
+    <Pad {...bound} className="max-w-56" columns={2}>
+      {PADS.pads.map((pad) => (
+        <PadItem
+          chokeGroup={HATS.has(pad.id) ? "hat" : undefined}
+          key={pad.id}
+          value={pad.id}
+        >
           {pad.label}
         </PadItem>
       ))}

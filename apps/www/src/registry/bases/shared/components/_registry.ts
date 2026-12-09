@@ -817,7 +817,7 @@ export const components: RegistryItem[] = [
     categories: ["piano-roll", "synth"],
     dependencies: [],
     description:
-      "A one-bar piano roll on loop with a metronome, played by a synth, which hears edits on its next pass",
+      "A bar of notes on loop over the models: a sequence edited in a piano roll and played by a transport through the arrangement's player, which hears an edit on its next pass",
     files: [
       {
         path: "components/piano-roll/react/piano-roll-playback-demo.tsx",
@@ -826,12 +826,10 @@ export const components: RegistryItem[] = [
     ],
     name: "piano-roll-playback-demo",
     registryDependencies: [
-      "@audio-ui/use-piano-roll-playback",
-      "@audio-ui/use-synth-voices",
-      "@audio-ui/use-master-bus",
-      "@audio-ui/piano-roll",
-      "@audio-ui/timeline",
+      "@audio-ui/note-roll",
+      "@audio-ui/arrangement-player",
       "@audio-ui/use-play-switch",
+      "@audio-ui/web-audio",
     ],
     type: "registry:example",
   },
@@ -2162,7 +2160,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["pad"],
     description:
-      "Four drum pads that play harder near the top; the closed hat cuts the open one short",
+      "Four drum pads over the models: a strike, harder near the top, strikes a trigger that sounds the drum machine's kit; the closed hat cuts the open one short",
     files: [
       {
         path: "components/pad/react/pad-demo.tsx",
@@ -2172,9 +2170,9 @@ export const components: RegistryItem[] = [
     name: "pad-demo",
     registryDependencies: [
       "@audio-ui/pad",
-      "@audio-ui/use-master-bus",
+      "@audio-ui/drum-machine",
+      "@audio-ui/drum-machine-sound",
       "@audio-ui/web-audio",
-      "@audio-ui/drum-synthesis",
     ],
     type: "registry:example",
   },
@@ -2246,7 +2244,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["spectrum"],
     description:
-      "Press play, or play a MIDI keyboard, and watch the spectrum: each sawtooth note lights its pitch and every harmonic above it, and the peaks hold a moment",
+      "Press play, or play a MIDI keyboard, and watch the spectrum: each note of the poly synth lights its pitch and every harmonic above it, and the peaks hold a moment",
     files: [
       {
         path: "components/spectrum/react/spectrum-analyzer-demo.tsx",
@@ -2260,9 +2258,8 @@ export const components: RegistryItem[] = [
       "@audio-ui/use-midi-input",
       "@audio-ui/use-play-switch",
       "@audio-ui/use-spectrum",
-      "@audio-ui/use-synth-voices",
+      "@audio-ui/keys-instrument",
       "@audio-ui/web-audio",
-      "@audio-ui/envelope-ramp",
     ],
     type: "registry:example",
   },
@@ -2270,7 +2267,7 @@ export const components: RegistryItem[] = [
     dependencies: ["@audio-ui/icons"],
     categories: ["sequencer"],
     description:
-      "A drum machine: draw a pattern and hear it. Press a step or drag across several; the playing column lights up",
+      "A drum pattern over the models: a row of steps per pad of the drum machine's kit, held by a sequence and played in a loop by a transport. Press a step or drag across several; the step playing is marked",
     files: [
       {
         path: "components/sequencer/react/sequencer-demo.tsx",
@@ -2278,7 +2275,13 @@ export const components: RegistryItem[] = [
       },
     ],
     name: "sequencer-demo",
-    registryDependencies: ["@audio-ui/sequencer"],
+    registryDependencies: [
+      "@audio-ui/sequencer",
+      "@audio-ui/drum-machine",
+      "@audio-ui/drum-machine-sound",
+      "@audio-ui/web-audio",
+      "@shadcn/button",
+    ],
     type: "registry:example",
   },
   {
