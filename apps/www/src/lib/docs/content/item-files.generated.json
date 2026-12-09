@@ -247,6 +247,9 @@
   "chorus-panel": [
     "components/audio-ui/devices/chorus/panel.tsx"
   ],
+  "clip-editor": [
+    "lib/clip-editor.ts"
+  ],
   "clip-edits": [
     "lib/clip-edits.ts"
   ],
@@ -307,6 +310,9 @@
   ],
   "delay-panel": [
     "components/audio-ui/devices/delay/panel.tsx"
+  ],
+  "demo-arrangement": [
+    "lib/demo-arrangement.ts"
   ],
   "demo-samples": [
     "lib/demo-samples.ts"
@@ -1402,6 +1408,9 @@
   ],
   "rack": [
     "lib/rack.ts"
+  ],
+  "record-input": [
+    "lib/record-input.ts"
   ],
   "recording": [
     "lib/recording.ts",

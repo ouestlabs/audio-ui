@@ -2008,7 +2008,8 @@
     "package": "@audio-ui/engine-scrub",
     "usedBy": [
       "audio-editor",
-      "audio-editor-sound"
+      "audio-editor-sound",
+      "clip-editor"
     ]
   },
   {
@@ -2097,7 +2098,8 @@
     "from": "@/lib/engine/sound",
     "package": "@audio-ui/engine-sound",
     "usedBy": [
-      "audio-editor-sound"
+      "audio-editor-sound",
+      "clip-editor"
     ]
   },
   {
@@ -3161,7 +3163,9 @@
     ],
     "from": "@/lib/models/clip-view",
     "package": "@audio-ui/models-clip-view",
-    "usedBy": []
+    "usedBy": [
+      "clip-editor"
+    ]
   },
   {
     "audiojs": [],
@@ -3424,7 +3428,8 @@
     "from": "@/lib/models/model",
     "package": "@audio-ui/models-model",
     "usedBy": [
-      "audio-editor"
+      "audio-editor",
+      "clip-editor"
     ]
   },
   {
@@ -3820,7 +3825,8 @@
     "usedBy": [
       "arrangement-player",
       "drum-machine",
-      "note-input"
+      "note-input",
+      "record-input"
     ]
   },
   {
@@ -3999,6 +4005,8 @@
     "package": "@audio-ui/models-sequence",
     "usedBy": [
       "arrangement-player",
+      "clip-editor",
+      "demo-arrangement",
       "drum-machine",
       "drum-machine-sound"
     ]
@@ -4152,7 +4160,9 @@
     "from": "@/lib/models/sources",
     "package": "@audio-ui/models-sources",
     "usedBy": [
-      "arrangement-player"
+      "arrangement-player",
+      "clip-editor",
+      "demo-arrangement"
     ]
   },
   {
@@ -4493,7 +4503,8 @@
       "arrangement-player",
       "drum-machine",
       "drum-machine-sound",
-      "note-input"
+      "note-input",
+      "record-input"
     ]
   },
   {

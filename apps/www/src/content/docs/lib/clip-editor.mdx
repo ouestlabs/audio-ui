@@ -1,0 +1,28 @@
+---
+title: clip-editor
+description: "What edits the sound of an audio clip in an arrangement's clip view: each edit made by audio.js over the clip's first sound and written to the clip's own copy of its source, its edges on the same moments, one step of the arrangement's undo"
+---
+
+<Entry name="clip-editor" />
+
+## Usage
+
+`createClipEditor` edits the sound of the audio clip a [clip view](/docs/models/clip-view) shows, as an [audio-editor](/docs/lib/audio-editor) edits its sound. Each edit a waveform asks is made over the clip's first sound with every edit so far, then written to the clip's own copy of its source in one step of the history `batch` belongs to. The clip's edges move with the edit, so it plays the same moments of its sound.
+
+```ts
+import { createClipEditor, createSoundEngine, editorPropsOf } from "@/lib/clip-editor";
+import { webAudio } from "@/lib/web-audio";
+
+const names = {};
+const editor = createClipEditor({ batch: history.batch, clipView, names, sequence, sources });
+// audio.js on the page's context, reading the sounds the scripts open by name.
+editor.connect(createSoundEngine({ context: () => webAudio.getContext(), sources: names }));
+
+const sound = editor.sound(); // the clip's sound, cues, pauses, gain line and the stretch it plays
+<Waveform {...editorPropsOf(editor)} channels={sound.channels} duration={sound.duration} />
+```
+
+- A source's first sound is opened by name in the scripts (`audio('beat.wav')`): `names` holds its samples, and the engine reads them from there.
+- A cue put or taken off by hand changes no sample.
+- An edit of a sound that changed while it was being made is refused, and so is any edit while no engine is connected. Each refusal says why.
+- `ClipEngine` is what makes and hears the edits: `createSoundEngine` in a page, a stand-in in a test.

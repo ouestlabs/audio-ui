@@ -338,7 +338,7 @@ function More({
           <Glyph name="more" />
         </DropdownMenuTrigger>
       </Hint>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" className="w-max">
         {SWITCHES.filter(shown(showing)).map(({ label, slot }) => (
           <SwitchItem
             checked={on[slot]}

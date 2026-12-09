@@ -1,0 +1,22 @@
+---
+title: record-input
+description: "Where a recording takes its sound from: the page's microphone on the page's context, or a note on each beat made in code, which comes as late as a microphone would"
+---
+
+<Entry name="record-input" />
+
+## Usage
+
+A `RecordInput` is what a recording of the models takes its sound from. `createMicInput` opens the page's microphone on the context it is given, which it never closes: its blocks are handed on a frame at a time, with its latency as the browser tells it. `createToneInput` plays a note on each beat of the transport in code, each sample as late as a microphone's latency, so a take can be tried with no microphone.
+
+```ts
+import { createRecording } from "@/lib/models/recording";
+import { createMicInput, createToneInput } from "@/lib/record-input";
+import { webAudio } from "@/lib/web-audio";
+
+const mic = createMicInput(() => webAudio.getContext());
+const recording = createRecording({ input: mic, meter, sequence, sources, takes, tracks, transport });
+```
+
+- The browser asks the person before the microphone opens. A refusal is the recording's error.
+- A take is placed earlier by the latency the input tells.

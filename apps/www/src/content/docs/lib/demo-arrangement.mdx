@@ -1,0 +1,17 @@
+---
+title: demo-arrangement
+description: "What an arrangement's demo clips play, made in code with no file to fetch: a drum beat and a bass groove as sounds, and three passes at four chords as notes"
+---
+
+<Entry name="demo-arrangement" />
+
+## Usage
+
+`demoArrangementSources()` gives the sources of eight bars at 120 BPM, as the [sources model](/docs/models/sources) takes them: `beat` and `groove` are sounds made at 22.05 kHz, and `chords-1` to `chords-3` are passes at A minor, F, C and G as notes, the third begun a bar late. A clip plays one by its `source`.
+
+```ts
+import { demoArrangementSources } from "@/lib/demo-arrangement";
+import { createSources } from "@/lib/models/sources";
+
+const sources = createSources({ initial: demoArrangementSources(), sequence });
+```

@@ -21,6 +21,7 @@
     "arrangement-player",
     "recording",
     "note-input",
+    "record-input",
     "---Arrangement and notes---",
     "arrangement",
     "drum-steps",
@@ -43,12 +44,14 @@
     "sound-operations",
     "audio-editor",
     "audio-editor-sound",
+    "clip-editor",
     "undo-history",
     "sortable-drag",
     "---Demo content---",
     "demo-sound",
     "demo-song",
     "drum-kit",
-    "demo-samples"
+    "demo-samples",
+    "demo-arrangement"
   ]
 }
