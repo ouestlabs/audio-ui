@@ -42,15 +42,9 @@ The pan law (`panGains`), what a solo lets through (`soloState`) and the delay t
 
 ## Playing an arrangement
 
-`arrangement-engine` plays the document `useArrangement` holds: each audio track through a clip player, each MIDI track through the instrument of its chain with a voice for each note it holds (so a monophonic instrument plays chords), every device chain, every send and return, and the main track, on one transport counted in frames of the audio clock. The document comes in as a value; the engine follows it while it plays, and the interface never touches the audio.
+`arrangement-player` plays the [models](/docs/models) of an arrangement as the transport goes: each audio track through a clip player, each MIDI track through the instrument at the head of its [chain](/docs/models/chain), every device chain, the sends into the return tracks and a group's tracks into the group, on the audio clock. The models come in as they are; the player follows them while it plays, and the interface never touches the audio.
 
-Usage and API: [`arrangement-engine`](/docs/lib/arrangement-engine).
-
-## The mixer
-
-`mixer-engine` is the mixing desk the engine plays through, usable on its own with sources of your own: a channel per track and per return (a track that names a `group` plays into that track's channel), each with a device chain (`setChain`), a volume, a pan, a switch and a solo, sends taken before or after the volume, pan and switch as each return asks, delay compensation from the latency each chain declares, a meter per channel, and the main track to the output. Nothing limits the main track, so a mix over full scale shows on the meters as it would in the file.
-
-Usage and API: [`mixer-engine`](/docs/lib/mixer-engine).
+Usage and API: [`arrangement-player`](/docs/lib/arrangement-player).
 
 ## The device library
 

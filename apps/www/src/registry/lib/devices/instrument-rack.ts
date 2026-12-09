@@ -10,7 +10,7 @@ import {
   inZone,
   type Rack,
   type TrackDevice,
-} from "@/registry/lib/arrangement/arrangement";
+} from "@/models/chain/rack";
 import type { LibraryDevice } from "@/registry/lib/devices/device-library";
 import {
   createRackEngine,

@@ -19,7 +19,7 @@ describe("useDeviceControls", () => {
     const { rerender, result } = renderHook(() =>
       useDeviceControls(chorusDevice)
     );
-    const first = result.current[0];
+    const [first] = result.current;
     rerender();
     expect(result.current[0]).toBe(first);
     act(() => result.current[1]({ ...first, depth: 55 }));

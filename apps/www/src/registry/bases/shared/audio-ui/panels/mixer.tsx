@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ParameterDescriptor } from "@/engine/device";
 import { createParameter, type Parameter } from "@/models/parameter";
@@ -139,10 +139,17 @@ function Strip({
   const sends = parameters.filter(
     (each) => returnOfSend(each.id) !== undefined
   );
+  const solo = useCallback(
+    () => tracks.solo(track.id, undefined, false, { source: "mouse" }),
+    [track.id, tracks]
+  );
+  const mute = useCallback(
+    () => tracks.mute(track.id, undefined, { source: "mouse" }),
+    [track.id, tracks]
+  );
   const volumeOf = parameters.find((each) => each.id === "volume");
   const panOf = parameters.find((each) => each.id === "pan");
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a channel is a group of controls, not a form's fieldset.
     <div
       aria-label={track.name}
       className="flex w-20 shrink-0 flex-col items-center gap-2 border-e px-2 py-2 last:border-e-0"
@@ -195,9 +202,7 @@ function Strip({
         <ToggleGroupItem
           aria-label={`Solo ${track.name}`}
           className={cn(SWITCH, SWITCH_TONES.solo)}
-          onClick={() =>
-            tracks.solo(track.id, undefined, false, { source: "mouse" })
-          }
+          onClick={solo}
           value="solo"
         >
           S
@@ -205,7 +210,7 @@ function Strip({
         <ToggleGroupItem
           aria-label={`Mute ${track.name}`}
           className={cn(SWITCH, SWITCH_TONES.mute)}
-          onClick={() => tracks.mute(track.id, undefined, { source: "mouse" })}
+          onClick={mute}
           value="mute"
         >
           M
@@ -263,7 +268,6 @@ export function Mixer({
     ...list.filter((track) => track.kind === "return"),
   ];
   return (
-    // biome-ignore lint/a11y/useSemanticElements: the console is a group of channels, not a form's fieldset.
     <div
       aria-label="Mixer"
       className="flex h-full min-h-0 w-full min-w-0"
@@ -283,7 +287,6 @@ export function Mixer({
           />
         ))}
       </div>
-      {/* biome-ignore lint/a11y/useSemanticElements: the main channel is a group of controls. */}
       <div
         aria-label="Main"
         className="flex w-20 shrink-0 flex-col items-center gap-2 border-s px-2 py-2"

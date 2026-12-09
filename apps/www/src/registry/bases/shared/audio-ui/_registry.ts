@@ -141,150 +141,6 @@ export const audioUi: RegistryItem[] = [
   {
     dependencies: [],
     description:
-      "A track's automation over its lane in a timeline: an envelope along the whole arrangement, under the same zoom and scroll as the clips, whose line and points alone take the pointer.",
-    files: [
-      {
-        path: "audio-ui/elements/automation-envelope.tsx",
-        type: "registry:ui",
-      },
-    ],
-    css: ENVELOPE_SHAKE,
-    name: "automation-envelope",
-    registryDependencies: ["@audio-ui/envelope-react"],
-    type: "registry:ui",
-  },
-  {
-    description:
-      "A clip's recording drawn on a canvas, a column per pixel of the screen, as its clip plays it: looped, reversed, warped. It draws only what the view shows, and a zoom in the frame it happens.",
-    files: [
-      {
-        path: "audio-ui/elements/clip-waveform.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "clip-waveform",
-    registryDependencies: ["@audio-ui/arrangement"],
-    type: "registry:ui",
-  },
-  {
-    categories: ["audio-editor"],
-    dependencies: [],
-    description:
-      "The waveforms of a lane's clips on one canvas and one WebGL context, drawn on the GPU by gl-waveform: the exact lowest and highest sample of every pixel column with the RMS inside, a line through the samples zoomed in, however long the recording. Plain, or as the three bands of the sound one over the other, the lows warm and the highs cool. Nothing without WebGL 2",
-    files: [
-      {
-        path: "audio-ui/elements/waveform-lane.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "waveform-lane",
-    type: "registry:ui",
-  },
-  {
-    dependencies: [],
-    description:
-      "The spectrograms of a lane's clips on one canvas and one WebGL context, computed on the GPU at every zoom by gl-spectrogram, on the frequency axis of your choice (octaves, mel, ERB or hertz), with the frequency and level under the pointer and an axis of frequency labels for the lane. It draws only what the view shows, in the text colour over the ground under it, and nothing without WebGL 2.",
-    files: [
-      {
-        path: "audio-ui/elements/clip-spectrogram.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "clip-spectrogram",
-    type: "registry:ui",
-  },
-  {
-    categories: ["audio-editor"],
-    dependencies: [],
-    description:
-      "A lane's clips drawn on the GPU in the view you pick: the waveform, the waveform by band, or the spectrogram on octaves, mel, ERB or hertz with its frequency axis and the reading under the pointer. With the views labelled for a menu",
-    files: [
-      {
-        path: "audio-ui/elements/sound-lane.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "sound-lane",
-    registryDependencies: [
-      "@audio-ui/clip-spectrogram",
-      "@audio-ui/waveform-lane",
-    ],
-    type: "registry:ui",
-  },
-  {
-    dependencies: [],
-    description:
-      "A clip of an arrangement on its track's lane: move it, trim and fade it, pick a fade's curve, rename it in place and act on it from its menu. A MIDI clip draws its notes across its body; an audio clip given its recording draws its waveform on the GPU, a row a channel on a tall track, on the page's one WebGL context.",
-    files: [
-      {
-        path: "audio-ui/elements/arranged-clip.tsx",
-        type: "registry:ui",
-      },
-      {
-        path: "hooks/arrangement/use-arranged-clips.ts",
-        type: "registry:hook",
-      },
-    ],
-    name: "arranged-clip",
-    registryDependencies: [
-      "@audio-ui/clip-waveform",
-      "@audio-ui/waveform-lane",
-      "@audio-ui/timeline",
-      "@audio-ui/arrangement",
-      "@audio-ui/use-arrangement",
-      "@shadcn/context-menu",
-    ],
-    type: "registry:ui",
-  },
-  {
-    dependencies: [],
-    description:
-      "Locators and time-signature changes on a timeline's lane: press one to jump there, drag it or use the arrows to move it on the grid, rename or retype it in place, delete either. With the bars of a ruler through those changes, and a hook for the commands behind them.",
-    files: [
-      {
-        path: "audio-ui/elements/timeline-markers.tsx",
-        type: "registry:ui",
-      },
-      {
-        path: "hooks/timeline/use-timeline-markers.ts",
-        type: "registry:hook",
-      },
-    ],
-    name: "timeline-markers",
-    registryDependencies: [
-      "@audio-ui/timeline",
-      "@audio-ui/use-arrangement",
-      "@shadcn/context-menu",
-    ],
-    type: "registry:ui",
-  },
-  {
-    dependencies: [],
-    description:
-      "A track's automation: a chooser of the parameter its lane shows, Volume or Pan, for its header, and that parameter's envelope over its lane, standing faint at the mix's value until it is drawn, with a hook for automation mode and the gains and pans moved by hand, which play their mix until enabled again.",
-    files: [
-      {
-        path: "audio-ui/elements/track-automation.tsx",
-        type: "registry:ui",
-      },
-      {
-        path: "hooks/arrangement/use-track-automation.ts",
-        type: "registry:hook",
-      },
-    ],
-    name: "track-automation",
-    registryDependencies: [
-      "@audio-ui/automation-envelope",
-      "@audio-ui/arrangement",
-      "@audio-ui/use-arrangement",
-      "@shadcn/button",
-      "@shadcn/select",
-    ],
-    type: "registry:ui",
-  },
-  {
-    dependencies: [],
-    description:
       "A rotary control for continuous parameters, with pointer, wheel and keyboard input.",
     files: [
       {
@@ -386,52 +242,6 @@ export const audioUi: RegistryItem[] = [
     ],
     name: "scale-menu",
     registryDependencies: ["@shadcn/button", "@shadcn/dropdown-menu"],
-    type: "registry:ui",
-  },
-  {
-    categories: ["audio-editor", "waveform"],
-    dependencies: [],
-    description:
-      "The Process menu's items over a sound's samples, in groups you place in a menu of your own: Structure (Reverse, Repeat, Add silence), Level and tone (Normalize, Pan, Dither, Filter), Time and pitch (Stretch, Pitch, Speed, each by the method picked) and Repair, each an operation handed to onProcess.",
-    files: [
-      {
-        path: "audio-ui/elements/process-menu.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "process-menu",
-    registryDependencies: [
-      "@audio-ui/sound-operations",
-      "@shadcn/dropdown-menu",
-    ],
-    type: "registry:ui",
-  },
-  {
-    categories: ["timeline"],
-    description:
-      "A stretch of time selected on a lane, drawn over it: a tint with an edge, which lets the pointer through to what is under it.",
-    files: [
-      {
-        path: "audio-ui/elements/time-selection.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "time-selection",
-    type: "registry:ui",
-  },
-  {
-    categories: ["audio-editor", "timeline"],
-    dependencies: [],
-    description:
-      "A selection drawn as an audio editor's frame over a lane: its edges drag, showing their time to the millisecond, a handle in each top corner fades it in and out along a curve, and a line across it sets its level, each taking effect as it lets go.",
-    files: [
-      {
-        path: "audio-ui/elements/selection-frame.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "selection-frame",
-    registryDependencies: ["@audio-ui/timeline"],
     type: "registry:ui",
   },
   {
@@ -600,7 +410,6 @@ export const audioUi: RegistryItem[] = [
     ],
     name: "rack-panel",
     registryDependencies: [
-      "@audio-ui/arrangement",
       "@audio-ui/knob",
       "@shadcn/button",
       "@shadcn/dropdown-menu",
@@ -621,7 +430,6 @@ export const audioUi: RegistryItem[] = [
     ],
     name: "drum-rack-panel",
     registryDependencies: [
-      "@audio-ui/arrangement",
       "@audio-ui/knob",
       "@audio-ui/pad",
       "@audio-ui/rack-panel",
@@ -861,20 +669,6 @@ export const audioUi: RegistryItem[] = [
   {
     dependencies: [],
     description:
-      "A track's level for its header: a thin vertical meter of what the engine meters on the track's channel, silent until an engine runs.",
-    files: [
-      {
-        path: "audio-ui/elements/track-level.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "track-level",
-    registryDependencies: ["@audio-ui/meter", "@audio-ui/use-audio-levels"],
-    type: "registry:ui",
-  },
-  {
-    dependencies: [],
-    description:
       "A needle meter: a dial in dB that a live level moves, with the VU or the PPM ballistics of the meter primitive. The needle turns outside React, so the dial does not re-render with the signal.",
     files: [
       {
@@ -904,97 +698,6 @@ export const audioUi: RegistryItem[] = [
     type: "registry:ui",
   },
   {
-    categories: ["timeline", "waveform", "knob"],
-    dependencies: [],
-    description:
-      "The clip view of an arrangement's audio clip: a strip with its switch and name that rolls the view up, then Clip (start, end), Loop (switch, position, length, ÷2, ×2) and Sample (Warp and its mode, Gain, Transpose, speed) boxes in bars.beats.16ths, the last two foldable, beside its source on a timeline of its own (overview, bar ruler, the stretch it plays or loops to drag, warp markers on the waveform), drawn on the GPU when the source's samples are given and WebGL 2 is there: as its waveform, by band, or as its spectrogram, from the view menu. The source is edited as in an audio editor: a bar over it with Edit, Process and View, a drag selects a stretch framed with fades and a level to drag, a right-click opens Crop, Reverse, Louder and Quieter and, given onProcess, Cut, Copy, Paste, Delete and the Process menu, with their keys; on the selection they rewrite it, with none they set the clip; processedSettings says where the clip's start, end and loop go.",
-    files: [
-      {
-        path: "audio-ui/panels/clip-panel.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "clip-panel",
-    registryDependencies: [
-      "@audio-ui/clip-waveform",
-      "@audio-ui/parameter-field",
-      "@audio-ui/clip-view",
-      "@audio-ui/timeline",
-      "@audio-ui/use-loudest",
-      "@audio-ui/sound-lane",
-      "@audio-ui/process-menu",
-      "@audio-ui/sound-operations",
-      "@audio-ui/selection-frame",
-      "@audio-ui/time-selection",
-      "@shadcn/button",
-      "@shadcn/context-menu",
-      "@shadcn/dropdown-menu",
-    ],
-    type: "registry:ui",
-  },
-  {
-    categories: ["timeline"],
-    dependencies: [],
-    description:
-      "The frame of a clip's detail view: a strip along its top (the caret that rolls the view up to it, the clip's switch, its name to rename, a status, actions), boxes of its properties beside its editor (ClipBox, foldable to a strip), rows, small toggles, position fields in bars.beats.16ths (parameter fields), and useClipPlayhead, where playback reads the clip's source from the arrangement's position.",
-    files: [
-      {
-        path: "audio-ui/elements/clip-view.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "clip-view",
-    registryDependencies: ["@audio-ui/parameter-field", "@shadcn/button"],
-    type: "registry:ui",
-  },
-  {
-    categories: ["sequencer", "pad"],
-    dependencies: [],
-    description:
-      "A drum clip's notes as steps, a row per pad of the drum rack that plays them: press or paint steps, sound a pad from its name, and fill a row every 2, 4 or 8 steps. The notes stay what the clip keeps, so the piano roll shows the same ones, with their velocity and chance.",
-    files: [
-      {
-        path: "audio-ui/elements/drum-step-editor.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "drum-step-editor",
-    registryDependencies: [
-      "@audio-ui/drum-steps",
-      "@audio-ui/sequencer",
-      "@shadcn/button",
-      "@shadcn/dropdown-menu",
-    ],
-    type: "registry:ui",
-  },
-  {
-    categories: ["timeline", "piano"],
-    dependencies: [],
-    description:
-      "The clip view of an arrangement's MIDI clip, its notes first: a strip with its switch and name that rolls the view up, a column of its settings (Clip: start, end; Loop: switch, position, length, ÷2, ×2; Groove: the swing on the eighths or the sixteenths), and its piano roll (the loop brace on the ruler, keys, grid, a velocity or chance lane) or, for a drum clip, its steps, a row per pad, under a bar: Draw on the roll or Repeat on the steps, the Notes menu (the commands of note-edits by what they change, with their keys and on a right-click; no pitch commands on drums), the clip's Scale (marked on the roll's rows, with the keys the song's notes are likeliest in) and View (steps or roll, Fold, the lane). Notes are drawn a grid step at a time.",
-    files: [
-      {
-        path: "audio-ui/panels/midi-clip-panel.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "midi-clip-panel",
-    registryDependencies: [
-      "@audio-ui/arrangement",
-      "@audio-ui/clip-view",
-      "@audio-ui/drum-step-editor",
-      "@audio-ui/knob",
-      "@audio-ui/note-edit-menu",
-      "@audio-ui/piano-roll",
-      "@audio-ui/scale-menu",
-      "@audio-ui/timeline",
-      "@shadcn/button",
-      "@shadcn/context-menu",
-      "@shadcn/dropdown-menu",
-    ],
-    type: "registry:ui",
-  },
-  {
     dependencies: ["@audio-ui/icons"],
     description:
       "A zoomable timeline for arrangement views and editors, with a ruler that seeks, lanes and a playhead.",
@@ -1007,7 +710,6 @@ export const audioUi: RegistryItem[] = [
     name: "timeline",
     registryDependencies: [
       "@audio-ui/timeline-react",
-      "@audio-ui/arrangement",
       "@audio-ui/fader",
       "@audio-ui/knob",
       "@audio-ui/led",
@@ -1157,116 +859,6 @@ export const audioUi: RegistryItem[] = [
       "@shadcn/kbd",
       "@shadcn/select",
       "@shadcn/tooltip",
-    ],
-    type: "registry:ui",
-  },
-  {
-    dependencies: [],
-    description:
-      "The arrangement of a workstation, controlled: the loop, the ruler, the locators and time signatures, a row per track with its header, meter, automation and clips, the return and group tracks, and the row that takes files and devices dropped on it. State comes in through the arrangement's hooks and every change goes out as a command or a callback, so it runs over an engine of your own.",
-    files: [
-      {
-        path: "audio-ui/elements/arrangement-view.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "arrangement-view",
-    registryDependencies: [
-      "@audio-ui/drum-kit",
-      "@audio-ui/arranged-clip",
-      "@audio-ui/arrangement",
-      "@audio-ui/arrangement-engine",
-      "@audio-ui/device-chain",
-      "@audio-ui/timeline",
-      "@audio-ui/timeline-markers",
-      "@audio-ui/track-automation",
-      "@audio-ui/track-level",
-      "@audio-ui/use-arrangement",
-      "@audio-ui/use-marquee-selection",
-      "@audio-ui/use-time-selection",
-      "@audio-ui/use-timeline-grid",
-      "@audio-ui/use-timeline-zoom",
-      "@audio-ui/use-track-reorder",
-      "@shadcn/button",
-      "@shadcn/context-menu",
-      "@shadcn/dropdown-menu",
-    ],
-    type: "registry:ui",
-  },
-  {
-    categories: ["mixer"],
-    dependencies: [`@ui-sdk/core@${UI_SDK}`],
-    description:
-      "The mixer of an arrangement, controlled: a channel for each track and return, then the main track. Each has its pan, its sends, its fader, its meter and its peak, and Solo, Mute and an Arm light; the main track reads its loudness in LUFS and stays in sight at the right while the channels scroll, and a channel moves by its name. Every change is a command of the arrangement.",
-    files: [
-      {
-        path: "audio-ui/elements/mixer-view.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "mixer-view",
-    registryDependencies: [
-      "@audio-ui/arrangement",
-      "@audio-ui/arrangement-engine",
-      "@audio-ui/fader",
-      "@audio-ui/knob",
-      "@audio-ui/led",
-      "@audio-ui/meter",
-      "@audio-ui/timeline",
-      "@audio-ui/track-automation",
-      "@audio-ui/use-arrangement",
-      "@audio-ui/use-audio-levels",
-      "@audio-ui/use-loudness",
-      "@shadcn/toggle-group",
-    ],
-    type: "registry:ui",
-  },
-  {
-    categories: ["device-chain"],
-    dependencies: [],
-    description:
-      "The devices of one track of an arrangement, controlled: its chain in a row, each device drawn by its own panel, racks with their macros, chains and zones, drum racks with their pads, devices dropped from a library where they go, and the end of the chain that opens the library or adds a rack. Every change is a command of the arrangement, and what a view remembers, such as a slot folded, goes through a hook you can give.",
-    files: [
-      {
-        path: "audio-ui/elements/device-view.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "device-view",
-    registryDependencies: [
-      "@audio-ui/arrangement",
-      "@audio-ui/device-chain",
-      "@audio-ui/device-library",
-      "@audio-ui/device-panels",
-      "@audio-ui/drum-kit",
-      "@audio-ui/drum-rack-panel",
-      "@audio-ui/rack-panel",
-      "@audio-ui/track-automation",
-      "@audio-ui/use-arrangement",
-      "@shadcn/button",
-      "@shadcn/dropdown-menu",
-    ],
-    type: "registry:ui",
-  },
-  {
-    description:
-      "The parts of an arrangement editor in one install: the timeline, its zoom and grid, the arrangement's state, its clips, markers and automation, track reordering and MIDI playback. block-timeline wires them into a screen.",
-    files: [],
-    name: "arrangement-editor",
-    registryDependencies: [
-      "@audio-ui/timeline",
-      "@audio-ui/arrangement",
-      "@audio-ui/use-arrangement",
-      "@audio-ui/arranged-clip",
-      "@audio-ui/arrangement-view",
-      "@audio-ui/timeline-markers",
-      "@audio-ui/track-automation",
-      "@audio-ui/use-track-reorder",
-      "@audio-ui/use-marquee-selection",
-      "@audio-ui/use-timeline-zoom",
-      "@audio-ui/use-timeline-grid",
-      "@audio-ui/use-time-selection",
-      "@audio-ui/use-timeline-cursor",
     ],
     type: "registry:ui",
   },

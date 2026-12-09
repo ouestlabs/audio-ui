@@ -584,19 +584,21 @@ function read(analyser: AnalyserNode, channel: number) {
 A loudness readout is not RMS. It filters the signal first (K-weighting: a high shelf of +4 dB above about 1.7 kHz, then a high-pass at 38 Hz), averages the squared result over 400 ms (momentary) or 3 s (short-term), and gates the integrated value (-70 LUFS, then 10 LU under the loudness of the rest). A plain `rmsDb` is fine for a meter, and wrong to print as LUFS. An `AnalyserNode` cannot give it either: its block is about 43 ms at 48 kHz, read when the page paints, with gaps between. It takes every sample, on the audio thread:
 
 ```bash
-npx shadcn@latest add @audio-ui/use-loudness
+npx shadcn@latest add @audio-ui/engine-analysis
 ```
 
-```tsx
-import { useLoudness } from "@/hooks/use-loudness";
+```ts
+import { createLoudnessMeter } from "@/lib/engine/analysis";
 
-// The node whose sound to measure, in stereo. It is only listened to, never heard.
-const { clear, source } = useLoudness(output);
-// source: { momentary, shortTerm, integrated } in LUFS, every 100 ms, -Infinity until there is enough to read.
-// clear() starts the integrated loudness over.
+// Measures what is connected to its input, in stereo. It is only listened to, never heard.
+const meter = await createLoudnessMeter(ctx, (loudness) => {
+  // { momentary, shortTerm, integrated } in LUFS, every 100 ms, -Infinity until there is enough to read.
+});
+output.connect(meter.input);
+// meter.clear() starts the integrated loudness over.
 ```
 
-Outside React, `createLoudnessMeter(ctx, onLoudness)` from the `loudness` lib does the same: connect what to measure to its `input`. Its filter is designed for the context's own rate, through `@audio/weighting-k`: the coefficients printed in BS.1770 are for 48 kHz only.
+Its filter is designed for the context's own rate, through `@audio/weighting-k`: the coefficients printed in BS.1770 are for 48 kHz only.
 
 ### 2.5 One MIDI input for the page, connected from a click
 

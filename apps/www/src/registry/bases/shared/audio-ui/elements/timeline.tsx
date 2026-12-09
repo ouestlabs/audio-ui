@@ -43,7 +43,6 @@ import { dbToGain, gainToDb } from "@/engine/analysis";
 import { Fader } from "@/registry/bases/shared/audio-ui/elements/fader";
 import { Knob } from "@/registry/bases/shared/audio-ui/elements/knob";
 import { Led } from "@/registry/bases/shared/audio-ui/elements/led";
-import type { Mix, TrackColor } from "@/registry/lib/arrangement/arrangement";
 import { cn } from "@/registry/lib/utils";
 import {
   FADE_SHAPES,
@@ -51,6 +50,20 @@ import {
   fadeGain,
 } from "@/registry/primitives/timeline/clip";
 import { Timeline as TimelinePrimitive } from "@/registry/primitives/timeline/react";
+
+/** A track's color: an index into the colors the timeline offers, or a color of the user's own as a CSS hex such as `#3e63dd`. */
+export type TrackColor = number | string;
+
+/** A track's mix as its header shows it: its color, its gain and pan, and its switches. */
+export interface Mix {
+  /** An index into the colors a track can take, or a color of the user's own as a CSS hex. */
+  color: TrackColor;
+  gain: number;
+  muted: boolean;
+  /** From -1 (left) to 1 (right). */
+  pan: number;
+  soloed: boolean;
+}
 
 type RootProps = ComponentProps<typeof TimelinePrimitive.Root>;
 

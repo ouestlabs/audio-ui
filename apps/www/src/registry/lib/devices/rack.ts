@@ -6,11 +6,7 @@
  */
 import type { DeviceContext, ParameterValue } from "@/engine/device";
 import { panGains } from "@/engine/playback";
-import type {
-  Rack,
-  RackChain,
-  TrackDevice,
-} from "@/registry/lib/arrangement/arrangement";
+import type { Rack, RackChain, TrackDevice } from "@/models/chain/rack";
 import type {
   AnyDeviceState,
   LibraryDevice,

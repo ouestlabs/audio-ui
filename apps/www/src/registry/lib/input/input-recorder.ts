@@ -1,5 +1,10 @@
 import { loadWorklet } from "@/engine/worklet";
-import type { RecordedBlock } from "@/registry/lib/input/recording";
+
+/** A block of what came in, its channels and the frame of the audio clock it began at. */
+export interface RecordedBlock {
+  channels: readonly Float32Array[];
+  frame: number;
+}
 
 const PROCESSOR = "audioui-input-recorder";
 
@@ -46,8 +51,8 @@ export interface InputRecorder {
 
 /**
  * Records what is connected to it, block by block, each with its frame on the
- * audio clock: what `takeFrames` and `sliceBlocks` cut a take from (REC-007,
- * REC-008). `onBlock` hears each block as it comes, to draw the take live.
+ * audio clock, so a take is cut from them where it was played, the latency
+ * taken off. `onBlock` hears each block as it comes, to draw the take live.
  * `null` when the context cannot run worklets.
  */
 export async function createInputRecorder(

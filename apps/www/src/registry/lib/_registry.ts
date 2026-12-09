@@ -17,13 +17,6 @@ const items: RegistryItem[] = [
   movedItem("audio-decode", "files"),
   movedItem("audio-encode", "files"),
   movedItem("loudness", "analysis"),
-  libItem("sound-operations", {
-    categories: ["lib", "audio"],
-    dependencies: [],
-    description:
-      "The operations that change a sound's samples, as data: Reverse, Repeat, Add silence, Normalize, Pan, Dither, Filter, Stretch, Pitch, Speed and Repair, with an audio editor's Delete, Crop, Paste and Gain; applySoundOperation runs one on plain channels, on all of them or a stretch spliced back with crossfaded seams, soundOperationName names it as a step of the history",
-    registryDependencies: [],
-  }),
   libItem("audio-export", {
     categories: ["lib", "audio"],
     dependencies: [],
@@ -60,7 +53,6 @@ const items: RegistryItem[] = [
     description:
       "A drum kit to start a drum rack from: a pad per drum on the General MIDI notes, each a Drum Synth at the head of its chain, the snare and the clap in a small room, the hats in one choke group.",
     registryDependencies: [
-      "@audio-ui/arrangement",
       "@audio-ui/drum-synth-device",
       "@audio-ui/reverb-device",
     ],
@@ -69,11 +61,7 @@ const items: RegistryItem[] = [
     categories: ["lib", "audio", "pad", "sequencer"],
     description:
       "A drum machine as a screen plays and sets it: the kit's nine pads, the velocity of the computer's keys, a pattern of sixteen or thirty-two steps with its swing, the pad chosen and each pad's sound, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
-    registryDependencies: [
-      "@audio-ui/arrangement",
-      "@audio-ui/drum-kit",
-      "@audio-ui/drum-synth-device",
-    ],
+    registryDependencies: ["@audio-ui/drum-kit", "@audio-ui/drum-synth-device"],
   }),
   libItem("drum-machine-sound", {
     categories: ["lib", "audio", "pad", "sequencer"],
@@ -81,19 +69,12 @@ const items: RegistryItem[] = [
       "What a drum machine's kit is heard through: a Drum Synth per pad with its pan and its room over a master bus, the hats choking each other, each pad's sound following its controls, the pattern played on the audio clock as the transport goes, and the pad chosen metered",
     registryDependencies: [
       "@audio-ui/drum-machine",
-      "@audio-ui/arrangement",
       "@audio-ui/drum-synth-device",
       "@audio-ui/drum-synth-engine",
       "@audio-ui/reverb-device",
       "@audio-ui/reverb-engine",
       "@audio-ui/master-bus",
     ],
-  }),
-  libItem("drum-steps", {
-    categories: ["lib", "audio"],
-    dependencies: [],
-    description:
-      "A drum clip's notes as steps: a row per pad, a step per stretch of the grid, with each step's velocity, chance and shift, and the edits a step sequencer makes on the notes (switch a step, set its level, fill a row every n steps).",
   }),
   libItem("audio-editor", {
     categories: ["lib", "audio", "audio-editor", "waveform"],
@@ -132,12 +113,6 @@ const items: RegistryItem[] = [
     description:
       "audio.js's own samples, a chime and a handpan, synthesized as its editor makes them: a few seconds of sparse strikes in a hall, stereo at 44.1 kHz, with no file to fetch. What the audio editor's demo opens.",
   }),
-  libItem("arrangement", {
-    categories: ["lib", "audio", "timeline"],
-    dependencies: [],
-    description:
-      "The document of an arrangement of clips on tracks: its clips, tracks and mixes, how far a clip reaches, where a MIDI clip's notes play, and what a track's volume and pan automation gives at a point of the song",
-  }),
   libItem("undo-history", {
     categories: ["lib", "audio", "timeline"],
     description:
@@ -150,7 +125,7 @@ const items: RegistryItem[] = [
     dependencies: [],
     description:
       "Racks: devices in parallel chains, each with its volume, pan, switch and solo, lined up on the slowest and summed, and eight macros that turn parameters of the devices inside over a stretch of their travel; the engine that plays one on a track's chain.",
-    registryDependencies: ["@audio-ui/arrangement", "@audio-ui/device-library"],
+    registryDependencies: ["@audio-ui/device-library"],
   }),
   libItem("device-signal", {
     categories: ["lib", "audio", "device", "web-audio"],
@@ -164,7 +139,6 @@ const items: RegistryItem[] = [
     description:
       "Drum racks: an instrument whose chains are pads, each answering a note with the instrument at its head, such as a Drum Synth, or else a voice of the drum synthesis or a recording, into its own devices, a pad of a choke group cutting the others short; the engine that plays one on a MIDI track.",
     registryDependencies: [
-      "@audio-ui/arrangement",
       "@audio-ui/drum-synthesis",
       "@audio-ui/instrument-rack",
       "@audio-ui/rack",
@@ -190,34 +164,17 @@ const items: RegistryItem[] = [
     description:
       "Instrument racks: an instrument whose chains each start with an instrument of the library, then effects, all played by every note in layers and summed as a rack with its macros; the engine that plays one on a MIDI track.",
     registryDependencies: [
-      "@audio-ui/arrangement",
       "@audio-ui/device-library",
       "@audio-ui/rack",
       "@audio-ui/voice-pool",
-    ],
-  }),
-  libItem("dawproject", {
-    categories: ["lib", "audio"],
-    dependencies: ["fflate"],
-    description:
-      "An arrangement to and from DAWproject, the open exchange format other DAWs read and write: tracks, returns and the main track with their mix and sends, audio clips with fades, loop and warp, MIDI clips, volume and pan automation, locators, tempo and time signatures, and the equalizer, compressor, gate and limiter; a report says what was left out. With the zip archives it is packed in.",
-    files: ["lib/arrangement/dawproject.ts", "lib/zip.ts"],
-    registryDependencies: [
-      "@audio-ui/arrangement",
-      "@audio-ui/use-arrangement",
-      "@audio-ui/compressor-device",
-      "@audio-ui/equalizer-device",
-      "@audio-ui/gate-device",
-      "@audio-ui/limiter-device",
     ],
   }),
   libItem("recording", {
     categories: ["lib", "audio", "timeline"],
     dependencies: [],
     description:
-      "Recording into an arrangement: an input recorder on an AudioWorklet that keeps each block with its frame on the audio clock, the frames of a take with the latency taken off, and the audio or MIDI clip a take becomes, with record quantization and overdub",
-    files: ["lib/input/recording.ts", "lib/input/input-recorder.ts"],
-    registryDependencies: ["@audio-ui/arrangement"],
+      "An input recorder on an AudioWorklet that keeps each block of what comes in with its frame on the audio clock: what a take is cut from, the latency taken off.",
+    files: ["lib/input/input-recorder.ts"],
   }),
   libItem("clip-player", {
     categories: ["lib", "audio", "timeline"],
@@ -393,44 +350,6 @@ const items: RegistryItem[] = [
       "@audio-ui/wave-shaper-engine",
     ],
   }),
-  libItem("mixer-engine", {
-    categories: ["lib", "audio", "mixer"],
-    dependencies: [],
-    description:
-      "A mixer on the Web Audio API: a channel per track and return, with its chain, volume, constant-power pan, switch, solo, pre or post-fader sends, delay compensation and meters, into a main track",
-  }),
-  {
-    categories: ["lib", "audio", "timeline", "mixer"],
-    dependencies: [],
-    description:
-      "Plays an arrangement on the audio clock: its audio clips, its notes through each track's instrument, its device chains, sends and returns, and an offline render to a buffer, with a hook for the transport, the playhead and the meters",
-    files: [
-      {
-        path: "lib/arrangement/arrangement-engine.ts",
-        type: "registry:lib",
-      },
-      {
-        path: "hooks/arrangement/use-arrangement-engine.ts",
-        type: "registry:hook",
-      },
-    ],
-    name: "arrangement-engine",
-    registryDependencies: [
-      "@audio-ui/drum-synthesis",
-      "@audio-ui/arrangement",
-      "@audio-ui/use-arrangement",
-      "@audio-ui/clip-player",
-      "@audio-ui/device-library",
-      "@audio-ui/device-signal",
-      "@audio-ui/mixer-engine",
-      "@audio-ui/rack",
-      "@audio-ui/drum-rack",
-      "@audio-ui/instrument-rack",
-      "@audio-ui/voice-pool",
-      "@audio-ui/web-audio",
-    ],
-    type: "registry:lib",
-  },
   libItem("simulated-levels", {
     categories: ["lib", "audio", "meter"],
     description:

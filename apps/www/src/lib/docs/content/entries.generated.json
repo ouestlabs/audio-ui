@@ -1,371 +1,6 @@
 [
   {
     "dependencies": [],
-    "description": "The document of an arrangement of clips on tracks: its clips, tracks and mixes, how far a clip reaches, where a MIDI clip's notes play, and what a track's volume and pan automation gives at a point of the song",
-    "exports": [
-      {
-        "kind": "type",
-        "name": "ClipAction",
-        "summary": "What a clip's menu does to it."
-      },
-      {
-        "kind": "interface",
-        "name": "Arranged",
-        "summary": "A clip laid on a track of an arrangement."
-      },
-      {
-        "kind": "type",
-        "name": "TrackKind",
-        "summary": "What a track holds: audio clips, MIDI clips, or other tracks (a group, which holds no clip and plays what its tracks play)."
-      },
-      {
-        "kind": "type",
-        "name": "DeviceParameterKey",
-        "summary": "A parameter of a device on a track, by the device's id and the parameter's, at any depth of its racks: `device:<device>:<parameter>`."
-      },
-      {
-        "kind": "type",
-        "name": "AutomatedParameter",
-        "summary": "What a track's automation can move: its volume, where it sits in the stereo field, or a parameter of one of its devices."
-      },
-      {
-        "kind": "const",
-        "name": "deviceParameterKey",
-        "summary": "The key a device's parameter is automated under."
-      },
-      {
-        "kind": "function",
-        "name": "parseDeviceParameter",
-        "summary": "The device and the parameter a key names, or null for the track's own volume and pan."
-      },
-      {
-        "kind": "function",
-        "name": "macroIndex",
-        "summary": "The index of a rack's macro a parameter id names, `macro-1` to `macro-8`, or -1."
-      },
-      {
-        "kind": "type",
-        "name": "TrackAutomation",
-        "summary": "A track's automation: for each parameter it moves, the points of its envelope across the whole arrangement, `x` from its start (0) to its end (1) and `y` the parameter's value from 0 to 1, with the curve of the segment leaving each point."
-      },
-      {
-        "kind": "function",
-        "name": "padRecordings",
-        "summary": "The recordings the pads of `tracks`' drum racks play: what a project keeps with its clips' recordings."
-      },
-      {
-        "kind": "function",
-        "name": "renamePadRecordings",
-        "summary": "A track whose drum racks' pads play the recordings `rename` gives for theirs: what a project opened under new recording ids needs."
-      },
-      {
-        "kind": "type",
-        "name": "TrackColor",
-        "summary": "A track's color: an index into the colors the timeline offers, or a color of the user's own as a CSS hex such as `#3e63dd`."
-      },
-      {
-        "kind": "interface",
-        "name": "ArrangementTrack",
-        "summary": "A track of an arrangement."
-      },
-      {
-        "kind": "interface",
-        "name": "Mix",
-        "summary": "What a track's header sets: how loud it is, where it sits in the stereo field, and whether it is silenced or soloed."
-      },
-      {
-        "kind": "const",
-        "name": "UNITY_MIX",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "mixOf",
-        "summary": "What a track's header shows: its mix, over unity, with the track's own color."
-      },
-      {
-        "kind": "const",
-        "name": "NEW_TRACK",
-        "summary": "Where files or a device dropped on the add-track button go: a track of their own."
-      },
-      {
-        "kind": "function",
-        "name": "hasOutput",
-        "summary": "Whether a track has an output: a MIDI track with no instrument has none, so no volume, pan or sends (MIX-024)."
-      },
-      {
-        "kind": "function",
-        "name": "automatedParameter",
-        "summary": "The parameter a track's lane shows in automation mode: the one `shown`, or for a track with no output, whose volume and pan are gone (MIX-024), its first device parameter."
-      },
-      {
-        "kind": "function",
-        "name": "clipReach",
-        "summary": "How far a clip can be stretched on the timeline: `undefined` when it loops, since it has no end then, as far as its warp stretches its source when it is warped, otherwise the length of its source."
-      },
-      {
-        "kind": "type",
-        "name": "ClipPeaks",
-        "summary": "A recording's shape: an amplitude per slice from 0 to 1, or its lowest and highest samples, from -1 to 1."
-      },
-      {
-        "kind": "type",
-        "name": "ClipReading",
-        "summary": "What reading a clip's recording takes: how it plays, not where it lies."
-      },
-      {
-        "kind": "const",
-        "name": "clipPeakCount",
-        "summary": "How many slices `peaks` holds."
-      },
-      {
-        "kind": "function",
-        "name": "clipFramePositions",
-        "summary": "Where each column edge of a stretch of a clip reads its recording, in frames of the source: `columns + 1` positions, fractional, from the first column's left edge to the last one's right edge, as a player reads it."
-      },
-      {
-        "kind": "interface",
-        "name": "ClipSegment",
-        "summary": "A stretch of a clip that reads its recording straight on: two times of the clip and the frames of the recording at them."
-      },
-      {
-        "kind": "function",
-        "name": "clipSegments",
-        "summary": "The stretches of a clip between two times of it, in seconds from its start, each a straight read of its recording, as a DAW paints a region: one for a clip that plays on from its offset, one for each turn of its loop and each stretch between its warp markers."
-      },
-      {
-        "kind": "function",
-        "name": "framesToRead",
-        "summary": "The frames to read for `positions`: from the first one any column touches to one past the last, within the source's `frames`."
-      },
-      {
-        "kind": "function",
-        "name": "sampleBands",
-        "summary": "The lowest and highest sample each column covers, from -1 to 1, from the samples `values` read from frame `first`: the same bands as `clipWaveformBands`, sharper than the peaks allow."
-      },
-      {
-        "kind": "function",
-        "name": "sampleLine",
-        "summary": "The sound as a line through its samples, for a zoom past one frame per column: the level at each column edge, interpolated between the samples `values` read from frame `first`, and each sample's place, as a fractional column, with its level."
-      },
-      {
-        "kind": "function",
-        "name": "clipWaveform",
-        "summary": "What an audio clip shows of its recording across its length, `columns` amplitudes from 0 to 1, from the peaks of its source (`peaks`, spread evenly over `sourceLength`): the stretch it plays, folded round its loop, mirrored when reversed, stretched by its warp, as a player reads it."
-      },
-      {
-        "kind": "function",
-        "name": "clipWaveformBands",
-        "summary": "The same read as `clipWaveform`, for each column the highest and the lowest it reaches, from -1 to 1: the sound as it is, lopsided where it is."
-      },
-      {
-        "kind": "interface",
-        "name": "TimeSelection",
-        "summary": "A stretch of time on some tracks: what a drag across bare lanes selects."
-      },
-      {
-        "kind": "interface",
-        "name": "Clipping",
-        "summary": "What a copy holds: how long it is, and the part of each clip in it, from 0, with how many tracks below the first one it came from."
-      },
-      {
-        "kind": "interface",
-        "name": "ClipScale",
-        "summary": "A MIDI clip's scale: a root (0 for C) and a scale's name, kept while it is off."
-      },
-      {
-        "kind": "interface",
-        "name": "ClipSwing",
-        "summary": "How a MIDI clip swings: `amount` from 0, straight, to 1, where an off-beat plays a third of a step late, as in a triplet; `division` is the step that swings, an eighth or a sixteenth."
-      },
-      {
-        "kind": "function",
-        "name": "swungTime",
-        "summary": "Where `time` plays once swung on steps `step` long: the even steps stay, the odd ones are pushed late by `amount` of a third of a step, and the time between moves in a straight line, so no two notes ever change places."
-      },
-      {
-        "kind": "interface",
-        "name": "PlayedNote",
-        "summary": "Where a note of a MIDI clip plays in the arrangement, transposed with the clip."
-      },
-      {
-        "kind": "function",
-        "name": "playedNotes",
-        "summary": "The notes a MIDI clip plays, where they play in the arrangement: the ones starting inside it, from where it starts in its source, and round its loop again and again when it has one."
-      },
-      {
-        "kind": "function",
-        "name": "volumeGain",
-        "summary": "A volume envelope's value, 0…1, as a gain: 0 is silence, then -60 dB up to +6 dB along the way."
-      },
-      {
-        "kind": "function",
-        "name": "volumeValue",
-        "summary": "The volume envelope's value, 0…1, that plays at `gain`: unity is 0 dB."
-      },
-      {
-        "kind": "const",
-        "name": "panPosition",
-        "summary": "A pan envelope's value, 0…1, as a pan from -1 (left) to 1 (right)."
-      },
-      {
-        "kind": "function",
-        "name": "flatAutomation",
-        "summary": "Where a parameter's envelope starts when it is first drawn: the mix's value, flat."
-      },
-      {
-        "kind": "function",
-        "name": "automationAt",
-        "summary": "An envelope's value at `x`, 0…1 of the arrangement: along the curve of the segment it falls in, the first point's value before it, the last's after."
-      },
-      {
-        "kind": "function",
-        "name": "devicePositions",
-        "summary": "Where each automated device parameter of a track stands at `x`, 0…1 of the arrangement, as a position along its travel from 0 to 1, by device then parameter; one a change by hand has `overridden` plays as it is set."
-      },
-      {
-        "kind": "const",
-        "name": "EDGE_FADE_SECONDS",
-        "summary": "The fade a clip laid down gets at each edge, in seconds: enough to take the click off a cut."
-      },
-      {
-        "kind": "function",
-        "name": "withEdgeFades",
-        "summary": "A clip's fades as it is laid down: `EDGE_FADE_SECONDS` at each edge, or half its length when it is shorter."
-      },
-      {
-        "kind": "function",
-        "name": "warpOnImport",
-        "summary": "A clip of a recording just brought in, warped in Beats so it plays in time at `tempo` (CLP-019): a short loop as that loop, any other on the first beat of each bar, starting on its first beat and as long as the whole recording plays."
-      },
-      {
-        "kind": "function",
-        "name": "withCrossfades",
-        "summary": "A track's played clips with their crossfades: two that meet with fades of one length play through each other."
-      },
-      {
-        "kind": "function",
-        "name": "rackWithMacros",
-        "summary": "A rack with each macro an envelope moves where `turned` has it, by its parameter id."
-      },
-      {
-        "kind": "function",
-        "name": "withoutDeviceAutomation",
-        "summary": "A track's automation without the envelopes of the devices `gone`; the same one when it had none of theirs."
-      },
-      {
-        "kind": "function",
-        "name": "mixAt",
-        "summary": "A track's gain and pan at `x`, 0…1 of the arrangement: its envelopes where it has them, its mix where it has none or where a change by hand has `overridden` them, until the automation is enabled again."
-      }
-    ],
-    "files": [
-      "lib/arrangement.ts"
-    ],
-    "from": "@/lib/arrangement",
-    "kind": "lib",
-    "name": "arrangement",
-    "registryDependencies": [],
-    "usedBy": [
-      "arranged-clip",
-      "arrangement-editor",
-      "arrangement-engine",
-      "arrangement-view",
-      "clip-waveform",
-      "dawproject",
-      "device-view",
-      "drum-kit",
-      "drum-machine",
-      "drum-machine-sound",
-      "drum-rack",
-      "drum-rack-panel",
-      "instrument-rack",
-      "midi-clip-panel",
-      "mixer-view",
-      "rack",
-      "rack-panel",
-      "recording",
-      "timeline",
-      "track-automation",
-      "use-arrangement",
-      "use-time-selection",
-      "use-timeline-cursor"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "Plays an arrangement on the audio clock: its audio clips, its notes through each track's instrument, its device chains, sends and returns, and an offline render to a buffer, with a hook for the transport, the playhead and the meters",
-    "exports": [
-      {
-        "kind": "const",
-        "name": "START_SECONDS",
-        "summary": "How far ahead a play is scheduled, so every part of the engine has heard of it before its first frame."
-      },
-      {
-        "kind": "interface",
-        "name": "MetronomeSettings",
-        "summary": "What the metronome does."
-      },
-      {
-        "kind": "interface",
-        "name": "ArrangementEngineOptions",
-        "summary": ""
-      },
-      {
-        "kind": "interface",
-        "name": "ArrangementEngine",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "createArrangementEngine",
-        "summary": "Plays an arrangement on a context: a clip player for each audio track, an instrument with a voice per held note for each MIDI track, each track's device chain, and the mixer they all go through, on one transport counted in frames of the audio clock."
-      },
-      {
-        "kind": "interface",
-        "name": "RenderOptions",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "renderArrangement",
-        "summary": "Renders the arrangement's main output to a buffer, faster than real time, through the same engine that plays it: the same frames come out."
-      },
-      {
-        "kind": "function",
-        "name": "renderTrackClips",
-        "summary": "What a track's clips play over `[from, to)` of the arrangement, and nothing else: their fades, gains and crossfades, without the track's devices, its mix, its automation or anything sent to it."
-      }
-    ],
-    "files": [
-      "lib/arrangement-engine.ts",
-      "hooks/use-arrangement-engine.ts"
-    ],
-    "from": "@/lib/arrangement-engine",
-    "kind": "lib",
-    "name": "arrangement-engine",
-    "registryDependencies": [
-      "drum-synthesis",
-      "arrangement",
-      "use-arrangement",
-      "clip-player",
-      "device-library",
-      "device-signal",
-      "mixer-engine",
-      "rack",
-      "drum-rack",
-      "instrument-rack",
-      "voice-pool",
-      "web-audio"
-    ],
-    "usedBy": [
-      "arrangement-view",
-      "mixer-view",
-      "use-midi-playback"
-    ]
-  },
-  {
-    "dependencies": [],
     "description": "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on the instrument at the head of its chain (a drum rack, an instrument rack, an instrument of the library) or else an instrument of the registry, every track through its devices and racks, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; each track's levels measured on request",
     "exports": [
       {
@@ -406,7 +41,8 @@
       "block-mixer",
       "block-piano-roll",
       "block-timeline",
-      "piano-roll-playback-demo"
+      "piano-roll-playback-demo",
+      "use-midi-playback"
     ]
   },
   {
@@ -1046,63 +682,8 @@
     "name": "clip-player",
     "registryDependencies": [],
     "usedBy": [
-      "arrangement-engine",
       "arrangement-player"
     ]
-  },
-  {
-    "dependencies": [
-      "fflate"
-    ],
-    "description": "An arrangement to and from DAWproject, the open exchange format other DAWs read and write: tracks, returns and the main track with their mix and sends, audio clips with fades, loop and warp, MIDI clips, volume and pan automation, locators, tempo and time signatures, and the equalizer, compressor, gate and limiter; a report says what was left out. With the zip archives it is packed in.",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "DawprojectRecording",
-        "summary": "A recording an export packs: its file's name in the archive's `audio/` folder, its length in seconds, its channels and rate."
-      },
-      {
-        "kind": "interface",
-        "name": "ImportedRecording",
-        "summary": "A recording an import brings: the id its clips name it by, a name, and its file's bytes."
-      },
-      {
-        "kind": "function",
-        "name": "writeDawproject",
-        "summary": "The project's `project.xml` and `metadata.xml`, and what they leave out."
-      },
-      {
-        "kind": "function",
-        "name": "exportDawproject",
-        "summary": "A whole `.dawproject` file: the documents and the audio of every recording a clip plays, read with `bytesOf`."
-      },
-      {
-        "kind": "function",
-        "name": "readDawproject",
-        "summary": "A `project.xml` read into an arrangement: its tracks, return tracks and main track, its clips and automation, its locators, tempo and time signatures; the recordings its audio clips play, by the path of their file in the archive; and what it left out."
-      },
-      {
-        "kind": "function",
-        "name": "importDawproject",
-        "summary": "A whole `.dawproject` file read: the arrangement, the bytes of each recording, and what was left out or is missing."
-      }
-    ],
-    "files": [
-      "lib/dawproject.ts",
-      "lib/zip.ts"
-    ],
-    "from": "@/lib/dawproject",
-    "kind": "lib",
-    "name": "dawproject",
-    "registryDependencies": [
-      "arrangement",
-      "use-arrangement",
-      "compressor-device",
-      "equalizer-device",
-      "gate-device",
-      "limiter-device"
-    ],
-    "usedBy": []
   },
   {
     "dependencies": [],
@@ -1359,12 +940,10 @@
       "wave-shaper-engine"
     ],
     "usedBy": [
-      "arrangement-engine",
       "arrangement-player",
       "block-device-browser",
       "block-device-chain",
       "block-mixer",
-      "device-view",
       "instrument-rack",
       "rack",
       "track-chain",
@@ -1439,7 +1018,6 @@
     "name": "device-signal",
     "registryDependencies": [],
     "usedBy": [
-      "arrangement-engine",
       "device-panel",
       "device-panels",
       "use-device-signal"
@@ -1472,13 +1050,10 @@
     "kind": "lib",
     "name": "drum-kit",
     "registryDependencies": [
-      "arrangement",
       "drum-synth-device",
       "reverb-device"
     ],
     "usedBy": [
-      "arrangement-view",
-      "device-view",
       "drum-machine"
     ]
   },
@@ -1597,6 +1172,11 @@
         "summary": "The pads, the bar's velocity, the pattern at the beat, the pad chosen, each pad's sound and the transport looping the pattern's bars, each the agent's too, starting from the kit and the beat of `start`, with nothing to undo; a change of the pattern or of a pad's sound is a step of the kit's history, and so is a kit or a beat chosen, with what it loads."
       },
       {
+        "kind": "function",
+        "name": "swungTime",
+        "summary": "Where `time` plays once swung on steps `step` long: the even steps stay, the odd ones are pushed late by `amount` of a third of a step, and the time between moves in a straight line, so no two notes ever change places."
+      },
+      {
         "kind": "const",
         "name": "swungStart",
         "summary": "Where the step `item` is heard, in beats, at `swing` (0 to 100): an off-beat sixteenth late by as much as a third of a step."
@@ -1629,7 +1209,6 @@
     "kind": "lib",
     "name": "drum-machine",
     "registryDependencies": [
-      "arrangement",
       "drum-kit",
       "drum-synth-device"
     ],
@@ -1674,7 +1253,6 @@
     "name": "drum-machine-sound",
     "registryDependencies": [
       "drum-machine",
-      "arrangement",
       "drum-synth-device",
       "drum-synth-engine",
       "reverb-device",
@@ -1720,91 +1298,13 @@
     "kind": "lib",
     "name": "drum-rack",
     "registryDependencies": [
-      "arrangement",
       "drum-synthesis",
       "instrument-rack",
       "rack",
       "voice-pool"
     ],
     "usedBy": [
-      "arrangement-engine",
       "arrangement-player"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "A drum clip's notes as steps: a row per pad, a step per stretch of the grid, with each step's velocity, chance and shift, and the edits a step sequencer makes on the notes (switch a step, set its level, fill a row every n steps).",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "StepCell",
-        "summary": "A row and a step of a grid."
-      },
-      {
-        "kind": "interface",
-        "name": "StepGrid",
-        "summary": "The steps a clip is seen on: a row per pad, by its note, top to bottom, `steps` steps `step` long from `start`, such as its loop's start."
-      },
-      {
-        "kind": "interface",
-        "name": "Steps",
-        "summary": "What each step of each row plays: a row per pad, a value per step."
-      },
-      {
-        "kind": "type",
-        "name": "StepLevel",
-        "summary": "What the lane under the steps sets on a step's notes."
-      },
-      {
-        "kind": "const",
-        "name": "MAX_SHIFT",
-        "summary": "The latest a step's note can be shifted, as a share of the step."
-      },
-      {
-        "kind": "const",
-        "name": "STEP_VELOCITY",
-        "summary": "How hard a step switched on plays."
-      },
-      {
-        "kind": "function",
-        "name": "stepsOf",
-        "summary": "The steps the notes play on `grid`."
-      },
-      {
-        "kind": "function",
-        "name": "withStep",
-        "summary": "The notes with the step `cell` switched on, a note a step long added on its pad, or off, every note in it taken away; the same notes when it already is so."
-      },
-      {
-        "kind": "function",
-        "name": "withStepLevel",
-        "summary": "The notes with what the lane sets on the step `cell`: its notes' velocity or chance, 0 to 1, or how late they start, as a share of a step up to `MAX_SHIFT`."
-      },
-      {
-        "kind": "function",
-        "name": "filledEvery",
-        "summary": "The notes with the row `row` playing every `every` steps from the first, and nothing else."
-      },
-      {
-        "kind": "const",
-        "name": "MAX_REPEATS",
-        "summary": "The most a step can repeat in a roll."
-      },
-      {
-        "kind": "function",
-        "name": "withStepRepeats",
-        "summary": "The notes with the step `cell` played `count` times, a roll: as many hits as even across the step, each as loud as its first note was, or one hit again with `count` 1."
-      }
-    ],
-    "files": [
-      "lib/drum-steps.ts"
-    ],
-    "from": "@/lib/drum-steps",
-    "kind": "lib",
-    "name": "drum-steps",
-    "registryDependencies": [],
-    "usedBy": [
-      "drum-step-editor"
     ]
   },
   {
@@ -1845,7 +1345,6 @@
     "name": "drum-synthesis",
     "registryDependencies": [],
     "usedBy": [
-      "arrangement-engine",
       "arrangement-player",
       "demo-sound",
       "drum-rack",
@@ -2035,13 +1534,11 @@
     "kind": "lib",
     "name": "instrument-rack",
     "registryDependencies": [
-      "arrangement",
       "device-library",
       "rack",
       "voice-pool"
     ],
     "usedBy": [
-      "arrangement-engine",
       "arrangement-player",
       "drum-rack"
     ]
@@ -2198,62 +1695,6 @@
       "drum-machine-sound",
       "instrument-sound",
       "use-master-bus"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "A mixer on the Web Audio API: a channel per track and return, with its chain, volume, constant-power pan, switch, solo, pre or post-fader sends, delay compensation and meters, into a main track",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "StripMix",
-        "summary": "What a channel does with its sound."
-      },
-      {
-        "kind": "interface",
-        "name": "MixerTrack",
-        "summary": "A track as the mixer plays it."
-      },
-      {
-        "kind": "interface",
-        "name": "MixerReturn",
-        "summary": "A return track as the mixer plays it."
-      },
-      {
-        "kind": "interface",
-        "name": "MixerState",
-        "summary": ""
-      },
-      {
-        "kind": "interface",
-        "name": "ChainLink",
-        "summary": "A device's sound path, as a chain links it."
-      },
-      {
-        "kind": "interface",
-        "name": "MixerStrip",
-        "summary": "A channel of the mixer."
-      },
-      {
-        "kind": "interface",
-        "name": "Mixer",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "createMixer",
-        "summary": "A mixer on the Web Audio API: a channel for each track and each return, and the main track, which goes to `destination`."
-      }
-    ],
-    "files": [
-      "lib/mixer-engine.ts"
-    ],
-    "from": "@/lib/mixer-engine",
-    "kind": "lib",
-    "name": "mixer-engine",
-    "registryDependencies": [],
-    "usedBy": [
-      "arrangement-engine"
     ]
   },
   {
@@ -2428,11 +1869,9 @@
     "kind": "lib",
     "name": "rack",
     "registryDependencies": [
-      "arrangement",
       "device-library"
     ],
     "usedBy": [
-      "arrangement-engine",
       "arrangement-player",
       "drum-rack",
       "instrument-rack"
@@ -2468,69 +1907,36 @@
   },
   {
     "dependencies": [],
-    "description": "Recording into an arrangement: an input recorder on an AudioWorklet that keeps each block with its frame on the audio clock, the frames of a take with the latency taken off, and the audio or MIDI clip a take becomes, with record quantization and overdub",
+    "description": "An input recorder on an AudioWorklet that keeps each block of what comes in with its frame on the audio clock: what a take is cut from, the latency taken off.",
     "exports": [
       {
         "kind": "interface",
         "name": "RecordedBlock",
-        "summary": "What came in from an input, block by block: each block's first frame on the audio clock, and its channels."
-      },
-      {
-        "kind": "function",
-        "name": "takeFrames",
-        "summary": "Where on the audio clock a take's sound was played: `from` and `to` on the arrangement, in seconds, while playback ran from `playFrom` at clock frame `playAt`."
-      },
-      {
-        "kind": "function",
-        "name": "sliceBlocks",
-        "summary": "The frames `[from, to)` of the clock out of `blocks`, as one channel array each: silence where no block came in."
-      },
-      {
-        "kind": "function",
-        "name": "blockPeak",
-        "summary": "The loudest sample of a block, over its channels: what a take drawn live shows of it."
-      },
-      {
-        "kind": "function",
-        "name": "audioTakeClip",
-        "summary": "The clip an audio take becomes: from where it started, as long as it lasted, over what lies under it."
+        "summary": "A block of what came in, its channels and the frame of the audio clock it began at."
       },
       {
         "kind": "interface",
-        "name": "PlayedNote",
-        "summary": "A note played while recording, on the arrangement: where it started and ended, in seconds."
-      },
-      {
-        "kind": "const",
-        "name": "RECORD_QUANTIZE",
-        "summary": "The record quantizations: none, or a note value as a share of a whole note."
+        "name": "InputRecorder",
+        "summary": "An input recorder on a context, as `createInputRecorder` makes it."
       },
       {
         "kind": "function",
-        "name": "takeNotes",
-        "summary": "The notes of a MIDI take between `from` and `to`, in seconds from `origin`: each as long as it was held (to `to` when it is still held), its start moved to the nearest `quantize` seconds from `origin` when it is not 0 (REC-009)."
+        "name": "createInputRecorder",
+        "summary": "Records what is connected to it, block by block, each with its frame on the audio clock, so a take is cut from them where it was played, the latency taken off."
       },
       {
         "kind": "function",
-        "name": "midiTakeClip",
-        "summary": "The MIDI clip a take becomes, from `from` to `to` on the arrangement, over what lies under it."
-      },
-      {
-        "kind": "function",
-        "name": "overdubbed",
-        "summary": "A MIDI clip with a take's notes added to its own (Overdub on, REC-009): placed in its source's time, so they sound where they were played."
+        "name": "playCountIn",
+        "summary": "Clicks a count-in on `ctx` from `at` seconds of its clock: `beats` beats `beatSeconds` apart, the first of every `beatsPerBar` higher, straight to the output (REC-005)."
       }
     ],
     "files": [
-      "lib/recording.ts",
       "lib/input-recorder.ts"
     ],
-    "from": "@/lib/recording",
+    "from": "@/lib/input-recorder",
     "kind": "lib",
     "name": "recording",
-    "registryDependencies": [
-      "arrangement"
-    ],
+    "registryDependencies": [],
     "usedBy": [
       "record-input"
     ]
@@ -2589,65 +1995,7 @@
     "name": "sortable-drag",
     "registryDependencies": [],
     "usedBy": [
-      "device-chain",
-      "use-track-reorder"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "The operations that change a sound's samples, as data: Reverse, Repeat, Add silence, Normalize, Pan, Dither, Filter, Stretch, Pitch, Speed and Repair, with an audio editor's Delete, Crop, Paste and Gain; applySoundOperation runs one on plain channels, on all of them or a stretch spliced back with crossfaded seams, soundOperationName names it as a step of the history",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "SoundSamples",
-        "summary": "A sound as plain samples: what an operation reads and writes."
-      },
-      {
-        "kind": "type",
-        "name": "SoundRange",
-        "summary": "A stretch of a sound, from where it starts to where it ends, in seconds."
-      },
-      {
-        "kind": "type",
-        "name": "SoundOperation",
-        "summary": "One change to a sound's samples."
-      },
-      {
-        "kind": "const",
-        "name": "REPAIR_NAMES",
-        "summary": "What each repair is called."
-      },
-      {
-        "kind": "function",
-        "name": "soundOperationName",
-        "summary": "What an operation is called, as a step of the history: \"Repeat ×2\", \"Pitch -5 st\"."
-      },
-      {
-        "kind": "const",
-        "name": "SEAM",
-        "summary": "How long the seam between what an operation made and what it left is crossfaded, in seconds: no click at either end."
-      },
-      {
-        "kind": "function",
-        "name": "applySoundOperation",
-        "summary": "The sound an operation makes, at the same rate: of the whole sound, or of `range` alone, spliced back in with its seams crossfaded."
-      },
-      {
-        "kind": "function",
-        "name": "soundOperationTiming",
-        "summary": "How an operation moves the times in the stretch it changes: `\"scaled\"` by how much longer it makes it (Stretch, Speed), `\"cropped\"` to it alone (Crop), or `\"spliced\"`, where what it made starts where the stretch did and what follows moves by as much as it grew or shrank (Delete, Paste, Repeat, Add silence, and the rest, which keep its length)."
-      }
-    ],
-    "files": [
-      "lib/sound-operations.ts"
-    ],
-    "from": "@/lib/sound-operations",
-    "kind": "lib",
-    "name": "sound-operations",
-    "registryDependencies": [],
-    "usedBy": [
-      "clip-panel",
-      "process-menu"
+      "device-chain"
     ]
   },
   {
@@ -2775,47 +2123,7 @@
     "name": "undo-history",
     "registryDependencies": [],
     "usedBy": [
-      "history",
-      "use-arrangement"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "The state of an arrangement of clips on tracks, with its operations: selection, group moves and copies, split, duplicate, delete, adding and removing tracks, per-track mix and height, and undo and redo over tracks and clips",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "UseArrangementOptions",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "useArrangement",
-        "summary": "Holds the state of an arrangement of clips on tracks in a component, and the view of its tracks (the heights set by hand, the folded ones)."
-      }
-    ],
-    "files": [
-      "hooks/use-arrangement.ts",
-      "lib/arrangement-state.ts"
-    ],
-    "from": "@/hooks/use-arrangement",
-    "kind": "hook",
-    "name": "use-arrangement",
-    "registryDependencies": [
-      "arrangement",
-      "undo-history"
-    ],
-    "usedBy": [
-      "arranged-clip",
-      "arrangement-editor",
-      "arrangement-engine",
-      "arrangement-view",
-      "dawproject",
-      "device-view",
-      "mixer-view",
-      "timeline-markers",
-      "track-automation",
-      "use-time-selection"
+      "history"
     ]
   },
   {
@@ -2836,9 +2144,7 @@
     "name": "use-audio-levels",
     "registryDependencies": [],
     "usedBy": [
-      "mixer-view",
-      "needle-meter-demo",
-      "track-level"
+      "needle-meter-demo"
     ]
   },
   {
@@ -2908,31 +2214,6 @@
       "use-microphone",
       "use-play-switch"
     ]
-  },
-  {
-    "dependencies": [],
-    "description": "The computer's keyboard as a keyboard of notes, as in a DAW: the middle row from A plays the white keys and the row above the black ones, by where the keys sit; Z and X move an octave, C and V the velocity.",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "UseComputerKeyboardOptions",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "useComputerKeyboard",
-        "summary": "Plays notes from the computer's keyboard while `enabled` (`noteOfKey`'s layout): a key held is one note, released when the key is, or when the keys are turned off or the window loses focus."
-      }
-    ],
-    "files": [
-      "hooks/use-computer-keyboard.ts",
-      "lib/computer-keyboard.ts"
-    ],
-    "from": "@/hooks/use-computer-keyboard",
-    "kind": "hook",
-    "name": "use-computer-keyboard",
-    "registryDependencies": [],
-    "usedBy": []
   },
   {
     "dependencies": [],
@@ -3229,75 +2510,6 @@
       "block-utility",
       "block-vibe",
       "block-wah"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "The loudest sample of a recording, from the leaves of a streamed one or read in chunks a frame apart so a long one does not hold the page: what a waveform drawn on the GPU is scaled by, null until it is read",
-    "exports": [
-      {
-        "kind": "function",
-        "name": "useLoudest",
-        "summary": "The loudest sample of a recording, 0 to 1: what a waveform drawn on the GPU is scaled by, so a quiet recording still fills its lane."
-      }
-    ],
-    "files": [
-      "hooks/use-loudest.ts"
-    ],
-    "from": "@/hooks/use-loudest",
-    "kind": "hook",
-    "name": "use-loudest",
-    "registryDependencies": [],
-    "usedBy": [
-      "clip-panel"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "How loud a signal is while it plays, in LUFS, as streaming services and broadcasters measure it (ITU-R BS.1770): its momentary, short-term and integrated loudness, measured on the audio thread, as a live source refreshed every 100 ms without re-rendering",
-    "exports": [
-      {
-        "kind": "function",
-        "name": "useLoudness",
-        "summary": "How loud a signal is while it plays, as streaming services and broadcasters measure it (ITU-R BS.1770): its momentary (400 ms), short-term (3 s) and integrated loudness in LUFS."
-      }
-    ],
-    "files": [
-      "hooks/use-loudness.ts"
-    ],
-    "from": "@/hooks/use-loudness",
-    "kind": "hook",
-    "name": "use-loudness",
-    "registryDependencies": [],
-    "usedBy": [
-      "mixer-view"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "A selection rectangle for the clips of a timeline: drag across bare lane (with Shift, or in a multi-select mode) and the clips it touches join the selection",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "Marquee",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "useMarquee",
-        "summary": "A marquee for the clips: Shift and drag across bare lane draws a rectangle, and the clips it touches join the selection."
-      }
-    ],
-    "files": [
-      "hooks/use-marquee-selection.ts"
-    ],
-    "from": "@/hooks/use-marquee-selection",
-    "kind": "hook",
-    "name": "use-marquee-selection",
-    "registryDependencies": [],
-    "usedBy": [
-      "arrangement-editor",
-      "arrangement-view"
     ]
   },
   {
@@ -3667,174 +2879,6 @@
   },
   {
     "dependencies": [],
-    "description": "A stretch of time on some tracks of an arrangement, drawn by dragging across bare lanes, with its overlay and what the keyboard does with it: copy, cut, paste, duplicate, consolidate, loop, fade, delete and open time, each one step of undo.",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "UseTimeSelectionOptions",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "useTimeSelection",
-        "summary": "A stretch of time on some tracks, and what the keyboard does with it."
-      }
-    ],
-    "files": [
-      "hooks/use-time-selection.ts"
-    ],
-    "from": "@/hooks/use-time-selection",
-    "kind": "hook",
-    "name": "use-time-selection",
-    "registryDependencies": [
-      "arrangement",
-      "time-selection",
-      "use-arrangement"
-    ],
-    "usedBy": [
-      "arrangement-editor",
-      "arrangement-view"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "What the keyboard does with an arrangement's cursor: the arrows on the grid, Home and End, Up and Down to pick a track, Alt and the arrows to jump between locators and clip edges, M to add a locator.",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "UseTimelineCursorOptions",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "useTimelineCursor",
-        "summary": "What the keyboard does with an arrangement's cursor."
-      }
-    ],
-    "files": [
-      "hooks/use-timeline-cursor.ts"
-    ],
-    "from": "@/hooks/use-timeline-cursor",
-    "kind": "hook",
-    "name": "use-timeline-cursor",
-    "registryDependencies": [
-      "arrangement"
-    ],
-    "usedBy": [
-      "arrangement-editor"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "The grid of an arrangement's timeline: adaptive to the zoom or a fixed division, straight or triplet, snapping or not, its name for a menu button, and the changes Cmd/Ctrl + 1 to 5 make.",
-    "exports": [
-      {
-        "kind": "type",
-        "name": "GridChange",
-        "summary": "A change of the grid: finer or wider, triplets, snapping, or a grid fixed where it is (and following the zoom again)."
-      },
-      {
-        "kind": "const",
-        "name": "GRID_KEYS",
-        "summary": "Cmd/Ctrl + 1 to 5, by the key's place (`KeyboardEvent.code`) so it works on any keyboard layout."
-      },
-      {
-        "kind": "const",
-        "name": "GRID_DIVISION_OPTIONS",
-        "summary": "The divisions a grid menu lists, as `TimelineGridMenuItems` takes them: adaptive, which follows the zoom, then the fixed ones."
-      },
-      {
-        "kind": "interface",
-        "name": "UseTimelineGridOptions",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "useTimelineGrid",
-        "summary": "The grid of an arrangement's timeline: adaptive (lines as close as its density lets them at the zoom) or a fixed division, straight or triplet, snapping or not."
-      }
-    ],
-    "files": [
-      "hooks/use-timeline-grid.ts"
-    ],
-    "from": "@/hooks/use-timeline-grid",
-    "kind": "hook",
-    "name": "use-timeline-grid",
-    "registryDependencies": [],
-    "usedBy": [
-      "arrangement-editor",
-      "arrangement-view"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "The zoom of an arrangement's timeline: it fits the view beside the track headers until it is zoomed, zooms around a time that stays put on screen, fits a stretch of time, steps back through the zooms it left, and keeps its bars when the tempo changes.",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "UseTimelineZoomOptions",
-        "summary": ""
-      },
-      {
-        "kind": "function",
-        "name": "useTimelineZoom",
-        "summary": "The zoom of an arrangement's timeline, in px per second."
-      },
-      {
-        "kind": "type",
-        "name": "TimelineZoom",
-        "summary": "What `useTimelineZoom` returns."
-      },
-      {
-        "kind": "function",
-        "name": "useTimelineZoomValue",
-        "summary": "What `select` makes of the zoom drawn, for a component that shows it: rendered again only when that changes, such as the share of the fitted view a field shows or the spacing of a ruler's numbers."
-      }
-    ],
-    "files": [
-      "hooks/use-timeline-zoom.ts"
-    ],
-    "from": "@/hooks/use-timeline-zoom",
-    "kind": "hook",
-    "name": "use-timeline-zoom",
-    "registryDependencies": [],
-    "usedBy": [
-      "arrangement-editor",
-      "arrangement-view"
-    ]
-  },
-  {
-    "dependencies": [],
-    "description": "Reorders tracks: drag a track's grip to move it, with the view scrolling at its edges and a copy of its header under the pointer, or press Up and Down on the grip. With the grip, the copy and the line where the track would land.",
-    "exports": [
-      {
-        "kind": "interface",
-        "name": "TrackGhost",
-        "summary": "The copy of a track's header that follows the pointer: draw it fixed, at this box, with `ref` on it."
-      },
-      {
-        "kind": "function",
-        "name": "useTrackReorder",
-        "summary": "Reorders the tracks of a timeline: drag a track's grip to move it, or press Up or Down on it."
-      }
-    ],
-    "files": [
-      "hooks/use-track-reorder.ts",
-      "components/audio-ui/track-grip.tsx"
-    ],
-    "from": "@/hooks/use-track-reorder",
-    "kind": "hook",
-    "name": "use-track-reorder",
-    "registryDependencies": [
-      "sortable-drag"
-    ],
-    "usedBy": [
-      "arrangement-editor",
-      "arrangement-view"
-    ]
-  },
-  {
-    "dependencies": [],
     "description": "Note players: what a MIDI track plays through, all taking notes the same way, and the voice pool that plays an instrument of the library with a voice for each note it holds, the oldest given up first.",
     "exports": [
       {
@@ -3874,7 +2918,6 @@
       "polyphony"
     ],
     "usedBy": [
-      "arrangement-engine",
       "arrangement-player",
       "drum-rack",
       "instrument-rack"
@@ -3903,7 +2946,6 @@
     "name": "web-audio",
     "registryDependencies": [],
     "usedBy": [
-      "arrangement-engine",
       "block-audio-editor",
       "block-device-chain",
       "block-drum-machine",

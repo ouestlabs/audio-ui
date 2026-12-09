@@ -1,6 +1,6 @@
 ---
 title: Arrangement
-description: "A DAW's arrangement: a zoomable timeline with a ruler that seeks and lanes of clips, and the parts around it, its state, clips, tracks, locators, automation and MIDI playback, each installed on its own."
+description: "A DAW's arrangement: a zoomable timeline with a ruler that seeks and lanes of clips, and the arrangement over the models, with tracks, clips of sound and of notes, takes, automation, markers and the clip view."
 component: true
 base: base
 ---
@@ -27,7 +27,7 @@ base: base
 
 <ComponentPreview styleName="ui-sdk-nova" name="block-timeline" />
 
-An arrangement is tracks of clips along a song. It comes in two layers that install together and apart. The **timeline** draws and moves the clips on a zoomable ruler: lanes, regions, a playhead, ticks in bars or in time, and scrollbars. The **arrangement parts** hold what a DAW's arrangement needs around it: the state, the clips, track reordering, locators and time signatures, automation and MIDI playback. Each is a file you own, takes its state as values and reports changes through callbacks, so the arrangement can live in your own store and play through an engine of your own.
+An arrangement is tracks of clips along a song. The **timeline** draws and moves the clips on a zoomable ruler: lanes, regions, a playhead, ticks in bars or in time, and scrollbars. It takes its state as values and reports changes through callbacks, so the arrangement can live in your own store and play through an engine of your own. The arrangement above is the timeline over the [models](/docs/models): tracks, clips of sound and of notes, takes, automation, markers and the clip view under them, played by the [arrangement player](/docs/lib/arrangement-player).
 
 </ForFrameworks>
 
@@ -41,7 +41,7 @@ The timeline's behavior is a few files, the primitive, written on the UI SDK ker
 
 <ForFrameworks only="react">
 
-The whole arrangement installs with `npx shadcn@latest add @audio-ui/arrangement-editor`: every part below, with the timeline. A part installs alone by its name (`@audio-ui/arranged-clip`, `@audio-ui/use-track-reorder`…). The preview above is `@audio-ui/block-timeline`, an arrangement on the [models](/docs/models): clips of sound and of notes on tracks, take and automation lanes, markers, meter and tempo changes, and the clip view under it, with a transport that plays and records. The sound of an audio clip is edited by [clip-editor](/docs/lib/clip-editor). The steps below are the timeline on its own.
+The preview above is `@audio-ui/block-timeline`, an arrangement on the [models](/docs/models): clips of sound and of notes on tracks, take and automation lanes, markers, meter and tempo changes, and the clip view under it, with a transport that plays and records. The sound of an audio clip is edited by [clip-editor](/docs/lib/clip-editor). The steps below are the timeline on its own.
 
 </ForFrameworks>
 
@@ -335,7 +335,7 @@ const [height, setHeight] = useState<number | undefined>();
 
 You put the header's controls in it, such as solo, mute and gain. The track does not know about them.
 
-The block reorders tracks by their grip, the bar at the track's left edge: press it and drag. A copy of the track's header follows the pointer, the dragged track stays in place faded, and a line marks the place it would land in. Near the top or bottom of a view that scrolls, the view scrolls on its own while the track is held. The arrow keys move a focused grip one place up or down, and every move is one undo step with its clips. The move is `moveTrack(id, index)` in `useArrangement`; it uses a pointer drag rather than the browser's drag and drop, so it does not depend on how the browser handles a drag.
+The block reorders tracks by dragging their header, and the arrow keys move a focused track one place up or down: each move is one step of undo with its clips, the [tracks](/docs/models/tracks) model's `move`.
 
 ### Clips
 
@@ -433,25 +433,7 @@ The ticks read the timeline's units as quarter notes. `scale="bars"` counts bars
 
 ### Zoom and grid
 
-Two hooks hold what the view needs to zoom and snap, so every arrangement zooms and snaps the same way:
-
-```tsx
-import { GRID_DIVISION_OPTIONS, useTimelineGrid } from "@/hooks/use-timeline-grid";
-import { useTimelineZoom } from "@/hooks/use-timeline-zoom";
-
-const viewportRef = useRef<HTMLDivElement>(null);
-const view = useTimelineZoom({ duration, viewportRef });
-const grid = useTimelineGrid({ tempo, zoom: view.zoom });
-
-<Timeline duration={duration} snapStep={grid.snapStep} {...view.timeline}>
-  <TimelineViewport ref={viewportRef}>
-    <TimelineLane gridStep={grid.snapStep}>…</TimelineLane>
-  </TimelineViewport>
-</Timeline>
-```
-
-- [`useTimelineZoom`](/docs/hooks/use-timeline-zoom) fits the whole arrangement in the room beside the track headers until it is zoomed, and never goes wider. The timeline holds the zoom and `zoom` follows it as a live source, so a pinch renders only what reads it (`useTimelineZoomValue`). A Cmd/Ctrl + scroll zooms around the pointer; `zoomAround(at, factor)` keeps a time where it is on screen, as the + and - keys do around the cursor, `zoomTo(start, end)` fits a stretch (Z on the selection), and `zoomBack()` steps back through the windows they left (X). `setRatio` sets the zoom as a share of the fitted view, and `rescale(ratio)` keeps it on the same bars when the tempo changes.
-- [`useTimelineGrid`](/docs/hooks/use-timeline-grid) is the grid: adaptive or a fixed division, triplet, snapping. `step` is what the lanes draw, `snapStep` what gestures snap to (0 with snapping off), and `label` names it for the button that opens `TimelineGridMenuItems` with `GRID_DIVISION_OPTIONS`. `change` is what Cmd/Ctrl + 1 to 5 do, by the key's place in `GRID_KEYS`: a finer or wider grid, triplets, snapping, and a grid fixed where it is or following the zoom again.
+Over the models, the zoom is an [axis](/docs/models/axis) and the snap a [grid](/docs/models/grid): the axis fits the arrangement in the room beside the track headers until it is zoomed, zooms around the pointer and steps back through the windows it left; the grid is adaptive or a fixed division, triplet, snapping or not. The preview above is built on both.
 
 ### Placing your own parts
 
@@ -467,336 +449,11 @@ Every lane sets a `--timeline-unit` CSS variable, the width of one unit. Parts a
 
 ## The arrangement
 
-The parts on this page hold the arrangement and fill in what a DAW's arrangement needs around the timeline.
-
-### The state
-
-- `arrangement` (`npx shadcn@latest add @audio-ui/arrangement`) is the document: the types of a clip, a track and a mix, and what reads them. An audio clip names the recording it plays in `recording`, which every piece and copy of it keeps, and a track's `devices` and `sends` are its chain and what it sends to the return tracks. `clipReach` is how far a clip can stretch, `playedNotes` where a MIDI clip's notes play, and `mixAt` what a track plays at a point of the song. Its edits ship with `use-arrangement`, in `lib/arrangement-state`: `lay` puts a clip on a track so it covers what is under it, `land` drops a dragged group (or its copies) on another track, `shiftTrack` and `otherSelected` are what a group drop needs, and `scaleValue` rescales a clip when the tempo changes. Tracks are passed as an order of ids, so nothing assumes how many there are.
-- `use-arrangement` is the state: tracks, clips, selection, each track's mix, its device chain and its sends, the return tracks and the main track, each track's height, the tempo, the time signatures, the locators and the loop, and every operation on them. It keeps undo and redo over all of them together.
-- `use-marquee-selection` is the rectangle that selects the clips it touches.
-
-```tsx
-const arrangement = useArrangement({
-  duration, // the length of the song in seconds when it starts; a change of tempo scales it
-  initialClips,
-  initialLocators, // { at, name }[], in seconds
-  initialLoop, // { on, range: [start, end] }
-  initialTracks, // { id, name, color, kind?, mix?, devices?, sends? }[]
-  initialReturns, // the return tracks, [] by default
-  initialMain, // the main track, MAIN_TRACK by default
-  tempo, // { bpm, beatsPerBar, beatUnit }
-});
-
-arrangement.clips; // what the arrangement holds, with tracks, tempo, signatures, locators, loop and duration
-arrangement.dispatch({ type: "add-track" }); // every change is a command; it returns the state after it
-arrangement.dispatch({ type: "undo" });
-```
-
-The state is a plain value and a change is a command of `ArrangementCommand`, which `lib/arrangement-state`'s `apply(state, command)` takes: a pure function, so the arrangement runs, and is tested, with no React. The hook holds the state and returns it with `dispatch`, which returns the state after the command. A command that changes nothing returns the same state and adds no step to the history.
-
-- **Clips**: `add-clip`, `change-clip` (what `Timeline.Clip` reports on a drag, by `id`), `commit-clip` (lands the drag, on another track too), `edit-clip`, `remove-clip`, `rename-clip`, `set-fade-shape` (a fade's curve, as one undo step), `crop-clip`, `clip-action` (a clip's menu: duplicate, split, switch off, delete), `duplicate-selection` and `split-cursor` (`at` and the shortest piece `step` come with the command, since the host knows the playhead). A drag is a burst that `settle-clip-edit` closes into one step. A clip that `commit-clip` lands or `edit-clip` changes past the end of the arrangement makes it longer, `duration` growing to hold it in the same step.
-- **Selection**: `select-clip` (`id`, `additive`), `select-clips`, `select-all`, `select-track` (`id`, `additive`), `clear-selection` and `toggle-selected`. The hook returns `selectedIds`, `selectedTracks` and `selection`.
-- **Tracks**: `add-track` (with a `name`, as a dropped file gives one, and an `id` it takes while no track has it, so a `batch` can put clips on the new track; `kind: "return"` adds a return track, named by its letter, after the others), `remove-track` (a return takes every send to it with it; the main track stays), `rename-track`, `duplicate-track` (the track with its clips and its mix, placed after it), `move-track`, `set-mix` (a switch: mute, solo) and `change-mix` (a drag of the gain or the pan, closed by `settle-clip-edit`), and `set-track-color` (an index or a CSS hex). A track's mix is its `mix`, so it is undoable; `mixOf(track)` is what a header reads. `heights`, `resizeTrack`, `folded` and `toggleFold` stay in the hook, since they are the view and not the document. `copyOf(time)` is a read, not a command: what a copy would hold.
-- **Devices**: a track's chain is its `devices`, from first to last, each `{ id, device, state, on?, instrument?, key? }`: `device` is the device's stable id, such as `audioui.compressor`, and `id` the place it holds, which stays the same as it moves. `add-device` puts one at `index` or at the end, `move-device` moves it along the chain or to another track's with `to`, `remove-device` and `toggle-device` (switched off, it passes the sound on unchanged) are one step each, `set-device` sets its state as one step and `change-device` is a turn of a knob, closed by `settle-clip-edit`. An instrument (`instrument: true`) goes first on a MIDI track, in place of the one there was, and no effect goes before it; it goes on no other track. A device that takes a sidechain, such as the Ducker, listens to the track its `key` names, that track's sound after its devices and before its volume, so a muted kick still keys: `set-device-key` sets it, or `null` for its own sound, and only a track of clips other than its own can key it. The commands take the id of any track: one of the tracks, a return or the main track.
-- **Sends and returns**: `set-send` and `change-send` (a drag, closed by `settle-clip-edit`) set how much a track sends to a return, `{ track, to, level }`, a gain from 0 (silence, the default) to 1 (0 dB). `set-send-mode` sets whether a return takes what it is sent before the senders' volume, pan and switch (`pre`) or after. The return tracks are `returns` and the main track `main`, which the mix commands (`set-mix`, `change-mix`, `rename-track`, `set-track-color`) reach by their ids like any track; `allTracks(doc)` and `trackOf(doc, id)` read them all.
-- **Time**: `clear-time`, `paste`, `remove-time`, `insert-time`, `consolidate-time` and `fade-time` act on a time selection (`{ range, tracks }`), and `copyOf(time)` copies one; `insert-time` and `remove-time` move the locators, the time signatures and the automation after the stretch with the clips (`marksAfterInsert`, `marksAfterRemove`, `automationAfterInsert`, `automationAfterRemove`); a locator in a stretch removed goes with it, one at its start too, a time signature in it starts where it did, and `remove-time` brings the loop along (`loopAfterRemove`: a time inside it comes back to where the stretch began); an envelope holds its value across time inserted; `set-duration` keeps every automation point at its time (`automationForDuration`); `lib/arrangement-state` holds them as pure functions: `copyTime`, `clearTime`, `pasteTime`, `deleteTime`, `openTime`, `consolidate`, with `crossfade` for a fade where two clips meet, given to both. `consolidate-time` merges a MIDI track's notes; for an audio track, render its clips with `renderTrackClips(doc, track, range, recordings)` from `arrangement-engine` (they play without the track's chain), keep the result as a recording, and name it in the command's `rendered`, by track. `audioClipsIn(clips, track, range)` says which clips a track would render. `useTimeSelection` calls `onConsolidate(time)` on Cmd/Ctrl + J for that. Without one, an audio track takes a copy of its first clip.
-- **Tempo, signatures, locators and the loop**: `set-tempo` keeps the musical positions, so every time in the document is scaled to the new bar and a MIDI clip three bars long stays three bars long, as one undo step, since each step of the history carries its own tempo. A recording follows the tempo only when it is warped, through its markers, the recording itself staying as it is; one that is not warped keeps its speed, so its start follows the bar and it lasts as many seconds as before, and where that runs it into the next clip it ends there (`settleOverlaps`). Then `add-signature`, `set-signature`, `move-signature` and `remove-signature`, `add-locator`, `rename-locator` and `remove-locator`, `set-loop` (`{ on, range }`, either one) and `change-loop`, a drag of the range that is one step once `settle-clip-edit` closes it, and `set-duration`, which changes the song's length without a step. The hook returns `tempo`, `signatures`, `locators`, `loop` and `duration`.
-- **History**: `undo` and `redo`, and `canUndo` and `canRedo`. `batch` (`{ commands }`) applies several commands in order as one step, each seeing what the one before it did: what one gesture that makes several changes sends, such as files dropped to make a track each.
-
-### The arrangement view
-
-`arrangement-view` (`npx shadcn@latest add @audio-ui/arrangement-view`) is the whole arrangement as one controlled element: the loop, the ruler, the locators and time signatures, a row per track with its header, meter, automation and clips, the return and group tracks, the main track last, and the row under the last track that takes dropped files. Everything plays through the main track: its row picks it, so its devices show, and it takes a device dropped on it, its volume, its pan and its envelopes, with no solo, mute, rename or delete. It is the view the preview above and the workstation draw their tracks with. State comes in through the hooks of the parts below, and every change goes out as a command or a callback, so it runs over an engine of your own.
-
-```tsx
-<ArrangementView
-  arrangement={arrangement} // useArrangement
-  automation={automation} // useTrackAutomation
-  engine={engine} // useArrangementEngine: the position and the meters
-  findDevice={(id) => library.find(id)} // a device's description, for the automation chooser
-  getCursor={getPosition} // where the cursor is, read when it is needed
-  liveTake={null} // a take recording now, drawn as it grows
-  markers={markers} // useTimelineMarkers
-  onAddMidiClip={(track, at) => {}} // a double-click on a MIDI lane
-  onEditClip={() => {}} // a clip's title bar pressed, or its menu's Edit
-  onFiles={(files, track, at) => {}} // track is NEW_TRACK under the headers
-  onSeek={seek}
-  onSelectTrack={selectTrack}
-  peaksOf={(clip) => peaks.get(clip.id)} // what a clip draws of its sound
-  reading={[]} // files dropped and still being read
-  selectedTrack={selectedTrack}
-  timelineGrid={grid} // useTimelineGrid
-  timelineZoom={zoom} // useTimelineZoom
-  timeSelection={timeSelection} // useTimeSelection
-  viewportRef={viewportRef}
-/>
-```
-
-Past the arrangement's end, the view shows room, shaded on the tracks: four bars, or a tenth of its length on a long song. A clip moved or stretched into it makes the arrangement longer as it lands. Give the zoom the length with that room, `useTimelineZoom({ duration: shownLength(duration, tempo), viewportRef })`, so it fits all of it.
-
-What an app owns stays out of the view. `peaksOf` gives the peaks of the sound a clip plays, and `sourceOf` its recording (`{ samples, channels, sampleRate }`): given it, and WebGL 2 there, a clip draws its waveform on the GPU, every column its exact lowest and highest sample at any zoom and a row a channel on a tall track, all the clips on the page's one WebGL context, read from where the clip was cropped from its recording (`sourceFrom`); a reversed clip is drawn from its peaks. `findDevice` the description of a device by its id, and `shortcuts` the keys to show beside each kind of track in the add-track menu. `onArm` and `armed` add an Arm button to the tracks that record, `onDevice` makes the view take a device dragged from `device-browser`, and `multiSelect` makes a press add to the selection, for a touch screen. Leave a prop out and what it drives is not drawn.
-
-### Arranged clips
-
-`ArrangedClip` (`npx shadcn@latest add @audio-ui/arranged-clip`) is a clip of the arrangement on its track's lane: drag its title bar to move it (with Alt, a copy), its edges to trim it into its source, the top corners of a recording to fade it, and pick a fade's curve from the menu of its handle; a MIDI clip has no fades, since its notes play whole. Held near an edge of the view, a moved or trimmed clip scrolls it, so it can go past what is on screen or to a track below; let go off the tracks (over the ruler, or the rows under the last track), a moved clip goes to the nearest track that takes it, a recording to an audio track and a MIDI clip to a MIDI one. Double-click its title to rename it in place; right-click it for its menu (edit, rename, duplicate, split at the cursor, switch off, delete), which selects it first and shows the keys the timeline runs them with: `Cmd` / `Ctrl` + `D`, `Cmd` / `Ctrl` + `E`, `0` and `Delete`. A MIDI clip draws its notes across its body and an audio clip its waveform, from the `peaks` of its source, and a looped clip has no end while a warped one lasts as long as its warp stretches its source: `clipReach(clip)` in `lib/arrangement` gives how far a clip can be stretched, `undefined` when it loops.
-
-```tsx
-import { ArrangedClip, ArrangedClipGhost } from "@/components/audio-ui/arranged-clip";
-
-<TimelineLane>
-  {clips
-    .filter((clip) => clip.track === track.id)
-    .map((clip) => (
-      <ArrangedClip
-        clip={clip}
-        describe={describe}
-        key={clip.id}
-        onAction={(action, id) =>
-          arrangement.dispatch({
-            type: "clip-action",
-            action,
-            id,
-            at: clock.getSnapshot(),
-            step: bar / 4,
-          })
-        }
-        onChange={(id, value, details) =>
-          arrangement.dispatch({ type: "change-clip", id, value, details })
-        }
-        onCommit={(id, details) =>
-          arrangement.dispatch({
-            type: "commit-clip",
-            id,
-            copy: Boolean(details.copy),
-            track: details.lane instanceof HTMLElement ? details.lane.dataset.track : undefined,
-          })
-        }
-        onFadeShape={(id, edge, shape) =>
-          arrangement.dispatch({ type: "set-fade-shape", id, edge, shape })
-        }
-        onRemove={(id) => arrangement.dispatch({ type: "remove-clip", id })}
-        onRename={(id, name) =>
-          arrangement.dispatch({ type: "rename-clip", id, name })
-        }
-        onSelect={(id, additive) =>
-          arrangement.dispatch({ type: "select-clip", id, additive })
-        }
-        selected={arrangement.selectedIds.includes(clip.id)}
-        swatch={arrangement.mixOf(track).color}
-        trackName={track.name}
-      />
-    ))}
-</TimelineLane>;
-```
-
-While a clip is dragged with Alt, `arrangement.copying` lists the originals: draw an `ArrangedClipGhost` for each, where it stays. `lift` and `onLift` move the rest of a selection up or down with the clip being dragged across tracks.
-
-With snapping on, a dragged clip or loop also lands on the edges of the other clips, the locators and the loop, through `snapPoints`. Where two clips meet, the fade-out of one and the fade-in of the next move together, as a crossfade, and a dashed line shows how far a fade being dragged can go.
-
-`useArrangedClips` ships with them and wires a clip to the arrangement's commands. Spread `clipProps(clip)` on `ArrangedClip`, with what draws it (`describe`, `peaks`, `swatch`, `trackName`), and draw `ghostsOn(trackId)` with `ArrangedClipGhost` for the originals of a copy dragged with Alt. A clip dropped on a track moves to it if the track takes what it holds, and let go off the tracks it goes to the nearest one; the rest of a selection follows a clip dragged up or down. `ArrangedTake` draws a take while it records: from `from` to the live `position`, its `levels` (the loudest of each equal stretch so far, a live list) as they come in.
-
-### Arranged tracks
-
-A track's header is `TimelineTrackControls`, from the timeline: its name, gain, pan, mute, solo, color, fold and menu. Where a mixer shows each track's gain and pan, as a workstation's does under the tracks, `mixControls={false}` on `ArrangementView` (or on the header) leaves them to it, and the header keeps its name, solo, mute and arm. Its `meter` takes a level down its right edge: `TrackLevel` (`npx shadcn@latest add @audio-ui/track-level`), given `analysers={engine.meter(track.id)}`, is the one that goes there. [`useTrackReorder`](/docs/hooks/use-track-reorder) moves tracks: give each track a grip, and drag the grip, or press Up or Down on it. Its Solo, Mute and Arm are one toggle group: pressed, Solo is tinted with `--solo` and Mute with `--mute`, a blue and an amber when the theme sets neither, and Arm is a red `Led`. `SWITCH_TONES` gives those two looks to switches of your own, such as a mixer's. A track's color is an index into `TRACK_COLORS`, or a CSS hex of the user's own (`color: "#3e63dd"`): the header's menu has a Color submenu with the palette and a Custom entry that opens the browser's color picker. `trackSwatch(color)` gives the classes and the style that paint either one, for a strip or a dot of your own.
-
-```tsx
-import {
-  TrackGrip,
-  TrackReorderGhost,
-} from "@/components/audio-ui/track-grip";
-import { useTrackReorder } from "@/hooks/use-track-reorder";
-
-const reorder = useTrackReorder({
-  onMove: (id, index) => dispatch({ type: "move-track", id, index }),
-  order: tracks.map((track) => track.id),
-});
-
-<TimelineTrack>
-  <TimelineTrackHeader>
-    <TrackGrip
-      dragging={reorder.draggingId === track.id}
-      trackName={track.name}
-      {...reorder.gripProps(track.id)}
-    />
-    …
-  </TimelineTrackHeader>
-</TimelineTrack>;
-
-<TrackReorderGhost
-  ghost={reorder.ghost}
-  ghostRef={reorder.ghostRef}
-  trackName={dragged?.name}
-/>;
-```
-
-The grip sits in its track's row, inside the `Timeline`. While a track is dragged, `draggingId` is the track, and it shows dimmed where it would land, the other rows aside. `ghost` is the box of its header, and `TrackReorderGhost` draws the copy under the pointer, fixed, which the drag moves without a render and settles into the gap. The view scrolls when the pointer nears its top or bottom edge, and `Escape` puts the track back. With `blockOf`, the tracks of a group move with it. The grip and the copy ship with the hook, in `components/audio-ui/track-grip`.
-
-### Groups
-
-A track can sit in a group track: it names it in `group`, and a group's tracks follow it in `tracks`. The group is a track of its own (`kind: "group"`), with its chain, its mix and its sends, and the tracks in it play into it instead of into the main track. A group can hold groups.
-
-- `{ type: "group-tracks", ids }` puts tracks into a new group where the first of them was. `{ type: "ungroup", id }` dissolves one, its tracks going up a level.
-- A group moves, is duplicated and is removed with its tracks; a track moved among a group's tracks joins it.
-- `TimelineTrackControls` puts "Group" and "Ungroup" in a track's menu when given `onGroup` and `onUngroup` (give `onUngroup` to a group track only).
-- `TimelineTrackControls` leaves out its gain and pan when given `output={false}`: for a track with no output, such as a MIDI track with no instrument.
-- `TimelineTrackControls` leaves out its solo and mute when given `switches={false}`: for the main track, which everything plays through.
-- `unfoldedTracks` (from `useArrangement`) leaves out the tracks of a folded group. `trackBlock` and `trackDepth` give a group's tracks and how deep a track sits, to indent its header.
-- `ArrangedGroupPreview`, from `arranged-clip`, draws on a group's lane what its tracks play.
-
-### Time selections
-
-`useTimeSelection` is a stretch of time on some tracks and what the keyboard does with it: [`useTimeSelection`](/docs/hooks/use-time-selection).
-
-### Locators and time signatures
-
-`TimelineLocator` and `TimelineSignature` (`npx shadcn@latest add @audio-ui/timeline-markers`) go on a lane of their own, and stand on their time with their line. A locator is a named point: press it to put the cursor there, double-click it to play from there, drag it or press Left and Right to move it on the grid (Cmd/Ctrl lets go of the grid), press Enter or pick Rename in its menu to rename it, Delete to take it away. A change of time signature moves the same way. The block's M adds one at the cursor, and Alt with the arrows jumps from one to the next. A locator given `onLoopToNext` has "Loop to the next locator" in its menu: the loop from it to the next one, or to the end, turned on.
-
-```tsx
-import { TimelineLocator, TimelineSignature } from "@/components/audio-ui/timeline-markers";
-
-<TimelineLane>
-  {locators.map((locator) => (
-    <TimelineLocator
-      key={locator.id}
-      locator={locator}
-      onJump={seek}
-      onMove={moveLocator}
-      onPlay={playFrom}
-      onRemove={removeLocator}
-      onRename={renameLocator}
-      step={grid}
-    />
-  ))}
-</TimelineLane>;
-```
-
-`useTimelineMarkers` ships with them and holds the commands: spread its `locator` on `TimelineLocator` and its `signature` on `TimelineSignature`, with `editing` set for the change `editingSignature` names. `addLocator` puts a locator at the cursor, `addSignature` a change, opened to be typed. `TimelineBarMarks`, inside a `TimelineRuler`, numbers the bars through those changes, every few bars at a far zoom, and hatches the ones a change cuts short.
-
-`useTimelineCursor` is what the keys do with the cursor: M adds a locator, Alt and the arrows jump between locators and clip edges, the plain arrows move it on the grid: [`useTimelineCursor`](/docs/hooks/use-timeline-cursor).
-
-The Signature strip holds time-signature changes: its + adds one at the cursor, in the signature already there, ready to be typed (such as 7/8). From a change on, bars are counted in its signature: the ruler's numbers, the hatched partial bar a change cuts short, and the position in the transport all follow, through `barsOf` and `barsBeatsWith` from `@/lib/engine/time`. On a change, Left and Right move it by a grid step, Enter edits it and Delete takes it away. The grid's bar-long divisions and the tempo stay those of the song's start. Which change is being typed is yours to hold (`editing` and `onEditingChange`), so a change just added opens ready to type. `parseSignature("7/8")` reads what is typed.
-
-### Audio files
-
-Drag an audio file from the desktop onto an audio track: the track is outlined while the file is over it, and let go, the file becomes a clip at the grid line under the pointer (anywhere with Cmd/Ctrl), named and as long as the file. Several files follow each other on the track, and a file let go anywhere else in the view does nothing. The block decodes a file at the engine's rate with `decodeAudioChannels` from `lib/audio-decode` (`npx shadcn@latest add @audio-ui/audio-decode`), keeps it as a recording the clip names (`recording`), and takes its peaks with `computePeaks` from `@/lib/engine/analysis`: the clip draws its waveform, and it plays.
-
-A file comes in warped, in Beats, so it plays in time at the arrangement's tempo: `analyzeBeat` from [`@/lib/engine/analysis`](/docs/engine/analysis#a-recording-as-it-comes-in) reads its tempo once, as it is decoded, with `@audio/beat-detect`, then fits the beat grid on its transients (`detectTransients` from `@/lib/engine/analysis`), so a tempo between whole BPM holds over a long file; `warpOnImport` warps the clip. A short file that 1, 2, 4, 8 or 16 bars fit at that tempo is taken as that loop, its tempo the one its length gives; a longer one gets a warp marker on the first beat of each bar, moved onto the nearest transient, and starts on its first beat. The clip panel's BPM shows the tempo it was read at: if a loop was read at twice or half its tempo, ÷2 or ×2 sets it right. A file with no attack, silence or noise, plays as recorded.
-
-```ts
-import { analyzeBeat } from "@/lib/engine/analysis";
-import { warpOnImport } from "@/lib/arrangement";
-
-const clip = warpOnImport(laidDown, analyzeBeat(channels, sampleRate), tempo);
-```
-
-### Automation
-
-Press **A**, or the automation button, for automation mode: each track's header gets a chooser of what its lane shows, Volume or Pan, and its lane the envelope of that parameter over its clips (`automation-envelope`, `npx shadcn@latest add @audio-ui/automation-envelope`). Until the track has one, the line stands faint at the mix's value; double-click it to add a point, drag a point to move it on the grid (its level stays free), drag the small handle on a segment to bend it, and double-click a point to take it away. Beside the line, a press reaches the lane and the clips as before. Each track's channel follows its envelopes as it plays. Moving an automated gain or pan by hand overrides it: the envelope greys, the mix plays, and **Re-enable automation** in the toolbar (or drawing on the envelope) brings it back. In `lib/arrangement`, a track keeps its `automation` per parameter as points across the whole arrangement, `x` from 0 to 1, so a tempo change keeps them in place; `automationAt` reads one, `volumeGain` and `panPosition` turn its values into a gain and a pan, and `mixAt` gives what a track plays at a point of the song.
-
-`TrackAutomationChooser` and `TrackAutomation` (`npx shadcn@latest add @audio-ui/track-automation`) are those two parts: the chooser goes in the track's header (`TimelineTrackControls` takes it as children), the envelope in its lane. `AUTOMATED_PARAMETERS` lists a track's own parameters, Volume and Pan. Its devices' parameters, and its racks' macros, can have an envelope too: `deviceTargets(track.devices, libraryDevice)` lists them, device by device, for the chooser's `targets` and the envelope's, and the engine sets each to where its envelope stands every 10 ms, playing and in an export. An envelope of a device is keyed `device:<device>:<parameter>` (`deviceParameterKey`); a device removed takes its envelopes along, and a duplicate's follow its new ids. `useTrackAutomation` ships with them and holds the mode; tell it a device's parameters moved by hand with `deviceMoved(trackId, device, parameters)`, and those automated play as set until `reenable`. For the controls to move with their envelopes as the arrangement plays, give them what these return, each rendering only when what it shows changes: `useAutomatedMix(track, following)` for a fader and a pan, `useAutomatedDevice(track, device, denormalize, following)` for a device's panel (keep only what the hand moved when it calls back: it hands over its whole state), `useAutomatedRack(track, device, rack, following)` for a rack's macros, with `following` as `{ duration, overridden, position }`:
-
-```tsx
-import { useTrackAutomation } from "@/hooks/use-track-automation";
-
-const automation = useTrackAutomation({ dispatch, tracks });
-const engine = useArrangementEngine({ doc, overridden: automation.overridden, recordings });
-
-<TimelineTrackControls onMix={automation.changeMix} …>
-  {automation.automating ? (
-    <TrackAutomationChooser
-      onClear={automation.clear}
-      onParameterChange={automation.show}
-      parameter={automation.parameterOf(track.id)}
-      targets={deviceTargets(track.devices ?? [], libraryDevice)}
-      track={track}
-    />
-  ) : null}
-</TimelineTrackControls>;
-```
-
-`automating` and `toggle` are the mode, `parameterOf` and `show` what each lane shows. A gain or a pan moved through `changeMix` overrides an automated one: `overridden` lists, by track, what plays its mix instead, for the engine and for `TrackAutomation`'s greyed line, until `reenable` (`anyOverridden` says when to offer it) or until `edit` draws that envelope again. `clear` takes an envelope away in one step of undo.
-
-### MIDI clips
-
-A track can also hold MIDI: in the block, every track is, Drums, Bass, Organ, Lead and Pad, and **+ MIDI** under the tracks adds one. A MIDI clip draws its notes across its body and, picked, opens on a piano roll in the clip panel (`midi-clip-panel`, `npx shadcn@latest add @audio-ui/midi-clip-panel`), with the same strip, and its Clip and Loop boxes in a column beside the roll. A bar over the roll carries Draw, Notes and View. Notes holds the commands of the [note edit menu](/docs/components/base/note-edit-menu) by what they change, Time, Pitch, Play and Velocity, and Duplicate the loop, which plays the loop's notes again after it: each acts on the selected notes or every note, and the same menu opens on a right-click on the roll, its keys working while the roll has the focus. View folds the roll to its notes and picks the lane under them, velocity or chance. Draw notes a grid step at a time, drag the loop brace on its ruler, move, stretch and edit them as in the [piano roll](/docs/components/base/piano-roll), and each edit is one undo step of the arrangement. Double-click a bare MIDI lane for an empty clip a bar long, which loops as it is stretched. While the arrangement plays, their notes go to the instrument of the track's chain (in the block, a drum rack with a Drum Synth on every pad on Drums, a mono synth on Bass, an organ on Organ and on Lead, and a string machine on Pad), each at its frame of the audio clock, through the track's channel; a key pressed in the piano roll plays the same instrument. In `lib/arrangement`, a track's `kind` is `"audio"` or `"midi"`, a MIDI clip keeps its `notes` in its source's time, and `playedNotes` gives where they play through the clip's offset and loop.
-
-### Drums
-
-Drums are MIDI too, as the block's are: a MIDI track whose instrument is a [drum rack](/docs/components/base/rack#drum-racks), each pad playing a [Drum Synth](/docs/components/base/drum-synth) through its own effects, so every hit is a note you can edit, every sound a device you can shape. Give the clip panel the rack's pads, `pads`, as `{ note, name }` from top to bottom, and a drum clip opens on its steps: a row per pad (`drum-step-editor`, `npx shadcn@latest add @audio-ui/drum-step-editor`, over the [sequencer](/docs/components/base/sequencer)). Press a step to switch it, and drag across to paint; with Repeat on, in the bar where Draw is on the roll, a press on a step that plays makes it a roll, two, three or four hits across the step, and back to one. A step is drawn fainter the softer it plays, so a ghost note shows as one, and while the clip plays, the view keeps the step being played in sight. A pad's name sounds it through `onPadOn`, and its menu fills the row every 2, 4 or 8 steps, or clears it. The steps are the clip's notes, seen another way: Roll, in the View menu, shows the same notes on the piano roll, its keys named after the pads, with their velocity and chance in the lane under them, and a note off the grid still lights its step. `drum-steps` (`npx shadcn@latest add @audio-ui/drum-steps`) holds the reading and the edits, `stepsOf` (each step's velocity, chance, shift and `repeats`), `withStep`, `withStepLevel`, `withStepRepeats` and `filledEvery`, for a step editor of your own. `DrumStepEditor` draws its own Repeat toggle, or none given `repeating`, for a host that draws it, as the panel does.
-
-The Groove box swings a clip, drums or not: its off-beats, the eighths or the sixteenths, play late, up to a third of a step, a triplet's feel, while its notes stay on the grid. A clip keeps it as `swing: { amount, division }`, and `playedNotes(clip, beat)` plays it, given how long a beat lasts; `swungTime` is the curve. Give the panel `swing` and `onSwingChange`, which passes `null` for a straight clip. Give it `position`, the arrangement's position as a live value, and `start`, where the clip starts on it, and while the arrangement plays the clip, a playhead runs across its roll and the steps light the one playing; `useClipPlayhead`, from `clip-view`, is where the clip panels read it.
-
-The Scale menu, in the bar with `onScaleChange`, picks the clip's scale: on, the roll marks its rows and Fold keeps them as well as the ones with notes. A clip keeps it as `scale: { root, name, on }`, off as well as on. Its menu offers the keys `keyNotes` and `keyAudio` are likeliest in, three at most: pass every MIDI clip of the song but the drums', and the sound of its audio clips, each recording's `audioChroma` times how long it plays, as a single part is often ambiguous. With the scale on, Up and Down in Notes > Pitch move notes by steps of the scale, and Fit to scale moves those out of it onto its nearest pitch, the selected notes or every one. A drum clip has no Scale menu, and its Notes menu no Pitch commands nor Legato.
-
-The block plays the whole arrangement through the [arrangement engine](/docs/guides/playback) (`npx shadcn@latest add @audio-ui/arrangement-engine`): its audio clips, its notes, each track's chain and mix, its automation. With an engine of your own, play the clips from `playedNotes`.
-
-### The clip panel
-
-Under the tracks, the clip panel (`clip-panel`, `npx shadcn@latest add @audio-ui/clip-panel`) shows the clip you pick, as a detail view follows the selection. It starts closed, and a press that picks a clip, trims it, fades it or moves it does not open it; its × hides it. It opens on a click of a clip's head, a double-click on a clip's body, the clip menu's Edit, or `Cmd` / `Ctrl` + `Alt` + `3`, but not on a press that moves, trims or fades a clip, so you can work on a clip with the panel closed. Laid out as a DAW's clip view (`clip-view` holds the frame), a strip along its top carries the caret that rolls the panel up to that strip, the clip's switch, its name (type to rename it) and a word on it; under it, its properties sit in boxes beside the editor: Clip (where it starts and ends in its source), Loop (the switch, where the loop sits and how long it is, ÷2 and ×2) and Sample (Warp and its mode, Gain and Transpose: how the clip plays its source), all in bars.beats.16ths you can type or step with the arrow keys. Loop and Sample fold to a strip from their heading and give their width to the editor; what is rolled up or folded stays so from clip to clip, and the panel stays at the bottom of the block as the tracks scroll. Given a height of its own, a dock under the tracks, the panel fills it: the boxes reach its bottom, and the waveform, or a MIDI clip's roll, takes the room there is. Its source has a timeline of its own: a ruler in bars, the stretch the clip plays to drag at both ends, or with Loop on the stretch that repeats (a looped clip can then be stretched past its source on the timeline), the waveform under them, and an overview bar under the waveform to zoom and scroll with, as the arrangement's. With Warp on, the source is stretched between markers that pin a time in it to a time on the clip: drag a marker, or press its arrows, to stretch what is on either side; double-click the waveform to add one, Delete to take one away, and type the source's own tempo in BPM to play it in time at the arrangement's, or ÷2 and ×2 beside it to halve or double that tempo, as when a loop was read at twice or half its tempo; Speed shows what that makes of it. Its mode says how a speed other than the recording's sounds: Repitch moves the pitch with the speed, as a tape does, and is where a clip starts; Warp on picks Beats, slices a sixteenth note long that each keep their attack, for drums and loops; Tones plays grains lined up on each other, for held notes and voices. In Beats and Tones, Transpose moves the pitch and leaves the speed alone. Given the arrangement's live `position` and the clip's `start`, the panel draws a playhead where playback reads the source while it plays the clip, round its loop. The waveform is drawn over the stretch in view alone, so it stays sharp however far in you zoom, and a warp that squeezes the source keeps every peak it holds. It plays by speed alone, so pitch follows (shown as a rate and its semitones), and a warped clip lasts as long as its warp stretches its source on the timeline. Reverse, from the Process menu with nothing selected, plays the same stretch of the source backwards: the region and the loop are mirrored with it (`reversedSettings`), so a clip that played the first bar of a recording plays that bar backwards, not the last one. The map is `warpedTime`, `unwarpedTime`, `warpRate` and the marker functions in `@/lib/engine/time`. These are kept on the clip (`gain`, `transpose`, `reversed`, `loop`, `warp`, `sourceFrom` in `lib/arrangement`), and the engine plays them as they are set. Beside the boxes, its source is drawn by `ClipWaveform` (`npx shadcn@latest add @audio-ui/clip-waveform`), the waveform of a clip on its track, which draws only what the view shows and follows a zoom in the frame it happens. Given the recording's `samples` (a `ClipSamples`: its `frames`, and `read(from, to)`, which returns the frames at once or as a promise), the panel zooms past the detail of the peaks, down to 40 px between two samples: each column then spans its lowest and highest sample, and past one sample per pixel the waveform is a line through them, with a dot on each that grows in from 6 px apart. The canvas's `data-detail` says which it draws: `peaks`, `samples` or `line`. Where WebGL 2 is there, the source is drawn on the GPU instead (`waveform-lane`), when its samples are held in memory or, streamed from a file, give their `leaves`: the lane then reads only the frames it shows, and given the recording's `channels`, a reader each, a stereo source is drawn a row a channel once the rows are tall enough to read. The View menu, in the bar over the source, draws the source as its waveform, by band when the host gives `bands` (`splitBands` of `@/lib/engine/analysis`), or as its spectrogram on octaves, mel, ERB or hertz with its frequency axis and the reading under the pointer ([Sound Lane](/docs/components/base/sound-lane)); a streamed source draws its spectrogram from its `spectra`. `view` and `onViewChange` hold it outside the panel, as the DAW keeps it from clip to clip. The panel edits its source as an audio editor does, each action in one place. The bar over it carries Edit and View, and Process given `onProcess`, and says what is picked. A drag on the sound selects a stretch, a press puts the caret down, Shift extends the selection and a double-click selects it all. The selection is a frame (`selection-frame`): its edges drag, a handle in each top corner fades it in and out along a curve, and a line across it sets its level. A right-click opens Crop, Louder, Quieter and Select all and, given `onProcess`, Cut, Copy, Paste, Delete and the [Process menu](/docs/components/base/process-menu); their keys (`Cmd` / `Ctrl` + `X`, `C`, `V`, `A`, `Backspace`, `K`, `Shift` + `Up` or `Down`, `Escape`) run them while the sound has the focus. With nothing selected, Reverse, Louder and Quieter set the clip, as quick as its other settings, and Crop cuts the source down to what the clip plays: `onCrop(range, settings)` gives the stretch kept and the clip's settings on it, for the host to set where the clip's source begins (`sourceFrom`) and how long it is. On a selection, Crop keeps the selection, and the rest reach the host as an operation and the stretch it acts on, in the source's own time played forwards (or `null` for the operations of the Process menu on all of it): the host runs it with `applySoundOperation` of [`sound-operations`](/docs/lib/sound-operations) into a recording of its own, then sets what `processedSettings(settings, operation, length, range)` gives. The fades and level drawn on the frame are such an operation, `{ type: "shape" }`, baked as they let go. What the clip played follows the sound: before the stretch it stays, after it it moves by as much as the stretch grew or shrank, inside it it scales with Stretch and Speed; an operation that changes the length turns the warp off first. `onCopy(range)` keeps a stretch to paste, `onPaste(range)` puts it in place of the selection or at the caret, and `canPaste` says there is something to paste. The other clips of the same recording are left as they were. The samples it reads are kept and read ahead of the zoom that needs them, so a zoom never shows the peaks before the samples. The range under the ruler holds what the clip plays, or its loop: two handles, with the waveform dimmed outside them. Warp markers too close to hold show as ticks along the top until you zoom in. A press anywhere on a box's heading folds it, and a press anywhere on its strip unfolds it.
-
-### Keyboard
-
-A drag across the bare lanes selects a stretch of time on the tracks it sweeps, drawn over them; the time commands below work on it. The block's own keys work once a press on a lane has put the focus in it:
-
-<KeyTable title="Keys">
-<KeyRow gesture={"`Left` / `Right`"}>Move the cursor by a grid step. `Home` and `End` go to the start and to the end of the last clip.</KeyRow>
-<KeyRow gesture={"`Alt` + `Left` / `Right`"}>Jump to the previous or next locator or clip edge, on the picked tracks (on every track when none is picked).</KeyRow>
-<KeyRow gesture={"`Up` / `Down`"}>Pick the track above or below.</KeyRow>
-<KeyRow gesture={"`+` / `-`"}>Zoom in or out around the cursor.</KeyRow>
-<KeyRow gesture={"`Z`, `X`"}>Zoom onto the selected clips (the loop, when none is selected), and step back to the zoom before.</KeyRow>
-<KeyRow gesture={"`Cmd` / `Ctrl` + `1`, `2`"}>A finer or a wider grid.</KeyRow>
-<KeyRow gesture={"`Cmd` / `Ctrl` + `3`, `4`, `5`"}>Triplets on or off, snapping on or off, and a grid fixed where it is or following the zoom again.</KeyRow>
-<KeyRow gesture={"`M`"}>Add a locator at the cursor.</KeyRow>
-<KeyRow gesture={"`S`, `Cmd` / `Ctrl` + `E`"}>Split the selected clips at the cursor.</KeyRow>
-<KeyRow gesture={"`Cmd` / `Ctrl` + `L`"}>Put the loop around the time selection, or around the selected clips.</KeyRow>
-<KeyRow gesture={"`Cmd` / `Ctrl` + `C`, `X`, `V`"}>Copy or cut the time selection (the selected clips when there is none), and paste it at the cursor, from the picked track down.</KeyRow>
-<KeyRow gesture={"`Delete`"}>Empty the time selection on its tracks.</KeyRow>
-<KeyRow gesture={"`Cmd` / `Ctrl` + `D`, `J`"}>With a time selection: repeat it right after itself, and make one clip per track of it.</KeyRow>
-<KeyRow gesture={"`Cmd` / `Ctrl` + `Shift` + `X`, `V`, `D`, `Delete`"}>The same on time itself, on every track: cut it out, paste it in, repeat it, or take it out, moving what comes after.</KeyRow>
-<KeyRow gesture={"`Cmd` / `Ctrl` + `I`"}>Open a stretch of silence at the cursor, as long as the time selection (a bar when there is none).</KeyRow>
-<KeyRow gesture={"`0`"}>Switch the selected clips off, or back on.</KeyRow>
-<KeyRow gesture={"`Cmd` / `Ctrl` + `Alt` + `F`"}>Fade the clips whose edges the time selection covers, in or out; two clips that meet across it crossfade.</KeyRow>
-<KeyRow gesture={"`Delete` on a fade handle"}>Take the fade away.</KeyRow>
-<KeyRow gesture={"`Cmd` / `Ctrl` + `Alt` + `3`"}>Show or hide the clip panel.</KeyRow>
-<KeyRow gesture={"On the loop"}>`Left` / `Right` move it by a grid step, `Up` / `Down` by its own length; with `Cmd` / `Ctrl`, `Left` / `Right` shorten or lengthen it and `Up` / `Down` double or halve it.</KeyRow>
-</KeyTable>
-
-### Other DAWs
-
-The `dawproject` lib (`npx shadcn@latest add @audio-ui/dawproject`) writes an arrangement to a `.dawproject` file and reads one back. DAWproject is the open exchange format several DAWs read and write: a zip of `project.xml`, `metadata.xml` and the audio.
-
-```ts
-import { exportDawproject, importDawproject } from "@/lib/dawproject";
-
-// Out: every recording a clip plays, by its id, with the file it goes in.
-const { file, report } = await exportDawproject(doc, recordings, readBytes);
-
-// In: the arrangement, and the bytes of each recording under the id its clips name.
-const { doc: opened, recordings: files, report: lost } = await importDawproject(blob);
-```
-
-- **What crosses over:** the tracks, the return tracks and the main track, with their volume, pan, mute, solo and sends. Audio clips with their fades, loop, warp and warp mode (`algorithm`: a name another DAW gives keeps the pitch, as Beats does), MIDI clips with their notes. The automation of volume and pan. The locators, the tempo and the time signatures. The equalizer, compressor, gate and limiter, whose settings the format describes.
-- **What is left out:** a reversed clip, a clip's gain, the loop and any other device. Each loss is a line of `report`.
-- **Times:** written in seconds, and read in seconds or beats.
-
-### Undo and redo
-
-The `undo-history` lib (`npx shadcn@latest add @audio-ui/undo-history`) implements undo and redo as values: every function takes the present and returns the new present, and keeps no state of its own. Keep the history in a ref and the document in state, so two undos in one tick are fed the first one's result instead of reading the same stack twice.
-
-```ts
-let history = emptyHistory<Clip[]>();
-
-// A change made in one go: delete, split, duplicate.
-history = recordChange(history, clips);
-
-// A drag reports every tick: open a burst on the first, close it on commit,
-// and the whole drag is one entry.
-history = beginChange(history, clips);
-history = settleChange(history);
-
-const step = undo(history, clips); // { history, present } or null
-```
-
-A new change clears redo, since the redo branch no longer follows from the present. `HISTORY_LIMIT` bounds the depth. The arrangement block uses it for its undo and redo buttons and for Cmd/Ctrl + Z, with Shift (or Y) to redo.
+The block above, `@audio-ui/block-timeline`, is an arrangement over the [models](/docs/models): the tracks, their clips of sound and of notes, take lanes, automation lanes, markers, the meter and tempo changes, and the clip view under them, with a transport that plays and records. Each is a model that a person, a host and an agent act on alike, and the block draws them on the timeline.
+
+- The sound of an audio clip is edited by [clip-editor](/docs/lib/clip-editor), through audio.js.
+- The tracks are mixed in the [Mixer](/docs/components/base/mixer), and their devices are a [device chain](/docs/components/base/device-chain).
+- [arrangement-player](/docs/lib/arrangement-player) plays them on the audio clock: each track's clips, its instrument and devices, its mix and its sends.
 
 </ForFrameworks>
 
@@ -1023,80 +680,6 @@ A disabled timeline takes none of these.
 </TypeTable>
 
 The `Timeline` primitive that installs with it exposes the same parts as `Timeline.Root`, `Timeline.Viewport`, `Timeline.Ruler`, `Timeline.Lane`, `Timeline.Track` with its `Timeline.TrackHeader` and `Timeline.TrackResizeHandle`, `Timeline.Mark`, `Timeline.Playhead`, `Timeline.Region`, `Timeline.RegionHandle`, `Timeline.Clip`, `Timeline.ClipHeader`, `Timeline.ClipHandle`, `Timeline.ClipFade`, `Timeline.ClipFadeHandle`, `Timeline.BarTicks`, `Timeline.TimeTicks`, and `Timeline.Scrollbar` with its `Timeline.ScrollThumb`, beside `Timeline.TrackScrollbar`. Clips, regions, tracks and marks are named by a `clip`, `region`, `track` or `mark` prop, which the parts that belong to one repeat, and what they report goes to the Root with that name in the details. Every part accepts a `render` prop and `className` / `style` as functions of state, and exposes `data-disabled`, `data-fitted` and `data-scrubbing`.
-
-### ArrangedClip
-
-<TypeTable>
-<TypeRow name={"clip"} type={"Arranged"}>The clip: its place (`value`), its source and its notes.</TypeRow>
-<TypeRow name={"selected"} type={"boolean"}>Whether it is in the selection.</TypeRow>
-<TypeRow name={"swatch"} type={"number | string"}>Its color: its track's, an index into `TRACK_COLORS` or a CSS hex of the user's own.</TypeRow>
-<TypeRow name={"peaks"} type={"ArrayLike<number> | { max, min }"}>An audio clip's source as peaks spread evenly over its `sourceLength`, amplitudes from 0 to 1 or the lowest and highest samples of each slice: its waveform is drawn from them, the stretch it plays, round its loop, mirrored when reversed, stretched by its warp (`clipWaveform` in `lib/arrangement` reads it the same way).</TypeRow>
-<TypeRow name={"trackName"} type={"string"}>Its track's name, for its label.</TypeRow>
-<TypeRow name={"describe"} type={"(time) => string"}>A time in words, such as "Bar 3, beat 2".</TypeRow>
-<TypeRow name={"onChange, onCommit"} type={"(id, value, details) => void, (id, details) => void"}>The clip moved, trimmed or faded, and the gesture ended.</TypeRow>
-<TypeRow name={"onSelect"} type={"(id, additive) => void"}>It was pressed: `additive` with Shift, Cmd or Ctrl, or with `multi`.</TypeRow>
-<TypeRow name={"onAction"} type={"(action, id) => void"}>Picked from its menu: `"edit"`, `"duplicate"`, `"split"`, `"toggle"` or `"remove"`.</TypeRow>
-<TypeRow name={"onRename, onRemove, onFadeShape"} type={"(id, …) => void"}>Renamed in place, deleted with its key, and a fade's curve picked.</TypeRow>
-<TypeRow name={"multi"} type={"boolean"} default={"false"}>Whether a press adds it to the selection, for a touch screen.</TypeRow>
-<TypeRow name={"copying, lift, onLift"} type={"boolean, number, (id, offset) => void"}>For group drags: whether it is a copy being dragged, how far it is held up or down, and how far it is dragged.</TypeRow>
-</TypeTable>
-
-### useArrangedClips
-
-<TypeTable>
-<TypeRow name={"clips, copying, selectedIds, tracks, dispatch"} type={"as useArrangement returns them"}>The arrangement. A return track takes no clip: leave it out of `tracks`.</TypeRow>
-<TypeRow name={"getPosition, splitStep"} type={"() => number, number"}>Where the menu's split cuts, and the closest it comes to a clip's edge.</TypeRow>
-<TypeRow name={"viewportRef"} type={"Ref"}>The viewport the tracks scroll in: a clip let go off them goes to the nearest.</TypeRow>
-<TypeRow name={"onEdit, onPress"} type={"(id) => void, () => void"}>"Edit" chosen from a clip's menu, and a clip pressed, for what else it lets go of.</TypeRow>
-<TypeRow name={"clipProps(clip), ghostsOn(trackId)"} type={"props, Arranged[]"}>What an `ArrangedClip` takes, and the originals of the clips being copied on a track.</TypeRow>
-<TypeRow name={"onRemove, onRename"} type={"(id) => void, (id, name) => void"}>The same commands, for a clip's other editors.</TypeRow>
-</TypeTable>
-
-### TimelineLocator and TimelineSignature
-
-<TypeTable>
-<TypeRow name={"locator"} type={"{ at, name }"}>A locator.</TypeRow>
-<TypeRow name={"onJump, onRemove, onRename"} type={"(at) => void, (at) => void, (at, name) => void"}>Pressed, deleted and renamed.</TypeRow>
-<TypeRow name={"onLoopToNext"} type={"(id) => void"}>Its menu's "Loop to the next locator": the loop from it to the next one, or to the end. Without it, the menu has no such entry.</TypeRow>
-<TypeRow name={"change"} type={"{ id, at, beatsPerBar, beatUnit }"}>A time-signature change.</TypeRow>
-<TypeRow name={"editing, onEditingChange"} type={"boolean, (id | null) => void"}>Whether it is being typed.</TypeRow>
-<TypeRow name={"onMove, onSet, onRemove"} type={"(id, to) => void, (id, beats, unit) => void, (id) => void"}>Moved by `step` with the arrows, typed, deleted.</TypeRow>
-<TypeRow name={"step"} type={"number"}>How far the arrows move a change: the grid.</TypeRow>
-</TypeTable>
-
-### useTimelineMarkers
-
-<TypeTable>
-<TypeRow name={"dispatch, getPosition"} type={"(command) => state, () => number"}>The arrangement's commands, and where the cursor is.</TypeRow>
-<TypeRow name={"onJump, onPlay, step"} type={"(at) => void, (at) => void, number"}>A marker pressed, a locator double-clicked to play from, and how far the arrows move one.</TypeRow>
-<TypeRow name={"locator, signature"} type={"props"}>To spread on `TimelineLocator` and `TimelineSignature`.</TypeRow>
-<TypeRow name={"addLocator, addSignature, editingSignature"} type={"() => void, () => void, string | null"}>New markers at the cursor, and the change being typed.</TypeRow>
-</TypeTable>
-
-### useTrackAutomation
-
-<TypeTable>
-<TypeRow name={"dispatch, tracks"} type={"(command) => void, ArrangementTrack[]"}>The arrangement's commands, and the tracks whose automation a change by hand overrides.</TypeRow>
-<TypeRow name={"automating, setAutomating, toggle"} type={"boolean, (on) => void, () => void"}>Automation mode.</TypeRow>
-<TypeRow name={"parameterOf, show"} type={"(trackId) => parameter, (trackId, parameter) => void"}>What a track's lane shows, Volume until another is chosen.</TypeRow>
-<TypeRow name={"changeMix"} type={"(trackId, patch) => void"}>A mix changed by hand: a fader's drag is a burst, a switch a step, and an automated gain or pan is overridden.</TypeRow>
-<TypeRow name={"overridden, anyOverridden, reenable"} type={"Record<trackId, parameter[]>, boolean, () => void"}>What plays its mix instead of its envelope, and the way back.</TypeRow>
-<TypeRow name={"edit, clear"} type={"(trackId, parameter, points) => void, (trackId, parameter) => void"}>Draws an envelope, which plays again; takes one away.</TypeRow>
-</TypeTable>
-
-### TrackAutomationChooser and TrackAutomation
-
-<TypeTable>
-<TypeRow name={"track"} type={"ArrangementTrack"}>The track, with its `automation`.</TypeRow>
-<TypeRow name={"parameter"} type={"AutomatedParameter"}>What the lane shows: `"volume"`, `"pan"`, or a device's parameter by its key.</TypeRow>
-<TypeRow name={"targets"} type={"AutomationTarget[]"}>The track's devices' parameters it can automate, as `deviceTargets` gives them: the chooser lists them by device, and the envelope reads and stands by them.</TypeRow>
-<TypeRow name={"onParameterChange, onClear"} type={"(trackId, parameter) => void"}>The chooser's: another parameter picked, and its envelope cleared.</TypeRow>
-<TypeRow name={"output"} type={"boolean"} default={"true"}>Whether the track has an output. One without, such as a MIDI track with no instrument, has no volume or pan: the chooser lists only its devices' parameters.</TypeRow>
-<TypeRow name={"mix"} type={"Mix"}>The track's mix, where a line with no points stands.</TypeRow>
-<TypeRow name={"onChange, onCommit"} type={"(trackId, parameter, points) => void, () => void"}>The envelope was edited, and the gesture ended.</TypeRow>
-<TypeRow name={"duration, snapStep, describe"} type={"number, number, (time) => string"}>The arrangement's length, the grid a point snaps to in time, and a time in words.</TypeRow>
-<TypeRow name={"overridden"} type={"AutomatedParameter[]"}>The parameters moved by hand since, drawn greyed.</TypeRow>
-</TypeTable>
 
 </ForFrameworks>
 

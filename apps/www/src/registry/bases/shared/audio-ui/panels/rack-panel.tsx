@@ -15,14 +15,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Slider } from "@/components/ui/slider";
 import { Toggle } from "@/components/ui/toggle";
-import { Knob } from "@/registry/bases/shared/audio-ui/elements/knob";
 import {
   type ChainZone,
   FULL_ZONE,
   type Rack,
   type RackChain,
   type RackMapping,
-} from "@/registry/lib/arrangement/arrangement";
+} from "@/models/chain/rack";
+import { Knob } from "@/registry/bases/shared/audio-ui/elements/knob";
 import { cn } from "@/registry/lib/utils";
 import { pitchName } from "@/registry/primitives/pitch";
 

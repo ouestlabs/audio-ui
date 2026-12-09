@@ -45,99 +45,14 @@ export const hooks: RegistryItem[] = [
     ],
     type: "registry:hook",
   },
-  hookItem("use-marquee-selection", {
-    categories: ["audio", "timeline"],
-    description:
-      "A selection rectangle for the clips of a timeline: drag across bare lane (with Shift, or in a multi-select mode) and the clips it touches join the selection",
-  }),
-  {
-    categories: ["audio", "timeline"],
-    dependencies: [],
-    description:
-      "The state of an arrangement of clips on tracks, with its operations: selection, group moves and copies, split, duplicate, delete, adding and removing tracks, per-track mix and height, and undo and redo over tracks and clips",
-    files: [
-      {
-        path: "hooks/arrangement/use-arrangement.ts",
-        type: "registry:hook",
-      },
-      {
-        path: "lib/arrangement/arrangement-state.ts",
-        type: "registry:lib",
-      },
-    ],
-    name: "use-arrangement",
-    registryDependencies: ["@audio-ui/arrangement", "@audio-ui/undo-history"],
-    type: "registry:hook",
-  },
   {
     description:
-      "Gone: the arrangement engine plays MIDI clips through each track's instrument and chain, on the audio clock. Installs arrangement-engine.",
+      "Gone: the arrangement player plays MIDI clips through each track's instrument and chain, on the audio clock. Installs arrangement-player.",
     files: [],
     name: "use-midi-playback",
-    registryDependencies: ["@audio-ui/arrangement-engine"],
+    registryDependencies: ["@audio-ui/arrangement-player"],
     type: "registry:hook",
   },
-  {
-    categories: ["timeline", "mixer"],
-    description:
-      "Reorders tracks: drag a track's grip to move it, with the view scrolling at its edges and a copy of its header under the pointer, or press Up and Down on the grip. With the grip, the copy and the line where the track would land.",
-    files: [
-      {
-        path: "hooks/arrangement/use-track-reorder.ts",
-        type: "registry:hook",
-      },
-      {
-        path: "audio-ui/elements/track-grip.tsx",
-        type: "registry:ui",
-      },
-    ],
-    name: "use-track-reorder",
-    registryDependencies: ["@audio-ui/sortable-drag"],
-    type: "registry:hook",
-  },
-  hookItem("use-timeline-zoom", {
-    categories: ["timeline"],
-    description:
-      "The zoom of an arrangement's timeline: it fits the view beside the track headers until it is zoomed, zooms around a time that stays put on screen, fits a stretch of time, steps back through the zooms it left, and keeps its bars when the tempo changes.",
-  }),
-  {
-    categories: ["timeline"],
-    dependencies: [],
-    description:
-      "A stretch of time on some tracks of an arrangement, drawn by dragging across bare lanes, with its overlay and what the keyboard does with it: copy, cut, paste, duplicate, consolidate, loop, fade, delete and open time, each one step of undo.",
-    files: [
-      {
-        path: "hooks/timeline/use-time-selection.ts",
-        type: "registry:hook",
-      },
-    ],
-    name: "use-time-selection",
-    registryDependencies: [
-      "@audio-ui/arrangement",
-      "@audio-ui/time-selection",
-      "@audio-ui/use-arrangement",
-    ],
-    type: "registry:hook",
-  },
-  hookItem("use-timeline-cursor", {
-    categories: ["timeline"],
-    dependencies: [],
-    description:
-      "What the keyboard does with an arrangement's cursor: the arrows on the grid, Home and End, Up and Down to pick a track, Alt and the arrows to jump between locators and clip edges, M to add a locator.",
-    registryDependencies: ["@audio-ui/arrangement"],
-  }),
-  hookItem("use-timeline-grid", {
-    categories: ["timeline"],
-    dependencies: [],
-    description:
-      "The grid of an arrangement's timeline: adaptive to the zoom or a fixed division, straight or triplet, snapping or not, its name for a menu button, and the changes Cmd/Ctrl + 1 to 5 make.",
-  }),
-  hookItem("use-loudest", {
-    categories: ["audio", "timeline"],
-    dependencies: [],
-    description:
-      "The loudest sample of a recording, from the leaves of a streamed one or read in chunks a frame apart so a long one does not hold the page: what a waveform drawn on the GPU is scaled by, null until it is read",
-  }),
   {
     ...hookItem("use-tanstack-highlighted-code", {
       categories: ["code"],
@@ -199,24 +114,6 @@ export const hooks: RegistryItem[] = [
     description:
       "The notes of the page's MIDI input, with velocity and pitch bend: every component that calls it hears the same devices.",
   }),
-  {
-    categories: ["audio", "piano", "synth"],
-    description:
-      "The computer's keyboard as a keyboard of notes, as in a DAW: the middle row from A plays the white keys and the row above the black ones, by where the keys sit; Z and X move an octave, C and V the velocity.",
-    files: [
-      {
-        path: "hooks/input/use-computer-keyboard.ts",
-        type: "registry:hook",
-      },
-      {
-        path: "lib/input/computer-keyboard.ts",
-        type: "registry:lib",
-      },
-    ],
-    name: "use-computer-keyboard",
-    registryDependencies: [],
-    type: "registry:hook",
-  },
   hookItem("use-demo-source", {
     categories: ["hooks", "audio"],
     description:
@@ -261,13 +158,6 @@ export const hooks: RegistryItem[] = [
     dependencies: [],
     description:
       "The live levels of a signal from its AnalyserNodes, in the shape a Meter paints from: RMS in dB per channel with a peak that holds and falls, refreshed every frame without re-rendering",
-  }),
-  hookItem("use-loudness", {
-    categories: ["hooks", "audio", "meter"],
-    dependencies: [],
-    description:
-      "How loud a signal is while it plays, in LUFS, as streaming services and broadcasters measure it (ITU-R BS.1770): its momentary, short-term and integrated loudness, measured on the audio thread, as a live source refreshed every 100 ms without re-rendering",
-    registryDependencies: [],
   }),
   hookItem("use-simulated-levels", {
     categories: ["hooks", "audio", "meter"],

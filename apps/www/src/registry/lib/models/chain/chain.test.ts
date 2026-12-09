@@ -296,7 +296,7 @@ describe("inside a rack", () => {
   it("changes a drum pad's sound, its tune and its decay held to their ranges", () => {
     const { chains } = setup();
     chains.add("keys", DRUM_RACK_DEVICE);
-    const rack = chains.devices("keys")[0];
+    const [rack] = chains.devices("keys");
     const kick = rack?.rack?.chains[0]?.id ?? "";
     chains.changePad("keys", rack?.id, kick, { decay: 40, tune: 3 });
     expect(

@@ -1,5 +1,5 @@
 import { PauseIcon, PlayIcon } from "@audio-ui/icons/react";
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { pageAgent } from "@/models/agent";
 import { useSequence, useTransport } from "@/models/react";
@@ -41,6 +41,14 @@ export default function SequencerDemo() {
   const { sequencer } = useSequence(pattern);
   const playhead = useMemo(() => playheadOf(transport), [transport]);
   const { state, togglePlay } = useTransport(transport);
+  const play = useCallback(
+    () => togglePlay(undefined, { source: "mouse" }),
+    [togglePlay]
+  );
+  const clear = useCallback(
+    () => pattern.set([], { source: "mouse" }),
+    [pattern]
+  );
 
   return (
     <div className="flex w-full flex-col gap-3">
@@ -54,7 +62,7 @@ export default function SequencerDemo() {
       <div className="flex items-center justify-between gap-2">
         <Button
           aria-label={state.playing ? "Stop" : "Play"}
-          onClick={() => togglePlay(undefined, { source: "mouse" })}
+          onClick={play}
           size="icon-sm"
           variant="outline"
         >
@@ -62,7 +70,7 @@ export default function SequencerDemo() {
         </Button>
         <Button
           data-agent-confirm="Clears every step of the pattern"
-          onClick={() => pattern.set([], { source: "mouse" })}
+          onClick={clear}
           size="sm"
           variant="ghost"
         >

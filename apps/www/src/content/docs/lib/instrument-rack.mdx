@@ -17,4 +17,4 @@ instrument.output.connect(destination);
 instrument.update(rack, { tempo });
 ```
 
-`chainInstrument` finds the instrument at the head of a chain. Zones come from `inZone` and `FULL_ZONE` in [`arrangement`](/docs/lib/arrangement); the [arrangement engine](/docs/lib/arrangement-engine) plays it on a MIDI track.
+`chainInstrument` finds the instrument at the head of a chain. Zones come from `inZone` and `FULL_ZONE` in [`chain`](/docs/models/chain); the [arrangement player](/docs/lib/arrangement-player) plays it on a MIDI track.
