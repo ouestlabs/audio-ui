@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { closeOnChoice } from "@/components/audio-ui/menu-select";
 import { ParameterField } from "@/components/audio-ui/parameter-field";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
@@ -108,7 +109,7 @@ function PresetMenu({ presets }: Pick<Synth, "presets">) {
       <DropdownMenuContent aria-label={presets.label} data-agent-hidden="">
         <DropdownMenuRadioGroup onValueChange={load} value={preset}>
           {presets.names.map((each) => (
-            <DropdownMenuRadioItem closeOnSelect key={each} value={each}>
+            <DropdownMenuRadioItem {...closeOnChoice} key={each} value={each}>
               {each}
             </DropdownMenuRadioItem>
           ))}

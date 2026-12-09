@@ -312,9 +312,6 @@
   "distortion-panel": [
     "components/audio-ui/devices/distortion/panel.tsx"
   ],
-  "dropdown-menu": [
-    "components/ui/dropdown-menu.tsx"
-  ],
   "drum-kit": [
     "lib/drum-kit.ts"
   ],
@@ -1326,9 +1323,6 @@
   "polyphony": [
     "lib/polyphony.ts"
   ],
-  "popover": [
-    "components/ui/popover.tsx"
-  ],
   "primitive": [
     "components/audio-ui/primitive.ts"
   ],
@@ -1457,9 +1451,6 @@
   ],
   "simulated-levels": [
     "lib/simulated-levels.ts"
-  ],
-  "slider": [
-    "components/ui/slider.tsx"
   ],
   "sortable-drag": [
     "lib/sortable-drag.ts"
@@ -1793,6 +1784,9 @@
   ],
   "utility-panel": [
     "components/audio-ui/devices/utility/panel.tsx"
+  ],
+  "value-commit": [
+    "components/audio-ui/value-commit.tsx"
   ],
   "value-display-demo": [
     "components/examples/value-display-demo.tsx"

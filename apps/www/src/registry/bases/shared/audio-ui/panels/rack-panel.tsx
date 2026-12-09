@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { selectProps } from "@/components/audio-ui/menu-select";
+import { commitProps } from "@/components/audio-ui/value-commit";
 import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
@@ -399,7 +400,7 @@ function ZoneRow({
           max={127}
           min={0}
           onValueChange={keys}
-          onValueCommit={onCommit}
+          {...commitProps(onCommit)}
           step={1}
           value={[...zone.keys]}
         />
@@ -414,7 +415,7 @@ function ZoneRow({
           max={127}
           min={0}
           onValueChange={velocity}
-          onValueCommit={onCommit}
+          {...commitProps(onCommit)}
           step={1}
           value={zone.velocity.map(toMidi)}
         />

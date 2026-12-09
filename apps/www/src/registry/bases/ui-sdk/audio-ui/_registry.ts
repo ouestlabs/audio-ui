@@ -27,6 +27,7 @@ export const audioUi: RegistryItem[] = [
       ],
     };
   }),
-  // A file of no library's: only its own words differ.
+  // Files of no library's: only their own words differ.
   sameAs("menu-select"),
+  sameAs("value-commit"),
 ];

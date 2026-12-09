@@ -111,6 +111,10 @@ export const webpackOverride: WebpackOverrideFn = (config) => ({
         www,
         "registry/bases/ui-sdk/audio-ui/elements/rocker-switch.tsx"
       ),
+      "@/components/audio-ui/value-commit$": path.join(
+        www,
+        "registry/bases/ui-sdk/audio-ui/elements/value-commit.tsx"
+      ),
       "@/engine": path.join(www, "registry/lib/engine"),
       "@/webgl": path.join(www, "registry/lib/webgl"),
       "@": www,

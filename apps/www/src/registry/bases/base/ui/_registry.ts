@@ -22,23 +22,7 @@ const ui_ = (
 });
 
 export const ui: Registry["items"] = [
-  // shadcn's own, which also take the names the shared items are written with, those of the ui-sdk base.
-  ui_(
-    "dropdown-menu",
-    "Dropdown menu",
-    'A menu that opens from a button, with groups, checkboxes, radio choices and submenus. An item takes closeOnSelect, and the menu finalFocus="none".'
-  ),
-  ui_(
-    "popover",
-    "Popover",
-    "Content in a floating panel that opens from a trigger. A trigger that renders an element other than a button is no native button."
-  ),
-  ui_(
-    "slider",
-    "Slider",
-    "Adjusts a number or a range with draggable thumbs and keyboard controls. onValueCommit is called once a change ends."
-  ),
-  // shadcn has no toolbar.
+  // shadcn has no toolbar: every other ui component an item names, shadcn serves as it publishes it.
   ui_(
     "toolbar",
     "Toolbar",
