@@ -661,7 +661,7 @@
   },
   {
     "categories": ["device-chain", "knob"],
-    "description": "A track's devices in a row with the library beside them: drag a device to where it goes, move, fold, switch off or remove one, and play a loop through each device's own panel and engine. It is the view a workstation shows under its tracks, over an arrangement of one track",
+    "description": "A track's devices in a row over the models: move, fold, switch off or remove one, add a rack or drag a device from the library onto it, and play a loop through each device's own panel, heard through the arrangement's player. An agent adds, moves, sets and removes the devices",
     "name": "block-device-chain",
     "title": "Block device chain"
   },

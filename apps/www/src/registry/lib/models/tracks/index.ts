@@ -1,5 +1,6 @@
 import type { ParameterDescriptor } from "@/engine/device";
 import { defaultNumber, numberOfAsked, textOfNumber } from "../automation/line";
+import type { TrackDevice } from "../chain/rack";
 import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
 import type { Selection } from "../selection";
@@ -19,15 +20,6 @@ export interface Take {
   height?: number;
   id: string;
   name: string;
-}
-
-/** A device on a track's chain: the device of the library it is, by its id, its own id on the track, its state, and whether it plays. */
-export interface TrackDevice {
-  device: string;
-  id: string;
-  /** Off, the sound passes it by. @default true */
-  on?: boolean;
-  state: Readonly<Record<string, unknown>>;
 }
 
 /** A track of the arrangement: its lane in the sequence, its name, how it is drawn and whether it is heard. */
@@ -274,6 +266,12 @@ export interface Tracks {
   selected: () => readonly string[];
   /** Puts a list in place of the one there is: what a history does, and the takes. */
   set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Puts `devices` on a track's chain in place of what it had: one step, or a change of the gesture open. */
+  setDevices: (
+    track: unknown,
+    devices: readonly TrackDevice[],
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** Sets where a track's parameter stands where no automation line runs (a mixer's fader, its pan, a send), the track and the parameter by id or by name, to a number or text (`"-6 dB"`), held to its range: one step, or a change of the gesture open. */
   setValue: (
     track: unknown,
@@ -964,6 +962,22 @@ export function createTracks(options: {
     return track.values?.[descriptor.id] ?? defaultNumber(descriptor);
   };
 
+  const setDevices: Tracks["setDevices"] = (asked, devices, origin = {}) => {
+    const track = trackOf(asked);
+    if (!track) {
+      return noTrack(asked);
+    }
+    if (track.devices !== devices) {
+      replace(
+        tracks.map((each) =>
+          each.id === track.id ? { ...each, devices } : each
+        ),
+        toldAs(origin, "devices")
+      );
+    }
+    return { ok: true, track: track.name };
+  };
+
   const setValue: Tracks["setValue"] = (
     asked,
     parameter,
@@ -1140,6 +1154,7 @@ export function createTracks(options: {
     resize,
     selected,
     set,
+    setDevices,
     setValue,
     solo,
     subscribe: (listener) => {

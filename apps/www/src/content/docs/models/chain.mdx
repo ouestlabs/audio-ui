@@ -1,0 +1,41 @@
+---
+title: chain
+description: "A track's device chain as a model: devices added, moved, switched and set, an instrument first on a MIDI track, racks of parallel chains with their macros, an instrument rack's zones and a drum rack's pads, each change one step."
+---
+
+<Module from="@/lib/models/chain" />
+
+## Usage
+
+The chains live on the [tracks](/docs/models/tracks): each track's `devices`, in order. `createDeviceChains` changes them, each change one step of the tracks' history, and an agent reaches every action through it.
+
+```ts
+import { createDeviceChains } from "@/lib/models/chain";
+import { DRUM_RACK_DEVICE } from "@/lib/models/chain/rack";
+import { libraryDevice } from "@/lib/device-library";
+
+const chains = createDeviceChains({
+  describe: (id) => {
+    const entry = libraryDevice(id);
+    return entry && {
+      defaults: () => entry.device.defaults(),
+      instrument: entry.device.kind === "instrument",
+      name: entry.device.name,
+      sanitize: (state) => entry.device.sanitize(state),
+    };
+  },
+  tracks,
+});
+
+chains.add("Bass", "audioui.compressor"); // at rest, at the end of the chain
+chains.add("Drums", DRUM_RACK_DEVICE); // an instrument, first, with its starting kit
+chains.set("Bass", "compressor-1", { thresholdDb: -24 });
+chains.toggle("Bass", "compressor-1"); // off: the sound passes it by
+```
+
+- An instrument goes first on a MIDI track, in place of the one there was, and on no other track.
+- `group` puts effects into a rack; `addChain`, `removeChain` and `setChain` change its chains (name, mix, an instrument rack's zone); `macro`, `map` and `unmap` its eight macros.
+- `pad`, `movePad` and `choke` change a drum rack's pads.
+- `begin` and `end` make a knob's drag one step.
+
+The [arrangement player](/docs/lib/arrangement-player) plays each chain as it stands.

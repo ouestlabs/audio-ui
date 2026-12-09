@@ -7,6 +7,7 @@ import type {
   ParameterDescriptor,
   ParameterValue,
 } from "@/engine/device";
+import type { ChainDeviceDescription } from "@/models/chain";
 import { autoPanDevice } from "@/registry/bases/shared/devices/auto-pan/device";
 import { createAutoPanEngine } from "@/registry/bases/shared/devices/auto-pan/engine";
 import { bassEnhancerDevice } from "@/registry/bases/shared/devices/bass-enhancer/device";
@@ -230,3 +231,16 @@ export const DEVICE_SHELVES: readonly {
   devices: DEVICE_LIBRARY.filter((item) => item.shelf === label),
   label,
 }));
+
+/** A device of the library as the device chains describe it (`createDeviceChains`): its name, whether it is an instrument, its state at rest, and the state it keeps. */
+export function describeDevice(id: string): ChainDeviceDescription | undefined {
+  const found = libraryDevice(id);
+  return (
+    found && {
+      defaults: () => found.device.defaults() as AnyDeviceState,
+      instrument: found.device.kind === "instrument",
+      name: found.device.name,
+      sanitize: (state) => found.device.sanitize(state) as AnyDeviceState,
+    }
+  );
+}

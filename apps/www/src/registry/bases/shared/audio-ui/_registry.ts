@@ -1316,6 +1316,27 @@ export const audioUi: RegistryItem[] = [
     type: "registry:ui",
   },
   {
+    categories: ["device-chain", "knob"],
+    dependencies: [],
+    description:
+      "A track's device chain over the models: its devices in a row, each its own panel, a rack's macros and chains with the picked chain's devices inside it, a drum rack's pads. A device dragged from the library is added where it lands, a slot moved or removed by its header, and a control turned sets the device's state, all through the device chains, so an undo or an agent moves it too.",
+    files: [
+      {
+        path: "audio-ui/panels/track-chain.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "track-chain",
+    registryDependencies: [
+      "@audio-ui/device-chain",
+      "@audio-ui/device-library",
+      "@audio-ui/device-panels",
+      "@audio-ui/drum-rack-panel",
+      "@audio-ui/rack-panel",
+    ],
+    type: "registry:ui",
+  },
+  {
     categories: ["mixer", "fader", "meter", "knob"],
     dependencies: [],
     description:

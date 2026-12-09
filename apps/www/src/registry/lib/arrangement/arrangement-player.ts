@@ -22,6 +22,12 @@ import {
   timeMapOf,
 } from "@/models/arrangement/playback";
 import type { Automation } from "@/models/automation";
+import {
+  DRUM_RACK_DEVICE,
+  INSTRUMENT_RACK_DEVICE,
+  type Rack,
+  type TrackDevice,
+} from "@/models/chain/rack";
 import type { Meter } from "@/models/meter";
 import type { Parameter } from "@/models/parameter";
 import type { NoteEvent } from "@/models/recording";
@@ -40,9 +46,9 @@ import {
 } from "@/registry/lib/arrangement/clip-player";
 import {
   type AnyDeviceState,
-  type LibraryEngine,
   libraryDevice,
 } from "@/registry/lib/devices/device-library";
+import { createInstrumentRackEngine } from "@/registry/lib/devices/instrument-rack";
 import {
   createKeysPlayer,
   DEFAULT_KEYS_INSTRUMENT,
@@ -53,6 +59,12 @@ import {
   createMasterBus,
   type MasterBus,
 } from "@/registry/lib/devices/master-bus";
+import { createRackEngine } from "@/registry/lib/devices/rack";
+import {
+  createVoicePool,
+  type NotePlayer,
+} from "@/registry/lib/devices/voice-pool";
+import { createDrumRackEngine } from "@/registry/lib/drums/drum-rack";
 import { triggerClick } from "@/registry/lib/drums/drum-synthesis";
 import { sectionsOf } from "@/registry/primitives/timeline/meter";
 
@@ -73,18 +85,151 @@ interface Strip {
   /** Its chain as it was made: the devices that play, in order. A change makes the strip again. */
   chain: string;
   cutoff?: BiquadFilterNode;
-  /** Its devices' engines, by their id on the track, each with the state it was given last. */
-  engines: Map<string, { engine: LibraryEngine; state: unknown }>;
+  /** Its devices' engines, by their id on the track, each with the device it was given last. */
+  engines: Map<string, PlacedDevice>;
   gain: GainNode;
   input: GainNode;
   /** A MIDI track's instrument. */
   keys?: KeysPlayer;
   kind: Track["kind"];
+  /** Whether its notes play through an instrument of its own chain, and not the keys' instrument. */
+  ownInstrument: boolean;
   pan: StereoPannerNode;
   player?: ClipPlayer;
   room?: GainNode;
   /** What it sends to each return track, by its id, after its fader. */
   sends: Map<string, GainNode>;
+}
+
+/** A device placed on a strip: what it was made with last, how it hears a change, and how it is let go. */
+interface PlacedDevice {
+  device: TrackDevice;
+  dispose: () => void;
+  update: (device: TrackDevice) => void;
+}
+
+/** A rack with nothing in it, for a rack device that holds none. */
+const EMPTY_RACK: Rack = { chains: [], macros: [] };
+
+/** How many notes a track's instrument plays at once: a voice each. */
+const VOICES = 8;
+
+/** A note player of the library's as the keys play it: note off and note on take their time last. */
+const asKeys = (player: NotePlayer): KeysPlayer => ({
+  dispose: () => player.dispose(),
+  noteOff: (id, at) => player.noteOff(at, id),
+  noteOn: (note, id, at) => player.noteOn(note, at, id),
+  release: (at) => player.release(at),
+  update: () => undefined,
+});
+
+/**
+ * An effect of a track's chain, its sound from `input` on: a rack of the
+ * chain's own, its chains in parallel, or an effect of the library. None for
+ * a device the library does not have or that takes no sound in.
+ */
+function placeEffect(
+  audio: AudioContext,
+  device: TrackDevice
+): (PlacedDevice & { input: AudioNode; output: AudioNode }) | undefined {
+  if (device.rack) {
+    const rack = createRackEngine(audio, libraryDevice);
+    rack.update(device.rack);
+    return {
+      device,
+      dispose: () => {
+        rack.output.disconnect();
+        rack.dispose();
+      },
+      input: rack.input,
+      output: rack.output,
+      update: (next) => rack.update(next.rack ?? EMPTY_RACK),
+    };
+  }
+  const found = libraryDevice(device.device);
+  if (!found) {
+    return;
+  }
+  const engine = found.create(
+    audio,
+    found.device.sanitize(device.state) as AnyDeviceState
+  );
+  if (!engine.input) {
+    engine.dispose();
+    return;
+  }
+  return {
+    device,
+    dispose: () => {
+      engine.output.disconnect();
+      engine.dispose();
+    },
+    input: engine.input,
+    output: engine.output,
+    update: (next) =>
+      engine.update(found.device.sanitize(next.state) as AnyDeviceState),
+  };
+}
+
+/**
+ * A MIDI track's instrument, from the head of its chain, its sound into
+ * `input`: a drum rack, its pads each a note; an instrument rack, its chains
+ * in layers by their zones; or an instrument of the library, a voice per
+ * note. None for a device the library does not have as an instrument.
+ */
+function placeInstrument(
+  audio: AudioContext,
+  device: TrackDevice,
+  input: AudioNode
+): { keys: KeysPlayer; placed: PlacedDevice } | undefined {
+  if (device.device === DRUM_RACK_DEVICE) {
+    const drums = createDrumRackEngine(audio, libraryDevice);
+    drums.output.connect(input);
+    drums.update(device.rack ?? EMPTY_RACK);
+    return {
+      keys: asKeys(drums),
+      placed: {
+        device,
+        dispose: () => drums.output.disconnect(),
+        update: (next) => drums.update(next.rack ?? EMPTY_RACK),
+      },
+    };
+  }
+  if (device.device === INSTRUMENT_RACK_DEVICE) {
+    const layers = createInstrumentRackEngine(audio, libraryDevice, VOICES);
+    layers.output.connect(input);
+    layers.update(device.rack ?? EMPTY_RACK);
+    return {
+      keys: asKeys(layers),
+      placed: {
+        device,
+        dispose: () => layers.output.disconnect(),
+        update: (next) => layers.update(next.rack ?? EMPTY_RACK),
+      },
+    };
+  }
+  const entry = libraryDevice(device.device);
+  if (entry?.device.kind !== "instrument") {
+    return;
+  }
+  const values = (state: TrackDevice["state"]) =>
+    entry.device.sanitize(state) as AnyDeviceState;
+  const pool = createVoicePool(
+    audio,
+    entry,
+    values(device.state),
+    undefined,
+    VOICES,
+    input
+  );
+  return {
+    keys: asKeys(pool),
+    placed: {
+      device,
+      dispose: () => undefined,
+      update: (next) => pool.update(values(next.state)),
+    },
+  };
 }
 
 /** A track's chain as a strip is made with it: the devices that play, in order. */
@@ -203,27 +348,18 @@ export function createArrangementPlayer(models: {
     const gain = audio.createGain();
     const pan = audio.createStereoPanner();
     let last: AudioNode = input;
-    // Its effects, in order, from the library: an instrument has no input here.
-    const engines = new Map<
-      string,
-      { engine: LibraryEngine; state: unknown }
-    >();
+    // Its effects, in order: a device switched off is passed by, and the instrument plays into the input.
+    const engines = new Map<string, PlacedDevice>();
     for (const each of track.devices ?? []) {
-      const found = each.on === false ? undefined : libraryDevice(each.device);
-      if (!found) {
-        continue;
+      const placed =
+        each.on === false || each.instrument
+          ? undefined
+          : placeEffect(audio, each);
+      if (placed) {
+        last.connect(placed.input);
+        last = placed.output;
+        engines.set(each.id, placed);
       }
-      const engine = found.create(
-        audio,
-        found.device.sanitize(each.state) as AnyDeviceState
-      );
-      if (!engine.input) {
-        engine.dispose();
-        continue;
-      }
-      last.connect(engine.input);
-      last = engine.output;
-      engines.set(each.id, { engine, state: each.state });
     }
     let cutoff: BiquadFilterNode | undefined;
     if (parameters.some((parameter) => parameter.id === "cutoff")) {
@@ -241,7 +377,19 @@ export function createArrangementPlayer(models: {
     }
     let player: ClipPlayer | undefined;
     let keys: KeysPlayer | undefined;
-    if (track.kind === "midi") {
+    // A MIDI track plays through the instrument at the head of its chain, silent while it is off, else the keys' instrument.
+    const head =
+      track.kind === "midi"
+        ? track.devices?.find((each) => each.instrument)
+        : undefined;
+    if (head) {
+      const made =
+        head.on === false ? undefined : placeInstrument(audio, head, input);
+      if (made) {
+        keys = made.keys;
+        engines.set(head.id, made.placed);
+      }
+    } else if (track.kind === "midi") {
       keys = createKeysPlayer(audio, instrument, input);
     } else if (players && (track.kind ?? "audio") === "audio") {
       player = createClipPlayer(audio);
@@ -259,6 +407,7 @@ export function createArrangementPlayer(models: {
       room: send,
       sends: new Map(),
       engines,
+      ownInstrument: head !== undefined,
       chain: chainOf(track),
     };
   };
@@ -281,9 +430,8 @@ export function createArrangementPlayer(models: {
     for (const send of strip.sends.values()) {
       send.disconnect();
     }
-    for (const { engine } of strip.engines.values()) {
-      engine.output.disconnect();
-      engine.dispose();
+    for (const placed of strip.engines.values()) {
+      placed.dispose();
     }
   };
 
@@ -405,17 +553,14 @@ export function createArrangementPlayer(models: {
     }
     wire(ctx);
     remeter();
-    // A device's state changed is heard on its engine, the chain kept.
+    // A device changed is heard on its engine, the chain kept: a state, a rack's chains or macros.
     for (const track of list) {
       const strip = strips.get(track.id);
       for (const each of track.devices ?? []) {
-        const made = strip?.engines.get(each.id);
-        const found = made && libraryDevice(each.device);
-        if (made && found && made.state !== each.state) {
-          made.engine.update(
-            found.device.sanitize(each.state) as AnyDeviceState
-          );
-          made.state = each.state;
+        const placed = strip?.engines.get(each.id);
+        if (placed && placed.device !== each) {
+          placed.update(each);
+          placed.device = each;
         }
       }
     }
@@ -822,7 +967,7 @@ export function createArrangementPlayer(models: {
       return;
     }
     for (const strip of strips.values()) {
-      if (strip.keys) {
+      if (strip.keys && !strip.ownInstrument) {
         const old = strip.keys;
         old.release(ctx.currentTime);
         offs = offs.filter((off) => off.keys !== old);

@@ -437,6 +437,13 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "time",
     ],
   },
+  chain: {
+    dependencies: [],
+    description:
+      "A track's device chain: the devices its sound goes through, an instrument first on a MIDI track, racks of parallel chains with their macros, an instrument rack's zones and a drum rack's pads, each change one step, read and changed by an agent.",
+    files: ["index.ts", "rack.ts"],
+    modules: ["model", "parameter", "tracks"],
+  },
   clipboard: {
     dependencies: [],
     description:
@@ -680,6 +687,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     files: ["index.ts"],
     modules: [
       "automation",
+      "chain",
       "model",
       "parameter",
       "selection",

@@ -168,31 +168,31 @@ const shelves = DEVICE_SHELVES.map((shelf) => ({
 
 ## Playing the chain
 
-The block holds an arrangement of one track, whose chain is the devices on screen, and the arrangement's engine plays a loop through it: a device added, moved, removed or turned reaches the engine as a command of the arrangement, and the sound follows it. The engines are the devices' own (`<name>-engine`), the same ones their pages play.
+The block holds one track of the [models](/docs/models), whose devices are the chain on screen, and the [arrangement player](/docs/lib/arrangement-player) plays a loop through it: a device added, moved, removed or turned changes the track through its [chain](/docs/models/chain), and the sound follows it. The engines are the devices' own (`<name>-engine`), the same ones their pages play.
 
 Over an engine of your own, keep the same list and send it the order and the states: the chain and the panels never touch the audio.
 
 ## A track's devices
 
-`device-view` (`npx shadcn@latest add @audio-ui/device-view`) is the chain of one track of an [arrangement](/docs/components/base/arrangement), controlled: each device on its own panel, racks with their macros, chains and zones, a drum rack with its pads, a device dropped from the library where it lands, and, at the end of the chain, a way to open the library or add a rack. It is the view the workstation shows under its tracks. Every change is a command of the arrangement, so it is one step of undo and an engine that follows the arrangement follows it. With `activeNotes`, the notes held now on the track, such as on a MIDI keyboard, light up its instrument's keys or pads.
+`track-chain` (`npx shadcn@latest add @audio-ui/track-chain`) is the chain of one track of the models: each device on its own panel, racks with their macros, chains and zones, a drum rack with its pads, and a device dropped from the library where it lands. Every change goes through the track's [chain](/docs/models/chain) (`createDeviceChains`), one step of undo, and an agent reaches the same actions.
 
 ```tsx
-<DeviceView
-  arrangement={arrangement} // useArrangement
-  onDeviceMoved={(track, device, parameters) => {}} // a knob turned by hand stops following its envelope
-  onHoldNote={(track, note) => {}} // an instrument's pad holds a note; null lets it go
-  onNoteOff={(track, pitch) => {}}
-  onNoteOn={(track, pitch, velocity) => {}}
-  onOpenLibrary={() => {}} // the library, ready to search
-  onPadFiles={(track, rack, note, files) => {}} // files dropped on a pad of a drum rack
-  overridden={automation.overridden}
-  position={engine.position}
-  track={selectedTrack}
-  activeNotes={heldNotes} // the notes held now on the track: its instrument's keys or pads light up
-/>
+import { TrackChain } from "@/components/audio-ui/track-chain";
+import { createDeviceChains } from "@/lib/models/chain";
+import { describeDevice } from "@/lib/device-library";
+
+const chains = createDeviceChains({ describe: describeDevice, tracks });
+
+<TrackChain
+  chains={chains}
+  end={<Button onClick={() => chains.add("bass", "audioui.rack")}>Rack</Button>} // after the last device
+  onNoteOff={(pitch) => {}} // a drum rack's pad let go
+  onNoteOn={(pitch, velocity) => {}} // a drum rack's pad struck
+  track="bass"
+/>;
 ```
 
-What a view remembers per device, such as a slot folded, the chain picked in a rack or whether its macros show, lasts as long as the view. Give `useEntry` a hook with the shape of `useState` by an entry name and a device id to keep them, in storage for example, so they come back.
+`device-view` is the same view over the older arrangement document (`useArrangement`), for the apps built on it until they move to the models.
 
 ## Racks
 
