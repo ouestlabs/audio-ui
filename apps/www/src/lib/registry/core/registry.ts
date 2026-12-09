@@ -20,6 +20,7 @@ import { audioUi } from "../../../registry/bases/shared/audio-ui/_registry";
 import { components } from "../../../registry/bases/shared/components/_registry";
 import { devices } from "../../../registry/bases/shared/devices/_registry";
 import { audioUi as sdkAudio } from "../../../registry/bases/ui-sdk/audio-ui/_registry";
+import { components as sdkComponents } from "../../../registry/bases/ui-sdk/components/_registry";
 import { lib } from "../../../registry/lib/_registry";
 import type { ShadowSkin } from "./mount-styled";
 
@@ -237,10 +238,10 @@ function getStats(): StatsData {
 /** The items no behavior library names, which every base serves from `bases/shared/`. */
 const SHARED: unknown[][] = [audioUi, devices, components, lib];
 
-/** The items of each base whose files name its behavior library, by the same name and path in each. */
+/** The items of each base whose files name its behavior library, by the same name and path in each, and the blocks only one base makes. */
 const SUB_REGISTRIES: Record<string, unknown[][]> = {
   base: [baseAudio],
-  "ui-sdk": [sdkAudio],
+  "ui-sdk": [sdkAudio, sdkComponents],
 };
 
 /** Which base's folder holds an item's files, by the base asked for. */
@@ -663,4 +664,16 @@ function getRegistryKey(styleName: string): string {
     return "ui-sdk";
   }
   return styleName;
+}
+
+/** The style an item is shown in: the one asked for, or for an item only another base makes, the same look in that base. */
+export function registryStyleFor(name: string, styleName: string): string {
+  const base = getRegistryKey(styleName);
+  if (base === styleName || hasComponent(base, name)) {
+    return styleName;
+  }
+  const own = Object.keys(SUB_REGISTRIES).find((other) =>
+    hasComponent(other, name)
+  );
+  return own ? `${own}${styleName.slice(base.length)}` : styleName;
 }

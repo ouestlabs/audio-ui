@@ -11,6 +11,7 @@
 
 import type { RegistryItem } from "shadcn/schema";
 import { MODULE_SETS } from "../src/registry/bases/modules.ts";
+import { BASES } from "../src/registry/bases.ts";
 
 const WEB = `${import.meta.dir}/..`;
 const SHARED = `${WEB}/src/registry/bases/shared`;
@@ -93,12 +94,23 @@ const importOf = (path: string) =>
 
 const DASH_LETTER = /-([a-z])/g;
 
-async function loadItems(folders: readonly string[]): Promise<RegistryItem[]> {
+/** The items of `folders`: the shared ones, or with `base`, those the base makes for itself. */
+async function loadItems(
+  folders: readonly string[],
+  base?: string
+): Promise<RegistryItem[]> {
   const loaded = await Promise.all(
     folders.map(async (folder) => {
-      const module = (await import(
-        `${ROOT_FOLDERS.includes(folder) ? REGISTRY : SHARED}/${folder}/_registry.ts`
-      )) as Record<string, RegistryItem[] | undefined>;
+      const path = base
+        ? `${REGISTRY}/bases/${base}/${folder}/_registry.ts`
+        : `${ROOT_FOLDERS.includes(folder) ? REGISTRY : SHARED}/${folder}/_registry.ts`;
+      if (!(await Bun.file(path).exists())) {
+        return [];
+      }
+      const module = (await import(path)) as Record<
+        string,
+        RegistryItem[] | undefined
+      >;
       return (
         module[
           folder.replace(DASH_LETTER, (_, letter: string) =>
@@ -112,7 +124,14 @@ async function loadItems(folders: readonly string[]): Promise<RegistryItem[]> {
 }
 
 export async function buildEntries(): Promise<Entry[]> {
-  const all = await loadItems(FOLDERS);
+  // What uses an entry: a shared item, or one a base makes for itself.
+  const all = (
+    await Promise.all(
+      [undefined, ...BASES.map(({ name }) => name)].map((base) =>
+        loadItems(FOLDERS, base)
+      )
+    )
+  ).flat();
   // A module of the engine, of webgl or of the models has its page in its own section, headed by its module.
   const own = (await loadItems(["hooks", "lib"])).filter(
     (item) =>
@@ -134,12 +153,16 @@ export async function buildEntries(): Promise<Entry[]> {
         registryDependencies: (item.registryDependencies ?? []).map((dep) =>
           dep.replace("@audio-ui/", "")
         ),
-        usedBy: all
-          .filter((other) =>
-            other.registryDependencies?.includes(`@audio-ui/${item.name}`)
-          )
-          .map((other) => other.name)
-          .sort(),
+        // A variant each base makes is one item, by its name.
+        usedBy: [
+          ...new Set(
+            all
+              .filter((other) =>
+                other.registryDependencies?.includes(`@audio-ui/${item.name}`)
+              )
+              .map((other) => other.name)
+          ),
+        ].sort(),
       };
     })
   );
@@ -417,12 +440,20 @@ export const ITEM_FILES_MANIFEST = `${WEB}/src/lib/docs/content/item-files.gener
  * the list is in its HTML.
  */
 export async function buildItemFiles(): Promise<Record<string, string[]>> {
-  const dir = `${WEB}/public/r/styles/base-nova`;
-  const names = [...new Bun.Glob("*.json").scanSync(dir)].sort();
+  // A file lands at the same place in every style: base-nova's items, then those only ui-sdk serves.
+  const paths = new Map<string, string>();
+  for (const style of ["base-nova", "ui-sdk-nova"]) {
+    const dir = `${WEB}/public/r/styles/${style}`;
+    for (const name of new Bun.Glob("*.json").scanSync(dir)) {
+      if (!paths.has(name)) {
+        paths.set(name, `${dir}/${name}`);
+      }
+    }
+  }
   const built = await Promise.all(
-    names.map(
+    [...paths.keys()].sort().map(
       (name) =>
-        Bun.file(`${dir}/${name}`).json() as Promise<{
+        Bun.file(paths.get(name) ?? "").json() as Promise<{
           files?: { path: string; target?: string }[];
           name?: string;
         }>

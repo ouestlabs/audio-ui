@@ -74,15 +74,18 @@ interface BuiltItem {
   registryDependencies?: string[];
 }
 
+// An item installs the same files in every style: base-nova's items, then those only ui-sdk serves.
+const served = new Map<string, string>();
+for (const style of ["base-nova", "ui-sdk-nova"]) {
+  const dir = `${import.meta.dir}/../public/r/styles/${style}`;
+  for (const name of new Bun.Glob("*.json").scanSync(dir)) {
+    if (!served.has(name)) {
+      served.set(name, `${dir}/${name}`);
+    }
+  }
+}
 const items: BuiltItem[] = await Promise.all(
-  (
-    await Array.fromAsync(
-      new Bun.Glob("*.json").scan({
-        absolute: true,
-        cwd: `${import.meta.dir}/../public/r/styles/base-nova`,
-      })
-    )
-  ).map((path) => Bun.file(path).json())
+  [...served.values()].map((path) => Bun.file(path).json())
 );
 // The extension of an installed file.
 const EXTENSION = /\.[a-z]+$/;
