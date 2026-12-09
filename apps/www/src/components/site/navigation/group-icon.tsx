@@ -8,6 +8,7 @@ import {
 import {
   BookOpenIcon,
   BracketsCurlyIcon,
+  CpuIcon,
   PackageIcon,
   ShapesIcon,
 } from "@phosphor-icons/react/ssr";
@@ -22,9 +23,10 @@ const GROUP_ICONS = {
 } as const;
 
 const SECTION_ICONS = {
-  core: BracketsCurlyIcon,
   docs: BookOpenIcon,
+  engine: CpuIcon,
   icons: ShapesIcon,
+  models: BracketsCurlyIcon,
   registry: PackageIcon,
 } as const;
 

@@ -2,19 +2,24 @@
   "title": "Engine",
   "pages": [
     "index",
+    "---Devices---",
     "device",
     "dsp",
     "kernels",
+    "worklet",
+    "---Time and playback---",
     "time",
-    "analysis",
-    "pitch",
-    "midi",
-    "files",
-    "format",
     "playback",
-    "repair",
-    "sound",
     "scrub",
-    "worklet"
+    "---Sound and files---",
+    "sound",
+    "files",
+    "repair",
+    "---Analysis---",
+    "analysis",
+    "format",
+    "---Pitch and MIDI---",
+    "pitch",
+    "midi"
   ]
 }

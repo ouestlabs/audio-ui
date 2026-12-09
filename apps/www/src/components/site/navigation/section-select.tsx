@@ -34,9 +34,8 @@ function SectionText({ section }: { section: SiteSection }) {
 }
 
 /**
- * The site's sections as one menu: the Docs, the primitives of the reader's
- * framework, the core with the engine, the registry with its catalog, and the
- * icons. Its
+ * The site's sections as one menu, in the order of the layers: the Docs, the
+ * models, the engine, the components and the icons. Its
  * button shows the section being read, and each item is a link to a
  * section's landing page. `compact` draws the button on
  * one line, for the bar of the inset while the sidebar is shut.

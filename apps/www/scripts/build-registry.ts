@@ -324,7 +324,7 @@ async function loadItems(base: string): Promise<Map<string, SourceItem>> {
 
 // ---------------------------------------------------------------------------
 // Manifests: components.json, registry.json and seo.json are DERIVED from
-// components/_registry.ts (items) and categories.ts (curated editorial).
+// the components/_registry.ts files (items) and categories.ts (curated editorial).
 // Category counts are computed, never hand-summed. Item tags not listed in
 // categories.ts are free-form search tags and are left alone; a curated
 // category with zero items fails the build.
@@ -337,7 +337,15 @@ function readableTitle(name: string) {
 }
 
 async function buildManifests(): Promise<void> {
-  const items = await loadFolder(SHARED, "components");
+  // The shared catalog, then the blocks only one base makes, each once.
+  const folders = await Promise.all(
+    [SHARED, ...BASES.map(({ name }) => name)].map((base) =>
+      loadFolder(base, "components")
+    )
+  );
+  const items = [
+    ...new Map(folders.flat().map((item) => [item.name, item])).values(),
+  ];
 
   const catalog = items.map((item) => ({
     categories: item.categories ?? [],

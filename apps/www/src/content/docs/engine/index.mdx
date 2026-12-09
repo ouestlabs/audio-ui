@@ -9,20 +9,44 @@ Each module is an item of the registry, copied into `lib/engine/<module>/` and o
 
 ## Modules
 
+### Devices
+
 | Module | What it holds |
 | --- | --- |
 | [`device`](/docs/engine/device) | A device as a description: `defineDevice`, its state, `apply` with what each change did, the tools an agent drives it with, and its engine: the contracts an engine implements, the pieces engines are made of, and the checks that measure one. |
 | [`dsp`](/docs/engine/dsp) | The audio.js processors the devices are built on: dynamics models and gain curves, filter circuits, reverbs and shelves, under one dependency. |
 | [`kernels`](/docs/engine/kernels) | The audio.js code each device runs in an `AudioWorklet`, in a string, since a worklet cannot import. |
+| [`worklet`](/docs/engine/worklet) | An `AudioWorklet` processor loaded into a context from its source, once per context. |
+
+### Time and playback
+
+| Module | What it holds |
+| --- | --- |
 | [`time`](/docs/engine/time) | Musical time: tempos and signatures, bars and beats, grid divisions, tempo-synced note values, warp markers, the metronome, and the look-ahead scheduler a transport clock runs on. |
+| [`playback`](/docs/engine/playback) | What plays when: clips placed in frames, the transport on the audio clock, the clip player's processor, streamed recordings, and the mixer's pan law, solo and delay compensation. |
+| [`scrub`](/docs/engine/scrub) | Hearing a moment: what the sound under a held or dragged caret plays, eight ways, by a voice of `@audio/scrub` in a worklet. |
+
+### Sound and files
+
+| Module | What it holds |
+| --- | --- |
+| [`sound`](/docs/engine/sound) | A sound as a script of audio.js makes it: the script read into calls, each made by audio.js, played where it is as the script changes, and its samples for a picture. |
+| [`files`](/docs/engine/files) | Files: audio decoded into samples, sound written to WAV, FLAC, MP3, OGG or AIFF, notes from and to MIDI files, scores from and to MusicXML. |
+| [`repair`](/docs/engine/repair) | Defects taken out of a recording, each by the method made for it: clicks, crackle, mains hum, steady and changing noise, clipping, wind, plosives, breaths and reverb, or one that finds the defect itself, on audio.js's denoise family. |
+
+### Analysis
+
+| Module | What it holds |
+| --- | --- |
 | [`analysis`](/docs/engine/analysis) | Reading a signal: levels in dB, a log-axis spectrum and its peaks, the curves of a filter, an equalizer and a compressor, waveform peaks, transients and auto-warp, and loudness, of a file and live. |
+| [`format`](/docs/engine/format) | Audio quantities as text, the way the standards and the tools write them: levels in dBFS, dBTP and LUFS, frequencies and sample rates, times, notes, pans, ratios, tempos and channel layouts, and `createFormatter` to bind a locale once. |
+
+### Pitch and MIDI
+
+| Module | What it holds |
+| --- | --- |
 | [`pitch`](/docs/engine/pitch) | Named scales: the pitch classes each keeps, the nearest pitch in one, and a scale as a piano roll reads it. |
 | [`midi`](/docs/engine/midi) | MIDI input as a source of notes, a raw message read, pitch bend in semitones. |
-| [`files`](/docs/engine/files) | Files: audio decoded into samples, sound written to WAV, FLAC, MP3, OGG or AIFF, notes from and to MIDI files, scores from and to MusicXML. |
-| [`playback`](/docs/engine/playback) | What plays when: clips placed in frames, the transport on the audio clock, the clip player's processor, streamed recordings, and the mixer's pan law, solo and delay compensation. |
-| [`sound`](/docs/engine/sound) | A sound as a script of audio.js makes it: the script read into calls, each made by audio.js, played where it is as the script changes, and its samples for a picture. |
-| [`scrub`](/docs/engine/scrub) | Hearing a moment: what the sound under a held or dragged caret plays, eight ways, by a voice of `@audio/scrub` in a worklet. |
-| [`worklet`](/docs/engine/worklet) | An `AudioWorklet` processor loaded into a context from its source, once per context. |
 
 ## Next
 

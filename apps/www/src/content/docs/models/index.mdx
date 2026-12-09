@@ -11,28 +11,53 @@ Each module is an item of the registry, copied into `lib/models/<module>/` (`npx
 
 ## Modules
 
+### Changes, undo and agents
+
 | Module | What it holds |
 | --- | --- |
 | [`model`](/docs/models/model) | What every model is: its id and label, its changes and commits as a `ModelChange`, who made them, and the face it shows an agent. |
+| [`gesture`](/docs/models/gesture) | A model whose changes a gesture holds as one, opened by its first step and closed by the commit a primitive reports, and the steps a drag and a view take. |
+| [`history`](/docs/models/history) | Undo and redo over models: each committed change kept once, a gesture as one step. |
+| [`agent`](/docs/models/agent) | One agent for the models and the page: `createModelAgent` reaches every model registered, shown or not, through the actions its agent face declares, and `registerModelTools` offers them as WebMCP tools. |
+
+### Values and notes
+
+| Module | What it holds |
+| --- | --- |
 | [`parameter`](/docs/models/parameter) | A parameter as a model: its value set by a person, a host or an agent, refused or brought into range with the reason said, a gesture committed once, and a choice followed. |
 | [`trigger`](/docs/models/trigger) | A trigger of notes: pitches pressed and released by the pointer, the computer's keys, MIDI keys or a sustain pedal, and said to an agent. |
+| [`signal`](/docs/models/signal) | A value that changes on its own, as an engine publishes it, read outside any render: levels, a pitch and a spectrum from an analyser. |
+
+### Time
+
+| Module | What it holds |
+| --- | --- |
 | [`transport`](/docs/models/transport) | The transport as a model: play and stop, the position, the loop, the metronome and the count-in, what runs on play and at the end, and the player it drives. |
 | [`player`](/docs/models/player) | What a transport plays: a subset of the media element that any player fits (an `<audio>`, an engine of your own), a silent one, and one that plays steps. |
 | [`sequence`](/docs/models/sequence) | A sequence: the items of its lanes in beats (clips, notes, steps, points), edited, crossfaded where they overlap, and bound to a step grid, a piano roll or a timeline. |
-| [`signal`](/docs/models/signal) | A value that changes on its own, as an engine publishes it, read outside any render: levels, a pitch and a spectrum from an analyser. |
-| [`history`](/docs/models/history) | Undo and redo over models: each committed change kept once, a gesture as one step. |
-| [`agent`](/docs/models/agent) | One agent for the models and the page: `createModelAgent` reaches every model registered, shown or not, through the actions its agent face declares, and `registerModelTools` offers them as WebMCP tools. |
-| [`gesture`](/docs/models/gesture) | A model whose changes a gesture holds as one, opened by its first step and closed by the commit a primitive reports, and the steps a drag and a view take. |
-| [`react`](/docs/models/react) | The React bindings: a hook for each model (`useParameter`, `useTrigger`, `useTransport`, `useSequence`...) that gives its value and the props that bind a primitive to it. |
-| [`vue`](/docs/models/vue) | The Vue bindings: a composable for each model (`useParameter`, `useTrigger`, `useSequence`...) that gives its value and the props that bind a primitive to it. |
-| [`svelte`](/docs/models/svelte) | The Svelte bindings, on runes: a function for each model (`useParameter`, `useTrigger`, `useSequence`...) that gives its value and the props that bind a primitive to it. |
-| [`web`](/docs/models/web) | The custom element bindings: `bindParameter`, `bindTrigger`, `bindSequence` and the rest bind an element of audio/ui or ui-sdk to a model, with no framework. |
 | [`time`](/docs/models/time) | Time in beats: the bars of a meter, the beats at a position, a length in bars, beats and sixteenths, and the places a ruler reads. |
 | [`meter`](/docs/models/meter) | The arrangement's meter: its time signatures, its tempo changes and its length in beats, and the seconds at a beat and back. |
 | [`grid`](/docs/models/grid) | The grid as a model: its division, fixed or adaptive to the zoom, its triplets, and whether it snaps. |
+
+### Zoom and scroll
+
+| Module | What it holds |
+| --- | --- |
 | [`axis`](/docs/models/axis) | A time axis: the stretch of beats a view shows, zoomed and scrolled, and the marks of its ruler at any zoom. |
 | [`plane`](/docs/models/plane) | A plane of two axes, a pitch axis and a value axis, zoomed and scrolled together, with the grid drawn behind them. |
 | [`view`](/docs/models/view) | The arrangement's view: the stretch of time and the tracks shown, the zoom, the tracks folded, and the clip it follows. |
+
+### Devices
+
+| Module | What it holds |
+| --- | --- |
+| [`device`](/docs/models/device) | A device as models: a parameter for each of its controls, grouped as its panel draws them, its envelope, and its presets, read from the device's description. |
+| [`chain`](/docs/models/chain) | A track's device chain as a model: devices added, moved, switched and set, an instrument first on a MIDI track, racks of parallel chains with their macros, an instrument rack's zones and a drum rack's pads, each change one step. |
+
+### Arrangement
+
+| Module | What it holds |
+| --- | --- |
 | [`markers`](/docs/models/markers) | Named places in the song, where a section begins: added, moved, renamed and removed. |
 | [`tracks`](/docs/models/tracks) | The tracks: their lanes, takes and automation lanes, their heights, names and colours, and mute, solo and arm. |
 | [`clips`](/docs/models/clips) | The clips of an arrangement as one model: moved, trimmed, split, faded and duplicated, each change said to an engine or a log. |
@@ -45,5 +70,13 @@ Each module is an item of the registry, copied into `lib/models/<module>/` (`npx
 | [`automation`](/docs/models/automation) | A parameter's automation: its points over time and the line through them, read at a beat, drawn, thinned, cut, copied and pasted, and carried with the clips they belong to. |
 | [`clip-view`](/docs/models/clip-view) | The clip view: whether it is shown, the clip it shows, and a beat of the clip's source against the arrangement's, trimmed to the clip. |
 | [`note-editor`](/docs/models/note-editor) | The note editor of a clip: its tools, its commands (quantize, legato, transpose, fit to a scale), its rows and its scale, and the notes being recorded. |
-| [`device`](/docs/models/device) | A device as models: a parameter for each of its controls, grouped as its panel draws them, its envelope, and its presets, read from the device's description. |
 | [`arrangement`](/docs/models/arrangement) | The arrangement's gestures and lanes over the models: clips, takes and selections dragged on the timeline, automation lanes and their controls, a clip's content drawn on one shared GPU canvas, the clip panel, the locators, the meter lane, and the keys of the transport and the view. |
+
+### Bindings
+
+| Module | What it holds |
+| --- | --- |
+| [`react`](/docs/models/react) | The React bindings: a hook for each model (`useParameter`, `useTrigger`, `useTransport`, `useSequence`...) that gives its value and the props that bind a primitive to it. |
+| [`vue`](/docs/models/vue) | The Vue bindings: a composable for each model (`useParameter`, `useTrigger`, `useSequence`...) that gives its value and the props that bind a primitive to it. |
+| [`svelte`](/docs/models/svelte) | The Svelte bindings, on runes: a function for each model (`useParameter`, `useTrigger`, `useSequence`...) that gives its value and the props that bind a primitive to it. |
+| [`web`](/docs/models/web) | The custom element bindings: `bindParameter`, `bindTrigger`, `bindSequence` and the rest bind an element of audio/ui or ui-sdk to a model, with no framework. |

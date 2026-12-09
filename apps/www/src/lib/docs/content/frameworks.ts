@@ -65,5 +65,5 @@ export function frameworkOfPage(url: string, wanted: FrameworkId): FrameworkId {
 /** A section as the switcher lists it. */
 export type FrameworkSection = DocsSection;
 
-/** The switcher's sections: the Docs, the core with the engine, the registry and the icons. */
+/** The switcher's sections: the Docs, the models, the engine, the components and the icons. */
 export const menuSections = (): readonly FrameworkSection[] => DOCS_SECTIONS;

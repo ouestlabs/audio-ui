@@ -1,20 +1,14 @@
-import { Label as LabelPrimitive } from "@ui-sdk/react/label";
-import type { ComponentProps } from "react";
-
+import * as React from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * Names any control, by `htmlFor` or by wrapping it: a radio group or a
- * slider of ui-sdk too, which a native label cannot reach, and a press on it
- * reaches the control.
- */
-function Label({ className, ...props }: ComponentProps<typeof LabelPrimitive>) {
+function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
-    <LabelPrimitive
+    <label
       className={cn(
-        "gap-2 text-sm leading-none font-medium group-data-[disabled=true]:opacity-50 peer-disabled:opacity-50 flex items-center select-none group-data-[disabled=true]:pointer-events-none peer-disabled:cursor-not-allowed",
+        "flex items-center gap-2 text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
         className
       )}
+      data-slot="label"
       {...props}
     />
   );

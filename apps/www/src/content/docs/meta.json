@@ -5,9 +5,9 @@
     "guides",
     "hooks",
     "lib",
+    "models",
     "engine",
     "webgl",
-    "models",
     "components",
     "icons"
   ]

@@ -3,6 +3,7 @@ import { components } from "../../../registry/bases/shared/components/_registry"
 import { devices } from "../../../registry/bases/shared/devices/_registry";
 import { hooks } from "../../../registry/bases/shared/hooks/_registry";
 import { audioUi as sdkAudio } from "../../../registry/bases/ui-sdk/audio-ui/_registry";
+import { components as sdkComponents } from "../../../registry/bases/ui-sdk/components/_registry";
 import { lib } from "../../../registry/lib/_registry";
 
 /** A block is laid out for a page, not a card: its preview is as tall as it is. */
@@ -45,9 +46,15 @@ const PLAY_SWITCH = "use-play-switch";
 
 /** Every registry item by name: what a preview installs is what tells how it is played. */
 const ITEMS = new Map(
-  [...audioUi, ...sdkAudio, ...devices, ...components, ...hooks, ...lib].map(
-    (item) => [item.name, item]
-  )
+  [
+    ...audioUi,
+    ...sdkAudio,
+    ...devices,
+    ...components,
+    ...sdkComponents,
+    ...hooks,
+    ...lib,
+  ].map((item) => [item.name, item])
 );
 
 /** Whether an item, or anything it installs, is `target`. */

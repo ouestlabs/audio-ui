@@ -66,9 +66,8 @@ const LEFT_OUT = {
   ]),
 };
 
-// What this registry publishes for ui-sdk: what shadcn has none of, or what
-// must be ui-sdk's own. Written after shadcn's, so it wins.
-const OWN = ["label", "toolbar"];
+// What this registry publishes for ui-sdk: what shadcn has none of.
+const OWN = ["toolbar"];
 
 const ICON_PLACEHOLDER = '"@/app/(create)/components/icon-placeholder"';
 // The CLI keeps it even with `rsc: false`, and it means nothing to the site.
