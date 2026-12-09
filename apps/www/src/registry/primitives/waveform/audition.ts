@@ -2,6 +2,7 @@
 
 import type { Stretch } from "./cues";
 import type { WaveformEdit } from "./edits";
+import type { WaveformBand } from "./frequencies";
 
 /** An edit being made, for the engine to play as it will sound. */
 export interface WaveformAudition {
@@ -51,4 +52,12 @@ export function heardIn(
     };
   }
   return { range: edit.range, time: start };
+}
+
+/** What of a moment is heard while it is held. */
+export interface ScrubDetails {
+  /** The band of the box held, its frequencies alone; `null` for all of them. */
+  band: WaveformBand | null;
+  /** The track edited, alone; `null` with none. */
+  track: string | null;
 }

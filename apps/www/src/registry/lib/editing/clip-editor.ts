@@ -25,24 +25,26 @@ import {
   listened,
   notesIn,
 } from "@/registry/lib/editing/audio-editor-sound";
+import type {
+  ScrubDetails,
+  WaveformAudition,
+} from "@/registry/primitives/waveform/audition";
+import type { WaveformClip } from "@/registry/primitives/waveform/clip";
 import {
-  markersAfter,
-  type ScrubDetails,
-  type WaveformAudition,
-  type WaveformClip,
+  timeAfter,
   type WaveformEdit,
-  type WaveformFrameLook,
-  type WaveformFrequencyScale,
-  type WaveformSpectrogramLook,
-  type WaveformViewKind,
-  type WaveformWaveLook,
-} from "@/registry/primitives/waveform/core";
-import { timeAfter } from "@/registry/primitives/waveform/edits";
+} from "@/registry/primitives/waveform/edits";
+import type { WaveformFrequencyScale } from "@/registry/primitives/waveform/frequencies";
 import {
   FRAME_LOOK,
   SPECTROGRAM_LOOK,
   WAVE_LOOK,
+  type WaveformFrameLook,
+  type WaveformSpectrogramLook,
+  type WaveformViewKind,
+  type WaveformWaveLook,
 } from "@/registry/primitives/waveform/look";
+import { markersAfter } from "@/registry/primitives/waveform/markers";
 
 /** Samples at their rate: what a sound is made of. */
 export interface Samples {

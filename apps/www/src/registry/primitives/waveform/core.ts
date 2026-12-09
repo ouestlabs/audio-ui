@@ -29,7 +29,15 @@ import {
 import type { Source } from "../primitive";
 import { createStore, type Store, sourceOf } from "../primitive";
 import { followDrag, landed, measured, type Pull, turned } from "./aim";
+import type { ScrubDetails } from "./audition";
 import { heardIn, type WaveformAudition } from "./audition";
+import type { WaveformBand } from "./frequencies";
+import type { WaveformViewKind } from "./look";
+
+export type { ScrubDetails } from "./audition";
+export type { WaveformBand } from "./frequencies";
+export type { WaveformViewKind } from "./look";
+
 import {
   boxAt,
   boxesText,
@@ -1233,20 +1241,6 @@ export type DescribeEdit = (
   edit: WaveformEdit | null,
   curve: WaveformFadeCurve
 ) => string;
-
-/** What the rows of a waveform show: the sound's shape, its frequencies over time, or a voice's notes on a piano's keys. */
-export type WaveformViewKind = "notes" | "spectrogram" | "wave";
-
-/** What of a moment is heard while it is held. */
-export interface ScrubDetails {
-  /** The band of the box held, its frequencies alone; `null` for all of them. */
-  band: WaveformBand | null;
-  /** The track edited, alone; `null` with none. */
-  track: string | null;
-}
-
-/** A band of frequencies, `[low, high]` in Hz: with the selection's time range, a box of a spectrogram. */
-export type WaveformBand = readonly [number, number];
 
 /** The views, in the order a setting lists them. */
 export const VIEW_KINDS: readonly WaveformViewKind[] = [

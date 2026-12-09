@@ -80,16 +80,12 @@ const items: RegistryItem[] = [
     categories: ["lib", "audio", "audio-editor", "waveform"],
     description:
       "An audio editor's model, with no sound: each edit a waveform asks written as a step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), the markers and cues it carries along, each a step of a history that takes back an agent's edits alone; the marks over the sound of what an edit did, the script's steps for a person and an agent to point at, the loop, and its settings as parameters; and audio.js's list of edits, by kind with the values each is pressed with and where a drag puts them along their range, its recipes, and the model an agent makes them through",
-    registryDependencies: ["@audio-ui/waveform-react"],
   }),
   libItem("audio-editor-sound", {
     categories: ["lib", "audio", "audio-editor", "waveform"],
     description:
       "What an audio editor is heard through: its sound, or a mix of tracks, made by audio.js from the script the edits write and played on the page's context where it is as they change; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, and the cues, pauses and notes found in what it made",
-    registryDependencies: [
-      "@audio-ui/audio-editor",
-      "@audio-ui/waveform-react",
-    ],
+    registryDependencies: ["@audio-ui/audio-editor"],
   }),
   libItem("clip-editor", {
     categories: ["lib", "audio", "audio-editor", "waveform", "timeline"],
@@ -98,7 +94,6 @@ const items: RegistryItem[] = [
     registryDependencies: [
       "@audio-ui/audio-editor",
       "@audio-ui/audio-editor-sound",
-      "@audio-ui/waveform-react",
     ],
   }),
   libItem("demo-arrangement", {

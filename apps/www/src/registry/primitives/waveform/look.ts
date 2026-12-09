@@ -232,3 +232,6 @@ export function lookRefused(
 /** Two looks the same. */
 export const sameLook = <Look extends object>(a: Look, b: Look) =>
   (Object.keys(a) as (keyof Look)[]).every((key) => a[key] === b[key]);
+
+/** What the rows of a waveform show: the sound's shape, its frequencies over time, or a voice's notes on a piano's keys. */
+export type WaveformViewKind = "notes" | "spectrogram" | "wave";

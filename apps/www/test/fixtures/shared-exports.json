@@ -199,6 +199,7 @@
     "bindTypedValue",
     "typedValueOf"
   ],
+  "waveform/audition.ts": ["ScrubDetails", "WaveformAudition", "heardIn"],
   "waveform/boxes.ts": [
     "WaveformBox",
     "boxAt",
@@ -269,6 +270,7 @@
     "FULL_FREQUENCIES",
     "FrequencyMark",
     "MOST_FREQUENCY_ZOOM",
+    "WaveformBand",
     "WaveformFrequencies",
     "WaveformFrequencyScale",
     "bandOf",
@@ -295,6 +297,17 @@
     "lineUnder",
     "withMoved",
     "withPoint"
+  ],
+  "waveform/guides.ts": [
+    "GuideKind",
+    "GuideMarks",
+    "GuidePlace",
+    "WaveformGuide",
+    "WaveformPitch",
+    "guideRefused",
+    "guidesOf",
+    "marksOf",
+    "peakIn"
   ],
   "waveform/length.ts": [
     "LENGTH_MODES",
@@ -327,6 +340,7 @@
     "WaveformSpectralColor",
     "WaveformSpectrogramLook",
     "WaveformSpectrogramMethod",
+    "WaveformViewKind",
     "WaveformWaveLook",
     "WaveformWeighting",
     "frameLookOf",
@@ -371,6 +385,18 @@
     "takeColumns",
     "takeOf"
   ],
+  "waveform/paint.ts": [
+    "ROW_GAP",
+    "RowsAt",
+    "SpectrogramPaintOptions",
+    "SpectrogramPainter",
+    "WavePaintOptions",
+    "WaveformChannels",
+    "WaveformDraft",
+    "WaveformPaint",
+    "WaveformPainter",
+    "laneRows"
+  ],
   "waveform/ruler.ts": [
     "RulerTick",
     "WaveformGrid",
@@ -379,6 +405,24 @@
     "rulerStep",
     "rulerTicks"
   ],
+  "waveform/track-settings.ts": [
+    "LEAST_ROW",
+    "LEAST_SHARE",
+    "MOST_ROW",
+    "TrackLayout",
+    "WaveformTrackSettings",
+    "WaveformTracksSettings",
+    "isAlone",
+    "layoutOfTracks",
+    "settingsRefused",
+    "soloed",
+    "spareOf",
+    "trackHeight",
+    "trackPlace",
+    "trackRows",
+    "withSettings"
+  ],
+  "waveform/tracks.ts": ["TRACK_HEAD", "WaveformTrack", "mixed", "trackAt"],
   "waveform/warp.ts": [
     "CueRoom",
     "cuesAfter",

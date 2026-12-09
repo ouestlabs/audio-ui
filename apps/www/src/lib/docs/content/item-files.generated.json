@@ -1827,6 +1827,26 @@
   "wave-shaper-panel": [
     "components/audio-ui/devices/wave-shaper/panel.tsx"
   ],
+  "waveform-editing": [
+    "components/audio-ui/waveform/audition.ts",
+    "components/audio-ui/waveform/boxes.ts",
+    "components/audio-ui/waveform/clip.ts",
+    "components/audio-ui/waveform/cues.ts",
+    "components/audio-ui/waveform/edits.ts",
+    "components/audio-ui/waveform/frequencies.ts",
+    "components/audio-ui/waveform/gain-line.ts",
+    "components/audio-ui/waveform/guides.ts",
+    "components/audio-ui/waveform/length.ts",
+    "components/audio-ui/waveform/look.ts",
+    "components/audio-ui/waveform/markers.ts",
+    "components/audio-ui/waveform/notes.ts",
+    "components/audio-ui/waveform/paint-take.ts",
+    "components/audio-ui/waveform/paint.ts",
+    "components/audio-ui/waveform/ruler.ts",
+    "components/audio-ui/waveform/track-settings.ts",
+    "components/audio-ui/waveform/tracks.ts",
+    "components/audio-ui/waveform/warp.ts"
+  ],
   "waveform-editor-demo": [
     "components/examples/waveform-editor-demo.tsx"
   ],

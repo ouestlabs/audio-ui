@@ -411,9 +411,7 @@
     "from": "@/lib/audio-editor",
     "kind": "lib",
     "name": "audio-editor",
-    "registryDependencies": [
-      "waveform-react"
-    ],
+    "registryDependencies": [],
     "usedBy": [
       "audio-editor-sound",
       "block-audio-editor",
@@ -492,8 +490,7 @@
     "kind": "lib",
     "name": "audio-editor-sound",
     "registryDependencies": [
-      "audio-editor",
-      "waveform-react"
+      "audio-editor"
     ],
     "usedBy": [
       "block-audio-editor",
@@ -619,8 +616,7 @@
     "name": "clip-editor",
     "registryDependencies": [
       "audio-editor",
-      "audio-editor-sound",
-      "waveform-react"
+      "audio-editor-sound"
     ],
     "usedBy": [
       "block-timeline"
