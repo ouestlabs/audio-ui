@@ -16,6 +16,7 @@ import { Mixer } from "@/registry/bases/shared/audio-ui/panels/mixer";
 import { usePlaySwitch } from "@/registry/bases/shared/hooks/devices/use-play-switch";
 import { createArrangementPlayer } from "@/registry/lib/arrangement/arrangement-player";
 import { demoArrangementSources } from "@/registry/lib/demo/demo-arrangement";
+import { describeDevice } from "@/registry/lib/devices/device-library";
 import { webAudio } from "@/registry/lib/web-audio";
 
 /** Eight bars on three tracks, and a return the others send to. */
@@ -109,8 +110,9 @@ const MAIN_VOLUME: ParameterDescriptor = {
 };
 
 /**
- * A mixing console over the models: a channel for each track with its send
- * to the reverb, its pan, its fader beside its meter, and Solo and Mute;
+ * A mixing console over the models: a channel for each track, the keys
+ * played by the poly synth at the head of their chain, with its send to the
+ * reverb, its pan, its fader beside its meter, and Solo and Mute;
  * the reverb's return; and the main channel. Play the loop from the bar
  * above: each meter reads its channel's own signal, measured after its
  * fader by the arrangement's player. An agent sets the faders, the pans and
@@ -134,6 +136,15 @@ export default function BlockMixer() {
             values: { pan: -20, volume: -6, [sendId("verb")]: -14 },
           },
           {
+            // The keys play their chords on the poly synth at the head of their chain.
+            devices: [
+              {
+                device: "audioui.poly-synth",
+                id: "poly-synth",
+                instrument: true,
+                state: describeDevice("audioui.poly-synth")?.defaults() ?? {},
+              },
+            ],
             id: "keys",
             kind: "midi",
             values: { pan: 15, volume: -6, [sendId("verb")]: -6 },

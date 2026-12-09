@@ -38,6 +38,9 @@ const RACKS: Readonly<Record<string, { instrument: boolean; name: string }>> = {
   [RACK_DEVICE]: { instrument: false, name: "Rack" },
 };
 
+/** The chain of a track with no devices, the same each time, so a view reading it again finds nothing changed. */
+const NONE: readonly TrackDevice[] = [];
+
 const refuse = (error: string) => ({ error, ok: false as const });
 
 /** Whether two lists hold the same items, in the same order. */
@@ -377,12 +380,13 @@ export interface DeviceChains extends Model {
     note: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
-  /** Puts a sound on a drum rack's pad for `note`: on the pad that answers it, or on a new one. */
+  /** Puts a sound on a drum rack's pad for `note`: on the pad that answers it, or on a new one, named `name` when it is given. */
   pad: (
     track: unknown,
     rack: unknown,
     note: unknown,
     sound: unknown,
+    name?: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
   /** Removes a device, wherever it is on the track's chain. */
@@ -831,7 +835,14 @@ export function createDeviceChains(options: {
       }));
     });
 
-  const pad: DeviceChains["pad"] = (asked, rack, note, sound, origin = {}) =>
+  const pad: DeviceChains["pad"] = (
+    asked,
+    rack,
+    note,
+    sound,
+    name,
+    origin = {}
+  ) =>
     changingRack(asked, rack, origin, "pad", (inside, device) => {
       if (device.device !== DRUM_RACK_DEVICE) {
         return { error: "Pads are a drum rack's." };
@@ -843,7 +854,8 @@ export function createDeviceChains(options: {
         inside,
         note,
         sound as DrumSound,
-        freshId("chain", taken())
+        freshId("chain", taken()),
+        typeof name === "string" ? name : undefined
       );
     });
 
@@ -980,7 +992,7 @@ export function createDeviceChains(options: {
         case "unmap":
           return unmap(a, b, c, d, e, origin);
         case "pad":
-          return pad(a, b, c, d, origin);
+          return pad(a, b, c, d, e, origin);
         case "movePad":
           return movePadOn(a, b, c, d, origin);
         case "changePad":
@@ -1009,7 +1021,7 @@ export function createDeviceChains(options: {
       tracks.begin({ ...origin, reason: origin.reason ?? "drag" }),
     choke,
     confirm: options.confirm,
-    devices: (asked) => tracks.trackOf(asked)?.devices ?? [],
+    devices: (asked) => tracks.trackOf(asked)?.devices ?? NONE,
     end: () => tracks.end(),
     group,
     id: options.id ?? "device-chains",

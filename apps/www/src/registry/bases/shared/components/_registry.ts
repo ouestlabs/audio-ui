@@ -2099,6 +2099,7 @@ export const components: RegistryItem[] = [
       "@audio-ui/mixer",
       "@audio-ui/arrangement-player",
       "@audio-ui/demo-arrangement",
+      "@audio-ui/device-library",
       "@audio-ui/use-play-switch",
       "@audio-ui/web-audio",
     ],
@@ -2129,7 +2130,7 @@ export const components: RegistryItem[] = [
     categories: ["device-chain", "knob"],
     dependencies: [],
     description:
-      "A track's devices in a row with the library beside them: drag a device to where it goes, move, fold, switch off or remove one, and play a loop through each device's own panel and engine. It is the view a workstation shows under its tracks, over an arrangement of one track",
+      "A track's devices in a row over the models: move, fold, switch off or remove one, add a rack or drag a device from the library onto it, and play a loop through each device's own panel, heard through the arrangement's player. An agent adds, moves, sets and removes the devices",
     files: [
       {
         path: "components/device-chain/react/block-device-chain.tsx",
@@ -2138,17 +2139,13 @@ export const components: RegistryItem[] = [
     ],
     name: "block-device-chain",
     registryDependencies: [
-      "@audio-ui/device-view",
-      "@audio-ui/device-browser",
+      "@audio-ui/track-chain",
+      "@audio-ui/arrangement-player",
+      "@audio-ui/demo-arrangement",
       "@audio-ui/device-library",
-      "@audio-ui/arrangement",
-      "@audio-ui/arrangement-engine",
-      "@audio-ui/use-arrangement",
-      "@audio-ui/clip-player",
-      "@audio-ui/demo-sound",
-      "@audio-ui/use-demo-source",
       "@audio-ui/use-play-switch",
       "@audio-ui/web-audio",
+      "@shadcn/button",
     ],
     type: "registry:block",
   },

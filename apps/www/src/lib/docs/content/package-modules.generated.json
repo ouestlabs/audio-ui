@@ -3241,7 +3241,8 @@
     "package": "@audio-ui/models-chain",
     "usedBy": [
       "arrangement",
-      "arrangement-player"
+      "arrangement-player",
+      "device-library"
     ]
   },
   {

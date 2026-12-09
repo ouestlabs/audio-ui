@@ -1747,6 +1747,9 @@
     "components/audio-ui/track-automation.tsx",
     "hooks/use-track-automation.ts"
   ],
+  "track-chain": [
+    "components/audio-ui/track-chain.tsx"
+  ],
   "track-level": [
     "components/audio-ui/track-level.tsx"
   ],

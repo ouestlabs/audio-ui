@@ -1,157 +1,163 @@
-import { useCallback, useEffect, useState } from "react";
-import { DeviceView } from "@/registry/bases/shared/audio-ui/elements/device-view";
-import { useArrangement } from "@/registry/bases/shared/hooks/arrangement/use-arrangement";
-import { useArrangementEngine } from "@/registry/bases/shared/hooks/arrangement/use-arrangement-engine";
+import { useCallback, useEffect, useMemo } from "react";
+import { IconPlaceholder } from "@/components/icon-placeholder";
+import { Button } from "@/components/ui/button";
+import { pageAgent } from "@/models/agent";
+import { createDeviceChains } from "@/models/chain";
+import { RACK_DEVICE, type TrackDevice } from "@/models/chain/rack";
+import { createMeter } from "@/models/meter";
+import { createSequence, type SequenceSpec } from "@/models/sequence";
+import { createSources } from "@/models/sources";
+import { createTracks } from "@/models/tracks";
+import { createTransport } from "@/models/transport";
+import { TrackChain } from "@/registry/bases/shared/audio-ui/panels/track-chain";
 import { usePlaySwitch } from "@/registry/bases/shared/hooks/devices/use-play-switch";
-import { useDemoSource } from "@/registry/bases/shared/hooks/use-demo-source";
-import type { Arranged } from "@/registry/lib/arrangement/arrangement";
-import type { RecordingSource } from "@/registry/lib/arrangement/clip-player";
+import { createArrangementPlayer } from "@/registry/lib/arrangement/arrangement-player";
+import { demoArrangementSources } from "@/registry/lib/demo/demo-arrangement";
 import {
-  DEMO_TEMPO,
-  demoTempo,
-  renderDemoSource,
-} from "@/registry/lib/demo/demo-sound";
-import { libraryDevice } from "@/registry/lib/devices/device-library";
+  describeDevice,
+  libraryDevice,
+} from "@/registry/lib/devices/device-library";
 import { webAudio } from "@/registry/lib/web-audio";
 
-const TRACK = "track-1";
-const SOUND = "sound";
+/** Six bars of one track, the groove it loops. */
+const SONG: SequenceSpec = {
+  id: "song",
+  kind: "clips",
+  label: "Song",
+  lanes: [{ id: "loop", label: "Loop" }],
+  length: 24,
+  step: 0.25,
+};
 
-const START = [
+/** The devices the loop starts through: an equalizer, a compressor, a delay. */
+const START: TrackDevice[] = [
   "audioui.equalizer",
   "audioui.compressor",
   "audioui.delay",
-].flatMap((device, index) => {
+].flatMap((device) => {
   const entry = libraryDevice(device);
   return entry
-    ? [{ device, id: `start-${index}`, state: entry.device.defaults() }]
+    ? [
+        {
+          device,
+          id: `${device.split(".").at(-1)}-1`,
+          state: entry.device.defaults(),
+        },
+      ]
     : [];
 });
 
-const TRACKS = [{ color: 0, devices: START, id: TRACK, name: "Loop" }];
-
-/** The metronome stays off: the loop is the only thing that plays. */
-const NO_METRONOME = { on: false, rhythm: "auto" } as const;
-
-/** Nothing moved by hand: no envelope is drawn, so none is overridden. */
-const NOT_MOVED = {};
-
-/** The clip that plays the demo's loop, over `length` seconds, round and round. */
-function loopClip(length: number): Arranged {
-  return {
-    id: "loop",
-    loop: [0, length],
-    name: "Loop",
-    recording: SOUND,
-    sourceLength: length,
-    track: TRACK,
-    value: { fadeIn: 0, fadeOut: 0, length, offset: 0, start: 0 },
-  };
-}
-
 /**
- * A track's devices in a row. Drag a device by its header to move it, or press
- * Left or Right on its grip; fold it, switch it off or remove it, and add a
- * rack. The library is a piece of its own, the device browser. Play
- * the loop: it goes through the devices in the order they are drawn, each its
- * own panel over the real engine. It is the same view a
- * workstation shows under its tracks, over an arrangement of one track.
+ * A track's devices in a row, over the models. Drag a device by its header
+ * to move it, or press Left or Right on its grip; fold it, switch it off or
+ * remove it, add a rack, or drag a device from the library onto it. Play the
+ * loop from the bar above: it goes through the devices in the order they are
+ * drawn, each its own panel, heard through the arrangement's player. An agent
+ * adds, moves, sets and removes the devices through the page's agent.
  */
 export default function BlockDeviceChain() {
-  const arrangement = useArrangement({
-    duration: 1,
-    initialTracks: TRACKS,
-    tempo: DEMO_TEMPO,
-  });
-  const { dispatch, doc } = arrangement;
-  const name = useDemoSource("groove");
-  const { playing } = usePlaySwitch();
-
-  // The demo's sound as the track's recording, and a clip that loops it.
-  const [sources, setSources] = useState<ReadonlyMap<string, RecordingSource>>(
-    () => new Map()
-  );
-  useEffect(() => {
-    const context = webAudio.getContext();
-    if (!context) {
-      return;
-    }
-    let cancelled = false;
-    renderDemoSource(name, context.sampleRate).then((buffer) => {
-      if (cancelled) {
-        return;
-      }
-      setSources(
-        new Map([
-          [
-            SOUND,
-            {
-              channels: Array.from(
-                { length: buffer.numberOfChannels },
-                (_, i) => buffer.getChannelData(i)
-              ),
-              sampleRate: buffer.sampleRate,
-            },
-          ],
-        ])
-      );
-      dispatch({
-        commands: [
-          { id: "loop", type: "remove-clip" },
-          { clip: loopClip(buffer.duration), type: "add-clip" },
-          { duration: buffer.duration, type: "set-duration" },
+  const { chains, meter, sequence, sources, tracks, transport } =
+    useMemo(() => {
+      const bars = createMeter({ length: SONG.length });
+      const song = createSequence(SONG, {
+        items: [
           {
-            loop: { on: true, range: [0, buffer.duration] },
-            type: "set-loop",
+            id: "groove",
+            lane: "loop",
+            length: SONG.length,
+            name: "Groove",
+            source: "groove",
+            start: 0,
           },
-          { tempo: demoTempo(name), type: "set-tempo" },
         ],
-        type: "batch",
+        places: bars,
       });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [dispatch, name]);
-
-  const engine = useArrangementEngine({
-    doc,
-    metronome: NO_METRONOME,
-    overridden: NOT_MOVED,
-    recordings: sources,
-  });
-  const { engine: running, play, stop } = engine;
-  const ready = running !== null && sources.size > 0;
-  // The play switch of the preview's bar plays the loop, from its start.
+      const made = createTracks({
+        initial: [{ devices: START, id: "loop" }],
+        sequence: song,
+      });
+      const looped = createTransport({ meter: bars });
+      looped.loop(0, SONG.length);
+      return {
+        chains: createDeviceChains({ describe: describeDevice, tracks: made }),
+        meter: bars,
+        sequence: song,
+        sources: createSources({
+          initial: demoArrangementSources().filter(
+            (source) => source.id === "groove"
+          ),
+          places: bars,
+          sequence: song,
+        }),
+        tracks: made,
+        transport: looped,
+      };
+    }, []);
+  // Heard through the arrangement's player; nothing rings on once it goes.
   useEffect(() => {
-    if (!ready) {
-      return;
-    }
+    const player = createArrangementPlayer({
+      automation: {
+        held: () => undefined,
+        points: () => [],
+        subscribe: () => () => undefined,
+      },
+      context: () => webAudio.getContext(),
+      meter,
+      sequence,
+      sources,
+      tracks,
+      transport,
+    });
+    return () => player.dispose();
+  }, [meter, sequence, sources, tracks, transport]);
+  // The play switch of the preview's bar plays the loop.
+  const { playing } = usePlaySwitch();
+  useEffect(() => {
     if (playing) {
-      play(0);
+      transport.play();
     } else {
-      stop();
+      transport.stop();
     }
-  }, [play, playing, ready, stop]);
-
-  const noteOn = useCallback(() => undefined, []);
-  const hold = useCallback(() => undefined, []);
-  const moved = useCallback(() => undefined, []);
+  }, [playing, transport]);
+  useEffect(() => {
+    const agent = pageAgent();
+    const stops = [chains, transport].map((model) => agent.register(model));
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
+  }, [chains, transport]);
+  const addRack = useCallback(
+    () => chains.add("loop", RACK_DEVICE, undefined, { source: "pointer" }),
+    [chains]
+  );
 
   return (
     <div className="cn-audio-panel w-full min-w-0 overflow-hidden border bg-card">
       <div className="h-96 bg-muted/30">
-        <DeviceView
-          arrangement={arrangement}
-          onDeviceMoved={moved}
-          onHoldNote={hold}
-          onNoteOff={hold}
-          onNoteOn={noteOn}
-          onPadFiles={hold}
-          overridden={NOT_MOVED}
-          position={engine.position}
-          signalOf={running?.signal}
-          track={TRACK}
+        <TrackChain
+          chains={chains}
+          end={
+            <Button
+              className="self-center"
+              onClick={addRack}
+              size="sm"
+              variant="outline"
+            >
+              <IconPlaceholder
+                aria-hidden="true"
+                className="size-4"
+                hugeicons="PlusSignIcon"
+                lucide="PlusIcon"
+                phosphor="PlusIcon"
+                remixicon="RiAddLine"
+                tabler="IconPlus"
+              />
+              Rack
+            </Button>
+          }
+          track="loop"
         />
       </div>
     </div>

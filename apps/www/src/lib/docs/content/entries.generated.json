@@ -271,7 +271,6 @@
       "arrangement-editor",
       "arrangement-engine",
       "arrangement-view",
-      "block-device-chain",
       "clip-waveform",
       "dawproject",
       "device-view",
@@ -361,7 +360,6 @@
     ],
     "usedBy": [
       "arrangement-view",
-      "block-device-chain",
       "mixer-view",
       "use-midi-playback"
     ]
@@ -404,6 +402,7 @@
       "voice-pool"
     ],
     "usedBy": [
+      "block-device-chain",
       "block-mixer",
       "block-piano-roll",
       "block-timeline",
@@ -1048,8 +1047,7 @@
     "registryDependencies": [],
     "usedBy": [
       "arrangement-engine",
-      "arrangement-player",
-      "block-device-chain"
+      "arrangement-player"
     ]
   },
   {
@@ -1124,6 +1122,7 @@
     "name": "demo-arrangement",
     "registryDependencies": [],
     "usedBy": [
+      "block-device-chain",
       "block-mixer",
       "block-timeline"
     ]
@@ -1212,7 +1211,6 @@
       "block-auto-pan",
       "block-chorus",
       "block-delay",
-      "block-device-chain",
       "block-phaser",
       "block-vibe",
       "use-demo-source"
@@ -1251,6 +1249,11 @@
         "kind": "const",
         "name": "DEVICE_SHELVES",
         "summary": "The library by shelf, in order: what a device browser lists."
+      },
+      {
+        "kind": "function",
+        "name": "describeDevice",
+        "summary": "A device of the library as the device chains describe it (`createDeviceChains`): its name, whether it is an instrument, its state at rest, and the state it keeps."
       }
     ],
     "files": [
@@ -1360,9 +1363,11 @@
       "arrangement-player",
       "block-device-browser",
       "block-device-chain",
+      "block-mixer",
       "device-view",
       "instrument-rack",
       "rack",
+      "track-chain",
       "voice-pool"
     ]
   },
@@ -2805,7 +2810,6 @@
       "arrangement-editor",
       "arrangement-engine",
       "arrangement-view",
-      "block-device-chain",
       "dawproject",
       "device-view",
       "mixer-view",
@@ -2968,7 +2972,6 @@
       "block-compressor",
       "block-deesser",
       "block-delay",
-      "block-device-chain",
       "block-distortion",
       "block-ducker",
       "block-equalizer",
