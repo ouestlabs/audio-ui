@@ -217,9 +217,18 @@ function foldExtra(bar: HTMLElement) {
     }
     bar.toggleAttribute("data-extra-folded", bar.clientWidth < needed);
   };
-  const observer = new ResizeObserver(look);
+  look();
+  // Looked at again on the next frame, outside the layout pass that resized it: folding the bar there lays it out again, which the browser reports as a ResizeObserver loop.
+  let frame = 0;
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(look);
+  });
   observer.observe(bar);
-  return () => observer.disconnect();
+  return () => {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+  };
 }
 
 /** The switches a narrow bar has no room for, by the part each one presses. */
