@@ -14,7 +14,7 @@ Status: open.
 ### G-036 A project lives in the browser only
 The workstation keeps its project in the browser's private storage, opens the previous version's there and the hero song on a first visit, but writes no folder on disk and reads none, and has no DAWproject import or export. Breaks PRJ-006, PRJ-007 and PRJ-008.
 Fix: in the app: the document and the samples as files of a folder (File System Access), the previous version's folders read through the same conversion; DAWproject over the models.
-Status: open.
+Status: partial: folders open and save again (`lib/daw/folder`, `test/folder.test.ts`); DAWproject import and export are still missing.
 
 ### G-037 What the models have no place for
 The models have no clip gain, no warp markers or warp modes, no transposition, scale or swing on a clip, no devices on the main output, and no automation of a device's parameters. A project of the previous version opens without them, and says so. Breaks CLP-015 to CLP-019, AUT-001 and the main track's rules of MIX.

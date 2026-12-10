@@ -30,6 +30,7 @@ import {
   type ArrangementSession,
   createArrangementSession,
 } from "@/lib/arrangement-session";
+import { canUseFolders } from "@/lib/daw/folder";
 import { describeDevice } from "@/lib/device-library";
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import { createMidiInput } from "@/lib/engine/midi";
@@ -44,6 +45,7 @@ import { createMicInput } from "@/lib/record-input";
 import { webAudio } from "@/lib/web-audio";
 import { useAutosave } from "./use-autosave";
 import { useFileDrop } from "./use-file-drop";
+import { type OpenedProject, useProjectFolder } from "./use-project-folder";
 import { useSavedState } from "./use-saved-view";
 
 /** Neither panel scrolls: the arrangement and the views scroll inside themselves. */
@@ -156,12 +158,16 @@ function useSelectedTrack({ selected, tracks }: ArrangementSession) {
 }
 
 export interface DawProps {
+  /** The folder of the disk the project belongs to, when it has one. */
+  folder?: FileSystemDirectoryHandle | null;
   /** The project it opens. */
   initial: ArrangementData;
   /** The main output's volume it opens with, in dB. @default 0 */
   mainVolume?: number;
   /** Asks for an empty project in this one's place. */
   onNew: () => void;
+  /** A project opened from a folder, in this one's place. */
+  onOpen: (opened: OpenedProject) => void;
   /** The sounds of `initial` whose samples the browser's storage holds as they are. */
   storedSounds?: readonly string[];
 }
@@ -173,9 +179,11 @@ export interface DawProps {
  * library of devices on the left.
  */
 export function Daw({
+  folder: openedIn = null,
   initial,
   mainVolume = 0,
   onNew,
+  onOpen,
   storedSounds = NONE,
 }: DawProps) {
   const mic = useMemo(() => createMicInput(() => webAudio.getContext()), []);
@@ -204,6 +212,7 @@ export function Daw({
   }, [mainVolume]);
   const saved = useAutosave(session, volume, storedSounds);
   const dropsOn = useFileDrop(session);
+  const files = useProjectFolder({ onOpen, openedIn, session, volume });
   const chains = useMemo(
     () => createDeviceChains({ describe: describeDevice, tracks }),
     [tracks]
@@ -308,7 +317,14 @@ export function Daw({
   return (
     <>
       <div className="flex h-svh flex-col">
-        <TopBar onNew={onNew} session={session} volume={volume} />
+        <TopBar
+          onNew={onNew}
+          {...(canUseFolders()
+            ? { onOpen: files.open, onSave: files.save, onSaveAs: files.saveAs }
+            : {})}
+          session={session}
+          volume={volume}
+        />
         <div className="flex min-h-0 flex-1">
           <LibraryPanel
             onOpenChange={setLibraryOpen}

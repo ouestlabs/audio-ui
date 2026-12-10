@@ -2,8 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Knob } from "@/components/audio-ui/knob/react";
-import { Daw, type DawProps } from "@/components/daw/daw";
+import { Daw } from "@/components/daw/daw";
 import { SmallScreenNotice } from "@/components/daw/small-screen-notice";
+import type { OpenedProject } from "@/components/daw/use-project-folder";
+import { recallFolder, rememberFolder } from "@/lib/daw/folder";
 import {
   fromOlderDocument,
   type OlderDocument,
@@ -25,9 +27,9 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
-type Opened = Pick<DawProps, "initial" | "mainVolume" | "storedSounds"> & {
-  /** What the reader is told once the workstation shows: a project that could not be opened as it was. */
-  notice?: string;
+type Opened = OpenedProject & {
+  /** The sounds whose samples the browser's storage holds as they are. */
+  storedSounds?: readonly string[];
 };
 
 const message = (error: unknown) =>
@@ -130,8 +132,20 @@ function Home() {
     null
   );
   useEffect(() => {
-    openProject().then((opened) => setProject({ ...opened, opened: 0 }));
+    // The folder of the disk the kept project belongs to, if it was saved to one.
+    Promise.all([openProject(), recallFolder()]).then(([opened, folder]) =>
+      setProject({ ...opened, folder, opened: 0 })
+    );
   }, []);
+  // A project opened from a folder takes the place of this one: a new workstation, from its own state.
+  const open = useCallback(
+    (opened: OpenedProject) =>
+      setProject((current) => ({
+        ...opened,
+        opened: (current?.opened ?? 0) + 1,
+      })),
+    []
+  );
   // Told once the workstation, and the toaster in it, shows.
   const notice = project?.notice;
   useEffect(() => {
@@ -141,8 +155,9 @@ function Home() {
   }, [notice]);
   // A new project takes the place of this one, and of what was kept of it: a new workstation, from its own state.
   const renew = useCallback(() => {
-    clearProject().then(() =>
+    Promise.all([clearProject(), rememberFolder(null)]).then(() =>
       setProject((current) => ({
+        folder: null,
         initial: newProject(),
         opened: (current?.opened ?? 0) + 1,
       }))
@@ -159,10 +174,12 @@ function Home() {
     // Every knob of the workstation turns by a drag up and down.
     <Knob.Provider dragMode="vertical">
       <Daw
+        folder={project.folder}
         initial={project.initial}
         key={project.opened}
         mainVolume={project.mainVolume}
         onNew={renew}
+        onOpen={open}
         storedSounds={project.storedSounds}
       />
       <SmallScreenNotice />

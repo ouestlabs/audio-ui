@@ -9,6 +9,15 @@ import type { AudioSource, ClipSource, MidiSource } from "@/lib/models/sources";
 
 export const PROJECT_FORMAT = "audio-ui-daw";
 export const PROJECT_VERSION = 2;
+/** A project folder's document is `<folder>.audioui`, its sounds in `Samples/`. */
+export const PROJECT_EXTENSION = ".audioui";
+export const SAMPLES = "Samples";
+
+/** Where a sound's samples are in a project folder, such as `Samples/Kick.wav`. */
+export interface ProjectSample {
+  id: string;
+  path: string;
+}
 
 /** A sound as the document holds it: everything but its samples, and how many there are. */
 export type SavedSound = Omit<AudioSource, "channels"> & {
@@ -27,13 +36,16 @@ export interface ProjectDocument {
   format: typeof PROJECT_FORMAT;
   /** The main output's volume, in dB. */
   main: { volume: number };
+  /** In a project folder, the file of each sound's samples. */
+  samples?: readonly ProjectSample[];
   version: typeof PROJECT_VERSION;
 }
 
-/** The document of a project, as text: its sounds named, their samples left to be kept beside it. */
+/** The document of a project, as text: its sounds named, their samples left to be kept beside it, in the files `samples` names when there are some. */
 export function writeProject(
   data: ArrangementData,
-  mainVolume: number
+  mainVolume: number,
+  samples?: readonly ProjectSample[]
 ): string {
   const document: ProjectDocument = {
     data: {
@@ -50,9 +62,13 @@ export function writeProject(
     },
     format: PROJECT_FORMAT,
     main: { volume: mainVolume },
+    ...(samples ? { samples } : {}),
     version: PROJECT_VERSION,
   };
-  return JSON.stringify(document);
+  // A folder's document is read by people too.
+  return samples
+    ? `${JSON.stringify(document, null, 2)}\n`
+    : JSON.stringify(document);
 }
 
 /** A project's document read back; it throws, saying why, on a file of another kind or a version it does not know. */
@@ -111,4 +127,17 @@ export async function openSources(
     })
   );
   return { missing, sources };
+}
+
+/** A file name for a sound in `Samples/` that none of `taken` has: its name, then " 2", " 3"… */
+export function sampleFileName(
+  name: string,
+  extension: string,
+  taken: ReadonlySet<string>
+): string {
+  let file = `${name}.${extension}`;
+  for (let n = 2; taken.has(file); n += 1) {
+    file = `${name} ${n}.${extension}`;
+  }
+  return file;
 }
