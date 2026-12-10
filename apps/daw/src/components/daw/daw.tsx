@@ -89,6 +89,8 @@ const MAIN_VOLUME: ParameterDescriptor = {
 
 const PANEL_VIEWS: readonly PanelView[] = ["devices", "mixer"];
 
+const NONE: readonly string[] = [];
+
 /** Each track's levels, made the first time a meter asks, and the main output's under `null`. */
 function levelsBook(tracks: Tracks) {
   const byTrack = new Map<string | null, Levels>();
@@ -159,6 +161,8 @@ export interface DawProps {
   mainVolume?: number;
   /** Asks for an empty project in this one's place. */
   onNew: () => void;
+  /** The sounds of `initial` whose samples the browser's storage holds as they are. */
+  storedSounds?: readonly string[];
 }
 
 /**
@@ -167,7 +171,12 @@ export interface DawProps {
  * drawn by the registry's arrangement, mixer and device chain, with the
  * library of devices on the left.
  */
-export function Daw({ initial, mainVolume = 0, onNew }: DawProps) {
+export function Daw({
+  initial,
+  mainVolume = 0,
+  onNew,
+  storedSounds = NONE,
+}: DawProps) {
   const mic = useMemo(() => createMicInput(() => webAudio.getContext()), []);
   const keys = useMemo(() => createDeviceNotes(createMidiInput()), []);
   // How a key of the clip view is heard, once the player is made after the session.
@@ -192,7 +201,7 @@ export function Daw({ initial, mainVolume = 0, onNew }: DawProps) {
     made.set(mainVolume, { source: "programmatic" });
     return made;
   }, [mainVolume]);
-  const saved = useAutosave(session, volume);
+  const saved = useAutosave(session, volume, storedSounds);
   const chains = useMemo(
     () => createDeviceChains({ describe: describeDevice, tracks }),
     [tracks]

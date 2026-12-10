@@ -20,13 +20,16 @@ const sounds = (session: ArrangementSession) =>
   );
 
 /**
- * Keeps the project in the browser's storage (PRJ-001): half a second after
- * each edit, its document, and the samples of a sound that changed. What it
- * says is the engine line's: saved, saving, or why it cannot.
+ * Keeps the project in the browser's storage (PRJ-001): once it opens, then
+ * half a second after each edit, its document, and the samples of a sound
+ * that changed. `stored` are the sounds whose samples the storage already
+ * holds as they are. What it says is the engine line's: saved, saving, or why
+ * it cannot.
  */
 export function useAutosave(
   session: ArrangementSession,
-  volume: Parameter
+  volume: Parameter,
+  stored: readonly string[]
 ): string {
   const [said, setSaid] = useState(
     canStore() ? "Saved" : "Not saved: this browser keeps no files for the page"
@@ -37,7 +40,9 @@ export function useAutosave(
     }
     // The samples kept, by sound: written again only once they change.
     const written = new Map<string, readonly Float32Array[]>(
-      sounds(session).map((sound) => [sound.id, sound.channels])
+      sounds(session)
+        .filter((sound) => stored.includes(sound.id))
+        .map((sound) => [sound.id, sound.channels])
     );
     let timer: ReturnType<typeof setTimeout> | undefined;
     let queue = Promise.resolve();
@@ -74,6 +79,8 @@ export function useAutosave(
         schedule();
       }
     };
+    // A project opened from elsewhere, or new, is kept at once.
+    schedule();
     const stops = [
       session.history.subscribe(schedule),
       session.transport.tempo.subscribe(committed),
@@ -85,6 +92,6 @@ export function useAutosave(
         stop();
       }
     };
-  }, [session, volume]);
+  }, [session, stored, volume]);
   return said;
 }

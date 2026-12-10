@@ -110,3 +110,46 @@ export async function clearProject(): Promise<void> {
   const root = await navigator.storage.getDirectory();
   await root.removeEntry(FOLDER, { recursive: true }).catch(() => undefined);
 }
+
+/** What the version before the models kept, at the root of the storage: its document and each recording's bytes, as they were dropped. */
+const OLDER_DOCUMENT = "project.json";
+const OLDER_RECORDINGS = "recordings";
+
+/** The project the version before the models kept, or `null` when there is none. */
+export async function loadOlderProject(): Promise<{
+  doc: unknown;
+  recordings: readonly { id: string; name: string }[];
+} | null> {
+  if (!canStore()) {
+    return null;
+  }
+  try {
+    const root = await navigator.storage.getDirectory();
+    const file = await (await root.getFileHandle(OLDER_DOCUMENT)).getFile();
+    const saved = JSON.parse(await file.text()) as {
+      doc?: unknown;
+      recordings?: { id: string; name: string }[];
+      version?: number;
+    };
+    return saved.version === 1 && saved.doc
+      ? { doc: saved.doc, recordings: saved.recordings ?? [] }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A recording's bytes the version before the models kept, or `null`. */
+export async function loadOlderRecording(
+  id: string
+): Promise<ArrayBuffer | null> {
+  try {
+    const root = await navigator.storage.getDirectory();
+    const folder = await root.getDirectoryHandle(OLDER_RECORDINGS);
+    return await (
+      await (await folder.getFileHandle(id)).getFile()
+    ).arrayBuffer();
+  } catch {
+    return null;
+  }
+}
