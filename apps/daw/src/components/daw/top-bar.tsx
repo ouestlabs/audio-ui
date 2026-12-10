@@ -53,7 +53,9 @@ function useActivity({ recording, transport }: ArrangementSession) {
 export function TopBar({
   exporting = false,
   onExport,
+  onExportProject,
   onImport,
+  onImportProject,
   onNew,
   onOpen,
   onSave,
@@ -65,8 +67,12 @@ export function TopBar({
   exporting?: boolean;
   /** Opens the export's dialog. */
   onExport: () => void;
+  /** Writes the project as a `.dawproject` file. */
+  onExportProject: () => void;
   /** Lays the MIDI files and scores picked, as on the button that adds a track. */
   onImport: (files: File[]) => void;
+  /** Opens the `.dawproject` file picked in this project's place. */
+  onImportProject: (file: File) => void;
   onNew: () => void;
   /** Opens a project folder in this project's place: where the browser can open folders. */
   onOpen?: () => void;
@@ -82,6 +88,18 @@ export function TopBar({
   useSway(useActivity(session));
   const scores = useRef<HTMLInputElement>(null);
   const pickScores = useCallback(() => scores.current?.click(), []);
+  const project = useRef<HTMLInputElement>(null);
+  const pickProject = useCallback(() => project.current?.click(), []);
+  const pickedProject = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const [file] = event.target.files ?? [];
+      event.target.value = "";
+      if (file) {
+        onImportProject(file);
+      }
+    },
+    [onImportProject]
+  );
   const picked = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const files = [...(event.target.files ?? [])];
@@ -176,11 +194,20 @@ export function TopBar({
             <DropdownMenuItem {...selectProps(pickScores)}>
               Import MIDI or MusicXML…
             </DropdownMenuItem>
+            <DropdownMenuItem
+              data-agent-confirm="Closes this project and opens the file picked in its place"
+              {...selectProps(pickProject)}
+            >
+              Import DAWproject…
+            </DropdownMenuItem>
             <DropdownMenuItem disabled={exporting} {...selectProps(onExport)}>
               Export…
               <DropdownMenuShortcut>
                 {formatShortcut("mod+shift+R")}
               </DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <DropdownMenuItem {...selectProps(onExportProject)}>
+              Export DAWproject…
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>
@@ -192,6 +219,15 @@ export function TopBar({
         multiple
         onChange={picked}
         ref={scores}
+        tabIndex={-1}
+        type="file"
+      />
+      <input
+        accept=".dawproject"
+        aria-hidden="true"
+        className="hidden"
+        onChange={pickedProject}
+        ref={project}
         tabIndex={-1}
         type="file"
       />

@@ -14,7 +14,7 @@ Status: partial: Export (Cmd+Shift+R) records the main output as the song plays 
 ### G-036 A project lives in the browser only
 The workstation keeps its project in the browser's private storage, opens the previous version's there and the hero song on a first visit, but writes no folder on disk and reads none, and has no DAWproject import or export. Breaks PRJ-006, PRJ-007 and PRJ-008.
 Fix: in the app: the document and the samples as files of a folder (File System Access), the previous version's folders read through the same conversion; DAWproject over the models.
-Status: partial: folders open and save again (`lib/daw/folder`, `test/folder.test.ts`); DAWproject import and export are still missing.
+Status: fixed: folders open and save again (`lib/daw/folder`, `test/folder.test.ts`), and DAWproject goes out and comes in over the models (`lib/daw/dawproject`, `test/dawproject.test.ts`).
 
 ### G-037 What the models have no place for
 The models have no clip gain, no warp markers or warp modes, no transposition, scale or swing on a clip, no devices on the main output, and no automation of a device's parameters. A project of the previous version opens without them, and says so. Breaks CLP-015 to CLP-019, AUT-001 and the main track's rules of MIX.
@@ -34,7 +34,7 @@ Status: open. MIDI files and scores are read and laid again (MID-008, MID-009), 
 ### G-040 The browser suite checks the older screen
 `apps/daw/test/browser` drives the screen of the previous version, so most of its checks fail on the workstation over the models, and the performance harness, built on the previous engine, is gone.
 Fix: the checks rewritten over the registry's parts, a spec file at a time; the harness over the arrangement player.
-Status: partial: the suite drives the workstation over the models again, 15 checks (ARR-005, ARR-006, ARR-009, TRN-001, DEV-003, MID-008 twice, MID-009, MIX-001, PRJ-001, PRJ-006 and PRJ-007, PRJ-009, PRJ-011, EXP-002 and EXP-003, EXP-008). A rule whose Test still names a browser check of the previous screen has none yet, and the performance harness is to write again.
+Status: partial: the suite drives the workstation over the models again, 16 checks (ARR-005, ARR-006, ARR-009, TRN-001, DEV-003, MID-008 twice, MID-009, MIX-001, PRJ-001, PRJ-006 and PRJ-007, PRJ-008, PRJ-009, PRJ-011, EXP-002 and EXP-003, EXP-008). A rule whose Test still names a browser check of the previous screen has none yet, and the performance harness is to write again.
 
 ### G-041 No line shows where a dropped file lands
 Files dropped on the arrangement land at the time under the pointer, but nothing shows where while they are carried over a track. Breaks ARR-005 in part.

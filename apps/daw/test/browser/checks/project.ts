@@ -1,4 +1,5 @@
 /** The checks of docs/daw-spec/project.md. */
+import { strFromU8, unzipSync } from "fflate";
 import {
   addFromLibrary,
   assert,
@@ -100,6 +101,48 @@ export const checks: Checks = {
         .waitFor({
           timeout: 15_000,
         });
+    },
+
+  "PRJ-008: a project goes out as a .dawproject file with its sounds, and comes back in from it":
+    async (browser) => {
+      const page = await open(browser);
+      await dropChord(page, "[data-add-track]", "Exported take", 2);
+      await page
+        .locator("[data-slot=timeline-clip-header]", {
+          hasText: "Exported take",
+        })
+        .waitFor();
+      const lanes = (await laneIds(page)).length;
+      const download = page.waitForEvent("download", { timeout: 30_000 });
+      await page.getByRole("button", { name: "More controls" }).click();
+      await page.getByRole("menuitem", { name: "Export DAWproject…" }).click();
+      const saved = await (await download).path();
+      const bytes = new Uint8Array(await Bun.file(saved).arrayBuffer());
+      const entries = unzipSync(bytes);
+      const xml: Uint8Array | undefined = entries["project.xml"];
+      const project = xml ? strFromU8(xml) : "";
+      assert(
+        project.includes('name="Exported take"') &&
+          "audio/Exported take.wav" in entries,
+        `the archive holds ${Object.keys(entries).join(", ")}`
+      );
+      await page
+        .locator('input[type="file"][accept=".dawproject"]')
+        .setInputFiles({
+          buffer: Buffer.from(bytes),
+          mimeType: "application/zip",
+          name: "arrangement.dawproject",
+        });
+      await page
+        .getByText("Opened arrangement.dawproject")
+        .first()
+        .waitFor({ timeout: 15_000 });
+      await page
+        .locator("[data-slot=timeline-clip-header]", {
+          hasText: "Exported take",
+        })
+        .waitFor();
+      assert((await laneIds(page)).length === lanes, "every track comes back");
     },
 
   "PRJ-009: New project replaces the project, and a reload keeps the new one":

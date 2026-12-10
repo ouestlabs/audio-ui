@@ -4,6 +4,7 @@ import { openFolder, saveToFolder } from "@/lib/daw/folder";
 import { newProject } from "@/lib/daw/project";
 import { encodeAudio } from "@/lib/engine/files";
 import type { AudioSource } from "@/lib/models/sources";
+import { wavContext } from "./wav-context";
 
 /** A folder of the disk, held in memory, as the browser's handle answers. */
 class MemoryFolder {
@@ -54,41 +55,6 @@ class MemoryFolder {
   }
 }
 
-/** A context that decodes the WAV files of 32-bit floats the encoder writes, as a browser's would. */
-const context = {
-  decodeAudioData: (bytes: ArrayBuffer) => {
-    const view = new DataView(bytes);
-    let at = 12;
-    let channels = 1;
-    while (at < bytes.byteLength) {
-      const id = String.fromCharCode(
-        ...new Uint8Array(bytes.slice(at, at + 4))
-      );
-      const size = view.getUint32(at + 4, true);
-      if (id === "fmt ") {
-        channels = view.getUint16(at + 10, true);
-      }
-      if (id === "data") {
-        const all = new Float32Array(bytes.slice(at + 8, at + 8 + size));
-        const frames = all.length / channels;
-        const data = Array.from({ length: channels }, (_, channel) =>
-          Float32Array.from(
-            { length: frames },
-            (_empty, frame) => all[frame * channels + channel] ?? 0
-          )
-        );
-        return Promise.resolve({
-          getChannelData: (channel: number) => data[channel],
-          numberOfChannels: channels,
-        });
-      }
-      at += 8 + size;
-    }
-    return Promise.reject(new Error("No data in this file."));
-  },
-  sampleRate: 48_000,
-} as unknown as BaseAudioContext;
-
 const KICK: AudioSource = {
   channels: [
     new Float32Array([0.5, -0.5, 0.25, 0]),
@@ -117,7 +83,7 @@ describe("PRJ-006 and PRJ-007 a project folder of the disk", () => {
     expect([...(folder.folders.get("Samples")?.files.keys() ?? [])]).toEqual([
       "Kick.wav",
     ]);
-    const opened = await openFolder(folder.handle, context);
+    const opened = await openFolder(folder.handle, wavContext);
     expect(opened.missing).toEqual([]);
     expect(opened.mainVolume).toBe(-3);
     expect(opened.data).toEqual(DATA);
@@ -170,7 +136,7 @@ describe("PRJ-006 and PRJ-007 a project folder of the disk", () => {
         version: 1,
       })
     );
-    const opened = await openFolder(folder.handle, context);
+    const opened = await openFolder(folder.handle, wavContext);
     expect(opened.missing).toEqual([]);
     expect(opened.data.clips).toEqual([
       {

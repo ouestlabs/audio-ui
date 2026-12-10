@@ -106,6 +106,7 @@
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
         "@vitejs/plugin-react": "catalog:",
+        "happy-dom": "21.0.4",
         "playwright-core": "1.64.0",
         "shadcn": "catalog:",
         "typescript": "catalog:",

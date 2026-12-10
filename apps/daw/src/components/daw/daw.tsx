@@ -46,6 +46,7 @@ import { createMicInput } from "@/lib/record-input";
 import { webAudio } from "@/lib/web-audio";
 import { ExportDialog } from "./export-dialog";
 import { useAutosave } from "./use-autosave";
+import { useDawproject } from "./use-dawproject";
 import { createMainOutput, type MainOutput, useExport } from "./use-export";
 import { readScores, useFileDrop } from "./use-file-drop";
 import { type OpenedProject, useProjectFolder } from "./use-project-folder";
@@ -246,6 +247,12 @@ export function Daw({
     name: files.folder?.name ?? "Song",
     session,
   });
+  const exchange = useDawproject({
+    name: files.folder?.name ?? "Song",
+    onOpen,
+    session,
+    volume,
+  });
   const [exportOpen, setExportOpen] = useState(false);
   const openExport = useCallback(() => setExportOpen(true), []);
   // Cmd or Ctrl, Shift and R opens the export's dialog.
@@ -366,7 +373,9 @@ export function Daw({
         <TopBar
           exporting={exporter.exporting}
           onExport={openExport}
+          onExportProject={exchange.exportProject}
           onImport={importScores}
+          onImportProject={exchange.importProject}
           onNew={onNew}
           {...(canUseFolders()
             ? { onOpen: files.open, onSave: files.save, onSaveAs: files.saveAs }
