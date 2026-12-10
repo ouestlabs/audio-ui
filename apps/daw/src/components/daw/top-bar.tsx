@@ -1,7 +1,23 @@
 import { useSway, Wordmark } from "@audio-ui/brand/wordmark";
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
+import {
+  ArrowUUpLeftIcon,
+  ArrowUUpRightIcon,
+  DownloadSimpleIcon,
+  FilePlusIcon,
+  FloppyDiskBackIcon,
+  FloppyDiskIcon,
+  FolderOpenIcon,
+  GearSixIcon,
+  KeyboardIcon,
+  SidebarSimpleIcon,
+  UploadSimpleIcon,
+} from "@phosphor-icons/react";
 import { formatShortcut } from "@ui-sdk/core";
 import {
   type ChangeEvent,
+  type ReactNode,
   useCallback,
   useRef,
   useSyncExternalStore,
@@ -10,17 +26,141 @@ import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import { selectProps } from "@/components/audio-ui/menu-select";
 import { TransportBar } from "@/components/audio-ui/transport-bar";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Menubar,
+  MenubarContent,
+  MenubarGroup,
+  MenubarItem,
+  MenubarMenu,
+  MenubarSeparator,
+  MenubarShortcut,
+  MenubarTrigger,
+} from "@/components/ui/menubar";
 import type { ArrangementSession } from "@/lib/arrangement-session";
 import { SCORE_ACCEPT } from "@/lib/daw/scores";
+import { type AppCommand, appShortcuts } from "@/lib/daw/shortcuts";
+import { clipShortcuts } from "@/lib/models/arrangement/clip-gestures";
 import { transportSwitchKeys } from "@/lib/models/arrangement/transport-keys";
+import type { Clips } from "@/lib/models/clips";
+import { historyShortcuts } from "@/lib/models/history";
+import type { Selection } from "@/lib/models/selection";
+
+/** An audio glyph in a menu item. */
+const glyph = (name: keyof typeof glyphs) => (
+  <GlyphIcon className="size-4 shrink-0" glyph={glyphs[name]} />
+);
+
+/** The edits of the menu bar's Edit over what is selected, as their keys make them: clips, or the stretch of time selected. */
+const CLIP_EDITS = [
+  {
+    icon: glyph("cut"),
+    label: "Cut",
+    name: "cut",
+    run: (clips: Clips) => clips.cut(),
+  },
+  {
+    icon: glyph("copy"),
+    label: "Copy",
+    name: "copy",
+    run: (clips: Clips) => clips.copy(),
+  },
+  {
+    icon: glyph("paste"),
+    label: "Paste",
+    name: "paste",
+    run: (clips: Clips) => clips.paste(undefined, { source: "mouse" }),
+  },
+  {
+    icon: glyph("duplicate"),
+    label: "Duplicate",
+    name: "duplicate",
+    run: (clips: Clips) => clips.duplicate(),
+  },
+  {
+    icon: glyph("split"),
+    label: "Split",
+    name: "split",
+    run: (clips: Clips) => clips.split(),
+  },
+  {
+    icon: glyph("join"),
+    label: "Join",
+    name: "consolidate",
+    run: (clips: Clips) => clips.consolidate(),
+  },
+  {
+    icon: glyph("trash"),
+    label: "Delete",
+    name: "remove",
+    run: (clips: Clips) => clips.remove(),
+  },
+] as const;
+
+/** A command of the menu bar, with its icon and its keys: it runs as they do. */
+function CommandItem({
+  confirm,
+  disabled,
+  icon,
+  keys,
+  label,
+  run,
+}: {
+  /** What a person must allow first, for an agent. */
+  confirm?: string;
+  disabled?: boolean;
+  icon: ReactNode;
+  keys?: string;
+  label: string;
+  run?: () => void;
+}) {
+  return (
+    <MenubarItem
+      data-agent-confirm={confirm}
+      disabled={disabled || !run}
+      {...selectProps(run ?? noop)}
+    >
+      {icon}
+      {label}
+      {keys ? (
+        <MenubarShortcut>
+          {formatShortcut(keys.split(" ")[0] ?? keys)}
+        </MenubarShortcut>
+      ) : null}
+    </MenubarItem>
+  );
+}
+
+const noop = () => undefined;
+
+/** An edit of Edit, over each stretch selected as its keys make it. */
+function EditItem({
+  clips,
+  edit,
+  selected,
+}: {
+  clips: Clips;
+  edit: (typeof CLIP_EDITS)[number];
+  selected: Pick<Selection, "acrossStretches">;
+}) {
+  const run = useCallback(
+    () => selected.acrossStretches(() => edit.run(clips)),
+    [clips, edit, selected]
+  );
+  return (
+    <CommandItem
+      icon={edit.icon}
+      keys={clipShortcuts[edit.name]}
+      label={edit.label}
+      run={run}
+    />
+  );
+}
+
+/** The transport in the bar, its buttons the bar's height and flat, as the menus are: a cell each, its fields and its time apart. */
+const TRANSPORT_CLASS =
+  "h-full gap-0 [&>button]:h-full [&>button]:w-11 [&>button]:rounded-none [&>button]:border-0 [&>button:not([data-slot=transport-play])]:bg-transparent [&>button:not([data-slot=transport-play])]:hover:bg-muted [&>[data-slot=transport-position]]:px-3 [&>[data-slot=transport-time]]:hidden [&_[data-slot=transport-extra]]:h-full [&_[data-slot=transport-extra]]:self-stretch [&_[data-slot=input-group-addon]_span]:text-xs [&_[data-slot=input-group-addon]_span]:normal-case [&_[data-slot=input-group-addon]_span]:tracking-normal [&_[data-slot=transport-extra]]:border-x [&_[data-slot=transport-extra]>div]:h-full [&_[data-slot=transport-extra]>div>div]:h-full [&_[data-slot=number-input]]:h-full [&_[data-slot=number-input]]:rounded-none [&_[data-slot=number-input]]:border-0 [&_[data-slot=number-input]]:bg-transparent [&_[data-slot=number-input]]:shadow-none [&_[data-slot=number-input]]:hover:bg-muted";
+
+/** A menu's name in the bar: the bar's height, flat, a tint once open. */
+const TRIGGER_CLASS = "h-full rounded-none px-3";
 
 /** Whether the transport plays or records, as the wordmark's mark shows it. */
 function useActivity({ recording, transport }: ArrangementSession) {
@@ -43,10 +183,12 @@ function useActivity({ recording, transport }: ArrangementSession) {
 /**
  * The workstation's one bar: the brand, the transport over the session's
  * models (play, the loop, the position, the tempo, recording and the
- * metronome), the history of its edits, and the project's menu. The main
+ * metronome), the history of its edits, and the menu bar after the brand:
+ * File, Edit, Track, View and Help, each command with its keys. The main
  * volume is the mixer's.
  */
 export function TopBar({
+  commands,
   exporting = false,
   onExport,
   onExportProject,
@@ -60,6 +202,8 @@ export function TopBar({
   onShortcuts,
   session,
 }: {
+  /** The workstation's commands its keys run (`useAppKeys`): the menus run the same. */
+  commands: Partial<Record<AppCommand, () => void>>;
   /** Whether an export runs: another waits for it. */
   exporting?: boolean;
   /** Opens the export's dialog. */
@@ -110,98 +254,227 @@ export function TopBar({
     },
     [onImport]
   );
+  const { clips, history, selected } = session;
+  const undoable = useSyncExternalStore(
+    history.subscribe,
+    history.canUndo,
+    () => false
+  );
+  const redoable = useSyncExternalStore(
+    history.subscribe,
+    history.canRedo,
+    () => false
+  );
   return (
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b px-3">
-      <DropdownMenu>
-        {/* The wordmark opens the project's menu, from the bar's corner. */}
-        <DropdownMenuTrigger
-          aria-label="Project"
-          className="-ms-3 flex shrink-0 items-center self-stretch border-e px-3 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:bg-muted/60"
-        >
-          <Wordmark className="text-foreground text-xl" tag="daw" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-auto min-w-48">
-          <DropdownMenuGroup>
-            <DropdownMenuItem
-              data-agent-confirm="Closes this project and opens an empty one in its place"
-              {...selectProps(onNew)}
-            >
-              New project
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          {onOpen && onSave && onSaveAs ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
-                <DropdownMenuItem {...selectProps(onOpen)}>
-                  Open project…
-                  <DropdownMenuShortcut>
-                    {formatShortcut("mod+O")}
-                  </DropdownMenuShortcut>
-                </DropdownMenuItem>
-                <DropdownMenuItem {...selectProps(onSave)}>
-                  Save
-                  <DropdownMenuShortcut>
-                    {formatShortcut("mod+S")}
-                  </DropdownMenuShortcut>
-                </DropdownMenuItem>
-                <DropdownMenuItem {...selectProps(onSaveAs)}>
-                  Save as…
-                  <DropdownMenuShortcut>
-                    {formatShortcut("mod+shift+S")}
-                  </DropdownMenuShortcut>
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </>
-          ) : null}
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuItem {...selectProps(pickScores)}>
-              Import MIDI or MusicXML…
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              data-agent-confirm="Closes this project and opens the file picked in its place"
-              {...selectProps(pickProject)}
-            >
-              Import DAWproject…
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={exporting} {...selectProps(onExport)}>
-              Export…
-              <DropdownMenuShortcut>
-                {formatShortcut("mod+shift+R")}
-              </DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem {...selectProps(onExportProject)}>
-              Export DAWproject…
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuItem {...selectProps(onSettings)}>
-              Settings…
-              <DropdownMenuShortcut>
-                {formatShortcut("mod+shift+,")}
-              </DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuItem {...selectProps(onShortcuts)}>
-              Keyboard shortcuts
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <div className="min-w-0 flex-1" data-agent-hidden>
+    <header className="flex h-12 shrink-0 items-stretch border-b">
+      {/* The wordmark marks the corner; the menus follow it. */}
+      <span className="flex shrink-0 items-center border-e px-3">
+        <Wordmark className="text-foreground text-xl" tag="daw" />
+      </span>
+      <Menubar
+        aria-label="Menu"
+        className="h-full shrink-0 gap-0 rounded-none border-0 border-e p-0"
+      >
+        <MenubarMenu>
+          <MenubarTrigger className={TRIGGER_CLASS}>File</MenubarTrigger>
+          <MenubarContent className="min-w-60">
+            <MenubarGroup>
+              <CommandItem
+                confirm="Closes this project and opens an empty one in its place"
+                icon={<FilePlusIcon />}
+                label="New project"
+                run={onNew}
+              />
+            </MenubarGroup>
+            {onOpen && onSave && onSaveAs ? (
+              <>
+                <MenubarSeparator />
+                <MenubarGroup>
+                  <CommandItem
+                    icon={<FolderOpenIcon />}
+                    keys={appShortcuts.open}
+                    label="Open project…"
+                    run={onOpen}
+                  />
+                  <CommandItem
+                    icon={<FloppyDiskIcon />}
+                    keys={appShortcuts.save}
+                    label="Save"
+                    run={onSave}
+                  />
+                  <CommandItem
+                    icon={<FloppyDiskBackIcon />}
+                    keys={appShortcuts.saveAs}
+                    label="Save as…"
+                    run={onSaveAs}
+                  />
+                </MenubarGroup>
+              </>
+            ) : null}
+            <MenubarSeparator />
+            <MenubarGroup>
+              <CommandItem
+                icon={glyph("midi")}
+                label="Import MIDI or MusicXML…"
+                run={pickScores}
+              />
+              <CommandItem
+                confirm="Closes this project and opens the file picked in its place"
+                icon={<DownloadSimpleIcon />}
+                label="Import DAWproject…"
+                run={pickProject}
+              />
+              <CommandItem
+                disabled={exporting}
+                icon={glyph("exportaudio")}
+                keys={appShortcuts.export}
+                label="Export…"
+                run={onExport}
+              />
+              <CommandItem
+                icon={<UploadSimpleIcon />}
+                label="Export DAWproject…"
+                run={onExportProject}
+              />
+            </MenubarGroup>
+            <MenubarSeparator />
+            <MenubarGroup>
+              <CommandItem
+                icon={<GearSixIcon />}
+                keys={appShortcuts.settings}
+                label="Settings…"
+                run={onSettings}
+              />
+            </MenubarGroup>
+          </MenubarContent>
+        </MenubarMenu>
+        <MenubarMenu>
+          <MenubarTrigger className={TRIGGER_CLASS}>Edit</MenubarTrigger>
+          <MenubarContent className="min-w-56">
+            <MenubarGroup>
+              <CommandItem
+                disabled={!undoable}
+                icon={<ArrowUUpLeftIcon />}
+                keys={historyShortcuts.undo}
+                label="Undo"
+                run={history.undo}
+              />
+              <CommandItem
+                disabled={!redoable}
+                icon={<ArrowUUpRightIcon />}
+                keys={historyShortcuts.redo}
+                label="Redo"
+                run={history.redo}
+              />
+            </MenubarGroup>
+            <MenubarSeparator />
+            <MenubarGroup>
+              {CLIP_EDITS.map((edit) => (
+                <EditItem
+                  clips={clips}
+                  edit={edit}
+                  key={edit.name}
+                  selected={selected}
+                />
+              ))}
+            </MenubarGroup>
+            <MenubarSeparator />
+            <MenubarGroup>
+              <CommandItem
+                icon={glyph("loop")}
+                keys={appShortcuts.loopSelection}
+                label="Loop selection"
+                run={commands.loopSelection}
+              />
+            </MenubarGroup>
+          </MenubarContent>
+        </MenubarMenu>
+        <MenubarMenu>
+          <MenubarTrigger className={TRIGGER_CLASS}>Track</MenubarTrigger>
+          <MenubarContent className="min-w-60">
+            <MenubarGroup>
+              <CommandItem
+                icon={glyph("addaudiotrack")}
+                keys={appShortcuts.audioTrack}
+                label="New audio track"
+                run={commands.audioTrack}
+              />
+              <CommandItem
+                icon={glyph("addmiditrack")}
+                keys={appShortcuts.midiTrack}
+                label="New MIDI track"
+                run={commands.midiTrack}
+              />
+              <CommandItem
+                icon={glyph("send")}
+                keys={appShortcuts.returnTrack}
+                label="New return track"
+                run={commands.returnTrack}
+              />
+            </MenubarGroup>
+          </MenubarContent>
+        </MenubarMenu>
+        <MenubarMenu>
+          <MenubarTrigger className={TRIGGER_CLASS}>View</MenubarTrigger>
+          <MenubarContent className="min-w-56">
+            <MenubarGroup>
+              <CommandItem
+                icon={<SidebarSimpleIcon />}
+                keys={appShortcuts.library}
+                label="Library"
+                run={commands.library}
+              />
+              <CommandItem
+                icon={glyph("clip")}
+                keys={appShortcuts.clipView}
+                label="Clip view"
+                run={commands.clipView}
+              />
+              <CommandItem
+                icon={glyph("rack")}
+                keys={appShortcuts.deviceView}
+                label="Devices"
+                run={commands.deviceView}
+              />
+              <CommandItem
+                icon={glyph("faders")}
+                keys={appShortcuts.mixer}
+                label="Mixer"
+                run={commands.mixer}
+              />
+            </MenubarGroup>
+          </MenubarContent>
+        </MenubarMenu>
+        <MenubarMenu>
+          <MenubarTrigger className={TRIGGER_CLASS}>Help</MenubarTrigger>
+          <MenubarContent className="min-w-56">
+            <MenubarGroup>
+              <CommandItem
+                icon={<KeyboardIcon />}
+                label="Keyboard shortcuts"
+                run={onShortcuts}
+              />
+            </MenubarGroup>
+          </MenubarContent>
+        </MenubarMenu>
+      </Menubar>
+      <div className="flex min-w-0 flex-1 items-stretch" data-agent-hidden>
         <TransportBar
           automatable
+          className={TRANSPORT_CLASS}
           countable
           meter={session.meter}
           metronomable
           punchable
           recording={session.recording}
+          seekable={false}
           shortcuts={transportSwitchKeys}
           transport={session.transport}
         />
       </div>
-      <HistoryButtons history={session.history} />
+      <div className="flex shrink-0 items-stretch border-s [&>div]:gap-0 [&_[data-slot=button]]:min-w-11 [&_[data-slot=button]]:h-full [&_[data-slot=button]]:rounded-none [&_[data-slot=button]]:border-0 [&_[data-slot=button]]:bg-transparent [&_[data-slot=button]]:shadow-none [&_[data-slot=button]]:px-3 [&_[data-slot=button]]:hover:bg-muted [&_[data-slot=button-group]]:h-full">
+        <HistoryButtons history={session.history} />
+      </div>
       <input
         accept={SCORE_ACCEPT}
         aria-hidden="true"

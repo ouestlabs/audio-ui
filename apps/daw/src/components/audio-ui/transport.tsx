@@ -396,6 +396,8 @@ export type TransportProps = Omit<
   punchable?: boolean;
   /** Shows the record button, after play: `recording` and `onRecordingChange` hold what it shows. */
   recordable?: boolean;
+  /** Shows the seek between the position and the time: a bar over an arrangement, whose ruler seeks, can leave it out. @default true */
+  seekable?: boolean;
   /** The keys the app answers for the switches, said in their hints. */
   shortcuts?: TransportShortcuts;
 };
@@ -417,6 +419,7 @@ export function Transport({
   metronomable = false,
   punchable = false,
   recordable = false,
+  seekable = true,
   shortcuts,
   ...props
 }: TransportProps) {
@@ -516,9 +519,11 @@ export function Transport({
           <TransportPrimitive.Position
             className={transportParts["transport-position"]}
           />
-          <TransportPrimitive.Seek
-            className={transportParts["transport-seek"]}
-          />
+          {seekable ? (
+            <TransportPrimitive.Seek
+              className={transportParts["transport-seek"]}
+            />
+          ) : null}
           <TransportPrimitive.Time
             className={transportParts["transport-time"]}
           />

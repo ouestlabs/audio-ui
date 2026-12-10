@@ -43,17 +43,20 @@ function Field({ parameter }: { parameter: Parameter }) {
  */
 export function TransportBar({
   automatable = false,
+  className,
   countable = false,
   menu,
   meter,
   metronomable = false,
   punchable = false,
   recording,
+  seekable,
   shortcuts,
   transport,
   volume,
 }: {
   automatable?: boolean;
+  className?: string;
   countable?: boolean;
   /** Items of the app's own at the end of the ⋯ menu, in a `DropdownMenuGroup`: settings the bar has no room for. */
   menu?: ReactNode;
@@ -61,6 +64,8 @@ export function TransportBar({
   metronomable?: boolean;
   punchable?: boolean;
   recording?: Pick<Recording, "get" | "record" | "stop" | "subscribe">;
+  /** Shows the seek between the position and the time. @default true */
+  seekable?: boolean;
   /** The keys the app answers for the switches, said in their hints. */
   shortcuts?: TransportShortcuts;
   transport: Transport;
@@ -83,6 +88,7 @@ export function TransportBar({
       {...options}
       automatable={automatable}
       automationArm={state.automationArm}
+      className={className}
       countable={countable}
       countIn={state.countIn.on}
       loop={state.loop}
@@ -94,6 +100,7 @@ export function TransportBar({
       recordable={recording !== undefined}
       recording={records.recording}
       recordWaiting={waitsToBegin(records.phase)}
+      seekable={seekable}
       shortcuts={shortcuts}
     >
       <div className="flex items-center gap-3 @max-sm/transport:flex-col">

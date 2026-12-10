@@ -471,7 +471,7 @@ export function Daw({
     },
     [folded, setFolded, setShown, shown]
   );
-  useAppKeys({
+  const appCommands = {
     audioTrack: () => tracks.add(undefined, undefined, BY_KEYBOARD, "audio"),
     clipView: () => toggleClipView(session),
     deviceView: () => togglePanel("devices"),
@@ -486,12 +486,14 @@ export function Daw({
     ...(canUseFolders()
       ? { open: files.open, save: files.save, saveAs: files.saveAs }
       : {}),
-  });
+  };
+  useAppKeys(appCommands);
 
   return (
     <>
       <div className="flex h-svh flex-col">
         <TopBar
+          commands={appCommands}
           exporting={exporter.exporting}
           onExport={openExport}
           onExportProject={exchange.exportProject}
