@@ -8,8 +8,8 @@ Test: apps/daw/test/browser/run.ts "REC-004"
 
 ### REC-002 Inputs
 An audio track records from the audio input picked in Record's menu (Default until another is), in stereo, or in mono from its first channel when the input has one. A MIDI track records from every MIDI input the browser offers, and, with Computer keyboard on, from the computer's keys: the middle row from A plays the white keys from middle C and the row above the black ones, by where the keys sit; Z and X move an octave, C and V the velocity. While it plays notes, those keys are not shortcuts.
-Deviation: one audio input for every armed audio track, picked in Record's menu, not one a track.
-Test: apps/www/test/registry/base/lib/computer-keyboard.test.ts "REC-002"; apps/daw/test/browser/run.ts "REC-002"
+Deviation: one audio input for every armed audio track, picked in the settings, not one a track; Computer keyboard is switched there too.
+Test: apps/daw/test/computer-keys.test.ts "REC-002"; apps/daw/test/browser/run.ts "REC-002"
 
 ### REC-003 Monitoring
 An armed MIDI track plays what comes in on its instrument, through its devices. With Monitor input on, in Record's menu, an armed audio track plays its input through its devices and strip, stopped or playing; off, the default, it records without playing it.

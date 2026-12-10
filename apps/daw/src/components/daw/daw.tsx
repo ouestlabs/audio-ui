@@ -30,6 +30,7 @@ import {
   type ArrangementSession,
   createArrangementSession,
 } from "@/lib/arrangement-session";
+import { createComputerKeys, mergeNotes } from "@/lib/daw/computer-keys";
 import { canUseFolders } from "@/lib/daw/folder";
 import { layScores } from "@/lib/daw/lay";
 import { playOn, readSettings } from "@/lib/daw/settings";
@@ -241,7 +242,17 @@ export function Daw({
     }
     return made;
   }, []);
-  const keys = useMemo(() => createDeviceNotes(midi), [midi]);
+  // The computer's keyboard plays too, once switched on in the settings (REC-002).
+  const computer = useMemo(() => {
+    const made = createComputerKeys();
+    made.setEnabled(readSettings().computerKeys);
+    return made;
+  }, []);
+  useEffect(() => computer.attach(), [computer]);
+  const keys = useMemo(
+    () => mergeNotes([createDeviceNotes(midi), computer]),
+    [computer, midi]
+  );
   // How a key of the clip view is heard, once the player is made after the session.
   const played = useRef<ArrangementPlayer["monitor"]>(undefined);
   const session = useMemo(
@@ -547,6 +558,7 @@ export function Daw({
         <EngineLine saved={saved} status={status} />
       </div>
       <SettingsDialog
+        computer={computer}
         midi={midi}
         onOpenChange={settingsOpenChange}
         onSectionChange={pickSection}

@@ -27,6 +27,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { ComputerKeys } from "@/lib/daw/computer-keys";
 import {
   canPickOutput,
   keepSettings,
@@ -338,7 +339,8 @@ function MidiDevice({
   );
 }
 
-function MidiSection({ midi }: { midi: MidiInput }) {
+/** The MIDI devices the browser offers, each switched on or off: the browser asks first. */
+function MidiDevices({ midi }: { midi: MidiInput }) {
   const id = useId();
   const state = useSyncExternalStore(
     midi.subscribe,
@@ -397,6 +399,49 @@ function MidiSection({ midi }: { midi: MidiInput }) {
   ));
 }
 
+/** The computer's keyboard as notes, switched on or off (REC-002). */
+function ComputerKeyboard({ computer }: { computer: ComputerKeys }) {
+  const id = useId();
+  const [on, setOn] = useState(computer.enabled);
+  const change = useCallback(
+    (next: boolean) => {
+      computer.setEnabled(next);
+      keepSettings({ computerKeys: next });
+      setOn(next);
+    },
+    [computer]
+  );
+  return (
+    <Row
+      description="The middle row from A plays the armed MIDI tracks, the row above its black keys; Z and X move an octave, C and V the velocity. While it is on, those keys are no shortcuts."
+      id={id}
+      label="Play with the computer keyboard"
+    >
+      <Switch
+        aria-describedby={hintOf(id)}
+        checked={on}
+        id={id}
+        onCheckedChange={change}
+      />
+    </Row>
+  );
+}
+
+function MidiSection({
+  computer,
+  midi,
+}: {
+  computer: ComputerKeys;
+  midi: MidiInput;
+}) {
+  return (
+    <>
+      <MidiDevices midi={midi} />
+      <ComputerKeyboard computer={computer} />
+    </>
+  );
+}
+
 /** Every key the workstation answers, by what it does, as this platform writes them. */
 function ShortcutsSection() {
   return SHORTCUT_GROUPS.map((group) => (
@@ -431,6 +476,7 @@ function ShortcutsSection() {
  * key it answers (KEY-035).
  */
 export function SettingsDialog({
+  computer,
   midi,
   onOpenChange,
   onSectionChange,
@@ -438,6 +484,7 @@ export function SettingsDialog({
   section,
   status,
 }: {
+  computer: ComputerKeys;
   midi: MidiInput;
   onOpenChange: (open: boolean) => void;
   onSectionChange: (section: SettingsSection) => void;
@@ -479,7 +526,7 @@ export function SettingsDialog({
               <AudioSection open={open} status={status} />
             </TabsContent>
             <TabsContent value="midi">
-              <MidiSection midi={midi} />
+              <MidiSection computer={computer} midi={midi} />
             </TabsContent>
             <TabsContent value="shortcuts">
               <ShortcutsSection />
