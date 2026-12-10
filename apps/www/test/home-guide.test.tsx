@@ -7,7 +7,6 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { act, render } from "@testing-library/react";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 
 const { getDocsSpaces, getHomeIndex } = await import(
   "@/lib/docs/content/spaces"
@@ -24,12 +23,8 @@ async function renderGuide() {
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: ["/"] }),
     routeTree: createRootRoute({
-      component: () => (
-        // The site reads the reader's framework from the address, as nuqs gives it.
-        <NuqsTestingAdapter>
-          <HomeGuide {...getHomeIndex()} />
-        </NuqsTestingAdapter>
-      ),
+      // The site reads the reader's framework from the address, which the router keeps.
+      component: () => <HomeGuide {...getHomeIndex()} />,
     }),
   });
   await act(() => router.load());

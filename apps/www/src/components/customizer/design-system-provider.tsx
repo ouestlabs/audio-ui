@@ -5,7 +5,6 @@ import { saveDesignSystemBoot } from "@/lib/design-system/boot-cache";
 import { ensurePreviewFontsLoaded, FONTS } from "@/lib/design-system/fonts";
 import {
   type DesignSystemSearchParams,
-  loadDesignSystemSearchParams,
   useDesignSystemSearchParams,
 } from "@/lib/design-system/search-params";
 import {
@@ -45,75 +44,6 @@ export function useDesignSystem() {
     );
   }
   return context;
-}
-
-// Keys to check for in URL to determine if design system params exist
-export const DESIGN_SYSTEM_URL_KEYS = [
-  "base",
-  "style",
-  "theme",
-  "baseColor",
-  "chartColor",
-  "font",
-  "fontHeading",
-  "iconLibrary",
-  "menuAccent",
-  "menuColor",
-  "radius",
-  "item",
-  "template",
-  "size",
-  "custom",
-] as const;
-
-/**
- * Sync-only provider for the host page.
- * Handles URL -> localStorage synchronization on mount (for deep links).
- * Use this in the patterns layout (host page).
- *
- * NOTE: This provider renders children immediately to avoid causing
- * child components to mount/unmount during hydration.
- */
-export function DesignSystemSyncProvider({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const [_config, setConfig] = useConfig();
-  const hasSyncedRef = React.useRef<boolean>(false);
-
-  // Initial sync on mount: URL -> localStorage only
-  // Using useLayoutEffect to sync before paint, but still render children immediately
-  React.useLayoutEffect(() => {
-    if (hasSyncedRef.current) {
-      return;
-    }
-    hasSyncedRef.current = true;
-
-    const urlParams = new URLSearchParams(window.location.search);
-    const hasDesignSystemParams = DESIGN_SYSTEM_URL_KEYS.some((key) =>
-      urlParams.has(key)
-    );
-
-    if (hasDesignSystemParams) {
-      // URL HAS params -> Sync them to localStorage (user arrived via deep link)
-      const parsed = loadDesignSystemSearchParams(urlParams);
-
-      setConfig((prev) => {
-        const next = { ...prev };
-        for (const key of DESIGN_SYSTEM_URL_KEYS) {
-          if (urlParams.has(key)) {
-            // @ts-expect-error
-            next[key] = parsed[key];
-          }
-        }
-        return next;
-      });
-    }
-  }, [setConfig]); // Run only once on mount
-
-  // Render children immediately - don't wait for sync to complete.
-  return <>{children}</>;
 }
 
 /**
@@ -163,7 +93,6 @@ function restoreDocumentState(state: DocumentState) {
 export function DesignSystemEffects() {
   const [params, setParams] = useDesignSystemSearchParams({
     history: "replace",
-    shallow: true,
   });
   const [config, setConfig] = useConfig();
 

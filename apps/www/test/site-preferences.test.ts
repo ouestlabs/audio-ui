@@ -63,13 +63,23 @@ describe("a kept choice", () => {
 });
 
 describe("the config", () => {
-  test("one saved by an older version gets the choices added since", async () => {
-    localStorage.setItem("config", JSON.stringify({ style: "lyra" }));
+  test("one saved by an older version, or in another tab, gets the choices added since", async () => {
     const { DEFAULT_CONFIG, keptBase, useConfig } = await import(
       "@/hooks/use-config"
     );
     const { renderHook, act } = await import("@testing-library/react");
     const { result } = renderHook(() => useConfig());
+    const older = JSON.stringify({ style: "lyra" });
+    act(() => {
+      localStorage.setItem("config", older);
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: "config",
+          newValue: older,
+          storageArea: localStorage,
+        })
+      );
+    });
     expect(result.current[0]).toEqual({ ...DEFAULT_CONFIG, style: "lyra" });
     expect(keptBase()).toBeNull();
 
@@ -79,5 +89,7 @@ describe("the config", () => {
       "base"
     );
     expect(keptBase()).toBe("base");
+    // The config is the page's: the files that run after this one find it as a new page has it.
+    act(() => result.current[1](DEFAULT_CONFIG));
   });
 });

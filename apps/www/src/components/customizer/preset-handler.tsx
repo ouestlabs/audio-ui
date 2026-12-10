@@ -1,8 +1,10 @@
-import { parseAsString, useQueryState } from "nuqs";
 import { useEffect, useRef } from "react";
 import { generateRandomPreset } from "shadcn/preset";
 import { useConfig } from "@/hooks/use-config";
 import { readPresetCode } from "@/lib/design-system/preset-code";
+import { searchText, useSearchParams } from "@/lib/site/search";
+
+const ADDRESS = { preset: searchText };
 
 /**
  * Puts a design the page arrives with, `?preset=<code>` (or `random`), into the
@@ -10,10 +12,7 @@ import { readPresetCode } from "@/lib/design-system/preset-code";
  * dropped from the URL; the saved choices stay as they were.
  */
 export function PresetHandler() {
-  const [preset, setPreset] = useQueryState(
-    "preset",
-    parseAsString.withOptions({ history: "replace", shallow: true })
-  );
+  const [{ preset }, setAddress] = useSearchParams(ADDRESS);
   const [, setConfig] = useConfig();
   const handled = useRef<boolean>(false);
 
@@ -25,14 +24,14 @@ export function PresetHandler() {
     const code = preset === "random" ? generateRandomPreset() : preset;
     const design = readPresetCode(code);
     if (!design) {
-      setPreset(null);
+      setAddress({ preset: null });
       return;
     }
     setConfig((previous) => ({ ...previous, ...design }));
     if (code !== preset) {
-      setPreset(code);
+      setAddress({ preset: code });
     }
-  }, [preset, setConfig, setPreset]);
+  }, [preset, setConfig, setAddress]);
 
   return null;
 }

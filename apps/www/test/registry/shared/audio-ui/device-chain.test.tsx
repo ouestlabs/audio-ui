@@ -6,8 +6,12 @@ mock.module("@/components/icon-placeholder", () => ({
 }));
 // The site's own ui components, which the chain's menu is made of, ask the router where they are.
 mock.module("@tanstack/react-router", () => ({
-  useLocation: ({ select }: { select: (l: { pathname: string }) => string }) =>
-    select({ pathname: "/" }),
+  useLocation: ({
+    select,
+  }: {
+    select: (l: { pathname: string; search: object }) => string;
+  }) => select({ pathname: "/", search: {} }),
+  useNavigate: () => () => undefined,
 }));
 const { DEVICE_DRAG_TYPE, DeviceChain, DeviceChainSlot } = await import(
   "@/registry/bases/shared/audio-ui/elements/device-chain"

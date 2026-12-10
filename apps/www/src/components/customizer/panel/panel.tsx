@@ -6,7 +6,7 @@ import { useCustomizerScope } from "@/hooks/use-customizer-scope";
 import { lazyComponent } from "@/lib/lazy";
 import { CustomizerSidebarHeader } from "./sidebar-header";
 
-/** Client-only: nuqs, the config kept and the theme pickers diverge from SSR; avoids hydration errors. */
+/** Client-only: the address, the config kept and the theme pickers diverge from SSR; avoids hydration errors. */
 const CustomizerSidebarContent = lazyComponent(
   () => import("./sidebar-content").then((m) => m.CustomizerSidebarContent),
   {

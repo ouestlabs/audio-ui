@@ -1,13 +1,16 @@
 import { describe, expect, mock, test } from "bun:test";
 import { act, fireEvent, render, within } from "@testing-library/react";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { useCallback, useState } from "react";
 import { defineDevice } from "@/engine/device";
 
 // The list a long choice goes in is the site's own select, which asks the router where it is.
 mock.module("@tanstack/react-router", () => ({
-  useLocation: ({ select }: { select: (l: { pathname: string }) => string }) =>
-    select({ pathname: "/" }),
+  useLocation: ({
+    select,
+  }: {
+    select: (l: { pathname: string; search: object }) => string;
+  }) => select({ pathname: "/", search: {} }),
+  useNavigate: () => () => undefined,
 }));
 const { DeviceHeader, DevicePanel } = await import(
   "@/registry/bases/shared/audio-ui/panels/device-panel"
@@ -254,14 +257,12 @@ describe("DevicePanel with a long choice", () => {
 
   test("more options than fit as buttons go in a list, and the list can be drawn off", () => {
     const view = render(
-      <NuqsTestingAdapter>
-        <DevicePanel
-          device={notes}
-          disabled={["note"]}
-          onValueChange={mock((_state: unknown) => undefined)}
-          value={notes.defaults()}
-        />
-      </NuqsTestingAdapter>
+      <DevicePanel
+        device={notes}
+        disabled={["note"]}
+        onValueChange={mock((_state: unknown) => undefined)}
+        value={notes.defaults()}
+      />
     );
     expect(view.queryAllByRole("button", { name: "A" })).toHaveLength(0);
     const trigger = view.getByRole("combobox", { name: "Note" });
