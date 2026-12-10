@@ -198,6 +198,7 @@ export function createArrangementSession(options: {
     places: meter,
     selection: selected,
     sequence,
+    soundOf: (clip) => sources.kindOf(clip) !== "midi",
   });
   picture = (shown) =>
     arrangementPictureOf({

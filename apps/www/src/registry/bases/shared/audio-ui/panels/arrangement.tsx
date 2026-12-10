@@ -488,7 +488,7 @@ function LaneClips({
         <div className={CLIP_TURNS_CLASS} data-clip-turns={clip.id} />
         <TimelineClipHeader>{title}</TimelineClipHeader>
         {sound ? <TimelineClipFade edge="in" /> : null}
-        {sound ? <TimelineClipFade ed ge="out" /> : null}
+        {sound ? <TimelineClipFade edge="out" /> : null}
         <TimelineClipHandle aria-label={`${clip.name} start`} edge="start" />
         <TimelineClipHandle aria-label={`${clip.name} end`} edge="end" />
         {sound ? (

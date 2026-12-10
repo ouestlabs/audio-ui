@@ -8,8 +8,8 @@ import { type ClipEdit, createClips } from ".";
 
 const places = placesOf({ beatsPerBar: 4, beatUnit: 4 });
 
-/** Eight bars on two tracks: a beat of four bars, a groove of two from bar 3. */
-function song() {
+/** Eight bars on two tracks: a beat of four bars, a groove of two from bar 3; `notes` names the clips that play notes. */
+function song(notes: readonly string[] = []) {
   const sequence = createSequence(
     {
       id: "song",
@@ -46,6 +46,7 @@ function song() {
     places,
     selection,
     sequence,
+    soundOf: (clip) => !notes.includes(clip.id),
   });
   const history = createModelHistory();
   history.track(sequence);
@@ -440,5 +441,31 @@ describe("the clips, faded", () => {
       [0, 18, 0, 2, 2, 0],
       [16, 8, 0, 2, 0, 2],
     ]);
+  });
+});
+
+describe("the clips of notes", () => {
+  it("neither fade nor reverse, and say why", () => {
+    const { clips, sequence } = song(["beat", "groove"]);
+    expect(errorOf(clips.fade(undefined, "Groove"))).toBe(
+      "Notes have no fades: only a clip of sound fades in and out."
+    );
+    expect(errorOf(clips.unfade("Beat"))).toBe(
+      "Notes have no fades: only a clip of sound fades in and out."
+    );
+    expect(errorOf(clips.reverse("Beat"))).toBe(
+      "Notes do not reverse: only a clip of sound plays backwards."
+    );
+    expect(sequence.get().some((item) => item.reversed)).toBe(false);
+  });
+
+  it("leave the clips of sound asked with them to be changed alone", () => {
+    const { clips, sequence } = song(["groove"]);
+    expect(clips.reverse(["Beat", "Groove"]).ok).toBe(true);
+    const reversed = sequence
+      .get()
+      .filter((item) => item.reversed)
+      .map((item) => item.id);
+    expect(reversed).toEqual(["beat"]);
   });
 });

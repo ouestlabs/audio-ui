@@ -160,10 +160,13 @@ export function createClips(options: {
   places: Places;
   selection: Selection;
   sequence: Sequence;
+  /** Whether a clip plays a sound, which alone fades and reverses: notes do neither. Without it, every clip does. */
+  soundOf?: (clip: Item) => boolean;
 }): Clips {
   const { clipboard, onEdit, places, selection, sequence } = options;
   const { nameOf, parse } = places;
   const loopOf = options.loopOf ?? ((clip: Item) => clip.loop ?? undefined);
+  const soundOf = options.soundOf ?? (() => true);
 
   /** The clips named, whole. */
   const named = (
@@ -247,6 +250,16 @@ export function createClips(options: {
   };
 
   /** Changes what is asked for, each clip cut around it. */
+  /** What is asked for of the clips of sound, or why not when it is all notes. */
+  const sounds = (asked: Asked, refused: string) => {
+    const clips = stretches(asked);
+    if ("error" in clips) {
+      return clips;
+    }
+    const found = clips.found.filter(({ item }) => soundOf(item));
+    return found.length > 0 ? { found } : refuse(refused);
+  };
+
   const change = (
     type: ClipEdit["type"],
     asked: Asked,
@@ -458,11 +471,22 @@ export function createClips(options: {
     );
   };
 
-  const reverse: Clips["reverse"] = (asked, origin = {}) =>
-    change("reverse", asked, origin, (piece) => ({
-      ...piece,
-      reversed: !piece.reversed,
-    }));
+  const reverse: Clips["reverse"] = (asked, origin = {}) => {
+    const clips = sounds(
+      asked,
+      "Notes do not reverse: only a clip of sound plays backwards."
+    );
+    return "error" in clips
+      ? clips
+      : make(
+          "reverse",
+          clips.found.flatMap((each) =>
+            around(each, (piece) => ({ ...piece, reversed: !piece.reversed }))
+          ),
+          clips.found,
+          origin
+        );
+  };
 
   const remove: Clips["remove"] = (asked, origin = {}) =>
     change("remove", asked, origin, () => undefined);
@@ -590,7 +614,10 @@ export function createClips(options: {
       time: readonly [number, number] | null
     ) => Item[]
   ) => {
-    const clips = stretches(asked);
+    const clips = sounds(
+      asked,
+      "Notes have no fades: only a clip of sound fades in and out."
+    );
     if ("error" in clips) {
       return clips;
     }
