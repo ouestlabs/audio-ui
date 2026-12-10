@@ -98,7 +98,7 @@ export const checks: Checks = {
   "MID-009: Import MIDI or MusicXML lays the files picked as on the add-track row":
     async (browser) => {
       const page = await open(browser);
-      await page.getByRole("button", { name: "More controls" }).click();
+      await page.getByRole("button", { name: "Project" }).click();
       const chooser = page.waitForEvent("filechooser");
       await page
         .getByRole("menuitem", { name: "Import MIDI or MusicXML…" })

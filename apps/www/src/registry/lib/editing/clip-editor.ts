@@ -152,13 +152,13 @@ export interface ClipSound extends Samples {
   window: readonly [number, number];
 }
 
-/** How the editor's waveform draws the sound at first: its wave, as the transport's does. */
+/** How the editor's waveform draws the sound at first: its wave, as the transport's does, its channels in one row, which the look's lanes split. */
 const FIRST_LOOK: ClipLook = {
   frameLook: FRAME_LOOK,
   frequencyScale: "log",
   spectrogramLook: SPECTROGRAM_LOOK,
   view: "wave",
-  waveLook: WAVE_LOOK,
+  waveLook: { ...WAVE_LOOK, lanes: "one" },
 };
 
 /** Beats in a bar of the arrangement's meter. */

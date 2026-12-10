@@ -1,5 +1,6 @@
 import { glyphs } from "@audio-ui/icons";
 import { GlyphIcon } from "@audio-ui/icons/react";
+import { createController, formatShortcut } from "@ui-sdk/core";
 import {
   type CSSProperties,
   createContext,
@@ -14,6 +15,21 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { closeOnChoice, selectProps } from "@/components/audio-ui/menu-select";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuShortcut,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   type ArrangementHandlers,
@@ -167,6 +183,10 @@ import {
   placeIn,
 } from "@/registry/lib/editing/clip-editor";
 import { cn } from "@/registry/lib/utils";
+import {
+  type WaveformApi,
+  waveformShortcuts,
+} from "@/registry/primitives/waveform/core";
 
 type Track = ReturnType<typeof tracksOf>[number];
 
@@ -733,6 +753,221 @@ function ClipNotes({
   );
 }
 
+type SoundCommands = ReturnType<typeof createController<WaveformApi>>;
+
+/** The edits of the selection an audio clip's bar holds, each the waveform's own, by its key too. */
+const SOUND_TOOLS = [
+  {
+    glyph: glyphs.cut,
+    keys: waveformShortcuts.cut,
+    label: "Cut",
+    run: (commands: SoundCommands) => commands.cutSelection(),
+  },
+  {
+    glyph: glyphs.copy,
+    keys: waveformShortcuts.copy,
+    label: "Copy",
+    run: (commands: SoundCommands) => commands.copySelection(),
+  },
+  {
+    glyph: glyphs.paste,
+    keys: waveformShortcuts.paste,
+    label: "Paste",
+    run: (commands: SoundCommands) => commands.paste(),
+  },
+  {
+    glyph: glyphs.trash,
+    keys: waveformShortcuts.remove,
+    label: "Delete",
+    run: (commands: SoundCommands) => commands.removeSelection(),
+  },
+  {
+    glyph: glyphs.fit,
+    keys: waveformShortcuts.crop,
+    label: "Crop",
+    run: (commands: SoundCommands) => commands.cropSelection(),
+  },
+] as const;
+
+type SoundEdit = (typeof SOUND_TOOLS)[number];
+
+/** Runs an edit; with nothing selected, on what the clip plays, its loop or its stretch, as its frame shows. */
+function editSound(
+  tool: SoundEdit,
+  commands: SoundCommands,
+  editor: ClipEditor
+) {
+  try {
+    tool.run(commands);
+  } catch (error) {
+    const sound = editor.sound();
+    if (tool.label === "Paste" || !sound) {
+      throw error;
+    }
+    commands.select(sound.loop ?? sound.window);
+    tool.run(commands);
+  }
+}
+
+/** Runs an edit on the waveform, and says why it could not. */
+function runSoundEdit(
+  tool: SoundEdit,
+  commands: SoundCommands,
+  editor: ClipEditor,
+  onSaid: (said: string) => void
+) {
+  try {
+    editSound(tool, commands, editor);
+    onSaid("");
+  } catch (error) {
+    onSaid(error instanceof Error ? error.message : String(error));
+  }
+}
+
+/** One edit of the sound's bar. */
+function SoundTool({
+  commands,
+  editor,
+  onSaid,
+  tool,
+}: {
+  commands: SoundCommands;
+  editor: ClipEditor;
+  onSaid: (said: string) => void;
+  tool: SoundEdit;
+}) {
+  const run = useCallback(
+    () => runSoundEdit(tool, commands, editor, onSaid),
+    [commands, editor, onSaid, tool]
+  );
+  return (
+    <button
+      aria-keyshortcuts={tool.keys}
+      className={CLIP_LOOP_CLASS}
+      data-agent-hidden
+      onClick={run}
+      title={`${tool.label} (${formatShortcut(tool.keys)})`}
+      type="button"
+    >
+      <GlyphIcon className="size-4 shrink-0" glyph={tool.glyph} />
+      {tool.label}
+    </button>
+  );
+}
+
+/** The ways the clip's sound is drawn, as the waveform names them. */
+const SOUND_VIEWS = [
+  { glyph: glyphs.waveform, label: "Wave", value: "wave" },
+  { glyph: glyphs.spectrogram, label: "Spectrogram", value: "spectrogram" },
+  { glyph: glyphs.midinotes, label: "Notes", value: "notes" },
+] as const;
+
+/** The view of the clip's sound, as a menu in its bar: the one shown named on its button. */
+function SoundViewMenu({ editor }: { editor: ClipEditor }) {
+  const look = useSyncExternalStore(editor.subscribe, editor.look, editor.look);
+  const shown =
+    SOUND_VIEWS.find((view) => view.value === look.view) ?? SOUND_VIEWS[0];
+  const turn = useCallback(
+    (value: string) => {
+      const view = SOUND_VIEWS.find((one) => one.value === value);
+      if (view) {
+        editor.turn({ view: view.value });
+      }
+    },
+    [editor]
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`View: ${shown.label}`}
+        className={CLIP_LOOP_CLASS}
+        data-agent-hidden=""
+      >
+        <GlyphIcon className="size-4 shrink-0" glyph={shown.glyph} />
+        {shown.label}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        aria-label="View"
+        className="w-auto min-w-40"
+        data-agent-hidden=""
+      >
+        <DropdownMenuRadioGroup onValueChange={turn} value={shown.value}>
+          {SOUND_VIEWS.map((view) => (
+            <DropdownMenuRadioItem
+              {...closeOnChoice}
+              key={view.value}
+              value={view.value}
+            >
+              <GlyphIcon className="size-4 shrink-0" glyph={view.glyph} />
+              {view.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * An audio clip's tools in its bar, as a MIDI clip's notes have theirs: the
+ * selection cut, copied, pasted, deleted or kept alone, and the channels
+ * drawn in one row or a row each.
+ */
+function SoundTools({
+  commands,
+  editor,
+  onSaid,
+  said,
+}: {
+  commands: SoundCommands;
+  editor: ClipEditor;
+  onSaid: (said: string) => void;
+  /** Why the last edit could not be made, or nothing. */
+  said: string;
+}) {
+  const look = useSyncExternalStore(editor.subscribe, editor.look, editor.look);
+  const split = look.waveLook.lanes === "split";
+  const turn = useCallback(
+    () =>
+      editor.turn({
+        waveLook: { ...editor.look().waveLook, lanes: split ? "one" : "split" },
+      }),
+    [editor, split]
+  );
+  return (
+    <div className="flex min-w-0 items-stretch">
+      <span
+        aria-live="polite"
+        className="flex min-w-0 items-center truncate px-3 text-muted-foreground text-xs"
+      >
+        {said}
+      </span>
+      {SOUND_TOOLS.map((tool) => (
+        <SoundTool
+          commands={commands}
+          editor={editor}
+          key={tool.label}
+          onSaid={onSaid}
+          tool={tool}
+        />
+      ))}
+      <SoundViewMenu editor={editor} />
+      <button
+        aria-pressed={split}
+        className={CLIP_LOOP_CLASS}
+        data-agent-hidden
+        disabled={look.view !== "wave"}
+        onClick={turn}
+        type="button"
+      >
+        <GlyphIcon className="size-4 shrink-0" glyph={glyphs.stereo} />
+        Split channels
+      </button>
+    </div>
+  );
+}
+
 /**
  * An audio clip's sound, edited as the transport's is: its source's waveform
  * with every tool but the markers and the take, the transport's playhead in
@@ -740,13 +975,17 @@ function ClipNotes({
  */
 function ClipSound({
   clipView,
+  commands,
   editor,
+  onSaid,
   sequence,
   sources,
   transport,
 }: {
   clipView: ClipView;
+  commands: SoundCommands;
   editor: ClipEditor;
+  onSaid: (said: string) => void;
   sequence: Sequence;
   sources: Sources;
   transport: Transport;
@@ -790,71 +1029,88 @@ function ClipSound({
     return null;
   }
   return (
-    <div className="h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto]">
-      <Waveform
-        {...editorPropsOf(editor)}
-        aria-label={sound.label}
-        channels={sound.channels}
-        className="h-auto min-h-0 rounded-none"
-        cues={sound.cues}
-        duration={sound.duration}
-        gainLine={sound.gainLine}
-        getAriaValueText={place}
-        grid
-        guides={guides}
-        largeStep={sound.steps.large}
-        levelRuler
-        notes={editor.notes()}
-        onValueChange={seek}
-        pauses={sound.pauses}
-        ruler
-        source={position}
-        step={sound.steps.small}
-        thumb={false}
-        variant="playhead"
-      >
-        {sound.loop ? (
-          <WaveformRegion
-            className={CLIP_BRACE_CLASS}
-            onValueChange={loopTo}
-            onValueCommit={sequence.end}
-            region={CLIP_LOOP_REGION}
-            value={sound.loop}
+    <ContextMenu>
+      <ContextMenuTrigger className="h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto]">
+        <Waveform
+          {...editorPropsOf(editor)}
+          aria-label={sound.label}
+          channels={sound.channels}
+          className="h-auto min-h-0 rounded-none"
+          controller={commands}
+          cues={sound.cues}
+          duration={sound.duration}
+          gainLine={sound.gainLine}
+          getAriaValueText={place}
+          grid
+          guides={guides}
+          largeStep={sound.steps.large}
+          levelRuler
+          notes={editor.notes()}
+          onValueChange={seek}
+          pauses={sound.pauses}
+          ruler
+          source={position}
+          step={sound.steps.small}
+          thumb={false}
+          variant="playhead"
+        >
+          {sound.loop ? (
+            <WaveformRegion
+              className={CLIP_BRACE_CLASS}
+              onValueChange={loopTo}
+              onValueCommit={sequence.end}
+              region={CLIP_LOOP_REGION}
+              value={sound.loop}
+            >
+              <WaveformRegionHandle
+                aria-label={CLIP_LOOP_LABELS.start}
+                className={CLIP_BRACE_EDGE_CLASS}
+                edge="start"
+                getAriaValueText={place}
+              />
+              <WaveformRegionHandle
+                aria-label={CLIP_LOOP_LABELS.end}
+                className={CLIP_BRACE_EDGE_CLASS}
+                edge="end"
+                getAriaValueText={place}
+              />
+            </WaveformRegion>
+          ) : (
+            <WaveformRegion
+              onValueChange={trim}
+              onValueCommit={sequence.end}
+              region={CLIP_REGION}
+              value={sound.window}
+            >
+              <WaveformRegionHandle
+                aria-label={CLIP_EDGE_LABELS.start}
+                edge="start"
+                getAriaValueText={place}
+              />
+              <WaveformRegionHandle
+                aria-label={CLIP_EDGE_LABELS.end}
+                edge="end"
+                getAriaValueText={place}
+              />
+            </WaveformRegion>
+          )}
+        </Waveform>
+      </ContextMenuTrigger>
+      <ContextMenuContent aria-label="Edit" className="w-48" data-agent-hidden>
+        {SOUND_TOOLS.map((tool) => (
+          <ContextMenuItem
+            key={tool.label}
+            {...selectProps(() => runSoundEdit(tool, commands, editor, onSaid))}
           >
-            <WaveformRegionHandle
-              aria-label={CLIP_LOOP_LABELS.start}
-              className={CLIP_BRACE_EDGE_CLASS}
-              edge="start"
-              getAriaValueText={place}
-            />
-            <WaveformRegionHandle
-              aria-label={CLIP_LOOP_LABELS.end}
-              className={CLIP_BRACE_EDGE_CLASS}
-              edge="end"
-              getAriaValueText={place}
-            />
-          </WaveformRegion>
-        ) : (
-          <WaveformRegion
-            onValueChange={trim}
-            onValueCommit={sequence.end}
-            region={CLIP_REGION}
-            value={sound.window}
-          >
-            <WaveformRegionHandle
-              aria-label={CLIP_EDGE_LABELS.start}
-              edge="start"
-              getAriaValueText={place}
-            />
-            <WaveformRegionHandle
-              aria-label={CLIP_EDGE_LABELS.end}
-              edge="end"
-              getAriaValueText={place}
-            />
-          </WaveformRegion>
-        )}
-      </Waveform>
-    </div>
+            <GlyphIcon className="size-4 shrink-0" glyph={tool.glyph} />
+            {tool.label}
+            <ContextMenuShortcut>
+              {formatShortcut(tool.keys)}
+            </ContextMenuShortcut>
+          </ContextMenuItem>
+        ))}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 
@@ -889,6 +1145,9 @@ function ClipPanel({
     () => loopClipShown(clipView, clips),
     [clipView, clips]
   );
+  // What the bar's sound tools ask the waveform.
+  const commands = useMemo(() => createController<WaveformApi>(), []);
+  const [soundSaid, setSoundSaid] = useState("");
   // The tools of the notes in its bar, and B, as in Vue and on the web.
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -929,7 +1188,9 @@ function ClipPanel({
     body = (
       <ClipSound
         clipView={clipView}
+        commands={commands}
         editor={editor}
+        onSaid={setSoundSaid}
         sequence={sequence}
         sources={sources}
         transport={transport}
@@ -963,6 +1224,14 @@ function ClipPanel({
           data-note-tools=""
           hidden={!(state.open && said.notes)}
         />
+        {state.open && said.sound ? (
+          <SoundTools
+            commands={commands}
+            editor={editor}
+            onSaid={setSoundSaid}
+            said={soundSaid}
+          />
+        ) : null}
         <button
           aria-label="Loop clip"
           aria-pressed={said.looped === true}

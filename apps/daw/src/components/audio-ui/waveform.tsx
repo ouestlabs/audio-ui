@@ -49,6 +49,20 @@ type WaveformProps = Omit<RootProps, "children"> &
     variant?: "default" | "playhead";
   };
 
+/** The playhead's line, and its grip unless `thumb` is off. */
+function WaveformPlayhead({ thumb }: { thumb: boolean }) {
+  return (
+    <>
+      <WaveformPrimitive.Playhead
+        className={waveformParts["waveform-playhead"]}
+      />
+      {thumb ? (
+        <WaveformPrimitive.Thumb className={waveformParts["waveform-thumb"]} />
+      ) : null}
+    </>
+  );
+}
+
 /** The scrollbar and the time ruler under the sound. */
 function WaveformTimes() {
   return (
@@ -320,18 +334,7 @@ function Waveform({
             data-slot="waveform-guides"
           />
           {props.selectable ? <WaveformAim /> : null}
-          {variant === "playhead" ? (
-            <>
-              <WaveformPrimitive.Playhead
-                className={waveformParts["waveform-playhead"]}
-              />
-              {thumb ? (
-                <WaveformPrimitive.Thumb
-                  className={waveformParts["waveform-thumb"]}
-                />
-              ) : null}
-            </>
-          ) : null}
+          {variant === "playhead" ? <WaveformPlayhead thumb={thumb} /> : null}
           <WaveformPrimitive.Gaps
             className={waveformParts["waveform-gaps"]}
             data-slot="waveform-gaps"

@@ -1,6 +1,4 @@
 import { useSway, Wordmark } from "@audio-ui/brand/wordmark";
-import { DotsThreeIcon } from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
 import { formatShortcut } from "@ui-sdk/core";
 import {
   type ChangeEvent,
@@ -11,7 +9,6 @@ import {
 import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import { selectProps } from "@/components/audio-ui/menu-select";
 import { TransportBar } from "@/components/audio-ui/transport-bar";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,7 +18,6 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Separator } from "@/components/ui/separator";
 import type { ArrangementSession } from "@/lib/arrangement-session";
 import { SCORE_ACCEPT } from "@/lib/daw/scores";
 import { transportSwitchKeys } from "@/lib/models/arrangement/transport-keys";
@@ -119,43 +115,15 @@ export function TopBar({
   );
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b px-3">
-      <Link
-        aria-label="audio/ui daw, home"
-        className="flex shrink-0 items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        draggable={false}
-        to="/"
-      >
-        <Wordmark className="text-foreground text-xl" tag="daw" />
-      </Link>
-      <Separator orientation="vertical" />
-      <div className="min-w-0 flex-1" data-agent-hidden>
-        <TransportBar
-          automatable
-          countable
-          meter={session.meter}
-          metronomable
-          punchable
-          recording={session.recording}
-          shortcuts={transportSwitchKeys}
-          transport={session.transport}
-          volume={volume}
-        />
-      </div>
-      <HistoryButtons history={session.history} />
       <DropdownMenu>
+        {/* The wordmark opens the project's menu, from the bar's corner. */}
         <DropdownMenuTrigger
-          render={
-            <Button
-              aria-label="More controls"
-              className="text-muted-foreground"
-              size="icon"
-              variant="outline"
-            />
-          }
+          aria-label="Project"
+          className="-ms-3 flex shrink-0 items-center self-stretch border-e px-3 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:bg-muted/60"
         >
-          <DotsThreeIcon aria-hidden="true" />
+          <Wordmark className="text-foreground text-xl" tag="daw" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-auto min-w-48">
+        <DropdownMenuContent align="start" className="w-auto min-w-48">
           <DropdownMenuGroup>
             <DropdownMenuItem
               data-agent-confirm="Closes this project and opens an empty one in its place"
@@ -224,6 +192,20 @@ export function TopBar({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <div className="min-w-0 flex-1" data-agent-hidden>
+        <TransportBar
+          automatable
+          countable
+          meter={session.meter}
+          metronomable
+          punchable
+          recording={session.recording}
+          shortcuts={transportSwitchKeys}
+          transport={session.transport}
+          volume={volume}
+        />
+      </div>
+      <HistoryButtons history={session.history} />
       <input
         accept={SCORE_ACCEPT}
         aria-hidden="true"
