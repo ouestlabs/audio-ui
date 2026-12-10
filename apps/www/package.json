@@ -138,7 +138,6 @@
     "jotai": "3.0.1",
     "lucide-react": "catalog:",
     "mermaid": "12.2.0",
-    "next-themes": "catalog:",
     "nuqs": "2.10.2",
     "posthog-js": "^1.453.2",
     "posthog-node": "^6.0.5",

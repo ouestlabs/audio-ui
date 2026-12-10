@@ -1,5 +1,5 @@
 import { MenuIcon } from "@audio-ui/icons/react";
-import { useTheme } from "next-themes";
+import { usePreference } from "@ui-sdk/react/preferences";
 import { useCallback, useEffect, useRef } from "react";
 import { LockButton } from "@/components/customizer/actions/lock-button";
 import {
@@ -19,6 +19,7 @@ import {
   isTranslucentMenuColor,
   useDesignSystemSearchParams,
 } from "@/lib/design-system/search-params";
+import { colorScheme } from "@/lib/site/color-scheme";
 import type { MenuColorValue } from "@/registry/config";
 
 // ── Types ──
@@ -54,7 +55,7 @@ export function MenuColorPicker({
   isMobile: boolean;
   anchorRef: React.RefObject<HTMLDivElement | null>;
 }) {
-  const { resolvedTheme } = useTheme();
+  const { resolved: resolvedTheme } = usePreference(colorScheme);
   const mounted = useMounted();
   const [params, setParams] = useDesignSystemSearchParams();
   const [config, setConfig] = useConfig();
