@@ -853,6 +853,8 @@ export const audioUi: RegistryItem[] = [
       "@audio-ui/note-roll",
       "@audio-ui/arrangement-session",
       "@audio-ui/clip-editor",
+      "@audio-ui/menu-select",
+      "@shadcn/context-menu",
       "@shadcn/toggle",
     ],
     type: "registry:ui",
