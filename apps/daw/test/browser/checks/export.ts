@@ -1,5 +1,5 @@
 /** The checks of docs/daw-spec/export.md. */
-import { assert, type Checks, open, selectTime } from "../helpers";
+import { assert, type Checks, dropChord, open, selectTime } from "../helpers";
 
 /** The test project lasts as long as the previous version saved it, in seconds at its tempo. */
 const FIXTURE = (await Bun.file(
@@ -7,6 +7,10 @@ const FIXTURE = (await Bun.file(
 ).json()) as {
   doc: { duration: number };
 };
+
+/** The loudness and the true peak an export's notice says. */
+const LUFS = /(-?[\d.]+) LUFS/;
+const TRUE_PEAK = /(-?[\d.]+) dBTP/;
 
 export const checks: Checks = {
   "EXP-002 and EXP-003: a stretch selected exports as a WAV file of that stretch":
@@ -71,5 +75,44 @@ export const checks: Checks = {
       await page.getByText("Export canceled.").waitFor();
       await page.waitForTimeout(1000);
       assert(downloads === 0, "no file is written");
+    },
+
+  "EXP-004, EXP-005 and EXP-010: normalized to -14 LUFS, a 16-bit file says how loud it came out":
+    async (browser) => {
+      const page = await open(browser);
+      await dropChord(page, '[data-track="track-1"]', "Chord", 4);
+      await page
+        .locator("[data-slot=timeline-clip-header]", { hasText: "Chord" })
+        .waitFor();
+      await page.keyboard.press("Meta+Shift+KeyR");
+      await page.getByRole("combobox", { name: "Bit depth" }).click();
+      await page.getByRole("option", { name: "16-bit" }).click();
+      await page.getByRole("combobox", { name: "Normalize" }).click();
+      await page.getByRole("option", { name: "-14 LUFS, streaming" }).click();
+      const dither = page.getByRole("switch", { name: "Dither" });
+      assert(
+        (await dither.getAttribute("aria-checked")) === "true",
+        "a 16-bit file is dithered by default"
+      );
+      const downloaded = page.waitForEvent("download", { timeout: 60_000 });
+      await page
+        .locator('[data-slot="dialog-footer"] button', { hasText: "Export" })
+        .click();
+      const file = await downloaded;
+      const bytes = new Uint8Array(
+        await Bun.file((await file.path()) ?? "").arrayBuffer()
+      );
+      const bits = new DataView(bytes.buffer).getUint16(34, true);
+      assert(bits === 16, `it is ${bits} bits`);
+      const notice = await page
+        .locator("[data-sonner-toast]", { hasText: "LUFS" })
+        .first()
+        .textContent();
+      const lufs = Number(LUFS.exec(notice ?? "")?.[1]);
+      const peak = Number(TRUE_PEAK.exec(notice ?? "")?.[1]);
+      assert(
+        lufs <= -13.5 && lufs > -30 && peak <= -0.9,
+        `the notice says ${notice}`
+      );
     },
 };
