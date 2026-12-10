@@ -449,11 +449,13 @@ Every lane sets a `--timeline-unit` CSS variable, the width of one unit. Parts a
 
 ## The arrangement
 
-The block above, `@audio-ui/block-timeline`, is an arrangement over the [models](/docs/models): the tracks, their clips of sound and of notes, take lanes, automation lanes, markers, the meter and tempo changes, and the clip view under them, with a transport that plays and records. Each is a model that a person, a host and an agent act on alike, and the block draws them on the timeline.
+The block above, `@audio-ui/block-timeline`, is an arrangement over the [models](/docs/models): the tracks, their clips of sound and of notes, take lanes, automation lanes, markers, the meter and tempo changes, and the clip view under them, with a transport that plays and records. Each is a model that a person, a host and an agent act on alike. The block is its demo's data and three pieces, each installed on its own:
 
-- The sound of an audio clip is edited by [clip-editor](/docs/lib/clip-editor), through audio.js.
-- The tracks are mixed in the [Mixer](/docs/components/base/mixer), and their devices are a [device chain](/docs/components/base/device-chain).
+- [arrangement-session](/docs/lib/arrangement-session) makes every model from one `ArrangementData` (the tracks, the clips and what they play, the automation, the markers and the time), in one history, and reads it back as it stands: what a project of your own opens and saves.
+- `@audio-ui/arrangement` draws them: `<Arrangement session={session} />` is the track headers, the lanes, the ruler and the clip view, each gesture an edit of the models.
 - [arrangement-player](/docs/lib/arrangement-player) plays them on the audio clock: each track's clips, its instrument and devices, its mix and its sends.
+
+The sound of an audio clip is edited by [clip-editor](/docs/lib/clip-editor), through audio.js. The tracks are mixed in the [Mixer](/docs/components/base/mixer), and their devices are a [device chain](/docs/components/base/device-chain).
 
 </ForFrameworks>
 

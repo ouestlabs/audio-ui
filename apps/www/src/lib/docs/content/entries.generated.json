@@ -75,6 +75,7 @@
       "clip-editor"
     ],
     "usedBy": [
+      "arrangement",
       "block-timeline"
     ]
   },
@@ -652,8 +653,8 @@
       "audio-editor-sound"
     ],
     "usedBy": [
-      "arrangement-session",
-      "block-timeline"
+      "arrangement",
+      "arrangement-session"
     ]
   },
   {

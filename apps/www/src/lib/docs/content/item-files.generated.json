@@ -5,6 +5,9 @@
   "arrangement-session": [
     "lib/arrangement-session.ts"
   ],
+  "arrangement": [
+    "components/audio-ui/arrangement.tsx"
+  ],
   "audio-editor-sound": [
     "lib/audio-editor-sound.ts"
   ],
