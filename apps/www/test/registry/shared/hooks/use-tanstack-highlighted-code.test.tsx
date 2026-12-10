@@ -7,11 +7,10 @@ import { useTanStackHighlightedCode } from "@/registry/bases/shared/hooks/use-ta
 /** A line as markup, to read its classes and its text. */
 const markupOf = (line: ReactNode) => renderToStaticMarkup(line);
 
-const TAG = /<[^>]+>/g;
-
-/** A line's text, its tags taken off. */
+/** A line's text, as a browser reads its markup: in an element, or a line's leading spaces would go. */
 const textOf = (line: ReactNode) =>
-  markupOf(line).replace(TAG, "").replaceAll("&#x27;", "'");
+  new DOMParser().parseFromString(markupOf(<div>{line}</div>), "text/html").body
+    .textContent;
 
 describe("useTanStackHighlightedCode", () => {
   test("gives a line of elements for each line of the code, an empty one too, with TanStack Highlight's classes", () => {
