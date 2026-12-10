@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ExportSettings } from "@/lib/daw/export";
 
 /**
  * How the workstation is laid out, kept in this browser beside the project
@@ -11,6 +12,7 @@ import { useEffect, useState } from "react";
 const KEY = "audio-ui-daw:view";
 
 export interface SavedView {
+  exportSettings: ExportSettings;
   libraryOpen: boolean;
   libraryShelf: number;
   panelFolded: boolean;

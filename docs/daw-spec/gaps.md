@@ -9,7 +9,7 @@ Each entry: where it was found, what is wrong, the rule it breaks, and the fix w
 ### G-035 The arrangement player renders nothing offline
 Since `apps/daw` moved onto the models (2026-12-10) it plays through the registry's `arrangement-player`, whose scheduler follows the audio clock of a running context: it cannot render an arrangement into an `OfflineAudioContext`, so the workstation has no export. Breaks EXP-001 onwards.
 Fix: a render path for the arrangement player (its strips, devices, sends, instruments and automation over a stretch of time, into an offline context), then Export in the app.
-Status: open.
+Status: partial: Export (Cmd+Shift+R) records the main output as the song plays through, in real time, and writes WAV, FLAC, AIFF, MP3 or OGG (`components/daw/use-export.ts`): what is written is what plays (EXP-006), with a progress that cancels (EXP-008). Rendering faster than real time, dither (EXP-004), normalizing (EXP-005) and the file's loudness (EXP-010) wait for the render path.
 
 ### G-036 A project lives in the browser only
 The workstation keeps its project in the browser's private storage, opens the previous version's there and the hero song on a first visit, but writes no folder on disk and reads none, and has no DAWproject import or export. Breaks PRJ-006, PRJ-007 and PRJ-008.

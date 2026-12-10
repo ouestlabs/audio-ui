@@ -126,5 +126,5 @@ export function useProjectFolder({
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   }, [open, save, saveAs]);
-  return { open, save, saveAs };
+  return { folder, open, save, saveAs };
 }

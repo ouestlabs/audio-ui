@@ -43,7 +43,9 @@ import type { Tracks } from "@/lib/models/tracks";
 import { bindMonitor, createDeviceNotes, noteInputOf } from "@/lib/note-input";
 import { createMicInput } from "@/lib/record-input";
 import { webAudio } from "@/lib/web-audio";
+import { ExportDialog } from "./export-dialog";
 import { useAutosave } from "./use-autosave";
+import { createMainOutput, type MainOutput, useExport } from "./use-export";
 import { useFileDrop } from "./use-file-drop";
 import { type OpenedProject, useProjectFolder } from "./use-project-folder";
 import { useSavedState } from "./use-saved-view";
@@ -94,6 +96,11 @@ const PANEL_VIEWS: readonly PanelView[] = ["devices", "mixer"];
 
 const NONE: readonly string[] = [];
 
+/** What an export renders, said (EXP-002): the stretch selected, or the song. */
+function rangeSaid({ selected }: ArrangementSession) {
+  return selected.get().range ? "The stretch selected" : "The song";
+}
+
 /** Each track's levels, made the first time a meter asks, and the main output's under `null`. */
 function levelsBook(tracks: Tracks) {
   const byTrack = new Map<string | null, Levels>();
@@ -112,11 +119,12 @@ function levelsBook(tracks: Tracks) {
   };
 }
 
-/** The player measures every track and the main output, and a track added later as soon as it is there. */
+/** The player measures every track, and a track added later as soon as it is there, and hands the main output to `main`. */
 function listenToEveryTrack(
   player: ArrangementPlayer,
   tracks: Tracks,
-  levelsOf: (track: string | null) => Levels
+  levelsOf: (track: string | null) => Levels,
+  main: MainOutput
 ) {
   const listening = new Map<string | null, () => void>();
   const follow = () => {
@@ -132,7 +140,10 @@ function listenToEveryTrack(
     }
     for (const track of now) {
       if (!listening.has(track)) {
-        listening.set(track, player.listen(track, levelsOf(track)));
+        listening.set(
+          track,
+          player.listen(track, track === null ? main : levelsOf(track))
+        );
       }
     }
   };
@@ -218,6 +229,31 @@ export function Daw({
     [tracks]
   );
   const levelsOf = useMemo(() => levelsBook(tracks), [tracks]);
+  // The main output goes to its meter, and to an export while one runs.
+  const main = useMemo(() => createMainOutput(), []);
+  useEffect(() => main.add(levelsOf(null)), [levelsOf, main]);
+  const exporter = useExport({
+    main,
+    name: files.folder?.name ?? "Song",
+    session,
+  });
+  const [exportOpen, setExportOpen] = useState(false);
+  const openExport = useCallback(() => setExportOpen(true), []);
+  // Cmd or Ctrl, Shift and R opens the export's dialog.
+  useEffect(() => {
+    const pressed = (event: KeyboardEvent) => {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.shiftKey &&
+        event.key.toLowerCase() === "r"
+      ) {
+        event.preventDefault();
+        setExportOpen(true);
+      }
+    };
+    window.addEventListener("keydown", pressed);
+    return () => window.removeEventListener("keydown", pressed);
+  }, []);
   const [player, setPlayer] = useState<ArrangementPlayer>();
   useEffect(() => {
     const made = createArrangementPlayer({
@@ -239,8 +275,9 @@ export function Daw({
   }, [automation, meter, sequence, sources, tracks, transport, volume]);
   // Each channel's meter reads its own track.
   useEffect(
-    () => (player ? listenToEveryTrack(player, tracks, levelsOf) : undefined),
-    [levelsOf, player, tracks]
+    () =>
+      player ? listenToEveryTrack(player, tracks, levelsOf, main) : undefined,
+    [levelsOf, main, player, tracks]
   );
   // An armed MIDI track plays the keys coming in, recording or not.
   useEffect(
@@ -318,6 +355,8 @@ export function Daw({
     <>
       <div className="flex h-svh flex-col">
         <TopBar
+          exporting={exporter.exporting}
+          onExport={openExport}
           onNew={onNew}
           {...(canUseFolders()
             ? { onOpen: files.open, onSave: files.save, onSaveAs: files.saveAs }
@@ -414,6 +453,12 @@ export function Daw({
         </div>
         <EngineLine saved={saved} status={status} />
       </div>
+      <ExportDialog
+        onExport={exporter.start}
+        onOpenChange={setExportOpen}
+        open={exportOpen}
+        range={rangeSaid(session)}
+      />
       <Toaster />
     </>
   );

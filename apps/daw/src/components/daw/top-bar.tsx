@@ -45,6 +45,8 @@ function useActivity({ recording, transport }: ArrangementSession) {
  * and the main volume), the history of its edits, and the project's menu.
  */
 export function TopBar({
+  exporting = false,
+  onExport,
   onNew,
   onOpen,
   onSave,
@@ -52,6 +54,10 @@ export function TopBar({
   session,
   volume,
 }: {
+  /** Whether an export runs: another waits for it. */
+  exporting?: boolean;
+  /** Opens the export's dialog. */
+  onExport: () => void;
   onNew: () => void;
   /** Opens a project folder in this project's place: where the browser can open folders. */
   onOpen?: () => void;
@@ -143,6 +149,15 @@ export function TopBar({
               </DropdownMenuGroup>
             </>
           ) : null}
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuItem disabled={exporting} {...selectProps(onExport)}>
+              Export…
+              <DropdownMenuShortcut>
+                {formatShortcut("mod+shift+R")}
+              </DropdownMenuShortcut>
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
     </header>
