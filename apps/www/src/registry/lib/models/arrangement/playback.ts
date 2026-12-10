@@ -106,6 +106,10 @@ function fadesOf(items: readonly Item[], item: Item) {
   };
 }
 
+/** A clip's own gain, as the clip player takes it: none at 0. */
+const gainOf = (item: Item): { gain?: number } =>
+  item.gain ? { gain: item.gain } : {};
+
 /**
  * The audio clips the track `track` plays, as the clip player reads them, in
  * seconds of the arrangement: each stretch of a sound a clip plays (a joined
@@ -162,6 +166,7 @@ export function audioClipsOf(
       return [
         {
           clip: {
+            ...gainOf(item),
             reversed: played.reversed,
             sourceLength: lengthOf(source).seconds,
             value: {

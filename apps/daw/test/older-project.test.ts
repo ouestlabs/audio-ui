@@ -90,6 +90,7 @@ describe("PRJ-011 a project of the previous version", () => {
     );
     expect(opened.data.clips).toEqual([
       {
+        gain: expect.closeTo(-6.0206, 3),
         id: "take",
         lane: "vocal",
         length: 6,
@@ -110,6 +111,6 @@ describe("PRJ-011 a project of the previous version", () => {
       },
     ]);
     expect(opened.data.tracks[0]?.color).toBe("orange");
-    expect(opened.lost).toContain("a clip's own gain");
+    expect(opened.lost).not.toContain("a clip's own gain");
   });
 });

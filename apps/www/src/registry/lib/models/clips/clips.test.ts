@@ -469,3 +469,28 @@ describe("the clips of notes", () => {
     expect(reversed).toEqual(["beat"]);
   });
 });
+
+describe("a clip's gain", () => {
+  it("is set in dB, whole, and 0 leaves it out", () => {
+    const { clips, history, sequence } = song();
+    expect(clips.gain(-6, "Beat").ok).toBe(true);
+    expect(sequence.get().find((item) => item.id === "beat")?.gain).toBe(-6);
+    expect(clips.gain(0, "Beat").ok).toBe(true);
+    expect(
+      sequence.get().find((item) => item.id === "beat")?.gain
+    ).toBeUndefined();
+    history.undo();
+    expect(sequence.get().find((item) => item.id === "beat")?.gain).toBe(-6);
+  });
+
+  it("refuses a value out of its range, and notes", () => {
+    const { clips } = song(["groove"]);
+    expect(errorOf(clips.gain(30, "Beat"))).toBe(
+      "A clip's gain is a number of dB from -70 to +24. 30 is not."
+    );
+    expect(errorOf(clips.gain("-3", "Beat"))).toContain("is not");
+    expect(errorOf(clips.gain(-3, "Groove"))).toBe(
+      "Notes have no gain of their own: only a clip of sound does."
+    );
+  });
+});

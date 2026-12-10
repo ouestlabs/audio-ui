@@ -17,6 +17,9 @@ import { beatsLong, LENGTH_TAKES, type Places, POSITION_TAKES } from "../time";
 import { faded, unfaded } from "./fades";
 
 /** What was asked of which clips: what an engine or a log hears. */
+/** The gain a clip may have of its own, in dB. */
+export const GAIN_RANGE = [-70, 24] as const;
+
 export interface ClipEdit {
   /** The clips it was asked of, by id, as they were. */
   clips: readonly string[];
@@ -29,6 +32,7 @@ export interface ClipEdit {
     | "deactivate"
     | "duplicate"
     | "fade"
+    | "gain"
     | "loop"
     | "paste"
     | "remove"
@@ -73,6 +77,8 @@ export interface Clips {
     clips?: Asked,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Sets clips' own gain, in dB from -70 to +24: what they play is that much louder or quieter, before their track's fader. Notes have none. */
+  gain: (db: unknown, clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
   readonly id: string;
   readonly label: string;
   /** Loops clips (`true`), each over what it shows, so that past its end it plays it again and again; or plays them once (`false`); none given, the other one. */
@@ -488,6 +494,35 @@ export function createClips(options: {
         );
   };
 
+  const gain: Clips["gain"] = (db, asked, origin = {}) => {
+    if (
+      typeof db !== "number" ||
+      !Number.isFinite(db) ||
+      db < GAIN_RANGE[0] ||
+      db > GAIN_RANGE[1]
+    ) {
+      return refuse(
+        `A clip's gain is a number of dB from ${GAIN_RANGE[0]} to +${GAIN_RANGE[1]}. ${JSON.stringify(db)} is not.`
+      );
+    }
+    const clips = sounds(
+      asked,
+      "Notes have no gain of their own: only a clip of sound does."
+    );
+    return "error" in clips
+      ? clips
+      : make(
+          "gain",
+          clips.found.map(({ item }) => ({
+            fields: { gain: db === 0 ? undefined : db },
+            id: item.id,
+            type: "set",
+          })),
+          clips.found,
+          origin
+        );
+  };
+
   const remove: Clips["remove"] = (asked, origin = {}) =>
     change("remove", asked, origin, () => undefined);
 
@@ -694,6 +729,7 @@ export function createClips(options: {
         "unloop",
         "fade",
         "unfade",
+        "gain",
         ...(clipboard ? ["copy", "cut", "paste"] : []),
       ],
       call: (action, args, origin) => {
@@ -718,6 +754,8 @@ export function createClips(options: {
             return fade(args[0], args[1], origin);
           case "unfade":
             return unfade(args[0], origin);
+          case "gain":
+            return gain(args[0], args[1], origin);
           case "rename":
             return rename(args[0], args[1], origin);
           case "color":
@@ -742,6 +780,7 @@ export function createClips(options: {
     cut,
     duplicate,
     fade,
+    gain,
     id: options.id ?? "clips",
     label: options.label ?? "Clips",
     loop,

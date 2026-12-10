@@ -17,9 +17,9 @@ Fix: in the app: the document and the samples as files of a folder (File System 
 Status: fixed: folders open and save again (`lib/daw/folder`, `test/folder.test.ts`), and DAWproject goes out and comes in over the models (`lib/daw/dawproject`, `test/dawproject.test.ts`).
 
 ### G-037 What the models have no place for
-The models have no clip gain, no warp markers or warp modes, no transposition, scale or swing on a clip, no devices on the main output, and no automation of a device's parameters. A project of the previous version opens without them, and says so. Breaks CLP-015 to CLP-019, AUT-001 and the main track's rules of MIX.
+The models have no warp markers or warp modes, no transposition, scale or swing on a clip, no devices on the main output, and no automation of a device's parameters. A project of the previous version opens without them, and says so. Breaks CLP-015 to CLP-019, AUT-001 and the main track's rules of MIX.
 Fix: in the models (clips, tracks, automation) and the arrangement player.
-Status: open.
+Status: partial: a clip's own gain is in the models, played, exported and set in the clip view's bar (CLP-030).
 
 ### G-038 The mixer's channels are taller than a short panel
 The registry's `Mixer` fills the height it is given, and a channel with two sends needs more than the panel under the arrangement has: its fader runs over its buttons. The app gives the mixer the height its channels need and lets the panel scroll.

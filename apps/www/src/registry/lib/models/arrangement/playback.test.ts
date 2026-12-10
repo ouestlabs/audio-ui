@@ -99,6 +99,18 @@ describe("the clips a track plays", () => {
     });
   });
 
+  it("plays a clip at its own gain, in dB, and leaves none out at 0", () => {
+    const [louder] = audioClipsOf(
+      [clip({ gain: -6 })],
+      "drums",
+      sourceOf,
+      at120
+    );
+    expect(louder?.clip.gain).toBe(-6);
+    const [plain] = audioClipsOf([clip({})], "drums", sourceOf, at120);
+    expect(plain?.clip.gain).toBeUndefined();
+  });
+
   it("mirrors a reversed clip: the end of its stretch heard first", () => {
     const [heard] = audioClipsOf(
       [clip({ length: 4, offset: 2, reversed: true, start: 0 })],

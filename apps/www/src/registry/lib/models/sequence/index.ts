@@ -166,6 +166,8 @@ export interface Item {
   fadeOut?: number;
   /** How a clip's fade out falls. @default "linear" */
   fadeOutShape?: FadeShape;
+  /** A clip's own gain, in dB: what it plays, that much louder or quieter. Left out, 0. */
+  gain?: number;
   id: string;
   lane: string;
   /** Beats it lasts. */

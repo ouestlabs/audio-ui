@@ -16,6 +16,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { closeOnChoice, selectProps } from "@/components/audio-ui/menu-select";
+import { ParameterField } from "@/components/audio-ui/parameter-field";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -128,7 +129,7 @@ import { bindTransportKeys } from "@/models/arrangement/transport-keys";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { AutomationLane } from "@/models/automation";
 import type { ClipView } from "@/models/clip-view";
-import type { Clips } from "@/models/clips";
+import { type Clips, GAIN_RANGE } from "@/models/clips";
 import type { Marker, Markers } from "@/models/markers";
 import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
 import {
@@ -863,6 +864,57 @@ function SoundTool({
   );
 }
 
+/** A gain said with its sign: +3.0, -6.0. */
+const SIGNED: Intl.NumberFormatOptions = { signDisplay: "exceptZero" };
+
+/**
+ * The gain of the clip shown, in its bar, in dB: dragged or typed, it is
+ * written once the gesture ends, one step of the history.
+ */
+function ClipGain({
+  clipView,
+  clips,
+  sequence,
+}: {
+  clipView: ClipView;
+  clips: Clips;
+  sequence: Sequence;
+}) {
+  const items = useSyncExternalStore(
+    sequence.subscribe,
+    sequence.get,
+    sequence.get
+  );
+  const id = clipView.shown()?.id;
+  const gain = items.find((item) => item.id === id)?.gain ?? 0;
+  const [moving, setMoving] = useState<number | null>(null);
+  const commit = useCallback(
+    (db: number) => {
+      setMoving(null);
+      if (id && db !== gain) {
+        clips.gain(db, [id], { source: "keyboard" });
+      }
+    },
+    [clips, gain, id]
+  );
+  return (
+    <ParameterField
+      className="w-36 self-center"
+      format={SIGNED}
+      label="Gain"
+      max={GAIN_RANGE[1]}
+      min={GAIN_RANGE[0]}
+      onValueChange={setMoving}
+      onValueCommit={commit}
+      precision={1}
+      size="sm"
+      step={0.1}
+      unit="dB"
+      value={moving ?? gain}
+    />
+  );
+}
+
 /** The ways the clip's sound is drawn, as the waveform names them. */
 const SOUND_VIEWS = [
   { glyph: glyphs.waveform, label: "Wave", value: "wave" },
@@ -1232,6 +1284,9 @@ function ClipPanel({
           data-note-tools=""
           hidden={!(state.open && said.notes)}
         />
+        {state.open && said.sound ? (
+          <ClipGain clips={clips} clipView={clipView} sequence={sequence} />
+        ) : null}
         {state.open && said.sound ? (
           <SoundTools
             commands={commands}
