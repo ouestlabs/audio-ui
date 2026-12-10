@@ -99,7 +99,7 @@ const tracks = createTracks({
 - **The meter** shows the channel's level and peak after its fader, from the levels' source, so a channel costs no React render per frame.
 - **Solo and Mute** are the track's switches, the same as in the arrangement.
 
-Each control sets where its track holds the parameter (`tracks.setValue`), a drag one step of undo, and follows it: an undo, an agent's `setValue` or the arrangement's own controls move it too. Where a parameter is automated, its line plays over what the track holds. The main channel stays at the right while the channels scroll, across and, where the mixer is too short for a channel's sends and fader, down; the returns follow the tracks.
+Each control sets where its track holds the parameter (`tracks.setValue`), a drag one step of undo, and follows it: an undo, an agent's `setValue` or the arrangement's own controls move it too. Where a parameter is automated, its line plays over what the track holds. The main channel stays at the right while the channels scroll across, and a shorter mixer gives its faders less room; the returns follow the tracks.
 
 ## Over an engine of your own
 

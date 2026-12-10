@@ -9,6 +9,7 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -79,17 +80,22 @@ export function CodeBlockCommand({
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {(Object.keys(commands) as PackageManager[]).map((key) => {
-                const Icon = Icons[key];
-                return (
-                  <SelectItem key={key} label={key} value={key}>
-                    <span className="flex items-center gap-2">
-                      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-                      {key}
-                    </span>
-                  </SelectItem>
-                );
-              })}
+              <SelectGroup>
+                {(Object.keys(commands) as PackageManager[]).map((key) => {
+                  const Icon = Icons[key];
+                  return (
+                    <SelectItem key={key} label={key} value={key}>
+                      <span className="flex items-center gap-2">
+                        <Icon
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0"
+                        />
+                        {key}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </div>

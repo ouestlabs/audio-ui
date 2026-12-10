@@ -28,6 +28,8 @@ async function runFile(file: string): Promise<number> {
   let failed = 0;
   const build = await Bun.build({
     entrypoints: [`${import.meta.dir}/${file}`],
+    // What the audio package imports only when asked for chords, and this repo leaves out (GPL): no check asks.
+    external: ["@audio/mir-chordino", "@audio/mir-nnls-chroma"],
     format: "esm",
     target: "browser",
   });

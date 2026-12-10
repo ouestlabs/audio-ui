@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -58,15 +59,17 @@ export function SourceSelect() {
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {ITEMS.map((item) => (
-          <SelectItem
-            key={item.value}
-            title={DEMO_SOURCES[item.value].about}
-            value={item.value}
-          >
-            {item.label}
-          </SelectItem>
-        ))}
+        <SelectGroup>
+          {ITEMS.map((item) => (
+            <SelectItem
+              key={item.value}
+              title={DEMO_SOURCES[item.value].about}
+              value={item.value}
+            >
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
       </SelectContent>
     </Select>
   );

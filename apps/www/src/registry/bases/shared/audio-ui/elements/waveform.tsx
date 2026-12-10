@@ -44,8 +44,24 @@ type WaveformProps = Omit<RootProps, "children"> &
     levelRuler?: boolean;
     /** Shows the scrollbar and the time ruler under the sound. */
     ruler?: boolean;
+    /** With the playhead, its grip, which a drag moves: off, the line alone, the sound sought with a click. @default true */
+    thumb?: boolean;
     variant?: "default" | "playhead";
   };
+
+/** The playhead's line, and its grip unless `thumb` is off. */
+function WaveformPlayhead({ thumb }: { thumb: boolean }) {
+  return (
+    <>
+      <WaveformPrimitive.Playhead
+        className={waveformParts["waveform-playhead"]}
+      />
+      {thumb ? (
+        <WaveformPrimitive.Thumb className={waveformParts["waveform-thumb"]} />
+      ) : null}
+    </>
+  );
+}
 
 /** The scrollbar and the time ruler under the sound. */
 function WaveformTimes() {
@@ -189,6 +205,7 @@ function Waveform({
   onRegionCommitted,
   paint = PAINT,
   ruler = false,
+  thumb = true,
   variant = "default",
   ...props
 }: WaveformProps) {
@@ -317,16 +334,7 @@ function Waveform({
             data-slot="waveform-guides"
           />
           {props.selectable ? <WaveformAim /> : null}
-          {variant === "playhead" ? (
-            <>
-              <WaveformPrimitive.Playhead
-                className={waveformParts["waveform-playhead"]}
-              />
-              <WaveformPrimitive.Thumb
-                className={waveformParts["waveform-thumb"]}
-              />
-            </>
-          ) : null}
+          {variant === "playhead" ? <WaveformPlayhead thumb={thumb} /> : null}
           <WaveformPrimitive.Gaps
             className={waveformParts["waveform-gaps"]}
             data-slot="waveform-gaps"

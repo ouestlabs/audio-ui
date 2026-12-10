@@ -3149,6 +3149,7 @@
     "from": "@/lib/models/model",
     "package": "@audio-ui/models-model",
     "usedBy": [
+      "arrangement-player",
       "audio-editor",
       "clip-editor"
     ]

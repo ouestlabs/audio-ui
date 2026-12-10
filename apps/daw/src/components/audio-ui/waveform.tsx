@@ -44,6 +44,8 @@ type WaveformProps = Omit<RootProps, "children"> &
     levelRuler?: boolean;
     /** Shows the scrollbar and the time ruler under the sound. */
     ruler?: boolean;
+    /** With the playhead, its grip, which a drag moves: off, the line alone, the sound sought with a click. @default true */
+    thumb?: boolean;
     variant?: "default" | "playhead";
   };
 
@@ -189,6 +191,7 @@ function Waveform({
   onRegionCommitted,
   paint = PAINT,
   ruler = false,
+  thumb = true,
   variant = "default",
   ...props
 }: WaveformProps) {
@@ -322,9 +325,11 @@ function Waveform({
               <WaveformPrimitive.Playhead
                 className={waveformParts["waveform-playhead"]}
               />
-              <WaveformPrimitive.Thumb
-                className={waveformParts["waveform-thumb"]}
-              />
+              {thumb ? (
+                <WaveformPrimitive.Thumb
+                  className={waveformParts["waveform-thumb"]}
+                />
+              ) : null}
             </>
           ) : null}
           <WaveformPrimitive.Gaps

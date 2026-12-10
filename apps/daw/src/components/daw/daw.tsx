@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { usePanelRef } from "react-resizable-panels";
 import { toast } from "sonner";
 import { Arrangement, headerWidth } from "@/components/audio-ui/arrangement";
 import { Mixer } from "@/components/audio-ui/mixer";
@@ -98,6 +99,9 @@ const MAIN_VOLUME: ParameterDescriptor = {
   step: 0.1,
   unit: "dB",
 };
+
+/** Below this share of the height, a panel opened is given its first height again. */
+const OPEN_SHARE = 25;
 
 const PANEL_VIEWS: readonly PanelView[] = ["devices", "mixer"];
 
@@ -416,6 +420,31 @@ export function Daw({
     PANEL_VIEWS.includes(view)
   );
   const [folded, setFolded] = useSavedState("panelFolded", false);
+  // Folded, the panel is no taller than its bar; unfolded, as tall as it was.
+  const panel = usePanelRef();
+  // Read once: a size given anew while the line is dragged would restart the drag.
+  const [startSize] = useState(() => (folded ? "2.5rem" : "40%"));
+  useEffect(() => {
+    const handle = panel.current;
+    if (handle && folded !== handle.isCollapsed()) {
+      if (folded) {
+        handle.collapse();
+      } else {
+        handle.expand();
+        // Opened with no height of its own yet, as after a reload: as tall as at first.
+        if (handle.getSize().asPercentage < OPEN_SHARE) {
+          handle.resize("40%");
+        }
+      }
+    }
+  }, [folded, panel]);
+  // Dragged down to its bar, it is folded; dragged up from it, unfolded.
+  const followFold = useCallback(() => {
+    const collapsed = panel.current?.isCollapsed();
+    if (collapsed !== undefined) {
+      setFolded(collapsed);
+    }
+  }, [panel, setFolded]);
   const pickView = useCallback(
     (view: unknown) => {
       if (PANEL_VIEWS.includes(view as PanelView)) {
@@ -506,10 +535,14 @@ export function Daw({
               <ResizableHandle className="z-10" />
               <ResizablePanel
                 className="flex flex-col"
-                defaultSize="40%"
+                collapsedSize="2.5rem"
+                collapsible
+                defaultSize={startSize}
                 id="panel"
                 maxSize="70%"
-                minSize={folded ? "2.5rem" : "10rem"}
+                minSize="10rem"
+                onResize={followFold}
+                panelRef={panel}
                 style={UNSCROLLED}
               >
                 <Tabs

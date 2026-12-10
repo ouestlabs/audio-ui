@@ -29,6 +29,7 @@ import {
   type TrackDevice,
 } from "@/models/chain/rack";
 import type { Meter } from "@/models/meter";
+import type { ModelChange } from "@/models/model";
 import type { Parameter } from "@/models/parameter";
 import type { NoteEvent } from "@/models/recording";
 import type { Sequence } from "@/models/sequence";
@@ -73,6 +74,43 @@ const LEAD = 0.03;
 /** How far ahead the notes are scheduled, and how often the scheduler wakes, in seconds and milliseconds. */
 const AHEAD = 0.12;
 const TICK = 25;
+/**
+ * How the player keeps time with its audio: how far ahead of the audio's
+ * time a play starts, and what wakes its scheduler while it plays. The page's
+ * clock starts a play 30 ms ahead, so every player has heard of it before its
+ * first frame, and wakes it every 25 ms; a render drives it by the audio's
+ * own time, from the first frame (`renderArrangement`).
+ */
+export interface PlayerClock {
+  /** In seconds. */
+  lead: number;
+  /** Wakes `tick` while it plays, until the function it returns runs. */
+  wake: (tick: () => void) => () => void;
+}
+
+const PAGE_CLOCK: PlayerClock = {
+  lead: LEAD,
+  wake: (tick) => {
+    const timer = setInterval(tick, TICK);
+    return () => clearInterval(timer);
+  },
+};
+
+/** Whether a context plays as it goes, to the speakers, and not as fast as it can, as a render does. */
+const realtime = (ctx: BaseAudioContext): ctx is AudioContext =>
+  "baseLatency" in ctx;
+
+/** How late the speakers play what a context makes, in seconds: none for a render. */
+const latencyOf = (ctx: BaseAudioContext) =>
+  realtime(ctx) ? ctx.outputLatency || ctx.baseLatency || 0 : 0;
+
+/** Starts a context's audio in the gesture that plays, when it waits for one: a render is started by its own. */
+const wake = (ctx: BaseAudioContext | undefined) => {
+  if (ctx && realtime(ctx)) {
+    ctx.resume().catch(() => undefined);
+  }
+};
+
 /** How fast a level follows the mix: a time constant, in seconds. */
 const GLIDE = 0.015;
 /** How loud the whole mix plays at a main volume of 0 dB, before the limiter. */
@@ -105,6 +143,8 @@ interface Strip {
 interface PlacedDevice {
   device: TrackDevice;
   dispose: () => void;
+  /** Resolves once its engines are in the graph. */
+  ready: () => Promise<unknown>;
   update: (device: TrackDevice) => void;
 }
 
@@ -119,6 +159,7 @@ const asKeys = (player: NotePlayer): KeysPlayer => ({
   dispose: () => player.dispose(),
   noteOff: (id, at) => player.noteOff(at, id),
   noteOn: (note, id, at) => player.noteOn(note, at, id),
+  ready: () => player.ready(),
   release: (at) => player.release(at),
   update: () => undefined,
 });
@@ -129,7 +170,7 @@ const asKeys = (player: NotePlayer): KeysPlayer => ({
  * a device the library does not have or that takes no sound in.
  */
 function placeEffect(
-  audio: AudioContext,
+  audio: BaseAudioContext,
   device: TrackDevice
 ): (PlacedDevice & { input: AudioNode; output: AudioNode }) | undefined {
   if (device.rack) {
@@ -143,6 +184,7 @@ function placeEffect(
       },
       input: rack.input,
       output: rack.output,
+      ready: () => rack.ready(),
       update: (next) => rack.update(next.rack ?? EMPTY_RACK),
     };
   }
@@ -166,6 +208,7 @@ function placeEffect(
     },
     input: engine.input,
     output: engine.output,
+    ready: () => engine.ready ?? Promise.resolve(true),
     update: (next) =>
       engine.update(found.device.sanitize(next.state) as AnyDeviceState),
   };
@@ -178,7 +221,7 @@ function placeEffect(
  * note. None for a device the library does not have as an instrument.
  */
 function placeInstrument(
-  audio: AudioContext,
+  audio: BaseAudioContext,
   device: TrackDevice,
   input: AudioNode
 ): { keys: KeysPlayer; placed: PlacedDevice } | undefined {
@@ -191,6 +234,7 @@ function placeInstrument(
       placed: {
         device,
         dispose: () => drums.output.disconnect(),
+        ready: () => drums.ready(),
         update: (next) => drums.update(next.rack ?? EMPTY_RACK),
       },
     };
@@ -204,6 +248,7 @@ function placeInstrument(
       placed: {
         device,
         dispose: () => layers.output.disconnect(),
+        ready: () => layers.ready(),
         update: (next) => layers.update(next.rack ?? EMPTY_RACK),
       },
     };
@@ -227,6 +272,7 @@ function placeInstrument(
     placed: {
       device,
       dispose: () => undefined,
+      ready: () => pool.ready(),
       update: (next) => pool.update(values(next.state)),
     },
   };
@@ -234,7 +280,7 @@ function placeInstrument(
 
 /** A track's effects in series from `input`, each placed into `engines`: a device switched off is passed by, and the instrument plays into the input. Returns where the sound comes out. */
 function placeEffects(
-  audio: AudioContext,
+  audio: BaseAudioContext,
   devices: readonly TrackDevice[],
   input: AudioNode,
   engines: Map<string, PlacedDevice>
@@ -293,8 +339,10 @@ export type ArrangementPlayer = ReturnType<typeof createArrangementPlayer>;
 
 export function createArrangementPlayer(models: {
   automation: Pick<Automation, "held" | "points" | "subscribe">;
+  /** How it keeps time with its audio. @default the page's: a play 30 ms ahead, the scheduler woken every 25 ms */
+  clock?: PlayerClock;
   /** The audio context it plays on, asked for on the first play or key, in the gesture that starts it: `() => webAudio.getContext()` for the page's own. Disposed, the player leaves it running. */
-  context: () => AudioContext | null;
+  context: () => BaseAudioContext | null;
   /** What the MIDI tracks play through. @default "electric-piano" */
   instrument?: KeysInstrumentId;
   meter: Pick<Meter, "get" | "subscribe">;
@@ -307,14 +355,18 @@ export function createArrangementPlayer(models: {
 }) {
   const { automation, meter, sequence, sources, tracks, transport, volume } =
     models;
-  let ctx: AudioContext | undefined;
+  const clock = models.clock ?? PAGE_CLOCK;
+  let ctx: BaseAudioContext | undefined;
   let bus: MasterBus | undefined;
   let room: ConvolverNode | undefined;
   let players = false;
   let disposed = false;
   let state: PlaybackState = STOPPED;
   let scheduled = 0;
-  let timer: ReturnType<typeof setInterval> | undefined;
+  /** Puts the scheduler to sleep, while it is woken. */
+  let sleep: (() => void) | undefined;
+  /** The clip players loading, from the first play on. */
+  let loading: Promise<unknown> | undefined;
   let time: TimeMap = timeMapOf(transport.state().bpm, meter.get().tempi);
   const strips = new Map<string, Strip>();
   const notes = new Map<string, HeardNote[]>();
@@ -366,7 +418,7 @@ export function createArrangementPlayer(models: {
 
   /** What plays into a strip's input: a MIDI track's instrument, the head of its chain's (silent while it is off) or else the keys', or an audio track's clip player. */
   const soundOf = (
-    audio: AudioContext,
+    audio: BaseAudioContext,
     track: Track,
     input: AudioNode,
     engines: Map<string, PlacedDevice>
@@ -395,7 +447,7 @@ export function createArrangementPlayer(models: {
     return { own: false };
   };
 
-  const makeStrip = (audio: AudioContext, track: Track): Strip => {
+  const makeStrip = (audio: BaseAudioContext, track: Track): Strip => {
     const parameters = tracks.parameters(track);
     const has = (id: string) =>
       parameters.some((parameter) => parameter.id === id);
@@ -489,7 +541,7 @@ export function createArrangementPlayer(models: {
   };
   /** A strip into where it plays, its group's strip or `out`; its room send into the room; and, unless it is a return, a send after its fader into each return's strip, silent until the mix raises it. */
   const wireStrip = (
-    audio: AudioContext,
+    audio: BaseAudioContext,
     track: Track,
     strip: Strip,
     returns: readonly Track[],
@@ -527,7 +579,7 @@ export function createArrangementPlayer(models: {
     }
   };
   /** Every strip wired, again only when a group or the returns change. */
-  const wire = (audio: AudioContext) => {
+  const wire = (audio: BaseAudioContext) => {
     const list = tracks.get();
     const returns = list.filter((track) => track.kind === "return");
     const routing = JSON.stringify([
@@ -766,7 +818,7 @@ export function createArrangementPlayer(models: {
       return;
     }
     const list = countInClicks(count, transport.beat(), time);
-    const latency = ctx.outputLatency || ctx.baseLatency || 0;
+    const latency = latencyOf(ctx);
     // When it plays, the speakers' delay taken off.
     const plays =
       ctx.currentTime +
@@ -816,11 +868,11 @@ export function createArrangementPlayer(models: {
     const { loop, playing } = transport.state();
     const looped = loop.on && loop.end > loop.start;
     // Played a little ahead, so what the speakers play lines up with the playhead.
-    const ahead = LEAD + (ctx.outputLatency || ctx.baseLatency || 0);
+    const ahead = clock.lead + latencyOf(ctx);
     const position = startOf(time, transport.beat(), loop, playing ? ahead : 0);
     silence();
     state = {
-      at: toFrames(ctx.currentTime + LEAD, rate),
+      at: toFrames(ctx.currentTime + clock.lead, rate),
       loop: looped
         ? [
             toFrames(time.seconds(loop.start), rate),
@@ -830,17 +882,17 @@ export function createArrangementPlayer(models: {
       playing,
       position: toFrames(position, rate),
     };
-    scheduled = ctx.currentTime + LEAD;
+    scheduled = ctx.currentTime + clock.lead;
     for (const strip of strips.values()) {
       strip.player?.schedule(state);
     }
     mix();
-    if (playing && !timer) {
-      timer = setInterval(tick, TICK);
+    if (playing && !sleep) {
+      sleep = clock.wake(tick);
     }
-    if (!(playing || timer === undefined)) {
-      clearInterval(timer);
-      timer = undefined;
+    if (!playing && sleep) {
+      sleep();
+      sleep = undefined;
     }
   };
 
@@ -870,7 +922,7 @@ export function createArrangementPlayer(models: {
     build();
     arrange();
     sync();
-    loadClipPlayer(audio)
+    loading = loadClipPlayer(audio)
       .then((ok) => {
         if (!ok || disposed) {
           return;
@@ -927,7 +979,7 @@ export function createArrangementPlayer(models: {
       if (now.counting) {
         // In the gesture that records: the page's audio may start only now, and the count is clicked once.
         start();
-        ctx?.resume().catch(() => undefined);
+        wake(ctx);
         if (!counting) {
           counting = true;
           if (retime()) {
@@ -941,7 +993,7 @@ export function createArrangementPlayer(models: {
       if (transport.state().playing) {
         // In the gesture that plays: the page's audio may start only now.
         start();
-        ctx?.resume().catch(() => undefined);
+        wake(ctx);
       }
       if (retime()) {
         arrange();
@@ -971,7 +1023,7 @@ export function createArrangementPlayer(models: {
     if (!ctx) {
       return;
     }
-    ctx.resume().catch(() => undefined);
+    wake(ctx);
     const id = `live-${event.pitch}`;
     for (const track of live.get(event.pitch) ?? []) {
       strips.get(track)?.keys?.noteOff(id, ctx.currentTime);
@@ -1017,7 +1069,8 @@ export function createArrangementPlayer(models: {
     for (const stop of stops) {
       stop();
     }
-    clearInterval(timer);
+    sleep?.();
+    sleep = undefined;
     silence();
     for (const strip of strips.values()) {
       dropStrip(strip);
@@ -1045,7 +1098,148 @@ export function createArrangementPlayer(models: {
     };
   };
 
-  return { dispose, listen, monitor, setInstrument };
+  /**
+   * Resolves once what plays can sound: the clip players loaded and every
+   * clip handed to them, and every instrument's and device's engine in the
+   * graph. What a render waits for before it starts.
+   */
+  const ready = async () => {
+    await loading;
+    await Promise.all(
+      [...strips.values()].flatMap((strip) => [
+        ...[...strip.engines.values()].map((placed) => placed.ready()),
+        strip.keys?.ready?.(),
+        strip.player?.synced(),
+      ])
+    );
+  };
+
+  return { dispose, listen, monitor, ready, setInstrument };
+}
+
+/** What renders an arrangement: the player's models, a transport whose state alone is read, and no context or clock, which the render makes. */
+export type RenderModels = Omit<
+  Parameters<typeof createArrangementPlayer>[0],
+  "clock" | "context" | "transport"
+> & { transport: Pick<Transport, "state"> };
+
+/**
+ * Renders the arrangement from the beat `from` to the beat `to` faster than
+ * it plays, through what the player plays it with: each track's clips and
+ * notes, its devices, automation, sends, return and group, and the main
+ * volume; the loop and the metronome are left out. An OfflineAudioContext of
+ * `channels` at `rate` makes it, the scheduler woken every 25 ms of its own
+ * time, as the page wakes it while it plays. `onProgress` hears how far it
+ * is, 0 to 1; `signal` stops it, the promise rejected with its reason.
+ * Resolves to the samples, a channel each.
+ */
+export async function renderArrangement(
+  models: RenderModels,
+  options: {
+    /** @default 2 */
+    channels?: number;
+    from: number;
+    onProgress?: (done: number) => void;
+    rate: number;
+    signal?: AbortSignal;
+    to: number;
+  }
+): Promise<Float32Array[]> {
+  const { channels = 2, from, onProgress, rate, signal, to } = options;
+  const time = timeMapOf(
+    models.transport.state().bpm,
+    models.meter.get().tempi
+  );
+  const seconds = Math.max(0, time.seconds(to) - time.seconds(from));
+  const offline = new OfflineAudioContext({
+    length: Math.max(1, Math.ceil(seconds * rate)),
+    numberOfChannels: channels,
+    sampleRate: rate,
+  });
+  // A transport that plays from `from`, as long as the render lasts.
+  let playing = false;
+  const heard = new Set<(change: ModelChange) => void>();
+  const transport: Pick<
+    Transport,
+    "beat" | "countdown" | "state" | "subscribe"
+  > = {
+    beat: () => from,
+    countdown: () => undefined,
+    state: () => {
+      const live = models.transport.state();
+      return {
+        ...live,
+        counting: false,
+        loop: { ...live.loop, on: false },
+        metronome: false,
+        playing,
+      };
+    },
+    subscribe: (listener) => {
+      heard.add(listener);
+      return () => heard.delete(listener);
+    },
+  };
+  let tick: (() => void) | undefined;
+  const player = createArrangementPlayer({
+    ...models,
+    // From the first frame, woken by the render itself.
+    clock: {
+      lead: 0,
+      wake: (each) => {
+        tick = each;
+        return () => {
+          tick = undefined;
+        };
+      },
+    },
+    context: () => offline,
+    transport,
+  });
+  try {
+    playing = true;
+    const value = transport.state();
+    for (const listener of heard) {
+      listener({
+        previous: value,
+        reason: "render",
+        source: "programmatic",
+        type: "commit",
+        value,
+      });
+    }
+    await player.ready();
+    signal?.throwIfAborted();
+    const step = TICK / 1000;
+    for (let at = step; at < seconds; at += step) {
+      const done = at / seconds;
+      offline
+        .suspend(at)
+        .then(() => {
+          // Stopped, it stays suspended: nothing more is made.
+          if (signal?.aborted) {
+            return;
+          }
+          tick?.();
+          onProgress?.(done);
+          return offline.resume();
+        })
+        .catch(() => undefined);
+    }
+    tick?.();
+    const stopped = new Promise<never>((_, reject) =>
+      signal?.addEventListener("abort", () => reject(signal.reason), {
+        once: true,
+      })
+    );
+    const rendered = await Promise.race([offline.startRendering(), stopped]);
+    onProgress?.(1);
+    return Array.from({ length: rendered.numberOfChannels }, (_, channel) =>
+      rendered.getChannelData(channel)
+    );
+  } finally {
+    player.dispose();
+  }
 }
 
 const unchanging = () => () => undefined;

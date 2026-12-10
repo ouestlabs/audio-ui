@@ -38,6 +38,31 @@ player.dispose();
 
 A melody alone is one MIDI track holding one clip, with no automation: `createMelodyPlayer` gives the player that, from a sequence of notes, a meter and a transport.
 
+## Rendering
+
+`renderArrangement` renders a stretch of the arrangement offline, faster than it plays, through what the player plays it with: what an export writes.
+
+```ts
+import { renderArrangement } from "@/lib/arrangement-player";
+
+const stop = new AbortController();
+const channels = await renderArrangement(
+  { automation, meter, sequence, sources, tracks, transport, volume },
+  {
+    from: 0, // beats
+    onProgress: (done) => console.log(done), // 0 to 1
+    rate: 48_000,
+    signal: stop.signal,
+    to: 64,
+  }
+); // Float32Array[], a channel each
+```
+
+- It plays the stretch from `from` to `to`, in beats, into an `OfflineAudioContext`, without the loop or the metronome: an effect's tail is cut where the stretch ends.
+- It starts once every clip player has heard of the play and every instrument's and device's engine is in the graph (the player's `ready()`), so a short render never comes out silent.
+- `signal` stops it, the promise rejected with the signal's reason.
+- The player keeps time by its `clock`: the page's starts a play 30 ms ahead, so every player hears of it first, and wakes the scheduler every 25 ms; a render's starts on the first frame and is woken every 25 ms of the render's own time.
+
 ```ts
 import { createMelodyPlayer } from "@/lib/arrangement-player";
 
