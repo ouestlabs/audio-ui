@@ -43,6 +43,7 @@ import { bindMonitor, createDeviceNotes, noteInputOf } from "@/lib/note-input";
 import { createMicInput } from "@/lib/record-input";
 import { webAudio } from "@/lib/web-audio";
 import { useAutosave } from "./use-autosave";
+import { useFileDrop } from "./use-file-drop";
 import { useSavedState } from "./use-saved-view";
 
 /** Neither panel scrolls: the arrangement and the views scroll inside themselves. */
@@ -202,6 +203,7 @@ export function Daw({
     return made;
   }, [mainVolume]);
   const saved = useAutosave(session, volume, storedSounds);
+  const dropsOn = useFileDrop(session);
   const chains = useMemo(
     () => createDeviceChains({ describe: describeDevice, tracks }),
     [tracks]
@@ -326,7 +328,11 @@ export function Daw({
                 minSize="8rem"
                 style={UNSCROLLED}
               >
-                <div className="cn-audio-panel relative min-h-0 flex-1 bg-background">
+                {/* Audio files dropped on it are clips of new sounds. */}
+                <div
+                  className="cn-audio-panel relative min-h-0 flex-1 bg-background"
+                  ref={dropsOn}
+                >
                   <div className="absolute inset-0">
                     <Arrangement session={session} />
                   </div>
