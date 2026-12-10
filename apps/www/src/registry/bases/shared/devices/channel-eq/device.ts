@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type EqBand, eqResponse } from "@/engine/analysis";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
@@ -15,6 +16,7 @@ const MID_Q = 0.9;
 export const channelEqDevice = defineDevice({
   description:
     "The EQ of a mixer strip: a low shelf at 100 Hz, a mid bell you sweep from 120 Hz to 7.5 kHz, a high shelf at 6 kHz, a switch for a high-pass at 80 Hz and an output level.",
+  glyph: glyphs.channelEq,
   id: "audioui.channel-eq",
   name: "Channel EQ",
   parameters: [

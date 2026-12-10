@@ -10,12 +10,14 @@ description: "A device as a description: defineDevice and its parameters, a stat
 `defineDevice` describes an effect or an instrument by its parameters, with no sound and no view in it. Optional `groups`, each a `label` and parameter ids, say how a panel gathers them; an id the device does not have, or one in two groups, throws. What comes back holds everything that reads or changes a state of it:
 
 ```ts
+import { glyphs } from "@audio-ui/icons";
 import { defineDevice } from "@/lib/engine/device";
 
 export const driveDevice = defineDevice({
   id: "drive",
   name: "Drive",
   description: "Soft clipping with a tone control.",
+  glyph: glyphs.saturate,
   parameters: [
     { id: "amount", label: "Amount", min: 0, max: 100, default: 25, unit: "%" },
     { id: "tone", label: "Tone", min: 200, max: 20000, default: 4000, scale: "log", unit: "Hz" },
@@ -25,6 +27,8 @@ export const driveDevice = defineDevice({
 
 const state = driveDevice.defaults(); // { amount: 25, tone: 4000, bypass: false }
 ```
+
+`glyph`, optional, is the device's glyph: one of `glyphs` from `@audio-ui/icons`, or one drawn the same way. The [device browser](/docs/components/base/device-browser) draws it before the device's name, and so do the title bar of its panel and the folded strip of a [device chain](/docs/components/base/device-chain). Every device of the registry has its own.
 
 A parameter is a number in a range (on a scale, in steps, with a unit), a `"toggle"`, or a `"choice"` from a list of options. A definition that cannot work, such as a default out of its range, a log scale that starts at 0 or a choice whose default is not one of its options, throws `DeviceDefinitionError` when the module loads, not when a user turns a knob.
 
@@ -67,7 +71,7 @@ A level in dB takes `scale: "db"`, the travel of a mixing fader: 0 dB sits about
 
 A device makes no sound. An engine does, and it implements a binding: `update(state, context)` whenever the state changes, `dispose()` when it goes, and `readings()` for a meter, such as the gain reduction of a compressor. An `InstrumentBinding` also takes `noteOn` and `noteOff`, and a `SidechainBinding` has a second input for a key signal. `playNote(instrument, note, seconds)` plays a note on one and lets it go when the time is up.
 
-`latency(state, sampleRate)` is how long the device delays the sound, for a host to compensate; `describe()` is the device as JSON, what a catalog lists.
+`latency(state, sampleRate)` is how long the device delays the sound, for a host to compensate; `describe()` is the device as JSON, what a catalog lists, with no glyph.
 
 ## Tools for an agent
 

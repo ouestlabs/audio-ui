@@ -1,6 +1,7 @@
 // Writes the glyphs: the pictures computed here into src/core/glyphs.ts, and audio.js's module icons
 // (audiojs.json, read from audiojs.github.io and moved to the 24 grid) into src/core/audiojs.ts.
 // Run: bun scripts/glyphs/build.ts, then the formatter on both files.
+import { chrome } from "./chrome.ts";
 import { controls } from "./controls.ts";
 import { editors } from "./editors.ts";
 import {
@@ -32,6 +33,7 @@ const MERGED = new Set([
 ]);
 
 const LEVEL_TOP = /V(-?[\d.]+)/g;
+const DASHED = /-([a-z0-9])/g;
 const lower = (raw: Raw, k: number, base: number): Raw => ({
   ...raw,
   geo: {
@@ -71,7 +73,7 @@ const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
     },
     { cls: "dk", geo: { d: rectPath(1.75, 12.5, 13, 7.5) }, tag: "path" },
     {
-      cls: "fl cy",
+      cls: "hl cy",
       geo: { height: 5.5, rx: 1, width: 11, x: 2.75, y: 13.5 },
       tag: "rect",
     },
@@ -85,7 +87,7 @@ const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
       tag: "path",
       width: 1.25,
     },
-    { cls: "hl", geo: { d: "M8.19 21L13.39 3.5L22 21" }, tag: "path" },
+    { cls: "hl cy", geo: { d: "M8.19 21L13.39 3.5L22 21" }, tag: "path" },
   ],
   beat: (shapes) =>
     shapes.map((each, i) => (i === 1 ? { ...each, width: 3.5 } : each)),
@@ -101,7 +103,7 @@ const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
       width: 1.5,
     },
     {
-      cls: "br rn",
+      cls: "br rn cy",
       geo: { d: spikes([5, 8.5, 12, 15.5, 19], [3.5, 7, 5, 8, 3]) },
       tag: "path",
       width: 1.5,
@@ -145,8 +147,19 @@ const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
     ...(bands ? [moveRaw(bands, 1, 0, 2.4, 0.8)] : []),
     ...rest,
   ],
-  midi: (shapes) =>
-    shapes.map((each, i) => (i === 1 ? { ...each, width: 3 } : each)),
+  midi: ([line, notes]) => [
+    ...(line ? [line] : []),
+    ...(notes
+      ? [
+          {
+            ...notes,
+            geo: { d: "M3.25 18H8.75M3.25 10H8.75M15.25 14H16.75" },
+            width: 3,
+          },
+          { ...notes, cls: "br rn cy", geo: { d: "M19.25 6H20.75" }, width: 3 },
+        ]
+      : []),
+  ],
   note: (): Raw[] => {
     const { black, lit, white } = keyboard(
       2.5,
@@ -171,16 +184,18 @@ const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
       tag: "path",
       width: 1.25,
     },
-    { cls: "hl", geo: { d: "M4.5 8V16M14.25 8L9.75 16" }, tag: "path" },
+    { cls: "hl cy", geo: { d: "M4.5 8V16M14.25 8L9.75 16" }, tag: "path" },
     {
-      cls: "fl",
-      geo: { d: "M3 3h3v3h-3zM13 3h3v3h-3zM3 18h3v3h-3zM8 18h3v3h-3z" },
+      cls: "br rn",
+      geo: { d: "M4.5 4.5h0M14.5 4.5h0M4.5 19.5h0M9.5 19.5h0" },
       tag: "path",
+      width: 3.5,
     },
     {
-      cls: "fl sf",
-      geo: { d: "M8 3h3v3h-3zM18 3h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z" },
+      cls: "br sf rn",
+      geo: { d: "M9.5 4.5h0M19.5 4.5h0M14.5 19.5h0M19.5 19.5h0" },
       tag: "path",
+      width: 3.5,
     },
   ],
   spectral: ([, ...rest]) => rest,
@@ -243,8 +258,18 @@ const codeOf = (spec: Spec) => {
   return `rect(${g.x}, ${g.y}, ${g.width}, ${g.height}, ${"rx" in g ? g.rx : 0}${tail})`;
 };
 
-const glyphOf = (name: string, { about, shapes }: Picture) =>
-  `/** ${about} */\nexport const ${name}: Glyph = [\n${shapes.map((each) => `  ${codeOf(each)},`).join("\n")}\n];\n`;
+/**
+ * Names a glyph is not declared under, so it is declared under another and exported under its own (`glyphs.package`):
+ * a reserved word, or `window`, which a module importing the glyph would hide from the code a dev server adds to it (React's refresh reads `window.$RefreshReg$`).
+ */
+const RESERVED = new Set(["package", "window"]);
+const glyphOf = (name: string, { about, shapes }: Picture) => {
+  const declared = RESERVED.has(name) ? `${name}Glyph` : name;
+  const body = `/** ${about} */\n${RESERVED.has(name) ? "" : "export "}const ${declared}: Glyph = [\n${shapes.map((each) => `  ${codeOf(each)},`).join("\n")}\n];\n`;
+  return RESERVED.has(name)
+    ? `${body}\nexport { ${declared} as ${name} };\n`
+    : body;
+};
 
 const used = (pictures: Picture[]) => {
   const tags = new Set(
@@ -261,9 +286,16 @@ const used = (pictures: Picture[]) => {
 };
 
 const ours = Object.fromEntries(
-  Object.entries({ ...controls, ...editors, ...mixing, ...sound_ }).map(
-    ([name, each]) => [name, { about: each.about, shapes: fitted(each.shapes) }]
-  )
+  Object.entries({
+    ...controls,
+    ...editors,
+    ...chrome,
+    ...mixing,
+    ...sound_,
+  }).map(([name, each]) => [
+    name,
+    { about: each.about, shapes: fitted(each.shapes) },
+  ])
 );
 const root = new URL("../../src/core/", import.meta.url);
 await Bun.write(
@@ -282,12 +314,22 @@ export * from "./audiojs.ts";
 `
 );
 
+/** audio.js's names for its modules, but where one of ours already has the name for another picture. */
+const TAKEN: Record<string, string> = {
+  midi: "midi-notes",
+  note: "note-keys",
+  speaker: "volume",
+};
+/** A glyph's name in code: `pcm-convert` is `pcmConvert`. */
+const camel = (name: string) =>
+  name.replace(DASHED, (_, letter: string) => letter.toUpperCase());
+
 const converted = Object.entries(MODULES)
   .filter(([key]) => !MERGED.has(key))
   .map(
     ([key, each]) =>
       [
-        each.name.toLowerCase(),
+        camel(TAKEN[key] ?? key),
         {
           about: each.about,
           shapes: fitted(fromRaw(ADAPTED[key]?.(each.shapes) ?? each.shapes)),

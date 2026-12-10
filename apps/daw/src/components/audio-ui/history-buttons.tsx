@@ -169,7 +169,7 @@ export function HistoryButtons({
               <GlyphIcon
                 aria-hidden="true"
                 className="size-4"
-                glyph={glyphs.restore}
+                glyph={glyphs.rotateCcw}
               />
             }
             name="Revert the agent"
@@ -227,7 +227,7 @@ export function HistoryMenuItems({
           <GlyphIcon
             aria-hidden="true"
             className="size-4"
-            glyph={glyphs.restore}
+            glyph={glyphs.rotateCcw}
           />
           Revert the agent
         </DropdownMenuItem>

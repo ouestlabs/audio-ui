@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { REDUX_KERNELS } from "@/lib/engine/kernels";
 
@@ -12,6 +13,7 @@ const TABLE_STEPS = 2 ** 16;
 export const reduxDevice = defineDevice({
   description:
     "Roughens the sound like an early sampler: it keeps only a number of bits of each sample, rounded to the nearest level or shaped so the noise goes to the highs, and holds each sample for a number of samples, mixed with the clean sound.",
+  glyph: glyphs.bitcrusher,
   id: "audioui.redux",
   name: "Redux",
   parameters: [

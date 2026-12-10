@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { limiterLatency as lookaheadLatency } from "@/lib/engine/dsp";
 import { LIMITER_KERNELS } from "@/lib/engine/kernels";
@@ -11,6 +12,7 @@ import { manifestWorklet } from "@/lib/manifest-worklet";
 export const limiterDevice = defineDevice({
   description:
     "Keeps the sound under a ceiling: the input gain pushes the level against it, and what goes over is held down with a release for how fast it lets go. It sees each peak coming by the look-ahead and ramps the gain down into it, and with true peak on it keeps the waveform rebuilt between the samples under the ceiling too.",
+  glyph: glyphs.limiter,
   id: "audioui.limiter",
   // The model's own look-ahead; off, the signal goes round it.
   latency: (state, sampleRate) =>

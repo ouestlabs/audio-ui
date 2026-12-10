@@ -1,4 +1,4 @@
-import { CaretRightIcon } from "@phosphor-icons/react/ssr";
+import { ChevronRightIcon } from "@audio-ui/icons/react";
 import * as React from "react";
 import {
   Frame,
@@ -187,7 +187,7 @@ export function TypeRow(props: TypeRowProps) {
           "pb-2.5"
         )}
       >
-        <CaretRightIcon
+        <ChevronRightIcon
           aria-hidden="true"
           className="mt-1 size-3.5 shrink-0 text-site-muted-foreground transition-transform duration-150 ease-out group-data-open:rotate-90 motion-reduce:transition-none"
         />

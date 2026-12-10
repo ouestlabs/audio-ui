@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/engine/device";
 
 /** How far a drawbar pulls: from 0, silent, to 8, full. */
@@ -83,6 +84,7 @@ const control = <const Id extends string>(
 export const organDevice = defineDevice({
   description:
     "A tonewheel organ: nine drawbars of sines at the organ's harmonics, a percussion, a key click, an overdrive and a rotary speaker. Jazz, gospel, rock, church and flute registrations.",
+  glyph: glyphs.organ,
   groups: [
     { label: "Percussion", parameters: ["percussion", "harmonic", "decay"] },
     { label: "Tone", parameters: ["click", "drive"] },

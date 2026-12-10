@@ -15,11 +15,13 @@ export const C = 12;
  * One shape of a picture, as the build writes it. Its classes: `hl` a line, `br` a bar (square ends), `rn`
  * round ends on a bar, `fl` a body filled, `ds` a dashed bound; `sf` the soft ink, `cy` the accent, `rd`
  * where something records; `dk` the ground laid over what is before it; `dkf` a line drawn round, the ground
- * inside it. `part:<name>` names it for a provider's `parts`.
+ * inside it; `ha` a point a line runs through, the ground cut around it. `part:<name>` names it for a provider's `parts`.
  */
 export interface Spec {
   cut?: true;
   geo: Record<string, number | string>;
+  /** A point a line runs through: the ground is cut around it once the picture is fitted (`ha`). */
+  halo?: true;
   ink?: "accent" | "record" | "soft";
   kind?: "bar" | "dash" | "fill";
   part?: string;
@@ -75,6 +77,41 @@ const cornerOf = (r: number, w: number, h: number) => {
   return Math.min(r < 1.5 ? 1 : 2, pill);
 };
 
+/** A dot of a path of dots: `M x y h0`. */
+const DOT_AT = /M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*h0/g;
+
+/** The ground cut around a point (a dot, a disc, a handle), the spec's halo wide, so the line it sits on stops short of it. */
+const haloOf = ({ geo, tag, width }: Spec): Spec[] => {
+  const { gap } = SPEC.halo;
+  if (tag === "path") {
+    return [...String(geo.d).matchAll(DOT_AT)].map(([, x, y]) => ({
+      cut: true,
+      geo: {
+        cx: Number(x),
+        cy: Number(y),
+        r: (width ?? SPEC.widths.line) / 2 + gap,
+      },
+      tag: "circle",
+    }));
+  }
+  if (tag === "circle") {
+    return [{ cut: true, geo: { ...geo, r: Number(geo.r) + gap }, tag }];
+  }
+  return [
+    {
+      cut: true,
+      geo: {
+        height: Number(geo.height) + 2 * gap,
+        rx: ("rx" in geo ? Number(geo.rx) : 0) + gap,
+        width: Number(geo.width) + 2 * gap,
+        x: Number(geo.x) - gap,
+        y: Number(geo.y) - gap,
+      },
+      tag,
+    },
+  ];
+};
+
 const specsOf = (
   classes: string,
   tag: Spec["tag"],
@@ -121,6 +158,9 @@ const specsOf = (
     ...(ink ? { ink } : {}),
     ...(kind ? { kind } : {}),
   };
+  if (has.has("ha")) {
+    drawn.halo = true;
+  }
   return has.has("dkf") ? [{ cut: true, geo, tag }, drawn] : [drawn];
 };
 
@@ -350,7 +390,6 @@ export const picture = (about: string, ...shapes: Spec[][]): Picture => ({
 
 interface Module {
   about: string;
-  name: string;
   shapes: {
     cls: string;
     geo: Record<string, number | string>;
@@ -547,11 +586,20 @@ const moved = (shapes: Spec[], k: number, tx: number, ty: number): Spec[] => {
   });
 };
 
+/** Each point marked `ha` with the ground cut around it, as it lies once fitted. */
+const withHalos = (shapes: Spec[]): Spec[] =>
+  shapes.flatMap(({ halo, ...spec }) =>
+    halo ? [...haloOf(spec), spec] : [spec]
+  );
+
 /**
  * A picture set on the grid as the spec has it: its figure's box centred, then brought in, never grown, until its
- * ink keeps the margin. A picture naming a part is left as drawn, since an app may know where that part turns.
+ * ink keeps the margin, and the ground cut around its points. A picture naming a part is left where it is drawn,
+ * since an app may know where that part turns.
  */
-export const fitted = (shapes: Spec[]): Spec[] => {
+export const fitted = (shapes: Spec[]): Spec[] => withHalos(placed(shapes));
+
+const placed = (shapes: Spec[]): Spec[] => {
   if (shapes.some((spec) => spec.part)) {
     return shapes;
   }
@@ -678,11 +726,20 @@ export const keys = (...args: Parameters<typeof keyboard>) => {
     ...path("fl", black),
   ];
 };
-/** A small knob: its body, and its pointer turned to `a` degrees from the top. */
-export const turned = (cx: number, cy: number, r: number, a: number) =>
-  `${ring(cx, cy, r)}M${f(cx)} ${f(cy)}L${polar(cx, cy, r, a).map(f).join(" ")}`;
-/** A clip, as the arrangement draws it: its body in the soft ink, whatever it holds, under its title bar. */
-export const clip = (x: number, y: number, w: number, h: number) => [
+/** A unit of a rack: a soft slab `w` by `h` from `x, y`, the screws of its ears cut through it. */
+export const unit = (x: number, y: number, w: number, h: number) => [
   ...box("fl sf", x, y, w, h, 1),
-  ...box("fl", x, y, w, 2, 1),
+  ...circle("dk", x + 2.25, y + h / 2, 1),
+  ...circle("dk", x + w - 2.25, y + h / 2, 1),
+];
+/** A clip, as the arrangement draws it: its body in the soft ink, whatever it holds, under its title bar, in the accent when it is `lit`. */
+export const clip = (
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  lit = false
+) => [
+  ...box("fl sf", x, y, w, h, 1),
+  ...box(lit ? "fl cy" : "fl", x, y, w, 2, 1),
 ];

@@ -82,6 +82,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
   },
   device: {
     dependencies: [
+      "@audio-ui/icons",
       "@audio/measure-latency",
       "@audio/measure-response",
       "@audio/synth-noise",

@@ -1,8 +1,4 @@
-import {
-  ArrowsOutSimpleIcon,
-  InfoIcon,
-  XIcon,
-} from "@phosphor-icons/react/ssr";
+import { InfoIcon, MaximizeIcon, XIcon } from "@audio-ui/icons/react";
 import type { DialogOpenChangeDetails } from "@ui-sdk/react/dialog";
 import { useCallback } from "react";
 import { CopyRegistry } from "@/components/code/copy/copy-registry";
@@ -102,7 +98,7 @@ export function ExpandPreview({
             size="icon"
             variant="outline"
           >
-            <ArrowsOutSimpleIcon aria-hidden="true" />
+            <MaximizeIcon aria-hidden="true" />
           </Button>
         }
       />

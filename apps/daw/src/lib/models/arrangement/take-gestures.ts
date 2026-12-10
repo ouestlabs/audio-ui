@@ -151,7 +151,7 @@ const ITEMS: readonly ({
   name: Command;
 } | null)[] = [
   {
-    glyph: glyphs.copytotrack,
+    glyph: glyphs.copyToTrack,
     label: "Copy to track",
     name: "comp",
   },
@@ -163,11 +163,11 @@ const ITEMS: readonly ({
     name: "rename",
   },
   { glyph: glyphs.duplicate, label: "Duplicate", name: "duplicate" },
-  { glyph: glyphs.arrowup, label: "Move up", name: "up" },
-  { glyph: glyphs.arrowdown, label: "Move down", name: "down" },
+  { glyph: glyphs.arrowUp, label: "Move up", name: "up" },
+  { glyph: glyphs.arrowDown, label: "Move down", name: "down" },
   { glyph: glyphs.trash, label: "Delete", name: "remove" },
   null,
-  { glyph: glyphs.addlane, label: "Insert take lane", name: "insert" },
+  { glyph: glyphs.addLane, label: "Insert take lane", name: "insert" },
   { glyph: glyphs.takes, label: "Hide take lanes", name: "hide" },
   {
     glyph: glyphs.trash,

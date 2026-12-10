@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { oversamplingSeconds } from "@/registry/lib/devices/oversampling";
 
@@ -48,6 +49,7 @@ export function lampCycle(samples = 512): Float32Array {
 export const vibeDevice = defineDevice({
   description:
     "A photocell vibe: a lamp that rises fast and fades slowly sweeps four phase-shift stages spread wide apart, a throb in chorus or a pitch wobble in vibrato, with the speed, the intensity and the level.",
+  glyph: glyphs.vibe,
   id: "audioui.vibe",
   // The preamp oversamples 2x on every path through it; off, the sound passes untouched.
   latency: (state, sampleRate) =>

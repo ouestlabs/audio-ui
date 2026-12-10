@@ -1,3 +1,4 @@
+import type { Glyph } from "@audio-ui/icons";
 import type { Tempo } from "../time/tempo";
 import {
   clampOf,
@@ -99,6 +100,8 @@ export interface DeviceDefinition<
 > {
   /** What it does, in a line: what a catalog or an agent shows. */
   description: string;
+  /** The glyph that stands for it where it is listed and on its panel: one of `glyphs` from `@audio-ui/icons`, or one drawn the same way. */
+  glyph?: Glyph;
   /** How a panel gathers the parameters, in the order drawn. A parameter in no group follows them. @default [] */
   groups?: readonly DeviceGroup<NoInfer<Parameters>[number]["id"]>[];
   /** A stable reverse-DNS id, such as `audioui.compressor`: a saved project stores this, not the panel that draws it. */
@@ -269,6 +272,8 @@ export interface Device<Parameters extends readonly ParameterDescriptor[]> {
   readonly description: string;
   /** Prints a parameter's value for a readout, with its unit. */
   format: (id: Parameters[number]["id"], value: ParameterValue) => string;
+  /** The glyph that stands for it, as it was defined. None for a device defined without one. */
+  readonly glyph?: Glyph;
   /** How a panel gathers the parameters. Empty for a device that declares no group. */
   readonly groups: readonly DeviceGroup[];
   readonly id: string;
@@ -517,6 +522,7 @@ export function defineDevice<
       const parameter = byId.get(id);
       return parameter ? formatOf(parameter, value) : "";
     },
+    glyph: definition.glyph,
     groups,
     id: definition.id,
     kind: definition.kind ?? "effect",

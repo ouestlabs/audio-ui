@@ -1,4 +1,4 @@
-import { CheckIcon, CopyIcon } from "@phosphor-icons/react/ssr";
+import { CheckIcon, CopyIcon } from "@audio-ui/icons/react";
 import { useCallback } from "react";
 import { ACTION_BUTTON_CLASS } from "@/components/customizer/actions/action-button";
 import { Button } from "@/components/ui/button";

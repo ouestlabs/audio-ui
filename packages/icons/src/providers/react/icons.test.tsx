@@ -12,6 +12,8 @@ const components = Object.entries(icons).filter(
 
 const square = (input: number) => input * input;
 const STROKE = /stroke-width="([\d.]+)"/;
+const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const byComponent = new Map(components);
 
 describe("icons", () => {
   test("every glyph has an icon, and every icon a glyph", () => {
@@ -36,7 +38,7 @@ describe("icons", () => {
   });
 
   test("size sets the width and the height", () => {
-    const markup = renderToStaticMarkup(<icons.SparkleIcon size={20} />);
+    const markup = renderToStaticMarkup(<icons.SparklesIcon size={20} />);
     expect(markup).toContain('width="20"');
     expect(markup).toContain('height="20"');
   });
@@ -48,6 +50,18 @@ describe("icons", () => {
     for (const item of catalog) {
       const Icon = icons.icons[item.name as keyof typeof icons.icons];
       expect(renderToStaticMarkup(<Icon />)).toContain("<svg");
+      expect(byComponent.get(item.component)).toBe(Icon);
+    }
+  });
+
+  test("a name is kebab-case, its glyph and its component the same words", () => {
+    for (const item of catalog) {
+      expect(item.name).toMatch(KEBAB);
+      const words = item.name.split("-");
+      expect(item.glyph.toLowerCase()).toBe(words.join(""));
+      expect(item.component).toBe(
+        `${words.map((word) => word[0]?.toUpperCase() + word.slice(1)).join("")}Icon`
+      );
     }
   });
 

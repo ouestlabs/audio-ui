@@ -1,4 +1,4 @@
-import { CaretUpDownIcon, CheckIcon } from "@phosphor-icons/react/ssr";
+import { CheckIcon, ChevronsUpDownIcon } from "@audio-ui/icons/react";
 import { Link } from "@tanstack/react-router";
 import { SectionIcon } from "@/components/site/navigation/group-icon";
 import {
@@ -61,7 +61,7 @@ export function SectionSelect({
         >
           <SectionIcon current id={current.id} />
           {current.label}
-          <CaretUpDownIcon
+          <ChevronsUpDownIcon
             aria-hidden="true"
             className="size-4 shrink-0 text-muted-foreground"
           />
@@ -73,7 +73,7 @@ export function SectionSelect({
         >
           <SectionBadge current id={current.id} />
           <SectionText section={current} />
-          <CaretUpDownIcon
+          <ChevronsUpDownIcon
             aria-hidden="true"
             className="size-4 shrink-0 text-muted-foreground"
           />

@@ -1,11 +1,10 @@
 import { MARK_LOBES, MARK_STROKE, MARK_VIEWBOX } from "@audio-ui/brand";
-import { SparkleIcon } from "@audio-ui/icons/react";
-import { FileIcon } from "@phosphor-icons/react/ssr";
+import { FileTextIcon, SparklesIcon } from "@audio-ui/icons/react";
 
 type IconProps = React.SVGAttributes<SVGElement>;
 
 export const Icons = {
-  sparkle: SparkleIcon,
+  sparkle: SparklesIcon,
   apple: (props: IconProps) => (
     <svg aria-hidden="true" viewBox="0 0 24 24" {...props}>
       <path
@@ -539,6 +538,6 @@ export function getIconForLanguageExtension(
     case "typescript":
       return <Icons.ts {...props} />;
     default:
-      return <FileIcon {...(props as any)} />;
+      return <FileTextIcon {...(props as any)} />;
   }
 }

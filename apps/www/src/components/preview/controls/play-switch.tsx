@@ -1,4 +1,4 @@
-import { PauseIcon, PlayIcon } from "@phosphor-icons/react/ssr";
+import { PauseIcon, PlayIcon } from "@audio-ui/icons/react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {

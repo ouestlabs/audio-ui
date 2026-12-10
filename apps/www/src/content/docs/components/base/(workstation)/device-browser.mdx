@@ -23,7 +23,7 @@ The block above is `@audio-ui/block-device-browser`. It installs the [device cha
 
 ## Usage
 
-`DeviceBrowser` lists devices by shelf, with a search over all of them. A device definition is an item as it is: it has an `id`, a `name` and a `description`.
+`DeviceBrowser` lists devices by shelf, with a search over all of them. A device definition is an item as it is: it has an `id`, a `name`, a `description` and a `glyph`, drawn before the name.
 
 ```tsx
 import { DeviceBrowser } from "@/components/audio-ui/device-browser";
@@ -68,7 +68,7 @@ The library's list is a list box, and its shelves are toggle buttons.
 ### DeviceBrowser
 
 <TypeTable>
-<TypeRow name={"shelves"} type={"{ label: string; items: { id, name, description? }[] }[]"}>The devices, by shelf, in the order they are shown.</TypeRow>
+<TypeRow name={"shelves"} type={"{ label: string; items: { id, name, description?, glyph? }[] }[]"}>The devices, by shelf, in the order they are shown.</TypeRow>
 <TypeRow name={"onPick"} type={"(id: string) => void"}>A device was picked: Enter, a double-click or the Add button.</TypeRow>
 <TypeRow name={"open"} type={"boolean"} default={"true"}>Whether the library is shown, or folded to a strip that opens it.</TypeRow>
 <TypeRow name={"shelf"} type={"number"}>The index of the shelf shown, controlled: to keep it past a reload, say.</TypeRow>

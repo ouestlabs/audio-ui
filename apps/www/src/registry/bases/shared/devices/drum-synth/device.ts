@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/engine/device";
 
 /** The drums it synthesizes, each from oscillators and noise. */
@@ -80,6 +81,7 @@ const control = <const Id extends string>(
 export const drumSynthDevice = defineDevice({
   description:
     "A synthesized drum: a kick, a snare, a clap, a closed or an open hat, a tom, a rim or a cymbal from oscillators and noise, with its tuning, how long it rings, how bright it is and how sharp its attack, louder and brighter the harder it is hit.",
+  glyph: glyphs.drumMachine,
   groups: [
     { label: "Drum", parameters: ["voice", "tune"] },
     { label: "Sound", parameters: ["decay", "tone", "snap"] },

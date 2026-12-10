@@ -1,4 +1,4 @@
-import { CaretUpDownIcon, CheckIcon } from "@phosphor-icons/react/ssr";
+import { CheckIcon, ChevronsUpDownIcon } from "@audio-ui/icons/react";
 import { useCallback } from "react";
 import { Icons } from "@/components/site/icons";
 import {
@@ -104,7 +104,7 @@ export function FrameworkSelect({ compact = false }: { compact?: boolean }) {
               {each.label}
             </span>
           ))}
-          <CaretUpDownIcon
+          <ChevronsUpDownIcon
             aria-hidden="true"
             className="size-4 shrink-0 text-muted-foreground"
           />
@@ -122,7 +122,7 @@ export function FrameworkSelect({ compact = false }: { compact?: boolean }) {
               <FrameworkText framework={each} />
             </span>
           ))}
-          <CaretUpDownIcon
+          <ChevronsUpDownIcon
             aria-hidden="true"
             className="size-4 shrink-0 text-muted-foreground"
           />

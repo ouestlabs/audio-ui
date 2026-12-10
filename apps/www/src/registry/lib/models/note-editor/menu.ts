@@ -92,13 +92,13 @@ const MENU: readonly (Entry | Sub | null)[] = [
   },
   null,
   {
-    glyph: glyphs.sustain,
+    glyph: glyphs.legato,
     label: "Legato",
     run: (commands, origin) => commands.legato(undefined, origin),
   },
   keyed("reverse", glyphs.reverse, "Reverse"),
   {
-    glyph: glyphs.pitch,
+    glyph: glyphs.invert,
     label: "Invert",
     run: (commands, origin) => commands.invert(undefined, origin),
   },
@@ -121,7 +121,7 @@ const MENU: readonly (Entry | Sub | null)[] = [
   },
   null,
   {
-    glyph: glyphs.sparkle,
+    glyph: glyphs.sparkles,
     label: "Humanize",
     run: (commands, origin) => commands.humanize(undefined, undefined, origin),
   },
@@ -133,18 +133,18 @@ const MENU: readonly (Entry | Sub | null)[] = [
   },
   {
     entries: [1, 0.75, 0.5, 0.25].map((value) => ({
-      glyph: glyphs.gauge,
+      glyph: glyphs.chance,
       label: `${value * 100}%`,
       run: (commands, origin) => commands.chance(value, undefined, origin),
     })),
-    glyph: glyphs.gauge,
+    glyph: glyphs.chance,
     label: "Chance",
   },
   keyed("activate", glyphs.power, "Deactivate"),
   null,
   {
     entries: [
-      keyed("insertTime", glyphs.inserttime, "Insert time"),
+      keyed("insertTime", glyphs.insertTime, "Insert time"),
       keyed("duplicateTime", glyphs.duplicate, "Duplicate time"),
       keyed("deleteTime", glyphs.trash, "Delete time"),
     ],
@@ -236,7 +236,7 @@ export function noteCommandItems(commands: NoteCommands, notes: Sequence) {
   every.push(sameItem, outItem, offItem);
   needSelection.push(sameItem);
   items.push(
-    subFor({ entries: [], glyph: glyphs.fit, label: "Select" }, [
+    subFor({ entries: [], glyph: glyphs.select, label: "Select" }, [
       sameItem,
       outItem,
       offItem,

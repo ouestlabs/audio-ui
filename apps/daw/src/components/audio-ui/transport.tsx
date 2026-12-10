@@ -118,18 +118,18 @@ const MORE_CLASS = cn(
 
 /** The glyphs of the transport's buttons, by the name of the part they draw. */
 const ICONS = {
-  "automation-arm": glyphs.automationarm,
+  "automation-arm": glyphs.automationArm,
   controls: glyphs.faders,
-  "count-in": glyphs.countin,
+  "count-in": glyphs.countIn,
   loop: glyphs.loop,
   metronome: glyphs.metronome,
-  more: glyphs.more,
+  more: glyphs.ellipsis,
   pause: glyphs.pause,
   play: glyphs.play,
-  "punch-in": glyphs.punchin,
-  "punch-out": glyphs.punchout,
+  "punch-in": glyphs.punchIn,
+  "punch-out": glyphs.punchOut,
   record: glyphs.record,
-  rewind: glyphs.rewind,
+  rewind: glyphs.skipBack,
 };
 
 const NEEDLE = {
@@ -768,8 +768,8 @@ export function TransportRhythm({
         {rhythmName(rhythm, tempo)}
         <GlyphIcon
           aria-hidden="true"
-          className="size-4 rotate-90"
-          glyph={glyphs.chevron}
+          className="size-4"
+          glyph={glyphs.chevronDown}
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-40">

@@ -1,4 +1,4 @@
-import { CaretDownIcon } from "@phosphor-icons/react/ssr";
+import { ChevronDownIcon } from "@audio-ui/icons/react";
 import { Link } from "@tanstack/react-router";
 import * as React from "react";
 import {
@@ -77,7 +77,7 @@ export function GroupLabel({
       render={<button aria-expanded={open} onClick={toggle} type="button" />}
     >
       {title}
-      <CaretDownIcon
+      <ChevronDownIcon
         aria-hidden="true"
         className={cn(
           "text-site-muted-foreground transition-transform",

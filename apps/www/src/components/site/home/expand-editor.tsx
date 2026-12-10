@@ -1,4 +1,4 @@
-import { CornersInIcon, CornersOutIcon } from "@phosphor-icons/react/ssr";
+import { MaximizeIcon, MinimizeIcon } from "@audio-ui/icons/react";
 import { useLocation } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
 import {
@@ -60,9 +60,9 @@ export function ExpandEditor() {
             variant="outline"
           >
             {expanded ? (
-              <CornersInIcon aria-hidden />
+              <MinimizeIcon aria-hidden />
             ) : (
-              <CornersOutIcon aria-hidden />
+              <MaximizeIcon aria-hidden />
             )}
           </Button>
         }

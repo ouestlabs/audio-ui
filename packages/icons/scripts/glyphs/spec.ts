@@ -452,13 +452,36 @@ const geometryProblems = (drawn: Shape[]) => {
 };
 
 /** More than one accent: two shapes are one only as a line and its handle (a dot or a body). */
-const accentProblems = (drawn: Shape[]) => {
+/** One accent, two when one is a dot or a handle; none on a mark; red in its place where something records. */
+const accentProblems = (drawn: Shape[], mark: boolean) => {
   const accents = drawn.filter((shape) => shape.ink === "accent");
   const handle = accents.some((each) => isDots(each) || each.kind === "fill");
+  if (mark) {
+    return accents.length > 0 ? ["an accent on a mark"] : [];
+  }
+  if (accents.length === 0 && !drawn.some((shape) => shape.ink === "record")) {
+    return ["no accent"];
+  }
   return accents.length > 2 || (accents.length === 2 && !handle)
     ? [`${accents.length} accents`]
     : [];
 };
+
+/** A bar drawn as its box: a stroke with square ends, no thicker than the spec's bar. */
+const isBar = (shape: Shape) =>
+  shape.tag === "rect" &&
+  Math.min(Number(shape.attrs.width), Number(shape.attrs.height)) <=
+    SPEC.outline.bar;
+
+/** A filled body, a bar or a point aside (a slider's thumb, a handle), in a category drawn in lines. */
+const outlineProblems = (drawn: Shape[], category: string) =>
+  SPEC.outline.categories.includes(category) &&
+  drawn.some(
+    (shape) =>
+      shape.kind === "fill" && !isBar(shape) && pointsOf(shape).length === 0
+  )
+    ? ["a filled body"]
+    : [];
 
 /** Ink past the margin, a weight out of the set's band (a mark, a plus or a chevron, may be lighter), a figure off the middle. */
 const measureProblems = (glyph: Glyph, mark: boolean) => {
@@ -493,13 +516,134 @@ const measureProblems = (glyph: Glyph, mark: boolean) => {
   return found;
 };
 
+/** The points of a shape a line may run through: each dot of a path of dots, a small disc, a small square handle. */
+const pointsOf = (shape: Shape): { at: Point; r: number }[] => {
+  const { attrs } = shape;
+  if (isDots(shape)) {
+    return outline(shape).map((line) => ({
+      at: line[0] ?? [0, 0],
+      r: widthOf(shape) / 2,
+    }));
+  }
+  if (shape.kind !== "fill") {
+    return [];
+  }
+  if (
+    shape.tag === "circle" &&
+    at(attrs, "r") <= Math.max(...SPEC.dots) / 2 + 0.75
+  ) {
+    return [{ at: [at(attrs, "cx"), at(attrs, "cy")], r: at(attrs, "r") }];
+  }
+  const [w, h] = [at(attrs, "width"), at(attrs, "height")];
+  return shape.tag === "rect" && w === h && w <= 4.5
+    ? [{ at: [at(attrs, "x") + w / 2, at(attrs, "y") + h / 2], r: w / 2 }]
+    : [];
+};
+
+const distance = (p: Point, a: Point, b: Point) => {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const square = dx * dx + dy * dy;
+  const t = square
+    ? Math.max(
+        0,
+        Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / square)
+      )
+    : 0;
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+};
+
+/** A shape's line as the halo rule reads it: a rectangle by its four sides. */
+const sidesOf = (host: Shape): Point[][] => {
+  if (host.tag !== "rect") {
+    return outline(host);
+  }
+  const [x, y, w, h] = ["x", "y", "width", "height"].map((key) =>
+    at(host.attrs, key)
+  ) as [number, number, number, number];
+  return [
+    [
+      [x, y],
+      [x + w, y],
+      [x + w, y + h],
+      [x, y + h],
+      [x, y],
+    ],
+  ];
+};
+
+/** Whether a line runs through a point: it passes over it, and goes on past it on each side; an outline always does. */
+const runsThrough = (host: Shape, p: Point, reach: number) =>
+  sidesOf(host).some((line) => {
+    const near = line.findIndex(
+      (q, k) => k > 0 && distance(p, line[k - 1] ?? q, q) < reach
+    );
+    if (near < 0) {
+      return false;
+    }
+    if (host.tag !== "path") {
+      return true;
+    }
+    const away = (q: Point) => Math.hypot(q[0] - p[0], q[1] - p[1]) > reach;
+    return line.slice(0, near).some(away) && line.slice(near).some(away);
+  });
+
+/** Whether the ground is cut around a point, the spec's halo wide. */
+const haloed = (glyph: Glyph, p: { at: Point; r: number }) =>
+  glyph.some((shape) => {
+    if (!shape.cut) {
+      return false;
+    }
+    const [cx, cy, half] =
+      shape.tag === "circle"
+        ? [at(shape.attrs, "cx"), at(shape.attrs, "cy"), at(shape.attrs, "r")]
+        : [
+            at(shape.attrs, "x") + at(shape.attrs, "width") / 2,
+            at(shape.attrs, "y") + at(shape.attrs, "height") / 2,
+            at(shape.attrs, "width") / 2,
+          ];
+    return (
+      Math.hypot(cx - p.at[0], cy - p.at[1]) < 0.05 &&
+      half >= p.r + SPEC.halo.gap - 0.01
+    );
+  });
+
+/** A point a line runs through with no ground cut around it; dots that sample a soft line are its samples, and a point that moves with its part (a needle's weight) stays on it. */
+const haloProblems = (glyph: Glyph) => {
+  const found = new Set<string>();
+  glyph.forEach((shape, k) => {
+    if (shape.cut || shape.attrs["data-part"] !== undefined) {
+      return;
+    }
+    const points = pointsOf(shape);
+    for (const p of points) {
+      const host = glyph
+        .slice(0, k)
+        .find(
+          (each) =>
+            !each.cut &&
+            each.kind !== "fill" &&
+            !isDots(each) &&
+            !(each.ink === "soft" && points.length >= 3) &&
+            runsThrough(each, p.at, p.r + widthOf(each) / 2)
+        );
+      if (host && !haloed(glyph, p)) {
+        found.add("a point on a line, no halo");
+      }
+    }
+  });
+  return [...found];
+};
+
 /** Every rule of the spec a glyph breaks, said in a few words; none when it keeps them all. */
-export function problems(glyph: Glyph, name = ""): string[] {
+export function problems(glyph: Glyph, name = "", category = ""): string[] {
   const drawn = glyph.filter((shape) => !shape.cut);
+  const mark = SPEC.marks.glyphs.includes(name);
   return [
     ...widthProblems(drawn),
     ...geometryProblems(drawn),
-    ...accentProblems(drawn),
-    ...measureProblems(glyph, SPEC.marks.glyphs.includes(name)),
+    ...accentProblems(drawn, mark),
+    ...outlineProblems(drawn, category),
+    ...haloProblems(glyph),
+    ...measureProblems(glyph, mark),
   ];
 }

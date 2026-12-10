@@ -1,19 +1,19 @@
 import {
   type IconProps,
-  SawtoothIcon,
-  SineIcon,
-  SquareIcon,
-  TriangleIcon,
+  WaveSawtoothIcon,
+  WaveSineIcon,
+  WaveSquareIcon,
+  WaveTriangleIcon,
 } from "@audio-ui/icons/react";
 import { type ComponentType, useCallback } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
 const WAVE_ICONS: Record<string, ComponentType<IconProps>> = {
-  sawtooth: SawtoothIcon,
-  sine: SineIcon,
-  square: SquareIcon,
-  triangle: TriangleIcon,
+  sawtooth: WaveSawtoothIcon,
+  sine: WaveSineIcon,
+  square: WaveSquareIcon,
+  triangle: WaveTriangleIcon,
 };
 
 /** Whether a value is one of the four shapes this element draws. */

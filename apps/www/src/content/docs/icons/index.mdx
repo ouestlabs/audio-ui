@@ -13,7 +13,7 @@ Every glyph is drawn in one style: a 1.5 line on the 24 grid, square ends where 
 
 - The ink is the color of the text.
 - The soft ink is the same color at 45% opacity, for what gives context: an axis, a bound, a slot, the sound under a tool.
-- The accent marks the one thing a glyph is about: the value of a knob, the cap being set, the point dragged. It takes `--icon-accent`, and the color of the text where it is not set.
+- The accent marks the one thing a glyph is about: the value of a knob, the cap being set, the point dragged. Every glyph has one, a line and its handle at most, but the marks of an interface (a check, a plus, a minus, an x, the ellipsis, the arrows and the chevrons), which draw none. It takes `--icon-accent`, and the color of the text where it is not set.
 - Red is for recording only: the record button, the sound a punch records, the dot that writes automation. It takes `--icon-record`, and the color of the text where it is not set.
 
 ```css
@@ -23,7 +23,13 @@ Every glyph is drawn in one style: a 1.5 line on the 24 grid, square ends where 
 }
 ```
 
+The chrome of an app, in Files and Interface, is drawn in lines: no filled body but a point, like a slider's thumb, and a bar at most 3 thick. A line that runs through a point stops short of it, with the ground cut around the point.
+
 The icons of audio.js's modules are the ones [audio.js](https://audio.js.org) drew for them, brought to the 24 grid, and the style of the set is theirs.
+
+## Names
+
+An icon is named in kebab-case, as the common icon sets name the same picture: `chevron-right`, `x`, `ellipsis`, `skip-back`, `fast-forward`. The icons of audio.js's modules keep audio.js's names: `pcm-convert`, `a-weighting`, `fourier-transform`. Its glyph is the name in camelCase, `glyphs.fastForward`, and its React component the name in PascalCase with `Icon` after, `FastForwardIcon`.
 
 ## Use them
 
@@ -35,7 +41,7 @@ npm install @audio-ui/icons
 
 <ForFrameworks only="react">
 
-An icon is a React component named for what it draws, with `Icon` after: `KnobIcon`, `TracksIcon`, `SineIcon`, `LowpassIcon`. It is `1em` wide unless `size` says otherwise, and it takes the color of its text.
+An icon is a React component named for what it draws, with `Icon` after: `KnobIcon`, `TracksIcon`, `WaveSineIcon`, `LowpassIcon`. It is `1em` wide unless `size` says otherwise, and it takes the color of its text.
 
 ```tsx
 import { KnobIcon } from "@audio-ui/icons/react";
@@ -49,7 +55,7 @@ The package works without React. `@audio-ui/icons` holds the glyphs as data, the
 
 <ForFrameworks only="vue svelte web">
 
-The glyphs are data, under `glyphs`, named for what they draw: `glyphs.knob`, `glyphs.tracks`, `glyphs.sine`, `glyphs.lowpass`. `toSvg` gives the text of an SVG for any glyph, at any size, drawn in the color of its text; `draw` gives the same drawing as plain nodes. **Copy SVG** and **Download** in the [catalog](/icons) give the same text.
+The glyphs are data, under `glyphs`, named for what they draw: `glyphs.knob`, `glyphs.tracks`, `glyphs.waveSine`, `glyphs.lowpass`. `toSvg` gives the text of an SVG for any glyph, at any size, drawn in the color of its text; `draw` gives the same drawing as plain nodes. **Copy SVG** and **Download** in the [catalog](/icons) give the same text.
 
 ```ts
 import { glyphs, toSvg } from "@audio-ui/icons";
@@ -98,4 +104,4 @@ A glyph can name a shape with `data-part`, as the metronome names its `needle`: 
 
 ## Draw one
 
-A glyph is computed from what it draws: a filter from its transfer function, a sound from its peaks, an oscillator from one period of its wave. The pictures are in `packages/icons/scripts/glyphs`, in the field 2 to 22 of the 24 grid, and `bun scripts/glyphs/build.ts` writes them into the package. A shape is a line, a bar with square ends, a filled body or a dashed bound, in the ink, the soft ink, the accent or red. A ground laid over the shapes drawn before it hides what passes behind, as the waterfall's older spectra stop short of the newer ones. The package's tests draw every glyph, so one that leaves its field or uses the accent twice fails them.
+A glyph is computed from what it draws: a filter from its transfer function, a sound from its peaks, an oscillator from one period of its wave. The pictures are in `packages/icons/scripts/glyphs`, in the field 2 to 22 of the 24 grid, and `bun scripts/glyphs/build.ts` writes them into the package. A shape is a line, a bar with square ends, a filled body or a dashed bound, in the ink, the soft ink, the accent or red. A ground laid over the shapes drawn before it hides what passes behind, as the waterfall's older spectra stop short of the newer ones. The package's tests draw every glyph against the set's spec, so one that leaves its field, or whose accent is missing or more than a line and its handle, fails them.

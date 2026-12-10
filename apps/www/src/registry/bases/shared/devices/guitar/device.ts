@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/engine/device";
 
 /** The keys the panel's keyboard shows, as MIDI notes: the open low E to the E three octaves up. Any pitch plays. */
@@ -58,6 +59,7 @@ const control = <const Id extends string>(
 export const guitarDevice = defineDevice({
   description:
     "A plucked guitar string: a pick strikes it and it rings, its highs dying first, through the body's warmth and a tone control, with how long it rings and how much the palm mutes it.",
+  glyph: glyphs.guitar,
   groups: [
     { label: "String", parameters: ["tone", "decay", "mute"] },
     { label: "Body", parameters: ["body"] },

@@ -1,4 +1,4 @@
-import { WaveformIcon } from "@phosphor-icons/react/ssr";
+import { TracksIcon } from "@audio-ui/icons/react";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/lib/config";
 
@@ -12,7 +12,7 @@ export function DawLink() {
       }
       variant="outline"
     >
-      <WaveformIcon aria-hidden weight="bold" />
+      <TracksIcon aria-hidden />
       DAW
     </Button>
   );

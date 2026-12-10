@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 
 /** How many equal slices a sample is cut into: a pad, or a key, each. */
@@ -37,6 +38,7 @@ const ms = (seconds: number) =>
 export const samplerDevice = defineDevice({
   description:
     "A slice sampler: a sample cut into sixteen equal slices, a pad or a key each, through a low-pass filter, transposed, with a release, struck to its end or held with the gate.",
+  glyph: glyphs.sampler,
   id: "audioui.sampler",
   kind: "instrument",
   name: "Sampler",

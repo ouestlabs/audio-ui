@@ -1,4 +1,4 @@
-import { MicrophoneIcon, MicrophoneSlashIcon } from "@phosphor-icons/react/ssr";
+import { MicIcon, MicOffIcon } from "@audio-ui/icons/react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +17,7 @@ import { useMicrophoneSwitch } from "@/registry/bases/shared/hooks/input/use-mic
 export function MicrophoneSwitch() {
   const { attach, error, on, toggle } = useMicrophoneSwitch();
   useEffect(() => attach(), [attach]);
-  const Icon = on ? MicrophoneSlashIcon : MicrophoneIcon;
+  const Icon = on ? MicOffIcon : MicIcon;
   return (
     <Tooltip>
       <TooltipTrigger

@@ -82,6 +82,7 @@ const change = (id: string, state: Slot["state"]) =>
     <DeviceChainSlot
       enabled={slot.state.enabled}
       key={slot.id}
+      glyph={slot.device === "compressor" ? compressorDevice.glyph : delayDevice.glyph}
       onEnabledChange={(enabled) => change(slot.id, { ...slot.state, enabled })}
       title={slot.device === "compressor" ? compressorDevice.name : delayDevice.name}
       value={slot.id}
@@ -109,7 +110,7 @@ const change = (id: string, state: Slot["state"]) =>
 </DeviceChain>;
 ```
 
-`onMove(id, index)` gives the place the slot lands in, counted once it has left its own: take it out of the list, then put it back at `index`. Leave out `onMove` and the slots stay where they are; leave out `onRemove` and none can be removed. The panel sets the width of its slot, so give it one with `className`. `enabled` and `onEnabledChange` are for the on and off square of the folded strip; open, the panel's own square does it.
+`onMove(id, index)` gives the place the slot lands in, counted once it has left its own: take it out of the list, then put it back at `index`. Leave out `onMove` and the slots stay where they are; leave out `onRemove` and none can be removed. The panel sets the width of its slot, so give it one with `className`. `enabled` and `onEnabledChange` are for the on and off square of the folded strip; open, the panel's own square does it. `glyph`, the device's own, goes under that square, where the panel's title bar has it before the name.
 
 ### A device of your own
 
@@ -231,6 +232,7 @@ Each slot is a group named after its device. Its title bar carries one button, t
 <TypeTable>
 <TypeRow name={"value"} type={"string"}>The slot's id, as it is in the chain's `order`.</TypeRow>
 <TypeRow name={"title"} type={"string"}>The device's name, down the folded strip and in what the controls are called.</TypeRow>
+<TypeRow name={"glyph"} type={"Glyph"}>The device's glyph, under the square of the folded strip, as its title bar has it before its name.</TypeRow>
 <TypeRow name={"enabled"} type={"boolean"}>Whether the device is on, for the square of the folded strip. Leave it out for a device that cannot be switched off.</TypeRow>
 <TypeRow name={"onEnabledChange"} type={"(enabled: boolean) => void"}>The square of the folded strip was pressed.</TypeRow>
 <TypeRow name={"folded"} type={"boolean"}>Whether the device is folded to its strip, controlled: to keep it past a reload, say.</TypeRow>

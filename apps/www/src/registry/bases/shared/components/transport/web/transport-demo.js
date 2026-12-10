@@ -15,7 +15,7 @@ const drawGlyph = (button, name) =>
 export default function transportWebDemo(element) {
   element.innerHTML = `
     <audio-ui-transport aria-label="Transport" beats-per-bar="4" default-loop='{"end":16,"on":true,"start":0}' default-metronome tempo="120">
-      <audio-ui-transport-rewind><button data-glyph="rewind"></button></audio-ui-transport-rewind>
+      <audio-ui-transport-rewind><button data-glyph="skipBack"></button></audio-ui-transport-rewind>
       <audio-ui-transport-play><button data-glyph="play"></button></audio-ui-transport-play>
       <audio-ui-transport-loop><button data-glyph="loop"></button></audio-ui-transport-loop>
       <audio-ui-transport-metronome><button data-glyph="metronome"></button></audio-ui-transport-metronome>

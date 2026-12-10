@@ -1,4 +1,4 @@
-import { MoonIcon, SunIcon } from "@phosphor-icons/react/ssr";
+import { MoonIcon, SunIcon } from "@audio-ui/icons/react";
 import { useTheme } from "next-themes";
 import * as React from "react";
 import { PreviewShortcutForwarder } from "@/components/preview/frame/preview-shortcut-forwarder";

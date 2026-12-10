@@ -1,5 +1,5 @@
 import { catalog } from "@audio-ui/icons";
-import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react/ssr";
+import { SearchIcon, XIcon } from "@audio-ui/icons/react";
 import * as React from "react";
 import { useIcons } from "@/components/icons/icons-context";
 import { Button } from "@/components/ui/button";
@@ -52,10 +52,9 @@ export function IconSearch() {
 
   return (
     <div className="group relative flex flex-1 items-center gap-2">
-      <MagnifyingGlassIcon
+      <SearchIcon
         aria-hidden="true"
         className="mx-1 size-4 shrink-0 text-site-muted-foreground transition-colors group-focus-within:text-site-foreground"
-        weight="duotone"
       />
       <input
         aria-label="Search the icons"

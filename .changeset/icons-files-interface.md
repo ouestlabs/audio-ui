@@ -2,4 +2,4 @@
 "@audio-ui/icons": minor
 ---
 
-Eleven glyphs for an app's own chrome: `NewFile`, `Folder`, `Save`, `SaveAs`, `Download`, `Upload`, `Settings`, `Undo`, `Redo`, `Keyboard` and `Sidebar`, in the set's single-stroke style.
+Eleven glyphs for an app's own chrome: `FilePlus`, `FolderOpen`, `Save`, `SaveAs`, `Download`, `Upload`, `SlidersHorizontal`, `Undo`, `Redo`, `Keyboard` and `PanelLeft`, in the set's single-stroke style.

@@ -1,4 +1,4 @@
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
+import { SearchIcon } from "@audio-ui/icons/react";
 import type { ReactNode } from "react";
 import {
   Empty,
@@ -27,7 +27,7 @@ export function ComponentEmptyState({
     <Empty className={className}>
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          <MagnifyingGlassIcon aria-hidden />
+          <SearchIcon aria-hidden />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         {description ? (

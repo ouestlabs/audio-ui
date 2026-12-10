@@ -39,7 +39,7 @@ const glyph = (name: keyof typeof glyphs) => (
 /** The edits of the menu bar's Edit over what is selected, as their keys make them: clips, or the stretch of time selected. */
 const CLIP_EDITS = [
   {
-    icon: glyph("cut"),
+    icon: glyph("scissors"),
     label: "Cut",
     name: "cut",
     run: (clips: Clips) => clips.cut(),
@@ -51,7 +51,7 @@ const CLIP_EDITS = [
     run: (clips: Clips) => clips.copy(),
   },
   {
-    icon: glyph("paste"),
+    icon: glyph("clipboard"),
     label: "Paste",
     name: "paste",
     run: (clips: Clips) => clips.paste(undefined, { source: "mouse" }),
@@ -268,7 +268,7 @@ export function TopBar({
             <MenubarGroup>
               <CommandItem
                 confirm="Closes this project and opens an empty one in its place"
-                icon={glyph("newfile")}
+                icon={glyph("filePlus")}
                 label="New project"
                 run={onNew}
               />
@@ -278,7 +278,7 @@ export function TopBar({
                 <MenubarSeparator />
                 <MenubarGroup>
                   <CommandItem
-                    icon={glyph("folder")}
+                    icon={glyph("folderOpen")}
                     keys={appShortcuts.open}
                     label="Open project…"
                     run={onOpen}
@@ -290,7 +290,7 @@ export function TopBar({
                     run={onSave}
                   />
                   <CommandItem
-                    icon={glyph("saveas")}
+                    icon={glyph("saveAs")}
                     keys={appShortcuts.saveAs}
                     label="Save as…"
                     run={onSaveAs}
@@ -313,7 +313,7 @@ export function TopBar({
               />
               <CommandItem
                 disabled={exporting}
-                icon={glyph("exportaudio")}
+                icon={glyph("exportAudio")}
                 keys={appShortcuts.export}
                 label="Export…"
                 run={onExport}
@@ -327,7 +327,7 @@ export function TopBar({
             <MenubarSeparator />
             <MenubarGroup>
               <CommandItem
-                icon={glyph("settings")}
+                icon={glyph("slidersHorizontal")}
                 keys={appShortcuts.settings}
                 label="Settings…"
                 run={onSettings}
@@ -381,13 +381,13 @@ export function TopBar({
           <MenubarContent className="min-w-60">
             <MenubarGroup>
               <CommandItem
-                icon={glyph("addaudiotrack")}
+                icon={glyph("addAudioTrack")}
                 keys={appShortcuts.audioTrack}
                 label="New audio track"
                 run={commands.audioTrack}
               />
               <CommandItem
-                icon={glyph("addmiditrack")}
+                icon={glyph("addMidiTrack")}
                 keys={appShortcuts.midiTrack}
                 label="New MIDI track"
                 run={commands.midiTrack}
@@ -406,7 +406,7 @@ export function TopBar({
           <MenubarContent className="min-w-56">
             <MenubarGroup>
               <CommandItem
-                icon={glyph("sidebar")}
+                icon={glyph("panelLeft")}
                 keys={appShortcuts.library}
                 label="Library"
                 run={commands.library}

@@ -3,7 +3,6 @@
     "about": "A file read into a sound.",
     "category": "Files",
     "keywords": ["file", "codec", "import", "read"],
-    "name": "Decode",
     "shapes": [
       {
         "cls": "hl",
@@ -13,7 +12,7 @@
         }
       },
       {
-        "cls": "br rn",
+        "cls": "br rn cy",
         "tag": "path",
         "width": 1.5,
         "geo": {
@@ -26,7 +25,6 @@
     "about": "A sound written into a file's bytes.",
     "category": "Files",
     "keywords": ["file", "codec", "export", "write"],
-    "name": "Encode",
     "shapes": [
       {
         "cls": "br sf rn",
@@ -48,7 +46,7 @@
         }
       },
       {
-        "cls": "fl",
+        "cls": "fl cy",
         "tag": "rect",
         "geo": {
           "x": 11.25,
@@ -75,7 +73,6 @@
     "about": "The notes of a MIDI file, as bars in time.",
     "category": "Files",
     "keywords": ["midi", "file", "notes", "smf"],
-    "name": "MidiNotes",
     "shapes": [
       {
         "cls": "hl sf",
@@ -99,7 +96,6 @@
     "about": "A file's format, found under a lens.",
     "category": "Files",
     "keywords": ["format", "detect", "mime", "file"],
-    "name": "AudioType",
     "shapes": [
       {
         "cls": "fl sf",
@@ -136,7 +132,6 @@
     "about": "Samples turned from one format into another.",
     "category": "Files",
     "keywords": ["pcm", "samples", "bit depth", "format"],
-    "name": "PcmConvert",
     "shapes": [
       {
         "cls": "hl sf",
@@ -174,7 +169,6 @@
     "about": "Loudness measured over time.",
     "category": "Analysis",
     "keywords": ["lufs", "level", "meter", "r128"],
-    "name": "Loudness",
     "shapes": [
       {
         "cls": "br",
@@ -197,7 +191,6 @@
     "about": "A sound's response, measured.",
     "category": "Analysis",
     "keywords": ["response", "frequency", "room", "impulse"],
-    "name": "Measure",
     "shapes": [
       {
         "cls": "fl sf",
@@ -220,7 +213,6 @@
     "about": "A spectrum and the place it is read at.",
     "category": "Analysis",
     "keywords": ["spectrum", "centroid", "features", "fft"],
-    "name": "Spectral",
     "shapes": [
       {
         "cls": "fl sf",
@@ -250,7 +242,6 @@
     "about": "A pitch found over a wave.",
     "category": "Analysis",
     "keywords": ["f0", "frequency", "detect", "tuner"],
-    "name": "Pitch",
     "shapes": [
       {
         "cls": "hl",
@@ -273,7 +264,6 @@
     "about": "Onsets, and the beats marked over them.",
     "category": "Analysis",
     "keywords": ["tempo", "onset", "rhythm", "bpm"],
-    "name": "Beat",
     "shapes": [
       {
         "cls": "fl",
@@ -296,7 +286,6 @@
     "about": "Music read for what it holds: the points that make a chord.",
     "category": "Analysis",
     "keywords": ["music information retrieval", "chroma", "chord", "key"],
-    "name": "Mir",
     "shapes": [
       {
         "cls": "hl",
@@ -315,7 +304,7 @@
         }
       },
       {
-        "cls": "br rn",
+        "cls": "br rn ha",
         "tag": "path",
         "width": 3.0,
         "geo": {
@@ -323,7 +312,7 @@
         }
       },
       {
-        "cls": "br cy rn",
+        "cls": "br cy rn ha",
         "tag": "path",
         "width": 3.5,
         "geo": {
@@ -336,7 +325,6 @@
     "about": "Bands of hearing, overlapping.",
     "category": "Analysis",
     "keywords": ["bark", "mel", "erb", "filterbank"],
-    "name": "Auditory",
     "shapes": [
       {
         "cls": "hl sf",
@@ -358,7 +346,6 @@
     "about": "A weighting curve.",
     "category": "Filters",
     "keywords": ["loudness", "curve", "hearing", "itu"],
-    "name": "Weighting",
     "shapes": [
       {
         "cls": "hl sf",
@@ -368,7 +355,7 @@
         }
       },
       {
-        "cls": "hl",
+        "cls": "hl cy",
         "tag": "path",
         "width": 1.75,
         "geo": {
@@ -381,7 +368,6 @@
     "about": "A filter's response and its cutoff.",
     "category": "Filters",
     "keywords": ["lowpass", "cutoff", "resonance", "response"],
-    "name": "Filter",
     "shapes": [
       {
         "cls": "hl",
@@ -392,7 +378,7 @@
         }
       },
       {
-        "cls": "br cy rn",
+        "cls": "br cy rn ha",
         "tag": "path",
         "width": 3.5,
         "geo": {
@@ -405,7 +391,6 @@
     "about": "Bands of an equalizer, one of them boosted.",
     "category": "Filters",
     "keywords": ["equalizer", "bands", "bell", "tone"],
-    "name": "Eq",
     "shapes": [
       {
         "cls": "hl sf",
@@ -423,7 +408,7 @@
         }
       },
       {
-        "cls": "br rn",
+        "cls": "br rn ha",
         "tag": "path",
         "width": 3.0,
         "geo": {
@@ -431,7 +416,7 @@
         }
       },
       {
-        "cls": "br cy rn",
+        "cls": "br cy rn ha",
         "tag": "path",
         "width": 3.5,
         "geo": {
@@ -444,7 +429,6 @@
     "about": "A level in against a level out, and the knee.",
     "category": "Effects",
     "keywords": ["compressor", "limiter", "gate", "transfer"],
-    "name": "Dynamics",
     "shapes": [
       {
         "cls": "hl sf",
@@ -484,7 +468,6 @@
     "about": "A pedal: its switch and its knobs.",
     "category": "Effects",
     "keywords": ["pedal", "stompbox", "fx"],
-    "name": "Effect",
     "shapes": [
       {
         "cls": "hl",
@@ -528,7 +511,6 @@
     "about": "A wave rounded at its peaks.",
     "category": "Effects",
     "keywords": ["saturation", "warmth", "drive", "tape"],
-    "name": "Saturate",
     "shapes": [
       {
         "cls": "hl sf",
@@ -538,7 +520,7 @@
         }
       },
       {
-        "cls": "hl",
+        "cls": "hl cy",
         "tag": "path",
         "width": 1.75,
         "geo": {
@@ -551,7 +533,6 @@
     "about": "An amplifier and its speakers.",
     "category": "Effects",
     "keywords": ["amplifier", "cabinet", "guitar", "tube"],
-    "name": "Amp",
     "shapes": [
       {
         "cls": "hl",
@@ -597,7 +578,6 @@
     "about": "The reflections of a room, dying away.",
     "category": "Effects",
     "keywords": ["reverb", "room", "tail", "impulse"],
-    "name": "ReverbDecay",
     "shapes": [
       {
         "cls": "br",
@@ -620,7 +600,6 @@
     "about": "A source between two speakers.",
     "category": "Effects",
     "keywords": ["panning", "binaural", "space", "3d"],
-    "name": "Spatial",
     "shapes": [
       {
         "cls": "hl sf",
@@ -680,7 +659,6 @@
     "about": "A sound taken out of its noise.",
     "category": "Restoration",
     "keywords": ["noise", "clean", "restore", "hiss"],
-    "name": "Denoise",
     "shapes": [
       {
         "cls": "br sf rn",
@@ -704,7 +682,6 @@
     "about": "A ringing frequency notched out.",
     "category": "Restoration",
     "keywords": ["feedback", "howl", "notch", "live"],
-    "name": "Defeedback",
     "shapes": [
       {
         "cls": "hl",
@@ -727,7 +704,6 @@
     "about": "A voice found in a mix.",
     "category": "Restoration",
     "keywords": ["voice", "isolate", "separate", "karaoke"],
-    "name": "Vocals",
     "shapes": [
       {
         "cls": "br",
@@ -751,7 +727,6 @@
     "about": "Devices in a row on one signal.",
     "category": "Effects",
     "keywords": ["chain", "series", "rack", "devices"],
-    "name": "Chain",
     "shapes": [
       {
         "cls": "br sf rn",
@@ -780,7 +755,7 @@
         }
       },
       {
-        "cls": "hl dkf",
+        "cls": "hl dkf cy",
         "tag": "rect",
         "geo": {
           "x": 10.25,
@@ -815,7 +790,6 @@
     "about": "A sound made longer, its pitch kept.",
     "category": "Effects",
     "keywords": ["time stretch", "tempo", "slow", "warp"],
-    "name": "Stretch",
     "shapes": [
       {
         "cls": "br sf rn",
@@ -826,7 +800,7 @@
         }
       },
       {
-        "cls": "br rn",
+        "cls": "br rn cy",
         "tag": "path",
         "width": 1.5,
         "geo": {
@@ -839,7 +813,6 @@
     "about": "A wave moved up in pitch.",
     "category": "Effects",
     "keywords": ["pitch shift", "transpose", "semitone"],
-    "name": "Shift",
     "shapes": [
       {
         "cls": "hl sf",
@@ -849,7 +822,7 @@
         }
       },
       {
-        "cls": "hl",
+        "cls": "hl cy",
         "tag": "path",
         "width": 1.75,
         "geo": {
@@ -862,7 +835,6 @@
     "about": "A pitch pulled to the notes of a scale.",
     "category": "Effects",
     "keywords": ["autotune", "correction", "scale", "quantize"],
-    "name": "Tune",
     "shapes": [
       {
         "cls": "hl sf",
@@ -885,7 +857,6 @@
     "about": "A sound played under a moving head.",
     "category": "Editors",
     "keywords": ["scrub", "playhead", "seek", "jog"],
-    "name": "Scrub",
     "shapes": [
       {
         "cls": "br sf rn",
@@ -925,7 +896,6 @@
     "about": "A sound as its partials.",
     "category": "Synthesis",
     "keywords": ["partials", "additive", "harmonics", "model"],
-    "name": "Sinusoidal",
     "shapes": [
       {
         "cls": "hl sf",
@@ -936,7 +906,7 @@
         }
       },
       {
-        "cls": "br rn",
+        "cls": "br rn cy",
         "tag": "path",
         "width": 2.25,
         "geo": {
@@ -949,7 +919,6 @@
     "about": "A wave shaped by an envelope.",
     "category": "Synthesis",
     "keywords": ["synthesizer", "oscillator", "envelope", "voice"],
-    "name": "Synth",
     "shapes": [
       {
         "cls": "br rn",
@@ -973,7 +942,6 @@
     "about": "A voice made: its source through its tract.",
     "category": "Synthesis",
     "keywords": ["speech", "vocoder", "formant", "tts"],
-    "name": "Voice",
     "shapes": [
       {
         "cls": "fl sf",
@@ -1004,7 +972,6 @@
     "about": "A network of nodes.",
     "category": "Synthesis",
     "keywords": ["ai", "model", "network", "machine learning"],
-    "name": "Neural",
     "shapes": [
       {
         "cls": "hl sf",
@@ -1036,7 +1003,6 @@
     "about": "A waveform with a caret in it, to edit.",
     "category": "Editors",
     "keywords": ["editor", "caret", "selection", "text"],
-    "name": "WaveArea",
     "shapes": [
       {
         "cls": "br rn",
@@ -1068,7 +1034,6 @@
     "about": "A waveform drawn whole.",
     "category": "Displays",
     "keywords": ["waveform", "peaks", "webgl", "render"],
-    "name": "WaveformFill",
     "shapes": [
       {
         "cls": "fl sf",
@@ -1090,7 +1055,6 @@
     "about": "Spectra one behind the other.",
     "category": "Displays",
     "keywords": ["spectrogram", "waterfall", "webgl", "3d"],
-    "name": "Waterfall",
     "shapes": [
       {
         "cls": "br sf rn",
@@ -1113,7 +1077,6 @@
     "about": "Bars set as type.",
     "category": "Displays",
     "keywords": ["font", "bars", "levels", "text"],
-    "name": "Wavefont",
     "shapes": [
       {
         "cls": "fl",
@@ -1138,7 +1101,7 @@
         }
       },
       {
-        "cls": "fl",
+        "cls": "fl cy",
         "tag": "rect",
         "geo": {
           "x": 10.6,
@@ -1176,7 +1139,6 @@
     "about": "A line set as type.",
     "category": "Displays",
     "keywords": ["font", "line", "sparkline", "text"],
-    "name": "Linefont",
     "shapes": [
       {
         "cls": "hl sf",
@@ -1187,7 +1149,7 @@
         }
       },
       {
-        "cls": "hl",
+        "cls": "hl cy",
         "tag": "path",
         "width": 1.75,
         "geo": {
@@ -1200,7 +1162,6 @@
     "about": "Nodes connected into a graph.",
     "category": "Signal",
     "keywords": ["web audio", "nodes", "graph", "routing"],
-    "name": "AudioGraph",
     "shapes": [
       {
         "cls": "hl",
@@ -1252,7 +1213,6 @@
     "about": "Channels of samples in a buffer.",
     "category": "Signal",
     "keywords": ["buffer", "channels", "samples", "memory"],
-    "name": "AudioBuffer",
     "shapes": [
       {
         "cls": "hl sf",
@@ -1277,7 +1237,7 @@
         }
       },
       {
-        "cls": "hl",
+        "cls": "hl cy",
         "tag": "path",
         "geo": {
           "d": "M4.5 6.32L4.88 5.86L5.25 5.49L5.63 5.29L6 5.27L6.38 5.46L6.75 5.84L7.13 6.38L7.5 7.02L7.88 7.67L8.25 8.26L8.63 8.7L9 8.95L9.38 8.97L9.75 8.76L10.13 8.36L10.5 7.8L10.88 7.18L11.25 6.56L11.63 6.03L12 5.63L12.38 5.42L12.75 5.39L13.13 5.55L13.5 5.85L13.88 6.26L14.25 6.72L14.63 7.18L15 7.59L15.38 7.91L15.75 8.11L16.13 8.18L16.5 8.11L16.88 7.93L17.25 7.66L17.63 7.32L18 6.96L18.38 6.62L18.75 6.32L19.13 6.11L19.5 5.99M4.5 16.49L4.88 16.18L5.25 15.99L5.63 15.96L6 16.08L6.38 16.35L6.75 16.72L7.13 17.16L7.5 17.59L7.88 17.94L8.25 18.18L8.63 18.24L9 18.11L9.38 17.8L9.75 17.34L10.13 16.79L10.5 16.23L10.88 15.75L11.25 15.44L11.63 15.35L12 15.53L12.38 15.95L12.75 16.57L13.13 17.29L13.5 18L13.88 18.58L14.25 18.92L14.63 18.96L15 18.7L15.38 18.17L15.75 17.45L16.13 16.68L16.5 15.97L16.88 15.44L17.25 15.17L17.63 15.2L18 15.5L18.38 16.01L18.75 16.64L19.13 17.28L19.5 17.84"
@@ -1289,7 +1249,6 @@
     "about": "A microphone, on.",
     "category": "Signal",
     "keywords": ["microphone", "input", "live", "recording"],
-    "name": "MicOn",
     "shapes": [
       {
         "cls": "hl",
@@ -1323,7 +1282,6 @@
     "about": "A speaker, and the sound it sends.",
     "category": "Signal",
     "keywords": ["speaker", "output", "sound", "level"],
-    "name": "Volume",
     "shapes": [
       {
         "cls": "hl",
@@ -1346,7 +1304,6 @@
     "about": "A device of its own: its knob and its lights.",
     "category": "Effects",
     "keywords": ["vst", "clap", "plugin", "device"],
-    "name": "Plugin",
     "shapes": [
       {
         "cls": "br sf rn",
@@ -1360,7 +1317,7 @@
         "cls": "hl",
         "tag": "rect",
         "geo": {
-          "x": 10.75,
+          "x": 9.5,
           "y": 2.75,
           "width": 11.5,
           "height": 18.5,
@@ -1372,21 +1329,21 @@
         "tag": "path",
         "width": 1.5,
         "geo": {
-          "d": "M13.5 9.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0zM16.5 9.5L14.57 7.2"
+          "d": "M12.25 9.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0zM15.25 9.5L13.32 7.2"
         }
       },
       {
         "cls": "fl sf",
         "tag": "path",
         "geo": {
-          "d": "M13 16h2.5v2.5h-2.5z"
+          "d": "M11.75 16h2.5v2.5h-2.5z"
         }
       },
       {
         "cls": "fl cy",
         "tag": "path",
         "geo": {
-          "d": "M17.5 16h2.5v2.5h-2.5z"
+          "d": "M16.25 16h2.5v2.5h-2.5z"
         }
       }
     ]
@@ -1395,7 +1352,6 @@
     "about": "Bars held under a line.",
     "category": "Docs",
     "keywords": ["test", "check", "bound", "assert"],
-    "name": "Assert",
     "shapes": [
       {
         "cls": "hl",
@@ -1435,7 +1391,6 @@
     "about": "A wave over its reference.",
     "category": "Docs",
     "keywords": ["test", "reference", "compare"],
-    "name": "Test",
     "shapes": [
       {
         "cls": "hl sf",
@@ -1467,7 +1422,6 @@
     "about": "Poles and zeros on the unit circle.",
     "category": "DSP",
     "keywords": ["z-plane", "poles", "zeros", "iir"],
-    "name": "DigitalFilter",
     "shapes": [
       {
         "cls": "hl sf",
@@ -1478,7 +1432,7 @@
         }
       },
       {
-        "cls": "hl",
+        "cls": "hl cy",
         "tag": "path",
         "width": 1.25,
         "geo": {
@@ -1499,7 +1453,6 @@
     "about": "A wave and the frequencies it holds.",
     "category": "DSP",
     "keywords": ["fft", "dft", "spectrum", "transform"],
-    "name": "Fourier",
     "shapes": [
       {
         "cls": "hl",
@@ -1523,7 +1476,6 @@
     "about": "Windows over one frame.",
     "category": "DSP",
     "keywords": ["hann", "blackman", "window", "taper"],
-    "name": "WindowFunction",
     "shapes": [
       {
         "cls": "hl sf",
@@ -1534,7 +1486,7 @@
         }
       },
       {
-        "cls": "hl",
+        "cls": "hl cy",
         "tag": "path",
         "width": 1.75,
         "geo": {
@@ -1547,10 +1499,9 @@
     "about": "Waves that repeat.",
     "category": "DSP",
     "keywords": ["periodic", "wave", "function", "cycle"],
-    "name": "Periodic",
     "shapes": [
       {
-        "cls": "hl",
+        "cls": "hl cy",
         "tag": "path",
         "width": 1.25,
         "geo": {
@@ -1563,7 +1514,6 @@
     "about": "The A-weighting curve.",
     "category": "Filters",
     "keywords": ["a-weighting", "dba", "loudness", "curve"],
-    "name": "AWeighting",
     "shapes": [
       {
         "cls": "br sf",
@@ -1595,7 +1545,6 @@
     "about": "Spectra of frames, one after the other.",
     "category": "DSP",
     "keywords": ["short-time fourier", "frames", "spectrogram", "fft"],
-    "name": "Stft",
     "shapes": [
       {
         "cls": "fl dk",
@@ -1635,7 +1584,7 @@
         }
       },
       {
-        "cls": "hl",
+        "cls": "hl cy",
         "tag": "path",
         "width": 1.75,
         "geo": {
@@ -1648,7 +1597,6 @@
     "about": "Windows a half apart, and their sum.",
     "category": "DSP",
     "keywords": ["overlap-add", "hann", "frames", "window"],
-    "name": "Overlap",
     "shapes": [
       {
         "cls": "hl",
@@ -1672,7 +1620,6 @@
     "about": "A wave read at another rate.",
     "category": "DSP",
     "keywords": ["sample rate", "convert", "interpolate"],
-    "name": "Resample",
     "shapes": [
       {
         "cls": "hl sf",
@@ -1704,7 +1651,6 @@
     "about": "Keys of a piano, the A marked.",
     "category": "Analysis",
     "keywords": ["note", "frequency", "a440", "tuning"],
-    "name": "NoteKeys",
     "shapes": [
       {
         "cls": "fl sf",

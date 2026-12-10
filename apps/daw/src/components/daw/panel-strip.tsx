@@ -64,7 +64,7 @@ export function PanelBar({
           />
           <GlyphIcon
             className="pointer-events-none relative size-4 shrink-0 text-muted-foreground"
-            glyph={glyphs.chevron}
+            glyph={glyphs.chevronRight}
           />
         </>
       ) : (
@@ -75,11 +75,8 @@ export function PanelBar({
           onClick={fold}
           type="button"
         >
-          {/* The clip view's chevron, turned down while it is open. */}
-          <GlyphIcon
-            className="size-4 shrink-0 rotate-90"
-            glyph={glyphs.chevron}
-          />
+          {/* The clip view's chevron, down while it is open. */}
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevronDown} />
         </button>
       )}
       <span className="pointer-events-none relative min-w-0 flex-1 truncate font-medium">

@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { TRANSIENT_KERNELS } from "@/lib/engine/kernels";
 import { manifestWorklet } from "@/lib/manifest-worklet";
@@ -12,6 +13,7 @@ import { manifestWorklet } from "@/lib/manifest-worklet";
 export const transientDevice = defineDevice({
   description:
     "Shapes the attack and the sustain of a sound: the attack is the moment a hit starts, the sustain is what rings after it, and each is turned up or down by up to 12 dB, at any level of the signal, with an output gain. It tells the attack by how far the level rises over a copy of it 50 times slower and moves the gain in a line between the attack's and the sustain's.",
+  glyph: glyphs.transient,
   id: "audioui.transient",
   name: "Transient shaper",
   parameters: [

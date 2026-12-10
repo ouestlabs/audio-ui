@@ -11,7 +11,7 @@ describe("the icons page", () => {
   test("the table lists every icon of the package with its component", () => {
     const table = iconCatalogTable();
     for (const entry of catalog) {
-      expect(table).toContain(`\`${entry.name}Icon\``);
+      expect(table).toContain(`| ${entry.name} | \`${entry.component}\` |`);
     }
     expect(table.split("\n")).toHaveLength(catalog.length + 2);
   });
@@ -21,7 +21,7 @@ describe("the icons page", () => {
     expect(mdx).toContain("<IconCatalog />");
     const expanded = expandIconCatalog(mdx);
     expect(expanded).not.toContain("<IconCatalog");
-    expect(expanded).toContain("| Knob | `KnobIcon` | Controls |");
+    expect(expanded).toContain("| knob | `KnobIcon` | Controls |");
   });
 
   test("a keyword is how a reader finds an icon, and no two icons share a name", () => {

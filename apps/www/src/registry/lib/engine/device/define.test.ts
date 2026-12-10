@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { glyphs } from "@audio-ui/icons";
 import { DeviceDefinitionError, defineDevice } from "./index";
 
 const compressor = defineDevice({
@@ -83,6 +84,21 @@ describe("defineDevice", () => {
     });
     expect(metered.signals).toEqual(["gainReduction"]);
     expect(metered.describe().signals).toEqual(["gainReduction"]);
+  });
+
+  test("keeps its glyph for a view, out of the description an agent is told", () => {
+    expect(compressor.glyph).toBeUndefined();
+    const drawn = defineDevice({
+      description: "Brings loud parts down.",
+      glyph: glyphs.compressor,
+      id: "audioui.drawn",
+      name: "Drawn",
+      parameters: [
+        { default: true, id: "enabled", kind: "toggle", label: "On" },
+      ],
+    });
+    expect(drawn.glyph).toBe(glyphs.compressor);
+    expect("glyph" in drawn.describe()).toBe(false);
   });
 });
 

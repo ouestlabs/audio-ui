@@ -108,6 +108,7 @@ function Slot({ device, ...context }: ChainContext & { device: TrackDevice }) {
       className={face.width}
       enabled={hasEnabled ? shown.enabled !== false : device.on !== false}
       folded={folded}
+      glyph={entry.device.glyph}
       onEnabledChange={hasEnabled ? setEnabled : toggle}
       onFoldedChange={setFolded}
       title={entry.device.name}
