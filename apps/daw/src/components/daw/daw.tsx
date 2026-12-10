@@ -224,7 +224,15 @@ export function Daw({
   onOpen,
   storedSounds = NONE,
 }: DawProps) {
-  const mic = useMemo(() => createMicInput(() => webAudio.getContext()), []);
+  // The input picked in the settings, read as each take starts.
+  const mic = useMemo(
+    () =>
+      createMicInput(
+        () => webAudio.getContext(),
+        () => readSettings().input || undefined
+      ),
+    []
+  );
   // The page's MIDI devices, those switched off in the settings still off.
   const midi = useMemo(() => {
     const made = createMidiInput();

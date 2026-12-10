@@ -55,7 +55,8 @@ const THEMES = [
   { label: "System", value: "system" },
 ];
 
-const SYSTEM_OUTPUT = "system";
+/** What a pick of the system's own device is called. */
+const SYSTEM_DEVICE = "system";
 
 /** The id of a row's description, which its control is described by. */
 const hintOf = (id: string) => `${id}-hint`;
@@ -173,9 +174,9 @@ function GeneralSection() {
   );
 }
 
-/** The outputs the browser offers while the settings are open: named once it has let the page use a microphone. */
-function useOutputs(open: boolean) {
-  const [outputs, setOutputs] = useState<
+/** The devices of a kind the browser offers while the settings are open: named, and listed at all, once it has let the page use a microphone. */
+function useDevices(open: boolean, kind: "audioinput" | "audiooutput") {
+  const [devices, setDevices] = useState<
     readonly { label: string; value: string }[]
   >([]);
   useEffect(() => {
@@ -185,26 +186,28 @@ function useOutputs(open: boolean) {
     const read = () =>
       navigator.mediaDevices
         .enumerateDevices()
-        .then((devices) =>
-          setOutputs(
-            devices
+        .then((all) =>
+          setDevices(
+            all
               .filter(
                 (device) =>
-                  device.kind === "audiooutput" && device.deviceId !== "default"
+                  device.kind === kind &&
+                  device.deviceId !== "" &&
+                  device.deviceId !== "default"
               )
               .map((device, index) => ({
-                label: device.label || `Output ${index + 1}`,
+                label: device.label || `Device ${index + 1}`,
                 value: device.deviceId,
               }))
           )
         )
-        .catch(() => setOutputs([]));
+        .catch(() => setDevices([]));
     read();
     navigator.mediaDevices.addEventListener("devicechange", read);
     return () =>
       navigator.mediaDevices.removeEventListener("devicechange", read);
-  }, [open]);
-  return outputs;
+  }, [kind, open]);
+  return devices;
 }
 
 function AudioSection({
@@ -215,16 +218,23 @@ function AudioSection({
   status: EngineStatus;
 }) {
   const id = useId();
-  const outputs = useOutputs(open);
+  const outputs = useDevices(open, "audiooutput");
+  const inputs = useDevices(open, "audioinput");
+  const [input, setInput] = useState(() => readSettings().input);
   const [output, setOutput] = useState(() => readSettings().output);
   const [latency, setLatency] = useState(() => readSettings().latency);
   // The latency the context runs with: a new one takes the next load.
   const [running] = useState(latency);
   const pickOutput = useCallback((value: string) => {
-    const device = value === SYSTEM_OUTPUT ? "" : value;
+    const device = value === SYSTEM_DEVICE ? "" : value;
     setOutput(device);
     keepSettings({ output: device });
     playOn(device);
+  }, []);
+  const pickInput = useCallback((value: string) => {
+    const device = value === SYSTEM_DEVICE ? "" : value;
+    setInput(device);
+    keepSettings({ input: device });
   }, []);
   const pickLatency = useCallback((value: string) => {
     setLatency(value as Latency);
@@ -245,9 +255,27 @@ function AudioSection({
           described={!routable}
           disabled={!routable}
           id={`${id}-output`}
-          items={[{ label: "System output", value: SYSTEM_OUTPUT }, ...outputs]}
+          items={[{ label: "System output", value: SYSTEM_DEVICE }, ...outputs]}
           onValueChange={pickOutput}
-          value={output || SYSTEM_OUTPUT}
+          value={output || SYSTEM_DEVICE}
+        />
+      </Row>
+      <Row
+        description={
+          inputs.length === 0
+            ? "Listed once the browser lets the workstation use a microphone: record on an audio track to allow it."
+            : "What a take on an audio track records."
+        }
+        id={`${id}-input`}
+        label="Input"
+      >
+        <Pick
+          described
+          disabled={inputs.length === 0}
+          id={`${id}-input`}
+          items={[{ label: "Default input", value: SYSTEM_DEVICE }, ...inputs]}
+          onValueChange={pickInput}
+          value={input || SYSTEM_DEVICE}
         />
       </Row>
       <Row

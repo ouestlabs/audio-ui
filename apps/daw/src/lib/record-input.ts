@@ -89,11 +89,14 @@ function joined(blocks: readonly (readonly Float32Array[])[]) {
  * The page's microphone on the context `context` gives, which it never
  * closes: its blocks gathered and handed on a frame at a time, from the
  * moment it is listened to, and its latency as the browser tells it (none
- * where it does not). The browser asks the person first; a refusal is the
- * recording's error.
+ * where it does not). The input is the one `device` names as it starts, by
+ * its device id, the browser's default when it names none or that one is
+ * gone. The browser asks the person first; a refusal is the recording's
+ * error.
  */
 export function createMicInput(
-  context: () => AudioContext | null
+  context: () => AudioContext | null,
+  device: () => string | undefined = () => undefined
 ): RecordInput {
   return {
     start: async () => {
@@ -101,9 +104,12 @@ export function createMicInput(
       if (!opened) {
         throw new Error("This page has no audio context to record on.");
       }
+      const id = device();
       const media = await navigator.mediaDevices.getUserMedia({
         audio: {
           autoGainControl: false,
+          // A device asked for, not required: one unplugged since leaves the default.
+          ...(id ? { deviceId: id } : {}),
           echoCancellation: false,
           noiseSuppression: false,
         },

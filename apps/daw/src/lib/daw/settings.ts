@@ -23,6 +23,8 @@ export const LATENCIES: readonly {
 
 /** The workstation's own settings, kept in this browser, not in a project. */
 export interface Settings {
+  /** The audio input a take records from, by device id: empty for the browser's default. */
+  input: string;
   latency: Latency;
   /** The MIDI devices switched off, by name. */
   mutedMidi: readonly string[];
@@ -31,6 +33,7 @@ export interface Settings {
 }
 
 const DEFAULTS: Settings = {
+  input: "",
   latency: "interactive",
   mutedMidi: [],
   output: "",

@@ -19,4 +19,5 @@ const recording = createRecording({ input: mic, meter, sequence, sources, takes,
 ```
 
 - The browser asks the person before the microphone opens. A refusal is the recording's error.
+- `createMicInput(context, device)` opens the input `device()` names as the recording starts, by its id from `navigator.mediaDevices.enumerateDevices()` (an `audioinput`): the browser's default when it names none, or when that input is gone.
 - A take is placed earlier by the latency the input tells.
