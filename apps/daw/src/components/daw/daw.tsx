@@ -45,6 +45,7 @@ import type { Tracks } from "@/lib/models/tracks";
 import { bindMonitor, createDeviceNotes, noteInputOf } from "@/lib/note-input";
 import { createMicInput } from "@/lib/record-input";
 import { webAudio } from "@/lib/web-audio";
+import { DropOverlay } from "./drop-overlay";
 import { ExportDialog } from "./export-dialog";
 import { SettingsDialog, type SettingsSection } from "./settings-dialog";
 import { useAppKeys } from "./use-app-keys";
@@ -261,7 +262,7 @@ export function Daw({
     () => createDeviceChains({ describe: describeDevice, tracks }),
     [tracks]
   );
-  const dropsOn = useFileDrop(session, chains);
+  const drops = useFileDrop(session, chains);
   // MIDI files and scores picked in the menu go as on the add-track button, from the insert marker (MID-009).
   const importScores = useCallback(
     async (picked: File[]) =>
@@ -480,11 +481,12 @@ export function Daw({
                 {/* Audio files dropped on it are clips of new sounds, MIDI files and scores clips of notes. */}
                 <div
                   className="cn-audio-panel relative min-h-0 flex-1 bg-background"
-                  ref={dropsOn}
+                  ref={drops.dropsOn}
                 >
                   <div className="absolute inset-0">
                     <Arrangement session={session} />
                   </div>
+                  <DropOverlay line={drops.line} reading={drops.reading} />
                 </div>
               </ResizablePanel>
               <ResizableHandle className="z-10" />

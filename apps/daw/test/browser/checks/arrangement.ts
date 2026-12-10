@@ -50,6 +50,67 @@ export const checks: Checks = {
       );
     },
 
+  "ARR-005: while a file is carried over a track, a line shows the time it would land at":
+    async (browser) => {
+      const page = await open(browser);
+      const over = (type: "dragleave" | "dragover") =>
+        page.evaluate((kind) => {
+          const lane = document.querySelector('[data-track="track-1"]');
+          const box = lane?.getBoundingClientRect();
+          const transfer = new DataTransfer();
+          transfer.items.add(new File([new Uint8Array(8)], "Take.wav"));
+          lane?.dispatchEvent(
+            new DragEvent(kind, {
+              bubbles: true,
+              cancelable: true,
+              clientX: (box?.left ?? 0) + 2,
+              clientY: (box?.top ?? 0) + 5,
+              dataTransfer: transfer,
+            })
+          );
+        }, type);
+      await over("dragover");
+      const line = page.locator("[data-drop-line]");
+      await line.waitFor();
+      assert(
+        (await line.textContent()) === "1.1.1",
+        `the line says ${await line.textContent()}`
+      );
+      await over("dragleave");
+      await line.waitFor({ state: "detached" });
+    },
+
+  "ARR-026: while dropped files are read, an outline named after them says so where they land":
+    async (browser) => {
+      const page = await open(browser);
+      // Watched from before the drop: the reading may be quick.
+      await page.evaluate(() => {
+        const seen: string[] = [];
+        (window as unknown as { seen: string[] }).seen = seen;
+        new MutationObserver(() => {
+          const reading = document.querySelector("[data-drop-reading]");
+          if (reading?.textContent) {
+            seen.push(reading.textContent);
+          }
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+      await dropChord(page, '[data-track="track-1"]', "Slow take", 4);
+      await page
+        .locator("[data-slot=timeline-clip-header]", { hasText: "Slow take" })
+        .waitFor();
+      const seen = await page.evaluate(
+        () => (window as unknown as { seen: string[] }).seen
+      );
+      assert(
+        seen.includes("Reading Slow take…"),
+        `the outline said ${seen.join(", ")}`
+      );
+      assert(
+        (await page.locator("[data-drop-reading]").count()) === 0,
+        "the outline goes once the clip is there"
+      );
+    },
+
   "ARR-006: an audio file dropped on the add-track row makes an audio track of its own":
     async (browser) => {
       const page = await open(browser);

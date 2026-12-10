@@ -34,12 +34,12 @@ Status: partial: settings, the list of shortcuts and the workstation's own keys 
 ### G-040 The browser suite checks the older screen
 `apps/daw/test/browser` drives the screen of the previous version, so most of its checks fail on the workstation over the models, and the performance harness, built on the previous engine, is gone.
 Fix: the checks rewritten over the registry's parts, a spec file at a time; the harness over the arrangement player.
-Status: partial: the suite drives the workstation over the models again, 19 checks (ARR-005, ARR-006, ARR-009, TRN-001, DEV-003, MID-008 twice, MID-009, MIX-001, PRJ-001, PRJ-006 and PRJ-007, PRJ-008, PRJ-009, PRJ-011, EXP-002 and EXP-003, EXP-008, KEY-004 and KEY-021, KEY-006 to KEY-008, KEY-035). A rule whose Test still names a browser check of the previous screen has none yet, and the performance harness is to write again.
+Status: partial: the suite drives the workstation over the models again, 21 checks (ARR-005 twice, ARR-006, ARR-009, ARR-026, TRN-001, DEV-003, MID-008 twice, MID-009, MIX-001, PRJ-001, PRJ-006 and PRJ-007, PRJ-008, PRJ-009, PRJ-011, EXP-002 and EXP-003, EXP-008, KEY-004 and KEY-021, KEY-006 to KEY-008, KEY-035). A rule whose Test still names a browser check of the previous screen has none yet, and the performance harness is to write again.
 
 ### G-041 No line shows where a dropped file lands
 Files dropped on the arrangement land at the time under the pointer, but nothing shows where while they are carried over a track. Breaks ARR-005 in part.
-Fix: the arrangement panel draws the place a drop would land.
-Status: open.
+Fix: the place a drop would land drawn over the arrangement.
+Status: fixed in the app: a line with its time while files are carried over a lane, snapped to the grid while snapping is on, and an outline named after them while they are read (ARR-026), drawn over the arrangement panel (`components/daw/drop-overlay.tsx`).
 
 ### G-006 Automation is a share of the song
 A track's automation is only its volume and pan, and its points are fractions of the arrangement's length: `set-duration` stretches every envelope, and `insert-time` and `remove-time` move the clips but leave the envelopes where they were.
