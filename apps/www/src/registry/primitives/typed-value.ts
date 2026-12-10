@@ -3,6 +3,8 @@ import { formatNumber } from "@ui-sdk/core/number";
 
 /** What a field reads typed text with, asked as each key comes. */
 export interface TypedValue {
+  /** Takes a value typed and read by `parse`, on Enter or on leaving the field with text changed: with it, the field commits what was typed itself, where a number input that never saw the typing would commit what it last held. */
+  commit?: (value: number, event: Event) => void;
   /** What the field takes, said when typed text is refused: "Type a value from 20 Hz to 20000 Hz." */
   hint: string;
   /** Reads typed text as the value's owner does (`2k`, `2 kHz`), or returns `undefined` for text that is no value. */
@@ -15,6 +17,7 @@ export interface TypedValue {
 
 /** What a field reads typed text with, from what the field is given: the parse of the value it shows, and how it writes numbers. */
 export function typedValueOf(options: {
+  commit?: (value: number, event: Event) => void;
   format?: Intl.NumberFormatOptions;
   locale?: string;
   max?: number;
@@ -31,6 +34,7 @@ export function typedValueOf(options: {
       options.min === undefined || options.max === undefined
         ? "Type a number."
         : `Type a value from ${write(options.min)}${unit} to ${write(options.max)}${unit}.`,
+    ...(options.commit ? { commit: options.commit } : {}),
     parse: options.parse,
     shown: write(options.value),
     write,
@@ -108,6 +112,7 @@ export function bindTypedValue(
     const value = valueOf(typed, input.value);
     if (typeof value === "number") {
       retype(input, typed.write(value));
+      typed.commit?.(value, event);
     }
     if (value !== undefined) {
       return;
@@ -126,8 +131,12 @@ export function bindTypedValue(
       return;
     }
     const value = valueOf(typed, input.value);
+    const changed = input.value.trim() !== typed.shown;
     if (value !== null) {
       retype(input, value === undefined ? typed.shown : typed.write(value));
+    }
+    if (typeof value === "number" && changed) {
+      typed.commit?.(value, event);
     }
     accepted(input);
   };

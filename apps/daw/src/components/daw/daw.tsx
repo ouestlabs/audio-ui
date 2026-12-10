@@ -504,7 +504,6 @@ export function Daw({
             ? { onOpen: files.open, onSave: files.save, onSaveAs: files.saveAs }
             : {})}
           session={session}
-          volume={volume}
         />
         <div className="flex min-h-0 flex-1">
           <LibraryPanel

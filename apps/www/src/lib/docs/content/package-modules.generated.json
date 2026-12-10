@@ -2916,9 +2916,19 @@
     "audiojs": [],
     "exports": [
       {
+        "kind": "const",
+        "name": "TRANSPOSE_RANGE",
+        "summary": "How far a clip of notes may be transposed, in semitones."
+      },
+      {
+        "kind": "const",
+        "name": "GAIN_RANGE",
+        "summary": "The gain a clip may have of its own, in dB."
+      },
+      {
         "kind": "interface",
         "name": "ClipEdit",
-        "summary": "What was asked of which clips: what an engine or a log hears."
+        "summary": ""
       },
       {
         "kind": "interface",

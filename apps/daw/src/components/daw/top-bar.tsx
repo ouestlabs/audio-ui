@@ -21,7 +21,6 @@ import {
 import type { ArrangementSession } from "@/lib/arrangement-session";
 import { SCORE_ACCEPT } from "@/lib/daw/scores";
 import { transportSwitchKeys } from "@/lib/models/arrangement/transport-keys";
-import type { Parameter } from "@/lib/models/parameter";
 
 /** Whether the transport plays or records, as the wordmark's mark shows it. */
 function useActivity({ recording, transport }: ArrangementSession) {
@@ -43,8 +42,9 @@ function useActivity({ recording, transport }: ArrangementSession) {
 
 /**
  * The workstation's one bar: the brand, the transport over the session's
- * models (play, the loop, the position, the tempo, recording, the metronome
- * and the main volume), the history of its edits, and the project's menu.
+ * models (play, the loop, the position, the tempo, recording and the
+ * metronome), the history of its edits, and the project's menu. The main
+ * volume is the mixer's.
  */
 export function TopBar({
   exporting = false,
@@ -59,7 +59,6 @@ export function TopBar({
   onSettings,
   onShortcuts,
   session,
-  volume,
 }: {
   /** Whether an export runs: another waits for it. */
   exporting?: boolean;
@@ -83,8 +82,6 @@ export function TopBar({
   /** Opens the settings on the list of shortcuts. */
   onShortcuts: () => void;
   session: ArrangementSession;
-  /** The whole mix's volume, in dB. */
-  volume: Parameter;
 }) {
   // The wordmark's mark shows what the DAW does: it records or plays.
   useSway(useActivity(session));
@@ -202,7 +199,6 @@ export function TopBar({
           recording={session.recording}
           shortcuts={transportSwitchKeys}
           transport={session.transport}
-          volume={volume}
         />
       </div>
       <HistoryButtons history={session.history} />

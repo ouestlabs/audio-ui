@@ -217,14 +217,19 @@ function NumberParameterField({
           parse,
           unit: typeof unit === "string" ? unit : undefined,
           value,
+          commit: (next, event) => typedCommit.current(next, event),
         })
       : undefined;
   });
 
   const handleValueChange = useCallback(
     (next: number | null, details: ChangeDetails) => {
-      // While it is being typed the field keeps its own text.
-      if (next === null || details.reason === "input-change") {
+      // While it is being typed the field keeps its own text, and what is typed is committed by the typed value, which reads it (the number input underneath never sees it).
+      if (
+        next === null ||
+        details.reason === "input-change" ||
+        (parse && details.reason === "input-commit")
+      ) {
         return;
       }
       onValueChange?.(next, details);
@@ -232,17 +237,33 @@ function NumberParameterField({
         setOwn(next);
       }
     },
-    [onValueChange, valueProp]
+    [onValueChange, parse, valueProp]
   );
 
   const handleCommit = useCallback(
-    (next: number | null) => {
-      if (next !== null) {
+    (next: number | null, details?: { reason?: string }) => {
+      if (next !== null && !(parse && details?.reason === "input-commit")) {
         onValueCommit?.(next);
       }
     },
-    [onValueCommit]
+    [onValueCommit, parse]
   );
+
+  /** A value typed and read by `parse`, committed as the field's own. */
+  const typedCommit = useRef<(next: number, event: Event) => void>(
+    () => undefined
+  );
+  typedCommit.current = (next, event) => {
+    const details = detailsOf("input-commit", event);
+    onValueChange?.(next, details);
+    if (details.canceled) {
+      return;
+    }
+    if (valueProp === undefined) {
+      setOwn(next);
+    }
+    onValueCommit?.(next);
+  };
 
   // What a double click on the label or the unit returns to, as the props are now.
   const resetting = useRef<FieldReset | undefined>(undefined);
