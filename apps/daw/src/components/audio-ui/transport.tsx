@@ -106,7 +106,7 @@ export const transportParts = Object.freeze({
   ),
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":
-    "h-3 cursor-pointer appearance-none bg-transparent outline-none disabled:cursor-default disabled:opacity-50 [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--primary)_var(--transport-played,0%),var(--muted)_var(--transport-played,0%))] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:box-border [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-ring [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:ring-ring/50 [&::-webkit-slider-thumb]:transition-[color,box-shadow] hover:[&::-webkit-slider-thumb]:ring-3 focus-visible:[&::-webkit-slider-thumb]:ring-3 active:[&::-webkit-slider-thumb]:ring-3 [&::-moz-range-track]:h-1 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-muted [&::-moz-range-progress]:h-1 [&::-moz-range-progress]:rounded-full [&::-moz-range-progress]:bg-primary [&::-moz-range-thumb]:box-border [&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-ring [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:ring-ring/50 [&::-moz-range-thumb]:transition-[color,box-shadow] hover:[&::-moz-range-thumb]:ring-3 focus-visible:[&::-moz-range-thumb]:ring-3 active:[&::-moz-range-thumb]:ring-3 min-w-24 flex-1 @max-2xl/transport:hidden",
+    "h-3 cursor-pointer appearance-none bg-transparent outline-none disabled:cursor-default disabled:opacity-50 [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:rounded-none [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--primary)_var(--transport-played,0%),var(--muted)_var(--transport-played,0%))] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:box-border [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:rounded-none [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-ring [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:ring-ring/50 [&::-webkit-slider-thumb]:transition-[color,box-shadow] hover:[&::-webkit-slider-thumb]:ring-1 focus-visible:[&::-webkit-slider-thumb]:ring-1 active:[&::-webkit-slider-thumb]:ring-1 [&::-moz-range-track]:h-1 [&::-moz-range-track]:rounded-none [&::-moz-range-track]:bg-muted [&::-moz-range-progress]:h-1 [&::-moz-range-progress]:rounded-none [&::-moz-range-progress]:bg-primary [&::-moz-range-thumb]:box-border [&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-none [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-ring [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:ring-ring/50 [&::-moz-range-thumb]:transition-[color,box-shadow] hover:[&::-moz-range-thumb]:ring-1 focus-visible:[&::-moz-range-thumb]:ring-1 active:[&::-moz-range-thumb]:ring-1 min-w-24 flex-1 @max-2xl/transport:hidden",
   "transport-time":
     "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums @max-2xl/transport:hidden",
 });
@@ -396,6 +396,8 @@ export type TransportProps = Omit<
   punchable?: boolean;
   /** Shows the record button, after play: `recording` and `onRecordingChange` hold what it shows. */
   recordable?: boolean;
+  /** Shows the seek between the position and the time: a bar over an arrangement, whose ruler seeks, can leave it out. @default true */
+  seekable?: boolean;
   /** The keys the app answers for the switches, said in their hints. */
   shortcuts?: TransportShortcuts;
 };
@@ -417,6 +419,7 @@ export function Transport({
   metronomable = false,
   punchable = false,
   recordable = false,
+  seekable = true,
   shortcuts,
   ...props
 }: TransportProps) {
@@ -516,9 +519,11 @@ export function Transport({
           <TransportPrimitive.Position
             className={transportParts["transport-position"]}
           />
-          <TransportPrimitive.Seek
-            className={transportParts["transport-seek"]}
-          />
+          {seekable ? (
+            <TransportPrimitive.Seek
+              className={transportParts["transport-seek"]}
+            />
+          ) : null}
           <TransportPrimitive.Time
             className={transportParts["transport-time"]}
           />

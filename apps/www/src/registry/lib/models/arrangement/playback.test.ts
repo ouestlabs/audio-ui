@@ -99,6 +99,18 @@ describe("the clips a track plays", () => {
     });
   });
 
+  it("plays a clip at its own gain, in dB, and leaves none out at 0", () => {
+    const [louder] = audioClipsOf(
+      [clip({ gain: -6 })],
+      "drums",
+      sourceOf,
+      at120
+    );
+    expect(louder?.clip.gain).toBe(-6);
+    const [plain] = audioClipsOf([clip({})], "drums", sourceOf, at120);
+    expect(plain?.clip.gain).toBeUndefined();
+  });
+
   it("mirrors a reversed clip: the end of its stretch heard first", () => {
     const [heard] = audioClipsOf(
       [clip({ length: 4, offset: 2, reversed: true, start: 0 })],
@@ -181,6 +193,17 @@ describe("the notes a track plays", () => {
       { end: 3, pitch: 60, start: 1, velocity: 0.5 },
       { end: 11, pitch: 64, start: 9, velocity: 0.5 },
     ]);
+  });
+
+  it("plays a transposed clip's notes that far up or down, held in the MIDI range", () => {
+    const notesOf = () => [
+      { at: 0, length: 1, pitch: 60, velocity: 0.5 },
+      { at: 1, length: 1, pitch: 125, velocity: 0.5 },
+    ];
+    const notes = notesOfTrack([clip({ lane: "keys", transpose: 5 })], "keys", {
+      notesOf,
+    });
+    expect(notes.map((note) => note.pitch)).toEqual([65, 127]);
   });
 
   it("plays no deactivated note, and says how likely each one plays and how far its velocity strays", () => {

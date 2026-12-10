@@ -72,15 +72,30 @@ function useTrackParameter(
   return parameter;
 }
 
+/** A send's name in a strip: its return's letter, by the returns' order, A for the first. */
+const sendLetter = (tracks: Tracks, returnId: string | undefined) => {
+  const index = tracks
+    .get()
+    .filter((each) => each.kind === "return")
+    .findIndex((each) => each.id === returnId);
+  return index >= 0 && index < 26 ? String.fromCharCode(65 + index) : "";
+};
+
 /** A knob of a strip, a send or the pan, its short name over it. */
 function StripKnob({
   descriptor,
   name,
+  size = "sm",
+  title,
   track,
   tracks,
 }: {
   descriptor: ParameterDescriptor;
   name: string;
+  /** A send is smaller than the pan, two to a row. @default "sm" */
+  size?: "sm" | "xs";
+  /** Its whole name, where `name` is short. */
+  title?: string;
   track: string;
   tracks: Tracks;
 }) {
@@ -88,12 +103,15 @@ function StripKnob({
     useTrackParameter(tracks, track, descriptor)
   );
   return (
-    <div className="flex flex-col items-center gap-0.5">
-      <span className="max-w-full truncate text-[0.625rem] text-muted-foreground">
+    <div className="flex shrink-0 flex-col items-center gap-0.5">
+      <span
+        className="max-w-full truncate text-[0.625rem] text-muted-foreground"
+        title={title}
+      >
         {name}
       </span>
       {/* Its value shows over what is under it, while it is turned: no room kept for it, so the fader has more. */}
-      <Knob {...control} className="data-readout:mb-0" size="sm" />
+      <Knob {...control} className="data-readout:mb-0" size={size} />
     </div>
   );
 }
@@ -119,7 +137,7 @@ function StripMeter({ levels }: { levels: Levels }) {
 function StripLevel({ levels, volume }: { levels: Levels; volume: Parameter }) {
   const { travel } = useParameter(volume);
   return (
-    <div className="flex min-h-0 flex-1 items-stretch justify-center gap-1 [--fader-min-height:0px]">
+    <div className="flex min-h-20 flex-1 items-stretch justify-center gap-1 [--fader-min-height:0px]">
       <Fader {...travel} className="h-full" size="sm" />
       <StripMeter levels={levels} />
     </div>
@@ -158,19 +176,38 @@ function Strip({
       data-slot="mixer-strip"
       role="group"
     >
-      <span className="w-full truncate text-center font-medium text-xs">
+      <span className="w-full shrink-0 truncate text-center font-medium text-xs">
         {track.name}
       </span>
-      {sends.map((each) => (
-        <StripKnob
-          descriptor={each}
-          key={each.id}
-          name={tracks.trackOf(returnOfSend(each.id))?.name ?? each.label}
-          track={track.id}
-          tracks={tracks}
-        />
-      ))}
-      {panOf ? (
+      {sends.length > 0 ? (
+        // Two knobs a row, the sends by their return's letter and then the pan, nothing clipped: a value shown while one turns goes over its neighbours.
+        <div
+          className="grid w-full shrink-0 grid-cols-2 gap-x-1 gap-y-1.5"
+          data-slot="mixer-sends"
+        >
+          {sends.map((each) => (
+            <StripKnob
+              descriptor={each}
+              key={each.id}
+              name={sendLetter(tracks, returnOfSend(each.id)) || each.label}
+              size="xs"
+              title={tracks.trackOf(returnOfSend(each.id))?.name ?? each.label}
+              track={track.id}
+              tracks={tracks}
+            />
+          ))}
+          {panOf ? (
+            <StripKnob
+              descriptor={panOf}
+              name={panOf.label}
+              size="xs"
+              track={track.id}
+              tracks={tracks}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {panOf && sends.length === 0 ? (
         <StripKnob
           descriptor={panOf}
           name={panOf.label}
@@ -190,7 +227,7 @@ function Strip({
       )}
       <ToggleGroup
         aria-label={`${track.name} switches`}
-        className="w-full min-w-0"
+        className="w-full min-w-0 shrink-0"
         multiple
         size="sm"
         spacing={1}

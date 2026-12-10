@@ -174,6 +174,8 @@ export function createArrangementSession(options: {
   history.track(markers);
   history.track(meter);
   history.track(edges);
+  // The song's tempo, typed, dragged or set by an agent: one step each.
+  history.track(transport.tempo);
   const clipView = createClipView({
     batch: history.batch,
     // A split of the notes cuts where the transport is.

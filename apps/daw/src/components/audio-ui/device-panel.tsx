@@ -331,7 +331,7 @@ function DeviceFrame({ children, className, signal }: DeviceFrameProps) {
   return (
     <div
       className={cn(
-        "rounded-xl [--device-radius:calc(var(--radius)+4px)] group/device flex w-full min-w-0 flex-col overflow-hidden border bg-card",
+        "rounded-none [--device-radius:0px] group/device flex w-full min-w-0 flex-col overflow-hidden border bg-card",
         className
       )}
       data-frame=""

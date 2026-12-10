@@ -8,6 +8,7 @@
  */
 import type { ArrangementData } from "@/lib/arrangement-session";
 import type { TrackDevice } from "@/lib/models/chain/rack";
+import { GAIN_RANGE, TRANSPOSE_RANGE } from "@/lib/models/clips";
 import { CLIP_COLORS, type Item } from "@/lib/models/sequence";
 import type { ClipSource } from "@/lib/models/sources";
 import { sendId, type Track } from "@/lib/models/tracks";
@@ -153,11 +154,36 @@ function trackOf(
 /** What of a clip the models have no place for. */
 function lostOf(clip: OlderClip): string[] {
   return [
-    clip.gain !== undefined && clip.gain !== 1 ? "a clip's own gain" : "",
     clip.warp?.length ? "warp markers" : "",
-    clip.transpose ? "a clip's transposition" : "",
+    clip.transpose && clip.notes === undefined
+      ? "an audio clip's transposition"
+      : "",
     clip.scale || clip.swing ? "a clip's scale and swing" : "",
   ].filter(Boolean);
+}
+
+/** A clip's own gain, a ratio there, in dB here as far as a clip's goes: none for notes or at unity. */
+function gainOf(clip: OlderClip): Pick<Item, "gain"> {
+  if (clip.notes !== undefined || clip.gain === undefined || clip.gain === 1) {
+    return {};
+  }
+  const db = Math.min(
+    GAIN_RANGE[1],
+    Math.max(GAIN_RANGE[0], round(decibels(clip.gain)))
+  );
+  return db === 0 ? {} : { gain: db };
+}
+
+/** A clip of notes' transposition, in whole semitones as far as a clip's goes: an audio clip's is left out. */
+function transposeOf(clip: OlderClip): Pick<Item, "transpose"> {
+  if (clip.notes === undefined || !clip.transpose) {
+    return {};
+  }
+  const semitones = Math.min(
+    TRANSPOSE_RANGE[1],
+    Math.max(TRANSPOSE_RANGE[0], Math.round(clip.transpose))
+  );
+  return semitones === 0 ? {} : { transpose: semitones };
 }
 
 /** A clip as the models place it, playing `source`. */
@@ -176,6 +202,7 @@ function itemOf(
     ...(clip.disabled ? { muted: true } : {}),
     ...(clip.value.fadeIn > 0 ? { fadeIn: beats(clip.value.fadeIn) } : {}),
     ...(clip.value.fadeOut > 0 ? { fadeOut: beats(clip.value.fadeOut) } : {}),
+    ...gainOf(clip),
     id: clip.id,
     lane: clip.track,
     length: beats(clip.value.length),
@@ -187,6 +214,7 @@ function itemOf(
     ...(clip.reversed ? { reversed: true } : {}),
     source,
     start: beats(clip.value.start),
+    ...transposeOf(clip),
   };
 }
 

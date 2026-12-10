@@ -532,6 +532,75 @@ describe("return tracks and the sends to them", () => {
     return { sequence, tracks };
   }
 
+  it("keep the returns after every other track, whatever adds or moves one", () => {
+    const { sequence, tracks } = withReturn();
+    const order = () => tracks.get().map((each) => each.name);
+    expect(tracks.add("Bass", "A Reverb")).toMatchObject({
+      ok: true,
+      place: 2,
+    });
+    expect(order()).toEqual(["Drums", "Bass", "A Reverb"]);
+    tracks.move("A Reverb", "up");
+    expect(order()).toEqual(["Drums", "Bass", "A Reverb"]);
+    tracks.move("Drums", 3);
+    expect(order()).toEqual(["Bass", "Drums", "A Reverb"]);
+    expect(sequence.lanes().map((lane) => lane.label)).toEqual([
+      "Bass",
+      "Drums",
+      "A Reverb",
+    ]);
+  });
+
+  it("name a new return by the next letter free", () => {
+    const { tracks } = withReturn();
+    tracks.add(undefined, undefined, undefined, "return");
+    tracks.add(undefined, undefined, undefined, "return");
+    expect(tracks.get().map((each) => each.name)).toEqual([
+      "Drums",
+      "A Reverb",
+      "B Return",
+      "C Return",
+    ]);
+  });
+
+  it("put a return saved among the other tracks after them", () => {
+    const sequence = createSequence(
+      {
+        id: "song",
+        kind: "clips",
+        label: "Song",
+        lanes: [
+          { id: "verb", label: "A Reverb" },
+          { id: "drums", label: "Drums" },
+        ],
+        length: 32,
+        step: 1,
+      },
+      { items: [] }
+    );
+    const tracks = createTracks({
+      initial: [{ id: "verb", kind: "return" }],
+      parameters: [VOLUME],
+      sequence,
+    });
+    expect(tracks.get().map((each) => each.name)).toEqual([
+      "Drums",
+      "A Reverb",
+    ]);
+    expect(sequence.lanes().map((lane) => lane.id)).toEqual(["drums", "verb"]);
+  });
+
+  it("arm every track but a return, which records nothing", () => {
+    const { tracks } = withReturn();
+    expect((tracks.arm("A Reverb") as { error?: string }).error).toBe(
+      "A return or a group records nothing: arm an audio or a MIDI track."
+    );
+    expect(tracks.trackOf("verb")?.armed).toBeFalsy();
+    expect(tracks.arm(["drums", "verb"]).ok).toBe(true);
+    expect(tracks.trackOf("drums")?.armed).toBe(true);
+    expect(tracks.trackOf("verb")?.armed).toBeFalsy();
+  });
+
   it("give every track but a return a send to each return, off until raised", () => {
     const { tracks } = withReturn();
     const drums = tracks.trackOf("drums");

@@ -87,7 +87,7 @@ export const checks: Checks = {
         folder.files.includes("Kick.wav"),
         `the samples are ${folder.files.join(", ")}`
       );
-      await page.getByRole("button", { name: "Project" }).click();
+      await page.getByRole("menuitem", { name: "File", exact: true }).click();
       await page.getByRole("menuitem", { name: "New project" }).click();
       await page.waitForFunction(
         () =>
@@ -114,7 +114,7 @@ export const checks: Checks = {
         .waitFor();
       const lanes = (await laneIds(page)).length;
       const download = page.waitForEvent("download", { timeout: 30_000 });
-      await page.getByRole("button", { name: "Project" }).click();
+      await page.getByRole("menuitem", { name: "File", exact: true }).click();
       await page.getByRole("menuitem", { name: "Export DAWproject…" }).click();
       const saved = await (await download).path();
       const bytes = new Uint8Array(await Bun.file(saved).arrayBuffer());
@@ -151,7 +151,7 @@ export const checks: Checks = {
       await addFromLibrary(page, "Space", "Delay");
       await page.waitForFunction(hasDelay);
       await waitSaved(page);
-      await page.getByRole("button", { name: "Project" }).click();
+      await page.getByRole("menuitem", { name: "File", exact: true }).click();
       await page.getByRole("menuitem", { name: "New project" }).click();
       await page.waitForFunction(
         () =>

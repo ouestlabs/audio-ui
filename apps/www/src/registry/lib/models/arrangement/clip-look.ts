@@ -19,12 +19,13 @@ export const hueOf = (color: ClipColor | OwnColor) =>
 export const CLIP_LOOK_CLASS =
   "data-[muted]:[--primary:var(--muted-foreground)] data-[muted]:[&_[data-slot=timeline-clip-header]]:line-through";
 
-/** How a clip shows its colour, that it is deactivated, and that it plays backwards: the same in every view. */
+/** How a clip shows its colour, that it is deactivated, that it plays backwards and how far it transposes: the same in every view. */
 export function clipLook(clip: {
   color?: ClipColor | OwnColor;
   muted: boolean;
   name: string;
   reversed: boolean;
+  transpose?: number;
 }) {
   const style: Record<`--${string}`, string> = {};
   if (clip.color && !clip.muted) {
@@ -33,7 +34,15 @@ export function clipLook(clip: {
   return {
     "data-muted": clip.muted ? "" : undefined,
     style,
-    title: clip.reversed ? `${clip.name} (reversed)` : clip.name,
+    title: [
+      clip.name,
+      clip.reversed ? "(reversed)" : "",
+      clip.transpose
+        ? `(${clip.transpose > 0 ? "+" : ""}${clip.transpose} st)`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" "),
   };
 }
 

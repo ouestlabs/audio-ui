@@ -479,7 +479,7 @@ function DeviceChain({
         ? createPortal(
             <div
               aria-hidden="true"
-              className="rounded-xl [--device-radius:calc(var(--radius)+4px)] pointer-events-none fixed z-50 flex h-7 max-w-48 items-center border bg-card px-2.5 font-medium text-xs shadow-lg"
+              className="rounded-none [--device-radius:0px] pointer-events-none fixed z-50 flex h-7 max-w-48 items-center border bg-card px-2.5 font-medium text-xs shadow-lg"
               data-slot="device-chain-ghost"
               ref={ghostRef}
               style={{ left: lifted.left, top: lifted.top }}
@@ -732,7 +732,7 @@ function DeviceChainSlot({
 
   const content = folded ? (
     <div
-      className="rounded-xl [--device-radius:calc(var(--radius)+4px)] flex h-full w-8 cursor-pointer flex-col items-center gap-1 border bg-card p-1 [&_button:not([aria-pressed])]:rounded-[max(0px,calc(var(--device-radius,0.5rem)-0.375rem))]"
+      className="rounded-none [--device-radius:0px] flex h-full w-8 cursor-pointer flex-col items-center gap-1 border bg-card p-1 [&_button:not([aria-pressed])]:rounded-[max(0px,calc(var(--device-radius,0.5rem)-0.375rem))]"
       data-frame=""
       data-slot="device-chain-strip"
     >
@@ -822,7 +822,7 @@ function DeviceChainAdd({
   return (
     <button
       className={cn(
-        "rounded-xl [--device-radius:calc(var(--radius)+4px)] flex w-36 shrink-0 flex-col items-center justify-center gap-1 border border-dashed px-3 text-center text-muted-foreground text-xs transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-over:border-primary data-over:bg-primary/10",
+        "rounded-none [--device-radius:0px] flex w-36 shrink-0 flex-col items-center justify-center gap-1 border border-dashed px-3 text-center text-muted-foreground text-xs transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-over:border-primary data-over:bg-primary/10",
         className
       )}
       data-over={dropIndex === order.length ? "" : undefined}

@@ -88,6 +88,32 @@ export const lanesFor = (list: readonly Track[]): Lane[] =>
     })),
   ]);
 
+/** A new return's name: the first letter no return's name starts with, as "B Return" after "A Reverb". */
+const returnName = (tracks: readonly Track[]) => {
+  const taken = new Set(
+    tracks
+      .filter((track) => track.kind === "return")
+      .map((track) => track.name.split(" ")[0])
+  );
+  const letter =
+    [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find((each) => !taken.has(each)) ??
+    String(taken.size + 1);
+  return `${letter} Return`;
+};
+
+/** The tracks with their returns after every other, each in its order: no track goes between the returns and the rest. */
+const returnsLast = (tracks: readonly Track[]): readonly Track[] =>
+  tracks.some(
+    (track, index) =>
+      track.kind === "return" &&
+      tracks.slice(index + 1).some((after) => after.kind !== "return")
+  )
+    ? [
+        ...tracks.filter((track) => track.kind !== "return"),
+        ...tracks.filter((track) => track.kind === "return"),
+      ]
+    : tracks;
+
 /** A new track's kind, as it holds it: none for an audio track, the default. */
 const kindPart = (kind: unknown): Pick<Track, "kind"> =>
   kind === undefined || kind === "audio" ? {} : { kind: kind as TrackKind };
@@ -394,8 +420,11 @@ export function createTracks(options: {
   /** A track's parameters: every track's, its sends to the returns there are now unless it is one, then its own. */
   const paramsOf = (track: Pick<Track, "kind" | "parameters">) =>
     parametersOf(track, common, sendsFor(tracks));
+  // A return saved among the other tracks goes after them; the sequence's lanes follow.
+  const ordered = returnsLast(tracks);
   // Tracks with take lanes from the start: the sequence has them too.
-  if (tracks.some((track) => track.takes?.length)) {
+  if (ordered !== tracks || tracks.some((track) => track.takes?.length)) {
+    tracks = ordered;
     sequence.setLanes(lanesFor(tracks), { reason: "lanes" });
   }
   automation?.setLanes(automationLanesFor(tracks, common), {
@@ -423,11 +452,12 @@ export function createTracks(options: {
 
   /** Puts `next` in, told as a change: committed too unless a gesture holds it or `commit` is false. */
   const replace = (
-    next: readonly Track[],
+    asked: readonly Track[],
     told: { reason: string; source: Source },
     commit = true
   ) => {
     const previous = tracks;
+    const next = returnsLast(asked);
     tracks = next;
     // The clips' lanes first, so what hears the tracks finds their clips there.
     if (lanesOf(previous) !== lanesOf(next)) {
@@ -553,6 +583,9 @@ export function createTracks(options: {
         .map((track) => track.id),
     };
   };
+
+  const records = (track: Track | undefined) =>
+    track !== undefined && track.kind !== "return" && track.kind !== "group";
 
   const namesOf = (ids: readonly string[]) =>
     ids.map((id) => trackOf(id)?.name ?? id);
@@ -718,6 +751,12 @@ export function createTracks(options: {
     return { fitted: now, ok: true };
   };
 
+  /** A new track's name, none given: a return's next letter, else the next free "Track". */
+  const newName = (kind: unknown) =>
+    kind === "return"
+      ? returnName(tracks)
+      : freeName("Track", tracks.length + 1);
+
   const add: Tracks["add"] = (name, after, from, kind) => {
     const origin = from ?? {};
     if (name !== undefined && (typeof name !== "string" || !name.trim())) {
@@ -728,10 +767,7 @@ export function createTracks(options: {
         `A track is ${TRACK_KINDS.map((each) => `"${each}"`).join(", ")}. ${JSON.stringify(kind)} is not.`
       );
     }
-    const wanted =
-      typeof name === "string"
-        ? name.trim()
-        : freeName("Track", tracks.length + 1);
+    const wanted = typeof name === "string" ? name.trim() : newName(kind);
     if (nameTaken(wanted)) {
       return refuse(
         `Another track is named ${wanted}: a name is a track's own.`
@@ -754,7 +790,11 @@ export function createTracks(options: {
     };
     replace(tracks.toSpliced(index, 0, fresh), toldAs(origin, "add"));
     selection?.place(selection.get().marker, fresh.id, toldAs(origin, "add"));
-    return { ok: true, place: index + 1, track: wanted };
+    return {
+      ok: true,
+      place: tracks.findIndex((each) => each.id === fresh.id) + 1,
+      track: wanted,
+    };
   };
 
   /** Edits the clips, then the automation's points, each item asking for its edits: the first refused stops there. */
@@ -920,7 +960,7 @@ export function createTracks(options: {
     }
     return {
       ok: true,
-      order: next.map((track) => track.name),
+      order: tracks.map((track) => track.name),
     };
   };
 
@@ -1049,8 +1089,19 @@ export function createTracks(options: {
     flag("muted", asked, on, false, origin);
   const solo: Tracks["solo"] = (asked, on, also = false, origin = {}) =>
     flag("soloed", asked, on, exclusive && !also, origin);
-  const arm: Tracks["arm"] = (asked, on, also = false, origin = {}) =>
-    flag("armed", asked, on, exclusive && !also, origin);
+  /** Arms the tracks that record, an audio or a MIDI one: a return or a group takes no clip. */
+  const arm: Tracks["arm"] = (asked, on, also = false, origin = {}) => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const ids = found.ids.filter((id) => records(trackOf(id)));
+    return ids.length > 0
+      ? flag("armed", ids, on, exclusive && !also, origin)
+      : refuse(
+          "A return or a group records nothing: arm an audio or a MIDI track."
+        );
+  };
 
   const all = () => tracks.map((track) => track.id);
 

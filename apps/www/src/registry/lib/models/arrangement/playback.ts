@@ -106,6 +106,10 @@ function fadesOf(items: readonly Item[], item: Item) {
   };
 }
 
+/** A clip's own gain, as the clip player takes it: none at 0. */
+const gainOf = (item: Item): { gain?: number } =>
+  item.gain ? { gain: item.gain } : {};
+
 /**
  * The audio clips the track `track` plays, as the clip player reads them, in
  * seconds of the arrangement: each stretch of a sound a clip plays (a joined
@@ -162,6 +166,7 @@ export function audioClipsOf(
       return [
         {
           clip: {
+            ...gainOf(item),
             reversed: played.reversed,
             sourceLength: lengthOf(source).seconds,
             value: {
@@ -192,7 +197,7 @@ export interface HeardNote {
   velocity: number;
 }
 
-/** The notes the track `track` plays, in the order they start: those of its clips, each where its clip puts it, none of a deactivated clip and no deactivated note. Pure. */
+/** The notes the track `track` plays, in the order they start: those of its clips, each where its clip puts it and as far up or down as it transposes them, none of a deactivated clip and no deactivated note. Pure. */
 export function notesOfTrack(
   items: readonly Item[],
   track: string,
@@ -206,7 +211,7 @@ export function notesOfTrack(
         .filter((note) => !note.muted)
         .map((note) => ({
           end: item.start + note.at + note.length,
-          pitch: note.pitch,
+          pitch: Math.min(127, Math.max(0, note.pitch + (item.transpose ?? 0))),
           start: item.start + note.at,
           velocity: note.velocity,
           ...(note.chance === undefined ? {} : { chance: note.chance }),

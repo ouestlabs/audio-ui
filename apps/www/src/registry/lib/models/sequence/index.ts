@@ -166,6 +166,8 @@ export interface Item {
   fadeOut?: number;
   /** How a clip's fade out falls. @default "linear" */
   fadeOutShape?: FadeShape;
+  /** A clip's own gain, in dB: what it plays, that much louder or quieter. Left out, 0. */
+  gain?: number;
   id: string;
   lane: string;
   /** Beats it lasts. */
@@ -192,6 +194,8 @@ export interface Item {
   source?: string;
   /** Beats from the start. */
   start: number;
+  /** A clip of notes played that many semitones up (positive) or down: left out, as written. */
+  transpose?: number;
   /** An automation point's value. */
   value?: number;
   /** How hard a step or a note plays, above 0 and up to 1. */

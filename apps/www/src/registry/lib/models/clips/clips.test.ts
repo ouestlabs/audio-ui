@@ -469,3 +469,51 @@ describe("the clips of notes", () => {
     expect(reversed).toEqual(["beat"]);
   });
 });
+
+describe("a clip's gain", () => {
+  it("is set in dB, whole, and 0 leaves it out", () => {
+    const { clips, history, sequence } = song();
+    expect(clips.gain(-6, "Beat").ok).toBe(true);
+    expect(sequence.get().find((item) => item.id === "beat")?.gain).toBe(-6);
+    expect(clips.gain(0, "Beat").ok).toBe(true);
+    expect(
+      sequence.get().find((item) => item.id === "beat")?.gain
+    ).toBeUndefined();
+    history.undo();
+    expect(sequence.get().find((item) => item.id === "beat")?.gain).toBe(-6);
+  });
+
+  it("refuses a value out of its range, and notes", () => {
+    const { clips } = song(["groove"]);
+    expect(errorOf(clips.gain(30, "Beat"))).toBe(
+      "A clip's gain is a number of dB from -70 to +24. 30 is not."
+    );
+    expect(errorOf(clips.gain("-3", "Beat"))).toContain("is not");
+    expect(errorOf(clips.gain(-3, "Groove"))).toBe(
+      "Notes have no gain of their own: only a clip of sound does."
+    );
+  });
+});
+
+describe("a clip's transposition", () => {
+  it("moves a clip of notes by whole semitones, 0 leaves it out", () => {
+    const { clips, sequence } = song(["groove"]);
+    expect(clips.transpose(3, "Groove").ok).toBe(true);
+    expect(sequence.get().find((item) => item.id === "groove")?.transpose).toBe(
+      3
+    );
+    expect(clips.transpose(0, "Groove").ok).toBe(true);
+    expect(
+      sequence.get().find((item) => item.id === "groove")?.transpose
+    ).toBeUndefined();
+  });
+
+  it("refuses half a semitone, too far, and a clip of sound", () => {
+    const { clips } = song(["groove"]);
+    expect(errorOf(clips.transpose(0.5, "Groove"))).toContain("0.5 is not");
+    expect(errorOf(clips.transpose(60, "Groove"))).toContain("60 is not");
+    expect(errorOf(clips.transpose(2, "Beat"))).toBe(
+      "A clip of sound does not transpose here: only a clip of notes does."
+    );
+  });
+});

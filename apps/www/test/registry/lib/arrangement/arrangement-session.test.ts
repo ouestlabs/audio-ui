@@ -98,4 +98,14 @@ describe("createArrangementSession", () => {
     session.history.undo();
     expect(session.data().clips).toHaveLength(2);
   });
+
+  test("a change of tempo is one step of its history", () => {
+    const session = sessionOf(DATA);
+    session.transport.tempo.set(140);
+    expect(session.data().bpm).toBe(140);
+    session.history.undo();
+    expect(session.data().bpm).toBe(100);
+    session.history.redo();
+    expect(session.data().bpm).toBe(140);
+  });
 });
