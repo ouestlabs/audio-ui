@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useId } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,10 +16,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import {
   DEFAULT_EXPORT,
+  dithers,
   EXPORT_FORMATS,
   type ExportSettings,
+  NORMALIZATIONS,
+  type Normalize,
 } from "@/lib/daw/export";
 import { useSavedState } from "./use-saved-view";
 
@@ -39,8 +43,9 @@ const qualityLabel = (value: number, bits: boolean) => {
 };
 
 /**
- * The export's dialog (EXP-003): the format, and its bit depth or its
- * bitrate, kept for the next export. Export renders what `range` says.
+ * The export's dialog (EXP-003 to EXP-005): the format, its bit depth or its
+ * bitrate, its normalization and its dither, kept for the next export.
+ * Export renders what `range` says.
  */
 export function ExportDialog({
   onExport,
@@ -67,12 +72,14 @@ export function ExportDialog({
     (value: unknown) => {
       const next = EXPORT_FORMATS.find((each) => each.format === value);
       if (next) {
-        setSettings({
+        setSettings((current) => ({
+          dither: current.dither,
           format: next.format,
+          normalize: current.normalize,
           ...(next.bitDepths
             ? { bitDepth: next.bitDepths.at(-2) ?? next.bitDepths[0] }
             : { bitrate: next.bitrates?.at(-1) }),
-        });
+        }));
       }
     },
     [setSettings]
@@ -89,6 +96,18 @@ export function ExportDialog({
       ),
     [bits, setSettings]
   );
+  const pickNormalize = useCallback(
+    (value: unknown) =>
+      setSettings((current) => ({ ...current, normalize: value as Normalize })),
+    [setSettings]
+  );
+  const turnDither = useCallback(
+    (on: boolean) => setSettings((current) => ({ ...current, dither: on })),
+    [setSettings]
+  );
+  const ditherId = useId();
+  // Dither is a choice only where it would be made: below 32 bits, in samples.
+  const ditherable = dithers({ ...settings, dither: true });
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   const exportNow = useCallback(() => {
     onExport(settings);
@@ -100,8 +119,7 @@ export function ExportDialog({
         <DialogHeader>
           <DialogTitle>Export</DialogTitle>
           <DialogDescription>
-            {range}, from the main output: it plays through while it is
-            recorded.
+            {range}, from the main output, rendered faster than it plays.
           </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3">
@@ -136,6 +154,35 @@ export function ExportDialog({
               </SelectGroup>
             </SelectContent>
           </Select>
+          <Select
+            onValueChange={pickNormalize}
+            value={settings.normalize ?? "off"}
+          >
+            <SelectTrigger aria-label="Normalize" className="col-span-2 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {NORMALIZATIONS.map((each) => (
+                  <SelectItem key={each.value} value={each.value}>
+                    {each.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <label
+            className="col-span-2 flex items-center justify-between gap-3 text-sm has-disabled:text-muted-foreground"
+            htmlFor={ditherId}
+          >
+            Dither
+            <Switch
+              checked={ditherable && settings.dither !== false}
+              disabled={!ditherable}
+              id={ditherId}
+              onCheckedChange={turnDither}
+            />
+          </label>
         </div>
         <DialogFooter>
           <Button onClick={close} variant="outline">

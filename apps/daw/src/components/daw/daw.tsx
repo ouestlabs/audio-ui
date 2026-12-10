@@ -295,11 +295,15 @@ export function Daw({
     [chains, session]
   );
   const levelsOf = useMemo(() => levelsBook(tracks), [tracks]);
-  // The main output goes to its meter, and to an export while one runs.
+  // The main output goes to its meter.
   const main = useMemo(() => createMainOutput(), []);
   useEffect(() => main.add(levelsOf(null)), [levelsOf, main]);
+  const renderModels = useMemo(
+    () => ({ automation, meter, sequence, sources, tracks, transport, volume }),
+    [automation, meter, sequence, sources, tracks, transport, volume]
+  );
   const exporter = useExport({
-    main,
+    models: renderModels,
     name: files.folder?.name ?? "Song",
     session,
   });

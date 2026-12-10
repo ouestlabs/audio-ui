@@ -45,6 +45,9 @@ type Command =
   | "split"
   | "unfade";
 
+/** What only a clip of sound does: notes neither fade nor reverse. */
+const SOUND_ONLY: ReadonlySet<Command> = new Set(["fade", "reverse", "unfade"]);
+
 /** The keys over an arrangement's clips. */
 export const clipShortcuts: Record<Command, string> = {
   activate: "0",
@@ -201,6 +204,8 @@ function clipMenu(
         copied: boolean;
         looped: boolean;
         some: boolean;
+        /** Whether a clip of sound is among them: notes neither fade nor reverse. */
+        sound: boolean;
       }
     ) => {
       const label = items.get("activate")?.querySelector("span");
@@ -210,7 +215,10 @@ function clipMenu(
       for (const [name, item] of items) {
         // With the marker alone there is a place to cut or to paste at, and nothing to change.
         const can =
-          name === "paste" ? now.copied : now.some || name === "split";
+          name === "paste"
+            ? now.copied
+            : (now.some || name === "split") &&
+              (now.sound || !SOUND_ONLY.has(name));
         Object.assign(item, { disabled: !can });
       }
       for (const [name, item] of timeItems) {
@@ -440,6 +448,7 @@ export function bindClips(
       looped:
         now.length > 0 && now.every((item) => clips.loopOf(item) !== undefined),
       some: now.length > 0,
+      sound: now.some((item) => kinds?.clip(item) !== "midi"),
     });
   };
 

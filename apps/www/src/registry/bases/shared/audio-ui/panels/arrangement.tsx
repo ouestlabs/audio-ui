@@ -452,7 +452,7 @@ function TrackRow({
 /** How far each clip's edges reach in what it plays, by its id: see `reachesOf`. */
 const ClipReaches = createContext<ReadonlyMap<string, number>>(new Map());
 
-/** A lane's clips, named after it: a clip with no colour of its own wears its track's; its edges held by its source while it plays it once, backwards when it is reversed. */
+/** A lane's clips, named after it: a clip with no colour of its own wears its track's; its edges held by its source while it plays it once, backwards when it is reversed; fades on a sound's alone, since notes have none. */
 function LaneClips({
   clips,
   label,
@@ -466,6 +466,7 @@ function LaneClips({
   selection: readonly string[];
 }) {
   const reaches = use(ClipReaches);
+  const sound = (own.kind ?? "audio") === "audio";
   return clips.map((clip) => {
     const { title, ...look } = clipLook({
       ...clip,
@@ -486,15 +487,22 @@ function LaneClips({
         <div className={CLIP_CONTENT_CLASS} data-clip-content={clip.id} />
         <div className={CLIP_TURNS_CLASS} data-clip-turns={clip.id} />
         <TimelineClipHeader>{title}</TimelineClipHeader>
-        <TimelineClipFade edge="in" />
-        <TimelineClipFade edge="out" />
+        {sound ? <TimelineClipFade edge="in" /> : null}
+        {sound ? <TimelineClipFade edge="out" /> : null}
         <TimelineClipHandle aria-label={`${clip.name} start`} edge="start" />
         <TimelineClipHandle aria-label={`${clip.name} end`} edge="end" />
-        <TimelineClipFadeHandle aria-label={`${clip.name} fade in`} edge="in" />
-        <TimelineClipFadeHandle
-          aria-label={`${clip.name} fade out`}
-          edge="out"
-        />
+        {sound ? (
+          <TimelineClipFadeHandle
+            aria-label={`${clip.name} fade in`}
+            edge="in"
+          />
+        ) : null}
+        {sound ? (
+          <TimelineClipFadeHandle
+            aria-label={`${clip.name} fade out`}
+            edge="out"
+          />
+        ) : null}
       </TimelineClip>
     );
   });

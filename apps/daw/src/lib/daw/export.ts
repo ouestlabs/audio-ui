@@ -1,18 +1,92 @@
 /**
- * What an export renders and writes (EXP-002, EXP-003): the stretch of the
- * song, the formats a file comes in, and the take of the main output cut to
- * that stretch.
+ * What an export renders and writes (EXP-002 to EXP-005, EXP-010): the
+ * stretch of the song, the formats a file comes in, its normalization and
+ * dither, and how loud it came out.
  */
-import type { AudioFileFormat } from "@/lib/engine/files";
+import { type Loudness, measureLoudness } from "@/lib/engine/analysis";
+import {
+  type AudioFileFormat,
+  ditherChannels,
+  type NormalizeTarget,
+  normalizeChannels,
+} from "@/lib/engine/files";
 import type { Item } from "@/lib/models/sequence";
 
-/** How an export is written: its format, and its bit depth or its bitrate. */
+/** What an export is brought to (EXP-005): nothing, its peak to 0 dBFS, or a loudness in LUFS. */
+export type Normalize = "-14" | "-16" | "-23" | "off" | "peak";
+
+/** How an export is written: its format, its bit depth or its bitrate, its normalization and its dither. */
 export interface ExportSettings {
   /** Bits a sample, for WAV, FLAC and AIFF: 32 is a WAV of floats. */
   bitDepth?: 16 | 24 | 32;
   /** An MP3's or an OGG's bitrate, in kbps. */
   bitrate?: number;
+  /** Below 32 bits, the samples dithered with triangular noise (EXP-004). @default true */
+  dither?: boolean;
   format: AudioFileFormat;
+  /** @default "off" */
+  normalize?: Normalize;
+}
+
+/** The normalizations an export offers, as its dialog lists them. */
+export const NORMALIZATIONS: readonly { label: string; value: Normalize }[] = [
+  { label: "No normalization", value: "off" },
+  { label: "Peak to 0 dBFS", value: "peak" },
+  { label: "-14 LUFS, streaming", value: "-14" },
+  { label: "-16 LUFS, podcasts", value: "-16" },
+  { label: "-23 LUFS, broadcast", value: "-23" },
+];
+
+/** The true peak a loudness target stays under, in dBTP. */
+const CEILING = -1;
+
+/** What a normalization brings the render to, or nothing. */
+export function normalizeTarget(
+  normalize: Normalize | undefined
+): NormalizeTarget | undefined {
+  if (!normalize || normalize === "off") {
+    return;
+  }
+  return normalize === "peak"
+    ? { peak: 0 }
+    : { ceiling: CEILING, lufs: Number(normalize) };
+}
+
+/** Whether a file of these settings is dithered: below 32 bits, in a format of samples, unless dither is off. */
+export const dithers = (settings: ExportSettings) =>
+  settings.dither !== false &&
+  settings.bitDepth !== undefined &&
+  settings.bitDepth < 32 &&
+  settings.bitrate === undefined;
+
+/**
+ * The render as the file holds it: normalized as asked (EXP-005), then
+ * dithered to its bit depth, once, at the very end (EXP-004).
+ */
+export function finishedChannels(
+  channels: readonly Float32Array[],
+  sampleRate: number,
+  settings: ExportSettings
+): Float32Array[] {
+  const target = normalizeTarget(settings.normalize);
+  const normalized = target
+    ? normalizeChannels(channels, sampleRate, target)
+    : [...channels];
+  return dithers(settings) && settings.bitDepth
+    ? ditherChannels(normalized, settings.bitDepth, "tpdf")
+    : normalized;
+}
+
+const said = (value: number) =>
+  Number.isFinite(value) ? value.toFixed(1) : "-inf";
+
+/** How loud a file came out, as its notice says (EXP-010): its integrated loudness and its true peak. */
+export function loudnessSaid(
+  channels: readonly Float32Array[],
+  sampleRate: number
+): string {
+  const { lufs, truePeak }: Loudness = measureLoudness(channels, sampleRate);
+  return `${said(lufs)} LUFS, ${said(truePeak)} dBTP`;
 }
 
 /** The formats an export comes in, each with what its quality can be. */
@@ -46,31 +120,4 @@ export function exportRange(
   }
   const last = Math.max(0, ...clips.map((clip) => clip.start + clip.length));
   return { end: last > 0 ? last : length, start: 0 };
-}
-
-/** The blocks of a take put end to end, cut or filled with silence to `frames` a channel. */
-export function assembleTake(
-  blocks: readonly { channels: readonly Float32Array[] }[],
-  frames: number
-): Float32Array[] {
-  const count = Math.max(1, ...blocks.map((block) => block.channels.length));
-  const channels = Array.from(
-    { length: count },
-    () => new Float32Array(frames)
-  );
-  let at = 0;
-  for (const block of blocks) {
-    if (at >= frames) {
-      break;
-    }
-    const size = block.channels[0]?.length ?? 0;
-    for (const [index, channel] of channels.entries()) {
-      const from = block.channels[index] ?? block.channels[0];
-      if (from) {
-        channel.set(from.subarray(0, Math.min(size, frames - at)), at);
-      }
-    }
-    at += size;
-  }
-  return channels;
 }

@@ -1,14 +1,14 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { type RenderModels, renderArrangement } from "@/lib/arrangement-player";
 import type { ArrangementSession } from "@/lib/arrangement-session";
 import {
-  assembleTake,
   type ExportSettings,
   exportRange,
+  finishedChannels,
+  loudnessSaid,
 } from "@/lib/daw/export";
 import { downloadFile, encodeAudio } from "@/lib/engine/files";
-import { createInputRecorder } from "@/lib/input-recorder";
-import { timeMapOf } from "@/lib/models/arrangement/playback";
 import { webAudio } from "@/lib/web-audio";
 
 /** Something that hears a node: a meter's levels, or a recorder's tap. */
@@ -16,13 +16,9 @@ interface Listener {
   listen: (node: AudioNode) => () => void;
 }
 
-/** How often the export says how far it is, in ms. */
-const PROGRESS_EVERY = 250;
-
 /**
- * The main output as the player hands it out, to several at once: the
- * mixer's meter, and an export's recorder while it runs. What `add` gives
- * stops that one alone.
+ * The main output as the player hands it out, to several at once, such as
+ * the mixer's meter. What `add` gives stops that one alone.
  */
 export function createMainOutput() {
   let node: AudioNode | undefined;
@@ -59,103 +55,79 @@ function selectedSpan({ selected }: ArrangementSession) {
   return { from, to };
 }
 
+/** A rate a render runs at when the page has no context yet. */
+const RATE = 48_000;
+
 /**
- * Exports the song in real time (EXP-001, EXP-002, EXP-008): from the start
- * of its range the transport plays it through, and the main output after its
- * volume is recorded until the range ends, then encoded as asked (EXP-003) and
- * downloaded as `<name>.<format>`. What is written is what plays (EXP-006).
- * The loop and the metronome rest while it runs; a toast says how far it is,
- * and cancels it.
+ * Exports the song (EXP-001 to EXP-010): its range rendered faster than it
+ * plays through what playback plays it with (EXP-006), the loop and the
+ * metronome left out; normalized and dithered as asked (EXP-004, EXP-005),
+ * encoded as asked (EXP-003) and downloaded as `<name>.<format>`. A toast
+ * says how far it is and cancels it (EXP-008), then how loud the file came
+ * out (EXP-010).
  */
 export function useExport({
-  main,
+  models,
   name,
   session,
 }: {
-  main: MainOutput;
+  /** What the render plays: the player's models. */
+  models: RenderModels;
   name: string;
   session: ArrangementSession;
 }) {
   const [exporting, setExporting] = useState(false);
   const start = useCallback(
     async (settings: ExportSettings) => {
-      const context = webAudio.getContext();
-      if (!context || exporting) {
+      if (exporting) {
         return;
       }
-      await webAudio.resume();
-      const recorder = await createInputRecorder(context);
-      if (!recorder) {
-        toast("This browser cannot record its own output.");
-        return;
-      }
-      const { transport } = session;
+      const rate = webAudio.getContext()?.sampleRate ?? RATE;
       const span = exportRange(
         session.sequence.get(),
         session.meter.length(),
         selectedSpan(session)
       );
-      const time = timeMapOf(transport.state().bpm, session.meter.get().tempi);
-      const frames = Math.round(
-        (time.seconds(span.end) - time.seconds(span.start)) * context.sampleRate
-      );
-      const { loop, metronome } = transport.state();
-      let canceled = false;
+      const stop = new AbortController();
       const told = toast.loading("Exporting…", {
-        action: {
-          label: "Cancel",
-          onClick: () => {
-            canceled = true;
-          },
-        },
+        action: { label: "Cancel", onClick: () => stop.abort() },
         duration: Number.POSITIVE_INFINITY,
       });
       setExporting(true);
-      const untap = main.add({
-        listen: (node) => {
-          node.connect(recorder.input);
-          return () => node.disconnect(recorder.input);
-        },
-      });
-      transport.stop();
-      transport.loop(false);
-      transport.metronome(false);
-      transport.seek(span.start);
-      recorder.start();
-      transport.play();
-      await new Promise<void>((resolve) => {
-        const timer = setInterval(() => {
-          const at = transport.beat();
-          const done = (at - span.start) / (span.end - span.start);
-          toast.loading(`Exporting… ${Math.round(done * 100)}%`, { id: told });
-          if (canceled || at >= span.end || !transport.state().playing) {
-            clearInterval(timer);
-            resolve();
-          }
-        }, PROGRESS_EVERY);
-      });
-      transport.stop();
-      const blocks = await recorder.stop();
-      untap();
-      recorder.dispose();
-      if (loop.on) {
-        transport.loop(loop.start, loop.end);
+      try {
+        const rendered = await renderArrangement(models, {
+          from: span.start,
+          onProgress: (done) =>
+            toast.loading(`Exporting… ${Math.round(done * 100)}%`, {
+              id: told,
+            }),
+          rate,
+          signal: stop.signal,
+          to: span.end,
+        });
+        toast.loading("Encoding…", { id: told });
+        const channels = finishedChannels(rendered, rate, settings);
+        const file = await encodeAudio(channels, {
+          ...settings,
+          sampleRate: rate,
+        });
+        downloadFile(file, `${name}.${settings.format}`);
+        toast.success(`Exported ${name}.${settings.format}.`, {
+          description: loudnessSaid(channels, rate),
+          id: told,
+        });
+      } catch (error) {
+        toast(
+          stop.signal.aborted
+            ? "Export canceled."
+            : `The export failed: ${error instanceof Error ? error.message : String(error)}`,
+          { id: told }
+        );
+      } finally {
+        setExporting(false);
       }
-      transport.metronome(metronome);
-      setExporting(false);
-      if (canceled) {
-        toast("Export canceled.", { id: told });
-        return;
-      }
-      toast.loading("Encoding…", { id: told });
-      const file = await encodeAudio(assembleTake(blocks, frames), {
-        ...settings,
-        sampleRate: context.sampleRate,
-      });
-      downloadFile(file, `${name}.${settings.format}`);
-      toast.success(`Exported ${name}.${settings.format}.`, { id: told });
     },
-    [exporting, main, name, session]
+    [exporting, models, name, session]
   );
   return { exporting, start };
 }
