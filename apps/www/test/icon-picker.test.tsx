@@ -1,8 +1,13 @@
 import { describe, expect, mock, test } from "bun:test";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act, render, screen, within } from "@testing-library/react";
 import { checkServer, mount } from "@ui-sdk/core/testing";
 import { createAgent } from "@ui-sdk/react/agent";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { CustomizerContext } from "@/components/customizer/customizer-context";
 import { IconGrid } from "@/components/icons/icon-grid";
 import {
@@ -160,36 +165,36 @@ describe("the icon picker", () => {
   });
 });
 
-function Page({
-  address,
-  open,
-}: {
-  address: string;
-  open: (open: boolean) => void;
-}) {
-  return (
-    <NuqsTestingAdapter hasMemory searchParams={address}>
-      <CustomizerContext
-        value={{
-          customizerOpen: false,
-          setCustomizerOpen: open,
-          toggleCustomizer: () => undefined,
-        }}
-      >
-        <IconsProvider>
-          <IconGrid />
-        </IconsProvider>
-      </CustomizerContext>
-    </NuqsTestingAdapter>
-  );
+/** The icons' grid on a page at `address`, in a router of its own: the page keeps what it shows in its address. */
+async function renderPage(address: string, open: (open: boolean) => void) {
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: [`/icons${address}`] }),
+    routeTree: createRootRoute({
+      component: () => (
+        <CustomizerContext
+          value={{
+            customizerOpen: false,
+            setCustomizerOpen: open,
+            toggleCustomizer: () => undefined,
+          }}
+        >
+          <IconsProvider>
+            <IconGrid />
+          </IconsProvider>
+        </CustomizerContext>
+      ),
+    }),
+  });
+  await act(() => router.load());
+  return render(<RouterProvider router={router} />);
 }
 
 const agent = createAgent();
 const ignore = () => undefined;
 
 describe("the icons' grid", () => {
-  test("shows the icon of the address as picked, the one tab stop of the list", () => {
-    render(<Page address="?icon=lowpass" open={ignore} />);
+  test("shows the icon of the address as picked, the one tab stop of the list", async () => {
+    await renderPage("?icon=lowpass", ignore);
     const list = screen.getByRole("listbox", { name: "Icons" });
     const picked = within(list).getByRole("option", { selected: true });
     expect(picked.textContent).toBe("lowpass");
@@ -201,16 +206,16 @@ describe("the icons' grid", () => {
     expect(within(list).getByRole("group", { name: "Filters" })).toBeTruthy();
   });
 
-  test("a press opens the panel, even on the icon picked", () => {
+  test("a press opens the panel, even on the icon picked", async () => {
     const open = mock((_open: boolean) => undefined);
-    render(<Page address="?icon=lowpass" open={open} />);
+    await renderPage("?icon=lowpass", open);
     const list = screen.getByRole("listbox", { name: "Icons" });
     const picked = within(list).getByRole("option", { selected: true });
-    act(() => picked.click());
+    await act(async () => picked.click());
     expect(open).toHaveBeenCalledTimes(1);
     expect(open).toHaveBeenLastCalledWith(true);
     const other = within(list).getByRole("option", { name: "highpass" });
-    act(() => other.click());
+    await act(async () => other.click());
     expect(open).toHaveBeenCalledTimes(2);
     expect(
       within(list).getByRole("option", { selected: true }).textContent
@@ -219,7 +224,7 @@ describe("the icons' grid", () => {
 
   test("an agent finds the list by its name and picks an icon in it", async () => {
     const open = mock((_open: boolean) => undefined);
-    render(<Page address="" open={open} />);
+    await renderPage("", open);
     const entry = agent
       .snapshot()
       .find((candidate) => !candidate.offPage && candidate.label === "Icons");

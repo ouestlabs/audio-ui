@@ -5,7 +5,6 @@ import {
   parsePresetInput,
   readPresetCode,
 } from "@/lib/design-system/preset-code";
-import { serializeDesignSystemSearchParams } from "@/lib/design-system/search-params";
 
 const rhea = {
   baseColor: "neutral",
@@ -40,32 +39,5 @@ describe("preset code", () => {
     expect(parsePresetInput("")).toBeNull();
     expect(parsePresetInput("not a code")).toBeNull();
     expect(readPresetCode("zzzzzz")).toBeNull();
-  });
-});
-
-describe("a link's design", () => {
-  test("is one preset code, beside what else the params hold", () => {
-    const query = serializeDesignSystemSearchParams("/components", {
-      item: "knob",
-      style: "rhea",
-      theme: "blue",
-    });
-    expect(query.startsWith("/components?")).toBe(true);
-    const search = new URLSearchParams(query.split("?")[1]);
-    expect(search.get("item")).toBe("knob");
-    expect(search.get("preset")).toBe(
-      getPresetCode({ style: "rhea", theme: "blue" })
-    );
-    expect(search.has("style")).toBe(false);
-    expect(search.has("theme")).toBe(false);
-  });
-
-  test("is nothing when it is the default design", () => {
-    expect(serializeDesignSystemSearchParams("/components", {})).toBe(
-      "/components"
-    );
-    expect(
-      serializeDesignSystemSearchParams("/components", { style: "nova" })
-    ).toBe("/components");
   });
 });

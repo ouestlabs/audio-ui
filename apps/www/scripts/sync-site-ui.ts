@@ -43,8 +43,6 @@ const SHADCN = [
   "popover",
   "select",
   "separator",
-  "sheet",
-  "sidebar",
   "skeleton",
   "slider",
   "spinner",

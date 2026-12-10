@@ -1,7 +1,7 @@
 import { createLocalStorage, createPreference } from "@ui-sdk/core";
 import { usePreference } from "@ui-sdk/react/preferences";
-import { useQueryState } from "nuqs";
 import { useCallback, useEffect } from "react";
+import { oneOf, useSearchParams } from "@/lib/site/search";
 
 /** The value a choice holds until the reader makes one. */
 const NONE = "none";
@@ -48,6 +48,7 @@ export function createKeptChoice<const T extends string>({
   });
 
   const read = () => chosen(preference.get().value);
+  const readers = { [param]: oneOf(values) };
 
   /** Keeps a choice in the browser and tells every reader of it, the address left as it is: a choice that goes to another page carries it in that page's link. */
   function remember(next: T | null) {
@@ -56,22 +57,23 @@ export function createKeptChoice<const T extends string>({
 
   /** The choice, as the reader made it in the sidebar, a tab or the customizer, and the way to choose. */
   function useChoice() {
-    const [value, setValue] = useQueryState(param);
+    const [search, setSearch] = useSearchParams(readers);
+    const value = search[param] ?? null;
     const kept = chosen(usePreference(preference).value);
     // A link that names a choice makes it, for the pages that come next.
     useEffect(() => {
-      if (isValid(value) && value !== read()) {
+      if (value !== null && value !== read()) {
         remember(value);
       }
     }, [value]);
     const choose = useCallback(
       (next: T | null) => {
         remember(next);
-        setValue(next);
+        setSearch({ [param]: next });
       },
-      [setValue]
+      [setSearch]
     );
-    return [isValid(value) ? value : kept, choose] as const;
+    return [value ?? kept, choose] as const;
   }
 
   return { isValid, preference, read, remember, useChoice };

@@ -1,7 +1,7 @@
 import { catalog, type IconEntry } from "@audio-ui/icons";
-import { parseAsNumberLiteral, parseAsString, useQueryStates } from "nuqs";
 import { createContext, use, useCallback, useMemo } from "react";
 import { useMounted } from "@/hooks/use-mounted";
+import { searchText, useSearchParams } from "@/lib/site/search";
 
 /** The sizes an icon is drawn and saved at, in pixels. */
 export const ICON_SIZES = [16, 24, 32] as const;
@@ -10,10 +10,14 @@ export type IconSize = (typeof ICON_SIZES)[number];
 
 /** What the page shows, kept in its address (`/icons?q=filter&icon=lowpass&size=32`): a reload or a link shows the same. */
 const ADDRESS = {
-  icon: parseAsString.withDefault(""),
-  q: parseAsString.withDefault(""),
-  size: parseAsNumberLiteral(ICON_SIZES).withDefault(24),
+  icon: searchText,
+  q: searchText,
+  size: (value: unknown) =>
+    ICON_SIZES.find((size) => String(size) === searchText(value)) ?? null,
 };
+
+/** The size an address with none shows, left out of the address. */
+const DEFAULT_SIZE: IconSize = 24;
 
 const WHITESPACE = /\s+/;
 
@@ -46,27 +50,27 @@ const IconsContext = createContext<IconsContextValue | null>(null);
  * size. Each is kept in the address, replaced as it changes.
  */
 export function IconsProvider({ children }: { children: React.ReactNode }) {
-  const [address, setAddress] = useQueryStates(ADDRESS, { history: "replace" });
+  const [address, setAddress] = useSearchParams(ADDRESS);
   // The page is prerendered with no address: its first render draws what the HTML holds, then what the address says.
   const mounted = useMounted();
-  const query = mounted ? address.q : "";
-  const selected = mounted ? address.icon : "";
-  const size = mounted ? address.size : ADDRESS.size.defaultValue;
+  const query = (mounted && address.q) || "";
+  const selected = (mounted && address.icon) || "";
+  const size = (mounted && address.size) || DEFAULT_SIZE;
   const setQuery = useCallback(
     (next: string) => {
-      setAddress({ q: next });
+      setAddress({ q: next || null });
     },
     [setAddress]
   );
   const setSelected = useCallback(
     (name: string) => {
-      setAddress({ icon: name });
+      setAddress({ icon: name || null });
     },
     [setAddress]
   );
   const setSize = useCallback(
     (next: IconSize) => {
-      setAddress({ size: next });
+      setAddress({ size: next === DEFAULT_SIZE ? null : next });
     },
     [setAddress]
   );

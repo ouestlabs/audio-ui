@@ -1,14 +1,3 @@
-import { useQueryStates } from "nuqs";
-import {
-  createLoader,
-  createSerializer,
-  type inferParserType,
-  type Options,
-  parseAsBoolean,
-  parseAsInteger,
-  parseAsString,
-  parseAsStringLiteral,
-} from "nuqs/server";
 import * as React from "react";
 import { useConfig } from "@/hooks/use-config";
 import { FONTS } from "@/lib/design-system/fonts";
@@ -18,6 +7,15 @@ import {
   PRESET_KEYS,
   readPresetCode,
 } from "@/lib/design-system/preset-code";
+import {
+  oneOf,
+  type SearchOf,
+  type SearchOptions,
+  searchBoolean,
+  searchInteger,
+  searchText,
+  useSearchParams,
+} from "@/lib/site/search";
 import {
   BASE_COLORS,
   BASES,
@@ -46,40 +44,28 @@ const fontHeadingLiterals = [
 ] as const satisfies readonly FontHeadingValue[];
 
 const designSystemSearchParams = {
-  base: parseAsStringLiteral<BaseName>(BASES.map((b) => b.name)),
-  baseColor: parseAsStringLiteral<BaseColorName>(
-    BASE_COLORS.map((b) => b.name)
-  ),
-  chartColor: parseAsStringLiteral<ChartColorName>(THEMES.map((t) => t.name)),
-  custom: parseAsBoolean,
-  font: parseAsStringLiteral<FontValue>(FONTS.map((f) => f.value)),
-  fontHeading: parseAsStringLiteral<FontHeadingValue>(fontHeadingLiterals),
-  iconLibrary: parseAsStringLiteral<IconLibraryName>(
+  base: oneOf<BaseName>(BASES.map((b) => b.name)),
+  baseColor: oneOf<BaseColorName>(BASE_COLORS.map((b) => b.name)),
+  chartColor: oneOf<ChartColorName>(THEMES.map((t) => t.name)),
+  custom: searchBoolean,
+  font: oneOf<FontValue>(FONTS.map((f) => f.value)),
+  fontHeading: oneOf<FontHeadingValue>(fontHeadingLiterals),
+  iconLibrary: oneOf<IconLibraryName>(
     Object.values(iconLibraries).map((i) => i.name)
   ),
-  item: parseAsString.withOptions({ shallow: true }),
-  menuAccent: parseAsStringLiteral<MenuAccentValue>(
-    MENU_ACCENTS.map((a) => a.value)
-  ),
-  menuColor: parseAsStringLiteral<MenuColorValue>(
-    MENU_COLORS.map((m) => m.value)
-  ),
-  preset: parseAsString,
-  radius: parseAsStringLiteral<RadiusValue>(RADII.map((r) => r.name)),
-  search: parseAsString.withOptions({ shallow: true }),
-  size: parseAsInteger,
-  style: parseAsStringLiteral<StyleName>(STYLES.map((s) => s.name)),
-  template: parseAsStringLiteral(["next", "start", "vite"] as const),
-  theme: parseAsStringLiteral<ThemeName>(THEMES.map((t) => t.name)),
+  item: searchText,
+  menuAccent: oneOf<MenuAccentValue>(MENU_ACCENTS.map((a) => a.value)),
+  menuColor: oneOf<MenuColorValue>(MENU_COLORS.map((m) => m.value)),
+  preset: searchText,
+  radius: oneOf<RadiusValue>(RADII.map((r) => r.name)),
+  search: searchText,
+  size: searchInteger,
+  style: oneOf<StyleName>(STYLES.map((s) => s.name)),
+  template: oneOf(["next", "start", "vite"]),
+  theme: oneOf<ThemeName>(THEMES.map((t) => t.name)),
 };
 
-export const loadDesignSystemSearchParams = createLoader(
-  designSystemSearchParams
-);
-
-const serializeParams = createSerializer(designSystemSearchParams);
-
-export type DesignSystemSearchParams = inferParserType<
+export type DesignSystemSearchParams = SearchOf<
   typeof designSystemSearchParams
 >;
 
@@ -111,30 +97,16 @@ function presetOf(values: Partial<Record<PresetKey, string | null>>) {
   return code === DEFAULT_PRESET_CODE ? null : code;
 }
 
-/** Params as a link's query: the design as the one `preset` code, whatever else the params hold as itself. */
-export function serializeDesignSystemSearchParams(
-  base: string,
-  params: Partial<DesignSystemSearchParams>
-) {
-  const { preset: _preset, ...rest } = params;
-  const others = Object.fromEntries(
-    Object.entries(rest).filter(([key]) => !isPresetKey(key))
-  );
-  return serializeParams(base, { ...others, preset: presetOf(rest) });
-}
-
 /**
  * The design system's URL state. The design is one `preset` code (what shadcn
  * uses): reading gives its choices as the separate fields the customizer
  * works with, writing puts the whole design back as one code, replacing the
  * page's history entry, and clears the separate parameters old links carried.
  */
-export const useDesignSystemSearchParams = (options: Options = {}) => {
-  const [raw, setRaw] = useQueryStates(designSystemSearchParams, {
-    history: "push",
-    shallow: true,
-    ...options,
-  });
+export const useDesignSystemSearchParams = ({
+  history = "push",
+}: SearchOptions = {}) => {
+  const [raw, setRaw] = useSearchParams(designSystemSearchParams, { history });
   const [config] = useConfig();
   const params = React.useMemo(() => withPreset(raw), [raw]);
 

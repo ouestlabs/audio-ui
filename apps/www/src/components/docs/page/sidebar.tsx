@@ -134,7 +134,7 @@ export function DocsNavigation({
                       return (
                         <SidebarMenuItem key={page.url}>
                           <SidebarMenuButton
-                            className="after:site-rounded-md after:-inset-y-1 relative h-[30px] 3xl:fixed:w-full w-fit 3xl:fixed:max-w-48 overflow-visible border border-transparent font-medium text-[0.8rem] after:absolute after:inset-x-0 after:z-0 data-[active=true]:border-site-accent data-[active=true]:bg-site-accent"
+                            className="after:site-rounded-md after:-inset-y-1 relative h-[30px] w-fit overflow-visible border border-transparent font-medium text-[0.8rem] after:absolute after:inset-x-0 after:z-0 data-[active=true]:border-site-accent data-[active=true]:bg-site-accent"
                             isActive={page.url === pathname}
                             render={
                               <Link

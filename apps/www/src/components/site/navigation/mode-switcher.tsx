@@ -2,7 +2,6 @@ import { MoonIcon, SunIcon } from "@audio-ui/icons/react";
 import { usePreference } from "@ui-sdk/react/preferences";
 import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts";
 import { useCallback } from "react";
-import { PreviewShortcutForwarder } from "@/components/preview/frame/preview-shortcut-forwarder";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import {
@@ -12,10 +11,6 @@ import {
 } from "@/components/ui/tooltip";
 import { colorScheme } from "@/lib/site/color-scheme";
 import { outsideTypeahead } from "@/lib/site/outside-typeahead";
-
-export const DARK_MODE_FORWARD_TYPE = "dark-mode-forward";
-
-const DARK_MODE_KEYS = ["d"] as const;
 
 /** Switches between the light and the dark theme, from its button or the `d` key. */
 export function ModeSwitcher() {
@@ -58,14 +53,5 @@ export function ModeSwitcher() {
         Toggle Mode <Kbd>D</Kbd>
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-export function DarkModeScript() {
-  return (
-    <PreviewShortcutForwarder
-      forwardType={DARK_MODE_FORWARD_TYPE}
-      keys={DARK_MODE_KEYS}
-    />
   );
 }
