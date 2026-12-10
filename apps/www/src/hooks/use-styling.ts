@@ -1,14 +1,12 @@
 import { createKeptChoice } from "@/hooks/use-kept-choice";
-import {
-  DEFAULT_STYLING,
-  isStyling,
-  type StylingId,
-} from "@/lib/docs/content/stylings";
+import { DEFAULT_STYLING, STYLINGS } from "@/lib/docs/content/stylings";
 
-const styling = createKeptChoice<StylingId>({
-  isValid: isStyling,
+/** The styling kept: a preference of the page, `data-styling`. */
+export const stylingChoice = createKeptChoice({
+  attribute: "data-styling",
   key: "audio-ui-styling",
   param: "styling",
+  values: STYLINGS.map((styling) => styling.id),
 });
 
 /**
@@ -17,6 +15,6 @@ const styling = createKeptChoice<StylingId>({
  * until they choose, on the server too.
  */
 export function useStyling() {
-  const [chosen, choose] = styling.useChoice();
+  const [chosen, choose] = stylingChoice.useChoice();
   return [chosen ?? DEFAULT_STYLING, choose] as const;
 }

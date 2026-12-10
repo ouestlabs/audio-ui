@@ -22,10 +22,6 @@ export type StylingId = Styling["id"];
 /** What the examples show until the reader chooses: it needs no setup. */
 export const DEFAULT_STYLING: StylingId = "css";
 
-export function isStyling(value: unknown): value is StylingId {
-  return STYLINGS.some((styling) => styling.id === value);
-}
-
 /** How large the examples are drawn: a factor of the spacing unit. */
 export const SIZES = [
   {
@@ -67,8 +63,3 @@ export const DENSITIES = [
 
 export type SizeId = (typeof SIZES)[number]["id"];
 export type DensityId = (typeof DENSITIES)[number]["id"];
-
-export const isSize = (value: unknown): value is SizeId =>
-  SIZES.some((each) => each.id === value);
-export const isDensity = (value: unknown): value is DensityId =>
-  DENSITIES.some((each) => each.id === value);

@@ -24,9 +24,13 @@ import { QueryProvider } from "@/components/site/providers/query-provider";
 import { TailwindIndicator } from "@/components/site/tailwind-indicator";
 import { Toaster } from "@/components/ui/toast";
 import { keptBase } from "@/hooks/use-config";
-import { keptFramework } from "@/hooks/use-framework";
+import { frameworkChoice, keptFramework } from "@/hooks/use-framework";
+import { densityChoice, sizeChoice } from "@/hooks/use-look";
+import { skinChoice } from "@/hooks/use-skin";
+import { stylingChoice } from "@/hooks/use-styling";
 import { META_THEME_COLORS, siteConfig } from "@/lib/config";
 import { DESIGN_SYSTEM_BOOT_SCRIPT } from "@/lib/design-system/boot-cache";
+import { axisChoices } from "@/lib/design-system/look";
 import { watchStyleCss } from "@/lib/design-system/style-css";
 import {
   FRAMEWORK_CLASS_SCRIPT,
@@ -139,10 +143,23 @@ const SITE_KEYWORDS = [
   "design system",
 ];
 
-const SITE_PREFERENCES = [colorScheme, navigation, customizer];
+const SITE_PREFERENCES = [
+  colorScheme,
+  navigation,
+  customizer,
+  frameworkChoice.preference,
+  stylingChoice.preference,
+  skinChoice.preference,
+  sizeChoice.preference,
+  densityChoice.preference,
+  ...Object.values(axisChoices).map((choice) => choice.preference),
+];
 
-/** Before the first paint: the reader's preferences on the page, as ui-sdk keeps them, and the classes the styles read from them. */
-const PREFERENCES_SCRIPT = `${SIDEBARS_MIGRATION_SCRIPT}${preferencesScript(SITE_PREFERENCES)};${COLOR_SCHEME_CLASS_SCRIPT}`;
+/**
+ * Before the first paint: the reader's preferences on the page, as ui-sdk keeps them, and the classes the styles read from them.
+ * Once a document: the router puts the head's scripts back after a navigation, and ui-sdk's would show the values it read on load.
+ */
+const PREFERENCES_SCRIPT = `if(!window.__sitePreferences){window.__sitePreferences=true;${SIDEBARS_MIGRATION_SCRIPT}${preferencesScript(SITE_PREFERENCES)};${COLOR_SCHEME_CLASS_SCRIPT}}`;
 
 const KEPT_CLASSES_SCRIPT = `
   try {
