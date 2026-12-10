@@ -554,6 +554,9 @@ export function createTracks(options: {
     };
   };
 
+  const records = (track: Track | undefined) =>
+    track !== undefined && track.kind !== "return" && track.kind !== "group";
+
   const namesOf = (ids: readonly string[]) =>
     ids.map((id) => trackOf(id)?.name ?? id);
 
@@ -1049,8 +1052,19 @@ export function createTracks(options: {
     flag("muted", asked, on, false, origin);
   const solo: Tracks["solo"] = (asked, on, also = false, origin = {}) =>
     flag("soloed", asked, on, exclusive && !also, origin);
-  const arm: Tracks["arm"] = (asked, on, also = false, origin = {}) =>
-    flag("armed", asked, on, exclusive && !also, origin);
+  /** Arms the tracks that record, an audio or a MIDI one: a return or a group takes no clip. */
+  const arm: Tracks["arm"] = (asked, on, also = false, origin = {}) => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const ids = found.ids.filter((id) => records(trackOf(id)));
+    return ids.length > 0
+      ? flag("armed", ids, on, exclusive && !also, origin)
+      : refuse(
+          "A return or a group records nothing: arm an audio or a MIDI track."
+        );
+  };
 
   const all = () => tracks.map((track) => track.id);
 

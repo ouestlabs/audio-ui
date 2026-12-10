@@ -532,6 +532,17 @@ describe("return tracks and the sends to them", () => {
     return { sequence, tracks };
   }
 
+  it("arm every track but a return, which records nothing", () => {
+    const { tracks } = withReturn();
+    expect((tracks.arm("A Reverb") as { error?: string }).error).toBe(
+      "A return or a group records nothing: arm an audio or a MIDI track."
+    );
+    expect(tracks.trackOf("verb")?.armed).toBeFalsy();
+    expect(tracks.arm(["drums", "verb"]).ok).toBe(true);
+    expect(tracks.trackOf("drums")?.armed).toBe(true);
+    expect(tracks.trackOf("verb")?.armed).toBeFalsy();
+  });
+
   it("give every track but a return a send to each return, off until raised", () => {
     const { tracks } = withReturn();
     const drums = tracks.trackOf("drums");

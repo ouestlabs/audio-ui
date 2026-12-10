@@ -194,6 +194,8 @@ export interface Item {
   source?: string;
   /** Beats from the start. */
   start: number;
+  /** A clip of notes played that many semitones up (positive) or down: left out, as written. */
+  transpose?: number;
   /** An automation point's value. */
   value?: number;
   /** How hard a step or a note plays, above 0 and up to 1. */

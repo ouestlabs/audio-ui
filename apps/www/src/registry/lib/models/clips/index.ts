@@ -17,6 +17,9 @@ import { beatsLong, LENGTH_TAKES, type Places, POSITION_TAKES } from "../time";
 import { faded, unfaded } from "./fades";
 
 /** What was asked of which clips: what an engine or a log hears. */
+/** How far a clip of notes may be transposed, in semitones. */
+export const TRANSPOSE_RANGE = [-48, 48] as const;
+
 /** The gain a clip may have of its own, in dB. */
 export const GAIN_RANGE = [-70, 24] as const;
 
@@ -39,6 +42,7 @@ export interface ClipEdit {
     | "rename"
     | "reverse"
     | "split"
+    | "transpose"
     | "unfade"
     | "unloop";
 }
@@ -102,6 +106,12 @@ export interface Clips {
     origin?: ChangeOrigin
   ) => ModelCallResult;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /** Plays clips of notes that many semitones up or down, -48 to +48: 0 plays them as written. A clip of sound has none. */
+  transpose: (
+    semitones: unknown,
+    clips?: Asked,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** Takes off clips' fades and crossfades, or the ones the time selection goes over. */
   unfade: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
 }
@@ -523,6 +533,39 @@ export function createClips(options: {
         );
   };
 
+  const transpose: Clips["transpose"] = (semitones, asked, origin = {}) => {
+    if (
+      !Number.isInteger(semitones) ||
+      (semitones as number) < TRANSPOSE_RANGE[0] ||
+      (semitones as number) > TRANSPOSE_RANGE[1]
+    ) {
+      return refuse(
+        `A clip is transposed by a whole number of semitones from ${TRANSPOSE_RANGE[0]} to +${TRANSPOSE_RANGE[1]}. ${JSON.stringify(semitones)} is not.`
+      );
+    }
+    const clips = stretches(asked);
+    if ("error" in clips) {
+      return clips;
+    }
+    const found = clips.found.filter(({ item }) => !soundOf(item));
+    return found.length > 0
+      ? make(
+          "transpose",
+          found.map(({ item }) => ({
+            fields: {
+              transpose: semitones === 0 ? undefined : (semitones as number),
+            },
+            id: item.id,
+            type: "set",
+          })),
+          found,
+          origin
+        )
+      : refuse(
+          "A clip of sound does not transpose here: only a clip of notes does."
+        );
+  };
+
   const remove: Clips["remove"] = (asked, origin = {}) =>
     change("remove", asked, origin, () => undefined);
 
@@ -730,6 +773,7 @@ export function createClips(options: {
         "fade",
         "unfade",
         "gain",
+        "transpose",
         ...(clipboard ? ["copy", "cut", "paste"] : []),
       ],
       call: (action, args, origin) => {
@@ -756,6 +800,8 @@ export function createClips(options: {
             return unfade(args[0], origin);
           case "gain":
             return gain(args[0], args[1], origin);
+          case "transpose":
+            return transpose(args[0], args[1], origin);
           case "rename":
             return rename(args[0], args[1], origin);
           case "color":
@@ -790,6 +836,7 @@ export function createClips(options: {
     rename,
     reverse,
     split,
+    transpose,
     // What it changes is the sequence's.
     subscribe: sequence.subscribe,
     unfade,

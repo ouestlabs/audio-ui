@@ -19,7 +19,7 @@ Status: fixed: folders open and save again (`lib/daw/folder`, `test/folder.test.
 ### G-037 What the models have no place for
 The models have no warp markers or warp modes, no transposition, scale or swing on a clip, no devices on the main output, and no automation of a device's parameters. A project of the previous version opens without them, and says so. Breaks CLP-015 to CLP-019, AUT-001 and the main track's rules of MIX.
 Fix: in the models (clips, tracks, automation) and the arrangement player.
-Status: partial: a clip's own gain is in the models, played, exported and set in the clip view's bar (CLP-030).
+Status: partial: a clip's own gain (CLP-030) and a MIDI clip's transposition (CLP-031) are in the models, played, exported and set in the clip view's bar.
 
 ### G-038 The mixer's channels are taller than a short panel
 The registry's `Mixer` fills the height it is given, and a channel with two sends needs more than the panel under the arrangement has: its fader runs over its buttons. The app gives the mixer the height its channels need and lets the panel scroll.

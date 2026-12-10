@@ -494,3 +494,26 @@ describe("a clip's gain", () => {
     );
   });
 });
+
+describe("a clip's transposition", () => {
+  it("moves a clip of notes by whole semitones, 0 leaves it out", () => {
+    const { clips, sequence } = song(["groove"]);
+    expect(clips.transpose(3, "Groove").ok).toBe(true);
+    expect(sequence.get().find((item) => item.id === "groove")?.transpose).toBe(
+      3
+    );
+    expect(clips.transpose(0, "Groove").ok).toBe(true);
+    expect(
+      sequence.get().find((item) => item.id === "groove")?.transpose
+    ).toBeUndefined();
+  });
+
+  it("refuses half a semitone, too far, and a clip of sound", () => {
+    const { clips } = song(["groove"]);
+    expect(errorOf(clips.transpose(0.5, "Groove"))).toContain("0.5 is not");
+    expect(errorOf(clips.transpose(60, "Groove"))).toContain("60 is not");
+    expect(errorOf(clips.transpose(2, "Beat"))).toBe(
+      "A clip of sound does not transpose here: only a clip of notes does."
+    );
+  });
+});

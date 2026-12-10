@@ -129,7 +129,7 @@ import { bindTransportKeys } from "@/models/arrangement/transport-keys";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { AutomationLane } from "@/models/automation";
 import type { ClipView } from "@/models/clip-view";
-import { type Clips, GAIN_RANGE } from "@/models/clips";
+import { type Clips, GAIN_RANGE, TRANSPOSE_RANGE } from "@/models/clips";
 import type { Marker, Markers } from "@/models/markers";
 import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
 import {
@@ -764,7 +764,7 @@ function ClipNotes({
 
 type SoundCommands = ReturnType<typeof createController<WaveformApi>>;
 
-/** The edits of the selection an audio clip's bar holds, each the waveform's own, by its key too. */
+/** The edits of the selection an audio clip's right-click holds, each the waveform's own, by its key too. */
 const SOUND_TOOLS = [
   {
     glyph: glyphs.cut,
@@ -833,51 +833,44 @@ function runSoundEdit(
   }
 }
 
-/** One edit of the sound's bar. */
-function SoundTool({
-  commands,
-  editor,
-  onSaid,
-  tool,
-}: {
-  commands: SoundCommands;
-  editor: ClipEditor;
-  onSaid: (said: string) => void;
-  tool: SoundEdit;
-}) {
-  const run = useCallback(
-    () => runSoundEdit(tool, commands, editor, onSaid),
-    [commands, editor, onSaid, tool]
-  );
-  return (
-    <button
-      aria-keyshortcuts={tool.keys}
-      className={CLIP_LOOP_CLASS}
-      data-agent-hidden
-      onClick={run}
-      title={`${tool.label} (${formatShortcut(tool.keys)})`}
-      type="button"
-    >
-      <GlyphIcon className="size-4 shrink-0" glyph={tool.glyph} />
-      {tool.label}
-    </button>
-  );
-}
-
 /** A gain said with its sign: +3.0, -6.0. */
 const SIGNED: Intl.NumberFormatOptions = { signDisplay: "exceptZero" };
 
+/** The numbers a clip's bar sets: a sound's gain, in dB, and how far notes are transposed, in semitones. */
+const CLIP_NUMBERS = {
+  gain: {
+    label: "Gain",
+    precision: 1,
+    range: GAIN_RANGE,
+    step: 0.1,
+    unit: "dB",
+  },
+  transpose: {
+    label: "Transpose",
+    precision: 0,
+    range: TRANSPOSE_RANGE,
+    step: 1,
+    unit: "st",
+  },
+} as const;
+
+/** A number in the clip's bar, flat as the bar's buttons: the bar's height, a tint under the pointer, its name as they write theirs. */
+const CLIP_NUMBER_CLASS =
+  "h-full w-32 shrink-0 self-stretch rounded-none border-0 bg-transparent shadow-none hover:bg-muted dark:bg-transparent has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring has-[input:focus-visible]:ring-inset [&_[data-slot=input-group-addon]_span]:text-xs [&_[data-slot=input-group-addon]_span]:normal-case [&_[data-slot=input-group-addon]_span]:tracking-normal";
+
 /**
- * The gain of the clip shown, in its bar, in dB: dragged or typed, it is
- * written once the gesture ends, one step of the history.
+ * A number of the clip shown, in its bar: dragged or typed, it is written
+ * once the gesture ends, one step of the history.
  */
-function ClipGain({
+function ClipNumber({
   clipView,
   clips,
+  field,
   sequence,
 }: {
   clipView: ClipView;
   clips: Clips;
+  field: keyof typeof CLIP_NUMBERS;
   sequence: Sequence;
 }) {
   const items = useSyncExternalStore(
@@ -885,32 +878,33 @@ function ClipGain({
     sequence.get,
     sequence.get
   );
+  const { label, precision, range, step, unit } = CLIP_NUMBERS[field];
   const id = clipView.shown()?.id;
-  const gain = items.find((item) => item.id === id)?.gain ?? 0;
+  const value = items.find((item) => item.id === id)?.[field] ?? 0;
   const [moving, setMoving] = useState<number | null>(null);
   const commit = useCallback(
-    (db: number) => {
+    (next: number) => {
       setMoving(null);
-      if (id && db !== gain) {
-        clips.gain(db, [id], { source: "keyboard" });
+      if (id && next !== value) {
+        clips[field](next, [id], { source: "keyboard" });
       }
     },
-    [clips, gain, id]
+    [clips, field, id, value]
   );
   return (
     <ParameterField
-      className="w-36 self-center"
+      className={CLIP_NUMBER_CLASS}
       format={SIGNED}
-      label="Gain"
-      max={GAIN_RANGE[1]}
-      min={GAIN_RANGE[0]}
+      label={label}
+      max={range[1]}
+      min={range[0]}
       onValueChange={setMoving}
       onValueCommit={commit}
-      precision={1}
+      precision={precision}
       size="sm"
-      step={0.1}
-      unit="dB"
-      value={moving ?? gain}
+      step={step}
+      unit={unit}
+      value={moving ?? value}
     />
   );
 }
@@ -970,19 +964,15 @@ function SoundViewMenu({ editor }: { editor: ClipEditor }) {
 }
 
 /**
- * An audio clip's tools in its bar, as a MIDI clip's notes have theirs: the
- * selection cut, copied, pasted, deleted or kept alone, and the channels
- * drawn in one row or a row each.
+ * An audio clip's tools in its bar, as a MIDI clip's notes have theirs: why
+ * the last edit of its right-click could not be made, its view, and its
+ * channels drawn in one row or a row each.
  */
 function SoundTools({
-  commands,
   editor,
-  onSaid,
   said,
 }: {
-  commands: SoundCommands;
   editor: ClipEditor;
-  onSaid: (said: string) => void;
   /** Why the last edit could not be made, or nothing. */
   said: string;
 }) {
@@ -1003,15 +993,6 @@ function SoundTools({
       >
         {said}
       </span>
-      {SOUND_TOOLS.map((tool) => (
-        <SoundTool
-          commands={commands}
-          editor={editor}
-          key={tool.label}
-          onSaid={onSaid}
-          tool={tool}
-        />
-      ))}
       <SoundViewMenu editor={editor} />
       <button
         aria-pressed={split}
@@ -1279,21 +1260,29 @@ function ClipPanel({
           <span className={CLIP_TITLE_CLASS}>{said.title}</span>
           <span className={CLIP_DETAIL_CLASS}>{said.detail}</span>
         </button>
+        {state.open && said.notes ? (
+          <ClipNumber
+            clips={clips}
+            clipView={clipView}
+            field="transpose"
+            sequence={sequence}
+          />
+        ) : null}
         <div
           className={NOTE_TOOLS_CLASS}
           data-note-tools=""
           hidden={!(state.open && said.notes)}
         />
         {state.open && said.sound ? (
-          <ClipGain clips={clips} clipView={clipView} sequence={sequence} />
+          <ClipNumber
+            clips={clips}
+            clipView={clipView}
+            field="gain"
+            sequence={sequence}
+          />
         ) : null}
         {state.open && said.sound ? (
-          <SoundTools
-            commands={commands}
-            editor={editor}
-            onSaid={setSoundSaid}
-            said={soundSaid}
-          />
+          <SoundTools editor={editor} said={soundSaid} />
         ) : null}
         <button
           aria-label="Loop clip"

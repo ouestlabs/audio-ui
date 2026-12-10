@@ -195,6 +195,17 @@ describe("the notes a track plays", () => {
     ]);
   });
 
+  it("plays a transposed clip's notes that far up or down, held in the MIDI range", () => {
+    const notesOf = () => [
+      { at: 0, length: 1, pitch: 60, velocity: 0.5 },
+      { at: 1, length: 1, pitch: 125, velocity: 0.5 },
+    ];
+    const notes = notesOfTrack([clip({ lane: "keys", transpose: 5 })], "keys", {
+      notesOf,
+    });
+    expect(notes.map((note) => note.pitch)).toEqual([65, 127]);
+  });
+
   it("plays no deactivated note, and says how likely each one plays and how far its velocity strays", () => {
     const notes = notesOfTrack([clip({ lane: "keys" })], "keys", {
       notesOf: () => [

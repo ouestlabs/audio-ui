@@ -122,13 +122,18 @@ export const headerSwitches = (track: Track) =>
       text: "S",
       tone: "data-pressed:border-[color-mix(in_oklab,var(--solo,oklch(0.6_0.19_255))_55%,transparent)] data-pressed:bg-[color-mix(in_oklab,var(--solo,oklch(0.6_0.19_255))_22%,transparent)]",
     },
-    {
-      action: "arm",
-      glyph: glyphs.record,
-      label: `Arm ${track.name}`,
-      pressed: track.armed === true,
-      tone: "data-pressed:text-destructive data-pressed:[&_path]:fill-current",
-    },
+    // A return or a group records nothing: it has no arm.
+    ...(track.kind === "return" || track.kind === "group"
+      ? []
+      : [
+          {
+            action: "arm",
+            glyph: glyphs.record,
+            label: `Arm ${track.name}`,
+            pressed: track.armed === true,
+            tone: "data-pressed:text-destructive data-pressed:[&_path]:fill-current",
+          } as const,
+        ]),
   ] as const;
 
 export const FOLD_CLASS =
@@ -287,6 +292,7 @@ function trackMenu(
         /** Whether the tracks can go up, down, and be deleted (the first goes no higher, and one track stays), have take lanes to show, or take them or automation at all. */
         off: Record<
           | "addAutomation"
+          | "arm"
           | "automation"
           | "down"
           | "insertTake"
@@ -312,6 +318,7 @@ function trackMenu(
       );
       for (const name of [
         "addAutomation",
+        "arm",
         "automation",
         "down",
         "insertTake",
@@ -833,6 +840,10 @@ export function bindTracks(
       every: (flag) =>
         chosen.length > 0 && chosen.every((track) => track[flag]),
       off: {
+        // A return or a group records nothing.
+        arm: chosen.every(
+          (track) => track.kind === "return" || track.kind === "group"
+        ),
         down: chosen.at(-1) === all.at(-1),
         addAutomation: !automation,
         automation: !automation,

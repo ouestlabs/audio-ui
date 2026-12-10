@@ -124,3 +124,7 @@ Test: apps/www/test/registry/base/lib/sound-operations.test.ts; apps/www/test/re
 ### CLP-030 A clip's gain
 An audio clip has a gain of its own, from -70 to +24 dB, 0 by default: what it plays is that much louder or quieter, before its track's fader, in playback and in an export alike. It is set in the clip view's bar, dragged or typed, one step of the history once the gesture ends, or by the page agent (`clips.gain`). A MIDI clip has none. A project of the previous version brings its clips' gains in, in dB.
 Test: apps/www/src/registry/lib/models/clips/clips.test.ts "a clip's gain", apps/www/src/registry/lib/models/arrangement/playback.test.ts "own gain", apps/daw/test/older-project.test.ts
+
+### CLP-031 A MIDI clip's transposition
+A MIDI clip plays its notes a whole number of semitones up or down, from -48 to +48, 0 by default, each note held between 0 and 127; its notes stay as written in the editor, and its title says how far, as "Verse (+3 st)". It is set in the clip view's bar, or by the page agent (`clips.transpose`). An audio clip does not transpose until the clips have warp modes. A project of the previous version brings its MIDI clips' transpositions in.
+Test: apps/www/src/registry/lib/models/clips/clips.test.ts "a clip's transposition", apps/www/src/registry/lib/models/arrangement/playback.test.ts "transposed"
