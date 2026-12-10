@@ -1,24 +1,24 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   createChange,
+  createResize,
   css,
+  definePrimitive,
   dispatch,
+  live,
   type PrimitiveInstance,
   type PropSpec,
+  type ResizeBox,
+  type ResizeDraft,
   type SlotDefinition,
+  type SlotFactory,
 } from "@ui-sdk/core";
 import { isBlackKey, pitchName } from "../pitch";
-import {
-  type ChangeDetails,
-  type CommitDetails,
-  definePrimitive,
-  flag,
-  sourceOf,
-  VISUALLY_HIDDEN,
-} from "../primitive";
 import {
   createPianoRollController,
   type PianoRollBand,
   type PianoRollController,
+  type PianoRollNoteOnEventDetails,
   type PianoRollSnapshot,
 } from "./controller";
 import {
@@ -28,11 +28,27 @@ import {
   selectionSpan,
   spatialOrder,
 } from "./edits";
-import type { RollScale, Rows } from "./rows";
+import { ROW_PROPERTY, ROWS_PROPERTY, type RollScale, type Rows } from "./rows";
 
-export type { ChangeDetails, CommitDetails } from "../primitive";
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
+
+export type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 export type { Note, NoteId, NoteLevel } from "./edits";
 export type { RollScale } from "./rows";
+export { type ScaleMark, scaleMarks } from "./scale";
 
 /**
  * The piano roll, over its controller (`controller.ts`): the notes and their
@@ -54,8 +70,7 @@ export interface PositionSource {
 export const UNIT_PROPERTY = "--timeline-unit";
 export const OFFSET_PROPERTY = "--timeline-offset";
 export const LENGTH_PROPERTY = "--timeline-length";
-export const ROWS_PROPERTY = "--piano-roll-rows";
-export const ROW_PROPERTY = "--piano-roll-row";
+export { ROW_PROPERTY, ROWS_PROPERTY };
 export const VELOCITY_PROPERTY = "--piano-roll-velocity";
 export const CHANCE_PROPERTY = "--piano-roll-chance";
 export const DEVIATION_PROPERTY = "--piano-roll-deviation";
@@ -91,6 +106,8 @@ export interface PianoRollPrimitiveOptions {
   /** Pitches sounding from outside: they light up their rows and keys. */
   activePitches?: readonly number[];
   createNoteId?: () => NoteId;
+  /** The lanes' heights to start from. */
+  defaultLanes?: Record<string, ResizeBox>;
   defaultSelection?: readonly NoteId[];
   defaultValue?: readonly Note[];
   disabled?: boolean;
@@ -99,11 +116,17 @@ export interface PianoRollPrimitiveOptions {
   duration?: number;
   folded?: boolean | "scale";
   getNoteLabel?: (note: Note) => string;
+  /** The heights of the velocity lanes, by `level`, as boxes (`height` is what matters): controlled when given. */
+  lanes?: Record<string, ResizeBox>;
   maxPitch?: number;
   minLength?: number;
   minPitch?: number;
   mode?: "draw" | "select";
-  /** A pitch stops sounding, from a key, a note or a gesture on the grid. */
+  /** A lane is resized by its handle, by a drag or a key: `details.cancel()` refuses it. */
+  onLanesChange?: (
+    lanes: Record<string, ResizeBox>,
+    details: ChangeDetails
+  ) => void;
   onNoteOff?: (pitch: number, details: RollNoteOffDetails) => void;
   /** A pitch is about to sound, from a key, a note or a gesture on the grid: `details.cancel()` keeps it from. */
   onNoteOn?: (pitch: number, details: RollNoteOnDetails) => void;
@@ -112,7 +135,7 @@ export interface PianoRollPrimitiveOptions {
     details: ChangeDetails
   ) => void;
   onValueChange?: (value: Note[], details: ChangeDetails) => void;
-  onValueCommitted?: (value: Note[], details: CommitDetails) => void;
+  onValueCommit?: (value: Note[], details: CommitDetails) => void;
   /** The playback position, in the timeline's units. */
   position?: number;
   scale?: RollScale | null;
@@ -132,6 +155,10 @@ export interface PianoRollState {
   duration: number;
   /** Names a note for assistive technology. */
   getNoteLabel: ((note: Note) => string) | undefined;
+  /** The lane being dragged by its handle, while a pointer holds it. */
+  laneDraft: ResizeDraft | null;
+  /** The velocity lanes' boxes, by level. */
+  lanes: Record<string, ResizeBox>;
   selection: readonly NoteId[];
   source: PositionSource | undefined;
   /** The notes the roll holds. */
@@ -216,8 +243,8 @@ const keyCallsOf = new WeakMap<
   Pick<KeysPublicState, "keyOff" | "keyOn">
 >();
 
-/** The calls of the keys, made once for a controller so that the state stays equal between renders. */
-function keyCalls(controller: PianoRollController) {
+/** The calls of the keys, made once for a controller so that the state stays equal between renders; the web keys call them too. */
+export function keyCalls(controller: PianoRollController) {
   let calls = keyCallsOf.get(controller);
   if (!calls) {
     calls = {
@@ -229,10 +256,15 @@ function keyCalls(controller: PianoRollController) {
       keyOn: (pitch, details) => {
         // The controller reads Shift from the event; a piano's key may report none.
         details.event ??= new Event(details.reason);
-        controller.keyOn(
-          pitch,
-          details as Parameters<PianoRollController["keyOn"]>[1]
-        );
+        // A piano reports its reason as a string, which the controller narrows to the ones a key gives.
+        if (
+          !controller.keyOn(
+            pitch,
+            details as unknown as Parameters<PianoRollController["keyOn"]>[1]
+          )
+        ) {
+          details.cancel();
+        }
       },
     };
     keyCallsOf.set(controller, calls);
@@ -249,17 +281,43 @@ export interface VelocityLaneProps extends PartProps {
   level?: NoteLevel;
 }
 
+/** The props of the parts that resize a lane: which lane, and the name its handle carries. */
+export interface LaneRef extends PartProps {
+  level?: NoteLevel;
+}
+
+/** What the lane's resize handle reads: whether a pointer is resizing it. */
+export interface LanePublicState extends PianoRollPublicState {
+  level: NoteLevel;
+  resizing: boolean;
+}
+
+/** How far an arrow key moves a lane's edge, in px; Shift moves four times that. */
+const LANE_STEP = 8;
+
+/** How tall a lane starts, and how far it can go, in px. */
+export const LANE_HEIGHT = { default: 56, max: 240, min: 32 };
+
+/** The lanes the roll draws, at their starting height. */
+const DEFAULT_LANES: Record<string, ResizeBox> = {
+  chance: { height: LANE_HEIGHT.default, width: 1, x: 0, y: 0 },
+  velocity: { height: LANE_HEIGHT.default, width: 1, x: 0, y: 0 },
+};
+
 export interface PianoRollApi {
   controller: PianoRollController;
   /** The order the notes were in when a gesture began: they keep their places in the DOM while it lasts. */
   frozen: { ids: NoteId[] | null };
   /** The grid element, once it binds. */
   grid: { el: HTMLElement | null };
-  internal: { keyOf: (value: unknown) => string };
   /** The note elements, by id. */
   noteEls: Map<string, HTMLElement>;
+  /** Resizes the velocity lanes: their handles drag and step them, within their bounds. */
+  resize: ReturnType<typeof createResize>;
   /** Gives the focus to what a gesture asked for, once it is mounted. */
   settleFocus: () => void;
+  /** Replaces the notes as typed, or as an agent sets them: reports an `"input-change"` change and commit. */
+  setValue: (value: readonly Note[], event?: Event) => void;
 }
 
 type Slot<Props, Public = PianoRollPublicState> = SlotDefinition<
@@ -275,24 +333,28 @@ export type PianoRollSlots = {
   keys: Slot<PartProps, KeysPublicState>;
   marquee: Slot<PartProps>;
   note: Slot<NoteRef, NotePublicState>;
-  noteEnd: Slot<NoteRef, NoteEdgeState>;
-  noteStart: Slot<NoteRef, NoteEdgeState>;
+  "note-end": Slot<NoteRef, NoteEdgeState>;
+  "note-start": Slot<NoteRef, NoteEdgeState>;
   notes: Slot<PartProps, NotesPublicState>;
   root: Slot<PartProps>;
   row: Slot<PartProps & { pitch: number }, RowPublicState>;
   rows: Slot<PartProps, RowsPublicState>;
-  selectionSpan: Slot<PartProps>;
-  stretchEnd: Slot<PartProps, PianoRollPublicState & { edge: "end" | "start" }>;
-  stretchStart: Slot<
+  "selection-span": Slot<PartProps>;
+  "stretch-end": Slot<
+    PartProps,
+    PianoRollPublicState & { edge: "end" | "start" }
+  >;
+  "stretch-start": Slot<
     PartProps,
     PianoRollPublicState & { edge: "end" | "start" }
   >;
   velocity: Slot<VelocityProps, NotePublicState>;
-  velocityInput: Slot<VelocityProps, object>;
-  velocityLane: Slot<
+  "velocity-input": Slot<VelocityProps, object>;
+  "velocity-lane": Slot<
     VelocityLaneProps,
     PianoRollPublicState & { level: NoteLevel }
   >;
+  "velocity-resize-handle": Slot<LaneRef, LanePublicState>;
 };
 
 /** The type of `pianoRoll`, written out so a declaration can print it. */
@@ -371,9 +433,10 @@ const publicOf = (state: PianoRollState): PianoRollPublicState => ({
 });
 
 const stateAttrs = (state: PianoRollState) => ({
-  "data-disabled": flag(state.view.disabled),
-  "data-editing": flag(state.view.editing),
-  "data-folded": flag(state.view.folded),
+  "data-disabled": state.view.disabled ? "" : undefined,
+  "data-editing": state.view.editing ? "" : undefined,
+  "data-folded": state.view.folded ? "" : undefined,
+  "data-gesture": state.view.gesture ?? undefined,
   "data-mode": state.view.mode,
 });
 
@@ -435,54 +498,29 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             reason: details.reason,
           });
         },
-        onNoteOn: (pitch: number, details: RollNoteOnDetails) => {
-          const source = sourceOf(details.event);
-          if (
-            dispatch(context, "onNoteOn", pitch, {
-              event: details.event,
-              reason: details.reason,
-              ...(source ? { source } : {}),
-              velocity: details.velocity,
-            })
-          ) {
-            details.cancel();
-          }
-        },
+        onNoteOn: (pitch: number, details: PianoRollNoteOnEventDetails) =>
+          !dispatch(context, "onNoteOn", pitch, {
+            event: details.event,
+            reason: details.reason,
+            velocity: details.velocity,
+          }),
         onSelectionChange: (
           selection: readonly NoteId[],
-          details: { cancel: () => void; event?: Event; reason: string }
-        ) => {
-          const source = sourceOf(details.event);
-          if (
-            !change("selection", [...selection], {
-              event: details.event,
-              reason: details.reason,
-              ...(source ? { source } : {}),
-            } as never)
-          ) {
-            details.cancel();
-          }
-        },
+          details: { event?: Event; reason: string }
+        ) =>
+          change("selection", [...selection], {
+            event: details.event,
+            reason: details.reason,
+          }),
         onValueChange: (
           value: Note[],
-          details: { cancel: () => void; event?: Event; reason: string }
-        ) => {
-          const { cancel, ...rest } = details;
-          const source = sourceOf(details.event);
-          if (
-            !change("value", value, {
-              ...rest,
-              ...(source ? { source } : {}),
-            } as never)
-          ) {
-            cancel();
-          }
-        },
-        onValueCommitted: (
+          details: { event?: Event; reason: string }
+        ) => change("value", value, details),
+        onValueCommit: (
           value: Note[],
           details: { event?: Event; reason: string }
         ) => {
-          dispatch(context, "onValueCommitted", value, { ...details });
+          dispatch(context, "onValueCommit", value, { ...details });
         },
         requestFocus: (target: NoteId | null) => {
           pending = { target };
@@ -500,11 +538,13 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     };
 
     const controller: PianoRollController = createPianoRollController(
-      settings() as never
+      settings()
     );
+    // The view going in the middle of a drag gives it up.
+    context.onDestroy(controller.destroy);
     const configure = () => {
-      controller.setOptions(settings() as never);
-      context.store.set({ view: controller.getSnapshot() } as never);
+      controller.setOptions(settings());
+      context.store.set({ view: controller.getSnapshot() });
     };
     configure();
     context.onOptions(configure);
@@ -531,24 +571,40 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     );
     context.onDestroy(
       controller.subscribe(() =>
-        context.store.set({ view: controller.getSnapshot() } as never)
+        context.store.set({ view: controller.getSnapshot() })
       )
     );
+
+    // The lanes' heights: one box each, resized by a handle on its top edge, kept within bounds and on the step of a key.
+    const resize = createResize<PianoRollState>(context, {
+      boxes: (state) => state.lanes,
+      draft: "laneDraft",
+      label: (key) => (key === "chance" ? "Chance lane" : "Velocity lane"),
+      largeStep: () => LANE_STEP * 4,
+      max: () => ({ height: LANE_HEIGHT.max, width: Number.POSITIVE_INFINITY }),
+      min: () => ({ height: LANE_HEIGHT.min, width: 1 }),
+      set: (value, details) => change("lanes", value, details),
+      step: () => LANE_STEP,
+    });
 
     return {
       controller,
       grid,
-      internal: { keyOf: (value: unknown) => String(value) },
       frozen: { ids: null as NoteId[] | null },
+      resize,
       noteEls,
       settleFocus,
+      setValue: (value: readonly Note[], event?: Event) =>
+        controller.setValue(value, event),
     };
   },
-  controlled: ["value", "selection"],
-  name: "pianoRoll",
+  controlled: ["value", "selection", "lanes"],
+  live: ["laneDraft"],
+  name: "piano-roll",
   options: {
     activePitches: "value",
     createNoteId: "value",
+    defaultLanes: "value",
     defaultSelection: "value",
     defaultValue: "value",
     disabled: "boolean",
@@ -556,15 +612,17 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     duration: "number",
     folded: "value",
     getNoteLabel: "value",
+    lanes: "value",
     maxPitch: "number",
     minLength: "number",
     minPitch: "number",
     mode: "string",
+    onLanesChange: "callback",
     onNoteOff: "callback",
     onNoteOn: "callback",
     onSelectionChange: "callback",
     onValueChange: "callback",
-    onValueCommitted: "callback",
+    onValueCommit: "callback",
     position: "number",
     scale: "value",
     selection: "value",
@@ -630,10 +688,11 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           ...stateAttrs(state),
           "aria-hidden": "true",
           "data-edge": kind,
-          "data-muted": flag(noteOf(state, props.note)?.muted ?? false),
-          "data-selected": flag(
-            state.view.selection.has(idOf(state, props.note))
-          ),
+          "data-muted":
+            (noteOf(state, props.note)?.muted ?? false) ? "" : undefined,
+          "data-selected": state.view.selection.has(idOf(state, props.note))
+            ? ""
+            : undefined,
           style: css({ "touch-action": "none" }),
         }),
         on: { pointerdown: noteGesture(kind) },
@@ -656,7 +715,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           style: css({ ...laneStyle(state), "touch-action": "none" }),
           tabindex: state.view.disabled ? "-1" : "0",
         }),
-        bind: (el: HTMLElement, part: any) => {
+        bind: (el, part) => {
           part.api.grid.el = el;
           part.api.settleFocus?.();
           return () => {
@@ -766,9 +825,9 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
               ? (state.getNoteLabel ?? describeNote)(note)
               : undefined,
             "aria-pressed": String(selected),
-            "data-muted": flag(note?.muted ?? false),
+            "data-muted": (note?.muted ?? false) ? "" : undefined,
             "data-note": String(props.note),
-            "data-selected": flag(selected),
+            "data-selected": selected ? "" : undefined,
             hidden: note ? undefined : "",
             role: "button",
             style: css(
@@ -785,7 +844,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             tabindex: state.view.disabled ? "-1" : "0",
           };
         },
-        bind: (el: HTMLElement, part: any) => {
+        bind: (el, part) => {
           const id = String(part.props.note);
           part.api.noteEls.set(id, el);
           part.api.settleFocus?.();
@@ -854,8 +913,8 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         state: (state: PianoRollState, { props }: { props: NoteRef }) =>
           noteState(state, props),
       }),
-      noteEnd: edge("end"),
-      noteStart: edge("start"),
+      "note-end": edge("end"),
+      "note-start": edge("start"),
       // The notes in reading order: a note moved past another keeps its place in the DOM while it is dragged.
       notes: slot({
         attrs: (state: PianoRollState) => ({
@@ -883,7 +942,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       root: slot({
         attrs: (state: PianoRollState) => ({
           ...stateAttrs(state),
-          "data-has-selection": flag(state.view.selection.size > 0),
+          "data-has-selection": state.view.selection.size > 0 ? "" : undefined,
           style: css({
             [ROWS_PROPERTY]: String(state.view.rows.pitches.length),
           }),
@@ -899,13 +958,13 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           return {
             ...stateAttrs(state),
             "aria-hidden": "true",
-            "data-selected": flag(view.active),
+            "data-selected": view.active ? "" : undefined,
             "data-color": view.color,
-            "data-in-scale": flag(view.inScale),
-            "data-octave": flag(view.octave),
-            "data-out-of-scale": flag(view.outOfScale),
+            "data-in-scale": view.inScale ? "" : undefined,
+            "data-octave": view.octave ? "" : undefined,
+            "data-out-of-scale": view.outOfScale ? "" : undefined,
             "data-pitch": String(props.pitch),
-            "data-scale-root": flag(view.scaleRoot),
+            "data-scale-root": view.scaleRoot ? "" : undefined,
             style: css({
               ...placedOnRow(state.view.rows.rowOf(Number(props.pitch))),
               left: "0",
@@ -930,7 +989,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           pitches: state.view.rows.pitches,
         }),
       }),
-      selectionSpan: slot({
+      "selection-span": slot({
         attrs: (state: PianoRollState) => {
           const span = selectionSpan(state.view.notes, state.view.selection);
           return {
@@ -948,8 +1007,8 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         },
         state: (state: PianoRollState) => publicOf(state),
       }),
-      stretchEnd: stretch("end", slot),
-      stretchStart: stretch("start", slot),
+      "stretch-end": stretch("end", slot),
+      "stretch-start": stretch("start", slot),
       velocity: slot({
         attrs: (state: PianoRollState, { props }: { props: VelocityProps }) => {
           const note = noteOf(state, props.note);
@@ -957,11 +1016,11 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           const value = levelOf(note, level);
           return {
             ...stateAttrs(state),
-            "data-muted": flag(note?.muted ?? false),
+            "data-muted": (note?.muted ?? false) ? "" : undefined,
             "data-note": String(props.note),
-            "data-selected": flag(
-              state.view.selection.has(idOf(state, props.note))
-            ),
+            "data-selected": state.view.selection.has(idOf(state, props.note))
+              ? ""
+              : undefined,
             hidden: note ? undefined : "",
             style: css(
               note
@@ -1020,7 +1079,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           selected: state.view.selection.has(idOf(state, props.note)),
         }),
       }),
-      velocityInput: slot({
+      "velocity-input": slot({
         attrs: (state: PianoRollState, { props }: { props: VelocityProps }) => {
           const note = noteOf(state, props.note);
           const value = levelOf(note, props.level ?? "velocity");
@@ -1028,11 +1087,11 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             "aria-valuetext": (props.getAriaValueText ?? describeVelocity)(
               value
             ),
-            disabled: flag(state.view.disabled),
+            disabled: state.view.disabled ? "" : undefined,
             max: "1",
             min: "0",
             step: "any",
-            style: css(VISUALLY_HIDDEN),
+            style: css(hiddenInput),
             type: "range",
             value: String(value),
           };
@@ -1087,17 +1146,29 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         props: { getAriaValueText: "value", level: "string", note: "key" },
       }),
       // A lane for the notes' velocities, or their chances: a press between the bars paints in draw mode.
-      velocityLane: slot({
+      "velocity-lane": slot({
         attrs: (
           state: PianoRollState,
-          { props }: { props: VelocityLaneProps }
-        ) => ({
-          ...stateAttrs(state),
-          "data-level": props.level ?? "velocity",
-          "data-timeline-lane": "",
-          role: "group",
-          style: css(laneStyle(state)),
-        }),
+          { api, props }: { api: PianoRollApi; props: VelocityLaneProps }
+        ) => {
+          const level = props.level ?? "velocity";
+          return {
+            ...stateAttrs(state),
+            "data-level": level,
+            "data-timeline-lane": "",
+            role: "group",
+            style: css({
+              ...laneStyle(state),
+              height: `var(--resize-height, ${api.resize.box(state, level).height}px)`,
+            }),
+          };
+        },
+        // A drag's height, written as it moves, with no render.
+        live: live<PianoRollState, PianoRollApi, VelocityLaneProps>(
+          (state, { api, props }) => ({
+            style: api.resize.style(state, props.level ?? "velocity"),
+          })
+        ),
         on: {
           // A bar takes its own presses; one on the lane between them paints.
           pointerdown: (
@@ -1123,6 +1194,44 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           { props }: { props: VelocityLaneProps }
         ) => ({ ...publicOf(state), level: props.level ?? "velocity" }),
       }),
+      // The lane's top edge: drag it up to make the lane taller, or use the arrows; a double-click gives the height up.
+      "velocity-resize-handle": slot<LaneRef, LanePublicState>({
+        attrs: (state: PianoRollState, { api, props }) => ({
+          ...stateAttrs(state),
+          ...api.resize.handleAttrs("n"),
+          "data-resizing": api.resize.dragging(state, props.level ?? "velocity")
+            ? ""
+            : undefined,
+        }),
+        on: {
+          dblclick: (event, { api, props }) => {
+            const level = props.level ?? "velocity";
+            api.resize.resizeTo(
+              level,
+              DEFAULT_LANES[level] ?? DEFAULT_LANES.velocity,
+              { event, reason: "imperative" }
+            );
+          },
+          keydown: (event, { api, props }) => {
+            api.resize.keydown(event, props.level ?? "velocity", "n");
+          },
+          pointerdown: (event, { api, el, props }) => {
+            // The lane's own press (to paint) is not this one.
+            event.stopPropagation();
+            if (el && event.button === 0) {
+              api.resize.pointerdown(event, props.level ?? "velocity", "n", el);
+            }
+          },
+        },
+        props: { level: "string" },
+        state: (state: PianoRollState, { api, props }) => ({
+          ...publicOf(state),
+          level: props.level ?? "velocity",
+          resizing: Boolean(
+            api.resize.dragging(state, props.level ?? "velocity")
+          ),
+        }),
+      }),
     };
   },
   state: (options: PianoRollPrimitiveOptions): PianoRollState => {
@@ -1140,9 +1249,11 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       selection,
       timeline: timelineOf(options),
       value: notes,
-    } as never).getSnapshot();
+    }).getSnapshot();
     return {
       duration: options.duration ?? 1,
+      laneDraft: null,
+      lanes: options.lanes ?? options.defaultLanes ?? DEFAULT_LANES,
       getNoteLabel: options.getNoteLabel,
       selection,
       source: options.source,
@@ -1180,7 +1291,10 @@ function rowState(state: PianoRollState, pitch: number): RowPublicState {
 }
 
 /** A handle on the selection's span that stretches the selected notes from one edge. */
-function stretch(kind: "end" | "start", slot: any) {
+function stretch(
+  kind: "end" | "start",
+  slot: SlotFactory<PianoRollState, PianoRollApi>
+) {
   return slot({
     attrs: (state: PianoRollState) => ({
       ...stateAttrs(state),

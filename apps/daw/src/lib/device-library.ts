@@ -1,3 +1,13 @@
+import type {
+  Device,
+  DeviceState,
+  EffectEngine,
+  EngineFactory,
+  InstrumentEngine,
+  ParameterDescriptor,
+  ParameterValue,
+} from "@/lib/engine/device";
+import type { ChainDeviceDescription } from "@/lib/models/chain";
 import { autoPanDevice } from "@/components/audio-ui/devices/auto-pan/device";
 import { createAutoPanEngine } from "@/components/audio-ui/devices/auto-pan/engine";
 import { bassEnhancerDevice } from "@/components/audio-ui/devices/bass-enhancer/device";
@@ -92,15 +102,6 @@ import { wahDevice } from "@/components/audio-ui/devices/wah/device";
 import { createWahEngine } from "@/components/audio-ui/devices/wah/engine";
 import { waveShaperDevice } from "@/components/audio-ui/devices/wave-shaper/device";
 import { createWaveShaperEngine } from "@/components/audio-ui/devices/wave-shaper/engine";
-import type {
-  Device,
-  DeviceState,
-  EffectEngine,
-  EngineFactory,
-  InstrumentEngine,
-  ParameterDescriptor,
-  ParameterValue,
-} from "@/lib/engine/device";
 
 /** A device's state as a host keeps it: a value for each parameter id. */
 export type AnyDeviceState = Readonly<Record<string, ParameterValue>>;
@@ -230,3 +231,16 @@ export const DEVICE_SHELVES: readonly {
   devices: DEVICE_LIBRARY.filter((item) => item.shelf === label),
   label,
 }));
+
+/** A device of the library as the device chains describe it (`createDeviceChains`): its name, whether it is an instrument, its state at rest, and the state it keeps. */
+export function describeDevice(id: string): ChainDeviceDescription | undefined {
+  const found = libraryDevice(id);
+  return (
+    found && {
+      defaults: () => found.device.defaults() as AnyDeviceState,
+      instrument: found.device.kind === "instrument",
+      name: found.device.name,
+      sanitize: (state) => found.device.sanitize(state) as AnyDeviceState,
+    }
+  );
+}

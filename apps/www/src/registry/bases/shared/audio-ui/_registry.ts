@@ -835,6 +835,29 @@ export const audioUi: RegistryItem[] = [
     type: "registry:ui",
   },
   {
+    categories: ["timeline"],
+    dependencies: ["@audio-ui/icons"],
+    description:
+      "An arrangement's views over the models of its session: the track headers and their lanes of clips, with their takes and automation lanes, the markers, the meter, the loop, the ruler and the playhead, and the clip view under them, which edits a clip's notes in a piano roll or its sound in a waveform. Each gesture is an edit of the models, and one step of the session's history.",
+    files: [
+      {
+        path: "audio-ui/panels/arrangement.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "arrangement",
+    registryDependencies: [
+      "@audio-ui/timeline",
+      "@audio-ui/waveform",
+      "@audio-ui/piano-roll",
+      "@audio-ui/note-roll",
+      "@audio-ui/arrangement-session",
+      "@audio-ui/clip-editor",
+      "@shadcn/toggle",
+    ],
+    type: "registry:ui",
+  },
+  {
     categories: ["piano-roll"],
     dependencies: [],
     description:

@@ -1,23 +1,16 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
   createChange,
+  createViewport,
   css,
+  definePrimitive,
   dispatch,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { clampFinite, type Grid } from "../grid";
-import {
-  type ChangeDetails,
-  type CommitDetails,
-  createStore,
-  definePrimitive,
-  flag,
-  type Source,
-  type Store,
-  sourceOf,
-  VISUALLY_HIDDEN,
-} from "../primitive";
+import { createStore, type Source, type Store } from "../primitive";
 import type { ClipValue } from "./clip";
 import {
   type ClipApi,
@@ -36,42 +29,73 @@ import {
   UNIT_PROPERTY,
   unitLength,
 } from "./layout";
-import {
-  createNavigatorApi,
-  type NavigatorApi,
-  type NavigatorSlots,
-  navigatorSlots,
-} from "./navigator";
+import type {
+  TimelineSignature,
+  TimelineSignatureChange,
+  TimelineTempoChange,
+} from "./meter";
+import { pageTurn, selectionSpan, wheelThroughTime } from "./navigation";
 import {
   createTimelineController,
   type TimelineController,
   type TimelineSelectionHandlers,
   type TimelineSnapshot,
+  type TimelineZoomChangeEventDetails,
 } from "./position";
 import {
-  createRangeController,
-  type RangeController,
-} from "./range-controller";
+  createRegionController,
+  type RegionController,
+} from "./region-controller";
 import {
-  createRangeApi,
-  type RangeApi,
-  type RangeChangeDetails,
-  type RangeCommitDetails,
-  type RangeSlots,
-  rangeSlots,
-} from "./ranges";
+  createRegionApi,
+  type RegionApi,
+  type RegionChangeDetails,
+  type RegionCommitDetails,
+  type RegionSlots,
+  regionSlots,
+} from "./regions";
 import { anchoredScroll, valueAtOffset, type ZoomAnchor } from "./scale";
+import {
+  createScrollbarApi,
+  type ScrollbarApi,
+  type ScrollbarSlots,
+  scrollbarSlots,
+  watchTracks,
+} from "./scrollbar";
+import { type TicksSlots, ticksSlots } from "./ticks";
 import {
   createTrackController,
   type TrackController,
 } from "./track-controller";
-import { createWheelZoom } from "./wheel-zoom";
+import {
+  cameraOf,
+  type TimelineWindow,
+  visibleRange,
+  type WindowCamera,
+  windowAt,
+  windowOfCamera,
+  zoomFor,
+} from "./window";
+
+/** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
+const hiddenInput = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  opacity: 0,
+  overflow: "hidden",
+  "clip-path": "inset(50%)",
+  "white-space": "nowrap",
+};
 
 /**
  * The timeline, over its controllers, beside it (`position.ts`,
- * `track-controller.ts`, `range-controller.ts`, `clip-controller.ts` and
- * `navigator-controller.ts`): the position and the zoom, a track's height, a
- * mark's drag. The primitive routes the elements' events to them and reports
+ * `track-controller.ts`, `region-controller.ts` and `clip-controller.ts`):
+ * the position and the zoom, a track's height, a mark's drag. The primitive routes the elements' events to them and reports
  * what they change through the kernel.
  *
  * Everything that moves every frame reaches the DOM outside any render: the
@@ -82,6 +106,7 @@ import { createWheelZoom } from "./wheel-zoom";
  * prop and report through the Root, with their name in the details.
  */
 
+export type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 export type { Grid } from "../grid";
 export type { ClipValue, FadeShape } from "./clip";
 export { fadeGain } from "./clip";
@@ -96,23 +121,35 @@ export type {
   ClipRef,
   ClipSlots,
 } from "./clips";
+export { fadePaths } from "./clips";
+export {
+  type MeterPlace,
+  type MeterSection,
+  placeAt,
+  quartersAt,
+  quartersAtSeconds,
+  secondsAt,
+  sectionsOf,
+  type TimelineSignature,
+  type TimelineSignatureChange,
+  type TimelineTempoChange,
+  tempoAt,
+} from "./meter";
 export type {
-  NavigatorApi,
-  NavigatorEdgeState,
-  NavigatorProps,
-  NavigatorSlots,
-} from "./navigator";
-export type {
-  RangeApi,
-  RangeChangeDetails,
-  RangeCommitDetails,
-  RangeEdgeState,
-  RangeProps,
-  RangePublicState,
-  RangeRef,
-  RangeSlots,
   RangeValue,
-} from "./ranges";
+  RegionApi,
+  RegionChangeDetails,
+  RegionCommitDetails,
+  RegionEdgeState,
+  RegionProps,
+  RegionPublicState,
+  RegionRef,
+  RegionSlots,
+} from "./regions";
+export type { RulerTick } from "./ruler";
+export type { ScrollbarApi, ScrollbarSlots } from "./scrollbar";
+export type { TicksScale, TicksSlots } from "./ticks";
+export type { TimelineWindow } from "./window";
 
 const noop = () => undefined;
 
@@ -159,13 +196,15 @@ export interface TimelinePrimitiveOptions {
   onMarkCommitted?: (value: number, details: MarkCommitDetails) => void;
   onPositionChange?: (value: number, details: ChangeDetails) => void;
   onPositionCommitted?: (value: number, details: CommitDetails) => void;
-  onRangeChange?: (
+  /** The window shown moved: scrolled, zoomed, or set by an agent. */
+  onRangeChange?: (range: TimelineWindow, details: { reason: string }) => void;
+  onRegionChange?: (
     value: readonly [number, number],
-    details: RangeChangeDetails
+    details: RegionChangeDetails
   ) => void;
-  onRangeCommitted?: (
+  onRegionCommitted?: (
     value: readonly [number, number],
-    details: RangeCommitDetails
+    details: RegionCommitDetails
   ) => void;
   /** A Shift drag on the ruler, or on a seekable lane, selected a stretch. */
   onSelectionChange?: (
@@ -186,11 +225,21 @@ export interface TimelinePrimitiveOptions {
   ) => void;
   onZoomChange?: (zoom: number, details: ChangeDetails) => void;
   position?: number;
+  /** A window to bring into view: each new array is shown, the same window too, then the window moves with the person and the page, as `onRangeChange` reports. */
+  reveal?: TimelineWindow;
+  /** The bar the ruler counts in from the start. @default { beatsPerBar: 4, beatUnit: 4 } */
+  signature?: TimelineSignature;
+  /** Where the signature changes, in quarter notes: the bars are counted through them. */
+  signatures?: readonly TimelineSignatureChange[];
   snapOffset?: number;
   snapPoints?: readonly number[];
   snapStep?: number;
   source?: PositionSource;
   step?: number;
+  /** Where the tempo changes, in quarter notes: the ruler's time is read through them. */
+  tempi?: readonly TimelineTempoChange[];
+  /** Quarter notes a minute from the start, which the ruler's time is read at. @default 120 */
+  tempo?: number;
   zoom?: number | null;
 }
 
@@ -208,14 +257,22 @@ export interface TrackCommitDetails extends CommitDetails {
 }
 
 export interface TimelineState {
+  /** ui-sdk's viewport over the window: what its wheel, pinch and keys ask for becomes a window shown. */
+  camera: WindowCamera;
   duration: number;
   /** The latest snapshot on every step. Live: a zoom writes the lanes' scale straight to them, and no part renders for it. */
   frame: TimelineSnapshot;
   /** Counts the changes a track's or mark's controller made, so the parts read them again. */
   parts: number;
   position: number;
+  /** The stretch the viewport shows, in units: the whole timeline until it is laid out. */
+  range: TimelineWindow;
+  signature: TimelineSignature;
+  signatures: readonly TimelineSignatureChange[];
   /** The live position the timeline follows, when it has one. */
   source: PositionSource | undefined;
+  tempi: readonly TimelineTempoChange[];
+  tempo: number;
   view: TimelineSnapshot;
   zoom: number | null;
 }
@@ -272,24 +329,37 @@ export interface MarkPublicState extends TimelinePublicState {
 }
 
 /** What a timeline's `api` gives an adapter. */
-export interface TimelineApi extends ClipApi, NavigatorApi, RangeApi {
+export interface TimelineApi extends ClipApi, RegionApi, ScrollbarApi {
   /** Where the next zoom should hold still; the viewport applies it once laid out. */
   anchor: { current: ZoomAnchor | null };
+  /** `+`, `-` and `0` on the viewport, which ui-sdk's viewport reads. Returns whether it zoomed. */
+  cameraKey: (event: KeyboardEvent) => boolean;
+  /** Ctrl or Cmd and the wheel, or a pinch, zooming under the pointer through ui-sdk's viewport. */
+  cameraWheel: (event: WheelEvent) => boolean;
   controller: TimelineController;
-  internal: { keyOf: (value: unknown) => string };
   /** The lanes mounted: the first in the document is where value 0 is measured from. */
   lanes: Set<HTMLElement>;
   /** The latest snapshot, read when it is needed: a render's `state` keeps live keys as they were. */
   latest: () => TimelineSnapshot;
-  markFor: (state: TimelineState, props: MarkProps) => RangeController;
+  markFor: (state: TimelineState, props: MarkProps) => RegionController;
   /** Where each mark's press began, so a press that stays one still clicks. */
   markPress: Map<string, { moved: boolean; x: number }>;
   /** The position, observable outside any render. */
   position: Store<number>;
   /** Scrolls the viewport to `left` px and reports where it landed. */
   scrollerTo: { current: ((left: number) => void) | null };
+  /** Scrolls the window, keeping its length, so it starts at `start`. */
+  scrollTo: (start: number) => boolean;
+  /** Shift and the wheel, through time; without Shift the browser scrolls the tracks. Returns whether it scrolled. */
+  scrollWheel: (event: WheelEvent) => boolean;
   /** What a selection reports to the app, for a gesture that makes one. */
   selecting: () => TimelineSelectionHandlers;
+  /** Sets the position as typed, or as an agent sets it: reporting an `"input-change"` change and commit. */
+  setPosition: (value: number, event?: Event) => void;
+  /** Shows `[from, to]`: zooms so it fills the lanes, and scrolls to it. */
+  setRange: (range: TimelineWindow) => boolean;
+  /** Shows the whole timeline. */
+  showAll: () => boolean;
   trackFor: (
     props: TrackProps,
     /** Whether `props` are the track part's own, which hold what the track is given. */
@@ -303,11 +373,19 @@ export interface TimelineApi extends ClipApi, NavigatorApi, RangeApi {
   viewportEl: { current: HTMLElement | null };
   /** px per unit, or null while fitted: read when needed, or followed. */
   zoom: { get: () => number | null; subscribe: (l: () => void) => () => void };
+  /** Shows the window shown before the last `zoomToSelection`. */
+  zoomBack: () => boolean;
+  /** Shows half as much, around the middle of the window. */
+  zoomIn: () => boolean;
+  /** Shows twice as much, around the middle of the window. */
+  zoomOut: () => boolean;
   zoomTo: (
     next: number,
     details: Parameters<TimelineController["zoomTo"]>[1],
     anchor?: ZoomAnchor
   ) => boolean;
+  /** Shows the clips selected, keeping the window shown for `zoomBack`. */
+  zoomToSelection: () => boolean;
 }
 
 type Slot<Props, Public = TimelinePublicState> = SlotDefinition<
@@ -319,21 +397,22 @@ type Slot<Props, Public = TimelinePublicState> = SlotDefinition<
 
 /** The timeline's slots, by name, with the props and the public state of each. */
 export type TimelineSlots = ClipSlots &
-  NavigatorSlots &
-  RangeSlots & {
+  ScrollbarSlots &
+  TicksSlots &
+  RegionSlots & {
     lane: Slot<PartProps & { seekable?: boolean; selects?: boolean }>;
     mark: Slot<MarkProps, MarkPublicState>;
     playhead: Slot<PartProps>;
     root: Slot<PartProps>;
     ruler: Slot<PartProps>;
-    rulerInput: Slot<
+    "ruler-input": Slot<
       PartProps & { getAriaValueText?: DescribePosition },
       object
     >;
     track: Slot<TrackProps, TrackPublicState>;
-    trackHeader: Slot<PartProps, TrackPublicState>;
-    trackResizeHandle: Slot<TrackRef, TrackPublicState>;
-    trackResizeInput: Slot<TrackRef, object>;
+    "track-header": Slot<PartProps, TrackPublicState>;
+    "track-resize-handle": Slot<TrackRef, TrackPublicState>;
+    "track-resize-input": Slot<TrackRef, object>;
     viewport: Slot<PartProps>;
   };
 
@@ -394,9 +473,9 @@ const publicState = (state: TimelineState): TimelinePublicState => ({
 });
 
 const stateAttrs = (state: TimelineState) => ({
-  "data-disabled": flag(state.view.disabled),
-  "data-fitted": flag(state.view.fitted),
-  "data-scrubbing": flag(state.view.scrubbing),
+  "data-disabled": state.view.disabled ? "" : undefined,
+  "data-fitted": state.view.fitted ? "" : undefined,
+  "data-scrubbing": state.view.scrubbing ? "" : undefined,
 });
 
 /**
@@ -419,9 +498,28 @@ const inField = (target: EventTarget | null) =>
 
 export { LENGTH_PROPERTY, OFFSET_PROPERTY, UNIT_PROPERTY };
 
+const COMMON_TIME: TimelineSignature = { beatsPerBar: 4, beatUnit: 4 };
+const DEFAULT_TEMPO = 120;
+/** No change of signature or tempo: one list, so the ruler sees no change from it. */
+const NO_CHANGES: readonly never[] = [];
+
+/** The keys ui-sdk's viewport zooms with. */
+const ZOOM_KEYS = new Set(["+", "=", "-", "_", "0"]);
+
 export const timeline: TimelinePrimitive = definePrimitive({
-  agent: { actions: ["setPosition"] },
-  live: ["frame"],
+  agent: {
+    actions: [
+      "setPosition",
+      "setRange",
+      "showAll",
+      "zoomIn",
+      "zoomOut",
+      "scrollTo",
+      "zoomToSelection",
+      "zoomBack",
+    ],
+  },
+  live: ["frame", "range", "camera"],
   api: (context) => {
     const options = () => context.options() as TimelinePrimitiveOptions;
     const controller: TimelineController = createTimelineController({
@@ -450,36 +548,22 @@ export const timeline: TimelinePrimitive = definePrimitive({
       const held = context.store.get();
       controller.setOptions({
         ...adjustOptions(wanted),
-        onPositionChange: (value, details) => {
-          const source = sourceOf(details.event);
-          if (
-            !change("position", value, {
-              event: details.event,
-              reason: details.reason,
-              ...(source ? { source } : {}),
-            } as never)
-          ) {
-            details.cancel();
-          }
-        },
+        onPositionChange: (value, details) =>
+          change("position", value, {
+            event: details.event,
+            reason: details.reason,
+          }),
         onPositionCommitted: (value, details) => {
           dispatch(context, "onPositionCommitted", value, {
             event: details.event,
             reason: details.reason,
           });
         },
-        onZoomChange: (zoom, details) => {
-          const source = sourceOf(details.event);
-          if (
-            !change("zoom", zoom, {
-              event: details.event,
-              reason: details.reason,
-              ...(source ? { source } : {}),
-            } as never)
-          ) {
-            details.cancel();
-          }
-        },
+        onZoomChange: (zoom, details) =>
+          change("zoom", zoom, {
+            event: details.event,
+            reason: details.reason,
+          }),
         position: held.position,
         zoom: held.zoom,
       });
@@ -492,7 +576,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     context.onOptions(() => {
       const given = options().zoom !== undefined;
       if (zoomGiven && !given) {
-        context.store.set({ zoom: options().defaultZoom ?? null } as never);
+        context.store.set({ zoom: options().defaultZoom ?? null });
       }
       zoomGiven = given;
     });
@@ -515,16 +599,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
       const wanted = options();
       return {
         onSelectionChange: wanted.onSelectionChange
-          ? (range, details) => {
-              if (
-                dispatch(context, "onSelectionChange", range, {
-                  event: details.event,
-                  reason: details.reason,
-                })
-              ) {
-                details.cancel();
-              }
-            }
+          ? (range, details) =>
+              !dispatch(context, "onSelectionChange", range, {
+                event: details.event,
+                reason: details.reason,
+              })
           : undefined,
         onSelectionCommitted: wanted.onSelectionCommitted
           ? (range, details) => {
@@ -560,22 +639,193 @@ export const timeline: TimelinePrimitive = definePrimitive({
     const tracks = new Map<string, HTMLElement>();
     const trackControllers = new Map<string, TrackController>();
     const trackProps = new Map<string, TrackProps>();
-    const markControllers = new Map<string, RangeController>();
+    const markControllers = new Map<string, RegionController>();
     const markPress = new Map<string, { moved: boolean; x: number }>();
     const bump = () =>
-      context.store.set({ parts: context.store.get().parts + 1 } as never);
+      context.store.set({ parts: context.store.get().parts + 1 });
 
-    const result = {
+    // ---- the window shown
+
+    const detailsOf = (reason: string, event?: Event) =>
+      ({
+        event: event ?? new Event("change"),
+        reason,
+      }) as unknown as TimelineZoomChangeEventDetails;
+    /** Shows `[from, to]` held inside the timeline: zoomed to fill the lanes, its start at theirs. */
+    const showWindow = (
+      [from, to]: TimelineWindow,
+      reason = "imperative",
+      event?: Event
+    ) => {
+      const metrics = result.viewport.get();
+      const { duration } = context.store.get();
+      if (
+        !(metrics.width > 0 && duration > 0) ||
+        context.store.get().view.disabled
+      ) {
+        return false;
+      }
+      const [start, end] = windowAt(from, to - from, duration);
+      if (!(end > start)) {
+        return false;
+      }
+      const [shownFrom, shownTo] = context.store.get().range;
+      if (start === shownFrom && end === shownTo) {
+        return false;
+      }
+      const zoom = zoomFor(metrics, end - start);
+      if (
+        Math.abs(zoom - metrics.zoom) > 1e-9 &&
+        result.zoomTo(zoom, detailsOf(reason, event), {
+          offset: metrics.origin,
+          value: start,
+        })
+      ) {
+        return true;
+      }
+      result.scrollerTo.current?.(start * metrics.zoom);
+      return true;
+    };
+    // The windows `zoomToSelection` left, for `zoomBack`.
+    const shownBefore: TimelineWindow[] = [];
+    const stretchOf = (range: unknown): TimelineWindow => {
+      if (
+        !Array.isArray(range) ||
+        range.length !== 2 ||
+        !range.every(Number.isFinite) ||
+        !(range[1] > range[0])
+      ) {
+        throw new Error(
+          "A range is [from, to] in the timeline's units, from before to."
+        );
+      }
+      return [range[0], range[1]];
+    };
+    // ui-sdk's viewport does the gestures; the timeline keeps what it asks for inside the song, on one axis.
+    const lane = () => {
+      const metrics = result.viewport.get();
+      return Math.max(1, metrics.width - metrics.origin);
+    };
+    const camera = createViewport(context, {
+      key: "camera",
+      maxZoom: () =>
+        Math.max(
+          1,
+          (adjustOptions(options()).maxZoom * context.store.get().duration) /
+            lane()
+        ),
+      message: (zoom) => `Zoom ${Math.round(zoom * 100)}%`,
+      minZoom: () => 1,
+      set: (next, { event, reason }) => {
+        const { duration } = context.store.get();
+        const metrics = result.viewport.get();
+        const moved = showWindow(
+          windowOfCamera(next, duration, metrics),
+          reason,
+          event
+        );
+        syncCamera();
+        return moved;
+      },
+      surface: () => result.viewportEl.current,
+    });
+    /** Tells the viewport where the window is, which a scroll or an app may have moved since. */
+    const syncCamera = () => {
+      const { duration, range } = context.store.get();
+      context.store.set({
+        camera: cameraOf(range, duration, result.viewport.get()),
+      });
+    };
+    /** The window `factor` times as long, around its middle. */
+    const zoomBy = (factor: number) => {
+      const [from, to] = context.store.get().range;
+      const middle = (from + to) / 2;
+      const half = ((to - from) * factor) / 2;
+      return showWindow([middle - half, middle + half]);
+    };
+
+    const result: TimelineApi = {
+      cameraKey: (event: KeyboardEvent) => {
+        if (
+          context.store.get().view.disabled ||
+          event.ctrlKey ||
+          event.metaKey ||
+          !ZOOM_KEYS.has(event.key)
+        ) {
+          return false;
+        }
+        syncCamera();
+        return camera.keydown(event);
+      },
+      cameraWheel: (event: WheelEvent) => {
+        if (
+          context.store.get().view.disabled ||
+          !(event.ctrlKey || event.metaKey)
+        ) {
+          return false;
+        }
+        syncCamera();
+        camera.wheel(event);
+        return true;
+      },
       ...createClipApi(context, () => adjustOptions(options()), bump),
-      ...createRangeApi(context, () => adjustOptions(options()), bump),
-      ...createNavigatorApi(
-        () => result,
-        () => adjustOptions(options()).maxZoom
-      ),
+      ...createRegionApi(context, () => adjustOptions(options()), bump),
+      ...createScrollbarApi({
+        disabled: () => context.store.get().view.disabled,
+        duration: () => context.store.get().duration,
+        range: () => context.store.get().range,
+        scrollTo: (start) => result.scrollTo(start),
+        viewport: () => result.viewportEl.current,
+      }),
       anchor,
       controller,
       selecting,
-      internal: { keyOf: (value: unknown) => String(value) },
+      scrollTo: (start: number) => {
+        if (!Number.isFinite(start)) {
+          throw new Error("A start is a number in the timeline's units.");
+        }
+        const [from, to] = context.store.get().range;
+        return showWindow([start, start + (to - from)]);
+      },
+      setPosition: (value: number, event?: Event) =>
+        controller.typeAt(value, event ?? new Event("change")),
+      setRange: (range: TimelineWindow) => showWindow(stretchOf(range)),
+      showAll: () => showWindow([0, context.store.get().duration]),
+      scrollWheel: (event: WheelEvent) => {
+        const el = result.viewportEl.current;
+        const asked = wheelThroughTime(event);
+        if (!el || asked === null || context.store.get().view.disabled) {
+          return false;
+        }
+        el.scrollLeft += asked;
+        return true;
+      },
+      zoomBack: () => {
+        const back = shownBefore.pop();
+        return back ? showWindow(back) : false;
+      },
+      zoomIn: () => zoomBy(0.5),
+      zoomOut: () => zoomBy(2),
+      zoomToSelection: () => {
+        const state = context.store.get();
+        const span = selectionSpan(
+          [...result.clipProps.values()].map((props) => {
+            const { selected, value } = result
+              .clipFor(state, props)
+              .getSnapshot();
+            return { length: value.length, selected, start: value.start };
+          })
+        );
+        if (!span) {
+          return false;
+        }
+        const shown = state.range;
+        if (!showWindow(span)) {
+          return false;
+        }
+        shownBefore.push(shown);
+        return true;
+      },
       lanes: new Set<HTMLElement>(),
       latest: () => context.store.get().frame,
       markFor: (state: TimelineState, props: MarkProps) => {
@@ -591,7 +841,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
           onValueChange: (
             range: readonly [number, number],
             details: {
-              cancel: () => void;
               event: Event;
               reason: string;
             }
@@ -600,24 +849,17 @@ export const timeline: TimelinePrimitive = definePrimitive({
             const held = markPress.get(name) ?? { moved: false, x: 0 };
             if (details.reason === "drag" && !held.moved) {
               if (Math.abs(pointer.clientX - held.x) < PRESS_SLOP_PX) {
-                details.cancel();
-                return;
+                return false;
               }
               held.moved = true;
             }
-            const source = sourceOf(details.event);
-            if (
-              dispatch(context, "onMarkChange", range[0], {
-                event: details.event,
-                mark: name,
-                reason: details.reason,
-                ...(source ? { source } : {}),
-              })
-            ) {
-              details.cancel();
-            }
+            return !dispatch(context, "onMarkChange", range[0], {
+              event: details.event,
+              mark: name,
+              reason: details.reason,
+            });
           },
-          onValueCommitted: (
+          onValueCommit: (
             range: readonly [number, number],
             details: { event: Event; reason: string }
           ) => {
@@ -635,9 +877,9 @@ export const timeline: TimelinePrimitive = definePrimitive({
         };
         let mark = markControllers.get(name);
         if (mark) {
-          mark.setOptions(rangeOptions as never);
+          mark.setOptions(rangeOptions);
         } else {
-          mark = createRangeController(rangeOptions as never);
+          mark = createRegionController(rangeOptions);
           mark.subscribe(bump);
           markControllers.set(name, mark);
         }
@@ -662,20 +904,13 @@ export const timeline: TimelinePrimitive = definePrimitive({
           min: props.minHeight ?? 32,
           onHeightChange: (
             height: number | undefined,
-            details: { cancel: () => void; event?: Event; reason: string }
-          ) => {
-            const source = sourceOf(details.event);
-            if (
-              dispatch(context, "onTrackHeightChange", height, {
-                event: details.event,
-                reason: details.reason,
-                track: name,
-                ...(source ? { source } : {}),
-              })
-            ) {
-              details.cancel();
-            }
-          },
+            details: { event?: Event; reason: string }
+          ) =>
+            !dispatch(context, "onTrackHeightChange", height, {
+              event: details.event,
+              reason: details.reason,
+              track: name,
+            }),
           onHeightCommitted: (
             height: number | undefined,
             details: { event?: Event; reason: string }
@@ -689,15 +924,22 @@ export const timeline: TimelinePrimitive = definePrimitive({
           step: props.step ?? 8,
         };
         if (owner) {
+          // The parts inside the track (its handle's input) read this height: they are told, once this render is done, when it changed.
+          if (
+            trackProps.has(name) &&
+            trackProps.get(name)?.height !== props.height
+          ) {
+            queueMicrotask(bump);
+          }
           trackProps.set(name, props);
         }
         let track = trackControllers.get(name);
         if (track) {
           if (owner) {
-            track.setOptions(trackOptions as never);
+            track.setOptions(trackOptions);
           }
         } else {
-          track = createTrackController(trackOptions as never);
+          track = createTrackController(trackOptions);
           track.subscribe(bump);
           trackControllers.set(name, track);
         }
@@ -732,10 +974,60 @@ export const timeline: TimelinePrimitive = definePrimitive({
         anchor.current = at ?? null;
         return true;
       },
-    } as unknown as TimelineApi;
+    };
+    // The window follows the viewport, and the app is told.
+    context.onDestroy(
+      result.viewport.subscribe(() => {
+        const { duration, range } = context.store.get();
+        const next = visibleRange(result.viewport.get(), duration);
+        if (next[0] === range[0] && next[1] === range[1]) {
+          return;
+        }
+        context.store.set({ range: next });
+        dispatch(context, "onRangeChange", next, { reason: "scroll" });
+      })
+    );
+    // A position that leaves the window turns the page: played past its end, or sent out of it. Not while a person scrubs.
+    let heldAt = result.position.get();
+    context.onDestroy(
+      result.position.subscribe(() => {
+        const now = result.position.get();
+        const before = heldAt;
+        heldAt = now;
+        if (context.store.get().view.scrubbing) {
+          return;
+        }
+        const start = pageTurn(before, now, context.store.get().range);
+        if (start !== null) {
+          result.scrollTo(start);
+        }
+      })
+    );
+    // A window the app asks for, shown once laid out: each new array, so the same window can be asked for again.
+    let revealed: TimelineWindow | undefined;
+    const reveal = () => {
+      const asked = options().reveal;
+      if (!asked || asked === revealed || !(result.viewport.get().width > 0)) {
+        return;
+      }
+      revealed = asked;
+      showWindow(stretchOf(asked));
+    };
+    context.onOptions(reveal);
+    context.onDestroy(result.viewport.subscribe(reveal));
     return result;
   },
-  controlled: ["position", "zoom"],
+  // The agent reads these keys of the state: `duration` is what a time is between.
+  controlled: [
+    "position",
+    "zoom",
+    "range",
+    "duration",
+    "signature",
+    "signatures",
+    "tempo",
+    "tempi",
+  ],
   name: "timeline",
   options: {
     defaultPosition: "number",
@@ -751,22 +1043,28 @@ export const timeline: TimelinePrimitive = definePrimitive({
     onClipRemove: "callback",
     onClipSelectedChange: "callback",
     onMarkChange: "callback",
-    onRangeChange: "callback",
-    onRangeCommitted: "callback",
+    onRegionChange: "callback",
+    onRegionCommitted: "callback",
     onMarkCommitted: "callback",
     onPositionChange: "callback",
     onPositionCommitted: "callback",
+    onRangeChange: "callback",
     onSelectionChange: "callback",
     onSelectionCommitted: "callback",
     onTrackHeightChange: "callback",
     onTrackHeightCommitted: "callback",
     onZoomChange: "callback",
     position: "number",
+    reveal: "value",
     snapOffset: "number",
     snapPoints: "value",
     snapStep: "number",
     source: "value",
+    signature: "value",
+    signatures: "value",
     step: "number",
+    tempo: "number",
+    tempi: "value",
     zoom: "value",
   },
   slots: (slot) => {
@@ -775,8 +1073,9 @@ export const timeline: TimelinePrimitive = definePrimitive({
 
     return {
       ...clipSlots(slot),
-      ...navigatorSlots(slot),
-      ...rangeSlots(slot),
+      ...scrollbarSlots(slot),
+      ...ticksSlots(slot),
+      ...regionSlots(slot),
       lane: slot<
         { seekable?: boolean; selects?: boolean },
         TimelinePublicState
@@ -839,7 +1138,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             : undefined;
           return {
             ...stateAttrs(state),
-            "data-dragging": flag(Boolean(moving?.dragging)),
+            "data-dragging": moving?.dragging ? "" : undefined,
             style: css(placedAt(moving ? moving.value[0] : props.value)),
           };
         },
@@ -874,7 +1173,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
             }
           },
           pointerdown: (event, { api, el, props, store }) => {
-            if (!props.movable || event.button !== 0 || inField(event.target)) {
+            if (
+              !(el && props.movable) ||
+              event.button !== 0 ||
+              inField(event.target)
+            ) {
               return;
             }
             // The press stops here, so the lane underneath doesn't take it.
@@ -885,12 +1188,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             });
             api
               .markFor(store.get(), props)
-              .press(
-                "both",
-                event,
-                event.target as Element,
-                laneOf(el ?? null)
-              );
+              .press("both", event, el, laneOf(el));
           },
         },
         props: {
@@ -1015,17 +1313,17 @@ export const timeline: TimelinePrimitive = definePrimitive({
         },
         state: (state: TimelineState) => publicState(state),
       }),
-      rulerInput: slot<{ getAriaValueText?: DescribePosition }>({
+      "ruler-input": slot<{ getAriaValueText?: DescribePosition }>({
         attrs: (state: TimelineState, { api, props }) => ({
           "aria-valuetext": (props.getAriaValueText ?? describeAsNumber)(
             api.position.get(),
             state.duration
           ),
-          disabled: flag(state.view.disabled),
+          disabled: state.view.disabled ? "" : undefined,
           max: String(state.duration),
           min: "0",
           step: "any",
-          style: css(VISUALLY_HIDDEN),
+          style: css(hiddenInput),
           type: "range",
           value: String(api.position.get()),
         }),
@@ -1064,10 +1362,10 @@ export const timeline: TimelinePrimitive = definePrimitive({
       track: slot<TrackProps, TrackPublicState>({
         attrs: (state: TimelineState, { api, props }) => ({
           ...stateAttrs(state),
-          "data-resizing": flag(
-            api.trackFor(props, true).getSnapshot().resizing
-          ),
-          "data-selected": flag(Boolean(props.selected)),
+          "data-resizing": api.trackFor(props, true).getSnapshot().resizing
+            ? ""
+            : undefined,
+          "data-selected": props.selected ? "" : undefined,
           "data-track-name": String(props.track),
           style: css({
             display: "flex",
@@ -1098,7 +1396,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         }),
       }),
       // The strip beside a track's lane that names it: it stays at the left edge while the lane scrolls.
-      trackHeader: slot<object, TrackPublicState>({
+      "track-header": slot<object, TrackPublicState>({
         attrs: (state: TimelineState) => ({
           ...stateAttrs(state),
           style: css({
@@ -1114,10 +1412,10 @@ export const timeline: TimelinePrimitive = definePrimitive({
           selected: false,
         }),
       }),
-      trackResizeHandle: slot<TrackRef, TrackPublicState>({
+      "track-resize-handle": slot<TrackRef, TrackPublicState>({
         attrs: (state: TimelineState, { api, props }) => ({
           ...stateAttrs(state),
-          "data-resizing": flag(trackView(api, props).resizing),
+          "data-resizing": trackView(api, props).resizing ? "" : undefined,
           style: css({ "touch-action": "none" }),
         }),
         on: {
@@ -1141,7 +1439,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           selected: false,
         }),
       }),
-      trackResizeInput: slot<TrackRef>({
+      "track-resize-input": slot<TrackRef>({
         attrs: (_state: TimelineState, { api, props }) => {
           const given = api.trackProps.get(String(props.track));
           return {
@@ -1149,7 +1447,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             max: String(given?.maxHeight ?? 480),
             min: String(given?.minHeight ?? 32),
             step: "any",
-            style: css(VISUALLY_HIDDEN),
+            style: css(hiddenInput),
             type: "range",
             value: String(given?.height ?? given?.minHeight ?? 32),
           };
@@ -1177,6 +1475,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         bind: (el, part) => {
           const { api, store } = part;
           api.viewportEl.current = el;
+          const offTracks = watchTracks(el, api.tracksMoved);
           let previous: { scrollStart: number; zoom: number } | null = null;
 
           const measureOrigin = () => {
@@ -1208,14 +1507,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
                 ?.getBoundingClientRect().width ?? 0) / layoutScale(el);
             return width / Math.max(duration, Number.MIN_VALUE);
           };
-          const wheelOptions = () => ({
-            disabled: store.get().view.disabled,
-            drawnZoom,
-            duration: store.get().duration,
-            origin,
-            zoomTo: api.zoomTo,
-          });
-          const wheelZoom = createWheelZoom(wheelOptions());
 
           const report = () => {
             const next = {
@@ -1224,6 +1515,10 @@ export const timeline: TimelinePrimitive = definePrimitive({
               width: el.clientWidth,
               zoom: drawnZoom(),
             };
+            // Bound before it was laid out, as Vue does: the first zoom is measured from the layout it got since.
+            if (previous?.zoom === 0) {
+              previous.zoom = next.zoom;
+            }
             const current = api.viewport.get();
             if (
               current.origin !== next.origin ||
@@ -1290,7 +1585,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
           settle();
           let lastZoom = store.get().frame.zoom;
           const offStore = store.subscribe(() => {
-            wheelZoom.setOptions(wheelOptions());
             const { zoom } = store.get().frame;
             if (zoom !== lastZoom) {
               lastZoom = zoom;
@@ -1307,8 +1601,33 @@ export const timeline: TimelinePrimitive = definePrimitive({
 
           // Attached natively: a passive listener could not stop the page from scrolling while it zooms.
           const handleWheel = (event: WheelEvent) => {
-            wheelZoom.wheel(event, el);
+            if (!api.cameraWheel(event) && api.scrollWheel(event)) {
+              event.preventDefault();
+            }
           };
+          const handleKey = (event: KeyboardEvent) => {
+            const target = event.target as HTMLInputElement | null;
+            if (
+              target?.isContentEditable ||
+              (target?.tagName === "INPUT" && target.type !== "range")
+            ) {
+              return;
+            }
+            if (api.cameraKey(event)) {
+              event.preventDefault();
+              return;
+            }
+            const plain = !(event.altKey || event.ctrlKey || event.metaKey);
+            const key = event.key.toLowerCase();
+            if (
+              plain &&
+              ((key === "z" && api.zoomToSelection()) ||
+                (key === "x" && api.zoomBack()))
+            ) {
+              event.preventDefault();
+            }
+          };
+          el.addEventListener("keydown", handleKey);
           el.addEventListener("wheel", handleWheel, { passive: false });
           const handleScroll = () => {
             if (previous) {
@@ -1319,11 +1638,12 @@ export const timeline: TimelinePrimitive = definePrimitive({
           el.addEventListener("scroll", handleScroll);
           return () => {
             offStore();
+            offTracks();
             cancelAnimationFrame(frame);
             observer?.disconnect();
             el.removeEventListener("wheel", handleWheel);
+            el.removeEventListener("keydown", handleKey);
             el.removeEventListener("scroll", handleScroll);
-            wheelZoom.dispose();
             api.viewportEl.current = null;
             api.scrollerTo.current = null;
           };
@@ -1339,7 +1659,13 @@ export const timeline: TimelinePrimitive = definePrimitive({
       frame: view,
       parts: 0,
       position: view.position,
+      camera: { x: 0, y: 0, zoom: 1 },
+      range: [0, options.duration ?? 1],
+      signature: options.signature ?? COMMON_TIME,
+      signatures: options.signatures ?? NO_CHANGES,
       source: options.source,
+      tempi: options.tempi ?? NO_CHANGES,
+      tempo: options.tempo ?? DEFAULT_TEMPO,
       view,
       zoom: view.zoom,
     } as TimelineState;
@@ -1347,7 +1673,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
   sync: (options: TimelinePrimitiveOptions) => ({
     duration: options.duration ?? 1,
     ...(options.position === undefined ? {} : { position: options.position }),
+    signature: options.signature ?? COMMON_TIME,
+    signatures: options.signatures ?? NO_CHANGES,
     source: options.source,
+    tempi: options.tempi ?? NO_CHANGES,
+    tempo: options.tempo ?? DEFAULT_TEMPO,
     ...(options.zoom === undefined ? {} : { zoom: options.zoom }),
   }),
 });

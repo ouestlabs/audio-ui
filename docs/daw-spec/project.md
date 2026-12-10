@@ -31,8 +31,8 @@ Cmd+O opens a project folder, Cmd+S saves to the folder the project came from (a
 Test: apps/daw/test/project-file.test.ts "PRJ-007"; apps/daw/test/browser/run.ts "PRJ-006 and PRJ-007"
 
 ### PRJ-008 Projects of other DAWs, through DAWproject
-A project goes out as a `.dawproject` file (the open exchange format: a zip of `project.xml`, `metadata.xml` and the audio) and one comes in from it: tracks, clips with their fades and warp, alias clips that play another clip's content, notes, the tempo and time signatures, the mix, sends, and the automation of volume, pan and sends. Its equalizer, compressor, gate and limiter become ours with their settings; any other device is left out, and a report says what was, by track. A reversed clip, a clip's gain and the loop have no place in the format: an export says so. A MIDI track that comes in with no instrument gets the one a new MIDI track gets. Times go out in seconds and come in in seconds or beats.
-Test: apps/www/test/registry/base/lib/dawproject.test.ts "PRJ-008"; apps/daw/test/browser/run.ts "PRJ-008"
+A project goes out as a `.dawproject` file (the open exchange format: a zip of `project.xml`, `metadata.xml` and the audio) and one comes in from it: tracks, clips with their fades and warp, alias clips that play another clip's content, notes, the tempo and time signatures, the mix, sends, and the automation of volume, pan and sends. Its equalizer, compressor, gate and limiter become ours with their settings; any other device is left out, and a report says what was, by track. A reversed clip, a clip's gain and the loop have no place in the format: an export says so. A MIDI track that comes in with no instrument gets the one a new MIDI track gets. Times go out in beats, as the arrangement counts them, a sound in a warp map from its beats to its seconds, and come in in beats or seconds; the tempo's changes go out and come in with them.
+Test: apps/daw/test/dawproject.test.ts "PRJ-008"; apps/daw/test/browser/run.ts "PRJ-008"
 Status: checked against the format's schema and a project written as other DAWs write theirs, not yet against a file another DAW made.
 
 ### PRJ-009 A new project
@@ -42,3 +42,7 @@ Test: apps/daw/test/browser/run.ts "PRJ-009"
 ### PRJ-010 The first visit plays a song
 A browser that keeps no project opens the song the site's hero plays (`public/demo/hero.audioui`): drums, bass, organ, lead and pad, every part MIDI, so Play sounds at once with nothing to load. It is the project from then on, saved as any other; New project still starts from the empty tracks. When the song cannot be read, the first visit opens a new project.
 Test: checked by hand in the production build, on a browser with nothing kept.
+
+### PRJ-011 Projects of the previous version
+A project the version before the models kept, in the browser or in a folder, opens in this one: its time counted in beats at its tempo, each track's mix and sends as its values in dB, its notes as sources, its recordings decoded, its volume and pan envelopes as automation. What the models have no place for (a clip's gain, warp markers, transposition, scale and swing, the main track's devices, the automation of devices) is left out, and the app says which. The project is kept in the new format at once; the older files stay where they were.
+Test: apps/daw/test/older-project.test.ts "PRJ-011", apps/daw/test/folder.test.ts "PRJ-006 and PRJ-007"

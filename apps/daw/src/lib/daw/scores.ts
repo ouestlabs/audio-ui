@@ -1,13 +1,3 @@
-import type { Note } from "@/components/audio-ui/piano-roll/edits";
-import { DRUM_RACK_DEVICE, NEW_TRACK } from "@/lib/arrangement";
-import {
-  type ArrangementCommand,
-  type ArrangementDoc,
-  allTracks,
-} from "@/lib/arrangement-state";
-import { freshMidiClipId, nameOf } from "@/lib/daw/recordings";
-import { libraryDevice } from "@/lib/device-library";
-import { drumKit } from "@/lib/drum-kit";
 import {
   MIDI_FILE_ACCEPT,
   MUSICXML_FILE_ACCEPT,
@@ -15,15 +5,17 @@ import {
   readMusicXmlFileParts,
   type ScorePart,
 } from "@/lib/engine/files";
-import { secondsPerBar, secondsPerQuarter } from "@/lib/engine/time";
+import { DRUM_RACK_DEVICE } from "@/lib/models/chain/rack";
+import type { MidiSource } from "@/lib/models/sources";
 
 /** What the import and a drop take as a score: a MIDI file, or a MusicXML score. */
 export const SCORE_ACCEPT = `${MIDI_FILE_ACCEPT},${MUSICXML_FILE_ACCEPT}`;
 const MIDI_NAME = /\.midi?$/i;
 const MUSICXML_NAME = /\.(?:musicxml|mxl|xml)$/i;
 const SCORE_TYPE = /midi|musicxml/;
+const EXTENSION = /\.[^.]+$/;
 
-/** The instrument a part with no program of its own gets: the one a new project's MIDI tracks have. */
+/** The instrument of a part with no program: the one a new project's MIDI tracks have. */
 const DEFAULT_INSTRUMENT = "audioui.pocket-synth";
 
 /**
@@ -51,8 +43,14 @@ const FAMILY_INSTRUMENTS = [
   "audioui.pocket-synth",
 ] as const;
 
+/** A note struck as softly as MIDI can: a velocity of 0 is a note off. */
+const SOFTEST = 1 / 127;
+
+/** A file's name without its extension: what a clip or a track made from it is called. */
+export const stemOf = (name: string) => name.replace(EXTENSION, "");
+
 /** Whether a file is a score rather than a sound: by its name, or its type. */
-export function isScoreFile(file: File): boolean {
+export function isScoreFile(file: { name: string; type: string }): boolean {
   return (
     MIDI_NAME.test(file.name) ||
     MUSICXML_NAME.test(file.name) ||
@@ -74,13 +72,13 @@ export async function readScore(file: File): Promise<Score | null> {
       ? await readMidiFileParts(file)
       : await readMusicXmlFileParts(file);
     const parts = read.parts.filter((part) => part.notes.length > 0);
-    return parts.length > 0 ? { name: nameOf(file), parts } : null;
+    return parts.length > 0 ? { name: stemOf(file.name), parts } : null;
   } catch {
     return null;
   }
 }
 
-/** The library's instrument a part asks for: a drum rack for drums, the nearest of its program's family, or the default one. */
+/** The library's instrument a part asks for: a drum rack for drums, the nearest of its program's family, or the Pocket Synth. */
 export function partInstrument(part: ScorePart): string {
   if (part.drums) {
     return DRUM_RACK_DEVICE;
@@ -90,107 +88,33 @@ export function partInstrument(part: ScorePart): string {
     : (FAMILY_INSTRUMENTS[part.program >> 3] ?? DEFAULT_INSTRUMENT);
 }
 
-/** What puts a part's instrument on a track: a drum rack with its kit, or the instrument as it comes. */
-function instrumentCommand(part: ScorePart, track: string): ArrangementCommand {
-  const device = partInstrument(part);
-  if (device === DRUM_RACK_DEVICE) {
-    return {
-      device,
-      instrument: true,
-      rack: drumKit(),
-      state: {},
-      track,
-      type: "add-device",
-    };
-  }
-  return {
-    device,
-    instrument: true,
-    state: libraryDevice(device)?.device.defaults() ?? {},
-    track,
-    type: "add-device",
-  };
-}
-
 /**
- * What lays scores out, as one batch (MID-008): on the add-track button, a
- * MIDI track for each part, named after it (after its file, when it is the
- * only one), with the instrument it asks for and its notes as a clip from
- * `at`; on a MIDI track, a clip for each score with every part's notes, one
- * after the other from `at`. A beat of a score is a quarter note at the
- * arrangement's tempo, so a clip lands on its grid; each lasts whole bars.
- * The arrangement grows to hold what goes past its end.
+ * The parts' notes as one source, in beats as the score has them: a beat of
+ * a score is a quarter note, as a beat of the arrangement is, so the notes
+ * sit on its grid at its tempo. It lasts whole bars of `bar` beats, the last
+ * one only as far as the notes need.
  */
-export function scoreCommands(
-  scores: readonly Score[],
-  track: string,
-  at: number,
-  doc: ArrangementDoc
-): ArrangementCommand[] {
-  const quarter = secondsPerQuarter(doc.tempo);
-  const bar = secondsPerBar(doc.tempo);
-  const tracks = new Set(allTracks(doc).map((each) => each.id));
-  const clips = new Set(doc.clips.map((clip) => clip.id));
-  const commands: ArrangementCommand[] = [];
-  let end = doc.duration;
-  const freshTrack = () => {
-    let count = 1;
-    while (tracks.has(`track-${count}`)) {
-      count += 1;
-    }
-    tracks.add(`track-${count}`);
-    return `track-${count}`;
+export function scoreSource(
+  id: string,
+  name: string,
+  parts: readonly ScorePart[],
+  bar: number
+): MidiSource {
+  const notes = parts
+    .flatMap((part) => part.notes)
+    .map((note, index) => ({
+      id: `note-${index + 1}`,
+      lane: String(note.pitch),
+      length: note.length,
+      start: note.start,
+      velocity: Math.max(SOFTEST, note.velocity),
+    }));
+  const last = Math.max(0, ...notes.map((note) => note.start + note.length));
+  return {
+    id,
+    kind: "midi",
+    length: Math.max(1, Math.ceil(last / bar - 1e-9)) * bar,
+    name,
+    notes,
   };
-  /** A clip of the parts' notes on `onto` from `from`; how long it is. */
-  const lay = (
-    onto: string,
-    name: string,
-    parts: readonly ScorePart[],
-    from: number
-  ) => {
-    const notes: Note[] = parts
-      .flatMap((part) => part.notes)
-      .map((note, index) => ({
-        id: index + 1,
-        length: note.length * quarter,
-        pitch: note.pitch,
-        start: note.start * quarter,
-        velocity: note.velocity,
-      }));
-    const last = Math.max(...notes.map((note) => note.start + note.length));
-    // Whole bars, the last one only as far as the notes need.
-    const length = Math.max(1, Math.ceil(last / bar - 1e-9)) * bar;
-    const id = freshMidiClipId(clips);
-    clips.add(id);
-    commands.push({
-      clip: {
-        id,
-        name,
-        notes,
-        sourceLength: length,
-        track: onto,
-        value: { fadeIn: 0, fadeOut: 0, length, offset: 0, start: from },
-      },
-      type: "add-clip",
-    });
-    end = Math.max(end, from + length);
-    return length;
-  };
-  let next = at;
-  for (const score of scores) {
-    if (track !== NEW_TRACK) {
-      next += lay(track, score.name, score.parts, next);
-      continue;
-    }
-    for (const part of score.parts) {
-      const id = freshTrack();
-      const name = score.parts.length === 1 ? score.name : part.name;
-      commands.push({ id, kind: "midi", name, type: "add-track" });
-      commands.push(instrumentCommand(part, id));
-      lay(id, name, [part], at);
-    }
-  }
-  return end > doc.duration
-    ? [{ duration: end, type: "set-duration" }, ...commands]
-    : commands;
 }

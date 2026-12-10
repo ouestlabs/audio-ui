@@ -194,6 +194,12 @@ const items: RegistryItem[] = [
       "@audio-ui/voice-pool",
     ],
   }),
+  libItem("arrangement-session", {
+    categories: ["lib", "audio", "timeline"],
+    description:
+      "An arrangement's models made together from its data: the clips and what they play, the tracks with their takes and automation, the markers, the meter, the transport and its loop, the selection, the view, the clip view with what edits its sound, and the recording, every edit of them one step of one history; the data read back as it stands, and what the session does while it is shown, the page's agent reaching every model",
+    registryDependencies: ["@audio-ui/clip-editor"],
+  }),
   libItem("keys-instrument", {
     categories: ["lib", "audio", "device", "piano"],
     description:

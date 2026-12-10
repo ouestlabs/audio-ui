@@ -6,6 +6,41 @@ Each entry: where it was found, what is wrong, the rule it breaks, and the fix w
 
 ## Open
 
+### G-035 The arrangement player renders nothing offline
+Since `apps/daw` moved onto the models (2026-12-10) it plays through the registry's `arrangement-player`, whose scheduler follows the audio clock of a running context: it cannot render an arrangement into an `OfflineAudioContext`, so the workstation has no export. Breaks EXP-001 onwards.
+Fix: a render path for the arrangement player (its strips, devices, sends, instruments and automation over a stretch of time, into an offline context), then Export in the app.
+Status: partial: Export (Cmd+Shift+R) records the main output as the song plays through, in real time, and writes WAV, FLAC, AIFF, MP3 or OGG (`components/daw/use-export.ts`): what is written is what plays (EXP-006), with a progress that cancels (EXP-008). Rendering faster than real time, dither (EXP-004), normalizing (EXP-005) and the file's loudness (EXP-010) wait for the render path.
+
+### G-036 A project lives in the browser only
+The workstation keeps its project in the browser's private storage, opens the previous version's there and the hero song on a first visit, but writes no folder on disk and reads none, and has no DAWproject import or export. Breaks PRJ-006, PRJ-007 and PRJ-008.
+Fix: in the app: the document and the samples as files of a folder (File System Access), the previous version's folders read through the same conversion; DAWproject over the models.
+Status: fixed: folders open and save again (`lib/daw/folder`, `test/folder.test.ts`), and DAWproject goes out and comes in over the models (`lib/daw/dawproject`, `test/dawproject.test.ts`).
+
+### G-037 What the models have no place for
+The models have no clip gain, no warp markers or warp modes, no transposition, scale or swing on a clip, no devices on the main output, and no automation of a device's parameters. A project of the previous version opens without them, and says so. Breaks CLP-015 to CLP-019, AUT-001 and the main track's rules of MIX.
+Fix: in the models (clips, tracks, automation) and the arrangement player.
+Status: open.
+
+### G-038 The mixer's channels are taller than a short panel
+The registry's `Mixer` fills the height it is given, and a channel with two sends needs more than the panel under the arrangement has: its fader runs over its buttons. The app gives the mixer the height its channels need and lets the panel scroll.
+Fix: the `Mixer` compacts its sends or scrolls itself.
+Status: fixed: the `Mixer` scrolls its channels down as well as across, each fader at least 6rem tall, the main channel staying in view; the app gives it the panel's height as it is. Smaller sends, for a short panel to show the faders at once, are a choice of look left open.
+
+### G-039 Settings and shortcuts
+The workstation on the models has settings again (the theme, the audio output and latency, the MIDI devices heard), a list of every key it answers, read from the arrangement's parts (KEY-035), and its own keys, declared once for what answers them and for the list (`appShortcuts`): new tracks (KEY-006 to KEY-008), Cmd+L (KEY-004), the panels (KEY-020, KEY-021, KEY-023). Its keys cannot be rebound: the registry's parts hold theirs as constants. Some of the reference's keys are not answered, or answered by others: Shift+Space to continue (KEY-002), Cmd+R to rename where F2 does (KEY-009), Shift+Tab, left to moving the focus (KEY-022), and Cmd+G to group, which the models cannot do yet (KEY-033); = and - zoom, the browser keeping Cmd+= (KEY-017). The audio input is picked in the settings (the registry's microphone input opens the device it is given), and the computer's keyboard plays and records notes once switched on there (REC-002), but there is no monitoring of the audio input. Breaks KEY-002, KEY-009, KEY-022, KEY-033 and Monitor input (REC-003).
+Fix: the registry's parts take a key map, so the app rebinds them and keeps what differs; the tracks model groups tracks; the recording monitors its input.
+Status: partial: settings, the list of shortcuts and the workstation's own keys (`components/daw/settings-dialog.tsx`, `components/daw/use-app-keys.ts`, `lib/daw/shortcuts.ts`, `test/shortcuts.test.ts`). MIDI files and scores are read and laid again (MID-008, MID-009), through `@/lib/engine/files`, a drum part on the registry's whole kit (`drum-kit`).
+
+### G-040 The browser suite checks the older screen
+`apps/daw/test/browser` drives the screen of the previous version, so most of its checks fail on the workstation over the models, and the performance harness, built on the previous engine, is gone.
+Fix: the checks rewritten over the registry's parts, a spec file at a time; the harness over the arrangement player.
+Status: partial: the suite drives the workstation over the models again, 22 checks (ARR-005 twice, ARR-006, ARR-009, ARR-026, TRN-001, DEV-003, MID-008 twice, MID-009, MIX-001, PRJ-001, PRJ-006 and PRJ-007, PRJ-008, PRJ-009, PRJ-011, EXP-002 and EXP-003, EXP-008, KEY-004 and KEY-021, KEY-006 to KEY-008, KEY-035, REC-002). A rule whose Test still names a browser check of the previous screen has none yet, and the performance harness is to write again.
+
+### G-041 No line shows where a dropped file lands
+Files dropped on the arrangement land at the time under the pointer, but nothing shows where while they are carried over a track. Breaks ARR-005 in part.
+Fix: the place a drop would land drawn over the arrangement.
+Status: fixed in the app: a line with its time while files are carried over a lane, snapped to the grid while snapping is on, and an outline named after them while they are read (ARR-026), drawn over the arrangement panel (`components/daw/drop-overlay.tsx`).
+
 ### G-006 Automation is a share of the song
 A track's automation is only its volume and pan, and its points are fractions of the arrangement's length: `set-duration` stretches every envelope, and `insert-time` and `remove-time` move the clips but leave the envelopes where they were.
 Status: partial: the points stay fractions of the arrangement's length, so a tempo change keeps their musical place, but `set-duration`, `insert-time` and `remove-time` retime them so each keeps its time (`automationForDuration`, `automationAfterInsert`, `automationAfterRemove` in `lib/arrangement-state`): a longer arrangement holds the last value after the last point, a shorter one cuts the envelope at its new end, time inserted holds the value across it, time removed closes up with a step. Automation moves a track's devices' parameters now too (AUT-001). The loop still stays where it was when time is inserted or taken out.

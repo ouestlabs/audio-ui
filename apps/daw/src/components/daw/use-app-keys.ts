@@ -1,0 +1,50 @@
+import { matchesShortcut } from "@ui-sdk/core";
+import { useEffect, useRef } from "react";
+import { type AppCommand, appShortcuts } from "@/lib/daw/shortcuts";
+
+/**
+ * Whether a shortcut with Shift and the comma was pressed, read by where the
+ * key sits: Shift writes the comma as another character (`<` on a US
+ * keyboard), which a match by the character misses.
+ */
+const commaPressed = (event: KeyboardEvent, keys: string) =>
+  keys.split(" ").some((each) => {
+    const parts = each.toLowerCase().split("+");
+    return (
+      parts.at(-1) === "," &&
+      event.code === "Comma" &&
+      event.shiftKey === parts.includes("shift") &&
+      event.altKey === parts.includes("alt") &&
+      (event.metaKey || event.ctrlKey) === parts.includes("mod")
+    );
+  });
+
+/**
+ * The workstation's own keys over the whole page, as `appShortcuts` declares
+ * them: a command with a handler runs, the browser's own action prevented; a
+ * command with none leaves its keys to the browser. One listener, which
+ * reads the handlers given last.
+ */
+export function useAppKeys(handlers: Partial<Record<AppCommand, () => void>>) {
+  const latest = useRef(handlers);
+  useEffect(() => {
+    latest.current = handlers;
+  });
+  useEffect(() => {
+    const pressed = (event: KeyboardEvent) => {
+      for (const [command, keys] of Object.entries(appShortcuts)) {
+        const run = latest.current[command as AppCommand];
+        if (
+          run &&
+          (matchesShortcut(event, keys) || commaPressed(event, keys))
+        ) {
+          event.preventDefault();
+          run();
+          return;
+        }
+      }
+    };
+    window.addEventListener("keydown", pressed);
+    return () => window.removeEventListener("keydown", pressed);
+  }, []);
+}

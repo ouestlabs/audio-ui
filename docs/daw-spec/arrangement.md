@@ -21,7 +21,7 @@ Test: apps/daw/test/arrangement.test.ts "ARR-004"
 ### ARR-005 Files dropped on a track
 Audio files dropped on an audio track become one clip each, laid one after the other from the time under the pointer (snapped to the grid when snapping is on). While a file is carried over the track, a line with that time shows where it would land. A clip takes its file's name, without the extension.
 Status: partial: OBS-001 settles whether the reference lays several files after each other or on tracks of their own, and what a modifier key changes.
-Test: apps/daw/test/arrangement.test.ts "ARR-005"
+Test: apps/daw/test/browser/run.ts "ARR-005"
 
 ### ARR-006 Files dropped on the add-track button
 Audio files dropped on the button that adds a track, at the head of the track headers, make one new audio track per file, named after it (without the extension), each holding its file as a clip from the start of the arrangement. Dropped on a track, a file lands at the time under the pointer (ARR-005).

@@ -1,0 +1,38 @@
+---
+title: arrangement-session
+description: "An arrangement's models made together from its data: the clips and what they play, the tracks with their takes and automation, the markers, the meter, the transport and its loop, the selection, the view, the clip view and the recording, every edit one step of one history, and the data read back as it stands"
+---
+
+<Entry name="arrangement-session" />
+
+## Usage
+
+`createArrangementSession` makes every model of an arrangement from one `ArrangementData`, in the order they need each other, and tracks them in one history: a move of clips with their automation, or a time command over several tracks, is one step of undo. A sound is given with its samples (an `AudioSource`), notes as items (a `MidiSource`): reading and writing files of them is the app's.
+
+```ts
+import { createArrangementSession } from "@/lib/arrangement-session";
+import { webAudio } from "@/lib/web-audio";
+
+const session = createArrangementSession({
+  context: () => webAudio.getContext(), // what the clip view's edits are heard on
+  data: {
+    clips: [{ id: "beat", lane: "drums", length: 32, source: "beat", start: 0 }],
+    length: 32, // beats
+    sources: [beat], // an AudioSource of id "beat"
+    tracks: [
+      { id: "drums", name: "Drums" },
+      { id: "keys", kind: "midi", name: "Keys" },
+    ],
+  },
+  input, // what a recording takes in: a RecordInput
+  notes, // the notes it takes in: a NoteInput
+  parameters: [volume, pan], // what every track's automation can be of
+});
+
+const stop = session.mount(); // while it is shown: the page's agent reaches its models
+session.clips.duplicate(["beat"]); // a model of it, as a view or an agent drives it
+const saved = session.data(); // the arrangement as data, as it stands now
+stop();
+```
+
+Each model is a field of the session: `sequence`, `tracks`, `sources`, `points`, `markers`, `meter`, `transport`, `selected`, `view`, `axis`, `clipView`, `editor`, `recording` and `history`, among others. A player hears them, as [arrangement-player](/docs/lib/arrangement-player) does, and a view draws them.

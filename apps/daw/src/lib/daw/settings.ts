@@ -13,11 +13,7 @@ export const LATENCIES: readonly {
     label: "Lowest",
     value: "interactive",
   },
-  {
-    description: "Between the two.",
-    label: "Balanced",
-    value: "balanced",
-  },
+  { description: "Between the two.", label: "Balanced", value: "balanced" },
   {
     description: "Waits longest, so a heavy set plays without breaking up.",
     label: "Steadiest",
@@ -27,20 +23,23 @@ export const LATENCIES: readonly {
 
 /** The workstation's own settings, kept in this browser, not in a project. */
 export interface Settings {
+  /** Whether the computer's keyboard plays notes (REC-002). */
+  computerKeys: boolean;
+  /** The audio input a take records from, by device id: empty for the browser's default. */
+  input: string;
   latency: Latency;
   /** The MIDI devices switched off, by name. */
   mutedMidi: readonly string[];
   /** The audio output, by device id: empty for the system's. */
   output: string;
-  /** Whether a dropped file is warped to the tempo read in it (CLP-019). */
-  warpOnImport: boolean;
 }
 
 const DEFAULTS: Settings = {
+  computerKeys: false,
+  input: "",
   latency: "interactive",
   mutedMidi: [],
   output: "",
-  warpOnImport: true,
 };
 const KEPT = "audio-ui-daw:settings";
 
@@ -77,8 +76,8 @@ export function configureAudio() {
 /** An audio context that can play on another output than the system's: not every browser can. */
 type Routable = AudioContext & { setSinkId: (id: string) => Promise<void> };
 
-const routable = (ctx: AudioContext | null): ctx is Routable =>
-  ctx !== null && "setSinkId" in ctx;
+const routable = (context: AudioContext | null): context is Routable =>
+  context !== null && "setSinkId" in context;
 
 /** Whether this browser can pick the output the workstation plays on. */
 export const canPickOutput = () =>
@@ -86,13 +85,13 @@ export const canPickOutput = () =>
 
 /** Plays on the output `id`, the system's when empty. A device gone since plays on the system's. */
 export async function playOn(id: string) {
-  const ctx = webAudio.getContext();
-  if (!routable(ctx)) {
+  const context = webAudio.getContext();
+  if (!routable(context)) {
     return;
   }
   try {
-    await ctx.setSinkId(id);
+    await context.setSinkId(id);
   } catch {
-    await ctx.setSinkId("").catch(() => undefined);
+    await context.setSinkId("").catch(() => undefined);
   }
 }

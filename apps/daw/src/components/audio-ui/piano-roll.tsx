@@ -2,24 +2,22 @@ import { cva, type VariantProps } from "class-variance-authority";
 import {
   type ComponentProps,
   type CSSProperties,
-  type KeyboardEvent,
-  type PointerEvent,
   type ReactNode,
-  useCallback,
   useEffect,
   useRef,
   useState,
 } from "react";
-import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
-import { PianoRoll as PianoRollPrimitive } from "@/components/audio-ui/piano-roll/react";
+import { scaleMarks } from "@/components/audio-ui/piano-roll/core";
 import {
   NOTE_HANDLE,
   pianoRollParts,
   STRETCH_HANDLE,
 } from "@/components/audio-ui/piano-roll-parts";
 import { useTimelineValues } from "@/components/audio-ui/timeline";
-import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
 import { cn } from "@/lib/utils";
+import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
+import { PianoRoll as PianoRollPrimitive } from "@/components/audio-ui/piano-roll/react";
+import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
 
 const pianoRollVariants = cva("", {
   defaultVariants: {
@@ -34,31 +32,6 @@ const pianoRollVariants = cva("", {
   },
 });
 
-/**
- * The velocities the scale beside the velocity lane labels, in MIDI's 1…127:
- * every 16 when the lane is tall enough, else every 32 or 64, and only the
- * ends when it is short. Labels stay about 13px apart, so they never touch.
- */
-function velocityMarks(height: number): number[] {
-  const step = [16, 32, 64].find((every) => (height * every) / 127 >= 13);
-  if (!step) {
-    return [127, 1];
-  }
-  const marks = [127];
-  for (let mark = Math.floor(126 / step) * step; mark >= step; mark -= step) {
-    marks.push(mark);
-  }
-  marks.push(1);
-  return marks;
-}
-/** The chances the scale labels, in percent: every 25 when the lane is tall enough, else every 50, else the ends. */
-function chanceMarks(height: number): number[] {
-  const step = [25, 50].find((every) => (height * every) / 100 >= 13);
-  return step
-    ? Array.from({ length: 100 / step + 1 }, (_, index) => 100 - index * step)
-    : [100, 0];
-}
-
 /** A velocity bar's deviation, from its top: up past it when positive, down into it when negative, as a share of the lane. */
 const DEVIATION_BAND = {
   bottom:
@@ -66,34 +39,6 @@ const DEVIATION_BAND = {
   height:
     "calc(max(var(--piano-roll-deviation), -1 * var(--piano-roll-deviation)) / max(var(--piano-roll-velocity), 0.01) * 100%)",
 } as const;
-
-/** How tall the velocity lane can be dragged, in px, and how far an arrow key moves it. */
-const VELOCITY_HEIGHT = { default: 56, keyStep: 8, max: 240, min: 32 };
-
-/**
- * The tallest the lane can get: half the room it shares with the notes in the
- * viewport, below a strip stuck to the top, so the notes keep the other half.
- */
-function tallestLane(element: HTMLElement): number {
-  const strip = element.closest<HTMLElement>('[data-slot="piano-roll-strip"]');
-  const viewport = element.closest<HTMLElement>(
-    '[data-slot="piano-roll-viewport"]'
-  );
-  if (!(strip && viewport)) {
-    return VELOCITY_HEIGHT.max;
-  }
-  const first = viewport.querySelector<HTMLElement>(
-    '[data-slot="piano-roll-strip"]'
-  );
-  const above =
-    first && first !== strip && getComputedStyle(first).position === "sticky"
-      ? first.offsetHeight
-      : 0;
-  return Math.max(
-    VELOCITY_HEIGHT.min,
-    Math.min(VELOCITY_HEIGHT.max, (viewport.clientHeight - above) / 2)
-  );
-}
 
 type PianoRollProps = Omit<
   ComponentProps<typeof PianoRollPrimitive.Root>,
@@ -122,7 +67,7 @@ function PianoRoll({ className, style, ...props }: PianoRollProps) {
   );
 }
 
-/** Scrolls the roll both ways, without scrollbars: put a `TimelineNavigator` above it to scroll and zoom across. */
+/** Scrolls the roll both ways, without scrollbars: put a `TimelineScrollbar` under it to scroll across. */
 function PianoRollViewport({
   children,
   className,
@@ -178,6 +123,20 @@ function PianoRollStrip({
       </div>
       <div className="flex flex-1 flex-col">{children}</div>
     </div>
+  );
+}
+
+/** The lanes under the grid, stuck to the bottom of the viewport as the rows scroll: a `PianoRollStrip` in it for each, such as the velocities and the chances. */
+function PianoRollLanes({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      className={cn(
+        "sticky bottom-0 z-30 mt-auto flex min-w-full flex-col",
+        className
+      )}
+      data-slot="piano-roll-lanes"
+      {...props}
+    />
   );
 }
 
@@ -376,70 +335,21 @@ function PianoRollVelocity({
   style,
   ...props
 }: PianoRollVelocityProps) {
-  const [height, setHeight] = useState(VELOCITY_HEIGHT.default);
-  const [tallest, setTallest] = useState(VELOCITY_HEIGHT.max);
-  const dragRef = useRef<{ height: number; y: number } | null>(null);
-  const resize = useCallback((element: HTMLElement, next: number) => {
-    const max = tallestLane(element);
-    setTallest(max);
-    setHeight(Math.round(Math.min(max, Math.max(VELOCITY_HEIGHT.min, next))));
-  }, []);
-  const handlePointerDown = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      event.stopPropagation();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      dragRef.current = { height, y: event.clientY };
-    },
-    [height]
-  );
-  const handlePointerMove = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      const drag = dragRef.current;
-      if (drag) {
-        resize(event.currentTarget, drag.height + drag.y - event.clientY);
-      }
-    },
-    [resize]
-  );
-  const handleLostPointerCapture = useCallback(() => {
-    dragRef.current = null;
-  }, []);
-  const handleKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
-      const direction = { ArrowDown: -1, ArrowUp: 1 }[event.key];
-      if (direction) {
-        event.preventDefault();
-        resize(
-          event.currentTarget,
-          height + direction * VELOCITY_HEIGHT.keyStep
-        );
-      }
-    },
-    [height, resize]
-  );
   return (
     <PianoRollPrimitive.VelocityLane
       aria-label={level === "chance" ? "Chance" : "Velocity"}
       className={cn(pianoRollParts["piano-roll-velocity-lane"], className)}
       data-slot="piano-roll-velocity-lane"
       level={level}
-      style={{ ...gridLines(gridStep, accentStep), height, ...style }}
+      style={{ ...gridLines(gridStep, accentStep), ...style }}
       {...props}
     >
-      <div
-        aria-label="Velocity lane height"
-        aria-orientation="horizontal"
-        aria-valuemax={Math.round(tallest)}
-        aria-valuemin={VELOCITY_HEIGHT.min}
-        aria-valuenow={height}
-        className="absolute inset-x-0 -top-1 z-10 h-2 cursor-ns-resize outline-none transition-colors hover:bg-primary/30 focus-visible:bg-ring/50"
-        data-slot="piano-roll-velocity-resize"
-        onKeyDown={handleKeyDown}
-        onLostPointerCapture={handleLostPointerCapture}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        role="separator"
-        tabIndex={0}
+      <PianoRollPrimitive.VelocityResizeHandle
+        aria-label={
+          level === "chance" ? "Resize chance lane" : "Resize velocity lane"
+        }
+        className={pianoRollParts["piano-roll-velocity-resize-handle"]}
+        level={level}
       />
       <PianoRollSelectionSpan />
       <PianoRollPrimitive.Notes>
@@ -534,28 +444,25 @@ function PianoRollVelocityScale({
   return (
     <div
       aria-hidden="true"
-      className={cn(
-        "relative my-1.5 flex-1 text-[10px] text-muted-foreground tabular-nums leading-none",
-        className
-      )}
+      className={cn(pianoRollParts["piano-roll-velocity-scale"], className)}
       data-slot="piano-roll-velocity-scale"
       ref={ref}
       {...props}
     >
-      {(level === "chance" ? chanceMarks(height) : velocityMarks(height)).map(
-        (mark) => (
+      {scaleMarks(level, height).map((mark) => (
+        <span
+          className={pianoRollParts["piano-roll-velocity-scale-mark"]}
+          data-slot="piano-roll-velocity-scale-mark"
+          key={mark.label}
+          style={{ bottom: `${mark.at}%` }}
+        >
+          {mark.label}
           <span
-            className="absolute end-1.5 flex translate-y-1/2 items-center gap-1"
-            key={mark}
-            style={{
-              bottom: `${level === "chance" ? mark : (mark / 127) * 100}%`,
-            }}
-          >
-            {level === "chance" ? `${mark}%` : String(mark)}
-            <span className="h-px w-1 bg-muted-foreground" />
-          </span>
-        )
-      )}
+            className={pianoRollParts["piano-roll-velocity-scale-tick"]}
+            data-slot="piano-roll-velocity-scale-tick"
+          />
+        </span>
+      ))}
     </div>
   );
 }
@@ -564,6 +471,7 @@ export {
   PianoRoll,
   PianoRollGrid,
   PianoRollKeys,
+  PianoRollLanes,
   PianoRollSelectionSpan,
   PianoRollStretchHandle,
   PianoRollStrip,

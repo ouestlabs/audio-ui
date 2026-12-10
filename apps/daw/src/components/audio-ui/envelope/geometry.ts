@@ -1,5 +1,5 @@
 import { clamp } from "@ui-sdk/core/number";
-import { adaptiveSamples } from "../primitive";
+import { adaptiveSamples } from "../adaptive-samples";
 
 /**
  * The geometry of a breakpoint envelope, with nothing to draw: its points and
@@ -12,10 +12,12 @@ import { adaptiveSamples } from "../primitive";
  * A point of the ramp, and how the segment leaving it bends: `curve` from -1
  * to 1, 0 or unset for a straight line. A positive curve holds the start of
  * the segment and rushes its end, a negative one the opposite. The last
- * point's curve has no segment to bend.
+ * point's curve has no segment to bend. A `fixed` point is part of the line
+ * and no handle: a person neither moves nor removes it, the app does.
  */
 export interface Breakpoint {
   curve?: number;
+  fixed?: boolean;
   x: number;
   y: number;
 }
@@ -67,13 +69,16 @@ export function curveForMidpoint(from: Breakpoint, to: Breakpoint, y: number) {
 export const sortPoints = <T extends Breakpoint>(points: T[]) =>
   [...points].sort((a, b) => a.x - b.x);
 
-/** The points kept on the graph: each within 0 and 1, a curve within -1 and 1 (dropped when it is flat), in order along x. */
+/** The points kept on the graph: each within 0 and 1, a curve within -1 and 1 (dropped when it is flat), in order along x, a fixed one still fixed. */
 export function sanitizePoints(points: readonly Breakpoint[]): Breakpoint[] {
   return sortPoints(
     points.map((p) => {
       const point: Breakpoint = { x: clamp(p.x, 0, 1), y: clamp(p.y, 0, 1) };
       if (p.curve !== undefined && Math.abs(p.curve) >= CURVE_EPSILON) {
         point.curve = clamp(p.curve, -1, 1);
+      }
+      if (p.fixed) {
+        point.fixed = true;
       }
       return point;
     })

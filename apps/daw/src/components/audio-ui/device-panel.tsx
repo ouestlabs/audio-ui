@@ -1,15 +1,4 @@
-import type { NumberScale } from "@ui-sdk/core/number";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
-import { useDeviceFaces } from "@/components/audio-ui/device-faces";
-import {
-  FilterTypeSelect,
-  isFilterType,
-} from "@/components/audio-ui/filter-type-select";
-import { Knob } from "@/components/audio-ui/knob";
-import {
-  isWaveform,
-  WaveformSelect,
-} from "@/components/audio-ui/waveform-select";
 import {
   Select,
   SelectContent,
@@ -19,16 +8,27 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
-import type { DeviceSignal } from "@/lib/device-signal";
-import type {
-  ChoiceParameter,
-  Device,
-  DeviceState,
-  NumberParameter,
-  ParameterDescriptor,
-  ParameterValue,
-  ToggleParameter,
+import {
+  type ChoiceParameter,
+  type Device,
+  type DeviceState,
+  type NumberParameter,
+  numberScaleOf,
+  type ParameterDescriptor,
+  type ParameterValue,
+  type ToggleParameter,
 } from "@/lib/engine/device";
+import {
+  FilterTypeSelect,
+  isFilterType,
+} from "@/components/audio-ui/filter-type-select";
+import { Knob } from "@/components/audio-ui/knob";
+import {
+  isWaveform,
+  WaveformSelect,
+} from "@/components/audio-ui/waveform-select";
+import { useDeviceFaces } from "@/components/audio-ui/device-faces";
+import type { DeviceSignal } from "@/lib/device-signal";
 import { cn } from "@/lib/utils";
 
 type AnyDevice = Device<readonly ParameterDescriptor[]>;
@@ -72,15 +72,7 @@ function NumberControl({
     (next: number) => device.format(parameter.id, next),
     [device, parameter.id]
   );
-  const { scale } = parameter;
-  const numberScale: NumberScale | undefined =
-    scale === undefined || typeof scale === "string"
-      ? scale
-      : {
-          from: (position) =>
-            scale.toValue(position, parameter.min, parameter.max),
-          to: (next) => scale.toPosition(next, parameter.min, parameter.max),
-        };
+  const numberScale = numberScaleOf(parameter);
   const change = useCallback(
     (next: number) =>
       onValueChange(device.set(value as never, parameter.id, next) as AnyState),
@@ -113,7 +105,7 @@ function NumberControl({
         max={parameter.max}
         min={parameter.min}
         onValueChange={change}
-        onValueCommitted={commit}
+        onValueCommit={commit}
         scale={numberScale}
         size="sm"
         step={parameter.step}

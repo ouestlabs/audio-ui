@@ -1,5 +1,14 @@
 import { type ReactNode, useCallback, useMemo } from "react";
 import {
+  Plot,
+  PlotCurve,
+  PlotDot,
+  PlotGraph,
+  PlotGrid,
+  PlotHandle,
+  PlotLine,
+} from "@/components/audio-ui/plot";
+import {
   DeviceFrame,
   DeviceHeader,
   DevicePanel,
@@ -10,15 +19,9 @@ import {
   duckerDevice,
 } from "@/components/audio-ui/devices/ducker/device";
 import {
-  Plot,
-  PlotCurve,
-  PlotDot,
-  PlotGraph,
-  PlotGrid,
-  PlotHandle,
-  PlotLine,
-} from "@/components/audio-ui/plot";
-import { curveDot, type DeviceSignal } from "@/lib/device-signal";
+  curveDot,
+  type DeviceSignal,
+} from "@/lib/device-signal";
 import { cn } from "@/lib/utils";
 
 const MIN_KEY_DB = -60;
@@ -125,7 +128,7 @@ function DuckerPanel({
               aria-label="Threshold"
               getAriaValueText={describeValue}
               onValueChange={change}
-              onValueCommitted={commit}
+              onValueCommit={commit}
               value={{ x: value.thresholdDb, y: curve(value.thresholdDb) }}
             />
           ) : null}

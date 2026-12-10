@@ -32,6 +32,7 @@ export {
   loudnessGain,
   measureLoudness,
 } from "./loudness";
+export { type FoundNote, findNotes } from "./notes";
 export {
   type AudioPeaks,
   computePeaks,
@@ -71,10 +72,19 @@ export {
 } from "./spectrum";
 export { stereoCorrelation } from "./stereo";
 export {
+  BAND_SPLIT,
   type BandShares,
   type Bands,
   bandShares,
   createBandSplit,
+  createSpectralStretches,
+  measureSpectrum,
+  measureStretch,
+  octavePlace,
+  SPECTRUM_SIZE,
+  type SpectralMeasure,
+  type SpectralStretch,
   type SplitBands,
   splitBands,
 } from "./tint";
+export { WEIGHED_LEAF, weighedLeaves } from "./weighting";

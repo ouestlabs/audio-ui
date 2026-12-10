@@ -6,6 +6,7 @@ import {
   state,
 } from "@audio/biquad";
 import crossover from "@audio/eq-crossover";
+import { stftAnalyse } from "@audio/stft";
 
 /** What each slice of a sound is made of: the share of its lows, mids and highs, the loudest of the three being 1. */
 export interface BandShares {
@@ -147,5 +148,189 @@ export function splitBands(
     low,
     mid,
     peaks: { high: loudest(high), low: loudest(low), mid: loudest(mid) },
+  };
+}
+
+/** The samples a stretch's spectrum is read over, at its middle. */
+export const SPECTRUM_SIZE = 1024;
+/** Where the lows end and the highs begin, in hertz, as DJ software splits a wave's colours. */
+export const BAND_SPLIT = [600, 4000] as const;
+/** The octaves a centroid or a loudest frequency is placed on, in hertz. */
+const OCTAVES_LOW = 100;
+const OCTAVES_HIGH = 10_000;
+/** The power under which a bin is silent, on average: about -90 dB. */
+const SILENT = 1e-9;
+
+/** What a stretch holds in frequency: `centroid` and `dominant` placed on the octaves from 100 Hz to 10 kHz, 0 to 1; `tonal`, 1 a tone and 0 noise; `bands`, each band's share of the amplitude, lows, mids, highs. */
+export interface SpectralMeasure {
+  bands: readonly [number, number, number];
+  centroid: number;
+  dominant: number;
+  tonal: number;
+}
+
+/** A frequency's place on the octaves from 100 Hz to 10 kHz, 0 to 1. */
+export const octavePlace = (hz: number) =>
+  Math.max(
+    0,
+    Math.min(
+      1,
+      Math.log2(Math.max(hz, 1) / OCTAVES_LOW) /
+        Math.log2(OCTAVES_HIGH / OCTAVES_LOW)
+    )
+  );
+
+/**
+ * What a stretch holds, from its power spectrum in dB, one bin a frame's
+ * `size` / `rate` apart up to half the rate (as a Hann frame normalized so a
+ * full-scale sine reads 0 dB gives it); `null` where it is silent.
+ */
+export function measureSpectrum(
+  db: ArrayLike<number>,
+  rate: number,
+  size = 2 * (db.length - 1)
+): SpectralMeasure | null {
+  const bin = rate / size;
+  const bands: [number, number, number] = [0, 0, 0];
+  let sum = 0;
+  let weighted = 0;
+  let top = 1;
+  let inner = 0;
+  let logs = 0;
+  let count = 0;
+  for (let k = 1; k < db.length; k += 1) {
+    const level = db[k] ?? Number.NEGATIVE_INFINITY;
+    const power = 10 ** (level / 10);
+    const hz = k * bin;
+    sum += power;
+    weighted += power * hz;
+    const band = BAND_SPLIT.filter((edge) => hz >= edge).length;
+    bands[band as 0 | 1 | 2] += power;
+    if (level > (db[top] ?? Number.NEGATIVE_INFINITY)) {
+      top = k;
+    }
+    if (hz >= OCTAVES_LOW && hz <= OCTAVES_HIGH) {
+      inner += power;
+      logs += level;
+      count += 1;
+    }
+  }
+  if (sum < SILENT * db.length) {
+    return null;
+  }
+  return {
+    bands: [
+      Math.sqrt(bands[0] / sum),
+      Math.sqrt(bands[1] / sum),
+      Math.sqrt(bands[2] / sum),
+    ],
+    centroid: octavePlace(weighted / sum),
+    dominant: octavePlace((top + peakShift(db, top)) * bin),
+    tonal: count
+      ? Math.min(1, (logs / count - 10 * Math.log10(inner / count)) / -60)
+      : 1,
+  };
+}
+
+/** How far between bins the loudest is: the vertex of the parabola through it and its neighbours in dB (J. O. Smith, 2011). */
+function peakShift(db: ArrayLike<number>, top: number) {
+  if (top <= 1) {
+    return 0;
+  }
+  const a = db[top - 1] ?? 0;
+  const b = db[top] ?? 0;
+  const c = db[top + 1] ?? b;
+  return (0.5 * (a - c)) / (a - 2 * b + c) || 0;
+}
+
+/** The least a bin is read at, in dB: silence has no logarithm. */
+const FLOOR = -150;
+
+/** The stretches kept measured: past them, they are measured again. */
+const MOST_KEPT = 20_000;
+
+/** What samples `from` to `to` hold in frequency: the spectrum of the 1,024 at their middle, silence past the sound's ends; `null` where it is silent. */
+export function measureStretch(
+  samples: ArrayLike<number>,
+  from: number,
+  to: number,
+  rate: number
+): SpectralMeasure | null {
+  const start = Math.round((from + to) / 2) - SPECTRUM_SIZE / 2;
+  const frame = Float32Array.from(
+    { length: SPECTRUM_SIZE },
+    (_, index) => samples[start + index] ?? 0
+  );
+  let levels: Float64Array | null = null;
+  stftAnalyse(
+    frame,
+    (magnitude) => {
+      // A full-scale sine on its bin reads a quarter of the frame through a Hann window.
+      levels = magnitude.map((each) =>
+        Math.max(FLOOR, 20 * Math.log10(each / (SPECTRUM_SIZE / 4)))
+      );
+    },
+    { frameSize: SPECTRUM_SIZE, hopSize: SPECTRUM_SIZE }
+  );
+  return levels && measureSpectrum(levels, rate);
+}
+
+/** A stretch of a channel, in samples, with what it holds in frequency; `measure` is `null` where it is silent. */
+export interface SpectralStretch {
+  from: number;
+  measure: SpectralMeasure | null;
+  to: number;
+}
+
+/**
+ * Reads the stretches of a sound's channels, each measured once: what
+ * colours a wave by its frequencies, a colour every 4 to 8 px on a grid of
+ * the sound's own samples, so the colours stay put as the view scrolls. It
+ * returns the stretches of a channel over samples `from` to `to`, at
+ * `perPixel` samples a CSS px, the first and the last cut there.
+ */
+export function createSpectralStretches(
+  channels: readonly ArrayLike<number>[],
+  rate: number
+) {
+  const kept = new Map<string, SpectralMeasure | null>();
+  const measureOf = (channel: number, length: number, index: number) => {
+    const key = `${channel} ${length} ${index}`;
+    const known = kept.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    const measure = measureStretch(
+      channels[channel] ?? [],
+      index * length,
+      (index + 1) * length,
+      rate
+    );
+    kept.set(key, measure);
+    return measure;
+  };
+  return (
+    channel: number,
+    from: number,
+    to: number,
+    perPixel: number
+  ): SpectralStretch[] => {
+    if (kept.size > MOST_KEPT) {
+      kept.clear();
+    }
+    const length = 2 ** Math.max(4, Math.ceil(Math.log2(perPixel * 4)));
+    const stretches: SpectralStretch[] = [];
+    for (
+      let index = Math.floor(from / length);
+      index * length < to;
+      index += 1
+    ) {
+      stretches.push({
+        from: Math.max(from, index * length),
+        measure: measureOf(channel, length, index),
+        to: Math.min(to, (index + 1) * length),
+      });
+    }
+    return stretches;
   };
 }

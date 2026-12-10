@@ -1,0 +1,101 @@
+import { describe, expect, test } from "bun:test";
+import type { ParameterDescriptor } from "@/engine/device";
+import type { AudioSource, MidiSource } from "@/models/sources";
+import {
+  type ArrangementData,
+  createArrangementSession,
+} from "@/registry/lib/arrangement/arrangement-session";
+
+/** Two seconds at a thousand samples a second, counted at 120 bpm: four beats. */
+const BEAT: AudioSource = {
+  channels: [new Float32Array(2000)],
+  id: "beat",
+  kind: "audio",
+  name: "Beat",
+  rate: 1000,
+  tempo: 120,
+};
+const CHORDS: MidiSource = {
+  id: "chords",
+  kind: "midi",
+  length: 4,
+  notes: [{ id: "c", lane: "60", length: 1, start: 0 }],
+};
+const VOLUME: ParameterDescriptor = {
+  default: 0,
+  id: "volume",
+  label: "Volume",
+  max: 6,
+  min: -70,
+  step: 0.1,
+  unit: "dB",
+};
+
+const DATA: ArrangementData = {
+  bpm: 100,
+  clips: [
+    { id: "beat-1", lane: "drums", length: 4, source: "beat", start: 0 },
+    { id: "chords-1", lane: "keys", length: 4, source: "chords", start: 4 },
+  ],
+  length: 16,
+  loop: { end: 8, on: true, start: 4 },
+  markers: [{ at: 4, name: "Verse" }],
+  points: [
+    { id: "volume-1", lane: "drums/volume", length: 0, start: 0, value: -6 },
+  ],
+  sources: [BEAT, CHORDS],
+  tracks: [
+    { automation: ["volume"], id: "drums", name: "Drums" },
+    { id: "keys", kind: "midi", name: "Keys" },
+  ],
+};
+
+const sessionOf = (data: ArrangementData) =>
+  createArrangementSession({
+    context: () => null,
+    data,
+    input: { start: () => Promise.reject(new Error("No input here.")) },
+    notes: { start: () => Promise.reject(new Error("No notes here.")) },
+    parameters: [VOLUME],
+  });
+
+describe("createArrangementSession", () => {
+  test("gives its data back as it was given", () => {
+    const data = sessionOf(DATA).data();
+    expect(data.length).toBe(16);
+    expect(data.bpm).toBe(100);
+    expect(data.loop).toEqual({ end: 8, on: true, start: 4 });
+    expect(data.markers).toEqual([{ at: 4, name: "Verse" }]);
+    expect(
+      data.tracks.map(({ id, kind, name }) => ({ id, kind, name }))
+    ).toEqual([
+      { id: "drums", kind: undefined, name: "Drums" },
+      { id: "keys", kind: "midi", name: "Keys" },
+    ]);
+    expect(
+      data.clips?.map(({ id, lane, start }) => ({ id, lane, start }))
+    ).toEqual([
+      { id: "beat-1", lane: "drums", start: 0 },
+      { id: "chords-1", lane: "keys", start: 4 },
+    ]);
+    expect(data.sources).toEqual([BEAT, CHORDS]);
+    expect(data.points?.map(({ id, value }) => ({ id, value }))).toEqual([
+      { id: "volume-1", value: -6 },
+    ]);
+  });
+
+  test("a session made from the data it gave is the same arrangement", () => {
+    const first = sessionOf(DATA);
+    first.tracks.mute("keys");
+    const again = sessionOf(first.data()).data();
+    expect(again).toEqual(first.data());
+  });
+
+  test("an edit through one of its models is in its data, and one step of its history", () => {
+    const session = sessionOf(DATA);
+    session.clips.duplicate(["beat-1"]);
+    expect(session.data().clips).toHaveLength(3);
+    session.history.undo();
+    expect(session.data().clips).toHaveLength(2);
+  });
+});

@@ -1,21 +1,28 @@
 /**
- * Opening and saving a project folder of the disk (PRJ-007), where the
- * browser lets a page write to a folder the user picks (Chromium). The folder
- * a project belongs to is remembered across reloads; writing to it again asks
- * the browser's leave once per visit.
+ * Opening and saving a project folder of the disk (PRJ-006, PRJ-007), where
+ * the browser lets a page write to a folder the user picks (Chromium): the
+ * project's document, `<folder>.audioui`, and each sound as a WAV file of
+ * 32-bit floats in `Samples/`. A folder of the previous version opens through
+ * its conversion. The folder a project belongs to is remembered across
+ * reloads; writing to it again asks the browser's leave once per visit.
  */
-import type { ArrangementDoc } from "@/lib/arrangement-state";
+import type { ArrangementData } from "@/lib/arrangement-session";
+import { decodeAudioChannels, encodeAudio } from "@/lib/engine/files";
+import type { AudioSource } from "@/lib/models/sources";
 import {
+  fromOlderDocument,
+  type OlderDocument,
+  type OlderSound,
+} from "./older-project";
+import {
+  openSources,
   PROJECT_EXTENSION,
-  type ProjectFile,
   type ProjectSample,
-  readProjectFile,
+  readProject,
   SAMPLES,
   sampleFileName,
-  savedAs,
-  sniffExtension,
-  writeProjectFile,
-} from "@/lib/daw/project-file";
+  writeProject,
+} from "./project-file";
 
 /** What the DOM library leaves out: the folder picker, and asking for the leave to write. */
 interface FolderAccess {
@@ -81,113 +88,6 @@ async function writeFile(
   await writable.close();
 }
 
-/** Whether two files hold the same bytes. */
-function sameBytes(a: ArrayBuffer, b: ArrayBuffer): boolean {
-  if (a.byteLength !== b.byteLength) {
-    return false;
-  }
-  const left = new Uint8Array(a);
-  const right = new Uint8Array(b);
-  return left.every((byte, index) => byte === right[index]);
-}
-
-/** A file of `samples` already holding `bytes`, among those the recording `name` may be saved as. */
-async function fileHolding(
-  samples: FileSystemDirectoryHandle,
-  taken: ReadonlySet<string>,
-  name: string,
-  extension: string,
-  bytes: ArrayBuffer
-): Promise<string | undefined> {
-  // One after the other, and only until one holds them.
-  return await savedAs(name, extension, [...taken]).reduce<
-    Promise<string | undefined>
-  >(async (earlier, file) => {
-    const before = await earlier;
-    if (before) {
-      return before;
-    }
-    const found = await (await samples.getFileHandle(file)).getFile();
-    return found.size === bytes.byteLength &&
-      sameBytes(await found.arrayBuffer(), bytes)
-      ? file
-      : undefined;
-  }, Promise.resolve(undefined));
-}
-
-/** The samples the folder's document already names, by recording id. */
-async function savedSamples(
-  folder: FileSystemDirectoryHandle,
-  document: string
-): Promise<Map<string, string>> {
-  try {
-    const file = readProjectFile(await readText(folder, document));
-    return new Map(file.samples.map((sample) => [sample.id, sample.path]));
-  } catch {
-    return new Map();
-  }
-}
-
-/**
- * Saves the project to its folder: `<folder>.audioui`, and in `Samples/` the
- * files of the recordings the folder lacks, read with `bytesOf`. A recording
- * whose bytes a file of its name already holds keeps that file, so saving
- * again writes no copy. Returns the names of the recordings whose files could
- * not be read.
- */
-export async function saveToFolder(
-  folder: FileSystemDirectoryHandle,
-  doc: ArrangementDoc,
-  recordings: readonly { id: string; name: string }[],
-  bytesOf: (id: string) => Promise<ArrayBuffer | null>
-): Promise<{ missing: string[] }> {
-  const document = `${folder.name}${PROJECT_EXTENSION}`;
-  const before = await savedSamples(folder, document);
-  const samples = await folder.getDirectoryHandle(SAMPLES, { create: true });
-  const taken = new Set(await Array.fromAsync(samples.keys()));
-  const written: ProjectSample[] = [];
-  const missing: string[] = [];
-  await recordings.reduce(async (done, { id, name }) => {
-    await done;
-    const kept = before.get(id);
-    if (kept && taken.has(kept.slice(SAMPLES.length + 1))) {
-      written.push({ id, name, path: kept });
-      return;
-    }
-    const bytes = await bytesOf(id);
-    if (!bytes) {
-      missing.push(name);
-      return;
-    }
-    // Opened again, a recording has a new id: the file it was saved to is found by its bytes, not written twice.
-    const extension = sniffExtension(bytes);
-    const same = await fileHolding(samples, taken, name, extension, bytes);
-    if (same) {
-      written.push({ id, name, path: `${SAMPLES}/${same}` });
-      return;
-    }
-    const file = sampleFileName(name, extension, taken);
-    await writeFile(samples, file, bytes);
-    taken.add(file);
-    written.push({ id, name, path: `${SAMPLES}/${file}` });
-  }, Promise.resolve());
-  await writeFile(folder, document, writeProjectFile(doc, written));
-  return { missing };
-}
-
-/** The folder's project document: `<folder>.audioui`, or else the first `.audioui` file in it. */
-async function documentOf(folder: FileSystemDirectoryHandle): Promise<string> {
-  const named = `${folder.name}${PROJECT_EXTENSION}`;
-  const names = await Array.fromAsync(folder.keys());
-  const found = names.includes(named)
-    ? named
-    : names.find((name) => name.endsWith(PROJECT_EXTENSION));
-  if (!found) {
-    throw new Error(`There is no ${PROJECT_EXTENSION} file in this folder.`);
-  }
-  return found;
-}
-
 /** A file of the folder, by its path in it, or null when it is not there. */
 async function bytesAt(
   folder: FileSystemDirectoryHandle,
@@ -209,30 +109,173 @@ async function bytesAt(
   }
 }
 
+/** Whether two files hold the same bytes. */
+function sameBytes(a: ArrayBuffer, b: ArrayBuffer): boolean {
+  if (a.byteLength !== b.byteLength) {
+    return false;
+  }
+  const left = new Uint8Array(a);
+  const right = new Uint8Array(b);
+  return left.every((byte, index) => byte === right[index]);
+}
+
+/** The folder's project document: `<folder>.audioui`, or else the first `.audioui` file in it. */
+async function documentOf(folder: FileSystemDirectoryHandle): Promise<string> {
+  const named = `${folder.name}${PROJECT_EXTENSION}`;
+  const names = await Array.fromAsync(folder.keys());
+  const found = names.includes(named)
+    ? named
+    : names.find((name) => name.endsWith(PROJECT_EXTENSION));
+  if (!found) {
+    throw new Error(`There is no ${PROJECT_EXTENSION} file in this folder.`);
+  }
+  return found;
+}
+
+/** The files the folder's document already names, by sound. */
+async function savedSamples(
+  folder: FileSystemDirectoryHandle
+): Promise<Map<string, string>> {
+  try {
+    const document = readProject(
+      await readText(folder, `${folder.name}${PROJECT_EXTENSION}`)
+    );
+    return new Map(
+      (document.samples ?? []).map((sample) => [sample.id, sample.path])
+    );
+  } catch {
+    return new Map();
+  }
+}
+
 /**
- * Reads a project folder: its document, and the bytes of each sample, one
- * after the other; the names of the samples that are not in the folder.
+ * Saves the project to its folder: `<folder>.audioui`, and in `Samples/` a
+ * WAV file of each sound. A sound whose file already holds the same bytes
+ * keeps it, so saving again writes no copy.
  */
-export async function openFolder(folder: FileSystemDirectoryHandle): Promise<{
-  bytes: Map<string, ArrayBuffer>;
-  file: ProjectFile;
-  missing: string[];
-}> {
-  const file = readProjectFile(
-    await readText(folder, await documentOf(folder))
+export async function saveToFolder(
+  folder: FileSystemDirectoryHandle,
+  data: ArrangementData,
+  mainVolume: number
+): Promise<void> {
+  const before = await savedSamples(folder);
+  const samples = await folder.getDirectoryHandle(SAMPLES, { create: true });
+  const taken = new Set(await Array.fromAsync(samples.keys()));
+  const sounds = (data.sources ?? []).filter(
+    (source): source is AudioSource => source.kind === "audio"
   );
-  const bytes = new Map<string, ArrayBuffer>();
+  // One after the other: each file takes a name the next cannot.
+  const written = await sounds.reduce<Promise<ProjectSample[]>>(
+    async (done, sound) => {
+      const list = await done;
+      const bytes = await (
+        await encodeAudio(sound.channels, {
+          bitDepth: 32,
+          format: "wav",
+          sampleRate: sound.rate,
+        })
+      ).arrayBuffer();
+      const kept = before.get(sound.id);
+      const keptBytes = kept ? await bytesAt(folder, kept) : null;
+      if (kept && keptBytes && sameBytes(keptBytes, bytes)) {
+        return [...list, { id: sound.id, path: kept }];
+      }
+      const file = sampleFileName(sound.name ?? sound.id, "wav", taken);
+      await writeFile(samples, file, bytes);
+      taken.add(file);
+      return [...list, { id: sound.id, path: `${SAMPLES}/${file}` }];
+    },
+    Promise.resolve([])
+  );
+  await writeFile(
+    folder,
+    `${folder.name}${PROJECT_EXTENSION}`,
+    writeProject(data, mainVolume, written)
+  );
+}
+
+/** A project folder opened: its data, its main volume, the sounds it lacks, and what the previous version had that this one has no place for. */
+export interface OpenedFolder {
+  data: ArrangementData;
+  lost: string[];
+  mainVolume: number;
+  missing: string[];
+}
+
+/** A folder of the previous version: its document, and each recording's file, decoded. */
+async function openOlderFolder(
+  folder: FileSystemDirectoryHandle,
+  file: {
+    doc: OlderDocument;
+    samples?: readonly { id: string; name: string; path: string }[];
+  },
+  context: BaseAudioContext
+): Promise<OpenedFolder> {
+  const sounds = new Map<string, OlderSound>();
   const missing: string[] = [];
-  await file.samples.reduce(async (done, sample) => {
-    await done;
-    const read = await bytesAt(folder, sample.path);
-    if (read) {
-      bytes.set(sample.id, read);
-    } else {
-      missing.push(sample.name);
+  await Promise.all(
+    (file.samples ?? []).map(async (sample) => {
+      const bytes = await bytesAt(folder, sample.path);
+      if (!bytes) {
+        missing.push(sample.name);
+        return;
+      }
+      sounds.set(sample.id, {
+        channels: await decodeAudioChannels(context, bytes),
+        name: sample.name,
+        rate: context.sampleRate,
+      });
+    })
+  );
+  const { data, lost, mainVolume } = fromOlderDocument(file.doc, sounds);
+  return { data, lost, mainVolume, missing };
+}
+
+/**
+ * Reads a project folder: its document, and each sound's file, decoded on
+ * `context` (so at its rate). A sound whose file is gone plays silence for as
+ * long as it lasted.
+ */
+export async function openFolder(
+  folder: FileSystemDirectoryHandle,
+  context: BaseAudioContext
+): Promise<OpenedFolder> {
+  const text = await readText(folder, await documentOf(folder));
+  const older = JSON.parse(text) as { doc?: OlderDocument; version?: number };
+  if (older.version === 1 && older.doc) {
+    return openOlderFolder(folder, older as { doc: OlderDocument }, context);
+  }
+  const document = readProject(text);
+  const paths = new Map(
+    (document.samples ?? []).map((sample) => [sample.id, sample.path])
+  );
+  const decoded = new Set<string>();
+  const { missing, sources } = await openSources(
+    document.data.sources,
+    async (id) => {
+      const path = paths.get(id);
+      const bytes = path ? await bytesAt(folder, path) : null;
+      if (!bytes) {
+        return null;
+      }
+      decoded.add(id);
+      return decodeAudioChannels(context, bytes);
     }
-  }, Promise.resolve());
-  return { bytes, file, missing };
+  );
+  return {
+    data: {
+      ...document.data,
+      // A sound decoded on the context is at its rate.
+      sources: sources.map((source) =>
+        source.kind === "audio" && decoded.has(source.id)
+          ? { ...source, rate: context.sampleRate }
+          : source
+      ),
+    },
+    lost: [],
+    mainVolume: document.main.volume,
+    missing,
+  };
 }
 
 function database(): Promise<IDBDatabase> {

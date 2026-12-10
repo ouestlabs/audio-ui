@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback } from "react";
+import { Pad, PadItem } from "@/components/audio-ui/pad";
 import {
   DeviceFrame,
   DeviceHeader,
@@ -9,9 +10,8 @@ import {
   type DrumSynthState,
   drumSynthDevice,
 } from "@/components/audio-ui/devices/drum-synth/device";
-import { Pad, PadItem } from "@/components/audio-ui/pad";
-import type { PadOnDetails } from "@/components/audio-ui/pad/core";
 import { cn } from "@/lib/utils";
+import type { PadOnDetails } from "@/components/audio-ui/pad/core";
 
 interface DrumSynthPanelProps {
   /** The notes held now, such as on a MIDI keyboard or from a sequencer: while any is, the pad lights up. */

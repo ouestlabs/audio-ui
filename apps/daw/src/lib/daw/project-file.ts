@@ -1,102 +1,135 @@
 /**
- * The project as a folder on disk (PRJ-006): `<name>.audioui`, the document,
- * and `Samples/`, the audio files it plays, as they were dropped in. The
- * document is UTF-8 JSON with its `format` and `version` at the top, and
- * names each sample by its path in the folder.
+ * The project as a document (PRJ-001): the arrangement's data as the session
+ * gives it, and the main output's volume. A sound is named by what it is and
+ * how many samples it holds; its samples are kept beside the document, by its
+ * id, where the place that keeps the project puts them.
  */
-import { renamePadRecordings } from "@/lib/arrangement";
-import type { ArrangementDoc } from "@/lib/arrangement-state";
-
-import { withUniqueTrackIds } from "./project";
+import type { ArrangementData } from "@/lib/arrangement-session";
+import type { AudioSource, ClipSource, MidiSource } from "@/lib/models/sources";
 
 export const PROJECT_FORMAT = "audio-ui-daw";
-export const PROJECT_VERSION = 1;
+export const PROJECT_VERSION = 2;
+/** A project folder's document is `<folder>.audioui`, its sounds in `Samples/`. */
 export const PROJECT_EXTENSION = ".audioui";
 export const SAMPLES = "Samples";
 
-/** A recording of the project, by the id its clips name it by, and where its file is in the folder. */
+/** Where a sound's samples are in a project folder, such as `Samples/Kick.wav`. */
 export interface ProjectSample {
   id: string;
-  name: string;
-  /** From the project's folder, such as `Samples/Kick.wav`. */
   path: string;
 }
 
-export interface ProjectFile {
-  doc: ArrangementDoc;
+/** A sound as the document holds it: everything but its samples, and how many there are. */
+export type SavedSound = Omit<AudioSource, "channels"> & {
+  /** How many channels its samples have. */
+  channels: number;
+  /** Samples a channel. */
+  frames: number;
+};
+
+export type SavedSource = MidiSource | SavedSound;
+
+export interface ProjectDocument {
+  data: Omit<ArrangementData, "sources"> & {
+    sources: readonly SavedSource[];
+  };
   format: typeof PROJECT_FORMAT;
-  samples: ProjectSample[];
+  /** The main output's volume, in dB. */
+  main: { volume: number };
+  /** In a project folder, the file of each sound's samples. */
+  samples?: readonly ProjectSample[];
   version: typeof PROJECT_VERSION;
 }
 
-/** The document of a project, as it is written to its `.audioui` file. */
-export function writeProjectFile(
-  doc: ArrangementDoc,
-  samples: readonly ProjectSample[]
+/** The document of a project, as text: its sounds named, their samples left to be kept beside it, in the files `samples` names when there are some. */
+export function writeProject(
+  data: ArrangementData,
+  mainVolume: number,
+  samples?: readonly ProjectSample[]
 ): string {
-  const file: ProjectFile = {
-    doc,
+  const document: ProjectDocument = {
+    data: {
+      ...data,
+      sources: (data.sources ?? []).map((source) =>
+        source.kind === "audio"
+          ? {
+              ...source,
+              channels: source.channels.length,
+              frames: source.channels[0]?.length ?? 0,
+            }
+          : source
+      ),
+    },
     format: PROJECT_FORMAT,
-    samples: [...samples],
+    main: { volume: mainVolume },
+    ...(samples ? { samples } : {}),
     version: PROJECT_VERSION,
   };
-  return `${JSON.stringify(file, null, 2)}\n`;
+  // A folder's document is read by people too.
+  return samples
+    ? `${JSON.stringify(document, null, 2)}\n`
+    : JSON.stringify(document);
 }
 
 /** A project's document read back; it throws, saying why, on a file of another kind or a version it does not know. */
-export function readProjectFile(text: string): ProjectFile {
+export function readProject(text: string): ProjectDocument {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new Error("This is not a project file: it is not JSON.", {
+    throw new Error("This is not a project: it is not JSON.", {
       cause: error,
     });
   }
-  const file = parsed as Partial<ProjectFile> | null;
-  if (file?.format !== PROJECT_FORMAT) {
-    throw new Error("This is not an audio/ui project file.");
+  const document = parsed as Partial<ProjectDocument> | null;
+  if (document?.format !== PROJECT_FORMAT) {
+    throw new Error("This is not an audio/ui project.");
   }
-  if (file.version !== PROJECT_VERSION) {
+  if (document.version !== PROJECT_VERSION) {
     throw new Error(
-      `This project was saved by another version (${String(file.version)}): open it with that version.`
+      `This project was saved by another version (${String(document.version)}).`
     );
   }
-  if (!(file.doc && Array.isArray(file.samples))) {
-    throw new Error("This project file is incomplete.");
+  if (!(document.data && Array.isArray(document.data.tracks))) {
+    throw new Error("This project is incomplete.");
   }
-  return { ...file, doc: withUniqueTrackIds(file.doc) } as ProjectFile;
+  return {
+    ...document,
+    main: { volume: document.main?.volume ?? 0 },
+  } as ProjectDocument;
 }
 
-/** The extension of an audio file, from its first bytes: what a sample is named with in the folder. */
-export function sniffExtension(bytes: ArrayBuffer): string {
-  const head = new Uint8Array(bytes, 0, Math.min(12, bytes.byteLength));
-  const text = String.fromCharCode(...head);
-  if (text.startsWith("RIFF") && text.slice(8, 12) === "WAVE") {
-    return "wav";
-  }
-  if (text.startsWith("FORM")) {
-    return "aiff";
-  }
-  if (text.startsWith("fLaC")) {
-    return "flac";
-  }
-  if (text.startsWith("OggS")) {
-    return "ogg";
-  }
-  if (text.slice(4, 8) === "ftyp") {
-    return "m4a";
-  }
-  if (
-    text.startsWith("ID3") ||
-    (head[0] === 0xff && ((head[1] ?? 0) & 0xe0) === 0xe0)
-  ) {
-    return "mp3";
-  }
-  return "audio";
+/**
+ * The sources of a document with their samples again, read by `load`. A
+ * sound whose samples are gone plays silence for as long as it lasted, so its
+ * clips stay where they were; its name is in `missing`.
+ */
+export async function openSources(
+  saved: readonly SavedSource[],
+  load: (id: string, channels: number) => Promise<Float32Array[] | null>
+): Promise<{ missing: string[]; sources: ClipSource[] }> {
+  const missing: string[] = [];
+  const sources = await Promise.all(
+    saved.map(async (source): Promise<ClipSource> => {
+      if (source.kind !== "audio") {
+        return source;
+      }
+      const { channels: count, frames, ...sound } = source;
+      const channels = await load(source.id, count);
+      if (channels) {
+        return { ...sound, channels };
+      }
+      missing.push(source.name ?? source.id);
+      return {
+        ...sound,
+        channels: Array.from({ length: count }, () => new Float32Array(frames)),
+      };
+    })
+  );
+  return { missing, sources };
 }
 
-/** A file name for a sample in `Samples/` that none of `taken` has: its name, then " 2", " 3"… */
+/** A file name for a sound in `Samples/` that none of `taken` has: its name, then " 2", " 3"… */
 export function sampleFileName(
   name: string,
   extension: string,
@@ -107,65 +140,4 @@ export function sampleFileName(
     file = `${name} ${n}.${extension}`;
   }
   return file;
-}
-
-/** A number of a file saved under a name already taken, as `sampleFileName` adds it. */
-const WHOLE_NUMBER = /^\d+$/;
-
-/**
- * The files of `files` a recording named `name` may already be saved as: its
- * own name, and the numbered ones `sampleFileName` gives when that is taken.
- * Saving again looks there first for a file of the same bytes, so a project
- * saved twice keeps one file per recording.
- */
-export function savedAs(
-  name: string,
-  extension: string,
-  files: readonly string[]
-): string[] {
-  const plain = `${name}.${extension}`;
-  return files.filter((file) => {
-    if (file === plain) {
-      return true;
-    }
-    const prefix = `${name} `;
-    const suffix = `.${extension}`;
-    if (!(file.startsWith(prefix) && file.endsWith(suffix))) {
-      return false;
-    }
-    return WHOLE_NUMBER.test(
-      file.slice(prefix.length, file.length - suffix.length)
-    );
-  });
-}
-
-/**
- * The project with every recording under a new id from `fresh`, in its
- * samples, in the clips and in the drum racks' pads that play them: what opening it gives, so its ids
- * never meet those a page has already played.
- */
-export function withFreshIds(
-  file: ProjectFile,
-  fresh: () => string
-): ProjectFile {
-  const ids = new Map(file.samples.map((sample) => [sample.id, fresh()]));
-  return {
-    ...file,
-    doc: {
-      ...file.doc,
-      clips: file.doc.clips.map((clip) =>
-        clip.recording && ids.has(clip.recording)
-          ? { ...clip, recording: ids.get(clip.recording) }
-          : clip
-      ),
-      // The drum racks' pads play recordings too.
-      tracks: file.doc.tracks.map((track) =>
-        renamePadRecordings(track, (id) => ids.get(id) ?? id)
-      ),
-    },
-    samples: file.samples.map((sample) => ({
-      ...sample,
-      id: ids.get(sample.id) ?? sample.id,
-    })),
-  };
 }

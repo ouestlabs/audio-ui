@@ -1,8 +1,8 @@
-export type AudioFileFormat = "flac" | "mp3" | "wav";
+export type AudioFileFormat = "aiff" | "flac" | "mp3" | "ogg" | "wav";
 
 /** What `encodeAudio` writes: the format, its bit depth or bitrate, the channels' sample rate, and a callback for its progress. */
 export interface EncodeAudioOptions {
-  /** Bits a sample, for WAV and FLAC: 16 or 24, or 32 for a WAV of floats, which keeps what goes past full scale. @default 16 */
+  /** Bits a sample, for WAV, FLAC and AIFF: 16 or 24, or 32 for a WAV of floats, which keeps what goes past full scale. @default 16 */
   bitDepth?: 16 | 24 | 32;
   /** An MP3's bitrate, in kbps. @default 128 */
   bitrate?: number;

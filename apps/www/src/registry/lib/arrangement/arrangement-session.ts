@@ -1,0 +1,352 @@
+import type { ParameterDescriptor } from "@/engine/device";
+import { DEFAULT_TEMPO } from "@/engine/time";
+import { pageAgent } from "@/models/agent";
+import { arrangementPictureOf } from "@/models/arrangement/picture";
+import { timeMapOf } from "@/models/arrangement/playback";
+import { createAutomation } from "@/models/automation";
+import { createTimeAxis } from "@/models/axis";
+import { createClipView } from "@/models/clip-view";
+import { createClipboard } from "@/models/clipboard";
+import { createClips } from "@/models/clips";
+import { createGrid } from "@/models/grid";
+import { createModelHistory } from "@/models/history";
+import { createMarkers, type Marker } from "@/models/markers";
+import { createMeter, lengthenTo, type MeterValue } from "@/models/meter";
+import { createRecording, type Recording } from "@/models/recording";
+import { createSelection } from "@/models/selection";
+import { createSequence, type Item } from "@/models/sequence";
+import { type ClipSource, createSources, holdKinds } from "@/models/sources";
+import { createTakes } from "@/models/takes";
+import { createTimeCommands } from "@/models/time-commands";
+import { createTracks, lanesFor, type Track } from "@/models/tracks";
+import { createTransport, type Loop, loopOf } from "@/models/transport";
+import { createView } from "@/models/view";
+import {
+  createClipEditor,
+  createSoundEngine,
+  type SoundNames,
+} from "@/registry/lib/editing/clip-editor";
+
+/** An arrangement as data: what a session is made from, and what it gives back. Sounds keep their samples: a file of them is the app's to write. */
+export interface ArrangementData {
+  /** The tempo before the first tempo change, in beats a minute. @default 120 */
+  bpm?: number;
+  /** Clips of sound and of notes: a clip's `lane` is its track's id, or one of its takes'. */
+  clips?: readonly Item[];
+  /** Beats it lasts: a time command or a take past its end changes it. */
+  length: number;
+  /** The loop's edges in beats, and whether it plays. */
+  loop?: Loop;
+  /** Named places, in beats. */
+  markers?: readonly Pick<Marker, "at" | "name">[];
+  /** The automation's points: a lane a parameter of a track, `"<track>/<parameter>"`. */
+  points?: readonly Item[];
+  /** The first is the arrangement's own, at 0. */
+  signatures?: MeterValue["signatures"];
+  /** What clips play, by id: a sound's samples, or notes. */
+  sources?: readonly ClipSource[];
+  /** The tempo from each place on. */
+  tempi?: MeterValue["tempi"];
+  /** In their order: a track's lane is its id. */
+  tracks: readonly Track[];
+}
+
+type RecordingOptions = Parameters<typeof createRecording>[0];
+
+/**
+ * An arrangement's models, made together from its data: the clips and their
+ * sources, the tracks with their takes and automation, the markers, the
+ * meter, the transport and its loop, the selection, the view and its axis,
+ * the clip view with what edits its sound, and the recording, every edit of
+ * them one step of one history. What a view draws and an agent reaches,
+ * before any is shown.
+ */
+export function createArrangementSession(options: {
+  /** The audio context the clip view's edits are heard on: `() => webAudio.getContext()` for the page's own. */
+  context: () => AudioContext | null;
+  data: ArrangementData;
+  /** The width of the track headers in a timeline `width` px wide, what the lanes start after. */
+  header?: (width: number) => number;
+  /** What a recording takes in. */
+  input: RecordingOptions["input"];
+  /** The notes a recording takes in. */
+  notes: RecordingOptions["notes"];
+  /** The parameters every track's automation can be of: a track's own come after. */
+  parameters?: readonly ParameterDescriptor[];
+  /** How a note played or edited in the clip view is heard: through its track, as a key played live. */
+  play?: Parameters<typeof createClipView>[0]["play"];
+  /** The grid clips and points start on, in beats. @default 0.25 */
+  step?: number;
+}) {
+  const { data } = options;
+  const step = options.step ?? 0.25;
+  const meter = createMeter({
+    length: data.length,
+    signatures: data.signatures,
+    tempi: data.tempi,
+  });
+  const sequence = createSequence(
+    {
+      id: "arrangement",
+      kind: "clips",
+      label: "Arrangement",
+      lanes: lanesFor(data.tracks),
+      length: data.length,
+      step,
+    },
+    { items: data.clips ?? [], places: meter }
+  );
+  const transport = createTransport({
+    meter,
+    tempo: { ...DEFAULT_TEMPO, bpm: data.bpm ?? DEFAULT_TEMPO.bpm },
+  });
+  if (data.loop) {
+    transport.moveLoop(data.loop.start, data.loop.end);
+    if (data.loop.on) {
+      transport.loop(data.loop.start, data.loop.end);
+    }
+  }
+  const points = createSequence(
+    {
+      id: "automation",
+      kind: "points",
+      label: "Automation",
+      length: data.length,
+      step,
+    },
+    { items: data.points ?? [], places: meter }
+  );
+  const edges = loopOf(transport);
+  const clipboard = createClipboard({
+    // A copy of automation is of its lanes.
+    trackName: (lane) =>
+      points.lanes({ hidden: true }).some((each) => each.id === lane)
+        ? points.laneName(lane)
+        : sequence.laneName(lane),
+  });
+  const history = createModelHistory();
+  const selected = createSelection({
+    batch: history.batch,
+    clipboard,
+    places: meter,
+    points,
+    sequence,
+    transport,
+  });
+  let picture: NonNullable<Parameters<typeof createView>[0]["picture"]> = () =>
+    undefined;
+  const view = createView({
+    duration: data.length,
+    picture: (shown) => picture(shown),
+    places: meter,
+    selection: selected.span,
+  });
+  const axis = createTimeAxis({
+    duration: data.length,
+    header: options.header,
+  });
+  const division = createGrid(axis);
+  const markers = createMarkers({
+    initial: data.markers,
+    length: data.length,
+    places: meter,
+    transport,
+  });
+  const sources = createSources({
+    batch: history.batch,
+    initial: data.sources,
+    places: meter,
+    sequence,
+  });
+  const tracks = createTracks({
+    automation: points,
+    batch: history.batch,
+    initial: data.tracks,
+    parameters: options.parameters,
+    selection: selected,
+    sequence,
+  });
+  // The tracks before the clips and the points: an undo puts a track back before them.
+  history.track(tracks);
+  history.track(sequence);
+  history.track(sources);
+  history.track(points);
+  history.track(markers);
+  history.track(meter);
+  history.track(edges);
+  const clipView = createClipView({
+    batch: history.batch,
+    // A split of the notes cuts where the transport is.
+    beat: transport.beat,
+    play: (into, event) => options.play?.(into, event),
+    sequence,
+    sources,
+  });
+  // The sounds the edits' scripts open by name, which the engine reads.
+  const names: SoundNames = {};
+  const editor = createClipEditor({
+    batch: history.batch,
+    clipView,
+    names,
+    sequence,
+    sources,
+  });
+  // A MIDI clip loops its whole source unless it says otherwise: the sources say where a clip loops.
+  const clips = createClips({
+    clipboard,
+    loopOf: sources.loopOf,
+    places: meter,
+    selection: selected,
+    sequence,
+  });
+  picture = (shown) =>
+    arrangementPictureOf({
+      heard: tracks.heard,
+      items: sequence.get(),
+      nameOf: meter.nameOf,
+      sources,
+      time: timeMapOf(transport.state().bpm, meter.get().tempi),
+      tracks: tracks.get(),
+      window: shown,
+    });
+  // A control moved writes while the transport records with the automation arm on.
+  let recording: Recording | undefined;
+  const automation = createAutomation({
+    batch: history.batch,
+    // A clip moved takes its points, one step of the history with the move: the history hears the clips first.
+    clips: sequence,
+    clipboard,
+    join: history.join,
+    // Written past the end, the arrangement lasts until there.
+    lengthen: (end, origin) => lengthenTo(meter, end, origin),
+    places: meter,
+    position: transport.beat,
+    selection: selected,
+    sequence: points,
+    tracks,
+    writes: () => {
+      const { automationArm, playing } = transport.state();
+      return automationArm && playing && (recording?.get().recording ?? false);
+    },
+  });
+  const time = createTimeCommands({
+    batch: history.batch,
+    clipboard,
+    markers,
+    meter,
+    points,
+    selection: selected,
+    sequence,
+    transport,
+  });
+  const takes = createTakes({
+    places: meter,
+    selection: selected,
+    sequence,
+    tracks,
+  });
+  recording = createRecording({
+    batch: history.batch,
+    input: options.input,
+    // A take past the end makes the arrangement last until it ends.
+    lengthen: (end, origin) => lengthenTo(meter, end, origin),
+    meter,
+    notes: options.notes,
+    sequence,
+    sources,
+    takes,
+    tracks,
+    transport,
+  });
+  const made = recording;
+
+  return {
+    automation,
+    axis,
+    clips,
+    clipboard,
+    clipView,
+    /** The arrangement as data again, as it stands now. */
+    data: (): ArrangementData => {
+      const { length, signatures, tempi } = meter.get();
+      const { bpm, loop } = transport.state();
+      return {
+        bpm,
+        clips: sequence.get(),
+        length,
+        loop,
+        markers: markers.get().map(({ at, name }) => ({ at, name })),
+        points: points.get(),
+        signatures,
+        sources: sources.get(),
+        tempi,
+        tracks: tracks.get(),
+      };
+    },
+    division,
+    edges,
+    editor,
+    history,
+    markers,
+    meter,
+    /**
+     * What a session does while it is shown: the axis spreads the meter's
+     * length, the points follow their clips, the clip view's edits are heard,
+     * and the page's agent reaches every model. What it gives back stops it
+     * all, and the transport with it.
+     */
+    mount: () => {
+      const agent = pageAgent();
+      editor.connect(
+        createSoundEngine({ context: options.context, sources: names })
+      );
+      const stops = [
+        meter.subscribe(() => axis.setDuration(meter.length())),
+        automation.follow(),
+        agent.register(sequence),
+        agent.register(transport),
+        agent.register(markers),
+        agent.register(meter),
+        agent.register(selected),
+        agent.register(clips),
+        agent.register(clipboard),
+        agent.register(time),
+        agent.register(division),
+        agent.register(view),
+        agent.register(tracks),
+        agent.register(takes),
+        agent.register(automation),
+        agent.register(sources),
+        agent.register(clipView),
+        agent.register(clipView.notes),
+        agent.register(clipView.notesView),
+        agent.register(clipView.tools),
+        agent.register(clipView.notesGrid),
+        agent.register(clipView.commands),
+        agent.register(made),
+        // A sound stays on an audio track, notes on a MIDI one.
+        holdKinds(sequence, { clip: sources.kindOf, lane: tracks.kindOf }),
+      ];
+      return () => {
+        transport.stop();
+        // Its engine goes; what it follows is the session's own and goes with it.
+        editor.connect(null);
+        for (const stop of stops) {
+          stop();
+        }
+      };
+    },
+    points,
+    recording: made,
+    selected,
+    sequence,
+    sources,
+    takes,
+    time,
+    tracks,
+    transport,
+    view,
+  };
+}
+
+export type ArrangementSession = ReturnType<typeof createArrangementSession>;

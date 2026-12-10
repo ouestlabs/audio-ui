@@ -1,0 +1,105 @@
+import { type ReactNode, useMemo, useSyncExternalStore } from "react";
+import { ParameterField } from "@/components/audio-ui/parameter-field";
+import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
+import type { Meter } from "@/lib/models/meter";
+import type { Parameter } from "@/lib/models/parameter";
+import { useParameter, useTransport } from "@/lib/models/react";
+import {
+  type Recording,
+  type RecordingState,
+  waitsToBegin,
+} from "@/lib/models/recording";
+import type { Transport } from "@/lib/models/transport";
+import type { TransportShortcuts } from "@/components/audio-ui/transport/core";
+import { Transport as TransportView } from "@/components/audio-ui/transport";
+
+/** What a bar shows with no recording: nothing records. */
+const NOT_RECORDING: RecordingState = {
+  offset: 0,
+  passes: 0,
+  phase: "idle",
+  recording: false,
+};
+const neverChanges = () => () => undefined;
+const notRecording = () => NOT_RECORDING;
+
+/** A parameter's field in the bar. */
+function Field({ parameter }: { parameter: Parameter }) {
+  const { field } = useParameter(parameter);
+  return (
+    <div className="w-44">
+      <ParameterField {...field} />
+    </div>
+  );
+}
+
+/**
+ * The transport bar over the models: play, the loop, the position in the
+ * meter's bars, and the tempo; with a `recording`, its record button; with
+ * `metronomable`, the metronome switch; with `countable`, the count-in
+ * switch; with `punchable`, the punch; with `automatable`, the automation
+ * arm; with a `volume`, its field beside the tempo; with a `menu`, the
+ * app's own items at the end of its ⋯ menu.
+ */
+export function TransportBar({
+  automatable = false,
+  countable = false,
+  menu,
+  meter,
+  metronomable = false,
+  punchable = false,
+  recording,
+  shortcuts,
+  transport,
+  volume,
+}: {
+  automatable?: boolean;
+  countable?: boolean;
+  /** Items of the app's own at the end of the ⋯ menu, in a `DropdownMenuGroup`: settings the bar has no room for. */
+  menu?: ReactNode;
+  meter: Meter;
+  metronomable?: boolean;
+  punchable?: boolean;
+  recording?: Pick<Recording, "get" | "record" | "stop" | "subscribe">;
+  /** The keys the app answers for the switches, said in their hints. */
+  shortcuts?: TransportShortcuts;
+  transport: Transport;
+  /** The main volume: a field beside the tempo. */
+  volume?: Parameter;
+}) {
+  const { state } = useTransport(transport);
+  const records = useSyncExternalStore(
+    recording?.subscribe ?? neverChanges,
+    recording?.get ?? notRecording,
+    recording?.get ?? notRecording
+  );
+  const { options } = useMemo(
+    () => transportOptionsOf(transport, meter, recording),
+    [meter, recording, transport]
+  );
+  return (
+    <TransportView
+      extra={volume ? "Tempo and volume" : "Tempo"}
+      {...options}
+      automatable={automatable}
+      automationArm={state.automationArm}
+      countable={countable}
+      countIn={state.countIn.on}
+      loop={state.loop}
+      menu={menu}
+      metronomable={metronomable}
+      metronome={state.metronome}
+      punch={state.punch}
+      punchable={punchable}
+      recordable={recording !== undefined}
+      recording={records.recording}
+      recordWaiting={waitsToBegin(records.phase)}
+      shortcuts={shortcuts}
+    >
+      <div className="flex items-center gap-3 @max-sm/transport:flex-col">
+        <Field parameter={transport.tempo} />
+        {volume ? <Field parameter={volume} /> : null}
+      </div>
+    </TransportView>
+  );
+}
