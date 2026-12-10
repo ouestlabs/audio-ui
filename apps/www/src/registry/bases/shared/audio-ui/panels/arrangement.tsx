@@ -15,7 +15,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { selectProps } from "@/components/audio-ui/menu-select";
+import { closeOnChoice, selectProps } from "@/components/audio-ui/menu-select";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -23,6 +23,13 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   type ArrangementHandlers,
@@ -848,6 +855,60 @@ function SoundTool({
   );
 }
 
+/** The ways the clip's sound is drawn, as the waveform names them. */
+const SOUND_VIEWS = [
+  { glyph: glyphs.waveform, label: "Wave", value: "wave" },
+  { glyph: glyphs.spectrogram, label: "Spectrogram", value: "spectrogram" },
+  { glyph: glyphs.midinotes, label: "Notes", value: "notes" },
+] as const;
+
+/** The view of the clip's sound, as a menu in its bar: the one shown named on its button. */
+function SoundViewMenu({ editor }: { editor: ClipEditor }) {
+  const look = useSyncExternalStore(editor.subscribe, editor.look, editor.look);
+  const shown =
+    SOUND_VIEWS.find((view) => view.value === look.view) ?? SOUND_VIEWS[0];
+  const turn = useCallback(
+    (value: string) => {
+      const view = SOUND_VIEWS.find((one) => one.value === value);
+      if (view) {
+        editor.turn({ view: view.value });
+      }
+    },
+    [editor]
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`View: ${shown.label}`}
+        className={CLIP_LOOP_CLASS}
+        data-agent-hidden=""
+      >
+        <GlyphIcon className="size-4 shrink-0" glyph={shown.glyph} />
+        {shown.label}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        aria-label="View"
+        className="w-auto min-w-40"
+        data-agent-hidden=""
+      >
+        <DropdownMenuRadioGroup onValueChange={turn} value={shown.value}>
+          {SOUND_VIEWS.map((view) => (
+            <DropdownMenuRadioItem
+              {...closeOnChoice}
+              key={view.value}
+              value={view.value}
+            >
+              <GlyphIcon className="size-4 shrink-0" glyph={view.glyph} />
+              {view.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /**
  * An audio clip's tools in its bar, as a MIDI clip's notes have theirs: the
  * selection cut, copied, pasted, deleted or kept alone, and the channels
@@ -891,10 +952,12 @@ function SoundTools({
           tool={tool}
         />
       ))}
+      <SoundViewMenu editor={editor} />
       <button
         aria-pressed={split}
         className={CLIP_LOOP_CLASS}
         data-agent-hidden
+        disabled={look.view !== "wave"}
         onClick={turn}
         type="button"
       >
