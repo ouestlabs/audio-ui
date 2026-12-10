@@ -2,6 +2,9 @@
   "arrangement-player": [
     "lib/arrangement-player.ts"
   ],
+  "arrangement-session": [
+    "lib/arrangement-session.ts"
+  ],
   "audio-editor-sound": [
     "lib/audio-editor-sound.ts"
   ],

@@ -752,6 +752,7 @@
     "from": "@/lib/engine/device",
     "package": "@audio-ui/engine-device",
     "usedBy": [
+      "arrangement-session",
       "audio-editor",
       "device-library",
       "device-signal",
@@ -2372,6 +2373,7 @@
     "from": "@/lib/engine/time",
     "package": "@audio-ui/engine-time",
     "usedBy": [
+      "arrangement-session",
       "demo-sound",
       "models-arrangement",
       "models-axis",
@@ -2572,6 +2574,7 @@
     "from": "@/lib/models/agent",
     "package": "@audio-ui/models-agent",
     "usedBy": [
+      "arrangement-session",
       "use-device-controls"
     ]
   },
@@ -2612,7 +2615,8 @@
     "from": "@/lib/models/arrangement",
     "package": "@audio-ui/models-arrangement",
     "usedBy": [
-      "arrangement-player"
+      "arrangement-player",
+      "arrangement-session"
     ]
   },
   {
@@ -2702,7 +2706,8 @@
     "from": "@/lib/models/automation",
     "package": "@audio-ui/models-automation",
     "usedBy": [
-      "arrangement-player"
+      "arrangement-player",
+      "arrangement-session"
     ]
   },
   {
@@ -2741,7 +2746,9 @@
     ],
     "from": "@/lib/models/axis",
     "package": "@audio-ui/models-axis",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-session"
+    ]
   },
   {
     "audiojs": [],
@@ -2780,6 +2787,7 @@
     "from": "@/lib/models/clip-view",
     "package": "@audio-ui/models-clip-view",
     "usedBy": [
+      "arrangement-session",
       "clip-editor"
     ]
   },
@@ -2900,7 +2908,9 @@
     ],
     "from": "@/lib/models/clipboard",
     "package": "@audio-ui/models-clipboard",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-session"
+    ]
   },
   {
     "audiojs": [],
@@ -2923,7 +2933,9 @@
     ],
     "from": "@/lib/models/clips",
     "package": "@audio-ui/models-clips",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-session"
+    ]
   },
   {
     "audiojs": [],
@@ -3001,7 +3013,9 @@
     ],
     "from": "@/lib/models/grid",
     "package": "@audio-ui/models-grid",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-session"
+    ]
   },
   {
     "audiojs": [],
@@ -3035,6 +3049,7 @@
     "from": "@/lib/models/history",
     "package": "@audio-ui/models-history",
     "usedBy": [
+      "arrangement-session",
       "audio-editor",
       "drum-machine",
       "instrument-controls"
@@ -3061,7 +3076,9 @@
     ],
     "from": "@/lib/models/markers",
     "package": "@audio-ui/models-markers",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-session"
+    ]
   },
   {
     "audiojs": [],
@@ -3096,6 +3113,7 @@
     "package": "@audio-ui/models-meter",
     "usedBy": [
       "arrangement-player",
+      "arrangement-session",
       "drum-machine"
     ]
   },
@@ -3527,6 +3545,7 @@
     "package": "@audio-ui/models-recording",
     "usedBy": [
       "arrangement-player",
+      "arrangement-session",
       "drum-machine",
       "note-input",
       "record-input"
@@ -3563,7 +3582,9 @@
     ],
     "from": "@/lib/models/selection",
     "package": "@audio-ui/models-selection",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-session"
+    ]
   },
   {
     "audiojs": [],
@@ -3718,6 +3739,7 @@
     "package": "@audio-ui/models-sequence",
     "usedBy": [
       "arrangement-player",
+      "arrangement-session",
       "clip-editor",
       "demo-arrangement",
       "drum-machine",
@@ -3880,6 +3902,7 @@
     "package": "@audio-ui/models-sources",
     "usedBy": [
       "arrangement-player",
+      "arrangement-session",
       "clip-editor",
       "demo-arrangement"
     ]
@@ -3948,7 +3971,9 @@
     ],
     "from": "@/lib/models/takes",
     "package": "@audio-ui/models-takes",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-session"
+    ]
   },
   {
     "audiojs": [],
@@ -4024,7 +4049,9 @@
     ],
     "from": "@/lib/models/time-commands",
     "package": "@audio-ui/models-time-commands",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-session"
+    ]
   },
   {
     "audiojs": [],
@@ -4124,6 +4151,7 @@
     "package": "@audio-ui/models-tracks",
     "usedBy": [
       "arrangement-player",
+      "arrangement-session",
       "note-input"
     ]
   },
@@ -4240,6 +4268,7 @@
     "package": "@audio-ui/models-transport",
     "usedBy": [
       "arrangement-player",
+      "arrangement-session",
       "drum-machine",
       "drum-machine-sound",
       "note-input",
@@ -4335,7 +4364,9 @@
     ],
     "from": "@/lib/models/view",
     "package": "@audio-ui/models-view",
-    "usedBy": []
+    "usedBy": [
+      "arrangement-session"
+    ]
   },
   {
     "audiojs": [],

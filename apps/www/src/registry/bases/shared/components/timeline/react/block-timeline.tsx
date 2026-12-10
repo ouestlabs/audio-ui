@@ -90,8 +90,6 @@ import {
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
-import { arrangementPictureOf } from "@/models/arrangement/picture";
-import { timeMapOf } from "@/models/arrangement/playback";
 import { bindRecordingTake } from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
@@ -122,19 +120,13 @@ import {
   transportSwitchKeys,
 } from "@/models/arrangement/transport-keys";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
-import {
-  type Automation,
-  type AutomationLane,
-  createAutomation,
-} from "@/models/automation";
-import { createTimeAxis, type TimeAxis } from "@/models/axis";
-import { type ClipView, createClipView } from "@/models/clip-view";
-import { createClipboard } from "@/models/clipboard";
-import { type Clips, createClips } from "@/models/clips";
-import { createGrid, type GridModel } from "@/models/grid";
-import { createModelHistory } from "@/models/history";
-import { createMarkers, type Marker, type Markers } from "@/models/markers";
-import { createMeter, lengthenTo, type Meter } from "@/models/meter";
+import type { Automation, AutomationLane } from "@/models/automation";
+import type { TimeAxis } from "@/models/axis";
+import type { ClipView } from "@/models/clip-view";
+import type { Clips } from "@/models/clips";
+import type { GridModel } from "@/models/grid";
+import type { Marker, Markers } from "@/models/markers";
+import type { Meter } from "@/models/meter";
 import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
 import { createParameter, type Parameter } from "@/models/parameter";
 import {
@@ -143,20 +135,13 @@ import {
   useTransport,
   useView,
 } from "@/models/react";
-import { createRecording, type Recording } from "@/models/recording";
-import { createSelection, type Selection } from "@/models/selection";
+import type { RecordInput, Recording } from "@/models/recording";
+import type { Selection } from "@/models/selection";
+import type { Item, Sequence, tracksOf } from "@/models/sequence";
+import type { Sources } from "@/models/sources";
+import type { Takes } from "@/models/takes";
+import type { TimeCommands } from "@/models/time-commands";
 import {
-  createSequence,
-  type Item,
-  type Sequence,
-  type SequenceSpec,
-  type tracksOf,
-} from "@/models/sequence";
-import { createSources, holdKinds, type Sources } from "@/models/sources";
-import { createTakes, type Takes } from "@/models/takes";
-import { createTimeCommands, type TimeCommands } from "@/models/time-commands";
-import {
-  createTracks,
   playedLane,
   type Take,
   TRACK_HEIGHT,
@@ -164,14 +149,8 @@ import {
   type Tracks,
   takeLabel,
 } from "@/models/tracks";
-import {
-  createTransport,
-  type LoopModel,
-  loopOf,
-  type Transport,
-} from "@/models/transport";
-import { createView, type View } from "@/models/view";
-import type { TimelineWindow } from "@/primitives/timeline";
+import type { LoopModel, Transport } from "@/models/transport";
+import type { View } from "@/models/view";
 import { PianoRollStrip } from "@/registry/bases/shared/audio-ui/elements/piano-roll";
 import {
   Timeline,
@@ -211,6 +190,7 @@ import {
   type ArrangementPlayer,
   createArrangementPlayer,
 } from "@/registry/lib/arrangement/arrangement-player";
+import { createArrangementSession } from "@/registry/lib/arrangement/arrangement-session";
 import { demoArrangementSources } from "@/registry/lib/demo/demo-arrangement";
 import {
   DEFAULT_KEYS_INSTRUMENT,
@@ -221,16 +201,14 @@ import {
 import {
   CLIP_EDGE_LABELS,
   type ClipEditor,
-  createClipEditor,
-  createSoundEngine,
   editorPropsOf,
   placeIn,
-  type SoundNames,
 } from "@/registry/lib/editing/clip-editor";
 import {
   bindMonitor,
   createCodeNotes,
   createDeviceNotes,
+  type NoteSource,
   noteInputOf,
 } from "@/registry/lib/input/note-input";
 import {
@@ -241,20 +219,6 @@ import { cn } from "@/registry/lib/utils";
 import { webAudio } from "@/registry/lib/web-audio";
 
 type Track = ReturnType<typeof tracksOf>[number];
-
-/** Eight bars of 4/4 on three tracks, on a grid of beats. */
-const ARRANGEMENT: SequenceSpec = {
-  id: "arrangement",
-  kind: "clips",
-  label: "Arrangement",
-  lanes: [
-    { id: "drums", label: "Drums" },
-    { id: "bass", label: "Bass" },
-    { id: "keys", label: "Keys" },
-  ],
-  length: 32,
-  step: 0.25,
-};
 
 /** The keys' take lanes: three passes at its chords, which its own lane plays the second of. */
 const TAKES = [
@@ -354,15 +318,6 @@ const ROOM: ParameterDescriptor = {
   id: "room",
   kind: "toggle",
   label: "Room",
-};
-
-/** The automation's points: a lane per parameter of each track, which the tracks name. */
-const AUTOMATION: SequenceSpec = {
-  id: "automation",
-  kind: "points",
-  label: "Automation",
-  length: 32,
-  step: 0.25,
 };
 
 /** The keys' cutoff opening through the chorus, the bass coming up as it enters, the drums' room on for the chorus. */
@@ -1632,230 +1587,23 @@ function useChosen(parameter: Parameter) {
  * every model: the clips, the tracks, the takes, the automation, the time,
  * the markers, the transport and the recording.
  */
+/** The demo's tracks: the keys with three takes and their cutoff's automation shown. */
+const TRACKS: readonly TrackState[] = [
+  { id: "drums", name: "Drums", parameters: [ROOM] },
+  { id: "bass", name: "Bass" },
+  {
+    automation: ["cutoff"],
+    automationShown: true,
+    id: "keys",
+    kind: "midi",
+    name: "Keys",
+    parameters: [CUTOFF],
+    takes: TAKES,
+  },
+];
+
 export default function BlockTimeline() {
-  const meter = useMemo(() => createMeter({ length: ARRANGEMENT.length }), []);
-  const sequence = useMemo(
-    () => createSequence(ARRANGEMENT, { items: CLIPS, places: meter }),
-    [meter]
-  );
-  const transport = useMemo(() => createTransport({ meter }), [meter]);
-  const points = useMemo(
-    () => createSequence(AUTOMATION, { items: POINTS, places: meter }),
-    [meter]
-  );
-  const edges = useMemo(() => loopOf(transport), [transport]);
-  const clipboard = useMemo(
-    () =>
-      createClipboard({
-        // A copy of automation is of its lanes.
-        trackName: (lane) =>
-          points.lanes({ hidden: true }).some((each) => each.id === lane)
-            ? points.laneName(lane)
-            : sequence.laneName(lane),
-      }),
-    [points, sequence]
-  );
-  // The history is made after it: a command over several stretches is one step of it.
-  const batching = useRef<(<T>(run: () => T) => T) | null>(null);
-  const selected = useMemo(
-    () =>
-      createSelection({
-        batch: (run) => (batching.current ? batching.current(run) : run()),
-        clipboard,
-        places: meter,
-        points,
-        sequence,
-        transport,
-      }),
-    [clipboard, meter, points, sequence, transport]
-  );
-  // What the agent reads of the window shown, made once the tracks and the sources are.
-  const picturing = useRef<(shown: TimelineWindow) => unknown>(() => undefined);
-  const view = useMemo(
-    () =>
-      createView({
-        duration: ARRANGEMENT.length,
-        picture: (shown) => picturing.current(shown),
-        places: meter,
-        selection: selected.span,
-      }),
-    [meter, selected]
-  );
-  const axis = useMemo(
-    () => createTimeAxis({ duration: ARRANGEMENT.length, header: headerWidth }),
-    []
-  );
-  // The arrangement's length is the meter's: a time command changes it, and the axis spreads it.
-  useEffect(
-    () => meter.subscribe(() => axis.setDuration(meter.length())),
-    [axis, meter]
-  );
-  const division = useMemo(() => createGrid(axis), [axis]);
-  const markers = useMemo(
-    () =>
-      createMarkers({
-        initial: MARKERS,
-        length: ARRANGEMENT.length,
-        places: meter,
-        transport,
-      }),
-    [meter, transport]
-  );
-  // How a key of the clip view is heard, once the player is made after it.
-  const played = useRef<ArrangementPlayer["monitor"]>(undefined);
-  // The tracks, the sources and the history are made together: a duplicate, a delete or a clip's own notes is one step of it.
-  const { clipView, editor, history, names, sources, tracks } = useMemo(() => {
-    const made = createModelHistory();
-    const heard = createSources({
-      batch: made.batch,
-      initial: demoArrangementSources(),
-      places: meter,
-      sequence,
-    });
-    const own = createTracks({
-      automation: points,
-      batch: made.batch,
-      initial: [
-        { id: "drums", parameters: [ROOM] },
-        {
-          automation: ["cutoff"],
-          automationShown: true,
-          id: "keys",
-          kind: "midi",
-          parameters: [CUTOFF],
-          takes: TAKES,
-        },
-      ],
-      parameters: PARAMETERS,
-      selection: selected,
-      sequence,
-    });
-    // The tracks before the clips and the points: an undo puts a track back before them.
-    made.track(own);
-    made.track(sequence);
-    made.track(heard);
-    made.track(points);
-    made.track(markers);
-    made.track(meter);
-    made.track(edges);
-    // What shows the clip selected: its edits to the notes are steps of the same history.
-    const shows = createClipView({
-      batch: made.batch,
-      // A split of the notes cuts where the transport is.
-      beat: transport.beat,
-      // A note played or edited in the roll is heard through its track, as a key played live.
-      play: (into, event) => played.current?.(into, event),
-      sequence,
-      sources: heard,
-    });
-    // The sounds the edits' scripts open by name, which the engine reads.
-    const opened: SoundNames = {};
-    // What edits the sound of the audio clip shown: an edit is a step of the same history.
-    const edits = createClipEditor({
-      batch: made.batch,
-      clipView: shows,
-      names: opened,
-      sequence,
-      sources: heard,
-    });
-    return {
-      clipView: shows,
-      editor: edits,
-      history: made,
-      names: opened,
-      sources: heard,
-      tracks: own,
-    };
-  }, [edges, markers, meter, points, selected, sequence, transport]);
-  // A MIDI clip loops its whole source unless it says otherwise: the sources say where a clip loops.
-  const clips = useMemo(
-    () =>
-      createClips({
-        clipboard,
-        loopOf: sources.loopOf,
-        places: meter,
-        selection: selected,
-        sequence,
-      }),
-    [clipboard, meter, selected, sequence, sources]
-  );
-  picturing.current = (shown) =>
-    arrangementPictureOf({
-      heard: tracks.heard,
-      items: sequence.get(),
-      nameOf: meter.nameOf,
-      sources,
-      time: timeMapOf(transport.state().bpm, meter.get().tempi),
-      tracks: tracks.get(),
-      window: shown,
-    });
-  // audio.js makes and plays the clip's edits, on the page's context.
-  useEffect(() => {
-    editor.connect(
-      createSoundEngine({
-        context: () => webAudio.getContext(),
-        sources: names,
-      })
-    );
-    return () => editor.connect(null);
-  }, [editor, names]);
-  useEffect(() => () => editor.destroy(), [editor]);
-  // A control moved writes while the transport records with the automation arm on: the recording is made later, a ref reads it.
-  const recorded = useRef<Recording | null>(null);
-  const automation = useMemo(
-    () =>
-      createAutomation({
-        batch: history.batch,
-        // A clip moved takes its points, one step of the history with the move: the history hears the clips first.
-        clips: sequence,
-        clipboard,
-        join: history.join,
-        // Written past the end, the arrangement lasts until there.
-        lengthen: (end, origin) => lengthenTo(meter, end, origin),
-        places: meter,
-        position: transport.beat,
-        selection: selected,
-        sequence: points,
-        tracks,
-        writes: () => {
-          const { automationArm, playing } = transport.state();
-          return (
-            automationArm &&
-            playing &&
-            (recorded.current?.get().recording ?? false)
-          );
-        },
-      }),
-    [clipboard, history, meter, points, selected, sequence, tracks, transport]
-  );
-  // Its points follow the clips once mounted: a memo made twice in development leaves one following.
-  useEffect(() => automation.follow(), [automation]);
-  // Each a step of the history: several models' commits are one.
-  const time = useMemo(
-    () =>
-      createTimeCommands({
-        batch: history.batch,
-        clipboard,
-        markers,
-        meter,
-        points,
-        selection: selected,
-        sequence,
-        transport,
-      }),
-    [clipboard, history, markers, meter, points, selected, sequence, transport]
-  );
-  const takes = useMemo(
-    () =>
-      createTakes({
-        places: meter,
-        selection: selected,
-        sequence,
-        tracks,
-      }),
-    [meter, selected, sequence, tracks]
-  );
-  // What a recording takes in, and the keys play through: choices of the bar, which the agent reaches too.
+  // What a recording takes in and the keys play through: choices of the bar, which the agent reaches too.
   const { keysInstrument, notesInput, soundInput, volume } = useMemo(
     () => ({
       keysInstrument: createParameter(KEYS_INSTRUMENT),
@@ -1866,48 +1614,60 @@ export default function BlockTimeline() {
     }),
     []
   );
-  const inputs = useMemo(
-    () => ({
-      mic: createMicInput(() => webAudio.getContext()),
-      tone: createToneInput(transport),
-    }),
-    [transport]
-  );
-  const soundFrom = useChosen(soundInput) === "mic" ? inputs.mic : inputs.tone;
-  const input = useRef(soundFrom);
-  input.current = soundFrom;
-  const noteSources = useMemo(
-    () => ({
-      code: createCodeNotes(transport),
-      midi: createDeviceNotes(createMidiInput()),
-    }),
-    [transport]
-  );
-  const notesFrom =
-    useChosen(notesInput) === "midi" ? noteSources.midi : noteSources.code;
-  const notes = useRef(notesFrom);
-  notes.current = notesFrom;
-  // Takes of the input and the notes, into the armed tracks: each pass a step of the same history.
-  const recording = useMemo(
+  // The microphone and the MIDI keys need no transport: what is chosen until the session's tone and code are made.
+  const mic = useMemo(() => createMicInput(() => webAudio.getContext()), []);
+  const midi = useMemo(() => createDeviceNotes(createMidiInput()), []);
+  const input = useRef<RecordInput>(mic);
+  const notes = useRef<NoteSource>(midi);
+  // How a key of the clip view is heard, once the player is made after it.
+  const played = useRef<ArrangementPlayer["monitor"]>(undefined);
+  const session = useMemo(
     () =>
-      createRecording({
-        batch: history.batch,
+      createArrangementSession({
+        context: () => webAudio.getContext(),
+        data: {
+          clips: CLIPS,
+          length: 32,
+          markers: MARKERS,
+          points: POINTS,
+          sources: demoArrangementSources(),
+          tracks: TRACKS,
+        },
+        header: headerWidth,
         input: { start: () => input.current.start() },
-        // A take past the end makes the arrangement last until it ends.
-        lengthen: (end, origin) => lengthenTo(meter, end, origin),
-        meter,
         notes: noteInputOf(() => notes.current),
-        sequence,
-        sources,
-        takes,
-        tracks,
-        transport,
+        parameters: PARAMETERS,
+        play: (into, event) => played.current?.(into, event),
       }),
-    [history, meter, sequence, sources, takes, tracks, transport]
+    []
   );
-  recorded.current = recording;
-  // A command over several stretches is one step of the history the page keeps.
-  batching.current = history.batch;
+  useEffect(() => session.mount(), [session]);
+  const {
+    automation,
+    axis,
+    clips,
+    clipView,
+    division,
+    edges,
+    editor,
+    history,
+    markers,
+    meter,
+    recording,
+    selected,
+    sequence,
+    sources,
+    takes,
+    time,
+    tracks,
+    transport,
+    view,
+  } = session;
+  const tone = useMemo(() => createToneInput(transport), [transport]);
+  const code = useMemo(() => createCodeNotes(transport), [transport]);
+  input.current = useChosen(soundInput) === "mic" ? mic : tone;
+  const notesFrom = useChosen(notesInput) === "midi" ? midi : code;
+  notes.current = notesFrom;
   // The arrangement heard as the transport plays, on the page's context.
   const instrument = useChosen(keysInstrument) as KeysInstrumentId;
   const heard = useRef(instrument);
@@ -1940,66 +1700,21 @@ export default function BlockTimeline() {
       bindMonitor({ monitor: player.monitor, source: notesFrom, tracks }),
     [player, notesFrom, tracks]
   );
-
+  // The bar's own choices, beside the session's models.
   useEffect(() => {
     const agent = pageAgent();
     const stops = [
-      agent.register(sequence),
-      agent.register(transport),
-      agent.register(markers),
-      agent.register(meter),
-      agent.register(selected),
-      agent.register(clips),
-      agent.register(clipboard),
-      agent.register(time),
-      agent.register(division),
-      agent.register(view),
-      agent.register(tracks),
-      agent.register(takes),
-      agent.register(automation),
-      agent.register(sources),
-      agent.register(clipView),
-      agent.register(clipView.notes),
-      agent.register(clipView.notesView),
-      agent.register(clipView.tools),
-      agent.register(clipView.notesGrid),
-      agent.register(clipView.commands),
-      agent.register(recording),
       agent.register(volume),
       agent.register(soundInput),
       agent.register(notesInput),
       agent.register(keysInstrument),
-      // A sound stays on an audio track, notes on a MIDI one.
-      holdKinds(sequence, { clip: sources.kindOf, lane: tracks.kindOf }),
     ];
     return () => {
-      transport.stop();
       for (const stop of stops) {
         stop();
       }
     };
-  }, [
-    automation,
-    clipView,
-    clipboard,
-    clips,
-    division,
-    keysInstrument,
-    markers,
-    meter,
-    notesInput,
-    recording,
-    selected,
-    sequence,
-    soundInput,
-    sources,
-    takes,
-    time,
-    tracks,
-    transport,
-    view,
-    volume,
-  ]);
+  }, [keysInstrument, notesInput, soundInput, volume]);
 
   const bar = useRef<HTMLDivElement>(null);
   const folded = useFolded(bar);

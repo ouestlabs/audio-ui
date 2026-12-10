@@ -52,7 +52,7 @@ function flat(
 
 /** The folders of `registry/lib/` that group its files by use, with the libs each holds. A lib installs to `lib/<name>.ts` whichever folder it is written in; those left out sit at the root of `lib/`. */
 export const LIB_GROUPS = {
-  arrangement: ["clip-player", "arrangement-player"],
+  arrangement: ["clip-player", "arrangement-player", "arrangement-session"],
   demo: ["demo-sound", "demo-samples", "demo-arrangement"],
   devices: [
     "device-library",

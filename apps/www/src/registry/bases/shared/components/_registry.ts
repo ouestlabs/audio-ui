@@ -1018,6 +1018,7 @@ export const components: RegistryItem[] = [
       "@audio-ui/note-roll",
       "@audio-ui/transport-bar",
       "@audio-ui/arrangement-player",
+      "@audio-ui/arrangement-session",
       "@audio-ui/clip-editor",
       "@audio-ui/demo-arrangement",
       "@audio-ui/keys-instrument",
