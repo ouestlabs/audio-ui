@@ -220,7 +220,13 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { content: "width=device-width, initial-scale=1", name: "viewport" },
-      { content: META_THEME_COLORS.light, name: "theme-color" },
+      // The colors of both themes go with it, for the script that picks one before the first paint (COLOR_SCHEME_CLASS_SCRIPT).
+      {
+        content: META_THEME_COLORS.light,
+        "data-dark": META_THEME_COLORS.dark,
+        "data-light": META_THEME_COLORS.light,
+        name: "theme-color",
+      },
       ...getSiteAuthors(),
       ...siteHead.meta,
     ],

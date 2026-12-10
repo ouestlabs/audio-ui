@@ -569,12 +569,12 @@
 /*
  * The framed layout's sidebars, as they were left: whether each is shut is a
  * preference ui-sdk puts on the page before the first paint (`data-navigation`,
- * `data-customizer`). A shut column is drawn at no width until ui-sdk, once the
- * page is hydrated, sets its size itself (inline, which wins).
+ * `data-customizer`). A shut column has no width and leaves the tab order.
  */
 html[data-navigation="closed"] #site-navigation,
 html[data-customizer="closed"] #site-customizer {
-  --resizable-panel-size: 0px;
+  visibility: hidden;
+  width: 0;
 }
 
 @media (min-width: 1024px) {

@@ -42,9 +42,10 @@ function showScheme(dark: boolean) {
 
 /**
  * Runs in the head right after the preferences' script, before the first
- * paint: reads the scheme it put on the page and shows it, as `showScheme`.
+ * paint: reads the scheme it put on the page and shows it, as `showScheme`,
+ * with the colors the theme-color meta carries for each theme.
  */
-export const COLOR_SCHEME_CLASS_SCRIPT = `(function(){try{var r=document.documentElement,s=r.getAttribute("data-color-scheme"),d=s==="dark"||(s!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light";document.querySelector('meta[name="theme-color"]').setAttribute("content",d?${JSON.stringify(META_THEME_COLORS.dark)}:${JSON.stringify(META_THEME_COLORS.light)})}catch(e){}})();`;
+export const COLOR_SCHEME_CLASS_SCRIPT = `(function(){try{var r=document.documentElement,s=r.getAttribute("data-color-scheme"),d=s==="dark"||(s!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light";var m=document.querySelector('meta[name="theme-color"]');m.setAttribute("content",m.getAttribute(d?"data-dark":"data-light"))}catch(e){}})();`;
 
 /** Keeps the page showing the theme as it changes, here, in another tab or on the system. Returns what stops it. */
 export function followColorScheme() {
