@@ -26,15 +26,15 @@ The registry's `Mixer` fills the height it is given, and a channel with two send
 Fix: the `Mixer` compacts its sends or scrolls itself.
 Status: open.
 
-### G-039 Settings, shortcuts and scores
-The workstation on the models has no settings dialog yet (the audio input, the latency, the computer keyboard as MIDI keys), no list of its shortcuts, and no import of MIDI files or scores. Breaks KEY-001 onwards, MID-008 and the settings of REC.
-Fix: in the app, on the models; MIDI files and scores read into sources through `@/lib/engine/files`.
-Status: open.
+### G-039 Settings and shortcuts
+The workstation on the models has no settings dialog yet (the audio input, the latency, the computer keyboard as MIDI keys), and no list of its shortcuts. Breaks KEY-001 onwards and the settings of REC.
+Fix: in the app, on the models.
+Status: open. MIDI files and scores are read and laid again (MID-008, MID-009), through `@/lib/engine/files`, a drum part on the registry's whole kit (`drum-kit`).
 
 ### G-040 The browser suite checks the older screen
 `apps/daw/test/browser` drives the screen of the previous version, so most of its checks fail on the workstation over the models, and the performance harness, built on the previous engine, is gone.
 Fix: the checks rewritten over the registry's parts, a spec file at a time; the harness over the arrangement player.
-Status: partial: the suite drives the workstation over the models again, 12 checks (ARR-005, ARR-006, ARR-009, TRN-001, DEV-003, MIX-001, PRJ-001, PRJ-006 and PRJ-007, PRJ-009, PRJ-011, EXP-002 and EXP-003, EXP-008). A rule whose Test still names a browser check of the previous screen has none yet, and the performance harness is to write again.
+Status: partial: the suite drives the workstation over the models again, 15 checks (ARR-005, ARR-006, ARR-009, TRN-001, DEV-003, MID-008 twice, MID-009, MIX-001, PRJ-001, PRJ-006 and PRJ-007, PRJ-009, PRJ-011, EXP-002 and EXP-003, EXP-008). A rule whose Test still names a browser check of the previous screen has none yet, and the performance harness is to write again.
 
 ### G-041 No line shows where a dropped file lands
 Files dropped on the arrangement land at the time under the pointer, but nothing shows where while they are carried over a track. Breaks ARR-005 in part.

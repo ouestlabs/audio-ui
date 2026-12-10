@@ -31,6 +31,7 @@ import {
   createArrangementSession,
 } from "@/lib/arrangement-session";
 import { canUseFolders } from "@/lib/daw/folder";
+import { layScores } from "@/lib/daw/lay";
 import { describeDevice } from "@/lib/device-library";
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import { createMidiInput } from "@/lib/engine/midi";
@@ -46,7 +47,7 @@ import { webAudio } from "@/lib/web-audio";
 import { ExportDialog } from "./export-dialog";
 import { useAutosave } from "./use-autosave";
 import { createMainOutput, type MainOutput, useExport } from "./use-export";
-import { useFileDrop } from "./use-file-drop";
+import { readScores, useFileDrop } from "./use-file-drop";
 import { type OpenedProject, useProjectFolder } from "./use-project-folder";
 import { useSavedState } from "./use-saved-view";
 
@@ -222,11 +223,19 @@ export function Daw({
     return made;
   }, [mainVolume]);
   const saved = useAutosave(session, volume, storedSounds);
-  const dropsOn = useFileDrop(session);
   const files = useProjectFolder({ onOpen, openedIn, session, volume });
   const chains = useMemo(
     () => createDeviceChains({ describe: describeDevice, tracks }),
     [tracks]
+  );
+  const dropsOn = useFileDrop(session, chains);
+  // MIDI files and scores picked in the menu go as on the add-track button, from the insert marker (MID-009).
+  const importScores = useCallback(
+    async (picked: File[]) =>
+      layScores(session, chains, await readScores(picked), {
+        at: session.selected.get().marker,
+      }),
+    [chains, session]
   );
   const levelsOf = useMemo(() => levelsBook(tracks), [tracks]);
   // The main output goes to its meter, and to an export while one runs.
@@ -357,6 +366,7 @@ export function Daw({
         <TopBar
           exporting={exporter.exporting}
           onExport={openExport}
+          onImport={importScores}
           onNew={onNew}
           {...(canUseFolders()
             ? { onOpen: files.open, onSave: files.save, onSaveAs: files.saveAs }
@@ -383,7 +393,7 @@ export function Daw({
                 minSize="8rem"
                 style={UNSCROLLED}
               >
-                {/* Audio files dropped on it are clips of new sounds. */}
+                {/* Audio files dropped on it are clips of new sounds, MIDI files and scores clips of notes. */}
                 <div
                   className="cn-audio-panel relative min-h-0 flex-1 bg-background"
                   ref={dropsOn}

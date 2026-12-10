@@ -2,7 +2,12 @@ import { useSway, Wordmark } from "@audio-ui/brand/wordmark";
 import { DotsThreeIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { formatShortcut } from "@ui-sdk/core";
-import { useSyncExternalStore } from "react";
+import {
+  type ChangeEvent,
+  useCallback,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import { selectProps } from "@/components/audio-ui/menu-select";
 import { TransportBar } from "@/components/audio-ui/transport-bar";
@@ -18,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import type { ArrangementSession } from "@/lib/arrangement-session";
+import { SCORE_ACCEPT } from "@/lib/daw/scores";
 import { transportSwitchKeys } from "@/lib/models/arrangement/transport-keys";
 import type { Parameter } from "@/lib/models/parameter";
 
@@ -47,6 +53,7 @@ function useActivity({ recording, transport }: ArrangementSession) {
 export function TopBar({
   exporting = false,
   onExport,
+  onImport,
   onNew,
   onOpen,
   onSave,
@@ -58,6 +65,8 @@ export function TopBar({
   exporting?: boolean;
   /** Opens the export's dialog. */
   onExport: () => void;
+  /** Lays the MIDI files and scores picked, as on the button that adds a track. */
+  onImport: (files: File[]) => void;
   onNew: () => void;
   /** Opens a project folder in this project's place: where the browser can open folders. */
   onOpen?: () => void;
@@ -71,6 +80,19 @@ export function TopBar({
 }) {
   // The wordmark's mark shows what the DAW does: it records or plays.
   useSway(useActivity(session));
+  const scores = useRef<HTMLInputElement>(null);
+  const pickScores = useCallback(() => scores.current?.click(), []);
+  const picked = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const files = [...(event.target.files ?? [])];
+      // The same files picked again are a change too.
+      event.target.value = "";
+      if (files.length > 0) {
+        onImport(files);
+      }
+    },
+    [onImport]
+  );
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b px-3">
       <Button
@@ -151,6 +173,9 @@ export function TopBar({
           ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
+            <DropdownMenuItem {...selectProps(pickScores)}>
+              Import MIDI or MusicXML…
+            </DropdownMenuItem>
             <DropdownMenuItem disabled={exporting} {...selectProps(onExport)}>
               Export…
               <DropdownMenuShortcut>
@@ -160,6 +185,16 @@ export function TopBar({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      <input
+        accept={SCORE_ACCEPT}
+        aria-hidden="true"
+        className="hidden"
+        multiple
+        onChange={picked}
+        ref={scores}
+        tabIndex={-1}
+        type="file"
+      />
     </header>
   );
 }

@@ -12,6 +12,7 @@ import { type Browser, chromium } from "playwright-core";
 import { checks as arrangement } from "./checks/arrangement";
 import { checks as devices } from "./checks/devices";
 import { checks as exportChecks } from "./checks/export";
+import { checks as midi } from "./checks/midi";
 import { checks as mixer } from "./checks/mixer";
 import { checks as project } from "./checks/project";
 import { checks as transport } from "./checks/transport";
@@ -21,6 +22,7 @@ const checks: Checks = {
   ...arrangement,
   ...transport,
   ...devices,
+  ...midi,
   ...mixer,
   ...project,
   ...exportChecks,

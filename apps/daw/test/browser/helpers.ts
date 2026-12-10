@@ -133,6 +133,33 @@ export async function dropChord(
   );
 }
 
+/** A file of `bytes` dropped on `selector`, `x` px from its left edge. */
+export async function dropFile(
+  page: Page,
+  selector: string,
+  file: { bytes: Uint8Array; name: string; type: string },
+  x = 2
+) {
+  await page.evaluate(
+    ({ at, bytes, name, target, type }) => {
+      const element = document.querySelector(target) as HTMLElement;
+      const box = element.getBoundingClientRect();
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([new Uint8Array(bytes)], name, { type }));
+      const init = {
+        bubbles: true,
+        cancelable: true,
+        clientX: box.left + at,
+        clientY: box.top + box.height / 2,
+        dataTransfer: transfer,
+      };
+      element.dispatchEvent(new DragEvent("dragover", init));
+      element.dispatchEvent(new DragEvent("drop", init));
+    },
+    { ...file, at: x, bytes: [...file.bytes], target: selector }
+  );
+}
+
 /** Drags across a bare lane, from near its start to `across` px on: a stretch of time selected. */
 export async function selectTime(page: Page, track: string, across = 60) {
   const lane = await page.locator(`[data-track="${track}"]`).boundingBox();
