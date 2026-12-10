@@ -1,4 +1,3 @@
-import { CaretLeftIcon } from "@phosphor-icons/react";
 import {
   type ComponentProps,
   createContext,
@@ -15,6 +14,7 @@ import {
   useState,
 } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { selectProps } from "@/components/audio-ui/menu-select";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -27,6 +27,7 @@ import {
 import { Toggle } from "@/components/ui/toggle";
 import { startSortableDrag } from "@/lib/sortable-drag";
 import { cn } from "@/lib/utils";
+import { CaretLeftIcon } from "@phosphor-icons/react";
 
 /** The type a dragged device carries, with its id as the data: what a library sets and the chain takes. */
 export const DEVICE_DRAG_TYPE = "application/x-audio-ui-device";
@@ -520,10 +521,7 @@ function SlotFold() {
     .filter(Boolean)
     .join(" ");
   const arrow = (
-    <CaretLeftIcon
-      aria-hidden="true"
-      className={cn("transition-transform", folded && "size-3.5 rotate-180")}
-    />
+    <CaretLeftIcon aria-hidden="true" className={cn("transition-transform", folded && "size-3.5 rotate-180")} />
   );
   // Folded, the whole strip is what is pressed: this only says so, and is how the keyboard unfolds it.
   if (folded) {
@@ -600,13 +598,13 @@ function SlotMenu() {
     <ContextMenuContent className="w-auto min-w-40">
       {move ? (
         <>
-          <ContextMenuItem disabled={index <= 0} onClick={moveBack}>
+          <ContextMenuItem disabled={index <= 0} {...selectProps(moveBack)}>
             Move left
             <ContextMenuShortcut>←</ContextMenuShortcut>
           </ContextMenuItem>
           <ContextMenuItem
             disabled={index === order.length - 1}
-            onClick={moveOn}
+            {...selectProps(moveOn)}
           >
             Move right
             <ContextMenuShortcut>→</ContextMenuShortcut>
@@ -617,7 +615,7 @@ function SlotMenu() {
       {remove ? (
         <ContextMenuItem
           data-agent-confirm={`Removes ${title} from the chain`}
-          onClick={removeIt}
+          {...selectProps(removeIt)}
           variant="destructive"
         >
           Remove

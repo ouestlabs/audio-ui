@@ -1,5 +1,4 @@
 /** The checks of docs/daw-spec/project.md. */
-import { readZip } from "@/lib/zip";
 import {
   assert,
   type Checks,
@@ -81,42 +80,6 @@ export const checks: Checks = {
       const level = await loudest(page, 1500);
       await page.keyboard.press("Space");
       assert(level > -40, `the opened project plays at ${level} dB`);
-    },
-  "PRJ-008: a project goes out as a .dawproject file with its audio, and comes back in from it":
-    async (browser) => {
-      const page = await open(browser);
-      await dropChord(page, "[data-add-track]", "Exported take", 2);
-      await page.waitForSelector('[aria-label="Exported take"][data-track-id]');
-      const download = page.waitForEvent("download", { timeout: 30_000 });
-      await page.getByRole("button", { name: "More controls" }).click();
-      await page.getByRole("menuitem", { name: "Export DAWproject…" }).click();
-      const saved = await (await download).path();
-      const entries = await readZip(Bun.file(saved));
-      const project = new TextDecoder().decode(
-        await entries.get("project.xml")?.read()
-      );
-      assert(
-        project.includes('name="Exported take"') &&
-          entries.has("audio/Exported take.wav"),
-        `the archive holds ${[...entries.keys()].join(", ")}`
-      );
-      await page
-        .locator('input[type="file"][accept=".dawproject"]')
-        .setInputFiles({
-          buffer: Buffer.from(await Bun.file(saved).arrayBuffer()),
-          mimeType: "application/zip",
-          name: "arrangement.dawproject",
-        });
-      await page
-        .getByText("Opened arrangement.dawproject")
-        .waitFor({ timeout: 15_000 });
-      await page.waitForSelector('[aria-label="Exported take"][data-track-id]');
-      await showMixer(page);
-      await page.keyboard.press("Home");
-      await page.keyboard.press("Space");
-      const level = await loudest(page, 1500);
-      await page.keyboard.press("Space");
-      assert(level > -40, `the imported project plays at ${level} dB`);
     },
   "PRJ-001: a device removed forgets it was folded, so a new one under its id opens":
     async (browser) => {

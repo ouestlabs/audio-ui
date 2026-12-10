@@ -53,6 +53,20 @@ export function sanitizeNote(note: Note, bounds: RollBounds): Note {
 }
 
 /**
+ * Keeps a note the roll is given on it, as it is: inside the timeline and the
+ * pitch range, its length its own however short; only a length that is no
+ * length takes `minLength`, which floors what an edit makes.
+ */
+export function holdNote(note: Note, bounds: RollBounds): Note {
+  return Number.isFinite(note.length) && note.length > 0
+    ? sanitizeNote(note, {
+        ...bounds,
+        minLength: Math.min(bounds.minLength, note.length),
+      })
+    : sanitizeNote(note, bounds);
+}
+
+/**
  * Moves the notes in `ids` by the same amount, in time and in pitch, so a
  * chord keeps its spacing. The whole group stops where its most restricted
  * note would leave the roll, rather than squashing against the edge.
@@ -90,7 +104,8 @@ export function moveNotes(
 /**
  * Moves one edge of every note in `ids` by `delta`: the end makes them
  * longer or shorter, the start trims them from the front while their end
- * stays put. None gets shorter than `minLength` or leaves the timeline.
+ * stays put. None gets shorter than `minLength`, or than it was when it was
+ * shorter already, nor leaves the timeline.
  */
 export function resizeNotes(
   notes: readonly Note[],
@@ -105,11 +120,12 @@ export function resizeNotes(
   }
   let amount = delta;
   for (const note of resizing) {
+    const shortest = Math.min(bounds.minLength, note.length);
     if (edge === "end") {
-      amount = Math.max(amount, bounds.minLength - note.length);
+      amount = Math.max(amount, shortest - note.length);
       amount = Math.min(amount, bounds.duration - note.start - note.length);
     } else {
-      amount = Math.min(amount, note.length - bounds.minLength);
+      amount = Math.min(amount, note.length - shortest);
       amount = Math.max(amount, -note.start);
     }
   }
@@ -561,7 +577,7 @@ export function invertNotes(
  * Makes the notes in `ids` `factor` times as long, around `anchor` (where the
  * earliest starts, by default): 2 plays them at half the speed, 0.5 at twice.
  * The factor stops where a note would leave the roll, and no note gets
- * shorter than `minLength`.
+ * shorter than `minLength`, or than it was when it was shorter already.
  */
 export function stretchNotes(
   notes: readonly Note[],
@@ -586,7 +602,10 @@ export function stretchNotes(
     ids.has(note.id)
       ? {
           ...note,
-          length: Math.max(bounds.minLength, note.length * scale),
+          length: Math.max(
+            Math.min(bounds.minLength, note.length),
+            note.length * scale
+          ),
           start: origin + (note.start - origin) * scale,
         }
       : note

@@ -1,13 +1,13 @@
 import {
   bindDrag,
   css,
+  definePrimitive,
   dispatch,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
-import { definePrimitive, flag, sourceOf } from "../primitive";
 
 /**
  * The pad grid: a pad sounds while it is held, by pointer or from the
@@ -167,8 +167,6 @@ export interface PadApi {
   focus: (value: string) => void;
   /** Moves the tab stop to `value`, leaving focus where it is. */
   focusPad: (value: string) => void;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (value: unknown) => string };
   /** Releases a pad struck from the keyboard. */
   keyOff: (value: string, event: FocusEvent | KeyboardEvent) => void;
   /** Strikes a pad from the keyboard: it sounds until the key is released or the pad loses focus. */
@@ -242,7 +240,7 @@ const isDisabled = (state: PadState, props: ItemProps) =>
 export const pad: PadPrimitive = definePrimitive({
   api: (context) => {
     const state = () => context.store.get() as PadState;
-    const set = (next: Partial<PadState>) => context.store.set(next as never);
+    const set = (next: Partial<PadState>) => context.store.set(next);
     /** The pads bound now: their element and their part, whose props are the newest. */
     const items = new Map<
       string,
@@ -327,12 +325,10 @@ export const pad: PadPrimitive = definePrimitive({
       if (state().disabled) {
         return false;
       }
-      const source = sourceOf(event);
       // The kernel makes the details the listener sees: its answer is the cancel.
       const canceled = dispatch(context, "onPadOn", target.value, {
         event,
         reason,
-        ...(source ? { source } : {}),
         velocity,
       });
       if (canceled) {
@@ -356,7 +352,6 @@ export const pad: PadPrimitive = definePrimitive({
         items.get(value)?.el.focus({ preventScroll: true });
       },
       focusPad: (value: string) => set({ focused: value }),
-      internal: { keyOf: (value: unknown) => String(value) },
       keyOff: (value: string, event: FocusEvent | KeyboardEvent) => {
         if (!heldByKeyboard.get(value)) {
           return;
@@ -458,9 +453,9 @@ export const pad: PadPrimitive = definePrimitive({
         const disabled = isDisabled(state, props);
         const velocity = view.velocities.get(props.value);
         return {
-          "data-selected": flag(view.active.has(props.value)),
-          "data-disabled": flag(disabled),
-          disabled: flag(disabled),
+          "data-selected": view.active.has(props.value) ? "" : undefined,
+          "data-disabled": disabled ? "" : undefined,
+          disabled: disabled ? "" : undefined,
           style: css({
             "touch-action": "none",
             ...(velocity === undefined
@@ -529,7 +524,7 @@ export const pad: PadPrimitive = definePrimitive({
     }),
     root: slot<object, PadRootState>({
       attrs: (state: PadState) => ({
-        "data-disabled": flag(state.disabled),
+        "data-disabled": state.disabled ? "" : undefined,
         role: "group",
         // For a stylesheet to lay the grid out as the arrow keys walk it.
         style: css({ "--pad-columns": String(state.columns) }),

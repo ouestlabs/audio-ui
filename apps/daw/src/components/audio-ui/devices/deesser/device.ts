@@ -3,7 +3,10 @@ import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { deesser } from "@/lib/engine/dsp";
 import { formatFrequency } from "@/lib/engine/format";
 import { DEESSER_KERNELS } from "@/lib/engine/kernels";
-import { MANIFEST_HOST, manifestWorklet } from "@/lib/manifest-worklet";
+import {
+  MANIFEST_HOST,
+  manifestWorklet,
+} from "@/lib/manifest-worklet";
 
 /** The Q of each biquad of the crossover the panel's curve draws: two of them in a row are a Linkwitz-Riley filter, whose low and high halves add back to a flat response. */
 export const CROSSOVER_Q = Math.SQRT1_2;

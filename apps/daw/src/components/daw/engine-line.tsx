@@ -1,4 +1,41 @@
-import type { EngineStatus } from "@/hooks/use-arrangement-engine";
+import { useEffect, useState } from "react";
+import { webAudio } from "@/lib/web-audio";
+
+/** The page's audio context as the engine line shows it. */
+export interface EngineStatus {
+  /** From the frame rendered to the sound leaving the speakers, in seconds. */
+  latency: number;
+  sampleRate: number;
+  /** The context's state, as the browser names it: `running`, `suspended`, `closed`, or `interrupted` on some. */
+  state: AudioContextState | "interrupted" | "unavailable";
+}
+
+const UNAVAILABLE: EngineStatus = {
+  latency: 0,
+  sampleRate: 0,
+  state: "unavailable",
+};
+
+/** The page's audio context, followed as it wakes, sleeps or is interrupted. */
+export function useEngineStatus(): EngineStatus {
+  const [status, setStatus] = useState(UNAVAILABLE);
+  useEffect(() => {
+    const context = webAudio.getContext();
+    if (!context) {
+      return;
+    }
+    const read = () =>
+      setStatus({
+        latency: context.baseLatency + (context.outputLatency || 0),
+        sampleRate: context.sampleRate,
+        state: context.state as EngineStatus["state"],
+      });
+    read();
+    context.addEventListener("statechange", read);
+    return () => context.removeEventListener("statechange", read);
+  }, []);
+  return status;
+}
 
 const STATES: Record<EngineStatus["state"], string> = {
   closed: "Closed",

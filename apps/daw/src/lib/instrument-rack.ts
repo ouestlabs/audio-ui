@@ -1,11 +1,11 @@
+import type { DeviceContext } from "@/lib/engine/device";
 import {
   type ChainZone,
   inZone,
   type Rack,
   type TrackDevice,
-} from "@/lib/arrangement";
+} from "@/lib/models/chain/rack";
 import type { LibraryDevice } from "@/lib/device-library";
-import type { DeviceContext } from "@/lib/engine/device";
 import {
   createRackEngine,
   type FindDevice,

@@ -1,4 +1,18 @@
 import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { Toggle } from "@/components/ui/toggle";
+import { bandGainForHandle, bandHandleDb } from "@/lib/engine/analysis";
+import { formatFrequency, formatLevel } from "@/lib/engine/format";
+import { FilterTypeSelect } from "@/components/audio-ui/filter-type-select";
+import {
+  Plot,
+  PlotArea,
+  PlotCursor,
+  PlotCurve,
+  PlotGraph,
+  PlotGrid,
+  PlotHandle,
+  PlotTraceArea,
+} from "@/components/audio-ui/plot";
 import {
   DeviceFrame,
   DeviceHeader,
@@ -12,21 +26,7 @@ import {
   equalizerDevice,
   FILTER_TAKES,
 } from "@/components/audio-ui/devices/equalizer/device";
-import { FilterTypeSelect } from "@/components/audio-ui/filter-type-select";
-import {
-  Plot,
-  PlotArea,
-  PlotCursor,
-  PlotCurve,
-  PlotGraph,
-  PlotGrid,
-  PlotHandle,
-  PlotTraceArea,
-} from "@/components/audio-ui/plot";
-import { Toggle } from "@/components/ui/toggle";
 import type { DeviceSignal } from "@/lib/device-signal";
-import { bandGainForHandle, bandHandleDb } from "@/lib/engine/analysis";
-import { formatFrequency, formatLevel } from "@/lib/engine/format";
 import { cn } from "@/lib/utils";
 
 const MIN_HZ = 20;

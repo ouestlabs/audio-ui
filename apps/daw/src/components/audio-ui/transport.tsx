@@ -1,30 +1,32 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
-  LoopIcon,
-  PauseIcon,
-  PlayIcon,
-  RecordIcon,
-  StopIcon,
-} from "@audio-ui/icons/react";
-import { CaretDownIcon } from "@phosphor-icons/react";
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
-import { BpmControl } from "@/components/audio-ui/bpm-control";
-import type { Source } from "@/components/audio-ui/primitive";
-import { Button } from "@/components/ui/button";
-import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group";
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { selectProps } from "@/components/audio-ui/menu-select";
+import { buttonVariants } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Kbd } from "@/components/ui/kbd";
 import {
   Select,
   SelectContent,
@@ -33,7 +35,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Toolbar, ToolbarButton, ToolbarGroup } from "@/components/ui/toolbar";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   barsBeatsWith,
   gridLabel,
@@ -41,421 +47,651 @@ import {
   type MetronomeRhythm,
   metronomeRhythmSeconds,
   type SignatureChange,
-  secondsPerBar,
-  secondsPerBeat,
   secondsPerQuarter,
   type Tempo,
 } from "@/lib/engine/time";
+import {
+  createPlayer,
+  type Player,
+  type TransportShortcuts,
+} from "@/components/audio-ui/transport/core";
+import { BpmControl } from "@/components/audio-ui/bpm-control";
 import { cn } from "@/lib/utils";
+import type { Source } from "@/components/audio-ui/primitive";
+import { Transport as TransportPrimitive } from "@/components/audio-ui/transport/react";
+import { CaretDownIcon } from "@phosphor-icons/react";
+
+/**
+ * How each part of the transport is drawn, by its `data-slot`. A part's look
+ * follows its attributes, never the options: `data-playing` and `data-loop`
+ * on the root and the buttons, `aria-pressed` on the switches.
+ */
+export const transportParts = Object.freeze({
+  transport:
+    "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
+  "transport-automation-arm": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+  ),
+  "transport-count-in": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+  ),
+  "transport-extra":
+    "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit not-in-data-extra-folded:static not-in-data-extra-folded:block not-in-data-extra-folded:bg-transparent in-data-extra-folded:rounded-lg in-data-extra-folded:bg-popover in-data-extra-folded:p-2.5 in-data-extra-folded:shadow-md in-data-extra-folded:ring-1 in-data-extra-folded:ring-foreground/10",
+  "transport-loop": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+  ),
+  "transport-metronome": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
+  ),
+  "transport-needle":
+    "origin-[12.1px_15.1px] [transform-box:view-box] motion-safe:in-data-metronome:in-data-playing:rotate-(--transport-swing)",
+  "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
+  "transport-punch-in": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+  ),
+  "transport-punch-out": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
+  ),
+  "transport-position":
+    "w-16 shrink-0 font-mono text-sm tabular-nums in-data-counting:text-destructive",
+  "transport-record": cn(
+    buttonVariants({ size: "icon-sm", variant: "ghost" }),
+    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background! motion-safe:data-counting:animate-pulse motion-safe:data-record-waiting:animate-pulse"
+  ),
+  "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
+  "transport-seek":
+    "h-3 cursor-pointer appearance-none bg-transparent outline-none disabled:cursor-default disabled:opacity-50 [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--primary)_var(--transport-played,0%),var(--muted)_var(--transport-played,0%))] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:box-border [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-ring [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:ring-ring/50 [&::-webkit-slider-thumb]:transition-[color,box-shadow] hover:[&::-webkit-slider-thumb]:ring-3 focus-visible:[&::-webkit-slider-thumb]:ring-3 active:[&::-webkit-slider-thumb]:ring-3 [&::-moz-range-track]:h-1 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-muted [&::-moz-range-progress]:h-1 [&::-moz-range-progress]:rounded-full [&::-moz-range-progress]:bg-primary [&::-moz-range-thumb]:box-border [&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-ring [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:ring-ring/50 [&::-moz-range-thumb]:transition-[color,box-shadow] hover:[&::-moz-range-thumb]:ring-3 focus-visible:[&::-moz-range-thumb]:ring-3 active:[&::-moz-range-thumb]:ring-3 min-w-24 flex-1 @max-2xl/transport:hidden",
+  "transport-time":
+    "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums @max-2xl/transport:hidden",
+});
+
+/** The More menu's trigger, a ui component, named by `data-part`. */
+const MORE_CLASS = cn(
+  buttonVariants({ size: "icon-sm", variant: "ghost" }),
+  "not-in-data-extra-folded:@min-lg/transport:hidden"
+);
+
+/** The glyphs of the transport's buttons, by the name of the part they draw. */
+const ICONS = {
+  "automation-arm": glyphs.automationarm,
+  controls: glyphs.faders,
+  "count-in": glyphs.countin,
+  loop: glyphs.loop,
+  metronome: glyphs.metronome,
+  more: glyphs.more,
+  pause: glyphs.pause,
+  play: glyphs.play,
+  "punch-in": glyphs.punchin,
+  "punch-out": glyphs.punchout,
+  record: glyphs.record,
+  rewind: glyphs.rewind,
+};
+
+const NEEDLE = {
+  needle: {
+    className: transportParts["transport-needle"],
+    "data-slot": "transport-needle",
+  },
+};
+
+/** A glyph of the transport's buttons: the metronome's with its needle, which swings while it clicks. */
+function Glyph({ name }: { name: keyof typeof ICONS }) {
+  return <GlyphIcon className="size-4" glyph={ICONS[name]} parts={NEEDLE} />;
+}
+
+/** A button's hint: its name, and its key when it has one. */
+function Hint({
+  children,
+  label,
+  shortcut,
+}: {
+  children: ReactElement;
+  label: string;
+  shortcut?: string;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={children} />
+      <TooltipContent>
+        {label}
+        {shortcut ? <Kbd>{shortcut}</Kbd> : null}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+const BAR = '[data-slot="transport"]';
+const EXTRA = '[data-slot="transport-extra"]';
+/** px kept between the folded controls and the window's edges. */
+const MARGIN = 8;
+
+const extraOf = (bar: Element | null | undefined) =>
+  bar?.querySelector<HTMLElement>(EXTRA) ?? null;
+
+/** Whether the bar is too narrow for what the app put in it: a popover is out of the row, where the bar's own classes put it back. */
+function isExtraFolded(bar: Element | null | undefined) {
+  const extra = extraOf(bar);
+  return extra !== null && getComputedStyle(extra).position === "fixed";
+}
+
+/** Opens what was folded under `button`, once the menu that asked has closed and given the focus back, and focuses its field. */
+function openExtra(bar: Element | null | undefined, button: Element) {
+  const extra = extraOf(bar);
+  if (!extra) {
+    return;
+  }
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      extra.showPopover?.();
+      const under = button.getBoundingClientRect();
+      const { width } = extra.getBoundingClientRect();
+      const left = Math.min(under.left, window.innerWidth - width - MARGIN);
+      Object.assign(extra.style, {
+        insetInline: "auto",
+        left: `${Math.max(MARGIN, left)}px`,
+        top: `${under.bottom + MARGIN / 2}px`,
+      });
+      extra.querySelector<HTMLElement>("input, button")?.focus();
+    })
+  );
+}
+
+/**
+ * Folds what the app put at the end of the bar while the bar has no room for
+ * it, `data-extra-folded` on the bar (its switches go into the menu with it),
+ * and unfolds it once the bar is as wide as the row it took. Returns how to
+ * stop.
+ */
+function foldExtra(bar: HTMLElement) {
+  if (typeof ResizeObserver === "undefined") {
+    return () => undefined;
+  }
+  let needed = 0;
+  const look = () => {
+    if (!bar.hasAttribute("data-extra-folded")) {
+      needed = bar.scrollWidth;
+    }
+    bar.toggleAttribute("data-extra-folded", bar.clientWidth < needed);
+  };
+  look();
+  // Looked at again on the next frame, outside the layout pass that resized it: folding the bar there lays it out again, which the browser reports as a ResizeObserver loop.
+  let frame = 0;
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(look);
+  });
+  observer.observe(bar);
+  return () => {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+  };
+}
+
+/** The switches a narrow bar has no room for, by the part each one presses. */
+const SWITCHES = [
+  { label: "Loop", slot: "loop" },
+  { label: "Punch in", slot: "punch-in" },
+  { label: "Punch out", slot: "punch-out" },
+  { label: "Metronome", slot: "metronome" },
+  { label: "Count-in", slot: "count-in" },
+  { label: "Automation arm", slot: "automation-arm" },
+] as const;
+
+type Switch = (typeof SWITCHES)[number]["slot"];
+
+/** An item of the menu: a switch, which presses its part. */
+function SwitchItem({
+  checked,
+  label,
+  press,
+  slot,
+}: {
+  checked: boolean;
+  label: string;
+  press: (slot: Switch) => void;
+  slot: Switch;
+}) {
+  const toggle = useCallback(() => press(slot), [press, slot]);
+  return (
+    <DropdownMenuCheckboxItem checked={checked} onCheckedChange={toggle}>
+      <Glyph name={slot} />
+      {label}
+    </DropdownMenuCheckboxItem>
+  );
+}
+
+/** Which switches the bar shows besides the loop, which it always shows. */
+interface Shown {
+  automatable: boolean;
+  countable: boolean;
+  metronomable: boolean;
+  punchable: boolean;
+}
+
+/** Whether the bar shows a switch: the loop always, the others when asked. */
+const shown =
+  ({ automatable, countable, metronomable, punchable }: Shown) =>
+  ({ slot }: (typeof SWITCHES)[number]) =>
+    ({
+      "automation-arm": automatable,
+      "count-in": countable,
+      loop: true,
+      metronome: metronomable,
+      "punch-in": punchable,
+      "punch-out": punchable,
+    })[slot];
+
+/**
+ * What a narrow bar folds into a menu: the loop, the punch, the metronome,
+ * the count-in and the automation arm, each item pressing its own part, which
+ * the bar hides but keeps, so the part stays what changes and what reports
+ * the change. Narrower still, what the app put in the bar is an item too,
+ * which opens it; then the app's own items, which keep the menu there.
+ */
+function More({
+  extra,
+  menu,
+  on,
+  showing,
+}: {
+  /** What names the app's own controls in the menu. */
+  extra?: string;
+  /** The app's own items, at the end. */
+  menu?: ReactNode;
+  on: Record<Switch, boolean>;
+  showing: Shown;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const press = useCallback(
+    (slot: Switch) =>
+      trigger.current
+        ?.closest(BAR)
+        ?.querySelector<HTMLElement>(`[data-slot="transport-${slot}"]`)
+        ?.click(),
+    []
+  );
+  // The bar folds what the app put in it while it has no room for it.
+  useEffect(() => {
+    const bar = trigger.current?.closest<HTMLElement>(BAR);
+    return extra && bar ? foldExtra(bar) : undefined;
+  }, [extra]);
+  const [folded, setFolded] = useState(false);
+  const look = useCallback((open: boolean) => {
+    if (open) {
+      setFolded(isExtraFolded(trigger.current?.closest(BAR)));
+    }
+  }, []);
+  const show = useCallback(() => {
+    if (trigger.current) {
+      openExtra(trigger.current.closest(BAR), trigger.current);
+    }
+  }, []);
+  return (
+    <DropdownMenu onOpenChange={look}>
+      <Hint label="More">
+        <DropdownMenuTrigger
+          aria-label="More"
+          className={
+            menu
+              ? buttonVariants({ size: "icon-sm", variant: "ghost" })
+              : MORE_CLASS
+          }
+          data-part="transport-more"
+          ref={trigger}
+          render={<button type="button" />}
+        >
+          <Glyph name="more" />
+        </DropdownMenuTrigger>
+      </Hint>
+      <DropdownMenuContent align="end" className="w-max">
+        {SWITCHES.filter(shown(showing)).map(({ label, slot }) => (
+          <SwitchItem
+            checked={on[slot]}
+            key={slot}
+            label={label}
+            press={press}
+            slot={slot}
+          />
+        ))}
+        {extra && folded ? (
+          <DropdownMenuItem {...selectProps(show)}>
+            <Glyph name="controls" />
+            {extra}
+          </DropdownMenuItem>
+        ) : null}
+        {menu ? (
+          <>
+            <DropdownMenuSeparator />
+            {menu}
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export type TransportProps = Omit<
+  ComponentProps<typeof TransportPrimitive.Root>,
+  "children"
+> & {
+  /** Shows the automation arm, after the count-in: `automationArm` and `onAutomationArmChange` hold what it shows. */
+  automatable?: boolean;
+  /** What sits at the end of the bar, before its ⋯: the tempo, say (`TransportTempo`). */
+  children?: ReactNode;
+  /** Shows the count-in switch, after the metronome: `countIn` and `onCountInChange` hold what it shows, `countdown` the count going on. */
+  countable?: boolean;
+  /** Names what is at the end of the bar, "Tempo": a bar too narrow for it folds it into its menu under that name. */
+  extra?: string;
+  /** Items of the app's own at the end of the bar's ⋯ menu, in a `DropdownMenuGroup`: given, the ⋯ is always there. */
+  menu?: ReactNode;
+  /** Shows the metronome switch, after the loop and the punch: `metronome` and `onMetronomeChange` hold what it shows. */
+  metronomable?: boolean;
+  /** Shows the punch in and punch out buttons, after the loop. */
+  punchable?: boolean;
+  /** Shows the record button, after play: `recording` and `onRecordingChange` hold what it shows. */
+  recordable?: boolean;
+  /** The keys the app answers for the switches, said in their hints. */
+  shortcuts?: TransportShortcuts;
+};
+
+/**
+ * A transport bar over a player: back to the start, play and pause, a loop,
+ * the position in bars, the time and a seek. Give it `player` (a native
+ * `<audio>` or audio.js's `<audio-sound>` through `playerOf`, an engine of
+ * your own through `usePlayer`), `tempo` and `beatsPerBar`; Space plays and
+ * pauses, Home goes back to the start.
+ */
+export function Transport({
+  automatable = false,
+  children,
+  className,
+  countable = false,
+  extra,
+  menu,
+  metronomable = false,
+  punchable = false,
+  recordable = false,
+  shortcuts,
+  ...props
+}: TransportProps) {
+  return (
+    <TransportPrimitive.Root
+      className={cn(transportParts.transport, className)}
+      {...props}
+    >
+      {({
+        automationArm,
+        countIn,
+        loop,
+        metronome,
+        playing,
+        punchIn,
+        punchOut,
+      }) => (
+        <>
+          <Hint label="Back to the start" shortcut="Home">
+            <TransportPrimitive.Rewind
+              className={transportParts["transport-rewind"]}
+            >
+              <Glyph name="rewind" />
+            </TransportPrimitive.Rewind>
+          </Hint>
+          <Hint label={playing ? "Pause" : "Play"} shortcut="Space">
+            <TransportPrimitive.Play
+              className={transportParts["transport-play"]}
+            >
+              {playing ? <Glyph name="pause" /> : <Glyph name="play" />}
+            </TransportPrimitive.Play>
+          </Hint>
+          {recordable ? (
+            <Hint label="Record" shortcut={shortcuts?.record}>
+              <TransportPrimitive.Record
+                className={transportParts["transport-record"]}
+              >
+                <Glyph name="record" />
+              </TransportPrimitive.Record>
+            </Hint>
+          ) : null}
+          <Hint label="Loop" shortcut={shortcuts?.loop}>
+            <TransportPrimitive.Loop
+              className={transportParts["transport-loop"]}
+            >
+              <Glyph name="loop" />
+            </TransportPrimitive.Loop>
+          </Hint>
+          {punchable ? (
+            <>
+              <Hint label="Punch in" shortcut={shortcuts?.["punch-in"]}>
+                <TransportPrimitive.PunchIn
+                  className={transportParts["transport-punch-in"]}
+                >
+                  <Glyph name="punch-in" />
+                </TransportPrimitive.PunchIn>
+              </Hint>
+              <Hint label="Punch out" shortcut={shortcuts?.["punch-out"]}>
+                <TransportPrimitive.PunchOut
+                  className={transportParts["transport-punch-out"]}
+                >
+                  <Glyph name="punch-out" />
+                </TransportPrimitive.PunchOut>
+              </Hint>
+            </>
+          ) : null}
+          {metronomable ? (
+            <Hint label="Metronome" shortcut={shortcuts?.metronome}>
+              <TransportPrimitive.Metronome
+                className={transportParts["transport-metronome"]}
+              >
+                <Glyph name="metronome" />
+              </TransportPrimitive.Metronome>
+            </Hint>
+          ) : null}
+          {countable ? (
+            <Hint label="Count-in" shortcut={shortcuts?.["count-in"]}>
+              <TransportPrimitive.CountIn
+                className={transportParts["transport-count-in"]}
+              >
+                <Glyph name="count-in" />
+              </TransportPrimitive.CountIn>
+            </Hint>
+          ) : null}
+          {automatable ? (
+            <Hint
+              label="Automation arm"
+              shortcut={shortcuts?.["automation-arm"]}
+            >
+              <TransportPrimitive.AutomationArm
+                className={transportParts["transport-automation-arm"]}
+              >
+                <Glyph name="automation-arm" />
+              </TransportPrimitive.AutomationArm>
+            </Hint>
+          ) : null}
+          <TransportPrimitive.Position
+            className={transportParts["transport-position"]}
+          />
+          <TransportPrimitive.Seek
+            className={transportParts["transport-seek"]}
+          />
+          <TransportPrimitive.Time
+            className={transportParts["transport-time"]}
+          />
+          {extra ? (
+            <div
+              className={transportParts["transport-extra"]}
+              data-slot="transport-extra"
+              popover="auto"
+            >
+              {children}
+            </div>
+          ) : (
+            children
+          )}
+          <More
+            extra={extra}
+            menu={menu}
+            on={{
+              "automation-arm": automationArm,
+              "count-in": countIn,
+              loop,
+              metronome,
+              "punch-in": punchIn,
+              "punch-out": punchOut,
+            }}
+            showing={{ automatable, countable, metronomable, punchable }}
+          />
+        </>
+      )}
+    </TransportPrimitive.Root>
+  );
+}
+
+/** What an engine of your own gives its transport: the state it plays with, and its position as a live source. */
+interface PlayerControls {
+  /** How long it is, in seconds. @default 0 */
+  duration?: number;
+  pause: () => void;
+  play: () => void;
+  playing: boolean;
+  /** Goes to a time, in seconds. */
+  seek: (seconds: number) => void;
+  /** Where it is, in seconds, a live value. */
+  source: Source<number>;
+}
+
+/**
+ * Whether a bar that holds a transport has no room left for what is at its
+ * end, which then goes into the transport's ⋯ (`menu`), as its own fold
+ * measures it: the row it takes unfolded, and folded while the bar is
+ * narrower than that. The row counts what overflows the bar and what a part
+ * overflows within it, as a transport shrunk past its own fold under what
+ * follows it. The bar and each of its parts are watched, again at each
+ * render, for what it holds changes too, such as a name or a button that
+ * comes; it folds on the next frame, as the transport does.
+ */
+export function useFolded(bar: RefObject<HTMLElement | null>) {
+  const [folded, setFolded] = useState(false);
+  const needed = useRef(0);
+  useEffect(() => {
+    const element = bar.current;
+    if (!element || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    let frame = 0;
+    const look = () => {
+      if (!folded) {
+        const within = [...element.children].reduce(
+          (sum, part) => sum + Math.max(0, part.scrollWidth - part.clientWidth),
+          0
+        );
+        needed.current = element.scrollWidth + within;
+      }
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() =>
+        setFolded(element.clientWidth < needed.current)
+      );
+    };
+    const observer = new ResizeObserver(look);
+    for (const part of [element, ...element.children]) {
+      observer.observe(part);
+    }
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  });
+  return folded;
+}
+
+/**
+ * A player over an engine of your own, for `Transport`: it reads the latest
+ * of what it is given, and tells the transport when `playing` or `duration`
+ * change, so the bar follows the engine when it stops by itself.
+ */
+export function usePlayer(controls: PlayerControls): Player {
+  const latest = useRef(controls);
+  const [player] = useState(() =>
+    createPlayer({
+      duration: () => latest.current.duration ?? 0,
+      pause: () => latest.current.pause(),
+      play: () => latest.current.play(),
+      playing: () => latest.current.playing,
+      seek: (seconds) => latest.current.seek(seconds),
+      time: () => latest.current.source.getSnapshot(),
+    })
+  );
+  useLayoutEffect(() => {
+    const was = latest.current;
+    latest.current = controls;
+    if (
+      was.playing !== controls.playing ||
+      was.duration !== controls.duration
+    ) {
+      player.changed();
+    }
+  });
+  return player;
+}
+
+/**
+ * The options that count a transport's time in an engine's `Tempo`, through
+ * its signature changes, for `Transport`: its beats are quarter notes, as the
+ * BPM counts them, and the metronome's needle swings on its clicks, the
+ * `rhythm`'s.
+ */
+export function transportTime(
+  tempo: Tempo,
+  {
+    rhythm = "auto",
+    signatures = [],
+  }: {
+    rhythm?: MetronomeRhythm;
+    signatures?: readonly SignatureChange[];
+  } = {}
+) {
+  const quarter = secondsPerQuarter(tempo);
+  const click =
+    metronomeRhythmSeconds(rhythm, tempo) ?? (quarter * 4) / tempo.beatUnit;
+  return {
+    beatsPerBar: tempo.beatsPerBar,
+    metronomeBeats: (beats: number) => (beats * quarter) / click,
+    nameOf: (beats: number) => {
+      const { bar, beat, sixteenth } = barsBeatsWith(
+        beats * quarter,
+        tempo,
+        signatures
+      );
+      return `${bar}.${beat}.${sixteenth}`;
+    },
+    tempo: tempo.bpm,
+  };
+}
 
 const SIGNATURES = ["4/4", "3/4", "6/8", "5/4", "7/8", "2/4"] as const;
 
 /**
- * Where a time before the song's start falls, as a count-in reads it: bars
- * counted back from the start, -2.1.1 then -1.4.4, at the first tempo.
+ * The tempo and the time signature, joined: the pair you change together,
+ * for the end of the bar. Type the tempo, step it with the arrows, or drag
+ * its `BPM` unit to scrub it.
  */
-function countInBarsBeats(seconds: number, tempo: Tempo) {
-  const bar = Math.floor(seconds / secondsPerBar(tempo));
-  const into = seconds - bar * secondsPerBar(tempo);
-  const sixteenths = Math.floor(into / (secondsPerQuarter(tempo) / 4) + 1e-9);
-  const perBeat = 16 / tempo.beatUnit;
-  return {
-    bar,
-    beat: Math.floor(sixteenths / perBeat) + 1,
-    sixteenth: (sixteenths % perBeat) + 1,
-  };
-}
-
-/** One figure of the position, with its name under it. */
-function PositionField({
-  label,
-  fieldRef,
-  width,
-}: {
-  label: string;
-  fieldRef: React.RefObject<HTMLSpanElement | null>;
-  width?: string;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn("flex flex-col items-center leading-none", width)}
-    >
-      <span className="text-foreground text-xs" ref={fieldRef} />
-      <span className="text-[9px] text-muted-foreground uppercase">
-        {label}
-      </span>
-    </span>
-  );
-}
-
-/**
- * The position as bars, beats and sixteenths, three labelled figures written
- * straight into the DOM as the source moves, one text node each: replacing
- * nodes on every update makes the browser recheck every :has() and :empty
- * rule on the page.
- */
-function TransportPosition({
-  signatures,
-  source,
-  tempo,
-}: {
-  signatures: readonly SignatureChange[];
-  source: Source<number>;
-  tempo: Tempo;
-}) {
-  const bar = useRef<HTMLSpanElement>(null);
-  const beat = useRef<HTMLSpanElement>(null);
-  const sixteenth = useRef<HTMLSpanElement>(null);
-  const spoken = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    const targets = [bar, beat, sixteenth, spoken].map((ref) =>
-      ref.current?.appendChild(document.createTextNode(""))
-    );
-    const [barNode, beatNode, sixteenthNode, spokenNode] = targets;
-    if (!(barNode && beatNode && sixteenthNode && spokenNode)) {
-      return;
-    }
-    const paint = () => {
-      const seconds = source.getSnapshot();
-      // Before the start, as a count-in plays, the bars count back: -2.1.1.
-      const at =
-        seconds < 0
-          ? countInBarsBeats(seconds, tempo)
-          : barsBeatsWith(seconds, tempo, signatures);
-      barNode.data = String(at.bar);
-      beatNode.data = String(at.beat);
-      sixteenthNode.data = String(at.sixteenth);
-      spokenNode.data = `Bar ${at.bar}, beat ${at.beat}, sixteenth ${at.sixteenth}`;
-    };
-    paint();
-    const unsubscribe = source.subscribe(paint);
-    return () => {
-      unsubscribe();
-      for (const node of targets) {
-        node?.remove();
-      }
-    };
-  }, [signatures, source, tempo]);
-
-  return (
-    <time
-      className="flex shrink-0 items-end gap-2 whitespace-nowrap tabular-nums"
-      data-slot="transport-position"
-    >
-      {/* A sentence, since three bare figures would be read out as three unrelated ones. */}
-      <span className="sr-only" ref={spoken} />
-      <PositionField fieldRef={bar} label="Bar" width="w-8" />
-      <PositionField fieldRef={beat} label="Beat" />
-      <PositionField fieldRef={sixteenth} label="16th" />
-    </time>
-  );
-}
-
-/**
- * Two dots taking the beat in turn, rather than a picture of a metronome: they
- * tell you where the beat is from the corner of your eye. They swap on the
- * beat, written to the DOM as the source moves, with no fade, since a
- * metronome marks an instant. Parked, the first dot is lit.
- */
-function MetronomeBeat({
-  playing,
-  rhythm,
-  source,
-  tempo,
-}: {
-  playing: boolean;
-  rhythm: MetronomeRhythm;
-  source: Source<number>;
-  tempo: Tempo;
-}) {
-  const first = useRef<HTMLSpanElement>(null);
-  const second = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    const dots = [first.current, second.current];
-    // The dots swap on the click's rhythm, so they and the sound are one pulse.
-    const interval =
-      metronomeRhythmSeconds(rhythm, tempo) ?? secondsPerBeat(tempo);
-    let lit = -1;
-    const paint = () => {
-      const next = playing
-        ? Math.floor(source.getSnapshot() / interval) % 2
-        : 0;
-      if (next === lit) {
-        return;
-      }
-      lit = next;
-      for (const [index, dot] of dots.entries()) {
-        if (index === next) {
-          dot?.setAttribute("data-lit", "");
-        } else {
-          dot?.removeAttribute("data-lit");
-        }
-      }
-    };
-    paint();
-    return source.subscribe(paint);
-  }, [playing, rhythm, source, tempo]);
-
-  return (
-    <span aria-hidden="true" className="flex items-center gap-0.75">
-      <span
-        className="size-2 rounded-full border border-current data-lit:bg-current"
-        ref={first}
-      />
-      <span
-        className="size-2 rounded-full border border-current data-lit:bg-current"
-        ref={second}
-      />
-    </span>
-  );
-}
-
-/** The count-ins a take can have, in bars: 0 is none. */
-const COUNT_INS = [0, 1, 2, 4] as const;
-
-/**
- * Recording's settings behind a caret beside Record: how many bars the
- * metronome counts in before a take, and whether the take keeps only what
- * falls inside the loop (Punch).
- */
-function RecordMenu({
-  countIn,
-  onCountInChange,
-  onPunchChange,
-  punch,
-  settings,
-}: {
-  countIn: number;
-  onCountInChange?: (bars: number) => void;
-  onPunchChange?: (punch: boolean) => void;
-  punch: boolean;
-  settings?: ReactNode;
-}) {
-  const handleCountIn = useCallback(
-    (value: string) => onCountInChange?.(Number(value)),
-    [onCountInChange]
-  );
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <ToolbarButton
-            aria-label="Record settings"
-            render={<Button size="icon" variant="outline" />}
-          />
-        }
-      >
-        <CaretDownIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-auto min-w-40">
-        {onCountInChange ? (
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Count-in</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              onValueChange={handleCountIn}
-              value={String(countIn)}
-            >
-              {COUNT_INS.map((bars) => (
-                <DropdownMenuRadioItem key={bars} value={String(bars)}>
-                  {bars === 0
-                    ? "None"
-                    : `${bars} ${bars === 1 ? "bar" : "bars"}`}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuGroup>
-        ) : null}
-        {onCountInChange && onPunchChange ? <DropdownMenuSeparator /> : null}
-        {onPunchChange ? (
-          <DropdownMenuCheckboxItem
-            checked={punch}
-            onCheckedChange={onPunchChange}
-          >
-            Punch in the loop
-          </DropdownMenuCheckboxItem>
-        ) : null}
-        {settings ? (
-          <>
-            <DropdownMenuSeparator />
-            {settings}
-          </>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** Record, and its settings' caret when there are any: nothing for a transport without `onRecordChange`. */
-function RecordControls({
-  countIn,
-  onCountInChange,
-  onPunchChange,
-  onRecordChange,
-  punch,
-  recording,
-  settings,
-}: {
-  countIn: number;
-  onCountInChange?: (bars: number) => void;
-  onPunchChange?: (punch: boolean) => void;
-  onRecordChange?: (recording: boolean) => void;
-  punch: boolean;
-  recording: boolean;
-  settings?: ReactNode;
-}) {
-  const toggle = useCallback(
-    () => onRecordChange?.(!recording),
-    [onRecordChange, recording]
-  );
-  if (!onRecordChange) {
-    return null;
-  }
-  return (
-    <>
-      <ToolbarButton
-        aria-label="Record"
-        aria-pressed={recording}
-        onClick={toggle}
-        render={
-          <Button
-            className={cn(recording && "text-destructive")}
-            size="icon"
-            variant="outline"
-          />
-        }
-        title="Record (F9)"
-      >
-        <RecordIcon />
-      </ToolbarButton>
-      {onCountInChange || onPunchChange || settings ? (
-        <RecordMenu
-          countIn={countIn}
-          onCountInChange={onCountInChange}
-          onPunchChange={onPunchChange}
-          punch={punch}
-          settings={settings}
-        />
-      ) : null}
-    </>
-  );
-}
-
-interface MetronomeSound {
-  label: string;
-  value: string;
-}
-
-/**
- * The click's settings behind a caret beside the metronome toggle, never in
- * the way of it. Rhythm names come from the interval each one works out to,
- * through the same `gridLabel` the timeline's grid uses, so "1/8T" means one
- * thing everywhere.
- */
-function MetronomeMenu({
-  onRhythmChange,
-  onSoundChange,
-  rhythm,
-  sound,
-  sounds,
-  tempo,
-}: {
-  onRhythmChange?: (rhythm: MetronomeRhythm) => void;
-  onSoundChange?: (sound: string) => void;
-  rhythm: MetronomeRhythm;
-  sound?: string;
-  sounds?: readonly MetronomeSound[];
-  tempo: Tempo;
-}) {
-  const handleRhythm = useCallback(
-    (value: string) => onRhythmChange?.(value as MetronomeRhythm),
-    [onRhythmChange]
-  );
-  const handleSound = useCallback(
-    (value: string) => onSoundChange?.(value),
-    [onSoundChange]
-  );
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <ToolbarButton
-            aria-label="Metronome settings"
-            className="hidden @lg/transport:flex"
-            render={<Button size="icon" variant="outline" />}
-          />
-        }
-      >
-        <CaretDownIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-48">
-        {sounds && onSoundChange ? (
-          <>
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Sound</DropdownMenuLabel>
-              <DropdownMenuRadioGroup onValueChange={handleSound} value={sound}>
-                {sounds.map((item) => (
-                  <DropdownMenuRadioItem key={item.value} value={item.value}>
-                    {item.label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-            {onRhythmChange ? <DropdownMenuSeparator /> : null}
-          </>
-        ) : null}
-        {onRhythmChange ? (
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Rhythm</DropdownMenuLabel>
-            <DropdownMenuRadioGroup onValueChange={handleRhythm} value={rhythm}>
-              {METRONOME_RHYTHMS.map((item) => {
-                const seconds = metronomeRhythmSeconds(item.id, tempo);
-                return (
-                  <DropdownMenuRadioItem
-                    className="tabular-nums"
-                    key={item.id}
-                    value={item.id}
-                  >
-                    {seconds === null ? "Auto" : gridLabel(seconds, tempo)}
-                  </DropdownMenuRadioItem>
-                );
-              })}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuGroup>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** The tempo and the time signature, joined: the pair you change together. */
-function TransportTempo({
-  looping,
-  metronome,
-  onLoopingChange,
-  onMetronomeChange,
-  onRhythmChange,
+export function TransportTempo({
   onTempoChange,
-  rhythm,
   tempo,
 }: {
-  looping?: boolean;
-  metronome?: boolean;
-  onLoopingChange?: (on: boolean) => void;
-  onMetronomeChange?: (on: boolean) => void;
-  onRhythmChange?: (rhythm: MetronomeRhythm) => void;
   onTempoChange: (tempo: Tempo) => void;
-  rhythm: MetronomeRhythm;
   tempo: Tempo;
 }) {
-  const handleBpm = useCallback(
+  const changeBpm = useCallback(
     (bpm: number) => onTempoChange({ ...tempo, bpm }),
     [onTempoChange, tempo]
   );
-  const handleSignature = useCallback(
+  const changeSignature = useCallback(
     (value: string | null) => {
       const [beats, unit] = String(value).split("/");
       onTempoChange({
@@ -466,333 +702,84 @@ function TransportTempo({
     },
     [onTempoChange, tempo]
   );
+  return (
+    <ButtonGroup className="shrink-0">
+      <BpmControl onValueChange={changeBpm} value={tempo.bpm} />
+      <Select
+        onValueChange={changeSignature}
+        value={`${tempo.beatsPerBar}/${tempo.beatUnit}`}
+      >
+        <SelectTrigger aria-label="Time signature" className="w-20">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {SIGNATURES.map((item) => (
+              <SelectItem key={item} value={item}>
+                {item}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </ButtonGroup>
+  );
+}
 
-  const signature = `${tempo.beatsPerBar}/${tempo.beatUnit}`;
-  const handleRhythm = useCallback(
-    (value: string) => onRhythmChange?.(value as MetronomeRhythm),
+const rhythmName = (rhythm: MetronomeRhythm, tempo: Tempo) => {
+  const seconds = metronomeRhythmSeconds(rhythm, tempo);
+  return seconds === null ? "Auto" : gridLabel(seconds, tempo);
+};
+
+/**
+ * How often the metronome clicks, for the end of the bar: with the beat
+ * (`"auto"`), or a bar, a half, a quarter, an eighth, a sixteenth, each
+ * straight or as a triplet. A rhythm is named from the interval it works out
+ * to, through the `gridLabel` the timeline's grid uses, so `1/8T` means one
+ * thing in both.
+ */
+export function TransportRhythm({
+  onRhythmChange,
+  rhythm,
+  tempo,
+}: {
+  onRhythmChange: (rhythm: MetronomeRhythm) => void;
+  rhythm: MetronomeRhythm;
+  tempo: Tempo;
+}) {
+  const change = useCallback(
+    (value: string) => onRhythmChange(value as MetronomeRhythm),
     [onRhythmChange]
   );
-  // Wide, the tempo sits in the bar. Narrow, only the BPM shows, and a click opens the full setting.
   return (
-    <>
-      <ToolbarGroup
-        className="hidden @lg/transport:flex"
-        render={<ButtonGroup className="shrink-0" />}
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Metronome rhythm: ${rhythmName(rhythm, tempo)}`}
+        className={cn(
+          buttonVariants({ size: "sm", variant: "outline" }),
+          "shrink-0 tabular-nums"
+        )}
+        render={<button type="button" />}
       >
-        <BpmControl onValueChange={handleBpm} value={tempo.bpm} />
-        <Select onValueChange={handleSignature} value={signature}>
-          <SelectTrigger
-            aria-label="Time signature"
-            className="w-20"
-            render={<ToolbarButton />}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {SIGNATURES.map((item) => (
-                <SelectItem key={item} value={item}>
-                  {item}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </ToolbarGroup>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              aria-label={`Tempo: ${tempo.bpm} BPM, ${signature}`}
-              className="@lg/transport:hidden tabular-nums"
-              variant="outline"
-            />
-          }
-        >
-          {tempo.bpm}
-          {/* The unit goes when the bar is too narrow for it: the accessible name keeps it. */}
-          <span className="hidden @[17rem]/transport:inline">BPM</span>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <div className="p-2">
-            <BpmControl
-              className="w-full"
-              onValueChange={handleBpm}
-              value={tempo.bpm}
-            />
-          </div>
-          {onLoopingChange ? (
-            <DropdownMenuCheckboxItem
-              checked={Boolean(looping)}
-              onCheckedChange={onLoopingChange}
-            >
-              Loop
-            </DropdownMenuCheckboxItem>
-          ) : null}
-          {onMetronomeChange ? (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>Metronome</DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-auto min-w-48">
-                <DropdownMenuCheckboxItem
-                  checked={Boolean(metronome)}
-                  onCheckedChange={onMetronomeChange}
-                >
-                  On
-                </DropdownMenuCheckboxItem>
-                {onRhythmChange ? (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuGroup>
-                      <DropdownMenuLabel>Rhythm</DropdownMenuLabel>
-                      <DropdownMenuRadioGroup
-                        onValueChange={handleRhythm}
-                        value={rhythm}
-                      >
-                        {METRONOME_RHYTHMS.map((item) => {
-                          const seconds = metronomeRhythmSeconds(
-                            item.id,
-                            tempo
-                          );
-                          return (
-                            <DropdownMenuRadioItem
-                              className="tabular-nums"
-                              key={item.id}
-                              value={item.id}
-                            >
-                              {seconds === null
-                                ? "Auto"
-                                : gridLabel(seconds, tempo)}
-                            </DropdownMenuRadioItem>
-                          );
-                        })}
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuGroup>
-                  </>
-                ) : null}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          ) : null}
-          <DropdownMenuSeparator />
-          <DropdownMenuRadioGroup
-            onValueChange={handleSignature}
-            value={signature}
-          >
-            {SIGNATURES.map((item) => (
-              <DropdownMenuRadioItem key={item} value={item}>
-                {item}
+        {rhythmName(rhythm, tempo)}
+        <CaretDownIcon aria-hidden="true" className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-40">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Metronome</DropdownMenuLabel>
+          <DropdownMenuRadioGroup onValueChange={change} value={rhythm}>
+            {METRONOME_RHYTHMS.map((item) => (
+              <DropdownMenuRadioItem
+                className="tabular-nums"
+                key={item.id}
+                value={item.id}
+              >
+                {rhythmName(item.id, tempo)}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
-
-/** One shared empty list, so a transport without changes does not repaint its position on every render. */
-const NO_SIGNATURES: readonly SignatureChange[] = [];
-
-interface TransportProps {
-  /** More of the bar after its own clusters, such as a file menu or an output's level and volume: button groups of your own, in the same bar. */
-  children?: ReactNode;
-  className?: string;
-  /** How many bars the metronome counts in before a take: 0, 1, 2 or 4. @default 0 */
-  countIn?: number;
-  /** Whether the loop is on. Leave it out, with `onLoopingChange`, for a transport without a loop. */
-  looping?: boolean;
-  /** Whether the metronome is on. Leave it out, with `onMetronomeChange`, for a transport without one. */
-  metronome?: boolean;
-  /** A count-in was picked in Record's menu. */
-  onCountInChange?: (bars: number) => void;
-  onLoopingChange?: (looping: boolean) => void;
-  onMetronomeChange?: (metronome: boolean) => void;
-  /** Play or pause was pressed. */
-  onPlayPause: () => void;
-  /** Punch was turned on or off in Record's menu. */
-  onPunchChange?: (punch: boolean) => void;
-  /** Record was pressed. Leave it out, with `recording`, for a transport without one. */
-  onRecordChange?: (recording: boolean) => void;
-  /** The click's rhythm was picked. Leave it out, with `onSoundChange`, for a metronome without settings. */
-  onRhythmChange?: (rhythm: MetronomeRhythm) => void;
-  /** The click's sound was picked, one of `sounds`. */
-  onSoundChange?: (sound: string) => void;
-  /** Stop was pressed. */
-  onStop: () => void;
-  /** The tempo or the time signature was changed. Leave it out for a fixed tempo. */
-  onTempoChange?: (tempo: Tempo) => void;
-  /** Whether it is playing. */
-  playing: boolean;
-  /** Whether a take keeps only what falls inside the loop. @default false */
-  punch?: boolean;
-  /** Whether it is recording. */
-  recording?: boolean;
-  /** More of Record's menu, after the count-in and Punch: menu items of your own, such as an input or overdub. */
-  recordSettings?: ReactNode;
-  /** How often the click sounds, and what the metronome's dots follow. @default "auto" */
-  rhythm?: MetronomeRhythm;
-  /** The time-signature changes along the song, which the position's bars follow. @default [] */
-  signatures?: readonly SignatureChange[];
-  /** The picked sound, one of `sounds`'s values. */
-  sound?: string;
-  /** The sounds the click can have: the menu lists them when `onSoundChange` is given. */
-  sounds?: readonly MetronomeSound[];
-  /** The playback position in seconds, a live value the readout follows without re-rendering. */
-  source: Source<number>;
-  /** The tempo and the time signature the position is counted in. */
-  tempo: Tempo;
-}
-
-/**
- * The transport of a DAW as clusters joined at their seams, with the gaps
- * between clusters and never inside one: play or pause, stop and the position
- * in bars, beats and sixteenths; the loop and the metronome; the tempo and the
- * time signature. Play is the one filled button; loop and metronome are filled
- * when on (`aria-pressed`) and outlined when off, so the state is not carried
- * by color alone.
- */
-function Transport({
-  children,
-  className,
-  countIn = 0,
-  looping,
-  metronome,
-  onCountInChange,
-  onLoopingChange,
-  onMetronomeChange,
-  onPlayPause,
-  onPunchChange,
-  onRecordChange,
-  onRhythmChange,
-  onSoundChange,
-  onStop,
-  onTempoChange,
-  playing,
-  punch = false,
-  recording = false,
-  recordSettings,
-  rhythm = "auto",
-  signatures = NO_SIGNATURES,
-  sound,
-  sounds,
-  source,
-  tempo,
-}: TransportProps) {
-  const toggleLooping = useCallback(
-    () => onLoopingChange?.(!looping),
-    [looping, onLoopingChange]
-  );
-  const toggleMetronome = useCallback(
-    () => onMetronomeChange?.(!metronome),
-    [metronome, onMetronomeChange]
-  );
-  const hasClusterTwo = Boolean(onLoopingChange || onMetronomeChange);
-
-  return (
-    <Toolbar
-      aria-label="Transport"
-      className={cn(
-        "@container/transport flex w-full min-w-0 flex-wrap items-center gap-2",
-        className
-      )}
-      data-part="transport"
-    >
-      <ToolbarGroup render={<ButtonGroup className="shrink-0" />}>
-        <ToolbarButton
-          aria-label={playing ? "Pause" : "Play"}
-          onClick={onPlayPause}
-          render={<Button size="icon" />}
-        >
-          {playing ? <PauseIcon /> : <PlayIcon />}
-        </ToolbarButton>
-        <ToolbarButton
-          aria-label="Stop"
-          onClick={onStop}
-          render={<Button size="icon" variant="outline" />}
-        >
-          <StopIcon />
-        </ToolbarButton>
-        <RecordControls
-          countIn={countIn}
-          onCountInChange={onCountInChange}
-          onPunchChange={onPunchChange}
-          onRecordChange={onRecordChange}
-          punch={punch}
-          recording={recording}
-          settings={recordSettings}
-        />
-        <ButtonGroupText>
-          <TransportPosition
-            signatures={signatures}
-            source={source}
-            tempo={tempo}
-          />
-        </ButtonGroupText>
-      </ToolbarGroup>
-      {hasClusterTwo ? (
-        <ToolbarGroup render={<ButtonGroup className="shrink-0" />}>
-          {onLoopingChange ? (
-            <ToolbarButton
-              aria-label="Loop"
-              aria-pressed={looping}
-              className="hidden @lg/transport:flex"
-              onClick={toggleLooping}
-              render={
-                <Button size="icon" variant={looping ? "default" : "outline"} />
-              }
-              title="Loop"
-            >
-              <LoopIcon />
-            </ToolbarButton>
-          ) : null}
-          {onMetronomeChange ? (
-            <ToolbarButton
-              aria-label="Metronome"
-              aria-pressed={metronome}
-              className="hidden @lg/transport:flex"
-              onClick={toggleMetronome}
-              render={
-                <Button
-                  size="icon"
-                  variant={metronome ? "default" : "outline"}
-                />
-              }
-              title="Metronome"
-            >
-              <MetronomeBeat
-                playing={playing && Boolean(metronome)}
-                rhythm={rhythm}
-                source={source}
-                tempo={tempo}
-              />
-            </ToolbarButton>
-          ) : null}
-          {onMetronomeChange && (onRhythmChange || onSoundChange) ? (
-            <MetronomeMenu
-              onRhythmChange={onRhythmChange}
-              onSoundChange={onSoundChange}
-              rhythm={rhythm}
-              sound={sound}
-              sounds={sounds}
-              tempo={tempo}
-            />
-          ) : null}
-        </ToolbarGroup>
-      ) : null}
-      {onTempoChange ? (
-        <TransportTempo
-          looping={looping}
-          metronome={metronome}
-          onLoopingChange={onLoopingChange}
-          onMetronomeChange={onMetronomeChange}
-          onRhythmChange={onRhythmChange}
-          onTempoChange={onTempoChange}
-          rhythm={rhythm}
-          tempo={tempo}
-        />
-      ) : null}
-      {children}
-    </Toolbar>
-  );
-}
-
-export { Transport };

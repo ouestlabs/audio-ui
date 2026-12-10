@@ -1,3 +1,4 @@
+import { bindDrag } from "@ui-sdk/core";
 import {
   bypassesGrid,
   type Grid,
@@ -7,12 +8,6 @@ import {
   withoutSnapPoints,
   withSnapRadius,
 } from "../grid";
-import {
-  type ChangeEventDetails,
-  type CommitEventDetails,
-  createChangeEventDetails,
-  createPointerLock,
-} from "../primitive";
 import {
   type ClipLimits,
   type ClipValue,
@@ -26,8 +21,16 @@ import {
   trimClipEnd,
   trimClipStart,
 } from "./clip";
-import { createEdgeScroll, screenScale, scrollParent } from "./edge-scroll";
+import {
+  createEdgeScroll,
+  screenScale,
+  scrollParent,
+  seenRows,
+} from "./edge-scroll";
+import type { ChangeEventDetails, CommitEventDetails } from "./position";
 
+/** How far a pointer goes, in px, before a press on a handle is a drag rather than a click. */
+const CLICK_SLOP = 3;
 /** What a change to the clip moves. */
 export type ClipTarget =
   | "fade-in"
@@ -41,25 +44,25 @@ type WithTarget<Details> = Details & {
   copy?: boolean;
   /** For a move: how far the clip moved from where it was when the drag began, in the timeline's units. */
   delta?: number;
-  /** The lane under the pointer while the clip is dragged, or null when it is over none. */
+  /** For a move: the lane the clip goes to, the one at the pointer's height or, past them all, the nearest. The clip is drawn there. */
   lane?: Element | null;
   /** What moved. */
   target: ClipTarget;
 };
 
-/** What `onValueChange` receives with each change to a clip: what moved (`target`), for a move how far and over which lane, whether Alt asks for a copy, the reason (`"drag"`, `"keyboard"`, `"input-change"` or `"double-click"`), the event, and `cancel()` to refuse the change. */
+/** What `onValueChange` receives with each change to a clip: what moved (`target`), for a move how far and over which lane, whether Alt asks for a copy, the reason (`"drag"`, `"keyboard"`, `"input-change"` or `"click"`, a fade's handle only clicked), the event, and `cancel()` to refuse the change. */
 export type ClipChangeEventDetails = WithTarget<
   | ChangeEventDetails<"drag", PointerEvent>
   | ChangeEventDetails<"keyboard", KeyboardEvent>
   | ChangeEventDetails<"input-change", Event>
-  | ChangeEventDetails<"double-click", MouseEvent>
+  | ChangeEventDetails<"click", MouseEvent>
 >;
-/** What `onValueCommitted` receives once a gesture on a clip ends: what moved, the reason and the event behind it. */
+/** What `onValueCommit` receives once a gesture on a clip ends: what moved, the reason and the event behind it. */
 export type ClipCommitEventDetails = WithTarget<
   | CommitEventDetails<"drag", PointerEvent>
   | CommitEventDetails<"keyboard", KeyboardEvent>
   | CommitEventDetails<"input-change", Event>
-  | CommitEventDetails<"double-click", MouseEvent>
+  | CommitEventDetails<"click", MouseEvent>
 >;
 
 /** How far an edge is searched, in the timeline's units: far enough to reach any limit. */
@@ -80,18 +83,22 @@ export interface ClipOptions {
   minLength: number;
   /** Whether the header, or the keys, can move the clip. */
   movable: boolean;
+  /** Fires when a drag of the clip, an edge or a fade ends, let go or canceled. */
+  onDragEnd?: () => void;
   onDragOffsetChange?: (offset: number) => void;
   /** Fires when Delete or Backspace is pressed on the clip. */
   onRemove?: (event: KeyboardEvent) => void;
   onSelectedChange?: (
     selected: boolean,
     details: ChangeEventDetails<"press", PointerEvent>
-  ) => void;
-  onValueChange?: (value: ClipValue, details: ClipChangeEventDetails) => void;
-  onValueCommitted?: (
+  ) => boolean | undefined;
+  onValueChange?: (
     value: ClipValue,
-    details: ClipCommitEventDetails
-  ) => void;
+    details: ClipChangeEventDetails
+  ) => boolean | undefined;
+  onValueCommit?: (value: ClipValue, details: ClipCommitEventDetails) => void;
+  /** Whether it plays its source backwards: its edges trim the other end of what it plays. */
+  reversed?: boolean;
   /** The controlled selection. */
   selected?: boolean;
   sourceLength?: number;
@@ -104,10 +111,14 @@ export interface ClipOptions {
 
 /** What a view draws a clip from: its value, whether it is selected, and what a drag is moving and by how much. */
 export interface ClipSnapshot {
+  /** Whether the move of another clip carries this one: drawn on the lane it would go to with it. */
+  carried: boolean;
   disabled: boolean;
   /** Whether a pointer is moving, trimming or fading the clip. */
   dragging: boolean;
-  /** px the clip has been dragged up or down, while a move is under way. */
+  /** The height of the lane the clip is drawn on while a move takes it, or carries it, to another, in px. */
+  dragHeight: number | undefined;
+  /** px from the clip's lane to the one a move has taken it, or carries it, to, up or down. */
   dragOffset: number;
   /** What a pointer is dragging: the clip, an edge or a fade; null between drags. */
   dragTarget: ClipTarget | null;
@@ -161,36 +172,31 @@ export function keyTargets(
   };
 }
 
-/** The lane the pointer is over, if any: the element that marks itself as one. */
-export function laneUnder(event: PointerEvent): Element | null {
-  const elements = document.elementsFromPoint?.(event.clientX, event.clientY);
-  return (
-    elements?.find((element) => element.hasAttribute("data-timeline-lane")) ??
-    null
-  );
-}
-
 /**
- * The lane a moved clip is over: the one under the pointer or, off the lanes
- * (over a track header, the ruler, or past the last lane, where a drag ends up
- * after scrolling to the bottom), the nearest of the timeline's lanes above or
- * below it.
+ * The lane a moved clip goes to: the one at the pointer's height, whatever is
+ * beside it, or the nearest past the ends. Only a lane that is seen, so none of
+ * the rows that stay over the others, the ruler's or the time's, and none an
+ * app marks as refusing the clip held (`data-refuses-drop`): it is passed
+ * over, the clip going to the nearest that takes it.
  */
-function laneAt(event: PointerEvent, scope: Element | null): Element | null {
-  const under = laneUnder(event);
-  if (under || !scope) {
-    return under;
-  }
-  let nearest: Element | null = null;
+function laneAt(
+  event: PointerEvent,
+  view: HTMLElement | null,
+  own: HTMLElement | null
+): HTMLElement | null {
+  let nearest = own;
   let best = Number.POSITIVE_INFINITY;
-  for (const lane of scope.querySelectorAll("[data-timeline-lane]")) {
+  const [top, bottom] = view ? seenRows(view) : [0, 0];
+  for (const lane of view?.querySelectorAll<HTMLElement>(
+    "[data-timeline-lane]:not([data-refuses-drop])"
+  ) ?? []) {
     const box = lane.getBoundingClientRect();
     const distance = Math.max(
       box.top - event.clientY,
       event.clientY - box.bottom,
       0
     );
-    if (distance < best) {
+    if (box.bottom > top && box.top < bottom && distance < best) {
       best = distance;
       nearest = lane;
     }
@@ -205,7 +211,7 @@ function laneAt(event: PointerEvent, scope: Element | null): Element | null {
  */
 function edgeViews(
   view: HTMLElement | null,
-  handle: Element,
+  handle: HTMLElement,
   lane: Element | null,
   vertical: boolean
 ) {
@@ -227,7 +233,12 @@ function edgeViews(
   const down = vertical ? scrollParent(handle, "y") : null;
   return {
     x: across,
-    y: down ? { element: down } : null,
+    y: down
+      ? {
+          covered: seenRows(down)[0] - down.getBoundingClientRect().top,
+          element: down,
+        }
+      : null,
   };
 }
 
@@ -333,8 +344,6 @@ interface ClipGesture {
   copy: boolean;
   /** The clip when the pointer went down: the drag is measured from it. */
   origin: ClipValue;
-  /** The lane the press began in, so a drop onto another one counts as a change. */
-  originLane: Element | null;
   startX: number;
   startY: number;
   /** What the gesture drags. */
@@ -346,10 +355,12 @@ type EdgeTarget = "fade-in" | "fade-out" | "trim-start" | "trim-end";
 
 /** What `createClipController` returns: the snapshot to draw from, and the presses, keys, typed values and fade shapes that move, trim and fade the clip, and select it. */
 export interface ClipController {
-  /** Steps a fade to its next shape, from a double click or the keys. */
+  /** Draws the clip `offset` px from its lane, as tall as `height`, while the move of another clip carries it; `carry(0)` draws it back on its lane. Asked of the clip held, it is drawn there in place of the lane under the pointer. */
+  carry: (offset: number, height?: number) => void;
+  /** Steps a fade to its next shape, from a click on its handle or the keys. */
   cycleFadeShape: (
     edge: "in" | "out",
-    reason: "double-click" | "keyboard",
+    reason: "click" | "keyboard",
     event: Event
   ) => void;
   /** Keys on a fade or trim handle: arrows and Page keys move the edge, Home and End go to its limits, and Delete takes a fade away. Returns `true` when the handle takes the key. */
@@ -370,12 +381,12 @@ export interface ClipController {
   keyDown: (event: KeyboardEvent) => boolean;
   /** An input moves the clip to a start. */
   moveTypeAt: (start: number, event: Event) => void;
-  /** Starts a drag of `target` from `handle`; `lane` is the one the clip sits on, which turns px into units. */
+  /** Starts a drag of `target` from `handle`; `lane` is the one the clip sits on, which turns px into units, and which a move takes it from. */
   press: (
     target: ClipTarget,
     event: PointerEvent,
-    handle: Element,
-    lane: Element | null
+    handle: HTMLElement,
+    lane: HTMLElement | null
   ) => void;
   /** Marks the clip selected, from a press on it. */
   select: (event: PointerEvent) => void;
@@ -389,10 +400,11 @@ export interface ClipController {
  */
 export function createClipController(initial: ClipOptions): ClipController {
   let options = initial;
-  const pointers = createPointerLock();
+  let stop: (() => void) | undefined;
   const limits = (): ClipLimits => ({
     duration: options.duration,
     minLength: options.minLength,
+    reversed: options.reversed,
     sourceLength: options.sourceLength,
   });
 
@@ -400,7 +412,9 @@ export function createClipController(initial: ClipOptions): ClipController {
   // The clip as the gesture under way left it; reset on every render, unless a drag is under way.
   let latest: ClipValue | null = null;
   let dragging = false;
+  let carried = false;
   let dragOffset = 0;
+  let dragHeight: number | undefined;
   let gesture: ClipGesture | null = null;
   let uncontrolledSelected = options.defaultSelected ?? false;
   const listeners = new Set<() => void>();
@@ -430,15 +444,26 @@ export function createClipController(initial: ClipOptions): ClipController {
     if (
       snapshot &&
       sameClip(snapshot.value, value) &&
+      snapshot.carried === carried &&
       snapshot.dragging === dragging &&
       snapshot.disabled === disabled &&
       snapshot.selected === selected &&
+      snapshot.dragHeight === dragHeight &&
       snapshot.dragOffset === dragOffset &&
       snapshot.dragTarget === dragTarget
     ) {
       return snapshot;
     }
-    snapshot = { disabled, dragging, dragOffset, dragTarget, selected, value };
+    snapshot = {
+      carried,
+      disabled,
+      dragging,
+      dragHeight,
+      dragOffset,
+      dragTarget,
+      selected,
+      value,
+    };
     return snapshot;
   };
 
@@ -447,8 +472,7 @@ export function createClipController(initial: ClipOptions): ClipController {
     if (sameClip(next, current())) {
       return false;
     }
-    options.onValueChange?.(next, details);
-    if (details.isCanceled) {
+    if (options.onValueChange?.(next, details) === false) {
       return false;
     }
     latest = next;
@@ -460,10 +484,11 @@ export function createClipController(initial: ClipOptions): ClipController {
   };
 
   const commit = (value: ClipValue, details: ClipCommitEventDetails) => {
-    options.onValueCommitted?.(value, details);
+    options.onValueCommit?.(value, details);
   };
 
-  const setDragOffset = (pixels: number) => {
+  const setDragOffset = (pixels: number, height?: number) => {
+    dragHeight = height;
     dragOffset = pixels;
     options.onDragOffsetChange?.(pixels);
     notify();
@@ -473,9 +498,16 @@ export function createClipController(initial: ClipOptions): ClipController {
     dragging = next;
     if (!next) {
       latest = null;
+      carried = false;
       setDragOffset(0);
+      options.onDragEnd?.();
     }
     notify();
+  };
+
+  const carry: ClipController["carry"] = (pixels, height) => {
+    carried = pixels !== 0 || height !== undefined;
+    setDragOffset(pixels, height);
   };
 
   const select = (event: PointerEvent) => {
@@ -487,12 +519,25 @@ export function createClipController(initial: ClipOptions): ClipController {
     ) {
       return;
     }
-    const details = createChangeEventDetails("press", event);
-    options.onSelectedChange?.(true, details);
-    if (!details.isCanceled && options.selected === undefined) {
+    const details = { event, reason: "press" as const };
+    if (
+      options.onSelectedChange?.(true, details) !== false &&
+      options.selected === undefined
+    ) {
       uncontrolledSelected = true;
       notify();
     }
+  };
+
+  /** Draws the clip on the lane the pointer has taken it to, as tall as it: where it goes once let go. */
+  const drawOn = (over: HTMLElement | null, own: HTMLElement | null) => {
+    if (!(over && own) || over === own) {
+      setDragOffset(0);
+      return;
+    }
+    const by =
+      over.getBoundingClientRect().top - own.getBoundingClientRect().top;
+    setDragOffset(by / screenScale(own), over.clientHeight);
   };
 
   const unitsPerPixel = (lane: Element | null) => {
@@ -504,7 +549,7 @@ export function createClipController(initial: ClipOptions): ClipController {
   };
 
   const press: ClipController["press"] = (target, event, handle, lane) => {
-    if (options.disabled || event.button !== 0 || !pointers.claim(event)) {
+    if (options.disabled || event.button !== 0) {
       return;
     }
     if (target === "move" && !options.movable) {
@@ -516,7 +561,6 @@ export function createClipController(initial: ClipOptions): ClipController {
       copy: target === "move" && event.altKey,
       target,
       origin: current(),
-      originLane: target === "move" ? laneUnder(event) : null,
       startX: event.clientX,
       startY: event.clientY,
     };
@@ -527,11 +571,20 @@ export function createClipController(initial: ClipOptions): ClipController {
     // The timeline's own view holds every lane of it: where a clip moved off them finds the nearest.
     const view = handle.closest<HTMLElement>("[data-timeline-viewport]");
     let last = event;
+    let travelled = false;
+    // The lane the move last told: taken to another one, the move is told again, its value the same or not.
+    let told: Element | null | undefined = lane;
+    // The fade a press on its handle is on: only clicked, it takes the next curve.
+    let fade: "in" | "out" | undefined;
+    if (target === "fade-in") {
+      fade = "in";
+    } else if (target === "fade-out") {
+      fade = "out";
+    }
     /** Puts the clip where the pointer is, the views' scroll since the press counted in: it stays under the pointer while they scroll. */
     const place = (move: PointerEvent) => {
       const units = unitsPerPixel(lane);
-      const shift = edges.shift();
-      const delta = (move.clientX - started.startX + shift.x) * units;
+      const delta = (move.clientX - started.startX + edges.shift().x) * units;
       // The clip's own edges are not places for it to snap to.
       const grid = bypassesGrid(move)
         ? { offset: 0, step: 0 }
@@ -543,19 +596,27 @@ export function createClipController(initial: ClipOptions): ClipController {
             units * SNAP_RADIUS_PX
           );
       const next = draggedClip(target, started.origin, delta, grid, limits());
-      if (target === "move") {
-        setDragOffset(move.clientY - started.startY + shift.y);
+      const over = target === "move" ? laneAt(move, view, lane) : undefined;
+      // Drawn again only on another lane: where a move carries the clip, it stays till then.
+      if (over !== undefined && over !== told) {
+        drawOn(over, lane);
       }
-      const details = Object.assign(createChangeEventDetails("drag", move), {
+      const details = {
+        event: move,
+        reason: "drag",
         copy: started.copy,
         delta:
           target === "move" ? next.start - started.origin.start : undefined,
-        lane: target === "move" ? laneAt(move, view) : undefined,
+        lane: over,
         target,
-      }) as ClipChangeEventDetails;
+      } as ClipChangeEventDetails;
+      const same = sameClip(next, current());
       if (change(next, details)) {
         started.changed = true;
+      } else if (same && over !== undefined && over !== told) {
+        options.onValueChange?.(next, details);
       }
+      told = over;
     };
     // A move or a trim taken near an edge of the view scrolls it, and a move scrolls down to the lanes below too.
     const edges = createEdgeScroll(
@@ -564,24 +625,23 @@ export function createClipController(initial: ClipOptions): ClipController {
         : {},
       () => place(last)
     );
-    pointers.follow(
-      handle,
-      event,
-      (move) => {
-        last = move;
-        edges.follow(move.clientX, move.clientY);
-        place(move);
-      },
-      (end) => {
+    stop?.();
+    stop = bindDrag(handle, event, {
+      onEnd: (end, canceled) => {
         edges.stop();
         const finished = gesture;
         gesture = null;
         // Read before settling: the clip falls back to the known value after.
         const committed = current();
-        const dropLane = target === "move" ? laneAt(end, view) : undefined;
+        const dropLane =
+          target === "move" ? laneAt(end, view, lane) : undefined;
         setDragging(false);
         const didChange = finished?.changed ?? false;
-        if (didChange || (dropLane && dropLane !== started.originLane)) {
+        if (fade && !(travelled || canceled)) {
+          cycleFadeShape(fade, "click", end);
+          return;
+        }
+        if (didChange || (dropLane && dropLane !== lane)) {
           commit(committed, {
             copy: started.copy,
             delta:
@@ -594,8 +654,20 @@ export function createClipController(initial: ClipOptions): ClipController {
             target,
           } as ClipCommitEventDetails);
         }
-      }
-    );
+      },
+      onMove: ({ event: move }) => {
+        last = move;
+        travelled ||=
+          Math.abs(move.clientX - started.startX) > CLICK_SLOP ||
+          Math.abs(move.clientY - started.startY) > CLICK_SLOP;
+        // A fade's handle waits to know a click from a drag, so a click leaves its length as it was.
+        if (fade && !travelled) {
+          return;
+        }
+        edges.follow(move.clientX, move.clientY);
+        place(move);
+      },
+    });
   };
 
   /** Moves the whole clip so it starts at `start`, from an input or the keys. */
@@ -608,9 +680,11 @@ export function createClipController(initial: ClipOptions): ClipController {
       return;
     }
     const next = moveClip(current(), start, limits());
-    const details = Object.assign(createChangeEventDetails(reason, event), {
+    const details = {
+      event,
+      reason,
       target: "move" as const,
-    }) as ClipChangeEventDetails;
+    } as ClipChangeEventDetails;
     if (change(next, details)) {
       commit(current(), {
         event,
@@ -659,9 +733,7 @@ export function createClipController(initial: ClipOptions): ClipController {
     event: Event
   ) => {
     const next = clipWithEdge(current(), target, to, limits());
-    const details = Object.assign(createChangeEventDetails(reason, event), {
-      target,
-    }) as ClipChangeEventDetails;
+    const details = { event, reason, target } as ClipChangeEventDetails;
     if (change(next, details)) {
       commit(current(), { event, reason, target } as ClipCommitEventDetails);
     }
@@ -707,15 +779,14 @@ export function createClipController(initial: ClipOptions): ClipController {
     );
     const next = setClipFadeShape(latestClip, edge, shape);
     const target = edge === "in" ? "fade-in" : "fade-out";
-    const details = Object.assign(createChangeEventDetails(reason, event), {
-      target,
-    }) as ClipChangeEventDetails;
+    const details = { event, reason, target } as ClipChangeEventDetails;
     if (change(next, details)) {
       commit(current(), { event, reason, target } as ClipCommitEventDetails);
     }
   };
 
   return {
+    carry,
     cycleFadeShape,
     edgeKeyDown,
     edgeRange,

@@ -1,4 +1,15 @@
 import { type ReactNode, useCallback, useMemo } from "react";
+import { formatFrequency, formatLevel } from "@/lib/engine/format";
+import { Fader } from "@/components/audio-ui/fader";
+import {
+  Plot,
+  PlotArea,
+  PlotCursor,
+  PlotCurve,
+  PlotGraph,
+  PlotGrid,
+  PlotTraceArea,
+} from "@/components/audio-ui/plot";
 import { useDeviceFaces } from "@/components/audio-ui/device-faces";
 import {
   DeviceFrame,
@@ -11,18 +22,7 @@ import {
   graphicEqCurve,
   graphicEqDevice,
 } from "@/components/audio-ui/devices/graphic-eq/device";
-import { Fader } from "@/components/audio-ui/fader";
-import {
-  Plot,
-  PlotArea,
-  PlotCursor,
-  PlotCurve,
-  PlotGraph,
-  PlotGrid,
-  PlotTraceArea,
-} from "@/components/audio-ui/plot";
 import type { DeviceSignal } from "@/lib/device-signal";
-import { formatFrequency, formatLevel } from "@/lib/engine/format";
 import { cn } from "@/lib/utils";
 
 const MIN_HZ = 20;

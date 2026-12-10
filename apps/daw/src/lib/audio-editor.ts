@@ -1,0 +1,1874 @@
+import type { ChoiceParameter, ToggleParameter } from "@/lib/engine/device";
+import { SCRUB_METHODS, type ScrubMethod } from "@/lib/engine/scrub";
+import { createModelHistory } from "@/lib/models/history";
+import type {
+  Model,
+  ModelCallResult,
+  ModelChange,
+  Source,
+} from "@/lib/models/model";
+import { createParameter } from "@/lib/models/parameter";
+import type { WaveformClip } from "@/components/audio-ui/waveform/clip";
+import {
+  describeEdit,
+  overOf,
+  type WaveformEdit,
+} from "@/components/audio-ui/waveform/edits";
+import type { WaveformGainPoint } from "@/components/audio-ui/waveform/gain-line";
+import {
+  guidesOf,
+  peakIn,
+  type WaveformGuide,
+} from "@/components/audio-ui/waveform/guides";
+import {
+  markersAfter,
+  type WaveformMarker,
+} from "@/components/audio-ui/waveform/markers";
+import { formatTime } from "@/components/audio-ui/waveform/ruler";
+import type { WaveformTrack } from "@/components/audio-ui/waveform/tracks";
+
+/** The sound an audio editor edits, as a waveform draws it. */
+export interface Audio {
+  /** The samples of each channel, as the engine made them. */
+  channels: readonly Float32Array[];
+  /** Where its sounds start and end, in seconds, as the engine found them. */
+  cues: readonly number[];
+  /** How long it is, in seconds. */
+  duration: number;
+  /** The gain line it was made with. */
+  gainLine?: readonly WaveformGainPoint[];
+  /** Its silences, `[from, to]` in seconds. */
+  pauses: readonly (readonly [number, number])[];
+  /** The sounds it is a mix of, when there are several. */
+  tracks?: readonly WaveformTrack[];
+}
+
+/** A time as a script has it: to the microsecond, finer than a sample. */
+const time = (seconds: number) => Number(seconds.toFixed(6));
+
+/** What joins two sides of a cut without a click, in seconds. */
+const SPLICE = 0.01;
+
+/** A stretch moved, put in or over what is there, or a copy of it. */
+function moveOf(
+  { copy, over, to: landing }: Extract<WaveformEdit, { type: "move" }>,
+  at: number,
+  length: number
+) {
+  const to = time(landing);
+  if (over) {
+    return copy
+      ? `.copy({ at: ${at}, d: ${length} }).paste(${to}).remove({ at: ${time(to + length)}, d: ${length} })`
+      : `.move({ at: ${at}, d: ${length}, to: ${to}, xfade: ${SPLICE} })`;
+  }
+  return copy
+    ? `.copy({ at: ${at}, d: ${length} }).paste(${to}, ${SPLICE})`
+    : `.cut({ at: ${at}, d: ${length}, xfade: ${SPLICE} }).paste(${to}, ${SPLICE})`;
+}
+
+/** What audio.js does to a stretch in place, its length kept, as a step of the script says it done to that length. */
+export const PROCESSES = {
+  declick: (length: string) => `Clicks taken out of ${length}`,
+  normalize: (length: string) => `Normalized ${length}`,
+  repair: (length: string) => `Rebuilt ${length} from around it`,
+} as const;
+
+/** A process of audio.js the editor asks over a stretch: `normalize`, `declick` or `repair`. */
+export type SoundProcess = keyof typeof PROCESSES;
+
+/** An edit of the editor's own, beside the waveform's: audio.js's `process` over the range, its length kept. */
+export interface ProcessEdit {
+  across?: readonly string[];
+  process: SoundProcess;
+  range: readonly [number, number];
+  track: string | null;
+  type: "process";
+}
+
+/**
+ * What audio.js does to the whole sound, its length kept: resampled to a
+ * rate, its channels mixed to a count or some kept in an order (`null` a
+ * silent one), or a channel's polarity flipped.
+ */
+export type SoundChange =
+  | { rate: number; type: "resample" }
+  | { channels: number | readonly (number | null)[]; type: "remix" }
+  | { channel: number; type: "phase" };
+
+/** An edit of the whole sound, beside the waveform's: a change of its rate or its channels, its range all of it. */
+export interface WholeEdit {
+  change: SoundChange;
+  /** What it says it did, as its menu names it. */
+  label: string;
+  range: readonly [number, number];
+  track: null;
+  type: "whole";
+}
+
+/**
+ * An edit chosen from the editor's list of edits: audio.js's calls, made in
+ * turn on the whole sound or over a stretch of it, as the list names it.
+ */
+export interface CallEdit {
+  /** The calls, each as the script writes it: `highpass(80)`, `trim(-40, { at: 1, d: 2 })`. */
+  calls: readonly string[];
+  /** What it says it did, as the list names it. */
+  label: string;
+  /** The stretch it was made over: all of the sound where it was made on all of it. */
+  range: readonly [number, number];
+  track: null;
+  type: "calls";
+}
+
+/** An edit asked of the editor: one the waveform asks, a process of a stretch, a change of the whole sound, or one of the list's. */
+export type AskedEdit = WaveformEdit | ProcessEdit | WholeEdit | CallEdit;
+
+/** An edit as it is kept: a paste with what it needs of the sound as it was then. */
+export type MadeEdit = AskedEdit & {
+  /** A move into another track made it: it begins with what was carried. */
+  made?: boolean;
+  /** The silence between the end of a track and a paste past it, in seconds. */
+  silence?: number;
+  /** What is pasted, as a script. */
+  sound?: string;
+  /** How much of the track a stretch carried into it goes over, in seconds. */
+  under?: number;
+};
+
+/** Whether an edit is made in `track`: its own, one a selection through several runs through, or the one a stretch is carried into. */
+const isIn = (edit: MadeEdit, track: string | null) =>
+  edit.track === track ||
+  (track !== null &&
+    "across" in edit &&
+    Boolean(edit.across?.includes(track))) ||
+  (edit.type === "move" && edit.into === track && !edit.made);
+
+/** A stretch carried into another track: silence where it was, unless a copy, and over what is there where it goes. */
+function carriedIn(
+  edit: Extract<MadeEdit, { type: "move" }>,
+  track: string | null
+) {
+  const at = time(edit.range[0]);
+  const length = time(edit.range[1] - edit.range[0]);
+  if (track === edit.track) {
+    return edit.copy
+      ? ""
+      : `.remove({ at: ${at}, d: ${length} }).insert(${length}, { at: ${at} })`;
+  }
+  return overOfTake(edit, edit.to);
+}
+
+/** A sound put in at `to` over what is there: silence first to reach it, and as much as it goes over taken out after it. */
+function overOfTake(edit: MadeEdit, to: number) {
+  const length = edit.range[1] - edit.range[0];
+  const padded = edit.silence ? `.insert(${time(edit.silence)})` : "";
+  const over = edit.under
+    ? `.remove({ at: ${time(to + length)}, d: ${time(edit.under)} })`
+    : "";
+  return `${padded}.insert(${edit.sound}, { at: ${time(to)} })${over}`;
+}
+
+/** The sounds of the mix by name, with the script of each: those given, then those a stretch carried under the last made. */
+export function tracksIn(
+  given: Readonly<Record<string, string>>,
+  edits: readonly MadeEdit[]
+): Record<string, string> {
+  const all = { ...given };
+  for (const edit of edits) {
+    if (edit.type === "move" && edit.made && edit.into && edit.sound) {
+      all[edit.into] =
+        edit.to > 0
+          ? `${edit.sound}.insert(${time(edit.to)}, { at: 0 })`
+          : edit.sound;
+    }
+  }
+  return all;
+}
+
+/** What was done: an edit, with where it took the markers and the cues; or other ones alone. */
+interface Step {
+  /** The cues put by hand, `on`, and those taken off, `off`: they go with the sound as markers do. */
+  cues: readonly WaveformMarker[];
+  edit: MadeEdit | null;
+  markers: readonly WaveformMarker[];
+}
+
+/** What was copied of `sound`, a script, as one: its ranges one after the other. */
+export function clipOf({ ranges }: WaveformClip, sound: string) {
+  const [first, ...others] = ranges.map(
+    ([start, end]) =>
+      `${sound}.crop({ at: ${time(start)}, d: ${time(end - start)} })`
+  );
+  return `${first}${others.map((each) => `.insert(${each}, { xfade: ${SPLICE} })`).join("")}`;
+}
+
+/** A cue moved between the ones beside it: a marker for each, the start and the end holding by themselves. */
+const warpOf = ({ from, pins, to }: Extract<WaveformEdit, { type: "warp" }>) =>
+  `.warp([${[...pins.map((pin) => [pin, pin]), [from, to]]
+    .sort(([a = 0], [b = 0]) => a - b)
+    .map((marker) => `[${marker.map(time).join(", ")}]`)
+    .join(", ")}])`;
+
+/** A stretch made longer or shorter from its end: trimmed, or silence put after it; stretched, the pitch kept; or sped, the pitch following. */
+function lengthOf(
+  { mode, range: [start, end], to }: Extract<WaveformEdit, { type: "length" }>,
+  at: number,
+  length: number
+) {
+  if (mode === "trim") {
+    return to < end
+      ? `.remove({ at: ${time(to)}, d: ${time(end - to)}, xfade: ${SPLICE} })`
+      : `.insert(${time(to - end)}, { at: ${time(end)} })`;
+  }
+  const ratio = (to - start) / (end - start);
+  return `.${mode}(${time(mode === "speed" ? 1 / ratio : ratio)}, { at: ${at}, d: ${length} })`;
+}
+
+/** What was copied put in at each time, from the last back: each holds for those before it. */
+function pasteOf({ at, silence, sound }: Extract<MadeEdit, { type: "paste" }>) {
+  const calls = [...at]
+    .reverse()
+    .map((to) => `.insert(${sound}, { at: ${time(to)}, xfade: ${SPLICE} })`)
+    .join("");
+  return silence ? `.insert(${time(silence)})${calls}` : calls;
+}
+
+/** The sounds a script may read: a file pasted (`blob:`) or a page's address; anything else is never written into it. */
+const SOUND_PROTOCOLS: ReadonlySet<string> = new Set([
+  "blob:",
+  "http:",
+  "https:",
+]);
+
+/** `source` as an address a script may read, or `null`. */
+export function soundSource(source: string) {
+  try {
+    const url = new URL(
+      source,
+      globalThis.location?.href ?? "http://localhost/"
+    );
+    return SOUND_PROTOCOLS.has(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A cue, which the script leaves to the markers; a take; a pitch. */
+function soundCallOf(
+  edit: Extract<MadeEdit, { type: "cue" | "insert" | "pitch" | "record" }>,
+  at: string | number,
+  length: string | number
+) {
+  if (edit.type === "cue") {
+    return "";
+  }
+  if (edit.type === "insert") {
+    const source = soundSource(edit.source);
+    return source
+      ? `.insert(audio(${JSON.stringify(source)}), { at: ${at} })`
+      : "";
+  }
+  return edit.type === "record"
+    ? overOfTake(edit, edit.range[0])
+    : `.pitch(${edit.semitones}, { at: ${at}, d: ${length} })`;
+}
+
+/** An edit as a step of the script, as audio.js makes it: what the studio shows of it. */
+export const stepOf = (edit: MadeEdit) =>
+  edit.type === "move" && edit.into !== undefined
+    ? carriedIn(edit, edit.track)
+    : callOf(edit);
+
+/** A gain line drawn over the sound, as audio.js's gain along its points: nothing without one. */
+const gainLineCallOf = (
+  points: Extract<MadeEdit, { type: "gain-line" }>["points"]
+) =>
+  points.length
+    ? `.gain({ t: [${points.map((point) => time(point[0])).join(", ")}], v: [${points.map((point) => point[1]).join(", ")}] })`
+    : "";
+
+/** A change of the whole sound, as audio.js makes it. */
+function changeOf(change: SoundChange) {
+  if (change.type === "resample") {
+    return `.resample(${Math.round(change.rate)})`;
+  }
+  if (change.type === "phase") {
+    return `.phase(180, { channel: ${change.channel} })`;
+  }
+  const { channels } = change;
+  return typeof channels === "number"
+    ? `.remix(${channels})`
+    : `.remix([${channels.map((channel) => channel ?? "null").join(", ")}])`;
+}
+
+/** An edit of the editor's own, beside the waveform's, as audio.js makes it: a process of a stretch, a change of the whole sound, or the list's calls. */
+function ownCallOf(
+  edit: ProcessEdit | WholeEdit | CallEdit,
+  at: number,
+  length: number
+) {
+  if (edit.type === "process") {
+    return `.${edit.process}({ at: ${at}, d: ${length} })`;
+  }
+  return edit.type === "whole"
+    ? changeOf(edit.change)
+    : edit.calls.map((call) => `.${call}`).join("");
+}
+
+/** An edit asked on the picture, as audio.js makes it. */
+function callOf(edit: MadeEdit) {
+  const at = time(edit.range[0]);
+  const length = time(edit.range[1] - edit.range[0]);
+  if (edit.type === "gain") {
+    return overOf(edit)
+      .map(
+        ([from, to]) =>
+          `.gain(${edit.db}, { at: ${time(from)}, d: ${time(to - from)} })`
+      )
+      .join("");
+  }
+  if (edit.type === "band" || edit.type === "repair") {
+    const name = edit.type === "band" ? "spectral" : "repair";
+    const level =
+      edit.type === "band" && edit.db !== null ? `${edit.db}, ` : "";
+    return edit.boxes
+      .map(
+        ({ band, range: [from, to] }) =>
+          `.${name}([${band.map(Math.round).join(", ")}], ${level}{ at: ${time(from)}, d: ${time(to - from)} })`
+      )
+      .join("");
+  }
+  if (edit.type === "gain-line") {
+    return gainLineCallOf(edit.points);
+  }
+  if (
+    edit.type === "cue" ||
+    edit.type === "insert" ||
+    edit.type === "record" ||
+    edit.type === "pitch"
+  ) {
+    return soundCallOf(edit, at, length);
+  }
+  if (edit.type === "warp") {
+    return warpOf(edit);
+  }
+  if (edit.type === "paste") {
+    return pasteOf(edit);
+  }
+  if (edit.type === "crop") {
+    return `.crop({ at: ${at}, d: ${length} })`;
+  }
+  if (
+    edit.type === "process" ||
+    edit.type === "whole" ||
+    edit.type === "calls"
+  ) {
+    return ownCallOf(edit, at, length);
+  }
+  if (edit.type === "remove") {
+    // From the last back: each time holds for those before it.
+    return edit.ranges
+      .map(
+        ([from, to]) =>
+          `.remove({ at: ${time(from)}, d: ${time(to - from)}, xfade: ${SPLICE} })`
+      )
+      .reverse()
+      .join("");
+  }
+  if (edit.type === "length") {
+    return lengthOf(edit, at, length);
+  }
+  if (edit.type === "move") {
+    return moveOf(edit, at, length);
+  }
+  return edit.type === "crossfade"
+    ? `.crossfade({ at: ${at}, d: ${length} })`
+    : overOf(edit)
+        .map(([from, to]) => {
+          const faded = time(to - from);
+          return `.fade(${edit.edge === "in" ? faded : -faded}, { at: ${time(from)}, curve: '${edit.curve}' })`;
+        })
+        .join("");
+}
+
+/** The gain line a track has, while nothing was made over it since: an edit after it holds its gains, and a line begins again. */
+export function gainLineOf(edits: readonly MadeEdit[], track: string | null) {
+  const last = edits.findLast((edit) => edit.track === track);
+  return last?.type === "gain-line" ? last.points : [];
+}
+
+/** How near two cues are to be the same one, in seconds. */
+const SAME_CUE = 0.03;
+
+/** The edits that put what follows elsewhere. */
+const MOVES: ReadonlySet<AskedEdit["type"]> = new Set([
+  "crop",
+  "crossfade",
+  "length",
+  "move",
+  "insert",
+  "paste",
+  "record",
+  "remove",
+]);
+
+/** The cues found in a track, with each one moved where it was put: a stretched sound may not be found there again. An edit that moves the sound leaves those found alone. */
+export function cuesWith(
+  found: readonly number[],
+  edits: readonly MadeEdit[],
+  track: string | null
+) {
+  let placed: number[] = [];
+  for (const edit of edits) {
+    if (!isIn(edit, track)) {
+      continue;
+    }
+    if (edit.type === "warp") {
+      const others = placed.filter(
+        (cue) => Math.abs(cue - edit.from) > SAME_CUE
+      );
+      placed = [...others, edit.to];
+    } else if (MOVES.has(edit.type)) {
+      placed = [];
+    }
+  }
+  return [
+    ...found.filter((cue) =>
+      placed.every((each) => Math.abs(each - cue) > SAME_CUE)
+    ),
+    ...placed,
+  ].sort((a, b) => a - b);
+}
+
+/** The cues found in a track, with those put by hand and without those taken off. */
+export const cuesBy = (
+  found: readonly number[],
+  hand: readonly WaveformMarker[],
+  track: string | null
+) => {
+  const own = hand.filter((each) => (each.track ?? null) === track);
+  if (own.length === 0) {
+    return found;
+  }
+  const at = (label: string) =>
+    own.filter((each) => each.label === label).map(({ time: when }) => when);
+  const off = at("off");
+  return [
+    ...found.filter((cue) =>
+      off.every((each) => Math.abs(each - cue) > SAME_CUE)
+    ),
+    ...at("on"),
+  ].sort((a, b) => a - b);
+};
+
+/** The cues by hand once one is put, or taken off: one put there before goes, one taken off there comes back. */
+export function handAfter(
+  hand: readonly WaveformMarker[],
+  { on, time: at, track }: Extract<WaveformEdit, { type: "cue" }>
+): readonly WaveformMarker[] {
+  const there = (each: WaveformMarker) =>
+    (each.track ?? null) === track && Math.abs(each.time - at) <= SAME_CUE;
+  const undone = hand.some(
+    (each) => there(each) && each.label === (on ? "off" : "on")
+  );
+  const rest = hand.filter((each) => !there(each));
+  return undone
+    ? rest
+    : [
+        ...rest,
+        {
+          id: `${at}`,
+          label: on ? "on" : "off",
+          time: at,
+          ...(track === null ? {} : { track }),
+        },
+      ];
+}
+
+/** The script of a sound with the edits of `track` made, in the order they were asked. */
+export const edited = (
+  script: string,
+  edits: readonly MadeEdit[],
+  track: string | null
+) =>
+  script +
+  edits
+    .filter((edit) => isIn(edit, track))
+    // A line has all its points: the next takes its place.
+    .filter(
+      (edit, index, all) =>
+        edit.type !== "gain-line" || all[index + 1]?.type !== "gain-line"
+    )
+    .map((edit) =>
+      edit.type === "move" && edit.into !== undefined
+        ? carriedIn(edit, track)
+        : callOf(edit)
+    )
+    .join("");
+
+const NONE: readonly WaveformMarker[] = [];
+
+/**
+ * The edits made to the sound and the markers put over it, a model a
+ * history tracks: each edit, and each change of the markers, is one step of
+ * undo, with who made it, so what an agent did can be taken back alone.
+ */
+export function createEdits() {
+  const history = createModelHistory();
+  let steps: readonly Step[] = [];
+  let edits: readonly MadeEdit[] = [];
+  const listeners = new Set<() => void>();
+  const changes = new Set<(change: ModelChange) => void>();
+  const put = (next: readonly Step[]) => {
+    steps = next;
+    const made = next.flatMap(({ edit }) => (edit ? [edit] : []));
+    // The same list while the edits are: markers change no sound.
+    if (
+      made.length !== edits.length ||
+      made.some((edit, index) => edit !== edits[index])
+    ) {
+      edits = made;
+    }
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+  const model = {
+    get: () => steps,
+    id: "edits",
+    label: "Edits",
+    set: (
+      value: unknown,
+      { reason, source }: { reason: string; source: Source }
+    ) => {
+      const previous = steps;
+      put(value as readonly Step[]);
+      for (const listener of changes) {
+        listener({ previous, reason, source, type: "commit", value });
+      }
+      return { ok: true };
+    },
+    subscribe: (listener: (change: ModelChange) => void) => {
+      changes.add(listener);
+      return () => {
+        changes.delete(listener);
+      };
+    },
+  };
+  history.track(model);
+  const markers = () => steps.at(-1)?.markers ?? NONE;
+  const cues = () => steps.at(-1)?.cues ?? NONE;
+  const add = (step: Step, source: Source) =>
+    model.set([...steps, step], {
+      reason: step.edit ? "edit" : "mark",
+      source,
+    });
+  /** The step `edit` makes of a sound `duration` long: the markers go with what it moves; a process, a change of the whole sound and the list's edits, which audio.js alone knows the times of, move none. */
+  const stepAfter = (edit: MadeEdit, duration: number): Step => {
+    if (edit.type === "cue") {
+      return { cues: handAfter(cues(), edit), edit: null, markers: markers() };
+    }
+    if (
+      edit.type === "process" ||
+      edit.type === "whole" ||
+      edit.type === "calls"
+    ) {
+      return { cues: cues(), edit, markers: markers() };
+    }
+    return {
+      cues: markersAfter(cues(), edit, duration),
+      edit,
+      markers: markersAfter(markers(), edit, duration),
+    };
+  };
+  return {
+    /** Makes an edit of a sound `duration` long, asked by `source`: the markers go with what it moves. */
+    add: (edit: MadeEdit, duration = 0, source: Source = "programmatic") =>
+      add(stepAfter(edit, duration), source),
+    canRedo: () => history.canRedo(),
+    canUndo: () => history.canUndo(),
+    /** The cues put and taken off by hand. */
+    cues,
+    get: () => edits,
+    /** Undo and redo of the edits, for the history buttons and their keys. */
+    history,
+    mark: (next: readonly WaveformMarker[], source: Source = "programmatic") =>
+      add({ cues: cues(), edit: null, markers: next }, source),
+    markers,
+    redo: () => {
+      history.redo();
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    undo: () => {
+      history.undo();
+    },
+  };
+}
+
+export type Edits = ReturnType<typeof createEdits>;
+
+/** Whose edits are marked over the sound once made: an agent's, anyone's, or no one's. */
+export const GUIDED = ["agent", "every", "off"] as const;
+
+export type Guided = (typeof GUIDED)[number];
+
+/** What an edit says it did, its lengths in `seconds`. */
+function wordsOf(edit: AskedEdit, seconds: (length: number) => string) {
+  if (edit.type === "whole" || edit.type === "calls") {
+    return edit.label;
+  }
+  return edit.type === "process"
+    ? PROCESSES[edit.process](seconds(edit.range[1] - edit.range[0]))
+    : describeEdit(edit, seconds);
+}
+
+/** What `edit` sets, over `audio`: a process, a change of the whole sound or one of the list's edits, the stretch it was made over. */
+function guidesOver(edit: AskedEdit, audio: Audio | null) {
+  if (
+    edit.type === "process" ||
+    edit.type === "whole" ||
+    edit.type === "calls"
+  ) {
+    const label = wordsOf(edit, (length) => formatTime(length, 0.01));
+    const over = edit.track === null ? {} : { track: edit.track };
+    return [{ ...over, label, range: edit.range, type: "range" as const }];
+  }
+  const { channels, duration } = audio ?? { channels: [], duration: 0 };
+  const track = audio?.tracks?.find(({ name }) => name === edit.track);
+  const peak = peakIn(track?.channels ?? channels, edit.range, duration);
+  return guidesOf(edit, { duration, peak });
+}
+
+/** The marks over the sound: those of the last edit made, until another, an undo or a press, or those an agent asked. */
+export function createGuides(edits: Pick<Edits, "subscribe">) {
+  let guided: Guided = "agent";
+  let guides: readonly WaveformGuide[] = [];
+  const listeners = new Set<() => void>();
+  const set = (next: readonly WaveformGuide[]) => {
+    if (next.length || guides.length) {
+      guides = next;
+      for (const listener of listeners) {
+        listener();
+      }
+    }
+  };
+  // Made again or taken back, the sound is not the one they were over.
+  edits.subscribe(() => set([]));
+  return {
+    by: (next: Guided) => {
+      guided = next;
+      set([]);
+    },
+    clear: () => set([]),
+    get: () => guides,
+    /** Marks `edit`, made by `source` in the sound as `audio` was. */
+    mark: (edit: AskedEdit, source: string, audio: Audio | null) => {
+      if (guided === "off" || (guided === "agent" && source !== "agent")) {
+        return;
+      }
+      set(guidesOver(edit, audio));
+    },
+    /** Marks `edit` over `audio` whoever made it: a step of the script pointed at. */
+    show: (edit: AskedEdit, audio: Audio | null) =>
+      set(guidesOver(edit, audio)),
+    set,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+export type Guides = ReturnType<typeof createGuides>;
+
+/** A step of the script: the call audio.js makes, and what it does in words. */
+export interface ScriptStep {
+  call: string;
+  /** Its own while it is made, whatever comes before it. */
+  id: number;
+  words: string;
+}
+
+const ids = new WeakMap<object, number>();
+let lastId = 0;
+const idOf = (edit: object) => {
+  const known = ids.get(edit);
+  if (known !== undefined) {
+    return known;
+  }
+  lastId += 1;
+  ids.set(edit, lastId);
+  return lastId;
+};
+
+/** The steps of the script, in the order they were made. */
+export const stepsOf = (sound: { edits: Pick<Edits, "get"> }): ScriptStep[] =>
+  sound.edits.get().map((edit) => ({
+    call: stepOf(edit),
+    id: idOf(edit),
+    words: wordsOf(edit, (seconds) => formatTime(seconds, 0.01)),
+  }));
+
+/**
+ * The script of the edits as an agent reads it, beside the waveform: its
+ * steps, and the one pointed at, whose marks are over the sound as a person
+ * pointing at it sees them.
+ */
+export function createScriptModel(sound: {
+  edits: Pick<Edits, "get" | "subscribe">;
+  /** Marks the step at `index` over the sound; `null` takes the marks off. Whether there was such a step. */
+  point: (index: number | null) => boolean;
+}) {
+  let pointed: number | null = null;
+  const listeners = new Set<(change: ModelChange) => void>();
+  const point = (index: number | null, source = "agent") => {
+    const previous = pointed;
+    pointed = index !== null && sound.point(index) ? index : null;
+    if (index === null) {
+      sound.point(null);
+    }
+    for (const listener of listeners) {
+      listener({
+        previous,
+        reason: "point",
+        source,
+        type: "commit",
+        value: pointed,
+      });
+    }
+    return pointed;
+  };
+  // Made again or taken back, the step pointed at is another.
+  sound.edits.subscribe(() => {
+    pointed = null;
+  });
+  const model: Model = {
+    agent: {
+      actions: ["point", "clearPoint"],
+      call: (action, [index]): ModelCallResult => {
+        if (action === "clearPoint") {
+          point(null);
+          return { ok: true };
+        }
+        const count = sound.edits.get().length;
+        if (
+          action !== "point" ||
+          !Number.isInteger(index) ||
+          (index as number) < 0 ||
+          (index as number) >= count
+        ) {
+          return {
+            error: count
+              ? `A step is from 0 to ${count - 1}.`
+              : "The script has no step: make an edit first.",
+            ok: false,
+          };
+        }
+        return { ok: true, pointed: point(index as number) };
+      },
+      component: "script",
+      read: () => ({ pointed, steps: stepsOf(sound) }),
+    },
+    id: "script",
+    label: "Script",
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  return { model, point, pointed: () => pointed };
+}
+
+/** A loop as a transport holds it: where it runs, in beats from the start, and whether it does. */
+export interface TransportLoop {
+  end: number;
+  on: boolean;
+  start: number;
+}
+
+/** The tempo the loop's beats are counted at: the sample's own tempo is not known, so a steady 120. */
+export const TEMPO = 120;
+
+/** Beats as seconds, at the tempo. */
+export const secondsOf = (beats: number) => (beats * 60) / TEMPO;
+
+/** Seconds as beats, at the tempo. */
+export const beatsOf = (seconds: number) => (seconds * TEMPO) / 60;
+
+/** The loop to start from: beats 4 to 8, off. */
+export const FIRST_LOOP: TransportLoop = { end: 8, on: false, start: 4 };
+
+/** The loop the transport bar and the waveform's region both show, held once: a change to either is the other's. */
+export interface LoopStore {
+  get: () => TransportLoop;
+  set: (next: TransportLoop) => void;
+  subscribe: (listener: () => void) => () => void;
+}
+
+export function createLoopStore(first: TransportLoop = FIRST_LOOP): LoopStore {
+  let loop = first;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => loop,
+    set: (next) => {
+      loop = next;
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+/** What the rows draw: the sound's shape, its frequencies over time, or the notes found in it. */
+export const VIEW: ChoiceParameter = {
+  default: "wave",
+  id: "view",
+  kind: "choice",
+  label: "View",
+  options: [
+    { label: "Wave", value: "wave" },
+    { label: "Spectrogram", value: "spectrogram" },
+    { label: "Notes", value: "notes" },
+  ],
+};
+
+/** What the caret plays while it is held or dragged: audio.js's ways to hear a moment, or nothing. */
+export const SOUND_HELD: ChoiceParameter = {
+  default: "hybrid",
+  id: "scrub",
+  kind: "choice",
+  label: "Sound held",
+  options: [
+    ...Object.entries(SCRUB_METHODS).map(([value, label]) => ({
+      label,
+      value,
+    })),
+    { label: "Off", value: "off" },
+  ],
+};
+
+/** Whether an edit is heard while it is made, as it will sound. */
+export const EDIT_HEARD: ChoiceParameter = {
+  default: "on",
+  id: "audition",
+  kind: "choice",
+  label: "Edit heard",
+  options: [
+    { label: "As it goes", value: "on" },
+    { label: "Once made", value: "off" },
+  ],
+};
+
+/** Whose edits are marked over the sound once made. */
+export const GUIDES: ChoiceParameter = {
+  default: "agent",
+  id: "guides",
+  kind: "choice",
+  label: "Guides",
+  options: [
+    { label: "An agent's", value: "agent" },
+    { label: "Every edit's", value: "every" },
+    { label: "Off", value: "off" },
+  ],
+};
+
+/** Places of the sound with a name, in a strip over it. */
+export const MARKERS: ToggleParameter = {
+  default: true,
+  id: "markers",
+  kind: "toggle",
+  label: "Markers",
+};
+
+/** A wave's channels in a row each, rather than over each other in one. */
+export const CHANNELS: ToggleParameter = {
+  default: false,
+  id: "channels",
+  kind: "toggle",
+  label: "Channels apart",
+};
+
+/** The gain over time, as a line with points to drag. */
+export const GAIN_LINE: ToggleParameter = {
+  default: false,
+  id: "gainLine",
+  kind: "toggle",
+  label: "Gain line",
+};
+
+/**
+ * How an audio editor is set, each a parameter a menu and an agent change:
+ * what the rows draw, what a held caret plays,
+ * whether an edit is heard as it is made, whose edits are marked, the
+ * markers' strip, a wave's channels apart and the gain line.
+ */
+export function createAudioEditorSettings() {
+  return {
+    audition: createParameter(EDIT_HEARD),
+    channels: createParameter(CHANNELS),
+    gainLine: createParameter(GAIN_LINE),
+    guides: createParameter(GUIDES),
+    markers: createParameter(MARKERS),
+    scrub: createParameter(SOUND_HELD),
+    view: createParameter(VIEW),
+  };
+}
+
+export type AudioEditorSettings = ReturnType<typeof createAudioEditorSettings>;
+
+/** The way to hear a moment set, or `null` for none. */
+export const scrubMethodOf = (value: unknown) =>
+  value === "off" ? null : (value as ScrubMethod);
+
+/** The sound with no gain line to edit: the one it has is in its samples. */
+export const withoutLine = (audio: Audio): Audio => ({
+  ...audio,
+  gainLine: undefined,
+  tracks: audio.tracks?.map((track) => ({ ...track, gainLine: undefined })),
+});
+
+/** The sound with the cues put and taken off by hand. */
+export const withCues = (
+  audio: Audio,
+  hand: readonly WaveformMarker[]
+): Audio => ({
+  ...audio,
+  cues: cuesBy(audio.cues, hand, null),
+  tracks: audio.tracks?.map((track) => ({
+    ...track,
+    cues: cuesBy(track.cues ?? [], hand, track.name),
+  })),
+});
+
+/** The kinds of edit the list of edits offers, in its order: audio.js's. */
+export const EDIT_KINDS = [
+  "Silence",
+  "Level",
+  "Filter",
+  "Dynamics",
+  "Repair",
+  "Time & pitch",
+  "Effect",
+  "Color",
+  "Reverb",
+  "Space",
+] as const;
+
+export type EditKind = (typeof EDIT_KINDS)[number];
+
+/** A value an edit is made with, as audio.js's settings have it: a number in a range, with its unit, or one of a few. */
+export interface EditSetting {
+  /** Its values, where it is one of them. */
+  choices?: readonly (number | string)[];
+  default: number | string;
+  /** Whether its range goes by ratio, as a frequency's. */
+  log?: boolean;
+  max?: number;
+  min?: number;
+  name: string;
+  /** Whether audio.js has no default for it: a press writes this one. */
+  required?: boolean;
+  /** What it moves by. */
+  step?: number;
+  unit?: string;
+}
+
+/** An edit the list offers: one of audio.js's methods, under its kind. */
+export interface ListedEdit {
+  /** What it does, in a line. */
+  about: string;
+  kind: EditKind;
+  /** Its name in the list. */
+  label: string;
+  /** What it learns from, to select first: denoise learns the noise where it plays alone. */
+  learns?: string;
+  /** audio.js's method, as the script calls it. */
+  name: string;
+  /** Its values in the order audio.js takes them, those a press writes first. */
+  settings: readonly EditSetting[];
+}
+
+const setting = (
+  name: string,
+  min: number,
+  max: number,
+  value: number,
+  unit = "",
+  more: Partial<EditSetting> = {}
+): EditSetting => ({ default: value, max, min, name, unit, ...more });
+const hz = (name: string, value: number, min = 20, max = 20_000) =>
+  setting(name, min, max, value, "Hz", { log: true });
+const db = (name: string, min: number, max: number, value: number) =>
+  setting(name, min, max, value, "dB", { step: 0.1 });
+const sec = (name: string, max: number, value: number) =>
+  setting(name, 0, max, value, "s", { step: 0.01 });
+const times = (name: string, min: number, max: number, value: number) =>
+  setting(name, min, max, value, "×", { step: 0.05 });
+const choice = (
+  name: string,
+  choices: readonly (number | string)[],
+  value: number | string = choices[0] ?? ""
+): EditSetting => ({ choices, default: value, name });
+const quality = (value = Math.SQRT1_2) =>
+  setting("Q", 0.1, 30, value, "", { log: true });
+const cutoff = (value: number) => ({ ...hz("freq", value), required: true });
+const ORDER = choice("order", [2, 4, 6, 8]);
+
+/**
+ * audio.js's edits a press makes of the sound as it is: not those of a
+ * range alone, another sound, the clipboard or a model to download, nor a
+ * generator. Each as its kind, what it does, the values it takes first, and
+ * its name in the list where its method's does not say it.
+ */
+const LISTED: readonly (readonly [
+  name: string,
+  kind: EditKind,
+  about: string,
+  settings?: readonly EditSetting[],
+  label?: string,
+])[] = [
+  [
+    "trim",
+    "Silence",
+    "Cut silence from both ends",
+    [db("threshold", -80, 0, -40)],
+    "Trim silence",
+  ],
+  [
+    "shrink",
+    "Silence",
+    "Shorten pauses",
+    [sec("gap", 2, 0.3), db("threshold", -80, 0, -40)],
+    "Shrink pauses",
+  ],
+  [
+    "pad",
+    "Silence",
+    "Add silence before and after",
+    [sec("before", 5, 0.5), sec("after", 5, 0.5)],
+    "Pad with silence",
+  ],
+  ["gain", "Level", "Change volume", [db("value", -36, 12, 0)]],
+  [
+    "normalize",
+    "Level",
+    "Set peak or loudness",
+    [db("target", -36, 0, 0), choice("mode", ["peak", "lufs", "rms"])],
+  ],
+  [
+    "fade",
+    "Level",
+    "Fade in and out",
+    [
+      sec("in", 5, 0.5),
+      sec("out", 5, 0.5),
+      choice("curve", ["linear", "exp", "log", "cos"]),
+    ],
+  ],
+  [
+    "pan",
+    "Level",
+    "Balance left and right",
+    [setting("value", -1, 1, 0, "", { step: 0.01 })],
+  ],
+  ["remix", "Level", "Change channel count", [choice("channels", [1, 2], 2)]],
+  [
+    "dither",
+    "Level",
+    "Add dither for a lower bit depth",
+    [setting("bits", 8, 24, 16, "bit", { step: 1 })],
+  ],
+  ["highpass", "Filter", "Cut lows", [cutoff(80), ORDER]],
+  ["lowpass", "Filter", "Cut highs", [cutoff(8000), ORDER]],
+  ["bandpass", "Filter", "Keep one band", [cutoff(1000), quality()]],
+  ["notch", "Filter", "Remove one frequency", [cutoff(50), quality(30)]],
+  [
+    "allpass",
+    "Filter",
+    "Shift phase around a frequency",
+    [hz("freq", 1000), quality()],
+  ],
+  [
+    "phase",
+    "Filter",
+    "Turn the phase to lower the peaks, or flip polarity",
+    [setting("angle", -180, 180, 0, "°", { step: 1 })],
+  ],
+  [
+    "lowshelf",
+    "Filter",
+    "Boost or cut the lows",
+    [hz("freq", 200), db("gain", -24, 24, 0), quality()],
+  ],
+  [
+    "highshelf",
+    "Filter",
+    "Boost or cut the highs",
+    [hz("freq", 8000), db("gain", -24, 24, 0), quality()],
+  ],
+  [
+    "eq",
+    "Filter",
+    "Boost or cut a band",
+    [hz("freq", 1000), db("gain", -24, 24, 0), quality(1)],
+    "EQ",
+  ],
+  ["crossover", "Filter", "Split into frequency bands", [hz("freq", 1000)]],
+  ["geq", "Filter", "Ten-band graphic EQ", [], "GEQ"],
+  ["tilt", "Filter", "Tilt the tone darker or brighter"],
+  ["baxandall", "Filter", "Bass and treble tone controls"],
+  ["dyneq", "Filter", "EQ band that reacts to level", [], "DynEQ"],
+  [
+    "spectralTilt",
+    "Filter",
+    "Slope the spectrum by dB per octave",
+    [],
+    "Spectral tilt",
+  ],
+  ["moog", "Filter", "Moog ladder low-pass"],
+  ["korg35", "Filter", "Korg MS-20 filter", [], "Korg35"],
+  ["diode", "Filter", "Diode ladder filter (TB-303)"],
+  ["oberheim", "Filter", "Oberheim SEM multimode filter"],
+  ["variable", "Filter", "Smooth variable filter"],
+  ["resonator", "Filter", "Ring at one frequency"],
+  ["comb", "Filter", "Peaks and dips along one pitch's harmonics"],
+  ["dcblocker", "Filter", "Remove DC offset", [], "DC blocker"],
+  ["emphasis", "Filter", "Boost the highs, for de-emphasis to undo"],
+  ["deemphasis", "Filter", "Undo pre-emphasis after decoding"],
+  ["derivative", "Filter", "First difference"],
+  ["integral", "Filter", "Running sum"],
+  ["compressor", "Dynamics", "Even out loud and quiet parts"],
+  ["limiter", "Dynamics", "Hold peaks under a ceiling"],
+  ["gate", "Dynamics", "Silence the quiet parts"],
+  ["expander", "Dynamics", "Push quiet parts further down"],
+  ["deesser", "Dynamics", "Tame harsh s sounds"],
+  ["leveler", "Dynamics", "Ride speech to an even level"],
+  [
+    "transientShaper",
+    "Dynamics",
+    "Shape attacks and sustain",
+    [],
+    "Transient shaper",
+  ],
+  ["softclip", "Dynamics", "Round off peaks"],
+  ["compand", "Dynamics", "Custom level curve"],
+  ["unlimit", "Dynamics", "Restore over-limited peaks"],
+  ["multiband", "Dynamics", "Compress lows, mids, highs apart"],
+  ["fet", "Dynamics", "Fast FET compressor (1176 style)", [], "FET"],
+  ["opto", "Dynamics", "Smooth optical compressor (LA-2A style)"],
+  ["varimu", "Dynamics", "Tube vari-mu compressor"],
+  ["vca", "Dynamics", "Clean bus compressor", [], "VCA"],
+  ["auto", "Dynamics", "Measure and build a chain automatically"],
+  [
+    "denoise",
+    "Repair",
+    "Remove a noise learned where it plays alone",
+    [db("reduction", 0, 40, 12), db("threshold", -10, 10, 0)],
+  ],
+  ["omlsa", "Repair", "Reduce background noise that changes", [], "OMLSA"],
+  ["wiener", "Repair", "Reduce noise, gentle"],
+  ["specsub", "Repair", "Reduce noise by spectral subtraction"],
+  ["dehum", "Repair", "Remove mains hum"],
+  [
+    "roomtone",
+    "Repair",
+    "Fill digital silence with the room tone",
+    [db("threshold", -120, -60, -90)],
+  ],
+  [
+    "azimuth",
+    "Repair",
+    "Line up a stereo pair in time and polarity",
+    [setting("delay", -2, 2, 0, "ms", { step: 0.001 })],
+  ],
+  ["dewow", "Repair", "Correct wow and flutter"],
+  [
+    "deconstruct",
+    "Repair",
+    "Rebalance tones, noise and attacks",
+    [
+      db("tonal", -60, 12, 0),
+      db("noise", -60, 12, 0),
+      db("transient", -60, 12, 0),
+    ],
+  ],
+  [
+    "declick",
+    "Repair",
+    "Remove clicks",
+    [
+      setting("threshold", 2, 30, 8, "×", { step: 0.5 }),
+      setting("longest", 0.5, 20, 6, "ms", { step: 0.5 }),
+    ],
+  ],
+  ["decrackle", "Repair", "Remove vinyl crackle"],
+  ["declip", "Repair", "Rebuild clipped peaks"],
+  [
+    "recover",
+    "Repair",
+    "Rebuild lost highs from a voice's harmonics",
+    [hz("cutoff", 4000, 1000, 20_000)],
+  ],
+  ["deplosive", "Repair", "Soften p and b pops"],
+  ["dewind", "Repair", "Reduce wind rumble"],
+  ["debreath", "Repair", "Lower breaths between words"],
+  ["desqueak", "Repair", "Lower string squeaks, harsh picks, amp hiss"],
+  ["defeedback", "Repair", "Suppress feedback howl"],
+  [
+    "repeat",
+    "Time & pitch",
+    "Play it several times",
+    [setting("times", 1, 16, 2, "×", { step: 1 })],
+  ],
+  ["reverse", "Time & pitch", "Play backwards"],
+  [
+    "speed",
+    "Time & pitch",
+    "Faster or slower, pitch follows",
+    [setting("rate", 0.25, 4, 1, "×", { log: true, step: 0.01 })],
+  ],
+  [
+    "stretch",
+    "Time & pitch",
+    "Longer or shorter, same pitch",
+    [setting("factor", 0.25, 4, 1, "×", { log: true, step: 0.01 })],
+  ],
+  [
+    "pitch",
+    "Time & pitch",
+    "Higher or lower, same length",
+    [setting("semitones", -24, 24, 0, "st", { step: 1 })],
+  ],
+  [
+    "intonation",
+    "Time & pitch",
+    "A voice's rises and falls, wider or flatter",
+    [times("factor", 0, 3, 1)],
+  ],
+  [
+    "modulation",
+    "Time & pitch",
+    "A voice's vibrato in each note, deeper or flatter",
+    [times("factor", -1, 3, 1)],
+  ],
+  [
+    "drift",
+    "Time & pitch",
+    "A voice's slow wander in each note, more or less",
+    [times("factor", 0, 3, 1)],
+  ],
+  [
+    "center",
+    "Time & pitch",
+    "Each note centred on its note, vibrato kept",
+    [times("factor", 0, 2, 1)],
+  ],
+  [
+    "formant",
+    "Time & pitch",
+    "Move a voice's formants, pitch kept",
+    [setting("semitones", -12, 12, 0, "st", { step: 0.5 })],
+  ],
+  ["tune", "Time & pitch", "Snap pitch to a scale"],
+  [
+    "resample",
+    "Time & pitch",
+    "Change the sample rate",
+    [
+      {
+        ...choice(
+          "rate",
+          [8000, 16_000, 22_050, 32_000, 44_100, 48_000, 96_000],
+          48_000
+        ),
+        required: true,
+        unit: "Hz",
+      },
+    ],
+  ],
+  ["delay", "Effect", "Echo"],
+  ["pingpong", "Effect", "Echo bouncing left and right"],
+  ["multitap", "Effect", "Several echoes"],
+  ["chorus", "Effect", "Thicken with detuned copies"],
+  ["flanger", "Effect", "Jet sweep"],
+  ["phaser", "Effect", "Swirling phase sweep"],
+  ["tremolo", "Effect", "Pulse the volume"],
+  ["vibrato", "Effect", "Wobble the pitch"],
+  ["autowah", "Effect", "Wah that follows the level"],
+  ["wah", "Effect", "Swept wah"],
+  ["ringmod", "Effect", "Metallic ring modulation"],
+  ["freqshift", "Effect", "Shift every frequency by Hz"],
+  ["graindelay", "Effect", "Granular echo"],
+  ["stutter", "Effect", "Repeat slices"],
+  ["tapestop", "Effect", "Tape slowing to a stop"],
+  ["bitcrusher", "Effect", "Fewer bits, lower rate"],
+  ["lofi", "Effect", "Worn tape and vinyl", [], "Lo-fi"],
+  ["slew", "Effect", "Limit how fast the wave can move"],
+  ["noiseshaper", "Effect", "Requantize with shaped noise"],
+  [
+    "codec",
+    "Effect",
+    "Hear it through a lossy codec",
+    [
+      choice("format", ["mp3", "aac", "opus", "vorbis"]),
+      choice("bitrate", [32, 48, 64, 96, 128, 160, 192, 256, 320], 128),
+    ],
+  ],
+  ["distortion", "Color", "Saturate by bending the wave non-linearly"],
+  ["tube", "Color", "Warm tube saturation"],
+  ["tape", "Color", "Tape saturation"],
+  ["transistor", "Color", "Console saturation"],
+  ["waveshaper", "Color", "Bend the wave through tanh or your own curve"],
+  ["multisat", "Color", "Saturate bands apart"],
+  ["exciter", "Color", "Add presence and air"],
+  ["subbass", "Color", "Add perceived bass"],
+  ["sbr", "Color", "Rebuild missing highs", [], "SBR"],
+  ["amp", "Color", "Guitar tube amp"],
+  ["cabinet", "Color", "Speaker cabinet"],
+  ["freeverb", "Reverb", "Room reverb"],
+  ["plate", "Reverb", "Plate reverb"],
+  ["fdn", "Reverb", "Dense hall reverb", [], "FDN"],
+  ["spring", "Reverb", "Spring reverb"],
+  ["shimmer", "Reverb", "Reverb with rising octaves"],
+  ["schroeder", "Reverb", "Classic Schroeder reverb"],
+  [
+    "vocals",
+    "Space",
+    "Keep or remove the centre voice",
+    [choice("mode", ["isolate", "remove"])],
+  ],
+  ["isolate", "Space", "Keep the centre of the mix, drop the sides"],
+  ["widener", "Space", "Widen the stereo image"],
+  ["haas", "Space", "Stereo from a short delay"],
+  ["panner", "Space", "Constant-power panner"],
+  ["autopan", "Space", "Pan back and forth"],
+  ["midside", "Space", "Mid/side width"],
+  ["microshift", "Space", "Widen with detuned copies"],
+  ["binaural", "Space", "Place around the head"],
+  ["surround", "Space", "Upmix stereo to 5.1"],
+  [
+    "crossfeed",
+    "Space",
+    "Headphone crossfeed",
+    [
+      hz("freq", 700, 300, 1200),
+      setting("level", 0, 1, 0.3, "", { step: 0.01 }),
+    ],
+  ],
+];
+
+/** A method's name as the list writes it: capitalized, its words apart. */
+const nameOf = (name: string) =>
+  `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+
+/** Every edit the list offers, by kind, in audio.js's order. */
+export const LISTED_EDITS: readonly ListedEdit[] = LISTED.map(
+  ([name, kind, about, settings = [], label]) => ({
+    about,
+    kind,
+    label: label ?? nameOf(name),
+    name,
+    settings,
+    ...(name === "denoise" ? { learns: "where the noise plays alone" } : {}),
+  })
+);
+
+/** A listed edit by its method's name. */
+export const listedEdit = (name: string) =>
+  LISTED_EDITS.find((edit) => edit.name === name);
+
+/** The values a press makes an edit with: what audio.js cannot do without, else its first setting; none for one that learns, or that takes none. */
+export function pressedValues(edit: ListedEdit): readonly (number | string)[] {
+  if (edit.learns) {
+    return [];
+  }
+  const needed = edit.settings.filter(({ required }) => required);
+  if (needed.length) {
+    return needed.map((each) => each.default);
+  }
+  const [first] = edit.settings;
+  return first ? [first.default] : [];
+}
+
+/** A value as the list writes it, its unit right after it: −40dB, 8kHz, 0.5s, 1.25×. */
+export function formatValue(
+  value: number | string,
+  { step, unit = "" }: Pick<EditSetting, "step" | "unit"> = {}
+) {
+  if (typeof value !== "number") {
+    return value;
+  }
+  if (!Number.isFinite(value)) {
+    return `${value < 0 ? "−" : ""}∞${unit}`;
+  }
+  let digits = 2;
+  if ((step !== undefined && step >= 1) || Math.abs(value) >= 100) {
+    digits = 0;
+  } else if (Math.abs(value) >= 10) {
+    digits = 1;
+  }
+  const text =
+    unit === "Hz" && Math.abs(value) >= 1000
+      ? `${Number((value / 1000).toFixed(2))}kHz`
+      : `${Number(value.toFixed(digits))}${unit}`;
+  return value < 0 ? `−${text.slice(1)}` : text;
+}
+
+/** Whether a drag sets a value of a row: a number, of a setting with a range rather than choices. */
+export const dragsValue = (
+  param: EditSetting | undefined,
+  value: number | string | undefined
+) =>
+  Boolean(
+    param &&
+      !param.choices &&
+      param.min !== undefined &&
+      param.max !== undefined &&
+      typeof value === "number" &&
+      !Number.isNaN(value)
+  );
+
+const clampPlace = (place: number) => Math.min(1, Math.max(0, place));
+
+/** A value's place along its setting's range, 0 to 1, as a drag moves it: by ratio for a frequency's or a Q's. An infinite value stands at its end. */
+export function placeOf(param: EditSetting, value: number) {
+  const { log, max = 1, min = 0 } = param;
+  if (value === Number.POSITIVE_INFINITY) {
+    return 1;
+  }
+  if (value === Number.NEGATIVE_INFINITY) {
+    return 0;
+  }
+  return clampPlace(
+    log && min > 0
+      ? Math.log(value / min) / Math.log(max / min)
+      : (value - min) / (max - min)
+  );
+}
+
+/** The value at a place along a setting's range, 0 to 1, rounded to its step: one by ratio to three figures, one with no step to a thousandth of its range. */
+export function valueAt(param: EditSetting, place: number) {
+  const { log, max = 1, min = 0, step } = param;
+  const at = clampPlace(place);
+  const raw = log && min > 0 ? min * (max / min) ** at : min + at * (max - min);
+  const by =
+    step ??
+    (log
+      ? Math.max(0.01, 10 ** (Math.floor(Math.log10(Math.max(raw, 1e-9))) - 2))
+      : (max - min) / 1000);
+  const digits = Math.max(0, Math.min(6, Math.ceil(-Math.log10(by))));
+  return Number((Math.round(raw / by) * by).toFixed(digits));
+}
+
+/** An edit's values as its row says them, each with its unit, parted by commas. */
+export const valuesText = (
+  edit: ListedEdit,
+  values: readonly (number | string)[]
+) =>
+  values
+    .map((value, index) => formatValue(value, edit.settings[index]))
+    .join(", ");
+
+/** A value as a script writes it. */
+const literal = (value: number | string) =>
+  typeof value === "string" ? `'${value}'` : String(value);
+
+/** A stretch as audio.js takes it. */
+const spanOf = ([from, to]: readonly [number, number]) =>
+  `{ at: ${time(from)}, d: ${time(to - from)} }`;
+
+/**
+ * The call an edit of the list makes, with `values`: over `over`, the
+ * stretch selected, where there is one; one that learns learns there, and
+ * acts on all of the sound.
+ */
+export function listedCall(
+  edit: ListedEdit,
+  values: readonly (number | string)[],
+  over: readonly [number, number] | null = null
+) {
+  const written = values.map(literal);
+  if (edit.learns && over) {
+    written.push(`{ noise: ${spanOf(over)} }`);
+  } else if (over) {
+    written.push(spanOf(over));
+  }
+  return `${edit.name}(${written.join(", ")})`;
+}
+
+/** What is known of the sound a list's edit is made on: how long it is, its channels, what is selected and where the caret is. */
+export interface EditedSound {
+  caret: number;
+  channels: number;
+  duration: number;
+  /** The stretch selected; `null` for none, or for all of the sound. */
+  selection: readonly [number, number] | null;
+}
+
+/** The list's edit `edit` with `values`, made on the sound as it is: over what is selected, or all of it. */
+export function listedEditOf(
+  edit: ListedEdit,
+  values: readonly (number | string)[],
+  { duration, selection }: EditedSound
+): CallEdit {
+  const over = edit.learns ? null : selection;
+  const shown = valuesText(edit, values);
+  return {
+    calls: [listedCall(edit, values, edit.learns ? selection : over)],
+    label: shown ? `${edit.label} ${shown}` : edit.label,
+    range: over ?? [0, duration],
+    track: null,
+    type: "calls",
+  };
+}
+
+/** Silence put in at the caret: a second of it, as audio.js's list puts it. */
+export const silenceAt = (
+  seconds: number,
+  { caret, duration }: EditedSound
+): CallEdit => ({
+  calls: [`insert(${seconds}, { at: ${time(caret)} })`],
+  label: `${formatValue(seconds, { unit: "s" })} of silence inserted`,
+  range: [caret, Math.min(duration, caret + seconds)],
+  track: null,
+  type: "calls",
+});
+
+/** A call as an agent or a page writes it, `trim(-40)` or `reverse`, read: the edit it is and its values; `null` for one the list does not offer, or values that are no numbers or words. */
+export function readListedCall(call: string) {
+  const match = CALL.exec(call.trim());
+  const edit = match?.[1] ? listedEdit(match[1]) : undefined;
+  if (!(match && edit)) {
+    return null;
+  }
+  const written = match[2]?.trim() ? match[2].split(",") : [];
+  const values: (number | string)[] = [];
+  for (const each of written) {
+    const text = each.trim();
+    const quoted = QUOTED.exec(text);
+    if (quoted?.[1] !== undefined) {
+      values.push(quoted[1]);
+    } else if (text && Number.isFinite(Number(text))) {
+      values.push(Number(text));
+    } else {
+      return null;
+    }
+  }
+  return { edit, values: values.length ? values : pressedValues(edit) };
+}
+
+const CALL = /^([A-Za-z][\w]*)(?:\(([^(){}[\]]*)\))?$/;
+const QUOTED = /^['"]([\w.-]*)['"]$/;
+
+/** The one automatic edit: audio.js's auto, which measures the sound and builds its chain, a song's at −14 LUFS. */
+export const AUTO_EDIT = {
+  about:
+    "Repairs what it finds, −14 LUFS. One edit: its chain is what it measures",
+  call: "auto('music')",
+  label: "Repair and level this sound",
+  values: "music",
+} as const;
+
+/** A recipe: a goal's whole chain of audio.js's edits, put on the sound at once, one step of undo. */
+export interface EditRecipe {
+  about: string;
+  /** Its calls, in order. */
+  calls: readonly string[];
+  /** The channels a sound must have for it, where it needs them: a stereo trick's two. */
+  channels?: number;
+  /** Its calls for a sound of one channel, where they differ: a record's, which has no sides. */
+  mono?: readonly string[];
+  name: string;
+}
+
+const STAGED = "normalize(-18, 'lufs', { ceiling: false })";
+const GLUED = "vca({ threshold: -24, ratio: 2, attack: 30, release: 300 })";
+const STREAMED = "normalize(-14, 'lufs', { ceiling: -1 })";
+const MID_SIDE = "midside({ mode: 'encode' })";
+const BACK_TO_SIDES = "midside({ mode: 'decode' })";
+
+/**
+ * audio.js's recipes, those the editor makes as they are written: the first
+ * the list offers, then the rest, each a goal's whole chain. Their numbers
+ * and where they come from are audio.js's.
+ */
+export const EDIT_RECIPES: readonly EditRecipe[] = [
+  {
+    about:
+      "Clipped peaks rebuilt, clicks and hum taken out where they are found, the peak at −1 dB",
+    calls: ["declip()", "declick()", "dehum()", "normalize(-1)"],
+    name: "Repair a damaged recording",
+  },
+  {
+    about: "ACX: RMS −23 to −18 dB, peaks under −3 dB, room tone",
+    calls: [
+      "declick()",
+      "deplosive()",
+      "highpass(80)",
+      "dehum()",
+      "omlsa({ gMin: -12 })",
+      "normalize(-20, 'rms', { ceiling: -3.5 })",
+      "trim()",
+      "pad(1.5, 2)",
+      "roomtone()",
+      "resample(44100)",
+    ],
+    name: "Audiobook chapter",
+  },
+  {
+    about: "Clicks, crackle, rumble and wow off a transfer, the bass kept",
+    calls: [
+      "declip()",
+      "declick()",
+      "decrackle()",
+      MID_SIDE,
+      "highpass(100, 4, { channel: 1 })",
+      BACK_TO_SIDES,
+      "highpass(20, 4)",
+      "dewow()",
+    ],
+    mono: [
+      "declip()",
+      "declick()",
+      "decrackle()",
+      "highpass(20, 4)",
+      "dewow()",
+    ],
+    name: "Restore a vinyl record",
+  },
+  {
+    about: "Glued 2:1, at the players' level: −14 LUFS, peaks under −1 dBTP",
+    calls: ["highpass(20, 4)", STAGED, GLUED, STREAMED],
+    name: "Master a song for streaming",
+  },
+  {
+    about:
+      "The lows a decibel up, tape's saturation and soft top, glued 2:1, at the players' level",
+    calls: [
+      "highpass(20, 4)",
+      STAGED,
+      "lowshelf(100, 1)",
+      "tape({ mix: 0.5 })",
+      GLUED,
+      STREAMED,
+    ],
+    name: "Master a song, warm",
+  },
+  {
+    about: "Mouth clicks, plosive thumps, breaths pulled down",
+    calls: ["declick()", "deplosive()", "debreath({ range: -12 })"],
+    name: "Breaths, clicks, pops",
+  },
+  {
+    about:
+      "Corrective EQ, glue, tone, the limiter, 44.1 kHz, then 16-bit dither, last of all",
+    calls: [
+      "highpass(20, 4)",
+      STAGED,
+      "eq(250, -1, 1)",
+      GLUED,
+      "highshelf(10000, 1)",
+      STREAMED,
+      "resample(44100)",
+      "dither(16)",
+    ],
+    name: "Mastering chain, dither last",
+  },
+  {
+    about: "A bus compressor's gentle 2:1, about 1 dB, holding a mix together",
+    calls: [STAGED, GLUED],
+    name: "Mix-bus glue",
+  },
+  {
+    about: "Sibilance around 7.5 kHz pulled down, after the compression",
+    calls: [
+      "normalize(-18, 'lufs')",
+      "deesser({ mode: 'band', fc: 7500, Q: 1 })",
+    ],
+    name: "De-ess a voice",
+  },
+  {
+    about:
+      "Fast peaks caught, then an even level: series compression, as Universal Audio pairs them",
+    calls: [
+      "highpass(80)",
+      STAGED,
+      "fet({ threshold: -12, ratio: 4, attack: 0.2, release: 50 })",
+      "opto({ threshold: -20, ratio: 3 })",
+      "deesser()",
+      "normalize(-18, 'lufs')",
+    ],
+    name: "Vocal, 1176 into LA-2A",
+  },
+  {
+    about:
+      "Lows 50 to 150 Hz up 2 dB, the top rolled off as tape does, after a light 1.4:1 compression",
+    calls: [
+      STAGED,
+      "compressor({ threshold: -24, ratio: 1.4, attack: 10, release: 150 })",
+      "eq(90, 2, 0.9)",
+      "tape({ mix: 0.5 })",
+      "normalize(-18, 'lufs')",
+    ],
+    name: "Warm a vocal",
+  },
+  {
+    about:
+      "Boost and cut the lows at once: weight at 30 Hz, less mud at 120 Hz",
+    calls: ["lowshelf(60, 4)", "eq(120, -2, 1)"],
+    name: "Pultec low end",
+  },
+  {
+    about: "Below 120 Hz the same in both speakers, as vinyl and clubs need",
+    calls: [MID_SIDE, "highpass(120, 4, { channel: 1 })", BACK_TO_SIDES],
+    channels: 2,
+    name: "Mono bass",
+  },
+  {
+    about: "Less mud and fizz, low end in mono, some dynamics back",
+    calls: [
+      MID_SIDE,
+      "highpass(120, { channel: 1 })",
+      BACK_TO_SIDES,
+      "eq(500, -2, 1)",
+      "dyneq({ fc: 6500, threshold: -30, ratio: 3 })",
+      "unlimit({ amount: 3 })",
+      "normalize('spotify')",
+    ],
+    channels: 2,
+    name: "AI track, settled",
+  },
+  {
+    about: "A narrow, worn line: 300 Hz to 3.4 kHz, as ITU-T G.712 has it",
+    calls: [
+      "remix(1)",
+      "highpass(300, 4)",
+      "lowpass(3400, 4)",
+      "distortion({ drive: 0.2 })",
+      "normalize(-18, 'lufs')",
+    ],
+    name: "Telephone",
+  },
+  {
+    about: "Trim the silence, then repeat",
+    calls: ["trim()", "repeat(4)"],
+    name: "Loop",
+  },
+];
+
+/** A recipe's calls for a sound of `channels`: a record's for one channel where it has them. */
+export const recipeCalls = (recipe: EditRecipe, channels: number) =>
+  channels === 1 && recipe.mono ? recipe.mono : recipe.calls;
+
+/** Whether a recipe is for a sound of `channels`. */
+export const recipeFits = (recipe: EditRecipe, channels: number) =>
+  !recipe.channels || recipe.channels === channels;
+
+/** A recipe made on the sound as it is: its whole chain, one step. */
+export const recipeEditOf = (
+  recipe: EditRecipe,
+  { channels, duration }: EditedSound
+): CallEdit => ({
+  calls: recipeCalls(recipe, channels),
+  label: recipe.name,
+  range: [0, duration],
+  track: null,
+  type: "calls",
+});
+
+/** The automatic edit made on the sound as it is. */
+export const autoEditOf = ({ duration }: EditedSound): CallEdit => ({
+  calls: [AUTO_EDIT.call],
+  label: AUTO_EDIT.label,
+  range: [0, duration],
+  track: null,
+  type: "calls",
+});
+
+/**
+ * The list of edits as an agent reads and drives it: every edit a press
+ * makes, by kind, as its row says it, and the recipes; `edit` makes one,
+ * written as a call (`trim(-40)`, `reverse`), over what is selected; `recipe`
+ * puts a recipe on by its name.
+ */
+export function createEditListModel({
+  ask,
+  sound,
+}: {
+  ask: (edit: CallEdit, source: string) => void;
+  /** The sound as it is now; `null` while there is none. */
+  sound: () => EditedSound | null;
+}): Model {
+  const read = () => {
+    const now = sound();
+    return {
+      kinds: EDIT_KINDS.map((kind) => ({
+        edits: LISTED_EDITS.filter((edit) => edit.kind === kind).map((edit) => {
+          const values = pressedValues(edit);
+          return {
+            about: edit.about,
+            call: `${edit.name}${values.length ? `(${values.map(literal).join(", ")})` : ""}`,
+            name: edit.label,
+            value: edit.learns
+              ? `select ${edit.learns} first`
+              : valuesText(edit, values),
+          };
+        }),
+        kind,
+      })),
+      recipes: EDIT_RECIPES.filter((recipe) =>
+        recipeFits(recipe, now?.channels ?? 0)
+      ).map(({ about, calls, name }) => ({ about, edits: calls.length, name })),
+      selection: now?.selection ?? null,
+    };
+  };
+  const call: Model["agent"]["call"] = (action, [what], { source }) => {
+    const now = sound();
+    if (!now) {
+      return { error: "There is no sound yet.", ok: false };
+    }
+    if (action === "recipe") {
+      const recipe = EDIT_RECIPES.find(({ name }) => name === what);
+      if (!(recipe && recipeFits(recipe, now.channels))) {
+        return {
+          error: "No such recipe for this sound: read the list for theirs.",
+          ok: false,
+        };
+      }
+      ask(recipeEditOf(recipe, now), source);
+      return { ok: true };
+    }
+    const asked = action === "edit" ? readListedCall(String(what)) : null;
+    if (!asked) {
+      return {
+        error:
+          "An edit is one the list offers, written as a call: trim(-40), reverse.",
+        ok: false,
+      };
+    }
+    if (asked.edit.learns && !now.selection) {
+      return { error: `Select ${asked.edit.learns} first.`, ok: false };
+    }
+    ask(listedEditOf(asked.edit, asked.values, now), source);
+    return { ok: true };
+  };
+  return {
+    agent: { actions: ["edit", "recipe"], call, component: "edit-list", read },
+    id: "edit-list",
+    label: "Edit list",
+    subscribe: () => () => undefined,
+  };
+}

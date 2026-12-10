@@ -1,10 +1,4 @@
 import {
-  CaretDownIcon,
-  CaretUpIcon,
-  UploadIcon,
-  XIcon,
-} from "@phosphor-icons/react";
-import {
   type ChangeEvent,
   type DragEvent,
   type FocusEvent,
@@ -15,18 +9,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { Knob } from "@/components/audio-ui/knob";
-import { Pad, PadItem } from "@/components/audio-ui/pad";
-import type { PadOnDetails } from "@/components/audio-ui/pad/core";
-import { pitchName } from "@/components/audio-ui/pitch";
-import {
-  decibels,
-  formatPan,
-  type RackChainMix,
-  RackFrame,
-  RackMacros,
-  type RackParameter,
-} from "@/components/audio-ui/rack-panel";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,
@@ -51,8 +33,21 @@ import {
   type Rack,
   type RackChain,
   type RackMapping,
-} from "@/lib/arrangement";
+} from "@/lib/models/chain/rack";
+import { Knob } from "@/components/audio-ui/knob";
+import { Pad, PadItem } from "@/components/audio-ui/pad";
+import {
+  decibels,
+  formatPan,
+  type RackChainMix,
+  RackFrame,
+  RackMacros,
+  type RackParameter,
+} from "@/components/audio-ui/rack-panel";
 import { cn } from "@/lib/utils";
+import type { PadOnDetails } from "@/components/audio-ui/pad/core";
+import { pitchName } from "@/components/audio-ui/pitch";
+import { UploadIcon, XIcon, CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
 
 /** How many pads a bank shows, four by four. */
 const BANK = 16;
@@ -317,7 +312,7 @@ function PadMix({
           max={2}
           min={0}
           onValueChange={setGain}
-          onValueCommitted={onMixCommit}
+          onValueCommit={onMixCommit}
           size="sm"
           step={0.01}
           value={mix.gain}
@@ -332,7 +327,7 @@ function PadMix({
           max={1}
           min={-1}
           onValueChange={setPan}
-          onValueCommitted={onMixCommit}
+          onValueCommit={onMixCommit}
           size="sm"
           step={0.01}
           value={mix.pan}
@@ -463,7 +458,7 @@ function PadEditor({
               max={24}
               min={-24}
               onValueChange={tune}
-              onValueCommitted={onPadCommit}
+              onValueCommit={onPadCommit}
               size="sm"
               step={1}
               value={sound.tune}
@@ -477,7 +472,7 @@ function PadEditor({
               max={4}
               min={0.02}
               onValueChange={decay}
-              onValueCommitted={onPadCommit}
+              onValueCommit={onPadCommit}
               scale="log"
               size="sm"
               step={0.001}

@@ -1,0 +1,303 @@
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { ParameterDescriptor } from "@/lib/engine/device";
+import { createParameter, type Parameter } from "@/lib/models/parameter";
+import { useParameter } from "@/lib/models/react";
+import type { Levels } from "@/lib/models/signal/levels";
+import { returnOfSend, type Track, type Tracks } from "@/lib/models/tracks";
+import { Fader } from "@/components/audio-ui/fader";
+import { Knob } from "@/components/audio-ui/knob";
+import { Meter } from "@/components/audio-ui/meter";
+import { SWITCH_TONES } from "@/components/audio-ui/timeline";
+import { cn } from "@/lib/utils";
+
+/** A switch of a strip: an equal share of its width. */
+const SWITCH = "min-w-0 flex-1 shrink basis-0 px-0";
+
+/** Changes the strip makes to its own parameter as it follows the track: not sent back. */
+const FOLLOWING = { reason: "follow", source: "programmatic" } as const;
+
+/**
+ * A track's parameter as a Parameter of its own, for a control: it starts
+ * where the track holds the parameter and follows it (an undo, an agent),
+ * and a move of it sets the track, a drag one gesture of the tracks, so one
+ * step of undo.
+ */
+function useTrackParameter(
+  tracks: Tracks,
+  track: string,
+  descriptor: ParameterDescriptor
+): Parameter {
+  const parameter = useMemo(
+    () =>
+      createParameter(
+        { ...descriptor, id: `${track}.${descriptor.id}` },
+        { value: tracks.value(track, descriptor.id) }
+      ),
+    [descriptor, track, tracks]
+  );
+  useEffect(() => {
+    let open = false;
+    const stopOut = parameter.subscribe((change) => {
+      if (change.reason === FOLLOWING.reason) {
+        return;
+      }
+      const origin = { reason: change.reason, source: change.source };
+      if (change.type === "commit") {
+        if (open) {
+          open = false;
+          tracks.end();
+        }
+        return;
+      }
+      if (change.gesture && !open) {
+        open = tracks.begin(origin);
+      }
+      tracks.setValue(track, descriptor.id, change.value, origin);
+    });
+    const stopIn = tracks.subscribe(() => {
+      const held = tracks.value(track, descriptor.id);
+      if (held !== undefined && held !== parameter.get()) {
+        parameter.set(held, FOLLOWING);
+      }
+    });
+    return () => {
+      stopOut();
+      stopIn();
+      if (open) {
+        tracks.end();
+      }
+    };
+  }, [descriptor, parameter, track, tracks]);
+  return parameter;
+}
+
+/** A knob of a strip, a send or the pan, its short name over it. */
+function StripKnob({
+  descriptor,
+  name,
+  track,
+  tracks,
+}: {
+  descriptor: ParameterDescriptor;
+  name: string;
+  track: string;
+  tracks: Tracks;
+}) {
+  const { control } = useParameter(
+    useTrackParameter(tracks, track, descriptor)
+  );
+  return (
+    <div className="flex flex-col items-center gap-0.5">
+      <span className="max-w-full truncate text-[0.625rem] text-muted-foreground">
+        {name}
+      </span>
+      <Knob {...control} size="sm" />
+    </div>
+  );
+}
+
+/** A strip's level, each channel's level and peak drawn from the levels' source, never a render. */
+function StripMeter({ levels }: { levels: Levels }) {
+  return (
+    <Meter
+      aria-label={levels.label}
+      className="h-full"
+      data-agent-hidden=""
+      max={6}
+      min={-60}
+      scale="iec"
+      size="sm"
+      source={levels.source}
+      warnThreshold={-6}
+    />
+  );
+}
+
+/** A strip's fader and its meter, side by side, as tall as the strip leaves them. */
+function StripLevel({ levels, volume }: { levels: Levels; volume: Parameter }) {
+  const { travel } = useParameter(volume);
+  return (
+    <div className="flex min-h-0 flex-1 items-stretch justify-center gap-1">
+      <Fader {...travel} className="h-full" size="sm" />
+      <StripMeter levels={levels} />
+    </div>
+  );
+}
+
+/** A track's channel: its name, its sends, its pan, its fader beside its meter, and Solo and Mute. */
+function Strip({
+  levels,
+  track,
+  tracks,
+}: {
+  levels: Levels;
+  track: Track;
+  tracks: Tracks;
+}) {
+  const parameters = tracks.parameters(track);
+  const sends = parameters.filter(
+    (each) => returnOfSend(each.id) !== undefined
+  );
+  const solo = useCallback(
+    () => tracks.solo(track.id, undefined, false, { source: "mouse" }),
+    [track.id, tracks]
+  );
+  const mute = useCallback(
+    () => tracks.mute(track.id, undefined, { source: "mouse" }),
+    [track.id, tracks]
+  );
+  const volumeOf = parameters.find((each) => each.id === "volume");
+  const panOf = parameters.find((each) => each.id === "pan");
+  return (
+    <div
+      aria-label={track.name}
+      className="flex w-20 shrink-0 flex-col items-center gap-2 border-e px-2 py-2 last:border-e-0"
+      data-kind={track.kind ?? "audio"}
+      data-slot="mixer-strip"
+      role="group"
+    >
+      <span className="w-full truncate text-center font-medium text-xs">
+        {track.name}
+      </span>
+      {sends.map((each) => (
+        <StripKnob
+          descriptor={each}
+          key={each.id}
+          name={tracks.trackOf(returnOfSend(each.id))?.name ?? each.label}
+          track={track.id}
+          tracks={tracks}
+        />
+      ))}
+      {panOf ? (
+        <StripKnob
+          descriptor={panOf}
+          name={panOf.label}
+          track={track.id}
+          tracks={tracks}
+        />
+      ) : null}
+      {volumeOf ? (
+        <TrackLevel
+          descriptor={volumeOf}
+          levels={levels}
+          track={track.id}
+          tracks={tracks}
+        />
+      ) : (
+        <div className="min-h-0 flex-1" />
+      )}
+      <ToggleGroup
+        aria-label={`${track.name} switches`}
+        className="w-full min-w-0"
+        multiple
+        size="sm"
+        spacing={1}
+        value={[
+          ...(track.soloed ? ["solo"] : []),
+          ...(track.muted ? ["mute"] : []),
+        ]}
+        variant="outline"
+      >
+        <ToggleGroupItem
+          aria-label={`Solo ${track.name}`}
+          className={cn(SWITCH, SWITCH_TONES.solo)}
+          onClick={solo}
+          value="solo"
+        >
+          S
+        </ToggleGroupItem>
+        <ToggleGroupItem
+          aria-label={`Mute ${track.name}`}
+          className={cn(SWITCH, SWITCH_TONES.mute)}
+          onClick={mute}
+          value="mute"
+        >
+          M
+        </ToggleGroupItem>
+      </ToggleGroup>
+    </div>
+  );
+}
+
+/** A track's volume on its fader, beside its meter. */
+function TrackLevel({
+  descriptor,
+  levels,
+  track,
+  tracks,
+}: {
+  descriptor: ParameterDescriptor;
+  levels: Levels;
+  track: string;
+  tracks: Tracks;
+}) {
+  return (
+    <StripLevel
+      levels={levels}
+      volume={useTrackParameter(tracks, track, descriptor)}
+    />
+  );
+}
+
+/**
+ * A mixing console over the models: a channel for each track, then each
+ * return track, with its sends to the returns, its pan, its fader beside its
+ * meter, and Solo and Mute; and the main channel, its volume beside the
+ * main output's meter, which stays at the right while the channels scroll.
+ * Each control sets where the track holds the parameter (`tracks.setValue`),
+ * a drag one step of undo, and follows it, so an undo or an agent moves it
+ * too. Each meter draws the levels `levelsOf` gives for a track, the main
+ * output's for `null`: a player measures them (the arrangement player's
+ * `listen`).
+ */
+export function Mixer({
+  levelsOf,
+  main,
+  tracks,
+}: {
+  /** A track's levels, by its id, the main output's for `null`. */
+  levelsOf: (track: string | null) => Levels;
+  /** The main output's volume. */
+  main: Parameter;
+  tracks: Tracks;
+}) {
+  const list = useSyncExternalStore(tracks.subscribe, tracks.get, tracks.get);
+  const ordered = [
+    ...list.filter((track) => track.kind !== "return"),
+    ...list.filter((track) => track.kind === "return"),
+  ];
+  return (
+    <div
+      aria-label="Mixer"
+      className="flex h-full min-h-0 w-full min-w-0"
+      data-slot="mixer"
+      role="group"
+    >
+      <div
+        className="flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
+        data-slot="mixer-channels"
+      >
+        {ordered.map((track) => (
+          <Strip
+            key={track.id}
+            levels={levelsOf(track.id)}
+            track={track}
+            tracks={tracks}
+          />
+        ))}
+      </div>
+      <div
+        aria-label="Main"
+        className="flex w-20 shrink-0 flex-col items-center gap-2 border-s px-2 py-2"
+        data-slot="mixer-main"
+        role="group"
+      >
+        <span className="w-full truncate text-center font-medium text-xs">
+          Main
+        </span>
+        <StripLevel levels={levelsOf(null)} volume={main} />
+      </div>
+    </div>
+  );
+}

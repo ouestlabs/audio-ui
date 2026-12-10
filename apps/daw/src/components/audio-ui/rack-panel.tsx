@@ -1,7 +1,6 @@
-import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import { type ReactNode, useCallback, useState } from "react";
-import { Knob } from "@/components/audio-ui/knob";
-import { pitchName } from "@/components/audio-ui/pitch";
+import { selectProps } from "@/components/audio-ui/menu-select";
+import { commitProps } from "@/components/audio-ui/value-commit";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,8 +22,11 @@ import {
   type Rack,
   type RackChain,
   type RackMapping,
-} from "@/lib/arrangement";
+} from "@/lib/models/chain/rack";
+import { Knob } from "@/components/audio-ui/knob";
 import { cn } from "@/lib/utils";
+import { pitchName } from "@/components/audio-ui/pitch";
+import { XIcon, PlusIcon } from "@phosphor-icons/react";
 
 /** A parameter of a device inside the rack that a macro can turn. */
 export interface RackParameter {
@@ -81,7 +83,7 @@ function MacroItem<Value>({
   value: Value;
 }) {
   const pick = useCallback(() => onPick(index, value), [index, onPick, value]);
-  return <DropdownMenuItem onClick={pick}>{children}</DropdownMenuItem>;
+  return <DropdownMenuItem {...selectProps(pick)}>{children}</DropdownMenuItem>;
 }
 
 function Macro({
@@ -122,7 +124,7 @@ function Macro({
         max={1}
         min={0}
         onValueChange={change}
-        onValueCommitted={onCommit}
+        onValueCommit={onCommit}
         size="sm"
         step={0.01}
         value={value}
@@ -270,7 +272,7 @@ function RackChainRow({
         max={2}
         min={0}
         onValueChange={setGain}
-        onValueCommitted={onMixCommit}
+        onValueCommit={onMixCommit}
         size="sm"
         step={0.01}
         title="Volume"
@@ -284,7 +286,7 @@ function RackChainRow({
         max={1}
         min={-1}
         onValueChange={setPan}
-        onValueCommitted={onMixCommit}
+        onValueCommit={onMixCommit}
         size="sm"
         step={0.01}
         title="Pan"
@@ -390,7 +392,7 @@ function ZoneRow({
           max={127}
           min={0}
           onValueChange={keys}
-          onValueCommit={onCommit}
+          {...commitProps(onCommit)}
           step={1}
           value={[...zone.keys]}
         />
@@ -405,7 +407,7 @@ function ZoneRow({
           max={127}
           min={0}
           onValueChange={velocity}
-          onValueCommit={onCommit}
+          {...commitProps(onCommit)}
           step={1}
           value={zone.velocity.map(toMidi)}
         />

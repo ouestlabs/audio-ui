@@ -48,6 +48,20 @@ export {
   type ResponseMeasurement,
 } from "./measure";
 export {
+  clampOf,
+  detentOf,
+  formatOf,
+  marksOf,
+  numberScaleOf,
+  parseOf,
+  positionOf,
+  refusalOf,
+  takesOf,
+  travelStepOf,
+  valueAtPosition,
+} from "./parameter";
+export {
+  DB_SCALE,
   LINEAR_SCALE,
   LOGARITHMIC_SCALE,
   type ParameterScale,
