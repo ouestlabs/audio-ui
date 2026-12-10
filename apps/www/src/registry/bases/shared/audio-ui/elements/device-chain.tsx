@@ -528,7 +528,7 @@ function SlotFold() {
         "rotate-180 transition-transform",
         folded && "size-3.5 rotate-0"
       )}
-      glyph={glyphs.chevron}
+      glyph={glyphs.chevronRight}
     />
   );
   // Folded, the whole strip is what is pressed: this only says so, and is how the keyboard unfolds it.

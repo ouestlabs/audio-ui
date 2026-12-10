@@ -1,4 +1,4 @@
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ssr";
+import { ExternalLinkIcon } from "@audio-ui/icons/react";
 import { Link, useLocation } from "@tanstack/react-router";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,7 @@ export function MainNav({
                   target="_blank"
                   to={item.href}
                 >
-                  {item.label} <ArrowSquareOutIcon className="size-3.5" />
+                  {item.label} <ExternalLinkIcon className="size-3.5" />
                 </Link>
               ) : (
                 <Link to={item.href}>{item.label}</Link>

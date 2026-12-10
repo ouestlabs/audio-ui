@@ -321,7 +321,7 @@ function RackChainRow({
         size="icon-sm"
         variant="ghost"
       >
-        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.close} />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.x} />
       </Button>
     </li>
   );

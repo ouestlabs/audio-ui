@@ -1,4 +1,4 @@
-import { PushPinIcon } from "@phosphor-icons/react/ssr";
+import { PinIcon } from "@audio-ui/icons/react";
 import * as React from "react";
 import {
   Frame,
@@ -193,25 +193,7 @@ export function DocsTableOfContents({
               size="icon-sm"
               variant="ghost"
             >
-              <span className="relative inline-flex size-4">
-                <PushPinIcon
-                  className={cn(
-                    "absolute inset-0 size-4 transition-[opacity,transform,filter] duration-250 ease-in-out motion-reduce:scale-100 motion-reduce:blur-none motion-reduce:transition-opacity",
-                    pinned
-                      ? "scale-[0.25] opacity-0 blur-[2px]"
-                      : "scale-100 opacity-100 blur-none"
-                  )}
-                />
-                <PushPinIcon
-                  className={cn(
-                    "absolute inset-0 size-4 transition-[opacity,transform,filter] duration-250 ease-in-out motion-reduce:scale-100 motion-reduce:blur-none motion-reduce:transition-opacity",
-                    pinned
-                      ? "scale-100 opacity-100 blur-none"
-                      : "scale-[0.25] opacity-0 blur-[2px]"
-                  )}
-                  weight="fill"
-                />
-              </span>
+              <PinIcon aria-hidden="true" className="size-4" />
             </Button>
           </FrameHeader>
           <FrameContent className="flex min-h-0 flex-col">

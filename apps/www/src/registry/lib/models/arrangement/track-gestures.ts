@@ -128,10 +128,10 @@ export const headerSwitches = (track: Track) =>
       : [
           {
             action: "arm",
-            glyph: glyphs.record,
+            glyph: glyphs.arm,
             label: `Arm ${track.name}`,
             pressed: track.armed === true,
-            tone: "data-pressed:text-destructive data-pressed:[&_path]:fill-current",
+            tone: "[--icon-record:currentColor] data-pressed:text-destructive",
           } as const,
         ]),
   ] as const;
@@ -188,12 +188,12 @@ export const clipColorOn = (
 ): ClipColor | OwnColor | undefined => clip.color ?? track.color;
 
 const INSERT_AUDIO = {
-  glyph: glyphs.addaudiotrack,
+  glyph: glyphs.addAudioTrack,
   label: "Insert audio track",
   name: "add",
 } as const;
 const INSERT_MIDI = {
-  glyph: glyphs.addmiditrack,
+  glyph: glyphs.addMidiTrack,
   label: "Insert MIDI track",
   name: "addMidi",
 } as const;
@@ -217,7 +217,7 @@ const ITEMS: readonly ({
     name: "rename",
   },
   null,
-  { glyph: glyphs.chevron, label: "Fold", name: "fold" },
+  { glyph: glyphs.chevronRight, label: "Fold", name: "fold" },
   FIT,
   {
     glyph: glyphs.mute,
@@ -225,27 +225,27 @@ const ITEMS: readonly ({
     name: "mute",
   },
   {
-    glyph: glyphs.headphones,
+    glyph: glyphs.solo,
     label: "Solo",
     name: "solo",
   },
-  { glyph: glyphs.record, label: "Arm", name: "arm" },
+  { glyph: glyphs.arm, label: "Arm", name: "arm" },
   null,
   { glyph: glyphs.takes, label: "Show take lanes", name: "takes" },
   {
-    glyph: glyphs.addlane,
+    glyph: glyphs.addLane,
     label: "Insert take lane",
     name: "insertTake",
   },
   { glyph: glyphs.automation, label: "Show automation", name: "automation" },
   {
-    glyph: glyphs.addautomation,
+    glyph: glyphs.addAutomation,
     label: "Add automation lane",
     name: "addAutomation",
   },
   null,
-  { glyph: glyphs.arrowup, label: "Move up", name: "up" },
-  { glyph: glyphs.arrowdown, label: "Move down", name: "down" },
+  { glyph: glyphs.arrowUp, label: "Move up", name: "up" },
+  { glyph: glyphs.arrowDown, label: "Move down", name: "down" },
   null,
   INSERT_AUDIO,
   INSERT_MIDI,
@@ -608,13 +608,13 @@ export function bindTracks(
   });
   const kinds = make("ui-menu-content", POPUP_CLASS, [
     itemOf(
-      { glyph: glyphs.addaudiotrack, label: "Audio track" },
+      { glyph: glyphs.addAudioTrack, label: "Audio track" },
       "",
       "add",
       () => later(() => atEnd("add", keyed ? "keyboard" : "mouse"))
     ),
     itemOf(
-      { glyph: glyphs.addmiditrack, label: "MIDI track" },
+      { glyph: glyphs.addMidiTrack, label: "MIDI track" },
       "",
       "add-midi",
       () => later(() => atEnd("addMidi", keyed ? "keyboard" : "mouse"))

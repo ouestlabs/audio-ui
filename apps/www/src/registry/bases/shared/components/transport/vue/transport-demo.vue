@@ -48,7 +48,7 @@ Glyph.props = ["name"];
     :tempo="120"
   >
     <template #default="{ state }">
-      <Transport.Rewind><Glyph name="rewind" /></Transport.Rewind>
+      <Transport.Rewind><Glyph name="skipBack" /></Transport.Rewind>
       <Transport.Play>
         <Glyph :name="state.playing ? 'pause' : 'play'" />
       </Transport.Play>

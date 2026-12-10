@@ -25,7 +25,7 @@ import { iconElement } from "@audio-ui/icons/dom";
 button.append(iconElement(glyphs.loop, { className: "size-4" }));
 ```
 
-An icon takes the color of its text (`currentColor`), is `1em` wide unless `size` says otherwise, and is named for what it draws: `KnobIcon`, `TracksIcon`, `SineIcon`, `LowpassIcon`. `GlyphIcon` draws a glyph given as data, one of `glyphs` picked by name or one of an app's own: `<GlyphIcon glyph={glyphs.loop} />`. React and Vue are optional peer dependencies: without them, only the data is used.
+An icon takes the color of its text (`currentColor`), is `1em` wide unless `size` says otherwise, and is named for what it draws: `KnobIcon`, `TracksIcon`, `WaveSineIcon`, `LowpassIcon`. An icon's name is in kebab-case, as the common icon sets name the same picture (`chevron-right`, `x`, `fast-forward`), and audio.js's for its modules (`pcm-convert`): its glyph is the name in camelCase (`glyphs.fastForward`), its component the name in PascalCase with `Icon` after (`FastForwardIcon`). `GlyphIcon` draws a glyph given as data, one of `glyphs` picked by name or one of an app's own: `<GlyphIcon glyph={glyphs.loop} />`. React and Vue are optional peer dependencies: without them, only the data is used.
 
 A glyph can name a shape with `data-part`, as the metronome names its `needle`. Every provider takes `parts`, the attributes of those shapes, so an app can animate one:
 
@@ -67,9 +67,9 @@ The [Icons page](https://www.audio-ui.dev/icons) lets you search the catalog, pi
 
 ## Adding a glyph
 
-A glyph is computed from what it draws: a filter from its transfer function, a sound from its peaks, an oscillator from one period of its wave. Write its picture in `scripts/glyphs/` (`controls.ts`, `editors.ts`, `sound.ts`), in the field 2 to 22 of the 24 grid, with the helpers of `kit.ts`, then run `bun scripts/glyphs/build.ts` and the formatter: it writes `src/core/glyphs.ts` and `src/core/audiojs.ts`, which are never edited by hand. Add the glyph's entry to `src/core/catalog.ts` and its icon to the React provider (`src/providers/react/index.tsx`).
+A glyph is computed from what it draws: a filter from its transfer function, a sound from its peaks, an oscillator from one period of its wave. Write its picture in `scripts/glyphs/` (`controls.ts`, `editors.ts`, `chrome.ts`, `mixing.ts`, `sound.ts`), under its name in camelCase, in the field 2 to 22 of the 24 grid, with the helpers of `kit.ts`, then run `bun scripts/glyphs/build.ts` and the formatter: it writes `src/core/glyphs.ts` and `src/core/audiojs.ts`, which are never edited by hand. Add the glyph's entry to `src/core/catalog.ts`, under its name in kebab-case, and its icon to the React provider (`src/providers/react/index.tsx`).
 
-A shape is written with classes: `hl` a line, `br` a bar with square ends (`rn` keeps them round), `fl` a filled body, `ds` a dashed bound; `sf` the soft ink, `cy` the accent, `rd` red; `dk` a ground laid over the shapes before it, which hides what passes behind (`ground` leaves a gap along a curve); `part:<name>` names it for `parts`. In the core, a shape is `{ tag, attrs, ink?, kind?, cut? }`, built with `path`, `circle` and `rect`.
+A shape is written with classes: `hl` a line, `br` a bar with square ends (`rn` keeps them round), `fl` a filled body, `ds` a dashed bound; `sf` the soft ink, `cy` the accent, `rd` red; `dk` a ground laid over the shapes before it, which hides what passes behind (`ground` leaves a gap along a curve); `ha` a point a line runs through, the ground cut around it so the line stops short of it; `part:<name>` names it for `parts`. In the core, a shape is `{ tag, attrs, ink?, kind?, cut? }`, built with `path`, `circle` and `rect`.
 
 ### The spec
 

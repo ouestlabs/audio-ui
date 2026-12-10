@@ -9,9 +9,9 @@ import { problems, SPEC } from "./spec.ts";
 const byName = glyphs as Record<string, Glyph>;
 const only = process.argv[2]?.split(",");
 const entries = catalog.filter((entry) => !only || only.includes(entry.glyph));
-const cell = (glyph: string, name: string) => {
+const cell = (glyph: string, name: string, category: string) => {
   const shapes = byName[glyph] ?? [];
-  const found = problems(shapes, glyph);
+  const found = problems(shapes, glyph, category);
   return `<div class="c${found.length > 0 ? " f" : ""}"><div class="i">${toSvg(shapes, { size: 48 })}${toSvg(shapes, { size: 24 })}</div><b>${name}</b>${found.length > 0 ? `<i>${found.join(" · ")}</i>` : ""}</div>`;
 };
 const section = (theme: string) =>
@@ -20,12 +20,12 @@ const section = (theme: string) =>
       (category) =>
         `<h2>${category}</h2><div class="g">${entries
           .filter((e) => e.category === category)
-          .map((e) => cell(e.glyph, e.name))
+          .map((e) => cell(e.glyph, e.name, e.category))
           .join("")}</div>`
     )
     .join("")}</section>`;
 const broken = entries.filter(
-  (e) => problems(byName[e.glyph] ?? [], e.glyph).length > 0
+  (e) => problems(byName[e.glyph] ?? [], e.glyph, e.category).length > 0
 );
 await Bun.write(
   new URL("preview.html", import.meta.url),

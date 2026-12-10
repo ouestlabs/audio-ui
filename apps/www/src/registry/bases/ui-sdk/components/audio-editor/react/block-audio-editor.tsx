@@ -6,12 +6,13 @@ import {
   BitcrusherIcon,
   BotIcon,
   BusIcon,
+  CassetteTapeIcon,
   ChainIcon,
   ChorusIcon,
+  ClipboardIcon,
   CompareIcon,
   CompressorIcon,
   CopyIcon,
-  CutIcon,
   DeEsserIcon,
   DefeedbackIcon,
   DelayIcon,
@@ -50,9 +51,8 @@ import {
   NoteIcon,
   PadIcon,
   PanIcon,
-  PasteIcon,
   PcmConvertIcon,
-  PeakIcon,
+  PeakingIcon,
   PhaseIcon,
   PhaserIcon,
   PianoRollIcon,
@@ -61,31 +61,31 @@ import {
   PlusIcon,
   ProcessIcon,
   ResampleIcon,
-  RestoreIcon,
   ReverbIcon,
   ReverseIcon,
+  RotateCcwIcon,
   SaturateIcon,
-  SineIcon,
-  SparkleIcon,
+  ScissorsIcon,
+  SparklesIcon,
   SpatialIcon,
   SpectrogramIcon,
   StemsIcon,
   StereoIcon,
   StretchIcon,
   SynthIcon,
-  TapeIcon,
   ToneIcon,
   TrashIcon,
   TremoloIcon,
   TuneIcon,
   TunerIcon,
   TuningForkIcon,
-  VinylIcon,
+  VinylRecordIcon,
   VocalRemoverIcon,
   VocalsIcon,
   VoiceIcon,
   VolumeIcon,
-  WaveAreaIcon,
+  WaveareaIcon,
+  WaveSineIcon,
   WidthIcon,
 } from "@audio-ui/icons/react";
 import { createController, formatShortcut } from "@ui-sdk/core";
@@ -311,13 +311,13 @@ const GENERATORS: readonly {
   script: string;
 }[] = [
   {
-    Icon: SineIcon,
+    Icon: WaveSineIcon,
     hint: "440 Hz",
     label: "Tone",
     script: "audio(2).osc({ freq: 440 })",
   },
   {
-    Icon: WaveAreaIcon,
+    Icon: WaveareaIcon,
     hint: "Pink",
     label: "Noise",
     script: "audio(3).noise({ color: 'pink' })",
@@ -748,7 +748,7 @@ function SaveMenu({
           aria-hidden="true"
           className="size-4"
           data-icon="inline-start"
-          glyph={glyphs.download}
+          glyph={glyphs.save}
         />
         <span className="@max-2xl/bar:sr-only">Save</span>
         <span className="contents @max-2xl/bar:hidden">
@@ -823,7 +823,7 @@ function FoldedItems({
             <GlyphIcon
               aria-hidden="true"
               className="size-4"
-              glyph={glyphs.download}
+              glyph={glyphs.save}
             />
             Save
           </DropdownMenuSubTrigger>
@@ -860,7 +860,7 @@ const KIND_GLYPHS: Record<EditKind, ComponentType<IconProps>> = {
   Effect: EffectIcon,
   Filter: FilterIcon,
   Level: VolumeIcon,
-  Repair: RestoreIcon,
+  Repair: RotateCcwIcon,
   Reverb: ReverbIcon,
   Silence: DesilenceIcon,
   Space: SpatialIcon,
@@ -871,7 +871,7 @@ const KIND_GLYPHS: Record<EditKind, ComponentType<IconProps>> = {
 const EDIT_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
   allpass: PhaseIcon,
   amp: AmpIcon,
-  auto: SparkleIcon,
+  auto: SparklesIcon,
   autopan: PanIcon,
   azimuth: PhaseIcon,
   bandpass: BandpassIcon,
@@ -889,7 +889,7 @@ const EDIT_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
   distortion: DistortionIcon,
   dither: PcmConvertIcon,
   dyneq: EqIcon,
-  eq: PeakIcon,
+  eq: PeakingIcon,
   expander: GateIcon,
   fade: FadeIcon,
   flanger: FlangerIcon,
@@ -902,7 +902,7 @@ const EDIT_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
   isolate: VocalsIcon,
   leveler: LoudnessIcon,
   limiter: LimiterIcon,
-  lofi: TapeIcon,
+  lofi: CassetteTapeIcon,
   lowpass: LowpassIcon,
   lowshelf: LowshelfIcon,
   microshift: WidthIcon,
@@ -924,7 +924,7 @@ const EDIT_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
   reverse: ReverseIcon,
   specsub: DenoiseIcon,
   stretch: StretchIcon,
-  tape: TapeIcon,
+  tape: CassetteTapeIcon,
   tremolo: TremoloIcon,
   tune: TuneIcon,
   vibrato: LfoIcon,
@@ -941,13 +941,13 @@ const RECIPE_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
   "De-ess a voice": DeEsserIcon,
   Loop: LoopIcon,
   "Master a song for streaming": LoudnessIcon,
-  "Master a song, warm": TapeIcon,
+  "Master a song, warm": CassetteTapeIcon,
   "Mastering chain, dither last": MasterIcon,
   "Mix-bus glue": BusIcon,
   "Mono bass": MonoIcon,
   "Pultec low end": LowshelfIcon,
-  "Repair a damaged recording": RestoreIcon,
-  "Restore a vinyl record": VinylIcon,
+  "Repair a damaged recording": RotateCcwIcon,
+  "Restore a vinyl record": VinylRecordIcon,
   Telephone: BandpassIcon,
   "Vocal, 1176 into LA-2A": CompressorIcon,
   "Warm a vocal": SaturateIcon,
@@ -1108,7 +1108,7 @@ function recipeRows({ ask, now }: ListContext) {
 /** The one automatic edit, first of the recipes. */
 const autoRow = ({ ask }: ListContext): ListRow => ({
   about: AUTO_EDIT.about,
-  Icon: SparkleIcon,
+  Icon: SparklesIcon,
   id: "auto",
   label: AUTO_EDIT.label,
   run: (now) => ask(autoEditOf(now)),
@@ -1367,7 +1367,7 @@ function EditRow({
           <GlyphIcon
             aria-hidden="true"
             className="size-3.5"
-            glyph={glyphs.chevron}
+            glyph={glyphs.chevronRight}
           />
         ) : null}
       </span>
@@ -1630,9 +1630,9 @@ function EditList({
             >
               <GlyphIcon
                 aria-hidden="true"
-                className="size-4 rotate-180"
+                className="size-4"
                 data-icon="inline-start"
-                glyph={glyphs.chevron}
+                glyph={glyphs.chevronLeft}
               />
               {page === "Recipes" ? "Recipes" : "Edits"}
             </Button>
@@ -1673,7 +1673,7 @@ function EditList({
 const VIEW_GLYPHS: Record<string, ComponentType<IconProps>> = {
   notes: PianoRollIcon,
   spectrogram: SpectrogramIcon,
-  wave: WaveAreaIcon,
+  wave: WaveareaIcon,
 };
 
 /** The view, as the status bar's last button: its glyph, the views a press away. */
@@ -1682,7 +1682,7 @@ function ViewMenu({ parameter }: { parameter: Parameter }) {
   const current = options.find(
     (option) => String(option.value) === segmented.value
   );
-  const Glyph = VIEW_GLYPHS[segmented.value] ?? WaveAreaIcon;
+  const Glyph = VIEW_GLYPHS[segmented.value] ?? WaveareaIcon;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -1703,7 +1703,7 @@ function ViewMenu({ parameter }: { parameter: Parameter }) {
           value={segmented.value}
         >
           {options.map((option) => {
-            const Option = VIEW_GLYPHS[String(option.value)] ?? WaveAreaIcon;
+            const Option = VIEW_GLYPHS[String(option.value)] ?? WaveareaIcon;
             return (
               <DropdownMenuRadioItem
                 {...closeOnChoice}
@@ -2524,7 +2524,7 @@ function EditItems({
       disabled={!clip}
       {...selectProps(run(() => commands.paste()))}
     >
-      <PasteIcon className="size-4" />
+      <ClipboardIcon className="size-4" />
       Paste
       <ContextMenuShortcut>
         {formatShortcut(waveformShortcuts.paste)}
@@ -2551,7 +2551,7 @@ function EditItems({
   return (
     <>
       <ContextMenuItem {...selectProps(run(() => commands.cutSelection()))}>
-        <CutIcon className="size-4" />
+        <ScissorsIcon className="size-4" />
         Cut
         <ContextMenuShortcut>
           {formatShortcut(waveformShortcuts.cut)}

@@ -204,7 +204,7 @@ function DeviceBrowser({
         onClick={unfold}
         type="button"
       >
-        <GlyphIcon aria-hidden="true" glyph={glyphs.chevron} />
+        <GlyphIcon aria-hidden="true" glyph={glyphs.chevronRight} />
         <span className="rotate-180 font-medium text-xs [writing-mode:vertical-rl]">
           Library
         </span>
@@ -235,11 +235,7 @@ function DeviceBrowser({
             onClick={fold}
             type="button"
           >
-            <GlyphIcon
-              aria-hidden="true"
-              className="rotate-180"
-              glyph={glyphs.chevron}
-            />
+            <GlyphIcon aria-hidden="true" glyph={glyphs.chevronLeft} />
           </button>
         ) : null}
       </div>

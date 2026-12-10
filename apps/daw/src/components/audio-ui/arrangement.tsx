@@ -369,7 +369,7 @@ function TrackRow({
           data-track-action="fold"
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevron} />
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevronRight} />
         </button>
         <button
           aria-description={trackKindLabel(own)}
@@ -639,7 +639,7 @@ function AutomationRow({
           data-automation-reenable=""
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.restore} />
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.rotateCcw} />
         </button>
       </TimelineTrackHeader>
       <TimelineLane className="h-auto flex-1 border-b-0" gridStep={grid}>
@@ -767,7 +767,7 @@ type SoundCommands = ReturnType<typeof createController<WaveformApi>>;
 /** The edits of the selection an audio clip's right-click holds, each the waveform's own, by its key too. */
 const SOUND_TOOLS = [
   {
-    glyph: glyphs.cut,
+    glyph: glyphs.scissors,
     keys: waveformShortcuts.cut,
     label: "Cut",
     run: (commands: SoundCommands) => commands.cutSelection(),
@@ -779,7 +779,7 @@ const SOUND_TOOLS = [
     run: (commands: SoundCommands) => commands.copySelection(),
   },
   {
-    glyph: glyphs.paste,
+    glyph: glyphs.clipboard,
     keys: waveformShortcuts.paste,
     label: "Paste",
     run: (commands: SoundCommands) => commands.paste(),
@@ -913,7 +913,7 @@ function ClipNumber({
 const SOUND_VIEWS = [
   { glyph: glyphs.waveform, label: "Wave", value: "wave" },
   { glyph: glyphs.spectrogram, label: "Spectrogram", value: "spectrogram" },
-  { glyph: glyphs.midinotes, label: "Notes", value: "notes" },
+  { glyph: glyphs.midiNotes, label: "Notes", value: "notes" },
 ] as const;
 
 /** The view of the clip's sound, as a menu in its bar: the one shown named on its button. */
@@ -1256,7 +1256,7 @@ function ClipPanel({
           data-clip-view-action="toggle"
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevron} />
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevronRight} />
           <span className={CLIP_TITLE_CLASS}>{said.title}</span>
           <span className={CLIP_DETAIL_CLASS}>{said.detail}</span>
         </button>

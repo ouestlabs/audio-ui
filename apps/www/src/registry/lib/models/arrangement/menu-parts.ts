@@ -148,7 +148,7 @@ export function colorChoice(menu: HTMLElement, pick: (wanted: string) => void) {
   let now: string | null = null;
   let asked: string | null | undefined;
   const item = itemOf(
-    { glyph: glyphs.drop, label: "Colour…" },
+    { glyph: glyphs.droplet, label: "Colour…" },
     "",
     "color",
     () => {

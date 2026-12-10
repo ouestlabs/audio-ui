@@ -1,4 +1,4 @@
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ssr";
+import { RotateCcwIcon } from "@audio-ui/icons/react";
 import * as React from "react";
 import {
   AlertDialog,
@@ -62,7 +62,7 @@ export function ResetButton() {
                 Start Over
               </div>
             </div>
-            <ArrowCounterClockwiseIcon className="-translate-x-0.5" />
+            <RotateCcwIcon className="-translate-x-0.5" />
           </Button>
         }
       />

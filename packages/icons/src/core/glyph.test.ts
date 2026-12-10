@@ -4,6 +4,8 @@ import { draw, toSvg } from "./draw.ts";
 import { curveGlyph, path, SOFT_OPACITY } from "./glyph.ts";
 import * as glyphs from "./glyphs.ts";
 
+const DECLARES_WINDOW = /\bconst window\b/;
+
 const lineOf = (shape: (input: number) => number, options = {}) =>
   curveGlyph(shape, options)[0]?.attrs.d as string;
 
@@ -107,5 +109,16 @@ describe("draw", () => {
         }
       }
     }
+  });
+
+  test("the window glyph is declared under another name: a module importing it would hide `window` from the refresh code a dev server adds", async () => {
+    expect(audiojs.window).toBeDefined();
+    const files = ["glyphs.ts", "audiojs.ts"];
+    const sources = await Promise.all(
+      files.map((file) => Bun.file(new URL(file, import.meta.url)).text())
+    );
+    expect(sources.map((source) => DECLARES_WINDOW.test(source))).toEqual(
+      files.map(() => false)
+    );
   });
 });

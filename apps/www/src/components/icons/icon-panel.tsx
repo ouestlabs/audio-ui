@@ -1,12 +1,69 @@
 import { glyphs, type IconEntry, toSvg } from "@audio-ui/icons";
-import { icons } from "@audio-ui/icons/react";
+import { ChevronDownIcon, icons } from "@audio-ui/icons/react";
 import * as React from "react";
-import { ICON_SIZES, useIcons } from "@/components/icons/icons-context";
+import {
+  ICON_SIZES,
+  type IconSize,
+  useIcons,
+} from "@/components/icons/icons-context";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Kbd } from "@/components/ui/kbd";
 import { useFramework } from "@/hooks/use-framework";
+import { useIsMac } from "@/hooks/use-is-mac";
+import type { FrameworkId } from "@/lib/docs/content/frameworks";
 import { cn } from "@/lib/utils";
 
 const COPIED_MS = 1500;
+
+/** The lines that bring an icon into a file of each framework, as the usage page writes them. */
+function importOf(entry: IconEntry, framework: FrameworkId) {
+  if (framework === "react") {
+    return `import { ${entry.component} } from "@audio-ui/icons/react";`;
+  }
+  if (framework === "vue") {
+    return 'import { glyphs } from "@audio-ui/icons";\nimport { iconVNode } from "@audio-ui/icons/vue";';
+  }
+  if (framework === "svelte") {
+    return 'import { glyphs, toSvg } from "@audio-ui/icons";';
+  }
+  return 'import { glyphs } from "@audio-ui/icons";\nimport { iconElement } from "@audio-ui/icons/dom";';
+}
+
+/** The code that draws an icon in each framework at a size, its import above it. */
+function usageOf(entry: IconEntry, framework: FrameworkId, size: IconSize) {
+  const glyph = `glyphs.${entry.glyph}`;
+  if (framework === "react") {
+    return `${importOf(entry, framework)}\n\n<${entry.component} size={${size}} />`;
+  }
+  if (framework === "vue") {
+    return `${importOf(entry, framework)}\n\nconst ${entry.component} = () => iconVNode(${glyph}, { size: ${size} });`;
+  }
+  if (framework === "svelte") {
+    return `<script>\n  ${importOf(entry, framework)}\n</script>\n\n{@html toSvg(${glyph}, { size: ${size} })}`;
+  }
+  return `${importOf(entry, framework)}\n\nelement.append(iconElement(${glyph}, { size: ${size} }));`;
+}
+
+/** Whether a key press asks to copy the icon: the copy keys, with no text selected and no field being typed in. */
+function asksToCopy(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null;
+  return (
+    event.key.toLowerCase() === "c" &&
+    (event.metaKey || event.ctrlKey) &&
+    !(event.altKey || event.shiftKey) &&
+    !(
+      target?.isContentEditable ||
+      ["INPUT", "TEXTAREA"].includes(target?.tagName ?? "")
+    ) &&
+    !window.getSelection()?.toString()
+  );
+}
 
 function download(name: string, svg: string) {
   const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
@@ -39,8 +96,8 @@ function SizePick({
   size,
 }: {
   active: boolean;
-  onPick: (size: number) => void;
-  size: number;
+  onPick: (size: IconSize) => void;
+  size: IconSize;
 }) {
   const pick = React.useCallback(() => onPick(size), [onPick, size]);
   return (
@@ -77,10 +134,28 @@ function Keyword({
   );
 }
 
+/** A way to copy the icon's code, in the menu of the panel. */
+function CopyItem({
+  label,
+  onCopy,
+  text,
+}: {
+  label: string;
+  onCopy: (text: string, what: string) => void;
+  text: string;
+}) {
+  const copy = React.useCallback(
+    () => onCopy(text, `${label} copied`),
+    [label, onCopy, text]
+  );
+  return <DropdownMenuItem onClick={copy}>{label}</DropdownMenuItem>;
+}
+
 /**
  * The customizer of the icons' page: the icon picked, drawn large, the size
  * every icon is drawn at, its keywords, which search for more like it, and its
- * SVG to copy or save at that size.
+ * SVG to copy or save at that size, or the code that draws it in the reader's
+ * framework. The copy keys copy its SVG when no text is selected.
  */
 export function IconPanel() {
   const { active } = useIcons();
@@ -92,7 +167,9 @@ function IconDetails({ entry }: { entry: IconEntry }) {
   const [copied, setCopied] = React.useState("");
   const timer = React.useRef<number | undefined>(undefined);
   // The name the reader's code writes: the component in React, the glyph elsewhere.
-  const [framework] = useFramework();
+  const [chosen] = useFramework();
+  const framework = chosen ?? "react";
+  const isMac = useIsMac();
 
   const flash = React.useCallback((what: string) => {
     setCopied(what);
@@ -114,16 +191,24 @@ function IconDetails({ entry }: { entry: IconEntry }) {
   const Icon = icons[entry.name as keyof typeof icons];
   const svg = toSvg(glyphs[entry.glyph], { size });
   const name =
-    framework && framework !== "react"
-      ? `glyphs.${entry.glyph}`
-      : `${entry.name}Icon`;
+    framework === "react" ? entry.component : `glyphs.${entry.glyph}`;
   const copySvg = React.useCallback(() => copy(svg, "SVG copied"), [copy, svg]);
-  const copyName = React.useCallback(
-    () => copy(name, "Name copied"),
-    [copy, name]
+  const codeCopied = ["Usage copied", "Import copied", "Name copied"].includes(
+    copied
   );
+
+  React.useEffect(() => {
+    const copyKeys = (event: KeyboardEvent) => {
+      if (asksToCopy(event)) {
+        event.preventDefault();
+        copySvg();
+      }
+    };
+    window.addEventListener("keydown", copyKeys);
+    return () => window.removeEventListener("keydown", copyKeys);
+  }, [copySvg]);
   const save = React.useCallback(() => {
-    download(`${entry.name.toLowerCase()}.svg`, svg);
+    download(`${entry.name}.svg`, svg);
     flash("Saved");
   }, [entry.name, flash, svg]);
 
@@ -173,19 +258,35 @@ function IconDetails({ entry }: { entry: IconEntry }) {
       <div className="mt-auto flex shrink-0 flex-col gap-1.5 p-3">
         <Button onClick={copySvg} size="sm">
           {copied === "SVG copied" ? "Copied" : "Copy SVG"}
+          <Kbd className="bg-primary-foreground/15 text-primary-foreground">
+            {isMac ? "⌘C" : "Ctrl C"}
+          </Kbd>
         </Button>
         <div className="flex gap-1.5">
           <Button className="flex-1" onClick={save} size="sm" variant="outline">
             {copied === "Saved" ? "Saved" : "Download"}
           </Button>
-          <Button
-            className="flex-1"
-            onClick={copyName}
-            size="sm"
-            variant="outline"
-          >
-            {copied === "Name copied" ? "Copied" : "Copy name"}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button className="flex-1" size="sm" variant="outline" />}
+            >
+              {codeCopied ? "Copied" : "Copy code"}
+              <ChevronDownIcon aria-hidden="true" className="size-3.5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40" side="top">
+              <CopyItem
+                label="Usage"
+                onCopy={copy}
+                text={usageOf(entry, framework, size)}
+              />
+              <CopyItem
+                label="Import"
+                onCopy={copy}
+                text={importOf(entry, framework)}
+              />
+              <CopyItem label="Name" onCopy={copy} text={name} />
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         <span aria-live="polite" className="sr-only" role="status">
           {copied}

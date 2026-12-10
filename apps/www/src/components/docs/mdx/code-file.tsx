@@ -1,4 +1,4 @@
-import { CaretRightIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react/ssr";
+import { CheckIcon, ChevronRightIcon, CopyIcon } from "@audio-ui/icons/react";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { getIconForLanguageExtension } from "@/components/site/icons";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,7 @@ export function CodeFile({
           onClick={toggle}
           type="button"
         >
-          <CaretRightIcon
+          <ChevronRightIcon
             aria-hidden
             className={cn("size-3 transition-transform", open && "rotate-90")}
           />

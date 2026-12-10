@@ -92,7 +92,7 @@ function NoteEditMenuTrigger({
       }
     >
       {children}
-      <GlyphIcon className="rotate-90" glyph={glyphs.chevron} />
+      <GlyphIcon glyph={glyphs.chevronDown} />
     </DropdownMenuTrigger>
   );
 }

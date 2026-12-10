@@ -15,22 +15,38 @@
   "radii": [1, 2],
   "softOpacity": 0.45,
   "snap": 0.25,
-  "weight": [0.1, 0.26],
+  "weight": [0.09, 0.26],
   "centre": {
     "box": 1,
     "weight": 3.5
   },
-  "accent": "one, on the part a control sets or a tool does; none on an object or on a symbol drawn whole",
+  "accent": "one, on the part the glyph is about: the value a control sets, what a tool does, the part of an object it names; red stands for it where something records; a mark draws none",
   "record": "the record ink, only where something records",
+  "halo": {
+    "gap": 1.25,
+    "rule": "a point a line runs through (a dot, a small disc, a handle) has the ground cut around it, so the line stops short of it; dots that sample a soft line stay on it"
+  },
+  "outline": {
+    "bar": 3,
+    "categories": ["Files", "Interface"],
+    "rule": "the chrome of an app is drawn in lines: no filled body but a point (a slider's thumb, a handle) and a bar at most 3 thick"
+  },
   "marks": {
     "glyphs": [
-      "arrowdown",
-      "arrowup",
+      "arrowDown",
+      "arrowLeft",
+      "arrowRight",
+      "arrowUp",
       "check",
-      "chevron",
+      "chevronDown",
+      "chevronLeft",
+      "chevronRight",
+      "chevronUp",
+      "chevronsUpDown",
+      "ellipsis",
       "minus",
-      "more",
-      "plus"
+      "plus",
+      "x"
     ],
     "weight": 0.03
   }

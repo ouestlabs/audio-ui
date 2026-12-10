@@ -1,5 +1,4 @@
-import { SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react/ssr";
-
+import { SlidersHorizontalIcon, XIcon } from "@audio-ui/icons/react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import {
@@ -22,7 +21,7 @@ export function CustomizerSidebarHeader({ className }: { className?: string }) {
       )}
     >
       <h2 className="inline-flex items-center gap-1.5 px-2 font-medium text-site-foreground">
-        <SlidersHorizontalIcon className="size-4 shrink-0" weight="duotone" />
+        <SlidersHorizontalIcon className="size-4 shrink-0" />
         <span className="text-sm leading-none">Customize</span>
       </h2>
       <Tooltip>
@@ -35,7 +34,7 @@ export function CustomizerSidebarHeader({ className }: { className?: string }) {
               size="icon"
               variant="ghost"
             >
-              <XIcon weight="bold" />
+              <XIcon />
             </Button>
           }
         />

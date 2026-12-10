@@ -1,4 +1,4 @@
-import { LockSimpleIcon, LockSimpleOpenIcon } from "@phosphor-icons/react/ssr";
+import { LockIcon, LockOpenIcon } from "@audio-ui/icons/react";
 import { useCallback } from "react";
 import {
   Tooltip,
@@ -34,9 +34,9 @@ export function LockButton({
             type="button"
           >
             {locked ? (
-              <LockSimpleIcon className="size-5 text-site-foreground" />
+              <LockIcon className="size-5 text-site-foreground" />
             ) : (
-              <LockSimpleOpenIcon className="size-5 text-site-foreground" />
+              <LockOpenIcon className="size-5 text-site-foreground" />
             )}
           </button>
         }

@@ -1,11 +1,10 @@
 import {
-  ArrowBendDownLeftIcon,
-  BookIcon,
   BookOpenIcon,
-  DiamondsFourIcon,
-  MagnifyingGlassIcon,
+  ComponentIcon,
+  CornerDownLeftIcon,
+  SearchIcon,
   XIcon,
-} from "@phosphor-icons/react/ssr";
+} from "@audio-ui/icons/react";
 import { useRouter } from "@tanstack/react-router";
 import * as React from "react";
 import { copyToClipboardWithMeta } from "@/components/code/copy/copy-button";
@@ -186,10 +185,7 @@ export function CommandMenu({
             variant="secondary"
           >
             <span className="flex min-w-0 items-center gap-2">
-              <MagnifyingGlassIcon
-                aria-hidden
-                className="shrink-0 opacity-60"
-              />
+              <SearchIcon aria-hidden className="shrink-0 opacity-60" />
               <span className="truncate font-normal text-site-muted-foreground">
                 Search…
               </span>
@@ -223,7 +219,7 @@ export function CommandMenu({
                   size="icon-sm"
                   variant="ghost"
                 >
-                  <XIcon aria-hidden weight="bold" />
+                  <XIcon aria-hidden />
                 </Button>
               }
             />
@@ -253,7 +249,7 @@ export function CommandMenu({
                       onNavigate={navigate}
                       value={`Navigation ${item.label}`}
                     >
-                      <BookOpenIcon weight="fill" />
+                      <BookOpenIcon />
                       <span
                         className={cn(
                           "min-w-0 flex-1 truncate",
@@ -292,11 +288,7 @@ export function CommandMenu({
                       onNavigate={navigate}
                       value={item.name ? `${group.name} ${item.name}` : ""}
                     >
-                      {item.isComponent ? (
-                        <DiamondsFourIcon weight="fill" />
-                      ) : (
-                        <BookIcon weight="fill" />
-                      )}
+                      {item.isComponent ? <ComponentIcon /> : <BookOpenIcon />}
                       <span className="min-w-0 flex-1 truncate">
                         {item.name}
                       </span>
@@ -310,7 +302,7 @@ export function CommandMenu({
         <FrameFooter className="h-10 shrink-0 flex-row items-center gap-2 px-3 py-0 font-medium text-site-muted-foreground text-xs">
           <div className="flex shrink-0 items-center gap-2">
             <CommandMenuKbd>
-              <ArrowBendDownLeftIcon weight="fill" />
+              <CornerDownLeftIcon />
             </CommandMenuKbd>{" "}
             {selectedType === "page" || selectedType === "component"
               ? "Go to Page"

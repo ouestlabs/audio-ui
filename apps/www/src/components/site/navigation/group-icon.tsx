@@ -1,17 +1,15 @@
 import {
+  BookOpenIcon,
+  BracesIcon,
+  CpuIcon,
   KnobIcon,
+  PackageIcon,
   PlayIcon,
   RackIcon,
+  ShapesIcon,
   TracksIcon,
   WaveformIcon,
 } from "@audio-ui/icons/react";
-import {
-  BookOpenIcon,
-  BracketsCurlyIcon,
-  CpuIcon,
-  PackageIcon,
-  ShapesIcon,
-} from "@phosphor-icons/react/ssr";
 import { cn } from "@/lib/utils";
 
 const GROUP_ICONS = {
@@ -26,7 +24,7 @@ const SECTION_ICONS = {
   docs: BookOpenIcon,
   engine: CpuIcon,
   icons: ShapesIcon,
-  models: BracketsCurlyIcon,
+  models: BracesIcon,
   registry: PackageIcon,
 } as const;
 
@@ -39,7 +37,6 @@ export function SectionIcon({ current, id }: { current: boolean; id: string }) {
         "size-4 shrink-0",
         current ? "text-foreground" : "text-muted-foreground"
       )}
-      weight="fill"
     />
   ) : null;
 }

@@ -1,4 +1,4 @@
-import { PianoKeysIcon } from "@phosphor-icons/react/ssr";
+import { PianoIcon } from "@audio-ui/icons/react";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -32,7 +32,7 @@ export function MidiConnect() {
             size="icon"
             variant="outline"
           >
-            <PianoKeysIcon aria-hidden="true" />
+            <PianoIcon aria-hidden="true" />
           </Button>
         }
       />

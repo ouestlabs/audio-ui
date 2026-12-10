@@ -1,4 +1,4 @@
-import { ArrowUpRightIcon, CaretDownIcon } from "@phosphor-icons/react/ssr";
+import { ChevronDownIcon, ExternalLinkIcon } from "@audio-ui/icons/react";
 import { Link } from "@tanstack/react-router";
 import * as React from "react";
 import {
@@ -86,7 +86,7 @@ function GroupLabel({
       type="button"
     >
       {title}
-      <CaretDownIcon
+      <ChevronDownIcon
         aria-hidden="true"
         className={cn(
           "size-4 text-site-muted-foreground transition-transform",
@@ -234,7 +234,7 @@ export function MobileNav({
             target="_blank"
           >
             DAW
-            <ArrowUpRightIcon
+            <ExternalLinkIcon
               aria-hidden="true"
               className="size-4 text-site-muted-foreground"
             />

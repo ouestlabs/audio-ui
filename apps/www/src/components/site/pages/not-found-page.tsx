@@ -1,4 +1,4 @@
-import { CaretLeftIcon } from "@phosphor-icons/react/ssr";
+import { ChevronLeftIcon } from "@audio-ui/icons/react";
 import { Link } from "@tanstack/react-router";
 import { SiteFooter } from "@/components/site/layout/footer";
 import { SiteHeader } from "@/components/site/navigation/header";
@@ -17,7 +17,7 @@ export function NotFoundContent() {
         The page you're looking for doesn't exist or may have been moved.
       </p>
       <Button className="group mt-4" render={<Link to="/" />}>
-        <CaretLeftIcon
+        <ChevronLeftIcon
           aria-hidden="true"
           className="group-hover:-translate-x-0.5 opacity-60 transition-transform"
         />

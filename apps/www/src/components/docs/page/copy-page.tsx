@@ -1,4 +1,4 @@
-import { CheckIcon, CopyIcon } from "@phosphor-icons/react/ssr";
+import { CheckIcon, CopyIcon } from "@audio-ui/icons/react";
 import { useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";

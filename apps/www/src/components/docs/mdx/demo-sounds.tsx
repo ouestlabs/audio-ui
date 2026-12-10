@@ -1,4 +1,4 @@
-import { PauseIcon, PlayIcon } from "@phosphor-icons/react/ssr";
+import { PauseIcon, PlayIcon } from "@audio-ui/icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useMasterBus } from "@/registry/bases/shared/hooks/devices/use-master-bus";

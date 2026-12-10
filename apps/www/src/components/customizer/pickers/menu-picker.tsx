@@ -1,4 +1,4 @@
-import { ListIcon } from "@phosphor-icons/react/ssr";
+import { MenuIcon } from "@audio-ui/icons/react";
 import { useTheme } from "next-themes";
 import { useCallback, useEffect, useRef } from "react";
 import { LockButton } from "@/components/customizer/actions/lock-button";
@@ -136,7 +136,7 @@ export function MenuColorPicker({
             </div>
           </div>
           <div className="-translate-y-1/2 pointer-events-none absolute top-1/2 right-4 flex size-4 select-none items-center justify-center text-base text-site-foreground">
-            <ListIcon className="size-4" />
+            <MenuIcon className="size-4" />
           </div>
         </PickerTrigger>
         <PickerContent

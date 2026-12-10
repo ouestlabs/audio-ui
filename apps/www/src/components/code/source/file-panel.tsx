@@ -1,4 +1,4 @@
-import { CaretDownIcon } from "@phosphor-icons/react/ssr";
+import { ChevronDownIcon } from "@audio-ui/icons/react";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { CopyButton } from "@/components/code/copy/copy-button";
 import { getIconForLanguageExtension } from "@/components/site/icons";
@@ -80,7 +80,7 @@ export function FilePanel({
             ) : null}
             <span className="text-site-foreground">{base}</span>
           </span>
-          <CaretDownIcon
+          <ChevronDownIcon
             aria-hidden="true"
             className="ml-auto size-4 shrink-0 transition-transform motion-reduce:transition-none"
           />

@@ -1,4 +1,8 @@
-import { SawtoothIcon, SquareIcon, TriangleIcon } from "@audio-ui/icons/react";
+import {
+  WaveSawtoothIcon,
+  WaveSquareIcon,
+  WaveTriangleIcon,
+} from "@audio-ui/icons/react";
 import { type ReactNode, useCallback, useState } from "react";
 import {
   Select,
@@ -158,21 +162,21 @@ function MonoSynthPanel({
             className="h-6 px-1.5"
             value="sawtooth"
           >
-            <SawtoothIcon aria-hidden="true" className="size-4" />
+            <WaveSawtoothIcon aria-hidden="true" className="size-4" />
           </ToggleGroupItem>
           <ToggleGroupItem
             aria-label="Square wave"
             className="h-6 px-1.5"
             value="square"
           >
-            <SquareIcon aria-hidden="true" className="size-4" />
+            <WaveSquareIcon aria-hidden="true" className="size-4" />
           </ToggleGroupItem>
           <ToggleGroupItem
             aria-label="Triangle wave"
             className="h-6 px-1.5"
             value="triangle"
           >
-            <TriangleIcon aria-hidden="true" className="size-4" />
+            <WaveTriangleIcon aria-hidden="true" className="size-4" />
           </ToggleGroupItem>
         </ToggleGroup>
         <ToggleGroup

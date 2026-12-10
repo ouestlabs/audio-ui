@@ -1,4 +1,4 @@
-import { RssSimpleIcon } from "@phosphor-icons/react/ssr";
+import { RssIcon } from "@audio-ui/icons/react";
 import { FrameFooter } from "@/components/site/layout/frame";
 import { Separator } from "@/components/ui/separator";
 
@@ -34,7 +34,7 @@ function FooterLinks() {
         rel="noopener noreferrer"
         target="_blank"
       >
-        <RssSimpleIcon className="size-3" />
+        <RssIcon className="size-3" />
         RSS
       </a>
     </div>

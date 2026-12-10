@@ -2,8 +2,8 @@ import browserCollections from "fumadocs-mdx:collections/browser";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
-  ArrowUpRightIcon,
-} from "@phosphor-icons/react/ssr";
+  ExternalLinkIcon,
+} from "@audio-ui/icons/react";
 import { Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { findNeighbour } from "fumadocs-core/page-tree";
@@ -180,7 +180,7 @@ function DocsLinks({ links }: { links: { api?: string; doc?: string } }) {
           className="site-rounded-full"
           render={
             <a href={links.doc} rel="noreferrer" target="_blank">
-              Docs <ArrowUpRightIcon />
+              Docs <ExternalLinkIcon />
             </a>
           }
           variant="secondary"
@@ -191,7 +191,7 @@ function DocsLinks({ links }: { links: { api?: string; doc?: string } }) {
           className="site-rounded-full"
           render={
             <a href={links.api} rel="noreferrer" target="_blank">
-              API Reference <ArrowUpRightIcon />
+              API Reference <ExternalLinkIcon />
             </a>
           }
           variant="secondary"

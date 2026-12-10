@@ -149,7 +149,7 @@ Registry items draw the glyphs of `@audio-ui/icons`, the set's single-stroke sty
 import { glyphs } from "@audio-ui/icons";
 import { GlyphIcon } from "@audio-ui/icons/react";
 
-<GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.chevron} />
+<GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.chevronRight} />
 ```
 
 - List `@audio-ui/icons` in the item's `dependencies`: `bun test test/install-paths.test.ts` fails on an import it does not declare.

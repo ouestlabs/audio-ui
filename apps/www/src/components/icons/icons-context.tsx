@@ -1,15 +1,26 @@
 import { catalog, type IconEntry } from "@audio-ui/icons";
-import { createContext, use, useMemo, useState } from "react";
+import { parseAsNumberLiteral, parseAsString, useQueryStates } from "nuqs";
+import { createContext, use, useCallback, useMemo } from "react";
+import { useMounted } from "@/hooks/use-mounted";
 
 /** The sizes an icon is drawn and saved at, in pixels. */
 export const ICON_SIZES = [16, 24, 32] as const;
+
+export type IconSize = (typeof ICON_SIZES)[number];
+
+/** What the page shows, kept in its address (`/icons?q=filter&icon=lowpass&size=32`): a reload or a link shows the same. */
+const ADDRESS = {
+  icon: parseAsString.withDefault(""),
+  q: parseAsString.withDefault(""),
+  size: parseAsNumberLiteral(ICON_SIZES).withDefault(24),
+};
 
 const WHITESPACE = /\s+/;
 
 /** Every word of the query is in the name, the category or a keyword. */
 function matches(entry: IconEntry, query: string) {
   const words = query.toLowerCase().split(WHITESPACE).filter(Boolean);
-  const text = [entry.name, entry.category, ...entry.keywords]
+  const text = [entry.name, entry.glyph, entry.category, ...entry.keywords]
     .join(" ")
     .toLowerCase();
   return words.every((word) => text.includes(word));
@@ -21,8 +32,8 @@ interface IconsContextValue {
   query: string;
   setQuery: (query: string) => void;
   setSelected: (name: string) => void;
-  setSize: (size: number) => void;
-  size: number;
+  setSize: (size: IconSize) => void;
+  size: IconSize;
   /** The icons the search shows, in the catalog's order. */
   visible: IconEntry[];
 }
@@ -32,12 +43,33 @@ const IconsContext = createContext<IconsContextValue | null>(null);
 /**
  * What the icons' page is showing, shared by the parts of the frame around it:
  * the search in the bar, the grid, and the panel with the icon picked and its
- * size.
+ * size. Each is kept in the address, replaced as it changes.
  */
 export function IconsProvider({ children }: { children: React.ReactNode }) {
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(catalog[0]?.name ?? "");
-  const [size, setSize] = useState<number>(24);
+  const [address, setAddress] = useQueryStates(ADDRESS, { history: "replace" });
+  // The page is prerendered with no address: its first render draws what the HTML holds, then what the address says.
+  const mounted = useMounted();
+  const query = mounted ? address.q : "";
+  const selected = mounted ? address.icon : "";
+  const size = mounted ? address.size : ADDRESS.size.defaultValue;
+  const setQuery = useCallback(
+    (next: string) => {
+      setAddress({ q: next });
+    },
+    [setAddress]
+  );
+  const setSelected = useCallback(
+    (name: string) => {
+      setAddress({ icon: name });
+    },
+    [setAddress]
+  );
+  const setSize = useCallback(
+    (next: IconSize) => {
+      setAddress({ size: next });
+    },
+    [setAddress]
+  );
   const visible = useMemo(
     () => catalog.filter((entry) => matches(entry, query)),
     [query]
@@ -56,7 +88,7 @@ export function IconsProvider({ children }: { children: React.ReactNode }) {
       size,
       visible,
     }),
-    [active, query, size, visible]
+    [active, query, setQuery, setSelected, setSize, size, visible]
   );
   return <IconsContext value={value}>{children}</IconsContext>;
 }

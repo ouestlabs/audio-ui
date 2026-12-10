@@ -1,5 +1,5 @@
 import { catalog, categories } from "@audio-ui/icons";
-import { BookOpenTextIcon } from "@phosphor-icons/react/ssr";
+import { BookOpenIcon } from "@audio-ui/icons/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { IconGrid } from "@/components/icons/icon-grid";
 import { JsonLd } from "@/components/site/json-ld";
@@ -49,7 +49,7 @@ function IconsPage() {
             className="shrink-0"
             render={
               <Link params={{ _splat: "icons" }} to="/docs/$">
-                <BookOpenTextIcon className="size-3.5 opacity-60" />
+                <BookOpenIcon className="size-3.5 opacity-60" />
                 Usage
               </Link>
             }

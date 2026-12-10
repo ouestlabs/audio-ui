@@ -1,4 +1,4 @@
-import { DownloadSimpleIcon } from "@phosphor-icons/react/ssr";
+import { DownloadIcon } from "@audio-ui/icons/react";
 import { useCallback, useState } from "react";
 import { DocsComponentSource } from "@/components/code/source/docs-component-source";
 import { FilePanel } from "@/components/code/source/file-panel";
@@ -103,7 +103,7 @@ export function FileStack({
             type="button"
             variant="ghost"
           >
-            <DownloadSimpleIcon aria-hidden="true" />
+            <DownloadIcon aria-hidden="true" />
             Download .zip
           </Button>
         </div>

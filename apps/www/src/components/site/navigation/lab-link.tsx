@@ -1,4 +1,4 @@
-import { FlaskIcon } from "@phosphor-icons/react/ssr";
+import { RackIcon } from "@audio-ui/icons/react";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/lib/config";
 
@@ -12,7 +12,7 @@ export function LabLink() {
       }
       variant="outline"
     >
-      <FlaskIcon aria-hidden weight="fill" />
+      <RackIcon aria-hidden />
       <span className="max-sm:sr-only">Lab</span>
     </Button>
   );

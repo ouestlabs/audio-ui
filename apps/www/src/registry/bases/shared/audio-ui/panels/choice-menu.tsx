@@ -20,9 +20,9 @@ export function MenuCaret() {
   return (
     <GlyphIcon
       aria-hidden="true"
-      className="size-3 text-muted-foreground rotate-90"
+      className="size-3 text-muted-foreground"
       data-icon="inline-end"
-      glyph={glyphs.chevron}
+      glyph={glyphs.chevronDown}
     />
   );
 }

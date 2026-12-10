@@ -8,14 +8,15 @@ import { problems } from "./spec.ts";
 const byName = glyphs as Record<string, Glyph>;
 
 describe("the spec", () => {
-  for (const { glyph } of catalog) {
+  for (const { category, glyph } of catalog) {
     test(`${glyph} keeps every rule`, () => {
-      expect({ glyph, problems: problems(byName[glyph] ?? [], glyph) }).toEqual(
-        {
-          glyph,
-          problems: [],
-        }
-      );
+      expect({
+        glyph,
+        problems: problems(byName[glyph] ?? [], glyph, category),
+      }).toEqual({
+        glyph,
+        problems: [],
+      });
     });
   }
 });

@@ -1,4 +1,4 @@
-import { SidebarIcon, SlidersHorizontalIcon } from "@phosphor-icons/react/ssr";
+import { PanelLeftIcon, SlidersHorizontalIcon } from "@audio-ui/icons/react";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   CustomizerContext,
@@ -95,7 +95,7 @@ function NavigationToggle() {
             size="icon"
             variant="outline"
           >
-            <SidebarIcon aria-hidden />
+            <PanelLeftIcon aria-hidden />
           </Button>
         }
       />

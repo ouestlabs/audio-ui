@@ -52,7 +52,7 @@ function glyph(node: HTMLElement, name: keyof typeof glyphs) {
   {#snippet children(
     state
   )}
-    <Transport.Rewind><span use:glyph={"rewind"}></span></Transport.Rewind>
+    <Transport.Rewind><span use:glyph={"skipBack"}></span></Transport.Rewind>
     <Transport.Play>
       <span use:glyph={state.playing ? "pause" : "play"}></span>
     </Transport.Play>

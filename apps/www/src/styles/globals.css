@@ -150,6 +150,8 @@
   --invert-foreground: var(--color-zinc-50);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
+  --icon-accent: var(--primary);
+  --icon-record: var(--destructive);
 }
 
 .dark {

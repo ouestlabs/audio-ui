@@ -6,7 +6,7 @@ import {
   LowpassIcon,
   LowshelfIcon,
   NotchIcon,
-  PeakIcon,
+  PeakingIcon,
 } from "@audio-ui/icons/react";
 import { type ComponentType, useCallback } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -23,7 +23,7 @@ const FILTER_ICONS: Record<string, ComponentType<IconProps>> = {
   lowpass: LowpassIcon,
   lowshelf: LowshelfIcon,
   notch: NotchIcon,
-  peak: PeakIcon,
+  peak: PeakingIcon,
 };
 
 /** Whether a value is one of the filter types this element draws. */

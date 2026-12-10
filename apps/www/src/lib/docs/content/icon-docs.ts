@@ -9,7 +9,7 @@ export function iconCatalogTable() {
     "| --- | --- | --- | --- |",
     ...catalog.map(
       (entry) =>
-        `| ${entry.name} | \`${entry.name}Icon\` | ${entry.category} | ${entry.keywords.join(", ")} |`
+        `| ${entry.name} | \`${entry.component}\` | ${entry.category} | ${entry.keywords.join(", ")} |`
     ),
   ].join("\n");
 }

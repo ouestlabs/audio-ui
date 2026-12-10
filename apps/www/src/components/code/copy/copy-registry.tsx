@@ -1,4 +1,4 @@
-import { CheckIcon, CopyIcon } from "@phosphor-icons/react/ssr";
+import { CheckIcon, CopyIcon } from "@audio-ui/icons/react";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import {

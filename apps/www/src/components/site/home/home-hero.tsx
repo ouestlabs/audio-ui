@@ -1,4 +1,4 @@
-import { ArrowRightIcon } from "@phosphor-icons/react/ssr";
+import { ArrowRightIcon } from "@audio-ui/icons/react";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Icons } from "@/components/site/icons";
@@ -113,7 +113,7 @@ export function HomeHero() {
         <Button
           render={
             <Link to="/docs">
-              Get started <ArrowRightIcon aria-hidden weight="bold" />
+              Get started <ArrowRightIcon aria-hidden />
             </Link>
           }
         />

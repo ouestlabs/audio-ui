@@ -53,11 +53,11 @@ export const controls: Record<string, Picture> = {
     path("br rn", "M14 11V21", 1.5),
     box("fl cy", 10, 8.75, 8, 3.5, 1)
   ),
-  xypad: picture(
+  xyPad: picture(
     "A pad that holds two values: its field, and the point set across and up.",
     box("hl", 2.75, 2.75, 18.5, 18.5, 2),
     path("hl sf", "M15 3V21M3 9H21", 1.25),
-    path("br cy rn", dots([[15, 9]]), 3.5)
+    path("br cy rn ha", dots([[15, 9]]), 3.5)
   ),
   pad: picture(
     "A drum pad: its rim, and the rubber struck.",
@@ -67,7 +67,7 @@ export const controls: Record<string, Picture> = {
   ),
   piano: picture(
     "A keyboard: its white keys, the black keys between them.",
-    keys(2.5, 6, 19, 12, 5, [0, 1, 3], 7)
+    keys(2.5, 6.25, 19, 11.5, 5, [0, 1, 3], 6.75, 2)
   ),
   mute: picture(
     "A track's mute: its speaker, its sound struck out.",
@@ -81,8 +81,10 @@ export const controls: Record<string, Picture> = {
 
   // DISPLAYS
   waveform: picture(
-    "A sound drawn whole: its peaks in the soft ink, its body inside them (audio.js's).",
-    theirs("gl-waveform", (x, y) => [x, 12 + 0.85 * (y - 12)])
+    "A sound drawn whole: its peaks in the soft ink, its body inside them, lit (audio.js's).",
+    theirs("gl-waveform", (x, y) => [x, 12 + 0.85 * (y - 12)]).map((each) =>
+      each.ink ? each : { ...each, ink: "accent" as const }
+    )
   ),
   meter: picture(
     "A level meter: two channels against their scale, the peak held over one.",
@@ -118,7 +120,7 @@ export const controls: Record<string, Picture> = {
           0.25 * hump(p, 0.82, 0.07)) *
         (1 - 0.3 * p);
       const y = (x: number) => B - 17 * S((x - L) / (R - L));
-      return [...path("fl sf", under(y, L, R)), ...path("hl", plot(y))];
+      return [...path("fl sf", under(y, L, R)), ...path("hl cy", plot(y))];
     })()
   ),
   waterfall: picture(
@@ -144,7 +146,7 @@ export const controls: Record<string, Picture> = {
               ground(y, x0, x1, (k ? 1.25 : 1.75) / 2 + 0.75, base + 1, 32)
             )
           : []),
-        ...path(k ? "hl sf" : "hl", plot(y, x0, x1, 32), k ? 1.25 : 1.75),
+        ...path(k ? "hl sf" : "hl cy", plot(y, x0, x1, 32), k ? 1.25 : 1.75),
       ];
     })
   ),
@@ -169,55 +171,60 @@ export const controls: Record<string, Picture> = {
       plot((x) => 19 - 15 * ((x - L) / 20) ** 2.2, 5, R),
       1.75
     ),
-    path("br cy rn", dots([[15, 19 - 15 * (13 / 20) ** 2.2]]), 3.5)
+    path("br cy rn ha", dots([[15, 19 - 15 * (13 / 20) ** 2.2]]), 3.5)
   ),
 
   // TRANSPORT
-  play: picture("Play.", path("fl", PLAY), path("hl", PLAY)),
+  play: picture("Play.", path("fl cy", PLAY), path("hl cy", PLAY)),
   pause: picture(
     "Pause.",
-    box("fl", 6.25, 5, 3.75, 14, 1),
-    box("fl", 14, 5, 3.75, 14, 1)
+    box("fl cy", 6.25, 5, 3.75, 14, 1),
+    box("fl cy", 14, 5, 3.75, 14, 1)
   ),
-  stop: picture("Stop.", box("fl", 5.75, 5.75, 12.5, 12.5, 1.5)),
+  stop: picture("Stop.", box("fl cy", 5.75, 5.75, 12.5, 12.5, 1.5)),
   record: picture("Record.", circle("fl rd", C, C, 6.5)),
-  rewind: picture(
+  skipBack: picture(
     "Back to the start: its bar, and the way back to it.",
     path("br", "M6 5.5V18.5", 2.25),
-    path("fl", "M18.5 5.5v13L9 12z"),
-    path("hl", "M18.5 5.5v13L9 12z")
+    path("fl cy", "M18.5 5.5v13L9 12z"),
+    path("hl cy", "M18.5 5.5v13L9 12z")
   ),
-  fastforward: picture(
-    "Forward, fast.",
-    path("fl", "M4.5 7.5v9l6.5-4.5zM12.5 7.5v9l6.5-4.5z"),
-    path("hl", "M4.5 7.5v9l6.5-4.5zM12.5 7.5v9l6.5-4.5z")
+  fastForward: picture(
+    "Forward, fast: one step, and the next lit.",
+    path("fl", "M5 7v10l6.5-5z"),
+    path("hl", "M5 7v10l6.5-5z"),
+    path("fl cy", "M12.5 7v10l6.5-5z"),
+    path("hl cy", "M12.5 7v10l6.5-5z")
   ),
-  end: picture(
+  skipForward: picture(
     "On to the end: the way there, and its bar.",
-    path("fl", "M5.5 5.5v13L15 12z"),
-    path("hl", "M5.5 5.5v13L15 12z"),
+    path("fl cy", "M5.5 5.5v13L15 12z"),
+    path("hl cy", "M5.5 5.5v13L15 12z"),
     path("br", "M18 5.5V18.5", 2.25)
   ),
-  previousmarker: picture(
+  previousMarker: picture(
     "Back to the locator before: its flag, and the way back to it.",
     path("hl", "M5 4.5V19.5"),
     path("fl", "M5 4.5H10L8.75 6.75L10 9H5Z"),
-    path("fl", "M20 6.5v11l-7.5-5.5z"),
-    path("hl", "M20 6.5v11l-7.5-5.5z")
+    path("fl cy", "M20 6.5v11l-7.5-5.5z"),
+    path("hl cy", "M20 6.5v11l-7.5-5.5z")
   ),
-  nextmarker: picture(
+  nextMarker: picture(
     "On to the next locator: the way there, and its flag.",
-    path("fl", "M4 6.5v11l7.5-5.5z"),
-    path("hl", "M4 6.5v11l7.5-5.5z"),
+    path("fl cy", "M4 6.5v11l7.5-5.5z"),
+    path("hl cy", "M4 6.5v11l7.5-5.5z"),
     path("hl", "M19 4.5V19.5"),
     path("fl", "M19 4.5H14L15.25 6.75L14 9H19Z")
   ),
   loop: picture(
-    "A loop: two arrows going round.",
+    "A loop: two arrows going round, the one going on lit.",
+    path(
+      "hl cy",
+      "M3.5 12V9.75A2.75 2.75 0 0 1 6.25 7H19.5M16.5 4L19.5 7L16.5 10"
+    ),
     path(
       "hl",
-      "M3.5 12V9.75A2.75 2.75 0 0 1 6.25 7H19.5M16.5 4L19.5 7L16.5 10M20.5 12V14.25A2.75 2.75 0 0 1 17.75 17H4.5M7.5 20L4.5 17L7.5 14",
-      1.75
+      "M20.5 12V14.25A2.75 2.75 0 0 1 17.75 17H4.5M7.5 20L4.5 17L7.5 14"
     )
   ),
   metronome: picture(
@@ -227,35 +234,35 @@ export const controls: Record<string, Picture> = {
     path("hl cy part:needle", "M12.1 15.1L18.1 7.1"),
     path("br cy rn part:needle", dots([[16.55, 9.17]]), 3)
   ),
-  punchin: picture(
+  punchIn: picture(
     "Recording from a place: the sound already there before its bar, the sound recorded after it.",
     path("br sf rn", spikes([3, 5.75, 8.5], [3, 5, 3.5])),
     path("br", "M11.5 3.5V20.5", 2),
     path("br rd rn", spikes([14.5, 17.5, 20.5], [5, 7.5, 4]))
   ),
-  punchout: picture(
+  punchOut: picture(
     "Recording until a place: the sound recorded before its bar, the sound already there after it.",
     path("br rd rn", spikes([3.5, 6.5, 9.5], [4, 7.5, 5])),
     path("br", "M12.5 3.5V20.5", 2),
     path("br sf rn", spikes([15.5, 18.25, 21], [3.5, 5, 3]))
   ),
-  countin: picture(
+  countIn: picture(
     "The beats counted before the bar, the first accented.",
-    path("br cy rn", dots([[4.5, C]]), 3.5),
+    path("br cy rn", dots([[4, C]]), 3.5),
     path(
       "br rn",
       dots([
-        [9.25, C],
-        [14, C],
+        [8.5, C],
+        [13, C],
       ]),
       3.5
     ),
-    path("br", "M19.5 4V20", 2)
+    path("hl", "M18 5V19", 1.75)
   ),
-  automationarm: picture(
+  automationArm: picture(
     "Automation armed: the line written on its lane, and the dot that writes it.",
     path("hl sf", "M2.5 20.5H21.5", 1.25),
-    path("hl", "M2.5 17H7.5L13 8.5H16", 1.75),
+    path("hl", "M2.5 17H7.5L13 8.5H14.75", 1.75),
     circle("fl rd", 19, 8.5, 2.75)
   ),
 };

@@ -1,4 +1,4 @@
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/ssr";
+import { SearchIcon } from "@audio-ui/icons/react";
 import type { CommandMenuGroup } from "@/components/site/navigation/command-menu";
 import { Button } from "@/components/ui/button";
 import { lazyComponent } from "@/lib/lazy";
@@ -17,7 +17,7 @@ const CommandMenu = lazyComponent(
         tabIndex={-1}
         variant="secondary"
       >
-        <MagnifyingGlassIcon className="size-4 shrink-0 opacity-60" />
+        <SearchIcon className="size-4 shrink-0 opacity-60" />
       </Button>
     ),
   }

@@ -363,7 +363,7 @@ function PadMix({
         size="icon"
         variant="ghost"
       >
-        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.close} />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.x} />
       </Button>
     </>
   );
@@ -669,8 +669,8 @@ function DrumRackPanel({
           >
             <GlyphIcon
               aria-hidden="true"
-              className="size-4 rotate-90"
-              glyph={glyphs.chevron}
+              className="size-4"
+              glyph={glyphs.chevronDown}
             />
           </Button>
           <span className="flex-1 text-center text-muted-foreground text-xs tabular-nums">
@@ -685,8 +685,8 @@ function DrumRackPanel({
           >
             <GlyphIcon
               aria-hidden="true"
-              className="size-4 -rotate-90"
-              glyph={glyphs.chevron}
+              className="size-4"
+              glyph={glyphs.chevronUp}
             />
           </Button>
         </div>

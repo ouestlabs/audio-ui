@@ -215,7 +215,7 @@ function Bar({
             <GlyphIcon
               aria-hidden="true"
               className="size-4"
-              glyph={glyphs.more}
+              glyph={glyphs.ellipsis}
             />
           </PopoverTrigger>
           <PopoverContent
