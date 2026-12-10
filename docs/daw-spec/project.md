@@ -42,3 +42,7 @@ Test: apps/daw/test/browser/run.ts "PRJ-009"
 ### PRJ-010 The first visit plays a song
 A browser that keeps no project opens the song the site's hero plays (`public/demo/hero.audioui`): drums, bass, organ, lead and pad, every part MIDI, so Play sounds at once with nothing to load. It is the project from then on, saved as any other; New project still starts from the empty tracks. When the song cannot be read, the first visit opens a new project.
 Test: checked by hand in the production build, on a browser with nothing kept.
+
+### PRJ-011 Projects of the previous version
+A project the version before the models kept, in the browser or in a folder, opens in this one: its time counted in beats at its tempo, each track's mix and sends as its values in dB, its notes as sources, its recordings decoded, its volume and pan envelopes as automation. What the models have no place for (a clip's gain, warp markers, transposition, scale and swing, the main track's devices, the automation of devices) is left out, and the app says which. The project is kept in the new format at once; the older files stay where they were.
+Test: apps/daw/test/older-project.test.ts "PRJ-011", apps/daw/test/folder.test.ts "PRJ-006 and PRJ-007"

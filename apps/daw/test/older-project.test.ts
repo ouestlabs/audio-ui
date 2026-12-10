@@ -6,7 +6,7 @@ const hero = (await Bun.file(
   `${import.meta.dir}/../public/demo/hero.audioui`
 ).json()) as { doc: OlderDocument };
 
-describe("PRJ-010 a project of the previous version", () => {
+describe("PRJ-011 a project of the previous version", () => {
   const { data, lost, mainVolume } = fromOlderDocument(hero.doc, new Map());
 
   test("its time is counted in beats at its tempo", () => {

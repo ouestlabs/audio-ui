@@ -10,34 +10,20 @@
 
 import { type Browser, chromium } from "playwright-core";
 import { checks as arrangement } from "./checks/arrangement";
-import { checks as audioClips } from "./checks/audio-clips";
-import { checks as automation } from "./checks/automation";
 import { checks as devices } from "./checks/devices";
-import { checks as engine } from "./checks/engine";
 import { checks as exportChecks } from "./checks/export";
-import { checks as gaps } from "./checks/gaps";
-import { checks as midi } from "./checks/midi";
 import { checks as mixer } from "./checks/mixer";
 import { checks as project } from "./checks/project";
-import { checks as recording } from "./checks/recording";
-import { checks as shortcuts } from "./checks/shortcuts";
 import { checks as transport } from "./checks/transport";
 import type { Checks } from "./helpers";
 
 const checks: Checks = {
-  ...engine,
   ...arrangement,
   ...transport,
-  ...exportChecks,
-  ...midi,
   ...devices,
-  ...shortcuts,
   ...mixer,
-  ...recording,
-  ...automation,
-  ...audioClips,
-  ...gaps,
   ...project,
+  ...exportChecks,
 };
 
 const wanted = process.argv.slice(2);

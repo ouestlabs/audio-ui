@@ -34,7 +34,7 @@ Status: open.
 ### G-040 The browser suite checks the older screen
 `apps/daw/test/browser` drives the screen of the previous version, so most of its checks fail on the workstation over the models, and the performance harness, built on the previous engine, is gone.
 Fix: the checks rewritten over the registry's parts, a spec file at a time; the harness over the arrangement player.
-Status: open.
+Status: partial: the suite drives the workstation over the models again, 12 checks (ARR-005, ARR-006, ARR-009, TRN-001, DEV-003, MIX-001, PRJ-001, PRJ-006 and PRJ-007, PRJ-009, PRJ-011, EXP-002 and EXP-003, EXP-008). A rule whose Test still names a browser check of the previous screen has none yet, and the performance harness is to write again.
 
 ### G-041 No line shows where a dropped file lands
 Files dropped on the arrangement land at the time under the pointer, but nothing shows where while they are carried over a track. Breaks ARR-005 in part.
