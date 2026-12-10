@@ -1,19 +1,6 @@
 import { useSway, Wordmark } from "@audio-ui/brand/wordmark";
 import { glyphs } from "@audio-ui/icons";
 import { GlyphIcon } from "@audio-ui/icons/react";
-import {
-  ArrowUUpLeftIcon,
-  ArrowUUpRightIcon,
-  DownloadSimpleIcon,
-  FilePlusIcon,
-  FloppyDiskBackIcon,
-  FloppyDiskIcon,
-  FolderOpenIcon,
-  GearSixIcon,
-  KeyboardIcon,
-  SidebarSimpleIcon,
-  UploadSimpleIcon,
-} from "@phosphor-icons/react";
 import { formatShortcut } from "@ui-sdk/core";
 import {
   type ChangeEvent,
@@ -44,7 +31,7 @@ import type { Clips } from "@/lib/models/clips";
 import { historyShortcuts } from "@/lib/models/history";
 import type { Selection } from "@/lib/models/selection";
 
-/** An audio glyph in a menu item. */
+/** A glyph of the package in a menu item: the menus draw only the package's own. */
 const glyph = (name: keyof typeof glyphs) => (
   <GlyphIcon className="size-4 shrink-0" glyph={glyphs[name]} />
 );
@@ -281,7 +268,7 @@ export function TopBar({
             <MenubarGroup>
               <CommandItem
                 confirm="Closes this project and opens an empty one in its place"
-                icon={<FilePlusIcon />}
+                icon={glyph("newfile")}
                 label="New project"
                 run={onNew}
               />
@@ -291,19 +278,19 @@ export function TopBar({
                 <MenubarSeparator />
                 <MenubarGroup>
                   <CommandItem
-                    icon={<FolderOpenIcon />}
+                    icon={glyph("folder")}
                     keys={appShortcuts.open}
                     label="Open project…"
                     run={onOpen}
                   />
                   <CommandItem
-                    icon={<FloppyDiskIcon />}
+                    icon={glyph("save")}
                     keys={appShortcuts.save}
                     label="Save"
                     run={onSave}
                   />
                   <CommandItem
-                    icon={<FloppyDiskBackIcon />}
+                    icon={glyph("saveas")}
                     keys={appShortcuts.saveAs}
                     label="Save as…"
                     run={onSaveAs}
@@ -320,7 +307,7 @@ export function TopBar({
               />
               <CommandItem
                 confirm="Closes this project and opens the file picked in its place"
-                icon={<DownloadSimpleIcon />}
+                icon={glyph("download")}
                 label="Import DAWproject…"
                 run={pickProject}
               />
@@ -332,7 +319,7 @@ export function TopBar({
                 run={onExport}
               />
               <CommandItem
-                icon={<UploadSimpleIcon />}
+                icon={glyph("upload")}
                 label="Export DAWproject…"
                 run={onExportProject}
               />
@@ -340,7 +327,7 @@ export function TopBar({
             <MenubarSeparator />
             <MenubarGroup>
               <CommandItem
-                icon={<GearSixIcon />}
+                icon={glyph("settings")}
                 keys={appShortcuts.settings}
                 label="Settings…"
                 run={onSettings}
@@ -354,14 +341,14 @@ export function TopBar({
             <MenubarGroup>
               <CommandItem
                 disabled={!undoable}
-                icon={<ArrowUUpLeftIcon />}
+                icon={glyph("undo")}
                 keys={historyShortcuts.undo}
                 label="Undo"
                 run={history.undo}
               />
               <CommandItem
                 disabled={!redoable}
-                icon={<ArrowUUpRightIcon />}
+                icon={glyph("redo")}
                 keys={historyShortcuts.redo}
                 label="Redo"
                 run={history.redo}
@@ -419,7 +406,7 @@ export function TopBar({
           <MenubarContent className="min-w-56">
             <MenubarGroup>
               <CommandItem
-                icon={<SidebarSimpleIcon />}
+                icon={glyph("sidebar")}
                 keys={appShortcuts.library}
                 label="Library"
                 run={commands.library}
@@ -450,7 +437,7 @@ export function TopBar({
           <MenubarContent className="min-w-56">
             <MenubarGroup>
               <CommandItem
-                icon={<KeyboardIcon />}
+                icon={glyph("keyboard")}
                 label="Keyboard shortcuts"
                 run={onShortcuts}
               />

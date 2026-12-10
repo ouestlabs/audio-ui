@@ -206,6 +206,17 @@ export const FitIcon = createIcon(glyphs.fit, "FitIcon");
 export const CheckIcon = createIcon(glyphs.check, "CheckIcon");
 export const CutIcon = createIcon(glyphs.cut, "CutIcon");
 export const CopyIcon = createIcon(glyphs.copy, "CopyIcon");
+export const NewFileIcon = createIcon(glyphs.newfile, "NewFileIcon");
+export const FolderIcon = createIcon(glyphs.folder, "FolderIcon");
+export const SaveIcon = createIcon(glyphs.save, "SaveIcon");
+export const SaveAsIcon = createIcon(glyphs.saveas, "SaveAsIcon");
+export const DownloadIcon = createIcon(glyphs.download, "DownloadIcon");
+export const UploadIcon = createIcon(glyphs.upload, "UploadIcon");
+export const SettingsIcon = createIcon(glyphs.settings, "SettingsIcon");
+export const UndoIcon = createIcon(glyphs.undo, "UndoIcon");
+export const RedoIcon = createIcon(glyphs.redo, "RedoIcon");
+export const KeyboardIcon = createIcon(glyphs.keyboard, "KeyboardIcon");
+export const SidebarIcon = createIcon(glyphs.sidebar, "SidebarIcon");
 export const PasteIcon = createIcon(glyphs.paste, "PasteIcon");
 export const DuplicateIcon = createIcon(glyphs.duplicate, "DuplicateIcon");
 export const TrashIcon = createIcon(glyphs.trash, "TrashIcon");
@@ -432,6 +443,17 @@ export const icons = {
   Contrast: ContrastIcon,
   Convert: ConvertIcon,
   Copy: CopyIcon,
+  NewFile: NewFileIcon,
+  Folder: FolderIcon,
+  Save: SaveIcon,
+  SaveAs: SaveAsIcon,
+  Download: DownloadIcon,
+  Upload: UploadIcon,
+  Settings: SettingsIcon,
+  Undo: UndoIcon,
+  Redo: RedoIcon,
+  Keyboard: KeyboardIcon,
+  Sidebar: SidebarIcon,
   CopyToTrack: CopyToTrackIcon,
   CountIn: CountInIcon,
   Crate: CrateIcon,

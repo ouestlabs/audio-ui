@@ -663,6 +663,102 @@ export const importaudio: Glyph = [
   path("M21.5 12H15.75M18.75 9L15.75 12L18.75 15", { ink: "accent" }),
 ];
 
+/** A new project: a page, and what is added to it. */
+export const newfile: Glyph = [
+  path("M5.75 2.75H13.25L18.25 7.75V21.25H5.75ZM13.25 2.75V7.75H18.25"),
+  path("M12 11.25V17.25M9 14.25H15", { ink: "accent" }),
+];
+
+/** A project opened: a folder, and its flap lifted. */
+export const folder: Glyph = [
+  path(
+    "M2.75 18.75V5.25A1.5 1.5 0 0 1 4.25 3.75H9.25L11.25 6.25H18.25A1.5 1.5 0 0 1 19.75 7.75V9.75"
+  ),
+  path(
+    "M2.75 18.75L5.25 11.25A1.5 1.5 0 0 1 6.67 10.25H20.5A1 1 0 0 1 21.45 11.57L19.09 18.73A1.5 1.5 0 0 1 17.67 19.75H3.75A1 1 0 0 1 2.75 18.75Z"
+  ),
+];
+
+/** Save: a disk, its label and its shutter. */
+export const save: Glyph = [
+  path(
+    "M3.25 4.75A1.5 1.5 0 0 1 4.75 3.25H16.5L20.75 7.5V19.25A1.5 1.5 0 0 1 19.25 20.75H4.75A1.5 1.5 0 0 1 3.25 19.25Z"
+  ),
+  path("M7.75 3.25V7.75H14.75V3.25", { ink: "soft" }),
+  path("M7.25 20.75V14.25H16.75V20.75", { ink: "soft" }),
+];
+
+/** Save as: the disk, written again under another name. */
+export const saveas: Glyph = [
+  path(
+    "M12.5 20.75H4.75A1.5 1.5 0 0 1 3.25 19.25V4.75A1.5 1.5 0 0 1 4.75 3.25H16.5L20.75 7.5V11.5"
+  ),
+  path("M7.75 3.25V7.75H14.75V3.25", { ink: "soft" }),
+  path("M7.25 20.75V14.25H11.5", { ink: "soft" }),
+  path("M14.75 21.25V19.25L19.75 14.25L21.75 16.25L16.75 21.25Z", {
+    ink: "accent",
+  }),
+];
+
+/** Taken in: an arrow down into the tray it lands in. */
+export const download: Glyph = [
+  path(
+    "M3.75 15.25V19.25A1.5 1.5 0 0 0 5.25 20.75H18.75A1.5 1.5 0 0 0 20.25 19.25V15.25"
+  ),
+  path("M12 3.25V14.25M7.75 10L12 14.25L16.25 10", { ink: "accent" }),
+];
+
+/** Sent out: an arrow up out of the tray it leaves. */
+export const upload: Glyph = [
+  path(
+    "M3.75 15.25V19.25A1.5 1.5 0 0 0 5.25 20.75H18.75A1.5 1.5 0 0 0 20.25 19.25V15.25"
+  ),
+  path("M12 14.25V3.25M7.75 7.5L12 3.25L16.25 7.5", { ink: "accent" }),
+];
+
+/** Settings: three sliders, each set somewhere along its line. */
+export const settings: Glyph = [
+  path("M3.5 6H20.5M3.5 12H20.5M3.5 18H20.5", { ink: "soft" }),
+  circle(15, 6, 2.25, { cut: true }),
+  circle(8, 12, 2.25, { cut: true }),
+  circle(13, 18, 2.25, { cut: true }),
+  circle(15, 6, 2.25),
+  circle(8, 12, 2.25),
+  circle(13, 18, 2.25),
+];
+
+/** Undo: back the way the last edit came. */
+export const undo: Glyph = [
+  path("M8.5 4.75L4.25 9L8.5 13.25"),
+  path("M4.25 9H14.25A5.25 5.25 0 0 1 14.25 19.5H8.75"),
+];
+
+/** Redo: the edit undone, made again. */
+export const redo: Glyph = [
+  path("M15.5 4.75L19.75 9L15.5 13.25"),
+  path("M19.75 9H9.75A5.25 5.25 0 0 0 9.75 19.5H15.25"),
+];
+
+/** The keys: a keyboard, its rows of keys and its space bar. */
+export const keyboard: Glyph = [
+  rect(2.75, 5.75, 18.5, 12.5, 2),
+  path(
+    "M6.5 9.5h0M10 9.5h0M14 9.5h0M17.5 9.5h0M6.5 12.5h0M10 12.5h0M14 12.5h0M17.5 12.5h0",
+    {
+      ink: "soft",
+      width: 2.5,
+    }
+  ),
+  path("M8.5 15.25H15.5"),
+];
+
+/** A side panel: the window, its sidebar set apart. */
+export const sidebar: Glyph = [
+  rect(2.75, 3.75, 18.5, 16.5, 2),
+  path("M5.25 7.5H6.75M5.25 10.5H6.75M5.25 13.5H6.75", { ink: "soft" }),
+  path("M9.25 3.75V20.25"),
+];
+
 /** A sound sent out: its file, and the arrow out of it. */
 export const exportaudio: Glyph = [
   path("M2.75 2.75H10.25L13.75 6.25V21.25H2.75ZM10.25 2.75V6.25H13.75"),
