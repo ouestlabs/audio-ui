@@ -621,7 +621,7 @@ const commands = createController<WaveformApi>();
 Every option of the Root, below, is a prop of `Waveform`, which passes the GPU painters as `paint` unless you give your own.
 
 <TypeTable title="Components">
-<TypeRow name={"Waveform"}>The editor: the sound, its rulers and handles. `grid`, `levelRuler` and `ruler` show the grid, the level ruler and the time ruler with its scrollbar; `variant="playhead"` the playhead and its thumb. Its tracks' buttons follow `tracks`, its edits' handles `selectable` and `editable`, its markers' strip `markers`.</TypeRow>
+<TypeRow name={"Waveform"}>The editor: the sound, its rulers and handles. `grid`, `levelRuler` and `ruler` show the grid, the level ruler and the time ruler with its scrollbar; `variant="playhead"` the playhead and its thumb, the line alone with `thumb={false}`. Its tracks' buttons follow `tracks`, its edits' handles `selectable` and `editable`, its markers' strip `markers`.</TypeRow>
 <TypeRow name={"WaveformRegion"}>A stretch laid over the sound, `value` or `defaultValue`, with `onValueChange` and `onValueCommit`, `minLength`, `movable` and `disabled`.</TypeRow>
 <TypeRow name={"WaveformRegionHandle"}>An edge of the region it is in, `edge="start"` or `"end"`, with its range input.</TypeRow>
 <TypeRow name={"WaveformMarker"}>A line at `value`, with its children as a label.</TypeRow>

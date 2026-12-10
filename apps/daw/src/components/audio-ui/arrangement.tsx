@@ -810,6 +810,7 @@ function ClipSound({
         ruler
         source={position}
         step={sound.steps.small}
+        thumb={false}
         variant="playhead"
       >
         {sound.loop ? (
