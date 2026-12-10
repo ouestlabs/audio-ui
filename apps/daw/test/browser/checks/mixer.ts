@@ -34,4 +34,74 @@ export const checks: Checks = {
         `the channels are ${channels.join(", ")}`
       );
     },
+  "MIX-002: each channel fits the panel, its fader and meter above its Solo and Mute, nothing scrolling down":
+    async (browser) => {
+      const page = await open(browser);
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const laid = await page.evaluate(() => {
+        const list = document.querySelector('[data-slot="mixer-channels"]');
+        const strips = [
+          ...document.querySelectorAll('[data-slot="mixer-strip"]'),
+        ];
+        const overlaps = strips.flatMap((strip) => {
+          const switches = strip
+            .querySelector('[role="group"][aria-label$="switches"]')
+            ?.getBoundingClientRect();
+          const lowest = Math.max(
+            ...[
+              ...strip.querySelectorAll(
+                '[data-slot="fader-control"], [data-slot="meter"]'
+              ),
+            ].map((part) => part.getBoundingClientRect().bottom)
+          );
+          return switches &&
+            (lowest > switches.top + 0.5 ||
+              switches.bottom > strip.getBoundingClientRect().bottom + 0.5)
+            ? [strip.getAttribute("aria-label")]
+            : [];
+        });
+        const fader = strips[0]
+          ?.querySelector('[data-slot="fader-control"]')
+          ?.getBoundingClientRect().height;
+        return {
+          down: list ? list.scrollHeight - list.clientHeight : -1,
+          fader: fader ?? 0,
+          overlaps,
+        };
+      });
+      assert(
+        laid.overlaps.length === 0,
+        `under the switches: ${laid.overlaps.join(", ")}`
+      );
+      assert(laid.down <= 0, `the channels scroll down ${laid.down} px`);
+      assert(laid.fader > 40, `a fader is ${laid.fader} px tall`);
+    },
+
+  "MIX-015: folded, the panel under the arrangement is no taller than its bar, and opens as tall as it was":
+    async (browser) => {
+      const page = await open(browser);
+      const height = () =>
+        page.evaluate(
+          () =>
+            document.getElementById("panel")?.getBoundingClientRect().height ??
+            0
+        );
+      const opened = await height();
+      await page.getByRole("button", { name: "Fold the panel" }).click();
+      await page.waitForFunction(
+        () =>
+          (document.getElementById("panel")?.getBoundingClientRect().height ??
+            0) <= 48
+      );
+      await page.getByRole("button", { name: "Open the panel" }).click();
+      await page.waitForFunction(
+        (was) =>
+          Math.abs(
+            (document.getElementById("panel")?.getBoundingClientRect().height ??
+              0) - was
+          ) < 2,
+        opened
+      );
+      assert(opened > 100, `the panel opens ${opened} px tall`);
+    },
 };

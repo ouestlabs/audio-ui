@@ -119,20 +119,14 @@ export function TopBar({
   );
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b px-3">
-      <Button
-        className="w-fit shrink-0 pl-2"
-        render={
-          <Link
-            aria-label="audio/ui daw, home"
-            className="flex items-center"
-            draggable={false}
-            to="/"
-          >
-            <Wordmark className="text-foreground text-xl" tag="daw" />
-          </Link>
-        }
-        variant="ghost"
-      />
+      <Link
+        aria-label="audio/ui daw, home"
+        className="flex shrink-0 items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        draggable={false}
+        to="/"
+      >
+        <Wordmark className="text-foreground text-xl" tag="daw" />
+      </Link>
       <Separator orientation="vertical" />
       <div className="min-w-0 flex-1" data-agent-hidden>
         <TransportBar

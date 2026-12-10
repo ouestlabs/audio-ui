@@ -1,5 +1,5 @@
-import { FadersIcon, KnobIcon } from "@audio-ui/icons/react";
-import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { glyphs } from "@audio-ui/icons";
+import { FadersIcon, GlyphIcon, KnobIcon } from "@audio-ui/icons/react";
 import { type ReactNode, useCallback } from "react";
 import { TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -62,10 +62,9 @@ export function PanelBar({
             onClick={open}
             type="button"
           />
-          <CaretRightIcon
-            aria-hidden="true"
-            className="pointer-events-none relative size-3 text-muted-foreground"
-            weight="fill"
+          <GlyphIcon
+            className="pointer-events-none relative size-4 shrink-0 text-muted-foreground"
+            glyph={glyphs.chevron}
           />
         </>
       ) : (
@@ -76,7 +75,11 @@ export function PanelBar({
           onClick={fold}
           type="button"
         >
-          <CaretDownIcon aria-hidden="true" className="size-3" weight="fill" />
+          {/* The clip view's chevron, turned down while it is open. */}
+          <GlyphIcon
+            className="size-4 shrink-0 rotate-90"
+            glyph={glyphs.chevron}
+          />
         </button>
       )}
       <span className="pointer-events-none relative min-w-0 flex-1 truncate font-medium">
