@@ -114,11 +114,11 @@ function StripMeter({ levels }: { levels: Levels }) {
   );
 }
 
-/** A strip's fader and its meter, side by side, as tall as the strip leaves them. */
+/** A strip's fader and its meter, side by side, as tall as the strip leaves them and never shorter than a fader can be read: a shorter mixer scrolls. */
 function StripLevel({ levels, volume }: { levels: Levels; volume: Parameter }) {
   const { travel } = useParameter(volume);
   return (
-    <div className="flex min-h-0 flex-1 items-stretch justify-center gap-1">
+    <div className="flex min-h-24 flex-1 items-stretch justify-center gap-1">
       <Fader {...travel} className="h-full" size="sm" />
       <StripMeter levels={levels} />
     </div>
@@ -152,7 +152,7 @@ function Strip({
   return (
     <div
       aria-label={track.name}
-      className="flex w-20 shrink-0 flex-col items-center gap-2 border-e px-2 py-2 last:border-e-0"
+      className="flex min-h-min w-20 shrink-0 flex-col items-center gap-2 border-e px-2 py-2 last:border-e-0"
       data-kind={track.kind ?? "audio"}
       data-slot="mixer-strip"
       role="group"
@@ -244,7 +244,8 @@ function TrackLevel({
  * A mixing console over the models: a channel for each track, then each
  * return track, with its sends to the returns, its pan, its fader beside its
  * meter, and Solo and Mute; and the main channel, its volume beside the
- * main output's meter, which stays at the right while the channels scroll.
+ * main output's meter, which stays at the right while the channels scroll,
+ * across and, where it is too short for a channel's sends and fader, down.
  * Each control sets where the track holds the parameter (`tracks.setValue`),
  * a drag one step of undo, and follows it, so an undo or an agent moves it
  * too. Each meter draws the levels `levelsOf` gives for a track, the main
@@ -275,7 +276,7 @@ export function Mixer({
       role="group"
     >
       <div
-        className="flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
+        className="flex min-w-0 flex-1 overflow-auto"
         data-slot="mixer-channels"
       >
         {ordered.map((track) => (

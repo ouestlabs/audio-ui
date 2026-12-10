@@ -359,11 +359,6 @@ export function Daw({
   }, [chains, volume]);
 
   const selected = useSelectedTrack(session);
-  const returns = useSyncExternalStore(
-    tracks.subscribe,
-    () => tracks.get().filter((track) => track.kind === "return").length,
-    () => 0
-  );
   const pickDevice = useCallback(
     (device: string) => {
       if (!selected) {
@@ -525,20 +520,14 @@ export function Daw({
                         ) : null}
                       </TabsContent>
                       <TabsContent
-                        className="cn-audio-panel min-h-0 overflow-y-auto"
+                        className="cn-audio-panel min-h-0"
                         value="mixer"
                       >
-                        {/* As tall as its channels need, each send a row: a shorter panel scrolls. */}
-                        <div
-                          className="h-full"
-                          style={{ minHeight: `${20 + 7 * returns}rem` }}
-                        >
-                          <Mixer
-                            levelsOf={levelsOf}
-                            main={volume}
-                            tracks={tracks}
-                          />
-                        </div>
+                        <Mixer
+                          levelsOf={levelsOf}
+                          main={volume}
+                          tracks={tracks}
+                        />
                       </TabsContent>
                     </>
                   )}

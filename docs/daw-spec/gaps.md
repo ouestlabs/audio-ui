@@ -24,7 +24,7 @@ Status: open.
 ### G-038 The mixer's channels are taller than a short panel
 The registry's `Mixer` fills the height it is given, and a channel with two sends needs more than the panel under the arrangement has: its fader runs over its buttons. The app gives the mixer the height its channels need and lets the panel scroll.
 Fix: the `Mixer` compacts its sends or scrolls itself.
-Status: open.
+Status: fixed: the `Mixer` scrolls its channels down as well as across, each fader at least 6rem tall, the main channel staying in view; the app gives it the panel's height as it is. Smaller sends, for a short panel to show the faders at once, are a choice of look left open.
 
 ### G-039 Settings and shortcuts
 The workstation on the models has settings again (the theme, the audio output and latency, the MIDI devices heard), a list of every key it answers, read from the arrangement's parts (KEY-035), and its own keys, declared once for what answers them and for the list (`appShortcuts`): new tracks (KEY-006 to KEY-008), Cmd+L (KEY-004), the panels (KEY-020, KEY-021, KEY-023). Its keys cannot be rebound: the registry's parts hold theirs as constants. Some of the reference's keys are not answered, or answered by others: Shift+Space to continue (KEY-002), Cmd+R to rename where F2 does (KEY-009), Shift+Tab, left to moving the focus (KEY-022), and Cmd+G to group, which the models cannot do yet (KEY-033); = and - zoom, the browser keeping Cmd+= (KEY-017). The audio input is the browser's default (the registry's microphone input takes no device), with no monitoring of it and no computer keyboard as MIDI keys. Breaks KEY-002, KEY-009, KEY-022, KEY-033 and the input settings of REC.
