@@ -42,6 +42,7 @@ import type { Tracks } from "@/lib/models/tracks";
 import { bindMonitor, createDeviceNotes, noteInputOf } from "@/lib/note-input";
 import { createMicInput } from "@/lib/record-input";
 import { webAudio } from "@/lib/web-audio";
+import { useAutosave } from "./use-autosave";
 import { useSavedState } from "./use-saved-view";
 
 /** Neither panel scrolls: the arrangement and the views scroll inside themselves. */
@@ -154,6 +155,8 @@ function useSelectedTrack({ selected, tracks }: ArrangementSession) {
 export interface DawProps {
   /** The project it opens. */
   initial: ArrangementData;
+  /** The main output's volume it opens with, in dB. @default 0 */
+  mainVolume?: number;
   /** Asks for an empty project in this one's place. */
   onNew: () => void;
 }
@@ -164,7 +167,7 @@ export interface DawProps {
  * drawn by the registry's arrangement, mixer and device chain, with the
  * library of devices on the left.
  */
-export function Daw({ initial, onNew }: DawProps) {
+export function Daw({ initial, mainVolume = 0, onNew }: DawProps) {
   const mic = useMemo(() => createMicInput(() => webAudio.getContext()), []);
   const keys = useMemo(() => createDeviceNotes(createMidiInput()), []);
   // How a key of the clip view is heard, once the player is made after the session.
@@ -184,7 +187,12 @@ export function Daw({ initial, onNew }: DawProps) {
   );
   useEffect(() => session.mount(), [session]);
   const { automation, meter, sequence, sources, tracks, transport } = session;
-  const volume = useMemo(() => createParameter(MAIN_VOLUME), []);
+  const volume = useMemo(() => {
+    const made = createParameter(MAIN_VOLUME);
+    made.set(mainVolume, { source: "programmatic" });
+    return made;
+  }, [mainVolume]);
+  const saved = useAutosave(session, volume);
   const chains = useMemo(
     () => createDeviceChains({ describe: describeDevice, tracks }),
     [tracks]
@@ -373,10 +381,7 @@ export function Daw({ initial, onNew }: DawProps) {
             </ResizablePanelGroup>
           </main>
         </div>
-        <EngineLine
-          saved="Not saved: a new project opens on each visit"
-          status={status}
-        />
+        <EngineLine saved={saved} status={status} />
       </div>
       <Toaster />
     </>
