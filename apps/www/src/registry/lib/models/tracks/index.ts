@@ -88,6 +88,19 @@ export const lanesFor = (list: readonly Track[]): Lane[] =>
     })),
   ]);
 
+/** A new return's name: the first letter no return's name starts with, as "B Return" after "A Reverb". */
+const returnName = (tracks: readonly Track[]) => {
+  const taken = new Set(
+    tracks
+      .filter((track) => track.kind === "return")
+      .map((track) => track.name.split(" ")[0])
+  );
+  const letter =
+    [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find((each) => !taken.has(each)) ??
+    String(taken.size + 1);
+  return `${letter} Return`;
+};
+
 /** The tracks with their returns after every other, each in its order: no track goes between the returns and the rest. */
 const returnsLast = (tracks: readonly Track[]): readonly Track[] =>
   tracks.some(
@@ -738,6 +751,12 @@ export function createTracks(options: {
     return { fitted: now, ok: true };
   };
 
+  /** A new track's name, none given: a return's next letter, else the next free "Track". */
+  const newName = (kind: unknown) =>
+    kind === "return"
+      ? returnName(tracks)
+      : freeName("Track", tracks.length + 1);
+
   const add: Tracks["add"] = (name, after, from, kind) => {
     const origin = from ?? {};
     if (name !== undefined && (typeof name !== "string" || !name.trim())) {
@@ -748,10 +767,7 @@ export function createTracks(options: {
         `A track is ${TRACK_KINDS.map((each) => `"${each}"`).join(", ")}. ${JSON.stringify(kind)} is not.`
       );
     }
-    const wanted =
-      typeof name === "string"
-        ? name.trim()
-        : freeName("Track", tracks.length + 1);
+    const wanted = typeof name === "string" ? name.trim() : newName(kind);
     if (nameTaken(wanted)) {
       return refuse(
         `Another track is named ${wanted}: a name is a track's own.`

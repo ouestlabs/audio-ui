@@ -551,6 +551,18 @@ describe("return tracks and the sends to them", () => {
     ]);
   });
 
+  it("name a new return by the next letter free", () => {
+    const { tracks } = withReturn();
+    tracks.add(undefined, undefined, undefined, "return");
+    tracks.add(undefined, undefined, undefined, "return");
+    expect(tracks.get().map((each) => each.name)).toEqual([
+      "Drums",
+      "A Reverb",
+      "B Return",
+      "C Return",
+    ]);
+  });
+
   it("put a return saved among the other tracks after them", () => {
     const sequence = createSequence(
       {
