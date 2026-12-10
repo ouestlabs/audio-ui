@@ -92,7 +92,7 @@ export function CommandMenu({
     null
   );
   const [copyPayload, setCopyPayload] = React.useState("");
-  const packageManager = config.packageManager || "pnpm";
+  const { packageManager } = config;
 
   const highlight = React.useCallback(
     (type: HighlightType, payload: string) => {

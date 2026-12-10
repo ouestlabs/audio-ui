@@ -1,6 +1,5 @@
-import { useAtom, useAtomValue } from "jotai";
-import { atomWithStorage, selectAtom } from "jotai/utils";
-
+import { createLocalStorage } from "@ui-sdk/core";
+import { useSyncExternalStore } from "react";
 import type {
   BaseColorName,
   BaseName,
@@ -60,47 +59,81 @@ export const DEFAULT_CONFIG: Config = {
   theme: "neutral",
 };
 
-export const configAtom = atomWithStorage<Config>(
-  "config",
-  DEFAULT_CONFIG,
-  undefined,
-  { getOnInit: true }
-);
+const storage = createLocalStorage("config");
+const listeners = new Set<() => void>();
+/** The config, once read: kept here when storage is out of reach (a private window). */
+let current: Config | undefined;
+let stopStorage: (() => void) | undefined;
+
+function parse(json: string | null): Config {
+  try {
+    const stored: unknown = JSON.parse(json ?? "null");
+    // A config saved by an older version lacks the choices added since.
+    return stored && typeof stored === "object"
+      ? { ...DEFAULT_CONFIG, ...stored }
+      : DEFAULT_CONFIG;
+  } catch {
+    return DEFAULT_CONFIG;
+  }
+}
+
+const read = () => {
+  current ??= parse(storage.get());
+  return current;
+};
+
+function notify() {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+/** Every reader of the config hears a change, made here or in another tab. */
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  stopStorage ??= storage.subscribe((json) => {
+    current = parse(json);
+    notify();
+  });
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) {
+      stopStorage?.();
+      stopStorage = undefined;
+    }
+  };
+}
+
+function setConfig(next: Config | ((previous: Config) => Config)) {
+  current = typeof next === "function" ? next(read()) : next;
+  storage.set(JSON.stringify(current));
+  notify();
+}
 
 /** The base the reader chose, kept in their browser: null on the server, where the pages are prerendered for the default one. */
 export function keptBase(): string | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
   try {
-    const stored = JSON.parse(window.localStorage.getItem("config") ?? "null");
+    const stored = JSON.parse(storage.get() ?? "null");
     return typeof stored?.base === "string" ? stored.base : null;
   } catch {
     return null;
   }
 }
 
-const baseAtom = selectAtom(configAtom, (config) => config?.base);
-
-/** Only the component library: a change to anything else in the config leaves the reader alone. */
-export function useConfigBase() {
-  return useAtomValue(baseAtom);
+/** Whether the reader saved a design system: until they do, a page shows its own. */
+export function useConfigKept() {
+  return useSyncExternalStore(
+    subscribe,
+    () => storage.get() !== null,
+    () => false
+  );
 }
 
+/**
+ * The design system the reader chose, kept in their browser under `config`.
+ * The server reads none and renders the defaults; the browser reads it from
+ * hydration on, as the boot cache drew it before the first paint.
+ */
 export function useConfig() {
-  return useAtom(configAtom);
-}
-
-// Blocks states configuration
-export interface BlocksState {
-  activeCategory?: string;
-  sidebarOpen: boolean;
-}
-
-const blocksStateAtom = atomWithStorage<BlocksState>("blocks-state", {
-  sidebarOpen: true,
-});
-
-export function useBlocksState() {
-  return useAtom(blocksStateAtom);
+  return [useSyncExternalStore(subscribe, read, read), setConfig] as const;
 }

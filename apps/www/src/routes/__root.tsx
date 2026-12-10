@@ -13,7 +13,6 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { preferencesScript } from "@ui-sdk/core";
 import { Preferences } from "@ui-sdk/react/preferences";
-import { Provider as JotaiProvider } from "jotai";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import posthog, { type PostHogConfig } from "posthog-js";
 import { useEffect } from "react";
@@ -264,20 +263,18 @@ function RootDocument() {
         <Preferences preferences={SITE_PREFERENCES}>
           <QueryProvider>
             <NuqsAdapter>
-              <JotaiProvider>
-                <Analytics>
-                  {/* What the icons' page shows: read by its frame and by the header's menu, which a page outside the site's layout draws too. */}
-                  <IconsProvider>
-                    <Outlet />
-                  </IconsProvider>
-                </Analytics>
-                <TailwindIndicator />
-                <StyleSheets />
-                <PreloadErrors />
-                <TranslatedPage />
-                <PresetHandler />
-                <Toaster />
-              </JotaiProvider>
+              <Analytics>
+                {/* What the icons' page shows: read by its frame and by the header's menu, which a page outside the site's layout draws too. */}
+                <IconsProvider>
+                  <Outlet />
+                </IconsProvider>
+              </Analytics>
+              <TailwindIndicator />
+              <StyleSheets />
+              <PreloadErrors />
+              <TranslatedPage />
+              <PresetHandler />
+              <Toaster />
             </NuqsAdapter>
           </QueryProvider>
           <ColorSchemeClass />
