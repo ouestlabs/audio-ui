@@ -250,7 +250,7 @@ export const audioUi: RegistryItem[] = [
   },
   {
     categories: ["piano"],
-    dependencies: [],
+    dependencies: ["@audio-ui/icons"],
     description:
       "Finds notes by what they are: a pitch, ranges of velocity, length and chance, in or out of the scale, active or not, every few, or the rest. A form, or the form in a popover.",
     files: [
@@ -286,7 +286,7 @@ export const audioUi: RegistryItem[] = [
   },
   {
     categories: ["piano"],
-    dependencies: [],
+    dependencies: ["@audio-ui/icons"],
     description:
       "A menu of commands over a piano roll's notes (split, join, quantize, legato, time commands, transposing, fit to scale, chance, velocity), with their keys: items and submenus you place, beside items of your own, or in a right-click's menu. The commands come as data in lib/note-edits, to run from keys or a toolbar too.",
     files: [
@@ -355,6 +355,7 @@ export const audioUi: RegistryItem[] = [
   },
   {
     categories: ["device-chain"],
+    dependencies: ["@audio-ui/icons"],
     description:
       "A track's devices in a row, each drawn by its own panel: moved by drag or by the arrow keys, folded, switched off and removed, and a device dropped from a library where it goes. Controlled, with no audio in it.",
     files: [
@@ -419,6 +420,7 @@ export const audioUi: RegistryItem[] = [
   },
   {
     categories: ["device-browser"],
+    dependencies: ["@audio-ui/icons"],
     description:
       "A library of devices by shelf, with a search: a device is added with Enter, a double-click or the Add button, or dragged to where it goes on a device chain.",
     files: [
@@ -815,7 +817,7 @@ export const audioUi: RegistryItem[] = [
   },
   {
     categories: ["transport"],
-    dependencies: [`@ui-sdk/core@${UI_SDK}`],
+    dependencies: ["@audio-ui/icons", `@ui-sdk/core@${UI_SDK}`],
     description:
       "Undo, redo, and taking back what the agent did, over a model history: buttons a person and the agent can both press, undo and redo by their keys anywhere on the page too, their glyphs alone in a narrow bar.",
     files: [

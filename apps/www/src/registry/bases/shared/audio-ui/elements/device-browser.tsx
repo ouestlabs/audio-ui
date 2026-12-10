@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ChangeEvent,
   type ComponentProps,
@@ -8,7 +10,6 @@ import {
   useId,
   useState,
 } from "react";
-import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,
@@ -203,14 +204,7 @@ function DeviceBrowser({
         onClick={unfold}
         type="button"
       >
-        <IconPlaceholder
-          aria-hidden="true"
-          hugeicons="ArrowRight01Icon"
-          lucide="ChevronRightIcon"
-          phosphor="CaretRightIcon"
-          remixicon="RiArrowRightSLine"
-          tabler="IconChevronRight"
-        />
+        <GlyphIcon aria-hidden="true" glyph={glyphs.chevron} />
         <span className="rotate-180 font-medium text-xs [writing-mode:vertical-rl]">
           Library
         </span>
@@ -241,13 +235,10 @@ function DeviceBrowser({
             onClick={fold}
             type="button"
           >
-            <IconPlaceholder
+            <GlyphIcon
               aria-hidden="true"
-              hugeicons="ArrowLeft01Icon"
-              lucide="ChevronLeftIcon"
-              phosphor="CaretLeftIcon"
-              remixicon="RiArrowLeftSLine"
-              tabler="IconChevronLeft"
+              className="rotate-180"
+              glyph={glyphs.chevron}
             />
           </button>
         ) : null}
@@ -255,14 +246,7 @@ function DeviceBrowser({
       <div className="shrink-0 border-b p-1.5">
         <InputGroup className="h-7">
           <InputGroupAddon>
-            <IconPlaceholder
-              aria-hidden="true"
-              hugeicons="Search01Icon"
-              lucide="SearchIcon"
-              phosphor="MagnifyingGlassIcon"
-              remixicon="RiSearchLine"
-              tabler="IconSearch"
-            />
+            <GlyphIcon aria-hidden="true" glyph={glyphs.search} />
           </InputGroupAddon>
           <InputGroupInput
             aria-controls={listId}

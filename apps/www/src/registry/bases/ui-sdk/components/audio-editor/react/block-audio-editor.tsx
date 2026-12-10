@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import {
   AmpIcon,
   BandpassIcon,
@@ -25,6 +26,7 @@ import {
   FilterIcon,
   FlangerIcon,
   GateIcon,
+  GlyphIcon,
   HeadphonesIcon,
   HighpassIcon,
   HighshelfIcon,
@@ -112,7 +114,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { closeOnChoice, selectProps } from "@/components/audio-ui/menu-select";
-import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
   CodeBlock,
@@ -663,15 +664,7 @@ function CodeButton({
         data-agent-hidden=""
         render={<Button size="icon" variant="outline" />}
       >
-        <IconPlaceholder
-          aria-hidden="true"
-          className="size-4"
-          hugeicons="CodeIcon"
-          lucide="CodeIcon"
-          phosphor="CodeIcon"
-          remixicon="RiCodeLine"
-          tabler="IconCode"
-        />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.code} />
       </PopoverTrigger>
       <PopoverContent
         align="end"
@@ -751,15 +744,11 @@ function SaveMenu({
         disabled={disabled}
         render={<Button className={SQUARE_CLASS} variant="outline" />}
       >
-        <IconPlaceholder
+        <GlyphIcon
           aria-hidden="true"
           className="size-4"
           data-icon="inline-start"
-          hugeicons="Download01Icon"
-          lucide="DownloadIcon"
-          phosphor="DownloadSimpleIcon"
-          remixicon="RiDownloadLine"
-          tabler="IconDownload"
+          glyph={glyphs.download}
         />
         <span className="@max-2xl/bar:sr-only">Save</span>
         <span className="contents @max-2xl/bar:hidden">
@@ -831,14 +820,10 @@ function FoldedItems({
         </DropdownMenuCheckboxItem>
         <DropdownMenuSub>
           <DropdownMenuSubTrigger disabled={!saveable}>
-            <IconPlaceholder
+            <GlyphIcon
               aria-hidden="true"
               className="size-4"
-              hugeicons="Download01Icon"
-              lucide="DownloadIcon"
-              phosphor="DownloadSimpleIcon"
-              remixicon="RiDownloadLine"
-              tabler="IconDownload"
+              glyph={glyphs.download}
             />
             Save
           </DropdownMenuSubTrigger>
@@ -856,14 +841,10 @@ function FoldedItems({
           </DropdownMenuSubContent>
         </DropdownMenuSub>
         <DropdownMenuItem {...selectProps(onCode)}>
-          <IconPlaceholder
+          <GlyphIcon
             aria-hidden="true"
             className="size-4"
-            hugeicons="CodeIcon"
-            lucide="CodeIcon"
-            phosphor="CodeIcon"
-            remixicon="RiCodeLine"
-            tabler="IconCode"
+            glyph={glyphs.code}
           />
           Code
         </DropdownMenuItem>
@@ -975,15 +956,7 @@ const RECIPE_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
 /** Crop's glyph, as the right-click's menu has it. */
 function CropGlyph({ className }: IconProps) {
   return (
-    <IconPlaceholder
-      aria-hidden="true"
-      className={className}
-      hugeicons="CropIcon"
-      lucide="CropIcon"
-      phosphor="CropIcon"
-      remixicon="RiCropLine"
-      tabler="IconCrop"
-    />
+    <GlyphIcon aria-hidden="true" className={className} glyph={glyphs.crop} />
   );
 }
 
@@ -1391,14 +1364,10 @@ function EditRow({
           values
         )}
         {opens ? (
-          <IconPlaceholder
+          <GlyphIcon
             aria-hidden="true"
             className="size-3.5"
-            hugeicons="ArrowRight01Icon"
-            lucide="ChevronRightIcon"
-            phosphor="CaretRightIcon"
-            remixicon="RiArrowRightSLine"
-            tabler="IconChevronRight"
+            glyph={glyphs.chevron}
           />
         ) : null}
       </span>
@@ -1659,15 +1628,11 @@ function EditList({
               size="sm"
               variant="ghost"
             >
-              <IconPlaceholder
+              <GlyphIcon
                 aria-hidden="true"
-                className="size-4"
+                className="size-4 rotate-180"
                 data-icon="inline-start"
-                hugeicons="ArrowLeft01Icon"
-                lucide="ChevronLeftIcon"
-                phosphor="CaretLeftIcon"
-                remixicon="RiArrowLeftSLine"
-                tabler="IconChevronLeft"
+                glyph={glyphs.chevron}
               />
               {page === "Recipes" ? "Recipes" : "Edits"}
             </Button>
@@ -2606,14 +2571,7 @@ function EditItems({
         <ContextMenuShortcut>{formatShortcut("Backspace")}</ContextMenuShortcut>
       </ContextMenuItem>
       <ContextMenuItem {...selectProps(run(() => commands.cropSelection()))}>
-        <IconPlaceholder
-          className="size-4"
-          hugeicons="CropIcon"
-          lucide="CropIcon"
-          phosphor="CropIcon"
-          remixicon="RiCropLine"
-          tabler="IconCrop"
-        />
+        <GlyphIcon className="size-4" glyph={glyphs.crop} />
         Crop
         <ContextMenuShortcut>
           {formatShortcut(waveformShortcuts.crop)}

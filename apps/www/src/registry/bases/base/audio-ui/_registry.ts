@@ -29,6 +29,7 @@ export const audioUi: RegistryItem[] = [
   },
   {
     dependencies: [
+      "@audio-ui/icons",
       "@base-ui/react",
       `@ui-sdk/core@${UI_SDK}`,
       "class-variance-authority",

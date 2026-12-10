@@ -10,7 +10,6 @@ import {
 } from "react";
 import { closeOnChoice } from "@/components/audio-ui/menu-select";
 import { ParameterField } from "@/components/audio-ui/parameter-field";
-import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -213,14 +212,10 @@ function Bar({
             data-agent-hidden=""
             render={<Button size="icon" variant="outline" />}
           >
-            <IconPlaceholder
+            <GlyphIcon
               aria-hidden="true"
               className="size-4"
-              hugeicons="MoreHorizontalIcon"
-              lucide="EllipsisIcon"
-              phosphor="DotsThreeIcon"
-              remixicon="RiMoreLine"
-              tabler="IconDots"
+              glyph={glyphs.more}
             />
           </PopoverTrigger>
           <PopoverContent

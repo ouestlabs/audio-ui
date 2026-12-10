@@ -217,6 +217,10 @@ export const UndoIcon = createIcon(glyphs.undo, "UndoIcon");
 export const RedoIcon = createIcon(glyphs.redo, "RedoIcon");
 export const KeyboardIcon = createIcon(glyphs.keyboard, "KeyboardIcon");
 export const SidebarIcon = createIcon(glyphs.sidebar, "SidebarIcon");
+export const CloseIcon = createIcon(glyphs.close, "CloseIcon");
+export const SearchIcon = createIcon(glyphs.search, "SearchIcon");
+export const CropIcon = createIcon(glyphs.crop, "CropIcon");
+export const CodeIcon = createIcon(glyphs.code, "CodeIcon");
 export const PasteIcon = createIcon(glyphs.paste, "PasteIcon");
 export const DuplicateIcon = createIcon(glyphs.duplicate, "DuplicateIcon");
 export const TrashIcon = createIcon(glyphs.trash, "TrashIcon");
@@ -454,6 +458,10 @@ export const icons = {
   Redo: RedoIcon,
   Keyboard: KeyboardIcon,
   Sidebar: SidebarIcon,
+  Close: CloseIcon,
+  Search: SearchIcon,
+  Crop: CropIcon,
+  Code: CodeIcon,
   CopyToTrack: CopyToTrackIcon,
   CountIn: CountInIcon,
   Crate: CrateIcon,

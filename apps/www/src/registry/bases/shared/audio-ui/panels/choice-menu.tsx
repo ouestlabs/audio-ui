@@ -1,5 +1,6 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { closeOnChoice } from "@/components/audio-ui/menu-select";
-import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,15 +18,11 @@ import { useChoice } from "@/models/react";
 /** The caret after a name that opens a menu, pointing down to it. */
 export function MenuCaret() {
   return (
-    <IconPlaceholder
+    <GlyphIcon
       aria-hidden="true"
-      className="size-3 text-muted-foreground"
+      className="size-3 text-muted-foreground rotate-90"
       data-icon="inline-end"
-      hugeicons="ArrowDown01Icon"
-      lucide="ChevronDownIcon"
-      phosphor="CaretDownIcon"
-      remixicon="RiArrowDownSLine"
-      tabler="IconChevronDown"
+      glyph={glyphs.chevron}
     />
   );
 }

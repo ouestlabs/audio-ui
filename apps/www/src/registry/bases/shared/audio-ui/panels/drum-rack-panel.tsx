@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ChangeEvent,
   type DragEvent,
@@ -9,7 +11,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,
@@ -140,14 +141,10 @@ function SampleButton({
   return (
     <>
       <InputGroupButton onClick={open} size="xs">
-        <IconPlaceholder
+        <GlyphIcon
           aria-hidden="true"
           className="size-4"
-          hugeicons="Upload01Icon"
-          lucide="UploadIcon"
-          phosphor="UploadIcon"
-          remixicon="RiUploadLine"
-          tabler="IconUpload"
+          glyph={glyphs.upload}
         />
         Sample
       </InputGroupButton>
@@ -366,15 +363,7 @@ function PadMix({
         size="icon"
         variant="ghost"
       >
-        <IconPlaceholder
-          aria-hidden="true"
-          className="size-4"
-          hugeicons="Cancel01Icon"
-          lucide="XIcon"
-          phosphor="XIcon"
-          remixicon="RiCloseLine"
-          tabler="IconX"
-        />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.close} />
       </Button>
     </>
   );
@@ -678,14 +667,10 @@ function DrumRackPanel({
             size="icon-sm"
             variant="ghost"
           >
-            <IconPlaceholder
+            <GlyphIcon
               aria-hidden="true"
-              className="size-4"
-              hugeicons="ArrowDown01Icon"
-              lucide="ChevronDownIcon"
-              phosphor="CaretDownIcon"
-              remixicon="RiArrowDownSLine"
-              tabler="IconChevronDown"
+              className="size-4 rotate-90"
+              glyph={glyphs.chevron}
             />
           </Button>
           <span className="flex-1 text-center text-muted-foreground text-xs tabular-nums">
@@ -698,14 +683,10 @@ function DrumRackPanel({
             size="icon-sm"
             variant="ghost"
           >
-            <IconPlaceholder
+            <GlyphIcon
               aria-hidden="true"
-              className="size-4"
-              hugeicons="ArrowUp01Icon"
-              lucide="ChevronUpIcon"
-              phosphor="CaretUpIcon"
-              remixicon="RiArrowUpSLine"
-              tabler="IconChevronUp"
+              className="size-4 -rotate-90"
+              glyph={glyphs.chevron}
             />
           </Button>
         </div>

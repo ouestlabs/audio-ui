@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { type ChangeDetails, sourceOf } from "@ui-sdk/core";
 import {
   NumberInput,
@@ -19,7 +21,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { IconPlaceholder } from "@/components/icon-placeholder";
 import {
   InputGroup,
   InputGroupAddon,
@@ -136,14 +137,7 @@ function detailsOf(reason: string, event?: Event) {
 
 const SCRUB_CURSOR = (
   <NumberInputScrubAreaCursor className="drop-shadow-sm">
-    <IconPlaceholder
-      className="size-5"
-      hugeicons="ArrowLeftRightIcon"
-      lucide="MoveHorizontalIcon"
-      phosphor="ArrowsHorizontalIcon"
-      remixicon="RiArrowLeftRightLine"
-      tabler="IconArrowsHorizontal"
-    />
+    <GlyphIcon className="size-5" glyph={glyphs.width} />
   </NumberInputScrubAreaCursor>
 );
 
@@ -369,15 +363,7 @@ function NumberParameterField({
               />
             }
           >
-            {stepperIcons?.decrement ?? (
-              <IconPlaceholder
-                hugeicons="MinusSignIcon"
-                lucide="Minus"
-                phosphor="MinusIcon"
-                remixicon="RiSubtractLine"
-                tabler="IconMinus"
-              />
-            )}
+            {stepperIcons?.decrement ?? <GlyphIcon glyph={glyphs.minus} />}
           </NumberInputDecrement>
         </InputGroupAddon>
       ) : null}
@@ -404,15 +390,7 @@ function NumberParameterField({
                 />
               }
             >
-              {stepperIcons?.increment ?? (
-                <IconPlaceholder
-                  hugeicons="PlusSignIcon"
-                  lucide="Plus"
-                  phosphor="PlusIcon"
-                  remixicon="RiAddLine"
-                  tabler="IconPlus"
-                />
-              )}
+              {stepperIcons?.increment ?? <GlyphIcon glyph={glyphs.plus} />}
             </NumberInputIncrement>
           ) : null}
         </InputGroupAddon>

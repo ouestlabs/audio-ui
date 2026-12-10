@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { formatShortcut } from "@ui-sdk/core";
 import {
   type MouseEvent,
@@ -27,7 +29,6 @@ import {
   type ModelHistory,
 } from "@/lib/models/history";
 import type { Source } from "@/lib/models/model";
-import { ArrowUUpLeftIcon, ArrowUUpRightIcon, ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 
 /** As wide as it is tall, as an icon button, while its glyph is alone: as tall as the bar's fields and toggles. */
 const SQUARE_CLASS = "@max-2xl/bar:size-8 @max-2xl/bar:px-0";
@@ -133,7 +134,11 @@ export function HistoryButtons({
           size="icon"
           variant="outline"
         >
-          <ArrowUUpLeftIcon aria-hidden="true" className="size-4" />
+          <GlyphIcon
+            aria-hidden="true"
+            className="size-4"
+            glyph={glyphs.undo}
+          />
         </Button>
       </Hint>
       <Hint label="Redo" shortcut={historyShortcuts.redo}>
@@ -145,7 +150,11 @@ export function HistoryButtons({
           size="icon"
           variant="outline"
         >
-          <ArrowUUpRightIcon aria-hidden="true" className="size-4" />
+          <GlyphIcon
+            aria-hidden="true"
+            className="size-4"
+            glyph={glyphs.redo}
+          />
         </Button>
       </Hint>
       {revertable ? (
@@ -157,7 +166,11 @@ export function HistoryButtons({
         >
           <Named
             glyph={
-              <ClockCounterClockwiseIcon aria-hidden="true" className="size-4" />
+              <GlyphIcon
+                aria-hidden="true"
+                className="size-4"
+                glyph={glyphs.restore}
+              />
             }
             name="Revert the agent"
           />
@@ -196,14 +209,14 @@ export function HistoryMenuItems({
   return (
     <DropdownMenuGroup>
       <DropdownMenuItem disabled={!canUndo} {...selectProps(undo)}>
-        <ArrowUUpLeftIcon aria-hidden="true" className="size-4" />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.undo} />
         Undo
         <DropdownMenuShortcut>
           {formatShortcut(historyShortcuts.undo.split(" ")[0] ?? "")}
         </DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem disabled={!canRedo} {...selectProps(redo)}>
-        <ArrowUUpRightIcon aria-hidden="true" className="size-4" />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.redo} />
         Redo
         <DropdownMenuShortcut>
           {formatShortcut(historyShortcuts.redo.split(" ")[0] ?? "")}
@@ -211,7 +224,11 @@ export function HistoryMenuItems({
       </DropdownMenuItem>
       {revertable ? (
         <DropdownMenuItem disabled={!fromAgent} {...selectProps(revert)}>
-          <ClockCounterClockwiseIcon aria-hidden="true" className="size-4" />
+          <GlyphIcon
+            aria-hidden="true"
+            className="size-4"
+            glyph={glyphs.restore}
+          />
           Revert the agent
         </DropdownMenuItem>
       ) : null}
