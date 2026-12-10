@@ -39,14 +39,36 @@ export interface ShortcutGroup {
 /** The timeline's zoom keys, which take no Cmd or Ctrl: the browser keeps Cmd+= for its own zoom. */
 const zoomShortcuts = { in: "= +", out: "- _" } as const;
 
-/** The workstation's own keys, beside the arrangement's. */
+/**
+ * The workstation's own keys, beside the arrangement's: each command's keys
+ * declared once, for what answers them and for the list. A new track is
+ * Ctrl+T on every system, as Chrome keeps Cmd+T for its tabs.
+ */
 export const appShortcuts = {
-  export: "Mod+Shift+R",
-  open: "Mod+O",
-  save: "Mod+S",
-  saveAs: "Mod+Shift+S",
-  settings: "Mod+Shift+,",
+  audioTrack: "ctrl+t",
+  clipView: "mod+alt+3",
+  deviceView: "mod+alt+4",
+  export: "mod+shift+r",
+  library: "mod+alt+b",
+  loopSelection: "mod+l",
+  midiTrack: "ctrl+shift+t",
+  mixer: "mod+alt+m",
+  open: "mod+o",
+  returnTrack: "mod+alt+t",
+  save: "mod+s",
+  saveAs: "mod+shift+s",
+  settings: "mod+shift+,",
 } as const;
+
+/** A command of the workstation's own. */
+export type AppCommand = keyof typeof appShortcuts;
+
+/** Some of the workstation's commands with their names, in the names' order. */
+const own = (names: Partial<Record<AppCommand, string>>): Shortcut[] =>
+  Object.entries(names).map(([id, name]) => ({
+    keys: appShortcuts[id as AppCommand],
+    name: name as string,
+  }));
 
 /** Each command of a map with its name, in the names' order: every command of the map needs one. */
 function named<K extends string>(
@@ -67,16 +89,19 @@ function named<K extends string>(
 export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     name: "Transport",
-    shortcuts: named(transportShortcuts, {
-      play: "Play or stop",
-      start: "Go to the start",
-      end: "Go to the end",
-      record: "Record",
-      loop: "Loop on or off",
-      metronome: "Metronome on or off",
-      countIn: "Count-in on or off",
-      automationArm: "Automation arm on or off",
-    }),
+    shortcuts: [
+      ...named(transportShortcuts, {
+        play: "Play or stop",
+        start: "Go to the start",
+        end: "Go to the end",
+        record: "Record",
+        loop: "Loop on or off",
+        metronome: "Metronome on or off",
+        countIn: "Count-in on or off",
+        automationArm: "Automation arm on or off",
+      }),
+      ...own({ loopSelection: "Loop the selection" }),
+    ],
   },
   {
     name: "Edit",
@@ -118,22 +143,29 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   },
   {
     name: "Tracks",
-    shortcuts: named(trackShortcuts, {
-      arm: "Arm",
-      solo: "Solo",
-      mute: "Mute",
-      fold: "Fold",
-      unfoldAll: "Unfold every track",
-      fit: "Fit the tracks to the view",
-      automation: "Show the automation",
-      takes: "Show the takes",
-      insertTake: "Insert a take lane",
-      up: "Move up",
-      down: "Move down",
-      duplicate: "Duplicate",
-      rename: "Rename",
-      remove: "Delete",
-    }),
+    shortcuts: [
+      ...own({
+        audioTrack: "New audio track",
+        midiTrack: "New MIDI track",
+        returnTrack: "New return track",
+      }),
+      ...named(trackShortcuts, {
+        arm: "Arm",
+        solo: "Solo",
+        mute: "Mute",
+        fold: "Fold",
+        unfoldAll: "Unfold every track",
+        fit: "Fit the tracks to the view",
+        automation: "Show the automation",
+        takes: "Show the takes",
+        insertTake: "Insert a take lane",
+        up: "Move up",
+        down: "Move down",
+        duplicate: "Duplicate",
+        rename: "Rename",
+        remove: "Delete",
+      }),
+    ],
   },
   {
     name: "Grid",
@@ -167,6 +199,12 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       ...named(clipViewShortcuts, {
         open: "Open the clip view",
         back: "Close the clip view",
+      }),
+      ...own({
+        clipView: "Show or hide the clip view",
+        deviceView: "Show or hide the devices",
+        mixer: "Show or hide the mixer",
+        library: "Show or hide the library",
       }),
     ],
   },
@@ -221,7 +259,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   },
   {
     name: "Project",
-    shortcuts: named(appShortcuts, {
+    shortcuts: own({
       open: "Open a project",
       save: "Save",
       saveAs: "Save as",

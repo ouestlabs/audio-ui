@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import type {
   ArrangementData,
   ArrangementSession,
 } from "@/lib/arrangement-session";
 import {
-  canUseFolders,
   mayWrite,
   openFolder,
   pickFolder,
@@ -44,8 +43,8 @@ function noticeOf({ lost, missing }: { lost: string[]; missing: string[] }) {
 /**
  * The project's folder of the disk (PRJ-006, PRJ-007): Save writes the
  * project to it, or asks for one; Save as asks for another; Open reads a
- * project folder into a workstation of its own. Cmd or Ctrl and O, S, or
- * Shift and S, where the browser can open folders.
+ * project folder into a workstation of its own. Their keys are the
+ * workstation's (`appShortcuts`).
  */
 export function useProjectFolder({
   onOpen,
@@ -106,25 +105,5 @@ export function useProjectFolder({
       toast(`${picked.name} could not be opened: ${message(error)}`);
     }
   }, [onOpen]);
-  useEffect(() => {
-    if (!canUseFolders()) {
-      return;
-    }
-    const keys = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey) {
-        return;
-      }
-      const key = event.key.toLowerCase();
-      if (key === "s") {
-        event.preventDefault();
-        (event.shiftKey ? saveAs : save)();
-      } else if (key === "o" && !event.shiftKey) {
-        event.preventDefault();
-        open();
-      }
-    };
-    window.addEventListener("keydown", keys);
-    return () => window.removeEventListener("keydown", keys);
-  }, [open, save, saveAs]);
   return { folder, open, save, saveAs };
 }

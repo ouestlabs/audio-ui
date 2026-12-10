@@ -47,6 +47,7 @@ import { createMicInput } from "@/lib/record-input";
 import { webAudio } from "@/lib/web-audio";
 import { ExportDialog } from "./export-dialog";
 import { SettingsDialog, type SettingsSection } from "./settings-dialog";
+import { useAppKeys } from "./use-app-keys";
 import { useAutosave } from "./use-autosave";
 import { useDawproject } from "./use-dawproject";
 import { createMainOutput, type MainOutput, useExport } from "./use-export";
@@ -99,6 +100,27 @@ const MAIN_VOLUME: ParameterDescriptor = {
 const PANEL_VIEWS: readonly PanelView[] = ["devices", "mixer"];
 
 const NONE: readonly string[] = [];
+
+const BY_KEYBOARD = { source: "keyboard" } as const;
+
+/** Cmd+L (KEY-004): the loop over the stretch selected, on; with none, the loop switched on or off where it is. */
+function loopSelection({ selected, transport }: ArrangementSession) {
+  const { range } = selected.get();
+  const { loop } = transport.state();
+  if (range) {
+    return transport.loop(range[0], range[1], BY_KEYBOARD);
+  }
+  return loop.on
+    ? transport.loop(false, undefined, BY_KEYBOARD)
+    : transport.loop(loop.start, loop.end, BY_KEYBOARD);
+}
+
+/** Cmd+Option+3 (KEY-023): the clip view shown or hidden. */
+function toggleClipView({ clipView }: ArrangementSession) {
+  return clipView.get().open
+    ? clipView.close(BY_KEYBOARD)
+    : clipView.open(undefined, BY_KEYBOARD);
+}
 
 /** What an export renders, said (EXP-002): the stretch selected, or the song. */
 function rangeSaid({ selected }: ArrangementSession) {
@@ -286,23 +308,6 @@ export function Daw({
       setSettings((current) => ({ ...current, section })),
     []
   );
-  // Cmd or Ctrl and Shift, with R, opens the export's dialog; with the comma, the settings (KEY-035).
-  useEffect(() => {
-    const pressed = (event: KeyboardEvent) => {
-      if (!((event.metaKey || event.ctrlKey) && event.shiftKey)) {
-        return;
-      }
-      if (event.key.toLowerCase() === "r") {
-        event.preventDefault();
-        setExportOpen(true);
-      } else if (event.code === "Comma") {
-        event.preventDefault();
-        openSettings();
-      }
-    };
-    window.addEventListener("keydown", pressed);
-    return () => window.removeEventListener("keydown", pressed);
-  }, [openSettings]);
   // The output picked in the settings, as the workstation opens.
   useEffect(() => {
     const { output } = readSettings();
@@ -406,6 +411,34 @@ export function Daw({
     [setFolded, setShown]
   );
   const status = useEngineStatus();
+  // The panel under the arrangement shows the view asked, or folds when it shows it already.
+  const togglePanel = useCallback(
+    (view: PanelView) => {
+      if (shown === view && !folded) {
+        setFolded(true);
+      } else {
+        setShown(view);
+        setFolded(false);
+      }
+    },
+    [folded, setFolded, setShown, shown]
+  );
+  useAppKeys({
+    audioTrack: () => tracks.add(undefined, undefined, BY_KEYBOARD, "audio"),
+    clipView: () => toggleClipView(session),
+    deviceView: () => togglePanel("devices"),
+    export: openExport,
+    library: () => setLibraryOpen((open) => !open),
+    loopSelection: () => loopSelection(session),
+    midiTrack: () => tracks.add(undefined, undefined, BY_KEYBOARD, "midi"),
+    mixer: () => togglePanel("mixer"),
+    returnTrack: () => tracks.add(undefined, undefined, BY_KEYBOARD, "return"),
+    settings: openSettings,
+    // Where the browser cannot write a folder, it keeps these keys.
+    ...(canUseFolders()
+      ? { open: files.open, save: files.save, saveAs: files.saveAs }
+      : {}),
+  });
 
   return (
     <>
