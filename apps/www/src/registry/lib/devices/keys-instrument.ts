@@ -81,6 +81,8 @@ export interface KeysPlayer {
     id: string,
     at: number
   ) => void;
+  /** Resolves once its engines are in the graph. */
+  ready?: () => Promise<unknown>;
   /** Lets go of every note, as a stop does: one not begun yet as it begins, so it is not heard. */
   release: (at: number) => void;
   /** Gives every voice the instrument's controls, the ones sounding and the next, each moving as its engine ramps it. */
@@ -131,6 +133,7 @@ export function createKeysPlayer(
         at
       );
     },
+    ready: () => Promise.all(engines.map((engine) => engine.ready)),
     release: (at) => {
       for (const note of [...starts.keys()]) {
         noteOff(note, at);

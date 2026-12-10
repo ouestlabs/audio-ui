@@ -4,6 +4,11 @@
     "description": "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on the instrument at the head of its chain (a drum rack, an instrument rack, an instrument of the library) or else an instrument of the registry, every track through its devices and racks, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; each track's levels measured on request",
     "exports": [
       {
+        "kind": "interface",
+        "name": "PlayerClock",
+        "summary": "How the player keeps time with its audio: how far ahead of the audio's time a play starts, and what wakes its scheduler while it plays."
+      },
+      {
         "kind": "type",
         "name": "ArrangementPlayer",
         "summary": "Plays the arrangement as the transport goes: each audio track's clips through the registry's clip player, each MIDI track's notes on an instrument of the registry (the electric piano unless told), every track through its low-pass, gain, pan and room as its automation, mute and solo say, into one output with a limiter, at the main volume; with the transport's metronome on, a click a beat, and the count-in's clicks before a recording, the metronome on or off."
@@ -12,6 +17,16 @@
         "kind": "function",
         "name": "createArrangementPlayer",
         "summary": ""
+      },
+      {
+        "kind": "type",
+        "name": "RenderModels",
+        "summary": "What renders an arrangement: the player's models, a transport whose state alone is read, and no context or clock, which the render makes."
+      },
+      {
+        "kind": "function",
+        "name": "renderArrangement",
+        "summary": "Renders the arrangement from the beat `from` to the beat `to` faster than it plays, through what the player plays it with: each track's clips and notes, its devices, automation, sends, return and group, and the main volume; the loop and the metronome are left out."
       },
       {
         "kind": "function",
