@@ -695,7 +695,7 @@ function TimelineClip({
       <TimelinePrimitive.Clip
         className={cn(
           // Its outline is drawn over what it holds (a waveform, notes), from a layer of its own.
-          "overflow-clip bg-primary/25 data-[selected]:bg-primary/40 after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] data-carried:z-10 data-dragging:z-10 data-disabled:cursor-not-allowed",
+          "rounded-none overflow-clip bg-primary/25 data-[selected]:bg-primary/40 after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] data-carried:z-10 data-dragging:z-10 data-disabled:cursor-not-allowed",
           className
         )}
         clip={name}

@@ -493,7 +493,7 @@ function RackFrame({
   return (
     <div
       className={cn(
-        "rounded-xl [--device-radius:calc(var(--radius)+4px)] flex h-full min-w-0 flex-col overflow-hidden border bg-card",
+        "rounded-none [--device-radius:0px] flex h-full min-w-0 flex-col overflow-hidden border bg-card",
         className
       )}
       data-frame=""

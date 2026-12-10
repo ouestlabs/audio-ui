@@ -168,7 +168,7 @@ export function StereoField({ className, source, ...props }: StereoFieldProps) {
       data-slot="stereo-field"
       {...props}
     >
-      <div className="rounded-xl border bg-card relative aspect-square w-full overflow-hidden">
+      <div className="rounded-none border bg-card relative aspect-square w-full overflow-hidden">
         <svg
           aria-hidden="true"
           className="absolute inset-0 size-full stroke-border"

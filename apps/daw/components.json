@@ -1,6 +1,6 @@
 {
   "$schema": "https://ui.shadcn.com/schema.json",
-  "style": "ui-sdk-nova",
+  "style": "ui-sdk-lyra",
   "rsc": false,
   "tsx": true,
   "tailwind": {
@@ -19,7 +19,7 @@
     "lib": "@/lib",
     "hooks": "@/hooks"
   },
-  "menuColor": "default",
+  "menuColor": "inverted-translucent",
   "menuAccent": "subtle",
   "registries": {
     "@audio-ui": "https://www.audio-ui.dev/r/{style}/{name}.json"
