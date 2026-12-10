@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ComponentProps,
   createContext,
@@ -7,7 +9,6 @@ import {
   useMemo,
 } from "react";
 import { selectProps } from "@/components/audio-ui/menu-select";
-import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -91,13 +92,7 @@ function NoteEditMenuTrigger({
       }
     >
       {children}
-      <IconPlaceholder
-        hugeicons="ArrowDown01Icon"
-        lucide="ChevronDownIcon"
-        phosphor="CaretDownIcon"
-        remixicon="RiArrowDownSLine"
-        tabler="IconChevronDown"
-      />
+      <GlyphIcon className="rotate-90" glyph={glyphs.chevron} />
     </DropdownMenuTrigger>
   );
 }

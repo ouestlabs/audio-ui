@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ChangeEvent,
   type DragEvent,
@@ -47,7 +49,6 @@ import {
 import { cn } from "@/lib/utils";
 import type { PadOnDetails } from "@/components/audio-ui/pad/core";
 import { pitchName } from "@/components/audio-ui/pitch";
-import { UploadIcon, XIcon, CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
 
 /** How many pads a bank shows, four by four. */
 const BANK = 16;
@@ -140,7 +141,11 @@ function SampleButton({
   return (
     <>
       <InputGroupButton onClick={open} size="xs">
-        <UploadIcon aria-hidden="true" className="size-4" />
+        <GlyphIcon
+          aria-hidden="true"
+          className="size-4"
+          glyph={glyphs.upload}
+        />
         Sample
       </InputGroupButton>
       <input
@@ -358,7 +363,7 @@ function PadMix({
         size="icon"
         variant="ghost"
       >
-        <XIcon aria-hidden="true" className="size-4" />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.close} />
       </Button>
     </>
   );
@@ -662,7 +667,11 @@ function DrumRackPanel({
             size="icon-sm"
             variant="ghost"
           >
-            <CaretDownIcon aria-hidden="true" className="size-4" />
+            <GlyphIcon
+              aria-hidden="true"
+              className="size-4 rotate-90"
+              glyph={glyphs.chevron}
+            />
           </Button>
           <span className="flex-1 text-center text-muted-foreground text-xs tabular-nums">
             {rangeOf(bank)}
@@ -674,7 +683,11 @@ function DrumRackPanel({
             size="icon-sm"
             variant="ghost"
           >
-            <CaretUpIcon aria-hidden="true" className="size-4" />
+            <GlyphIcon
+              aria-hidden="true"
+              className="size-4 -rotate-90"
+              glyph={glyphs.chevron}
+            />
           </Button>
         </div>
         <Pad

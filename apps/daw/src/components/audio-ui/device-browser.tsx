@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ChangeEvent,
   type ComponentProps,
@@ -16,7 +18,6 @@ import {
 } from "@/components/ui/input-group";
 import { DEVICE_DRAG_TYPE } from "@/components/audio-ui/device-chain";
 import { cn } from "@/lib/utils";
-import { CaretRightIcon, CaretLeftIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 
 /** A device as the library lists it: a device definition is one. */
 export interface DeviceBrowserItem {
@@ -203,7 +204,7 @@ function DeviceBrowser({
         onClick={unfold}
         type="button"
       >
-        <CaretRightIcon aria-hidden="true" />
+        <GlyphIcon aria-hidden="true" glyph={glyphs.chevron} />
         <span className="rotate-180 font-medium text-xs [writing-mode:vertical-rl]">
           Library
         </span>
@@ -234,14 +235,18 @@ function DeviceBrowser({
             onClick={fold}
             type="button"
           >
-            <CaretLeftIcon aria-hidden="true" />
+            <GlyphIcon
+              aria-hidden="true"
+              className="rotate-180"
+              glyph={glyphs.chevron}
+            />
           </button>
         ) : null}
       </div>
       <div className="shrink-0 border-b p-1.5">
         <InputGroup className="h-7">
           <InputGroupAddon>
-            <MagnifyingGlassIcon aria-hidden="true" />
+            <GlyphIcon aria-hidden="true" glyph={glyphs.search} />
           </InputGroupAddon>
           <InputGroupInput
             aria-controls={listId}

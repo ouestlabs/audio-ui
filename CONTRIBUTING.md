@@ -143,25 +143,18 @@ export default function BlockPlayerWidget() {
 
 ## Icons
 
-The registry supports five icon libraries (Lucide, Phosphor, Tabler, Hugeicons, Remixicon). Registry sources never import an icon library directly, they use `IconPlaceholder`, which the build pipeline resolves to the user's chosen library:
+Registry items draw the glyphs of `@audio-ui/icons`, the set's single-stroke style on a 24 grid, whatever icon library a project picked: only shadcn's own ui components keep that library.
 
 ```tsx
-import { IconPlaceholder } from "@/components/icon-placeholder";
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 
-<IconPlaceholder
-  className="size-4"
-  hugeicons="DragDropVerticalIcon"
-  lucide="GripVerticalIcon"
-  phosphor="DotsSixVerticalIcon"
-  remixicon="RiDraggable"
-  tabler="IconGripVertical"
-/>
+<GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.chevron} />
 ```
 
-- Provide the equivalent icon name for **every** library prop.
-- Write each name as a string literal. The shadcn CLI turns `IconPlaceholder` into an import of that icon, so an expression such as `lucide={playing ? "PauseIcon" : "PlayIcon"}` installs as invalid code. Render one element per icon instead: `{playing ? <IconPlaceholder … /> : <IconPlaceholder … />}`. `bun test test/install-paths.test.ts` fails on an expression.
-- Never use a numeric `size` prop, size with Tailwind classes (`size-3` · `size-3.5` · `size-4`, most common).
-- After adding icons, run `bun run icons:build` from `apps/www/` (and `bun run icons:scan` to verify mappings).
+- List `@audio-ui/icons` in the item's `dependencies`: `bun test test/install-paths.test.ts` fails on an import it does not declare.
+- Never use a numeric `size` prop, size with Tailwind classes (`size-3` · `size-3.5` · `size-4`, most common). A chevron is turned with a class (`rotate-90` points down).
+- A glyph the set lacks is drawn in `packages/icons/src/core/glyphs.ts`, listed in its catalog and its React provider, with a changeset: `bun test` there checks it against the set's style spec.
 
 ### `aria-hidden` and `aria-label`
 
@@ -330,7 +323,7 @@ bun run lint:fix
 - Default export named `Block{ComponentVariant}` matching the filename
 - Audio components imported from `@/registry/bases/shared/audio-ui/...`
 - ui components imported from `@/components/ui/<name>`
-- Icons via `IconPlaceholder` with all five library props, sized with `className`
+- Icons are glyphs of `@audio-ui/icons` (`GlyphIcon`), sized with `className`
 - `aria-label` on all icon-only interactive elements
 - `aria-hidden="true"` on all decorative icons
 - Semantic color tokens used (no raw Tailwind colors)

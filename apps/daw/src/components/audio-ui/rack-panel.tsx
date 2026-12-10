@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { type ReactNode, useCallback, useState } from "react";
 import { selectProps } from "@/components/audio-ui/menu-select";
 import { commitProps } from "@/components/audio-ui/value-commit";
@@ -26,7 +28,6 @@ import {
 import { Knob } from "@/components/audio-ui/knob";
 import { cn } from "@/lib/utils";
 import { pitchName } from "@/components/audio-ui/pitch";
-import { XIcon, PlusIcon } from "@phosphor-icons/react";
 
 /** A parameter of a device inside the rack that a macro can turn. */
 export interface RackParameter {
@@ -320,7 +321,7 @@ function RackChainRow({
         size="icon-sm"
         variant="ghost"
       >
-        <XIcon aria-hidden="true" className="size-4" />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.close} />
       </Button>
     </li>
   );
@@ -706,7 +707,11 @@ function RackPanel({
           size="sm"
           variant="ghost"
         >
-          <PlusIcon aria-hidden="true" className="size-4" />
+          <GlyphIcon
+            aria-hidden="true"
+            className="size-4"
+            glyph={glyphs.plus}
+          />
           Add a chain
         </Button>
       </div>

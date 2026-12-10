@@ -759,6 +759,29 @@ export const sidebar: Glyph = [
   path("M9.25 3.75V20.25"),
 ];
 
+/** Close: what is open, shut. */
+export const close: Glyph = [
+  path("M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5", { width: 1.75 }),
+];
+
+/** Search: a lens, and its handle. */
+export const search: Glyph = [
+  circle(10.5, 10.5, 6.25),
+  path("M15.25 15.25L20.5 20.5", { width: 1.75 }),
+];
+
+/** Crop: two corners that keep what is between them. */
+export const crop: Glyph = [
+  path("M6.75 2.75V17.25H21.25"),
+  path("M2.75 6.75H17.25V21.25"),
+];
+
+/** Code: its angle brackets, and the slash between them. */
+export const code: Glyph = [
+  path("M8.5 6.5L3 12L8.5 17.5M15.5 6.5L21 12L15.5 17.5"),
+  path("M13.75 4.5L10.25 19.5"),
+];
+
 /** A sound sent out: its file, and the arrow out of it. */
 export const exportaudio: Glyph = [
   path("M2.75 2.75H10.25L13.75 6.25V21.25H2.75ZM10.25 2.75V6.25H13.75"),

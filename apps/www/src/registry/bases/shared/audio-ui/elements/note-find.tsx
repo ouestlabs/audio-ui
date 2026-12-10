@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ChangeEvent,
   type ComponentProps,
@@ -5,7 +7,6 @@ import {
   useId,
   useState,
 } from "react";
-import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -319,13 +320,7 @@ function NoteFind({
           <Button aria-label="Find notes" size="icon" variant="outline" />
         }
       >
-        <IconPlaceholder
-          hugeicons="Search01Icon"
-          lucide="SearchIcon"
-          phosphor="MagnifyingGlassIcon"
-          remixicon="RiSearchLine"
-          tabler="IconSearch"
-        />
+        <GlyphIcon glyph={glyphs.search} />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72">
         <NoteFindForm onFind={onFind} scale={scale} />

@@ -112,10 +112,10 @@ const PICKER_CLASS =
   "dark cn-popover-content cn-menu-translucent origin-(--transform-origin) isolate w-60 border-0 p-2.5 outline-none transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0";
 /** A hue among the picker's swatches, the button its element holds: ringed while it is the colour. */
 const SWATCH_CLASS =
-  "block size-6 rounded-md ring-1 ring-foreground/15 outline-none [background:var(--color-picker-color)] focus-visible:ring-2 focus-visible:ring-ring data-selected:ring-2 data-selected:ring-foreground";
+  "block size-6 rounded-md style-lyra:rounded-none ring-1 ring-foreground/15 outline-none [background:var(--color-picker-color)] focus-visible:ring-2 focus-visible:ring-ring data-selected:ring-2 data-selected:ring-foreground";
 /** A thumb of the picker, centred on its point, filled with the colour it holds. */
 const THUMB_CLASS =
-  "absolute block size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-foreground shadow-sm ring-1 ring-background/40 outline-none [background:var(--color-picker-color)] focus-visible:ring-2 focus-visible:ring-ring";
+  "absolute block size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full style-lyra:rounded-none border-2 border-foreground shadow-sm ring-1 ring-background/40 outline-none [background:var(--color-picker-color)] focus-visible:ring-2 focus-visible:ring-ring";
 /** Closer than this, as ΔEOK, a colour picked is a hue's: well under what an eye tells apart. */
 const SAME_HUE = 0.005;
 /** What the picker starts at for what wears no colour: a grey, no hue's. */
@@ -157,12 +157,12 @@ export function colorChoice(menu: HTMLElement, pick: (wanted: string) => void) {
   );
   const input = make(
     "input",
-    "h-7 w-full min-w-0 rounded-md border border-input bg-transparent px-2 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+    "h-7 w-full min-w-0 rounded-md style-lyra:rounded-none border border-input bg-transparent px-2 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
   );
   input.setAttribute("aria-label", "Colour as a hex");
   const none = make(
     "button",
-    "h-7 shrink-0 rounded-md px-2 text-xs outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring",
+    "h-7 shrink-0 rounded-md style-lyra:rounded-none px-2 text-xs outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring",
     ["None"]
   );
   none.setAttribute("type", "button");
@@ -180,12 +180,12 @@ export function colorChoice(menu: HTMLElement, pick: (wanted: string) => void) {
   swatches.setAttribute("aria-label", "Hues");
   const area = make(
     "ui-color-picker-area",
-    "relative block h-28 w-full rounded-md [background:var(--color-area-background)]",
+    "relative block h-28 w-full rounded-md style-lyra:rounded-none [background:var(--color-area-background)]",
     [make("ui-color-picker-area-thumb", THUMB_CLASS)]
   );
   const hue = make(
     "ui-color-picker-slider",
-    "relative block h-3 w-full rounded-full [background:var(--color-slider-background)]",
+    "relative block h-3 w-full rounded-full style-lyra:rounded-none [background:var(--color-slider-background)]",
     [make("ui-color-picker-slider-thumb", `${THUMB_CLASS} top-1/2`)]
   );
   hue.setAttribute("channel", "hue");
@@ -196,7 +196,7 @@ export function colorChoice(menu: HTMLElement, pick: (wanted: string) => void) {
     make("div", "flex items-center gap-2", [
       make(
         "ui-color-picker-swatch",
-        "block size-7 shrink-0 rounded-md ring-1 ring-foreground/15 [background:var(--color-picker-color)]"
+        "block size-7 shrink-0 rounded-md style-lyra:rounded-none ring-1 ring-foreground/15 [background:var(--color-picker-color)]"
       ),
       make("ui-color-picker-input", "flex min-w-0 flex-1", [input]),
       none,

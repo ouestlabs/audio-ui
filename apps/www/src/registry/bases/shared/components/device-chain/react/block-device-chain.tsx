@@ -1,5 +1,6 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { useCallback, useEffect, useMemo } from "react";
-import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import { pageAgent } from "@/models/agent";
 import { createDeviceChains } from "@/models/chain";
@@ -145,14 +146,10 @@ export default function BlockDeviceChain() {
               size="sm"
               variant="outline"
             >
-              <IconPlaceholder
+              <GlyphIcon
                 aria-hidden="true"
                 className="size-4"
-                hugeicons="PlusSignIcon"
-                lucide="PlusIcon"
-                phosphor="PlusIcon"
-                remixicon="RiAddLine"
-                tabler="IconPlus"
+                glyph={glyphs.plus}
               />
               Rack
             </Button>

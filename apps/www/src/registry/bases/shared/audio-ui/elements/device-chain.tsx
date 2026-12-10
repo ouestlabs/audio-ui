@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ComponentProps,
   createContext,
@@ -15,7 +17,6 @@ import {
 } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { selectProps } from "@/components/audio-ui/menu-select";
-import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -521,14 +522,13 @@ function SlotFold() {
     .filter(Boolean)
     .join(" ");
   const arrow = (
-    <IconPlaceholder
+    <GlyphIcon
       aria-hidden="true"
-      className={cn("transition-transform", folded && "size-3.5 rotate-180")}
-      hugeicons="ArrowLeft01Icon"
-      lucide="ChevronLeftIcon"
-      phosphor="CaretLeftIcon"
-      remixicon="RiArrowLeftSLine"
-      tabler="IconChevronLeft"
+      className={cn(
+        "rotate-180 transition-transform",
+        folded && "size-3.5 rotate-0"
+      )}
+      glyph={glyphs.chevron}
     />
   );
   // Folded, the whole strip is what is pressed: this only says so, and is how the keyboard unfolds it.

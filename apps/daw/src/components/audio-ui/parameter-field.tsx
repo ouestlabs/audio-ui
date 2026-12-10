@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { type ChangeDetails, sourceOf } from "@ui-sdk/core";
 import {
   NumberInput,
@@ -34,7 +36,6 @@ import {
   type TypedValue,
   typedValueOf,
 } from "@/components/audio-ui/typed-value";
-import { ArrowsHorizontalIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
 
 const parameterFieldVariants = cva("w-auto min-w-0", {
   defaultVariants: { size: "default" },
@@ -136,7 +137,7 @@ function detailsOf(reason: string, event?: Event) {
 
 const SCRUB_CURSOR = (
   <NumberInputScrubAreaCursor className="drop-shadow-sm">
-    <ArrowsHorizontalIcon className="size-5" />
+    <GlyphIcon className="size-5" glyph={glyphs.width} />
   </NumberInputScrubAreaCursor>
 );
 
@@ -362,10 +363,7 @@ function NumberParameterField({
               />
             }
           >
-            {stepperIcons?.decrement ?? (
-              <MinusIcon
-              />
-            )}
+            {stepperIcons?.decrement ?? <GlyphIcon glyph={glyphs.minus} />}
           </NumberInputDecrement>
         </InputGroupAddon>
       ) : null}
@@ -392,10 +390,7 @@ function NumberParameterField({
                 />
               }
             >
-              {stepperIcons?.increment ?? (
-                <PlusIcon
-                />
-              )}
+              {stepperIcons?.increment ?? <GlyphIcon glyph={glyphs.plus} />}
             </NumberInputIncrement>
           ) : null}
         </InputGroupAddon>

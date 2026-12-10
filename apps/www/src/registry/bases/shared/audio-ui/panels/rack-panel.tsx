@@ -1,7 +1,8 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { type ReactNode, useCallback, useState } from "react";
 import { selectProps } from "@/components/audio-ui/menu-select";
 import { commitProps } from "@/components/audio-ui/value-commit";
-import { IconPlaceholder } from "@/components/icon-placeholder";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -320,15 +321,7 @@ function RackChainRow({
         size="icon-sm"
         variant="ghost"
       >
-        <IconPlaceholder
-          aria-hidden="true"
-          className="size-4"
-          hugeicons="Cancel01Icon"
-          lucide="XIcon"
-          phosphor="XIcon"
-          remixicon="RiCloseLine"
-          tabler="IconX"
-        />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.close} />
       </Button>
     </li>
   );
@@ -714,14 +707,10 @@ function RackPanel({
           size="sm"
           variant="ghost"
         >
-          <IconPlaceholder
+          <GlyphIcon
             aria-hidden="true"
             className="size-4"
-            hugeicons="PlusSignIcon"
-            lucide="PlusIcon"
-            phosphor="PlusIcon"
-            remixicon="RiAddLine"
-            tabler="IconPlus"
+            glyph={glyphs.plus}
           />
           Add a chain
         </Button>

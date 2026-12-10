@@ -12,7 +12,6 @@ import {
   useState,
 } from "react";
 import { selectProps } from "@/components/audio-ui/menu-select";
-import { IconPlaceholder } from "@/components/icon-placeholder";
 import { buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -767,14 +766,10 @@ export function TransportRhythm({
         render={<button type="button" />}
       >
         {rhythmName(rhythm, tempo)}
-        <IconPlaceholder
+        <GlyphIcon
           aria-hidden="true"
-          className="size-4"
-          hugeicons="ArrowDown01Icon"
-          lucide="ChevronDownIcon"
-          phosphor="CaretDownIcon"
-          remixicon="RiArrowDownSLine"
-          tabler="IconChevronDown"
+          className="size-4 rotate-90"
+          glyph={glyphs.chevron}
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-40">

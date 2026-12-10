@@ -59,7 +59,6 @@ import { BpmControl } from "@/components/audio-ui/bpm-control";
 import { cn } from "@/lib/utils";
 import type { Source } from "@/components/audio-ui/primitive";
 import { Transport as TransportPrimitive } from "@/components/audio-ui/transport/react";
-import { CaretDownIcon } from "@phosphor-icons/react";
 
 /**
  * How each part of the transport is drawn, by its `data-slot`. A part's look
@@ -767,7 +766,11 @@ export function TransportRhythm({
         render={<button type="button" />}
       >
         {rhythmName(rhythm, tempo)}
-        <CaretDownIcon aria-hidden="true" className="size-4" />
+        <GlyphIcon
+          aria-hidden="true"
+          className="size-4 rotate-90"
+          glyph={glyphs.chevron}
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-40">
         <DropdownMenuGroup>

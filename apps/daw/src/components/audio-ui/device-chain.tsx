@@ -1,3 +1,5 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ComponentProps,
   createContext,
@@ -27,7 +29,6 @@ import {
 import { Toggle } from "@/components/ui/toggle";
 import { startSortableDrag } from "@/lib/sortable-drag";
 import { cn } from "@/lib/utils";
-import { CaretLeftIcon } from "@phosphor-icons/react";
 
 /** The type a dragged device carries, with its id as the data: what a library sets and the chain takes. */
 export const DEVICE_DRAG_TYPE = "application/x-audio-ui-device";
@@ -521,7 +522,14 @@ function SlotFold() {
     .filter(Boolean)
     .join(" ");
   const arrow = (
-    <CaretLeftIcon aria-hidden="true" className={cn("transition-transform", folded && "size-3.5 rotate-180")} />
+    <GlyphIcon
+      aria-hidden="true"
+      className={cn(
+        "rotate-180 transition-transform",
+        folded && "size-3.5 rotate-0"
+      )}
+      glyph={glyphs.chevron}
+    />
   );
   // Folded, the whole strip is what is pressed: this only says so, and is how the keyboard unfolds it.
   if (folded) {
