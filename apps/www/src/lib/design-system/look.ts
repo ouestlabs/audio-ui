@@ -70,12 +70,11 @@ export const AXIS_ORDER: readonly Axis[] = [
 export const axisChoices = Object.fromEntries(
   Object.entries(AXES).map(([axis, { options, param }]) => [
     axis,
-    createKeptChoice<string>({
-      isValid: (value): value is string =>
-        typeof value === "string" &&
-        options.some((option) => option.id === value),
+    createKeptChoice({
+      attribute: `data-look-${param}`,
       key: `audio-ui-look-${param}`,
       param,
+      values: options.map((option) => option.id),
     }),
   ])
 ) as Record<Axis, ReturnType<typeof createKeptChoice<string>>>;

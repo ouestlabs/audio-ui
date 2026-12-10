@@ -1,15 +1,10 @@
-import { useSyncExternalStore } from "react";
-import { useConfig } from "@/hooks/use-config";
+import { useConfig, useConfigKept } from "@/hooks/use-config";
 import {
   getSelectedRegistryStyleName,
   resolveRegistryIconLibrary,
   resolveRegistryStyleName,
 } from "@/lib/docs/content/docs-registry-options";
 import type { IconLibraryName } from "@/registry/config";
-
-const emptySubscribe = () => () => {
-  // Nothing to clean up: localStorage config presence is read per render.
-};
 
 /** The style and icon library a docs example is shown in: the page's own until the reader has saved a choice, then theirs. */
 export function useDocsRegistryOptions(
@@ -22,11 +17,7 @@ export function useDocsRegistryOptions(
     pageStyleName
   );
   const [config] = useConfig();
-  const hasStoredConfig = useSyncExternalStore(
-    emptySubscribe,
-    () => window.localStorage.getItem("config") !== null,
-    () => false
-  );
+  const hasStoredConfig = useConfigKept();
 
   if (!hasStoredConfig) {
     return { iconLibrary: pageIconLibrary, styleName: pageStyleName };

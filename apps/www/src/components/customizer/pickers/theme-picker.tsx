@@ -1,4 +1,4 @@
-import { useTheme } from "next-themes";
+import { usePreference } from "@ui-sdk/react/preferences";
 import * as React from "react";
 import { LockButton } from "@/components/customizer/actions/lock-button";
 import {
@@ -14,6 +14,7 @@ import {
 import { useConfig } from "@/hooks/use-config";
 import { useMounted } from "@/hooks/use-mounted";
 import { useDesignSystemSearchParams } from "@/lib/design-system/search-params";
+import { colorScheme } from "@/lib/site/color-scheme";
 import { BASE_COLORS, type Theme, type ThemeName } from "@/registry/config";
 
 const BASE_COLOR_NAMES = new Set(
@@ -32,7 +33,7 @@ export function ThemePicker({
   /** What the choice is called: the accent, for the custom elements. */
   label?: string;
 }) {
-  const { resolvedTheme } = useTheme();
+  const { resolved: resolvedTheme } = usePreference(colorScheme);
   const mounted = useMounted();
   const [params, setParams] = useDesignSystemSearchParams();
   const [config, setConfig] = useConfig();

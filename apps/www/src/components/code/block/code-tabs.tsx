@@ -11,7 +11,7 @@ export function CodeTabs({ children }: React.ComponentProps<typeof Tabs>) {
   // localStorage-backed config differs from DEFAULT_CONFIG on the client; keep
   // the first client paint aligned with SSR to avoid Radix Tabs hydration errors.
   const installationType = mounted
-    ? (config.installationType ?? DEFAULT_CONFIG.installationType)
+    ? config.installationType
     : DEFAULT_CONFIG.installationType;
   const handleInstallationChange = useCallback(
     (next: string | null) =>

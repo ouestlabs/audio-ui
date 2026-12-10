@@ -5,15 +5,16 @@ import { createKeptChoice } from "@/hooks/use-kept-choice";
 import { baseAddressOf } from "@/lib/docs/content/base-paths";
 import { frameworkAddressOf } from "@/lib/docs/content/framework-paths";
 import {
+  FRAMEWORKS,
   type FrameworkId,
   frameworkOfPage,
   isFramework,
   shownTo,
 } from "@/lib/docs/content/frameworks";
 
-/** Read from the router's address: a framework address (`/docs/vue/knob`) is rewritten to its page's own with `?framework=`, which the router alone sees. */
-const framework = createKeptChoice<FrameworkId>({
-  isValid: isFramework,
+/** The framework kept: a preference of the page, `data-framework`, read before the first paint by the framework's scripts (`framework-paths.ts`). Read from the router's address: a framework address (`/docs/vue/knob`) is rewritten to its page's own with `?framework=`, which the router alone sees. */
+export const frameworkChoice = createKeptChoice({
+  attribute: "data-framework",
   key: "audio-ui-framework",
   // The class the document got before its first paint (root route), so the switch never shows none for a kept choice.
   onChange: (next) => {
@@ -25,14 +26,15 @@ const framework = createKeptChoice<FrameworkId>({
     }
   },
   param: "framework",
+  values: FRAMEWORKS.map((each) => each.id),
 });
 
 /** The framework kept in the browser, null on the server or when none was. */
 export const keptFramework = () =>
-  typeof window === "undefined" ? null : framework.read();
+  typeof window === "undefined" ? null : frameworkChoice.read();
 
 /** Keeps a framework in the browser and tells every reader of it, the address left as it is: a choice that goes to another page is kept for it. */
-export const rememberFramework = framework.remember;
+export const rememberFramework = frameworkChoice.remember;
 
 /**
  * The framework the reader uses: the one in the address when the page has one
@@ -43,7 +45,7 @@ export const rememberFramework = framework.remember;
  * prerendered for any framework.
  */
 export function useFramework() {
-  const [kept] = framework.useChoice();
+  const [kept] = frameworkChoice.useChoice();
   const navigate = useNavigate();
   // The router sees the framework of a framework address on the server too, so it is read from there first: the page is drawn for it from the first paint.
   const named = useLocation({
@@ -58,7 +60,7 @@ export function useFramework() {
   );
   const choose = useCallback(
     (next: FrameworkId) => {
-      framework.remember(next);
+      frameworkChoice.remember(next);
       // A page the framework chosen has no word for leaves for the docs' first page, which every framework has.
       if (!shownTo(pathname, next) && frameworkAddressOf("/docs", next)) {
         navigate({

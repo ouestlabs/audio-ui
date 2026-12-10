@@ -1,4 +1,4 @@
-import { useTheme } from "next-themes";
+import { usePreference } from "@ui-sdk/react/preferences";
 import * as React from "react";
 import { LockButton } from "@/components/customizer/actions/lock-button";
 import {
@@ -15,6 +15,7 @@ import {
 import { useConfig } from "@/hooks/use-config";
 import { useMounted } from "@/hooks/use-mounted";
 import { useDesignSystemSearchParams } from "@/lib/design-system/search-params";
+import { colorScheme } from "@/lib/site/color-scheme";
 import { BASE_COLORS, type BaseColorName } from "@/registry/config";
 
 export function BaseColorPicker({
@@ -24,10 +25,10 @@ export function BaseColorPicker({
   isMobile: boolean;
   anchorRef: React.RefObject<HTMLDivElement | null>;
 }) {
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolved: resolvedTheme } = usePreference(colorScheme);
   const toggleTheme = React.useCallback(
-    () => setTheme(resolvedTheme === "dark" ? "light" : "dark"),
-    [resolvedTheme, setTheme]
+    () => colorScheme.set(resolvedTheme === "dark" ? "light" : "dark"),
+    [resolvedTheme]
   );
   const mounted = useMounted();
   const [params, setParams] = useDesignSystemSearchParams();
@@ -43,7 +44,7 @@ export function BaseColorPicker({
   const handleValueChange = React.useCallback(
     (value: string) => {
       if (value === "dark") {
-        setTheme(resolvedTheme === "dark" ? "light" : "dark");
+        toggleTheme();
         return;
       }
 
@@ -51,7 +52,7 @@ export function BaseColorPicker({
       setParams({ baseColor: newBaseColor });
       setConfig((prev) => ({ ...prev, baseColor: newBaseColor }));
     },
-    [setParams, setConfig, setTheme, resolvedTheme]
+    [setParams, setConfig, toggleTheme]
   );
 
   return (

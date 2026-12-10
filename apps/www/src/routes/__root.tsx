@@ -11,7 +11,8 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
-import { Provider as JotaiProvider } from "jotai";
+import { preferencesScript } from "@ui-sdk/core";
+import { Preferences } from "@ui-sdk/react/preferences";
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import posthog, { type PostHogConfig } from "posthog-js";
 import { useEffect } from "react";
@@ -19,13 +20,16 @@ import { PresetHandler } from "@/components/customizer/preset-handler";
 import { IconsProvider } from "@/components/icons/icons-context";
 import { JsonLd } from "@/components/site/json-ld";
 import { QueryProvider } from "@/components/site/providers/query-provider";
-import { ThemeProvider } from "@/components/site/providers/theme-provider";
 import { TailwindIndicator } from "@/components/site/tailwind-indicator";
 import { Toaster } from "@/components/ui/toast";
 import { keptBase } from "@/hooks/use-config";
-import { keptFramework } from "@/hooks/use-framework";
+import { frameworkChoice, keptFramework } from "@/hooks/use-framework";
+import { densityChoice, sizeChoice } from "@/hooks/use-look";
+import { skinChoice } from "@/hooks/use-skin";
+import { stylingChoice } from "@/hooks/use-styling";
 import { META_THEME_COLORS, siteConfig } from "@/lib/config";
 import { DESIGN_SYSTEM_BOOT_SCRIPT } from "@/lib/design-system/boot-cache";
+import { axisChoices } from "@/lib/design-system/look";
 import { watchStyleCss } from "@/lib/design-system/style-css";
 import {
   FRAMEWORK_CLASS_SCRIPT,
@@ -41,6 +45,16 @@ import {
   DEFAULT_ROBOTS,
   getSiteAuthors,
 } from "@/lib/seo/seo";
+import {
+  COLOR_SCHEME_CLASS_SCRIPT,
+  colorScheme,
+  followColorScheme,
+} from "@/lib/site/color-scheme";
+import {
+  customizer,
+  navigation,
+  SIDEBARS_MIGRATION_SCRIPT,
+} from "@/lib/site/sidebars";
 import { guardTranslatedPage } from "@/lib/translated-page";
 import { cn } from "@/lib/utils";
 import fontsCss from "@/styles/fonts.css?url";
@@ -63,6 +77,12 @@ const POSTHOG_OPTIONS: Partial<PostHogConfig> = {
  * recorder walks the whole DOM once, a long task that would otherwise freeze
  * the page's first animations. Events fired before then queue up.
  */
+/** Keeps the page showing the reader's theme as it changes. */
+function ColorSchemeClass() {
+  useEffect(() => followColorScheme(), []);
+  return null;
+}
+
 /** Keeps the page carrying the CSS of the style it shows. */
 function StyleSheets() {
   useEffect(() => watchStyleCss(), []);
@@ -122,11 +142,26 @@ const SITE_KEYWORDS = [
   "design system",
 ];
 
-const THEME_SCRIPT = `
+const SITE_PREFERENCES = [
+  colorScheme,
+  navigation,
+  customizer,
+  frameworkChoice.preference,
+  stylingChoice.preference,
+  skinChoice.preference,
+  sizeChoice.preference,
+  densityChoice.preference,
+  ...Object.values(axisChoices).map((choice) => choice.preference),
+];
+
+/**
+ * Before the first paint: the reader's preferences on the page, as ui-sdk keeps them, and the classes the styles read from them.
+ * Once a document: the router puts the head's scripts back after a navigation, and ui-sdk's would show the values it read on load.
+ */
+const PREFERENCES_SCRIPT = `if(!window.__sitePreferences){window.__sitePreferences=true;${SIDEBARS_MIGRATION_SCRIPT}${preferencesScript(SITE_PREFERENCES)};${COLOR_SCHEME_CLASS_SCRIPT}}`;
+
+const KEPT_CLASSES_SCRIPT = `
   try {
-    if (localStorage.theme === 'dark' || ((!('theme' in localStorage) || localStorage.theme === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-      document.querySelector('meta[name="theme-color"]').setAttribute('content', '${META_THEME_COLORS.dark}')
-    }
     ${FRAMEWORK_CLASS_SCRIPT}
     if (localStorage.layout) {
       document.documentElement.classList.add('layout-' + localStorage.layout)
@@ -194,7 +229,8 @@ export const Route = createRootRoute({
       ...siteHead.meta,
     ],
     scripts: [
-      { children: THEME_SCRIPT },
+      { children: PREFERENCES_SCRIPT },
+      { children: KEPT_CLASSES_SCRIPT },
       { children: FRAMEWORK_REDIRECT_SCRIPT },
       { children: DESIGN_SYSTEM_BOOT_SCRIPT },
     ],
@@ -206,6 +242,7 @@ function RootDocument() {
   return (
     <html
       className="no-scrollbar overscroll-none"
+      data-color-scheme={colorScheme.initialState.value}
       data-scroll-behavior="smooth"
       lang="en"
       suppressHydrationWarning
@@ -223,26 +260,25 @@ function RootDocument() {
         <JsonLd data={buildWebSiteJsonLd()} />
         <JsonLd data={buildOrganizationJsonLd()} />
         <JsonLd data={buildAuthorJsonLd()} />
-        <ThemeProvider>
+        <Preferences preferences={SITE_PREFERENCES}>
           <QueryProvider>
             <NuqsAdapter>
-              <JotaiProvider>
-                <Analytics>
-                  {/* What the icons' page shows: read by its frame and by the header's menu, which a page outside the site's layout draws too. */}
-                  <IconsProvider>
-                    <Outlet />
-                  </IconsProvider>
-                </Analytics>
-                <TailwindIndicator />
-                <StyleSheets />
-                <PreloadErrors />
-                <TranslatedPage />
-                <PresetHandler />
-                <Toaster />
-              </JotaiProvider>
+              <Analytics>
+                {/* What the icons' page shows: read by its frame and by the header's menu, which a page outside the site's layout draws too. */}
+                <IconsProvider>
+                  <Outlet />
+                </IconsProvider>
+              </Analytics>
+              <TailwindIndicator />
+              <StyleSheets />
+              <PreloadErrors />
+              <TranslatedPage />
+              <PresetHandler />
+              <Toaster />
             </NuqsAdapter>
           </QueryProvider>
-        </ThemeProvider>
+          <ColorSchemeClass />
+        </Preferences>
         {import.meta.env.DEV ? (
           <TanStackDevtools
             config={{ position: "bottom-right" }}

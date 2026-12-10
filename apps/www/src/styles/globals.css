@@ -254,6 +254,13 @@
   }
 }
 
+/* While the theme changes every color switches at once (lib/site/color-scheme.ts). */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
 /* The framework switch draws every framework; the reader's is the one shown (framework-select.tsx), React when none was kept. */
 [data-fw-view] {
   display: none;

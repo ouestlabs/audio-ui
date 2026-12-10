@@ -1,6 +1,7 @@
-import { useTheme } from "next-themes";
+import { usePreference } from "@ui-sdk/react/preferences";
 import { use, useCallback, useId, useMemo } from "react";
 import { useMounted } from "@/hooks/use-mounted";
+import { colorScheme } from "@/lib/site/color-scheme";
 
 function Mermaid({ chart }: { chart: string }) {
   const mounted = useMounted();
@@ -27,7 +28,7 @@ const renderCache = new Map<
 
 function MermaidContent({ chart }: { chart: string }) {
   const id = useId();
-  const { resolvedTheme } = useTheme();
+  const { resolved: resolvedTheme } = usePreference(colorScheme);
 
   const { default: mermaid } = use(getMermaidPromise());
 

@@ -4,7 +4,10 @@ import * as React from "react";
 import { GroupLabel } from "@/components/docs/page/sidebar";
 import { categoryId } from "@/components/icons/icon-grid";
 import { useIcons } from "@/components/icons/icons-context";
-import { SidebarGroup, SidebarGroupContent } from "@/components/ui/sidebar";
+import {
+  SidebarGroup,
+  SidebarGroupContent,
+} from "@/components/site/layout/sidebar";
 import { useGroupFolding } from "@/hooks/use-sidebar-groups";
 import { cn } from "@/lib/utils";
 

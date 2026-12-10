@@ -34,7 +34,7 @@ export function CodeBlockCommand({
   const mounted = useMounted();
 
   const packageManager = mounted
-    ? (config.packageManager ?? DEFAULT_CONFIG.packageManager)
+    ? config.packageManager
     : DEFAULT_CONFIG.packageManager;
 
   const commands = React.useMemo(

@@ -1,4 +1,5 @@
 import { useLocation } from "@tanstack/react-router";
+import { createLocalStorage } from "@ui-sdk/core";
 import * as React from "react";
 import { useFramework } from "@/hooks/use-framework";
 import { menuSections, shownTo } from "@/lib/docs/content/frameworks";
@@ -15,35 +16,31 @@ import {
 } from "@/lib/docs/content/sections";
 import type { source } from "@/lib/docs/content/source";
 
-/** Titles of groups kept in the reader's browser, as JSON: kept in memory when storage is out of reach (a private window). */
+/** Titles of groups kept in the reader's browser as JSON, and in memory when storage is out of reach (a private window): a change in another tab reaches this one. */
 function titleStore(key: string) {
+  const storage = createLocalStorage(key);
   const listeners = new Set<() => void>();
   let current: string | undefined;
   const read = (): string => {
-    if (current === undefined) {
-      try {
-        current = localStorage.getItem(key) ?? "[]";
-      } catch {
-        current = "[]";
-      }
-    }
+    current ??= storage.get() ?? "[]";
     return current;
   };
   const write = (titles: string[]) => {
     current = JSON.stringify(titles);
-    try {
-      localStorage.setItem(key, current);
-    } catch {
-      // Storage is out of reach: the choice lasts until the page reloads.
-    }
+    storage.set(current);
     for (const listener of listeners) {
       listener();
     }
   };
   const subscribe = (listener: () => void) => {
     listeners.add(listener);
+    const stop = storage.subscribe((value) => {
+      current = value ?? "[]";
+      listener();
+    });
     return () => {
       listeners.delete(listener);
+      stop();
     };
   };
   return { read, subscribe, write };
