@@ -88,6 +88,19 @@ export const lanesFor = (list: readonly Track[]): Lane[] =>
     })),
   ]);
 
+/** The tracks with their returns after every other, each in its order: no track goes between the returns and the rest. */
+const returnsLast = (tracks: readonly Track[]): readonly Track[] =>
+  tracks.some(
+    (track, index) =>
+      track.kind === "return" &&
+      tracks.slice(index + 1).some((after) => after.kind !== "return")
+  )
+    ? [
+        ...tracks.filter((track) => track.kind !== "return"),
+        ...tracks.filter((track) => track.kind === "return"),
+      ]
+    : tracks;
+
 /** A new track's kind, as it holds it: none for an audio track, the default. */
 const kindPart = (kind: unknown): Pick<Track, "kind"> =>
   kind === undefined || kind === "audio" ? {} : { kind: kind as TrackKind };
@@ -394,8 +407,11 @@ export function createTracks(options: {
   /** A track's parameters: every track's, its sends to the returns there are now unless it is one, then its own. */
   const paramsOf = (track: Pick<Track, "kind" | "parameters">) =>
     parametersOf(track, common, sendsFor(tracks));
+  // A return saved among the other tracks goes after them; the sequence's lanes follow.
+  const ordered = returnsLast(tracks);
   // Tracks with take lanes from the start: the sequence has them too.
-  if (tracks.some((track) => track.takes?.length)) {
+  if (ordered !== tracks || tracks.some((track) => track.takes?.length)) {
+    tracks = ordered;
     sequence.setLanes(lanesFor(tracks), { reason: "lanes" });
   }
   automation?.setLanes(automationLanesFor(tracks, common), {
@@ -423,11 +439,12 @@ export function createTracks(options: {
 
   /** Puts `next` in, told as a change: committed too unless a gesture holds it or `commit` is false. */
   const replace = (
-    next: readonly Track[],
+    asked: readonly Track[],
     told: { reason: string; source: Source },
     commit = true
   ) => {
     const previous = tracks;
+    const next = returnsLast(asked);
     tracks = next;
     // The clips' lanes first, so what hears the tracks finds their clips there.
     if (lanesOf(previous) !== lanesOf(next)) {
@@ -757,7 +774,11 @@ export function createTracks(options: {
     };
     replace(tracks.toSpliced(index, 0, fresh), toldAs(origin, "add"));
     selection?.place(selection.get().marker, fresh.id, toldAs(origin, "add"));
-    return { ok: true, place: index + 1, track: wanted };
+    return {
+      ok: true,
+      place: tracks.findIndex((each) => each.id === fresh.id) + 1,
+      track: wanted,
+    };
   };
 
   /** Edits the clips, then the automation's points, each item asking for its edits: the first refused stops there. */
@@ -923,7 +944,7 @@ export function createTracks(options: {
     }
     return {
       ok: true,
-      order: next.map((track) => track.name),
+      order: tracks.map((track) => track.name),
     };
   };
 
