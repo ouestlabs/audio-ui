@@ -13,6 +13,7 @@ import {
 } from "@/lib/daw/older-project";
 import { newProject } from "@/lib/daw/project";
 import { openSources, readProject } from "@/lib/daw/project-file";
+import { configureAudio } from "@/lib/daw/settings";
 import {
   clearProject,
   loadDocument,
@@ -133,6 +134,8 @@ function Home() {
   );
   useEffect(() => {
     // The folder of the disk the kept project belongs to, if it was saved to one.
+    // The latency kept, before anything makes the page's audio context.
+    configureAudio();
     Promise.all([openProject(), recallFolder()]).then(([opened, folder]) =>
       setProject({ ...opened, folder, opened: 0 })
     );

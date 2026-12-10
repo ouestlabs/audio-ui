@@ -60,6 +60,8 @@ export function TopBar({
   onOpen,
   onSave,
   onSaveAs,
+  onSettings,
+  onShortcuts,
   session,
   volume,
 }: {
@@ -80,6 +82,10 @@ export function TopBar({
   onSave?: () => void;
   /** Writes the project to a folder the user picks. */
   onSaveAs?: () => void;
+  /** Opens the settings. */
+  onSettings: () => void;
+  /** Opens the settings on the list of shortcuts. */
+  onShortcuts: () => void;
   session: ArrangementSession;
   /** The whole mix's volume, in dB. */
   volume: Parameter;
@@ -208,6 +214,18 @@ export function TopBar({
             </DropdownMenuItem>
             <DropdownMenuItem {...selectProps(onExportProject)}>
               Export DAWproject…
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuItem {...selectProps(onSettings)}>
+              Settings…
+              <DropdownMenuShortcut>
+                {formatShortcut("mod+shift+,")}
+              </DropdownMenuShortcut>
+            </DropdownMenuItem>
+            <DropdownMenuItem {...selectProps(onShortcuts)}>
+              Keyboard shortcuts
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </DropdownMenuContent>

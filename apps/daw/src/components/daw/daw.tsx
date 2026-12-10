@@ -32,6 +32,7 @@ import {
 } from "@/lib/arrangement-session";
 import { canUseFolders } from "@/lib/daw/folder";
 import { layScores } from "@/lib/daw/lay";
+import { playOn, readSettings } from "@/lib/daw/settings";
 import { describeDevice } from "@/lib/device-library";
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import { createMidiInput } from "@/lib/engine/midi";
@@ -45,6 +46,7 @@ import { bindMonitor, createDeviceNotes, noteInputOf } from "@/lib/note-input";
 import { createMicInput } from "@/lib/record-input";
 import { webAudio } from "@/lib/web-audio";
 import { ExportDialog } from "./export-dialog";
+import { SettingsDialog, type SettingsSection } from "./settings-dialog";
 import { useAutosave } from "./use-autosave";
 import { useDawproject } from "./use-dawproject";
 import { createMainOutput, type MainOutput, useExport } from "./use-export";
@@ -200,7 +202,15 @@ export function Daw({
   storedSounds = NONE,
 }: DawProps) {
   const mic = useMemo(() => createMicInput(() => webAudio.getContext()), []);
-  const keys = useMemo(() => createDeviceNotes(createMidiInput()), []);
+  // The page's MIDI devices, those switched off in the settings still off.
+  const midi = useMemo(() => {
+    const made = createMidiInput();
+    for (const name of readSettings().mutedMidi) {
+      made.setInputEnabled(name, false);
+    }
+    return made;
+  }, []);
+  const keys = useMemo(() => createDeviceNotes(midi), [midi]);
   // How a key of the clip view is heard, once the player is made after the session.
   const played = useRef<ArrangementPlayer["monitor"]>(undefined);
   const session = useMemo(
@@ -255,20 +265,50 @@ export function Daw({
   });
   const [exportOpen, setExportOpen] = useState(false);
   const openExport = useCallback(() => setExportOpen(true), []);
-  // Cmd or Ctrl, Shift and R opens the export's dialog.
+  const [settings, setSettings] = useState<{
+    open: boolean;
+    section: SettingsSection;
+  }>({ open: false, section: "general" });
+  const openSettings = useCallback(
+    () => setSettings((current) => ({ ...current, open: true })),
+    []
+  );
+  const openShortcuts = useCallback(
+    () => setSettings({ open: true, section: "shortcuts" }),
+    []
+  );
+  const settingsOpenChange = useCallback(
+    (open: boolean) => setSettings((current) => ({ ...current, open })),
+    []
+  );
+  const pickSection = useCallback(
+    (section: SettingsSection) =>
+      setSettings((current) => ({ ...current, section })),
+    []
+  );
+  // Cmd or Ctrl and Shift, with R, opens the export's dialog; with the comma, the settings (KEY-035).
   useEffect(() => {
     const pressed = (event: KeyboardEvent) => {
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        event.shiftKey &&
-        event.key.toLowerCase() === "r"
-      ) {
+      if (!((event.metaKey || event.ctrlKey) && event.shiftKey)) {
+        return;
+      }
+      if (event.key.toLowerCase() === "r") {
         event.preventDefault();
         setExportOpen(true);
+      } else if (event.code === "Comma") {
+        event.preventDefault();
+        openSettings();
       }
     };
     window.addEventListener("keydown", pressed);
     return () => window.removeEventListener("keydown", pressed);
+  }, [openSettings]);
+  // The output picked in the settings, as the workstation opens.
+  useEffect(() => {
+    const { output } = readSettings();
+    if (output) {
+      playOn(output);
+    }
   }, []);
   const [player, setPlayer] = useState<ArrangementPlayer>();
   useEffect(() => {
@@ -377,6 +417,8 @@ export function Daw({
           onImport={importScores}
           onImportProject={exchange.importProject}
           onNew={onNew}
+          onSettings={openSettings}
+          onShortcuts={openShortcuts}
           {...(canUseFolders()
             ? { onOpen: files.open, onSave: files.save, onSaveAs: files.saveAs }
             : {})}
@@ -472,6 +514,14 @@ export function Daw({
         </div>
         <EngineLine saved={saved} status={status} />
       </div>
+      <SettingsDialog
+        midi={midi}
+        onOpenChange={settingsOpenChange}
+        onSectionChange={pickSection}
+        open={settings.open}
+        section={settings.section}
+        status={status}
+      />
       <ExportDialog
         onExport={exporter.start}
         onOpenChange={setExportOpen}
