@@ -1,23 +1,10 @@
 import { useLocation } from "@tanstack/react-router";
-import {
-  Drawer,
-  DrawerBackdrop,
-  DrawerContent,
-  DrawerDescription,
-  DrawerTitle,
-} from "@ui-sdk/react/drawer";
 import { usePreference } from "@ui-sdk/react/preferences";
 import {
   mergeProps,
   type RenderProp,
   renderElement,
 } from "@ui-sdk/react/primitive";
-import {
-  createResizableController,
-  Resizable,
-  ResizableHandle,
-  ResizablePanel,
-} from "@ui-sdk/react/resizable";
 import { useShortcut } from "@ui-sdk/react/shortcuts";
 import {
   type ComponentProps,
@@ -31,29 +18,34 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { outsideTypeahead } from "@/lib/site/outside-typeahead";
 import { customizer, navigation } from "@/lib/site/sidebars";
 import { cn } from "@/lib/utils";
 
 export type Side = "left" | "right";
 
-const PANELS: Record<Side, string> = {
-  left: "site-navigation",
-  right: "site-customizer",
+const COLUMNS: Record<Side, { enter: string; id: string; width: string }> = {
+  left: { enter: "slide-in-from-left-4", id: "site-navigation", width: "w-60" },
+  right: {
+    enter: "slide-in-from-right-4",
+    id: "site-customizer",
+    width: "w-64",
+  },
+};
+
+/** On a narrow window, the sheet a sidebar slides in: the customizer's takes the whole width of a phone. */
+const SHEETS: Record<Side, string> = {
+  left: "gap-0 bg-sidebar p-0 text-sidebar-foreground",
+  right: "w-full! gap-0",
 };
 
 const PREFERENCES = { left: navigation, right: customizer };
-
-const SIZES: Record<
-  Side,
-  { defaultSize: `${number}px`; maxSize: `${number}px`; minSize: `${number}px` }
-> = {
-  left: { defaultSize: "240px", maxSize: "360px", minSize: "200px" },
-  right: { defaultSize: "256px", maxSize: "400px", minSize: "240px" },
-};
-
-/** What a reader does to a column, as against the layout ui-sdk restores or a sidebar's button sets. */
-const MOVES = new Set(["collapse", "drag", "step-key"]);
 
 const WIDE = "(min-width: 1024px)";
 
@@ -76,6 +68,8 @@ function useWide() {
 
 interface SidebarState {
   drawer: Side | null;
+  /** The sidebars the reader opened or shut on this page: only they ease in, never one drawn as it was left. */
+  moved: Partial<Record<Side, true>>;
   open: Record<Side, boolean>;
   setDrawer: (side: Side | null) => void;
   setOpen: (side: Side, open: boolean) => void;
@@ -94,26 +88,25 @@ export function useSidebar() {
 }
 
 /**
- * The columns of the page: a sidebar on each side of `SidebarInset`, which
- * the reader resizes or shuts, and which come back as they were left. Shut or
- * open is a preference, so it is drawn from the first paint; the widths are
- * the layout ui-sdk keeps, back once the page is hydrated. On a narrow window
- * a sidebar slides over the page. `mod+b` and `p` show and hide the
- * navigation, `c` the customizer.
+ * The columns of the page: a sidebar on each side of `SidebarInset`, which the
+ * reader shuts and which come back as they were left. Shut or open is a
+ * preference, so it is drawn from the first paint. On a narrow window a
+ * sidebar slides over the page. `mod+b` and `p` show and hide the navigation,
+ * `c` the customizer.
  */
 export function SidebarProvider({
   className,
   sides,
   ...props
-}: Omit<
-  ComponentProps<typeof Resizable>,
-  "autoSaveId" | "controller" | "onLayoutChange" | "onLayoutCommit"
-> & { sides: readonly Side[] }) {
+}: ComponentProps<"div"> & { sides: readonly Side[] }) {
   const wide = useWide();
-  const controller = useMemo(() => createResizableController(), []);
   const left = usePreference(navigation).value;
   const right = usePreference(customizer).value;
   const [drawer, setDrawer] = useState<Side | null>(null);
+  const [moved, setMoved] = useState<Partial<Record<Side, true>>>({});
+  const move = useCallback((side: Side) => {
+    setMoved((done) => (done[side] ? done : { ...done, [side]: true }));
+  }, []);
 
   if (wide && drawer !== null) {
     setDrawer(null);
@@ -127,63 +120,28 @@ export function SidebarProvider({
     }
   }, [pathname]);
 
-  // The layout follows the preference: the one restored, or chosen in another tab.
-  useEffect(() => {
-    if (!wide) {
-      return;
-    }
-    const frame = requestAnimationFrame(() => {
-      for (const side of sides) {
-        const shut = (side === "left" ? left : right) === "closed";
-        if (controller.isCollapsed(PANELS[side]) !== shut) {
-          if (shut) {
-            controller.collapse(PANELS[side]);
-          } else {
-            controller.expand(PANELS[side]);
-          }
-        }
-      }
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [controller, left, right, sides, wide]);
-
-  // And the reader's own moves are kept as the preference.
-  const follow = useCallback(
-    (_layout: number[], { reason }: { reason: string }) => {
-      if (!MOVES.has(reason)) {
-        return;
-      }
-      for (const side of sides) {
-        PREFERENCES[side].set(
-          controller.isCollapsed(PANELS[side]) ? "closed" : "open"
-        );
-      }
-    },
-    [controller, sides]
-  );
-
   const setOpen = useCallback(
     (side: Side, open: boolean) => {
       if (wide) {
+        move(side);
         PREFERENCES[side].set(open ? "open" : "closed");
       } else {
         setDrawer(open ? side : null);
       }
     },
-    [wide]
+    [move, wide]
   );
   const toggle = useCallback(
     (side: Side) => {
       if (wide) {
+        move(side);
         const shut = PREFERENCES[side].get().value === "closed";
         PREFERENCES[side].set(shut ? "open" : "closed");
       } else {
         setDrawer((shown) => (shown === side ? null : side));
       }
     },
-    [wide]
+    [move, wide]
   );
 
   const toggleNavigation = useCallback(() => {
@@ -207,6 +165,7 @@ export function SidebarProvider({
   const value = useMemo<SidebarState>(
     () => ({
       drawer,
+      moved,
       open: wide
         ? { left: left === "open", right: right === "open" }
         : { left: drawer === "left", right: drawer === "right" },
@@ -215,19 +174,12 @@ export function SidebarProvider({
       toggle,
       wide,
     }),
-    [drawer, left, right, setOpen, toggle, wide]
+    [drawer, left, moved, right, setOpen, toggle, wide]
   );
 
   return (
     <SidebarContext value={value}>
-      <Resizable
-        autoSaveId="site-columns"
-        className={cn("w-full", className)}
-        controller={controller}
-        onLayoutChange={follow}
-        onLayoutCommit={follow}
-        {...props}
-      />
+      <div className={cn("flex w-full", className)} {...props} />
     </SidebarContext>
   );
 }
@@ -247,16 +199,16 @@ export function Sidebar({
   side: Side;
   title: string;
 }) {
-  const { drawer, setDrawer, wide } = useSidebar();
+  const { drawer, moved, open, setDrawer, wide } = useSidebar();
   const slide = useCallback(
-    (open: boolean) => {
-      setDrawer(open ? side : null);
+    (shown: boolean) => {
+      setDrawer(shown ? side : null);
     },
     [setDrawer, side]
   );
   // A link followed from the drawer shuts it at once, before its page has loaded.
   const followLink = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
+    (event: MouseEvent<HTMLElement>) => {
       if (
         event.target instanceof Element &&
         event.target.closest("a[href]") !== null
@@ -268,58 +220,56 @@ export function Sidebar({
   );
   if (!wide) {
     return (
-      <Drawer onOpenChange={slide} open={drawer === side} side={side}>
-        <DrawerBackdrop className="fixed inset-0 bg-black/30" />
-        <DrawerContent
-          className="flex h-full w-80 max-w-[85vw] flex-col overflow-hidden bg-site-background text-site-foreground shadow-lg outline-none"
+      <Sheet onOpenChange={slide} open={drawer === side}>
+        <SheetContent
+          className={SHEETS[side]}
           onClick={followLink}
+          showCloseButton={false}
+          side={side}
         >
-          <DrawerTitle className="sr-only">{title}</DrawerTitle>
+          <SheetTitle className="sr-only">{title}</SheetTitle>
           {description ? (
-            <DrawerDescription className="sr-only">
+            <SheetDescription className="sr-only">
               {description}
-            </DrawerDescription>
+            </SheetDescription>
           ) : null}
-          {children}
-        </DrawerContent>
-      </Drawer>
+          <div className="flex h-full w-full flex-col">{children}</div>
+        </SheetContent>
+      </Sheet>
     );
   }
-  const handle = (
-    <ResizableHandle
-      aria-label={`Resize ${title.toLowerCase()}`}
-      className="w-px bg-transparent outline-none transition-colors focus-visible:bg-ring data-dragging:bg-ring data-hovering:bg-site-border max-lg:hidden"
-    />
-  );
+  // Shut, it has no width and leaves the tab order (`default.css`). The width changes at once, so the page is laid out once; what is shown eases in.
   return (
-    <>
-      {side === "right" ? handle : null}
-      <ResizablePanel
-        className="overflow-hidden max-lg:hidden"
-        collapsible
-        id={PANELS[side]}
-        {...SIZES[side]}
+    <aside
+      aria-label={title}
+      className={cn(
+        "shrink-0 overflow-hidden max-lg:hidden",
+        COLUMNS[side].width
+      )}
+      data-slot="site-sidebar"
+      id={COLUMNS[side].id}
+    >
+      <div
+        className={cn(
+          "flex h-full flex-col",
+          COLUMNS[side].width,
+          moved[side] &&
+            open[side] && [
+              "fade-in-0 animate-in duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none",
+              COLUMNS[side].enter,
+            ],
+          className
+        )}
       >
-        <aside
-          aria-label={title}
-          className={cn("flex h-full flex-col", className)}
-          data-slot="site-sidebar"
-        >
-          {children}
-        </aside>
-      </ResizablePanel>
-      {side === "left" ? handle : null}
-    </>
+        {children}
+      </div>
+    </aside>
   );
 }
 
 /** The column between the sidebars, where the page itself is. */
 export function SidebarInset({ children }: { children: ReactNode }) {
-  return (
-    <ResizablePanel className="overflow-hidden" id="site-inset" minSize="360px">
-      {children}
-    </ResizablePanel>
-  );
+  return <div className="min-w-0 flex-1 overflow-hidden">{children}</div>;
 }
 
 export function SidebarContent({ className, ...props }: ComponentProps<"div">) {
