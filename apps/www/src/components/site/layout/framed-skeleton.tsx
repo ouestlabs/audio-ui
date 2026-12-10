@@ -35,8 +35,8 @@ export function CustomizerChoicesSkeleton() {
 /** The customizer while its choices read the URL. */
 export function CustomizerSkeleton() {
   return (
-    <aside className="customizer-aside hidden w-64 shrink-0 flex-col lg:flex">
+    <div className="flex h-full flex-col">
       <CustomizerChoicesSkeleton />
-    </aside>
+    </div>
   );
 }

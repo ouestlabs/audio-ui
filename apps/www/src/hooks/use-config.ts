@@ -36,7 +36,6 @@ export type Config = {
   template: "next" | "start" | "vite";
   size: number;
   custom: boolean;
-  customizerOpen: boolean;
 };
 
 export const DEFAULT_CONFIG: Config = {
@@ -45,7 +44,6 @@ export const DEFAULT_CONFIG: Config = {
   baseColor: "neutral",
   chartColor: "neutral",
   custom: false,
-  customizerOpen: true,
   font: "geist",
   fontHeading: "geist-mono",
   iconLibrary: "lucide",
@@ -91,24 +89,6 @@ export function useConfigBase() {
 
 export function useConfig() {
   return useAtom(configAtom);
-}
-
-export interface ComponentsLayoutState {
-  activeCategory?: string;
-  sidebarOpen: boolean;
-}
-
-const componentsLayoutStateAtom = atomWithStorage<ComponentsLayoutState>(
-  "components-layout",
-  {
-    sidebarOpen: true,
-  },
-  undefined,
-  { getOnInit: true }
-);
-
-export function useComponentsLayoutState() {
-  return useAtom(componentsLayoutStateAtom);
 }
 
 // Blocks states configuration

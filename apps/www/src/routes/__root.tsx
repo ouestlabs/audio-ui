@@ -47,6 +47,11 @@ import {
   colorScheme,
   followColorScheme,
 } from "@/lib/site/color-scheme";
+import {
+  customizer,
+  navigation,
+  SIDEBARS_MIGRATION_SCRIPT,
+} from "@/lib/site/sidebars";
 import { guardTranslatedPage } from "@/lib/translated-page";
 import { cn } from "@/lib/utils";
 import fontsCss from "@/styles/fonts.css?url";
@@ -134,10 +139,10 @@ const SITE_KEYWORDS = [
   "design system",
 ];
 
-const SITE_PREFERENCES = [colorScheme];
+const SITE_PREFERENCES = [colorScheme, navigation, customizer];
 
 /** Before the first paint: the reader's preferences on the page, as ui-sdk keeps them, and the classes the styles read from them. */
-const PREFERENCES_SCRIPT = `${preferencesScript(SITE_PREFERENCES)};${COLOR_SCHEME_CLASS_SCRIPT}`;
+const PREFERENCES_SCRIPT = `${SIDEBARS_MIGRATION_SCRIPT}${preferencesScript(SITE_PREFERENCES)};${COLOR_SCHEME_CLASS_SCRIPT}`;
 
 const KEPT_CLASSES_SCRIPT = `
   try {
