@@ -2,6 +2,10 @@
 
 What `apps/daw` must do, written as rules it can be tested against. The app exists to put audio/ui under the load of a real product: when it cannot follow a rule because a package or a registry item falls short, the fix goes upstream ([gaps.md](gaps.md) keeps the list).
 
+## On the models
+
+Since 2026-12-10 `apps/daw` is the registry's arrangement over the models: an `arrangement-session` opened on the project, the `arrangement`, `mixer` and `track-chain` panels and the transport bar over it, played by the `arrangement-player`. The rules it does not meet yet on the models are listed in [gaps.md](gaps.md), G-035 onwards, and the browser suite is rewritten over the registry's parts a spec file at a time.
+
 ## Where the rules come from
 
 - **The reference manual**: the public manual of a commercial DAW, read chapter by chapter. Each chapter here restates its behavior in neutral terms; nothing is copied from it, and no product is named in this folder, in the code or in the interface.

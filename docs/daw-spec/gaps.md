@@ -6,6 +6,41 @@ Each entry: where it was found, what is wrong, the rule it breaks, and the fix w
 
 ## Open
 
+### G-035 The arrangement player renders nothing offline
+Since `apps/daw` moved onto the models (2026-12-10) it plays through the registry's `arrangement-player`, whose scheduler follows the audio clock of a running context: it cannot render an arrangement into an `OfflineAudioContext`, so the workstation has no export. Breaks EXP-001 onwards.
+Fix: a render path for the arrangement player (its strips, devices, sends, instruments and automation over a stretch of time, into an offline context), then Export in the app.
+Status: open.
+
+### G-036 A project lives in the browser only
+The workstation keeps its project in the browser's private storage, opens the previous version's there and the hero song on a first visit, but writes no folder on disk and reads none, and has no DAWproject import or export. Breaks PRJ-006, PRJ-007 and PRJ-008.
+Fix: in the app: the document and the samples as files of a folder (File System Access), the previous version's folders read through the same conversion; DAWproject over the models.
+Status: open.
+
+### G-037 What the models have no place for
+The models have no clip gain, no warp markers or warp modes, no transposition, scale or swing on a clip, no devices on the main output, and no automation of a device's parameters. A project of the previous version opens without them, and says so. Breaks CLP-015 to CLP-019, AUT-001 and the main track's rules of MIX.
+Fix: in the models (clips, tracks, automation) and the arrangement player.
+Status: open.
+
+### G-038 The mixer's channels are taller than a short panel
+The registry's `Mixer` fills the height it is given, and a channel with two sends needs more than the panel under the arrangement has: its fader runs over its buttons. The app gives the mixer the height its channels need and lets the panel scroll.
+Fix: the `Mixer` compacts its sends or scrolls itself.
+Status: open.
+
+### G-039 Settings, shortcuts and scores
+The workstation on the models has no settings dialog yet (the audio input, the latency, the computer keyboard as MIDI keys), no list of its shortcuts, and no import of MIDI files or scores. Breaks KEY-001 onwards, MID-008 and the settings of REC.
+Fix: in the app, on the models; MIDI files and scores read into sources through `@/lib/engine/files`.
+Status: open.
+
+### G-040 The browser suite checks the older screen
+`apps/daw/test/browser` drives the screen of the previous version, so most of its checks fail on the workstation over the models, and the performance harness, built on the previous engine, is gone.
+Fix: the checks rewritten over the registry's parts, a spec file at a time; the harness over the arrangement player.
+Status: open.
+
+### G-041 No line shows where a dropped file lands
+Files dropped on the arrangement land at the time under the pointer, but nothing shows where while they are carried over a track. Breaks ARR-005 in part.
+Fix: the arrangement panel draws the place a drop would land.
+Status: open.
+
 ### G-006 Automation is a share of the song
 A track's automation is only its volume and pan, and its points are fractions of the arrangement's length: `set-duration` stretches every envelope, and `insert-time` and `remove-time` move the clips but leave the envelopes where they were.
 Status: partial: the points stay fractions of the arrangement's length, so a tempo change keeps their musical place, but `set-duration`, `insert-time` and `remove-time` retime them so each keeps its time (`automationForDuration`, `automationAfterInsert`, `automationAfterRemove` in `lib/arrangement-state`): a longer arrangement holds the last value after the last point, a shorter one cuts the envelope at its new end, time inserted holds the value across it, time removed closes up with a step. Automation moves a track's devices' parameters now too (AUT-001). The loop still stays where it was when time is inserted or taken out.
