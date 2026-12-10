@@ -163,9 +163,6 @@ const PREFERENCES_SCRIPT = `if(!window.__sitePreferences){window.__sitePreferenc
 const KEPT_CLASSES_SCRIPT = `
   try {
     ${FRAMEWORK_CLASS_SCRIPT}
-    if (localStorage.layout) {
-      document.documentElement.classList.add('layout-' + localStorage.layout)
-    }
   } catch (_) {}
 `;
 

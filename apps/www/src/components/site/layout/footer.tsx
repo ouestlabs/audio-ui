@@ -51,7 +51,7 @@ export function SiteFooter({ docs = false }: { docs?: boolean }) {
     );
   }
   return (
-    <footer className="3xl:fixed:bg-transparent font-site-sans dark:bg-transparent">
+    <footer className="font-site-sans dark:bg-transparent">
       <div className="container-wrapper">
         <div className="container flex flex-col items-center justify-center gap-2 py-4 md:h-16 md:flex-row md:gap-4">
           <FooterLinks />
