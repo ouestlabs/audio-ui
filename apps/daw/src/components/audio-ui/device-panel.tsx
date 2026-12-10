@@ -1,3 +1,4 @@
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import {
   Select,
@@ -395,8 +396,8 @@ function Activator({
 }
 
 /**
- * The title bar of a device: its on and off square, its name, and whatever the
- * face puts at the end. The buttons at the end sit the same distance from the
+ * The title bar of a device: its on and off square, its glyph and its name, and
+ * whatever the face puts at the end. The buttons at the end sit the same distance from the
  * top, the bottom and the right edge of the bar, and the square sits the same
  * distance from the top, the bottom and the left edge.
  */
@@ -428,8 +429,15 @@ function DeviceHeader<const Parameters extends readonly ParameterDescriptor[]>({
         />
       ) : null}
       <span
-        className={`font-medium text-xs ${parameter?.kind === "toggle" ? "" : "ps-1.5"}`}
+        className={`flex min-w-0 items-center gap-1.5 font-medium text-xs ${parameter?.kind === "toggle" ? "" : "ps-1.5"}`}
       >
+        {device.glyph ? (
+          <GlyphIcon
+            aria-hidden="true"
+            className="size-4 shrink-0"
+            glyph={device.glyph}
+          />
+        ) : null}
         {device.name}
       </span>
       {/* The buttons at the end sit 4 px from the frame's corner, so their own corner is the frame's less that and its 1 px border: concentric, whatever the style. */}

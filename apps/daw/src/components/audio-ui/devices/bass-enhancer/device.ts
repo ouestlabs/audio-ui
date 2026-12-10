@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { formatFrequency } from "@/lib/engine/format";
 import { BASS_ENHANCER_KERNELS } from "@/lib/engine/kernels";
@@ -15,6 +16,7 @@ const HARMONICS_ABOVE = 2.5;
 export const bassEnhancerDevice = defineDevice({
   description:
     "Makes a bass heard on small speakers: the lows under a frequency are shaped into their harmonics, which a small speaker can play and from which the ear hears the bass, added as an amount; the sub itself kept whole, or thinned.",
+  glyph: glyphs.bassEnhancer,
   id: "audioui.bass-enhancer",
   name: "Bass Enhancer",
   parameters: [

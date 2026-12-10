@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { oversamplingSeconds } from "@/lib/oversampling";
 
@@ -12,6 +13,7 @@ type SaturatorCurve = (typeof CURVES)[number];
 export const saturatorDevice = defineDevice({
   description:
     "Adds warmth or dirt: the drive pushes the signal into a curve (soft clip, hard clip, wavefold or an asymmetric tube), mixed with the clean sound at an output level.",
+  glyph: glyphs.saturate,
   id: "audioui.saturator",
   // The shaper oversamples 4x and the dry path waits as long: the delay is the same on or off.
   latency: (_state, sampleRate) => oversamplingSeconds("4x", sampleRate),

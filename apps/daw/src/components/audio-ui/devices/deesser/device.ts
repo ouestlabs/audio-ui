@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { biquadResponse } from "@/lib/engine/analysis";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { deesser } from "@/lib/engine/dsp";
@@ -20,6 +21,7 @@ export const CROSSOVER_Q = Math.SQRT1_2;
 export const deesserDevice = defineDevice({
   description:
     "Tames the sharp s and t of a voice: when the highs above a frequency get loud they are taken down by the ratio, never by more than the range. Its split, band and wide band models tell an s by how far the highs rise over the voice's body, whatever the level, and take down the highs above the frequency, a band around it as wide as its Q, or the whole sound while the s lasts.",
+  glyph: glyphs.deEsser,
   id: "audioui.deesser",
   // The model reads the sound ahead of what it cuts: 5 ms.
   latency: (state, sampleRate) =>

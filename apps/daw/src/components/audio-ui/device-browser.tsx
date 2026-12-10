@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { type Glyph, glyphs } from "@audio-ui/icons";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ChangeEvent,
@@ -22,6 +22,8 @@ import { cn } from "@/lib/utils";
 /** A device as the library lists it: a device definition is one. */
 export interface DeviceBrowserItem {
   description?: string;
+  /** Drawn before its name. */
+  glyph?: Glyph;
   id: string;
   name: string;
 }
@@ -293,7 +295,7 @@ function DeviceBrowser({
             {listed.map((entry, index) => (
               <div
                 aria-selected={index === marked}
-                className="flex cursor-default flex-col gap-0.5 px-2 py-1.5 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-primary/10"
+                className="flex cursor-default items-start gap-2 px-2 py-1.5 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-selected:bg-primary/10"
                 data-device={entry.id}
                 data-index={index}
                 draggable
@@ -306,12 +308,21 @@ function DeviceBrowser({
                 role="option"
                 tabIndex={index === marked ? 0 : -1}
               >
-                <span className="text-xs">{entry.name}</span>
-                {entry.description ? (
-                  <span className="line-clamp-2 text-[11px] text-muted-foreground leading-snug">
-                    {entry.description}
-                  </span>
+                {entry.glyph ? (
+                  <GlyphIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0"
+                    glyph={entry.glyph}
+                  />
                 ) : null}
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-xs">{entry.name}</span>
+                  {entry.description ? (
+                    <span className="line-clamp-2 text-[11px] text-muted-foreground leading-snug">
+                      {entry.description}
+                    </span>
+                  ) : null}
+                </span>
               </div>
             ))}
           </div>

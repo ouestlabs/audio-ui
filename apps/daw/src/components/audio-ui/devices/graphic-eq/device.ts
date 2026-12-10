@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type EqBand, eqResponse } from "@/lib/engine/analysis";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 
@@ -26,6 +27,7 @@ const band = <const Id extends string>(id: Id, label: string) =>
 export const graphicEqDevice = defineDevice({
   description:
     "Shapes the tone with ten bands an octave apart, from 31 Hz to 16 kHz, each a bell with a gain of its own, then an output level.",
+  glyph: glyphs.graphicEq,
   id: "audioui.graphic-eq",
   name: "Graphic EQ",
   parameters: [

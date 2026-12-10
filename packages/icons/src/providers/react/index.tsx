@@ -162,6 +162,9 @@ export const NotchIcon = createIcon(glyphs.notch, "NotchIcon");
 export const LowshelfIcon = createIcon(glyphs.lowshelf, "LowshelfIcon");
 export const HighshelfIcon = createIcon(glyphs.highshelf, "HighshelfIcon");
 export const PeakingIcon = createIcon(glyphs.peaking, "PeakingIcon");
+export const ChannelEqIcon = createIcon(glyphs.channelEq, "ChannelEqIcon");
+export const GraphicEqIcon = createIcon(glyphs.graphicEq, "GraphicEqIcon");
+export const TiltEqIcon = createIcon(glyphs.tiltEq, "TiltEqIcon");
 export const MetronomeIcon = createIcon(glyphs.metronome, "MetronomeIcon");
 export const JackIcon = createIcon(glyphs.jack, "JackIcon");
 export const PatchbayIcon = createIcon(glyphs.patchbay, "PatchbayIcon");
@@ -409,6 +412,21 @@ export const BitcrusherIcon = createIcon(glyphs.bitcrusher, "BitcrusherIcon");
 export const VocoderIcon = createIcon(glyphs.vocoder, "VocoderIcon");
 export const LfoIcon = createIcon(glyphs.lfo, "LfoIcon");
 export const SidechainIcon = createIcon(glyphs.sidechain, "SidechainIcon");
+export const ExpanderIcon = createIcon(glyphs.expander, "ExpanderIcon");
+export const CompanderIcon = createIcon(glyphs.compander, "CompanderIcon");
+export const UnlimiterIcon = createIcon(glyphs.unlimiter, "UnlimiterIcon");
+export const MultibandIcon = createIcon(glyphs.multiband, "MultibandIcon");
+export const TransientIcon = createIcon(glyphs.transient, "TransientIcon");
+export const ExciterIcon = createIcon(glyphs.exciter, "ExciterIcon");
+export const BassEnhancerIcon = createIcon(
+  glyphs.bassEnhancer,
+  "BassEnhancerIcon"
+);
+export const AutoPanIcon = createIcon(glyphs.autoPan, "AutoPanIcon");
+export const VibeIcon = createIcon(glyphs.vibe, "VibeIcon");
+export const WahIcon = createIcon(glyphs.wah, "WahIcon");
+export const RotaryIcon = createIcon(glyphs.rotary, "RotaryIcon");
+export const StutterIcon = createIcon(glyphs.stutter, "StutterIcon");
 export const InsertIcon = createIcon(glyphs.insert, "InsertIcon");
 export const TunerIcon = createIcon(glyphs.tuner, "TunerIcon");
 export const SpectrogramIcon = createIcon(
@@ -451,6 +469,19 @@ export const DrumMachineIcon = createIcon(
   glyphs.drumMachine,
   "DrumMachineIcon"
 );
+export const MonoSynthIcon = createIcon(glyphs.monoSynth, "MonoSynthIcon");
+export const ElectricPianoIcon = createIcon(
+  glyphs.electricPiano,
+  "ElectricPianoIcon"
+);
+export const OrganIcon = createIcon(glyphs.organ, "OrganIcon");
+export const StringMachineIcon = createIcon(
+  glyphs.stringMachine,
+  "StringMachineIcon"
+);
+export const GuitarIcon = createIcon(glyphs.guitar, "GuitarIcon");
+export const FmSynthIcon = createIcon(glyphs.fmSynth, "FmSynthIcon");
+export const WaveShaperIcon = createIcon(glyphs.waveShaper, "WaveShaperIcon");
 export const TranscribeIcon = createIcon(glyphs.transcribe, "TranscribeIcon");
 export const TuningForkIcon = createIcon(glyphs.tuningFork, "TuningForkIcon");
 export const AssertIcon = createIcon(glyphs.assert, "AssertIcon");
@@ -465,6 +496,8 @@ export const GroupIcon = createIcon(glyphs.group, "GroupIcon");
 export const MasterIcon = createIcon(glyphs.master, "MasterIcon");
 export const PhaseIcon = createIcon(glyphs.phase, "PhaseIcon");
 export const WidthIcon = createIcon(glyphs.width, "WidthIcon");
+export const UtilityIcon = createIcon(glyphs.utility, "UtilityIcon");
+export const MidSideIcon = createIcon(glyphs.midSide, "MidSideIcon");
 export const FreezeIcon = createIcon(glyphs.freeze, "FreezeIcon");
 export const BounceIcon = createIcon(glyphs.bounce, "BounceIcon");
 export const MuteIcon = createIcon(glyphs.mute, "MuteIcon");
@@ -507,9 +540,11 @@ export const icons = {
   "audio-to-midi": AudioToMidiIcon,
   "audio-type": AudioTypeIcon,
   auditory: AuditoryIcon,
+  "auto-pan": AutoPanIcon,
   automation: AutomationIcon,
   "automation-arm": AutomationArmIcon,
   bandpass: BandpassIcon,
+  "bass-enhancer": BassEnhancerIcon,
   beat: BeatIcon,
   bitcrusher: BitcrusherIcon,
   "book-open": BookOpenIcon,
@@ -521,6 +556,7 @@ export const icons = {
   "cassette-tape": CassetteTapeIcon,
   chain: ChainIcon,
   chance: ChanceIcon,
+  "channel-eq": ChannelEqIcon,
   check: CheckIcon,
   "chevron-down": ChevronDownIcon,
   "chevron-left": ChevronLeftIcon,
@@ -533,6 +569,7 @@ export const icons = {
   clipboard: ClipboardIcon,
   clock: ClockIcon,
   code: CodeIcon,
+  compander: CompanderIcon,
   compare: CompareIcon,
   component: ComponentIcon,
   compressor: CompressorIcon,
@@ -560,10 +597,13 @@ export const icons = {
   "drum-machine": DrumMachineIcon,
   duplicate: DuplicateIcon,
   effect: EffectIcon,
+  "electric-piano": ElectricPianoIcon,
   ellipsis: EllipsisIcon,
   encode: EncodeIcon,
   envelope: EnvelopeIcon,
   eq: EqIcon,
+  exciter: ExciterIcon,
+  expander: ExpanderIcon,
   "export-audio": ExportAudioIcon,
   "external-link": ExternalLinkIcon,
   "extract-audio": ExtractAudioIcon,
@@ -578,13 +618,16 @@ export const icons = {
   fit: FitIcon,
   flanger: FlangerIcon,
   "flask-conical": FlaskConicalIcon,
+  "fm-synth": FmSynthIcon,
   fold: FoldIcon,
   "folder-open": FolderOpenIcon,
   "fourier-transform": FourierTransformIcon,
   freeze: FreezeIcon,
   gate: GateIcon,
   gauge: GaugeIcon,
+  "graphic-eq": GraphicEqIcon,
   group: GroupIcon,
+  guitar: GuitarIcon,
   headphones: HeadphonesIcon,
   highpass: HighpassIcon,
   highshelf: HighshelfIcon,
@@ -621,6 +664,7 @@ export const icons = {
   mic: MicIcon,
   "mic-off": MicOffIcon,
   "mic-on": MicOnIcon,
+  "mid-side": MidSideIcon,
   midi: MidiIcon,
   "midi-notes": MidiNotesIcon,
   "midi-to-audio": MidiToAudioIcon,
@@ -630,7 +674,9 @@ export const icons = {
   "mod-wheel": ModWheelIcon,
   monitor: MonitorIcon,
   mono: MonoIcon,
+  "mono-synth": MonoSynthIcon,
   moon: MoonIcon,
+  multiband: MultibandIcon,
   "musical-key": MusicalKeyIcon,
   mute: MuteIcon,
   neural: NeuralIcon,
@@ -640,6 +686,7 @@ export const icons = {
   notch: NotchIcon,
   note: NoteIcon,
   "note-keys": NoteKeysIcon,
+  organ: OrganIcon,
   package: PackageIcon,
   pad: PadIcon,
   pan: PanIcon,
@@ -677,6 +724,7 @@ export const icons = {
   reverb: ReverbIcon,
   reverse: ReverseIcon,
   "room-measure": RoomMeasureIcon,
+  rotary: RotaryIcon,
   "rotate-ccw": RotateCcwIcon,
   rss: RssIcon,
   sampler: SamplerIcon,
@@ -712,15 +760,19 @@ export const icons = {
   stft: StftIcon,
   stop: StopIcon,
   stretch: StretchIcon,
+  "string-machine": StringMachineIcon,
+  stutter: StutterIcon,
   sun: SunIcon,
   sustain: SustainIcon,
   synth: SynthIcon,
   takes: TakesIcon,
   test: TestIcon,
+  "tilt-eq": TiltEqIcon,
   "time-signature": TimeSignatureIcon,
   tone: ToneIcon,
   tracks: TracksIcon,
   transcribe: TranscribeIcon,
+  transient: TransientIcon,
   trash: TrashIcon,
   tremolo: TremoloIcon,
   "triangle-alert": TriangleAlertIcon,
@@ -729,8 +781,11 @@ export const icons = {
   tuner: TunerIcon,
   "tuning-fork": TuningForkIcon,
   undo: UndoIcon,
+  unlimiter: UnlimiterIcon,
   upload: UploadIcon,
+  utility: UtilityIcon,
   velocity: VelocityIcon,
+  vibe: VibeIcon,
   "video-audio": VideoAudioIcon,
   "vinyl-record": VinylRecordIcon,
   "vocal-remover": VocalRemoverIcon,
@@ -738,8 +793,10 @@ export const icons = {
   vocoder: VocoderIcon,
   voice: VoiceIcon,
   volume: VolumeIcon,
+  wah: WahIcon,
   waterfall: WaterfallIcon,
   "wave-sawtooth": WaveSawtoothIcon,
+  "wave-shaper": WaveShaperIcon,
   "wave-sine": WaveSineIcon,
   "wave-square": WaveSquareIcon,
   "wave-triangle": WaveTriangleIcon,

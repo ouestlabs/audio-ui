@@ -9,6 +9,7 @@ import {
   C,
   COLUMNS,
   circle,
+  cols,
   dB2,
   decay,
   dots,
@@ -34,6 +35,7 @@ import {
   spikes,
   star,
   T,
+  under,
   unit,
 } from "./kit.ts";
 
@@ -89,6 +91,12 @@ const bell = (g: number, q: number) => (hz: number) => {
   const d = 1 - w * w;
   return dB2(mag2(d, (w * A) / q) / mag2(d, w / (A * q)));
 };
+/** A tilt: the response turned about the middle, gently, the lows down and the highs up, `g` dB toward the ends. */
+const tilt = (g: number) => (hz: number) =>
+  g * (2 / Math.PI) * Math.atan(Math.log2(hz / F0) / 5);
+/** A level in against a level out, -60 to 0 dB each way, across and up the field: where a dynamics curve is drawn. */
+const levelX = (v: number) => R + (20 * v) / 60;
+const levelY = (v: number) => T - (20 * v) / 60;
 /** A pass or a cut: flat at 7, 30 dB down at the field's foot. */
 const passY = (v: number) => 7 - 0.5 * v;
 /** A shelf or a bell, about the flat line through the middle. */
@@ -519,6 +527,163 @@ export const sound_: Record<string, Picture> = {
       )
     )
   ),
+  expander: picture(
+    "An expander's curve: steeper than one to one either side of the threshold, the line it would have gone on dashed.",
+    (() => {
+      const t = -30;
+      const out = (v: number) => Math.max(-60, Math.min(0, t + 1.75 * (v - t)));
+      return [
+        ...path("hl sf", "M2 2V22H22", 1.25),
+        ...path("hl sf ds", "M2 22L22 2", 1.25),
+        ...path(
+          "hl",
+          line(at(-60, 0, 61).map((v) => [levelX(v), levelY(out(v))] as const)),
+          1.75
+        ),
+        ...path("br cy rn ha", dots([[levelX(t), levelY(t)]]), 3.5),
+      ];
+    })()
+  ),
+  compander: picture(
+    "A compander's curve, drawn by its points: the quiet parts turned down, the loud ones held under, the line it would have gone on dashed.",
+    (() => {
+      const [quiet, middle, loud] = [
+        [levelX(-40), levelY(-52)],
+        [levelX(-14), levelY(-14)],
+        [R, levelY(-8)],
+      ] as const;
+      return [
+        ...path("hl sf", "M2 2V22H22", 1.25),
+        ...path("hl sf ds", "M2 22L22 2", 1.25),
+        ...path("hl", line([[L, B], quiet, middle, loud]), 1.75),
+        ...path("br rn ha", dots([quiet, loud]), 2.5),
+        ...path("br cy rn ha", dots([middle]), 3.5),
+      ];
+    })()
+  ),
+  unlimiter: picture(
+    "An unlimiter: a sound's ceiling, above and below, and the attacks it had flattened given back over it.",
+    path("hl sf ds", "M2.5 6.75H21.5M2.5 17.25H21.5", 1.25),
+    path("br rn", spikes([7.25, 10.5, 17, 20.25], [3.5, 3, 3.75, 2])),
+    path("br cy rn", spikes([4, 13.75], [8.5, 8]))
+  ),
+  multiband: (() => {
+    /** The top of the sound's spectrum, gently falling across the field. */
+    const top = (x: number) => 6 + 0.3 * (x - L) + 1.5 * Math.sin(x * 1.3);
+    return picture(
+      "A multiband compressor: the sound split in three bands, the middle one turned down under where it was.",
+      path("fl sf", under(top, L, 7.75, 21) + under(top, 16.25, R, 21)),
+      path(
+        "fl cy",
+        under((x) => top(x) + 5, 9.25, 14.75, 21)
+      ),
+      path("hl sf ds", plot(top, 9.25, 14.75, 16), 1.25)
+    );
+  })(),
+  transient: picture(
+    "A transient shaper: a hit, its attack raised and what rings after it shortened, over the hit as it was.",
+    path(
+      "fl sf",
+      under((x) => 21 - 11.5 * decay(x, 9, 5), 9, R, 21)
+    ),
+    path(
+      "hl",
+      `M2 21H9V3.5${plot((x) => 21 - 17.5 * decay(x, 9, 2.5), 9, R, 60).replace("M", "L")}`
+    ),
+    path("br cy rn ha", dots([[9, 3.5]]), 3.5)
+  ),
+  exciter: (() => {
+    /** Where partial `n` of the sound stands, every 3 across. */
+    const partial = (n: number) => 0.5 + 3 * n;
+    return picture(
+      "An exciter: a sound's partials, and the new ones made over its highs.",
+      path(
+        "br rn",
+        cols([1, 2, 3, 4].map(partial), (x) => 15 / ((x - 0.5) / 3) ** 0.7, 21)
+      ),
+      path(
+        "br cy rn",
+        cols([5, 6, 7].map(partial), (x) => 9 - 0.5 * (x - 15.5), 21)
+      )
+    );
+  })(),
+  bassEnhancer: picture(
+    "A bass enhancer: a bass's harmonics added, and the fundamental the ear hears from them.",
+    path("hl cy ds", "M4 21V4", 1.75),
+    path(
+      "br rn",
+      cols([8, 12, 16, 20], (x) => 13 - 0.625 * (x - 8), 21)
+    )
+  ),
+  autoPan: picture(
+    "An auto pan: the sound swung from one speaker to the other and back.",
+    path("hl", "M3 5V19M21 5V19"),
+    path(
+      "hl cy",
+      line(
+        at(3, 21, 81).map(
+          (y) => [C + 6 * Math.sin((2 * Math.PI * (y - 3)) / 12), y] as const
+        )
+      ),
+      1.75
+    )
+  ),
+  vibe: picture(
+    "A vibe: the lamp that throbs inside it, lit.",
+    path(
+      "hl",
+      "M9.25 17.25V15.5C7.25 14.25 5.75 12.25 5.75 9.5a6.25 6.25 0 0 1 12.5 0c0 2.75-1.5 4.75-3.5 6V17.25ZM9.75 20.75H14.25"
+    ),
+    path("hl cy", "M10.25 13V10.25a1.75 1.75 0 0 1 3.5 0V13", 1.75)
+  ),
+  wah: picture(
+    "A wah: its resonant band, and the way it is swept up and down the sound.",
+    path(
+      "hl",
+      held(
+        second((w) => (w / 2.5) ** 2, 2.5),
+        (v) => 4 - 0.45 * v,
+        L,
+        R,
+        96
+      ),
+      1.75
+    ),
+    path(
+      "hl cy",
+      "M8.5 18.5H15.5M10.25 16.75L8.5 18.5L10.25 20.25M13.75 16.75L15.5 18.5L13.75 20.25"
+    )
+  ),
+  rotary: (() => {
+    /** Where an arrow round the speaker ends, at `a`, and its barbs from there. */
+    const head = (a: number, barbs: string) =>
+      `M${polar(C, C, 9, a).map(f).join(" ")}${barbs}`;
+    return picture(
+      "A rotary speaker: its horn turning, and the way it turns.",
+      path(
+        "fl cy",
+        "M12 11.25L17.5 9V15L12 12.75ZM12 11.25L6.5 9V15L12 12.75Z"
+      ),
+      path(
+        "hl",
+        `${arc(C, C, 9, 25, 155)}${head(155, "l-0.5 -3")}${head(155, "l3 -0.75")}${arc(C, C, 9, 205, 335)}${head(335, "l0.5 3")}${head(335, "l-3 0.75")}`
+      )
+    );
+  })(),
+  stutter: (() => {
+    /** The slice caught, its three peaks across from `x`, `k` times as loud. */
+    const slice = (x: number, k: number) =>
+      spikes(
+        [x, x + 2, x + 4],
+        [3.5, 7, 4.5].map((h) => h * k)
+      );
+    return picture(
+      "A stutter: a slice of the sound caught, then played again and again, quieter each time.",
+      path("hl sf", "M8.75 3.5V20.5M15.75 3.5V20.5", 1.25),
+      path("br cy rn", slice(3, 1)),
+      path("br rn", slice(10.25, 0.75) + slice(17.25, 0.5))
+    );
+  })(),
 
   // OSCILLATORS
   waveSine: wave("A sine.", (p) => Math.sin(2 * Math.PI * p)),
@@ -574,6 +739,41 @@ export const sound_: Record<string, Picture> = {
     boostY,
     true
   ),
+  channelEq: (() => {
+    /** A knob of the strip at `x`: its body, and its pointer turned to `a`. */
+    const knob = (x: number, a: number) =>
+      `${ring(x, C, 3.25)}M${x} ${C}L${polar(x, C, 3.25, a).map(f).join(" ")}`;
+    return picture(
+      "A channel EQ: its knobs for the lows, the mids and the highs, the mids being turned.",
+      path("hl", knob(5, -40) + knob(19, 10)),
+      path("hl cy", knob(C, 50))
+    );
+  })(),
+  graphicEq: picture(
+    "A graphic EQ: a slider for each band, set to a curve, one being moved.",
+    path("hl sf", "M4 3V21M8 3V21M12 3V21M16 3V21M20 3V21", 1.25),
+    path(
+      "br rn",
+      dots([
+        [4, 7],
+        [8, 12],
+        [16, 12.5],
+        [20, 7.5],
+      ]),
+      3.5
+    ),
+    path("br cy rn ha", dots([[12, 15]]), 3.5)
+  ),
+  tiltEq: (() => {
+    const hz = audible(L, R);
+    const y = (x: number) => boostY(tilt(24)(hz(x)));
+    return picture(
+      "A tilt EQ: the response tilted about its pivot, set, the lows taken down as the highs go up.",
+      path("fl sf", `${plot(y, L, C)}H${L}Z${plot(y, C, R)}V${C}H${C}Z`),
+      path("hl", plot(y, L, R, 96), 1.75),
+      path("br cy rn ha", dots([[C, C]]), 3.5)
+    );
+  })(),
 
   // FIRST DRAWN FOR THE DOCS
   tuningFork: picture(

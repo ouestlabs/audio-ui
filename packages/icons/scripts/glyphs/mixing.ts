@@ -8,15 +8,19 @@ import {
   CONE,
   circle,
   clip,
+  decay,
   dots,
   f,
   keys,
+  L,
   type Picture,
   path,
   picture,
   pills,
   plot,
   polar,
+  R,
+  ring,
   scalePath,
   spikes,
 } from "./kit.ts";
@@ -114,6 +118,26 @@ export const mixing: Record<string, Picture> = {
       "M10 12H6.5M8.75 9.5L6.25 12L8.75 14.5M14 12H17.5M15.25 9.5L17.75 12L15.25 14.5"
     )
   ),
+  utility: picture(
+    "A utility: its gain on a fader, and its pan on a knob.",
+    path("hl sf", "M6 3V21", 1.25),
+    box("fl cy", 2.75, 11.25, 6.5, 3.5, 1),
+    circle("hl", 16, C, 5),
+    path("hl", `M16 ${C}L${polar(16, C, 5, -30).map(f).join(" ")}`)
+  ),
+  midSide: (() => {
+    /** Half the chord the two channels' circles share, 5.5 across and 5.5 apart. */
+    const half = Math.sqrt(5.5 ** 2 - 2.75 ** 2);
+    return picture(
+      "Mid and side: the two channels, what they share in the middle, lit, and what sets them apart on each side.",
+      circle("hl", 9.25, C, 5.5),
+      circle("hl", 14.75, C, 5.5),
+      path(
+        "fl cy",
+        `M${C} ${f(C - half)}A5.5 5.5 0 0 1 ${C} ${f(C + half)}A5.5 5.5 0 0 1 ${C} ${f(C - half)}Z`
+      )
+    );
+  })(),
   freeze: picture(
     "Freeze: a track rendered and held, as a snowflake.",
     path("hl cy", snowflake())
@@ -290,5 +314,111 @@ export const mixing: Record<string, Picture> = {
     box("fl sf", 5.5, 15, 3.5, 2.5, 1),
     box("fl sf", 10.25, 15, 3.5, 2.5, 1),
     box("fl sf", 15, 15, 3.5, 2.5, 1)
+  ),
+  monoSynth: picture(
+    "A mono synth: one note at a time, each gliding into the next.",
+    path(
+      "br rn",
+      pills(
+        [
+          [2.5, 9.5, 17.5],
+          [14.5, 21.5, 6.5],
+        ],
+        1.25
+      ),
+      2.5
+    ),
+    path("hl cy", "M8.25 17.5C12 17.5 12 6.5 15.75 6.5", 1.75)
+  ),
+  electricPiano: picture(
+    "An electric piano: its keys, and the bell its tines ring, dying away.",
+    path(
+      "hl cy",
+      plot(
+        (x) =>
+          8 -
+          5.75 * decay(x, 2.5, 4.25) * Math.sin((2 * Math.PI * (x - 2.5)) / 5),
+        2.5,
+        21.5,
+        120
+      ),
+      1.75
+    ),
+    keys(2.5, 16, 19, 5.5, 5, [0, 1, 3], 3.25)
+  ),
+  organ: picture(
+    "An organ: its two keyboards, one above the other, a key played.",
+    keys(2.5, 4.25, 19, 6, 5, [0, 1, 3], 3.5),
+    keys(2.5, 13.75, 19, 6, 5, [0, 1, 3], 3.5, 2)
+  ),
+  stringMachine: picture(
+    "A string machine: its strings, and the bow drawn across them, its stick over its hair.",
+    path("hl sf", "M7 3V21M10.5 3V21M14 3V21M17.5 3V21", 1.25),
+    path("hl", "M4 15.75Q12 10.5 20.5 5.75"),
+    path("hl cy", "M4.5 19L20.5 5.75", 1.75),
+    box("fl", 2.75, 15.5, 3, 4, 1)
+  ),
+  guitar: (() => {
+    /** Its body's two bouts, drawn upright, and where they meet, its waist. */
+    const [lower, upper] = [
+      { r: 5, y: 15.5 },
+      { r: 3.75, y: 9.75 },
+    ];
+    const gap = lower.y - upper.y;
+    const along = (lower.r ** 2 - upper.r ** 2 + gap ** 2) / (2 * gap);
+    const waist = lower.y - along;
+    const half = Math.sqrt(lower.r ** 2 - along ** 2);
+    /** A point of the guitar drawn upright, turned an eighth of a turn right about the middle: its neck to the top right. */
+    const turn = (x: number, y: number) => {
+      const a = Math.PI / 4;
+      return [
+        C + (x - C) * Math.cos(a) - (y - C) * Math.sin(a),
+        C + (x - C) * Math.sin(a) + (y - C) * Math.cos(a),
+      ] as const;
+    };
+    const at = (x: number, y: number) => turn(x, y).map(f).join(" ");
+    const [holeX, holeY] = turn(C, 13.25);
+    return picture(
+      "A guitar: its body, its sound hole, lit, its bridge, its neck and its head.",
+      path(
+        "hl",
+        `M${at(C + half, waist)}A${lower.r} ${lower.r} 0 1 1 ${at(C - half, waist)}A${upper.r} ${upper.r} 0 1 1 ${at(C + half, waist)}Z`
+      ),
+      path("hl", `M${at(10.5, 17.75)}L${at(13.5, 17.75)}`),
+      path("hl", `M${at(C, upper.y - upper.r)}L${at(C, 2.5)}`, 1.75),
+      path("br rn", `M${at(C, 2)}h0`, 3.5),
+      circle("fl cy", holeX, holeY, 1.75)
+    );
+  })(),
+  fmSynth: (() => {
+    /** An oscillator about `c` each way: its ring, and the sine inside it. */
+    const oscillator = (c: number) =>
+      ring(c, c, 5) +
+      plot(
+        (x) => c - 1.5 * Math.sin((2 * Math.PI * (x - c + 2.5)) / 5),
+        c - 2.5,
+        c + 2.5,
+        20
+      );
+    return picture(
+      "An FM synth: one oscillator bending the pitch of another, which sounds.",
+      path("hl", `${oscillator(7.5)}M11 11L13 13`),
+      path("hl cy", oscillator(16.5))
+    );
+  })(),
+  waveShaper: picture(
+    "A wave shaper: the curve that bends what comes in into what goes out, the straight line it bends dashed.",
+    path("hl sf", "M2 12H22M12 2V22", 1.25),
+    path("hl sf ds", "M3 21L21 3", 1.25),
+    path(
+      "hl cy",
+      plot(
+        (x) => C - (9 * Math.tanh((2.4 * (x - C)) / 10)) / Math.tanh(2.4),
+        L,
+        R,
+        80
+      ),
+      1.75
+    )
   ),
 };

@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { type Glyph, glyphs } from "@audio-ui/icons";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ComponentProps,
@@ -641,6 +641,8 @@ interface DeviceChainSlotProps extends Omit<ComponentProps<"div">, "title"> {
   enabled?: boolean;
   /** Whether the device is folded to its strip, controlled: to keep it past a reload, say. */
   folded?: boolean;
+  /** The device's glyph, under the square of the folded strip, as its title bar has it before its name. */
+  glyph?: Glyph;
   /** The square of the folded strip was pressed. */
   onEnabledChange?: (enabled: boolean) => void;
   /** The device was folded or unfolded. */
@@ -657,7 +659,7 @@ interface DeviceChainSlotProps extends Omit<ComponentProps<"div">, "title"> {
  * follows the pointer, and the device shows dimmed where it would land, the
  * others aside; or press Left or Right on its fold button; Delete removes it,
  * and a right-click gives the same commands. Folded, the slot is a narrow strip with
- * its on and off square at the top, the device's name down it, and the same
+ * its on and off square at the top, its glyph, the device's name down it, and the same
  * controls at the bottom; a click anywhere else on the strip unfolds it. Open, a click on its title bar, outside its buttons, folds it; a drag of the title bar moves it.
  */
 function DeviceChainSlot({
@@ -666,6 +668,7 @@ function DeviceChainSlot({
   defaultFolded = false,
   enabled,
   folded: foldedProp,
+  glyph,
   onEnabledChange,
   onFoldedChange,
   title,
@@ -757,6 +760,13 @@ function DeviceChainSlot({
           />
         </span>
       )}
+      {glyph ? (
+        <GlyphIcon
+          aria-hidden="true"
+          className="size-4 shrink-0"
+          glyph={glyph}
+        />
+      ) : null}
       <span
         className="min-h-0 flex-1 rotate-180 truncate py-1 font-medium text-xs [writing-mode:vertical-rl]"
         title={title}

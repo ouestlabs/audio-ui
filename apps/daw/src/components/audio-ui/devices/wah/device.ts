@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { formatFrequency } from "@/lib/engine/format";
 import { WAH_KERNELS } from "@/lib/engine/kernels";
@@ -15,6 +16,7 @@ import {
 export const wahDevice = defineDevice({
   description:
     "Sweeps a resonant band-pass through the sound: in envelope mode the louder the sound the higher it goes, in sweep mode a slow oscillator moves it, in pedal mode it stays where it is set, mixed with the clean sound at an output level.",
+  glyph: glyphs.wah,
   id: "audioui.wah",
   name: "Wah",
   parameters: [

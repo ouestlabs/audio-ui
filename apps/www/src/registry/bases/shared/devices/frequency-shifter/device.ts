@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
 import { FREQUENCY_SHIFTER_KERNELS } from "@/engine/kernels";
@@ -16,6 +17,7 @@ export const PRECISION_TAPS = { high: 255, low: 17, medium: 65 } as const;
 export const frequencyShifterDevice = defineDevice({
   description:
     "Moves every frequency of the sound by the same number of hertz, up or down, so its harmonics no longer line up, or in ring mode multiplies it by a sine, leaving the sum and the difference of each frequency and the sine's, mixed with the clean sound.",
+  glyph: glyphs.shift,
   id: "audioui.frequency-shifter",
   // The shifter's Hilbert filter delays the sound, the clean part with it, by half its length.
   latency: (state, sampleRate) =>

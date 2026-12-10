@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { compandStream } from "@/lib/engine/dsp";
 import { COMPANDER_KERNELS } from "@/lib/engine/kernels";
@@ -22,6 +23,7 @@ export const COMPANDER_POINTS = [
 export const companderDevice = defineDevice({
   description:
     "Draws its own transfer curve: the level out at -90, -60, -20 and 0 dB in, in straight lines between them. A point under the straight line of a clean sound turns the sound down at that level, one over it turns it up: one curve brings the loud parts down, lifts the quiet ones or closes on the noise. The attack and the release say how fast it follows the level.",
+  glyph: glyphs.compander,
   id: "audioui.compander",
   name: "Compander",
   parameters: [

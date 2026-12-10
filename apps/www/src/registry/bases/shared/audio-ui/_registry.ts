@@ -328,7 +328,7 @@ export const audioUi: RegistryItem[] = [
   },
   {
     categories: ["device", "knob"],
-    dependencies: [],
+    dependencies: ["@audio-ui/icons"],
     description:
       "A panel for any device: a knob per number and a toggle per switch, from its descriptors, controlled by a state a host owns. Its frame, given the device's live signal, goes idle while no sound goes in, so a face's live marks give way.",
     files: [

@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { formatFrequency } from "@/lib/engine/format";
 import { ROTARY_KERNELS } from "@/lib/engine/kernels";
@@ -21,6 +22,7 @@ export const ROTOR_SPEEDS = {
 export const rotaryDevice = defineDevice({
   description:
     "Spins the sound in a rotary speaker: the highs from a turning horn, the lows from a turning drum, split at a crossover, each sweeping its pitch and level past two microphones. Slow, fast or stopped, the heavy drum winding up slower than the horn.",
+  glyph: glyphs.rotary,
   id: "audioui.rotary",
   name: "Rotary",
   parameters: [

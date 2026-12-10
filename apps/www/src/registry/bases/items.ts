@@ -182,7 +182,7 @@ export function deviceItems(
   return [
     {
       categories,
-      dependencies: device.dependencies ?? [],
+      dependencies: ["@audio-ui/icons", ...(device.dependencies ?? [])],
       description: device.description,
       files: [deviceFile(name, "device.ts", "registry:lib")],
       name: `${name}-device`,

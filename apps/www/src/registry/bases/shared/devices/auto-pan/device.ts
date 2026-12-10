@@ -1,3 +1,4 @@
+import { glyphs } from "@audio-ui/icons";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { DEFAULT_TEMPO, type Tempo } from "@/engine/time";
 import {
@@ -13,6 +14,7 @@ import {
 export const autoPanDevice = defineDevice({
   description:
     "Moves the sound with a slow oscillator: in pan mode from one speaker to the other, in tremolo mode its level up and down, at a rate, a depth and a waveform.",
+  glyph: glyphs.autoPan,
   id: "audioui.auto-pan",
   name: "Auto Pan",
   parameters: [
