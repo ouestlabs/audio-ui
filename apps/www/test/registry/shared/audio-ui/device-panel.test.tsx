@@ -13,7 +13,7 @@ mock.module("@tanstack/react-router", () => ({
   useNavigate: () => () => undefined,
 }));
 const { DeviceHeader, DevicePanel } = await import(
-  "@/registry/bases/shared/audio-ui/panels/device-panel"
+  "@/registry/bases/audio-ui/panels/device-panel"
 );
 
 // A device the registry has never heard of: the panel is made from its descriptors.

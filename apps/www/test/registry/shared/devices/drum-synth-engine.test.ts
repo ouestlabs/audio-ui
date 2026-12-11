@@ -7,8 +7,8 @@ import {
   drumSynthPreset,
   VOICE_DECAYS,
   volumeGain,
-} from "@/registry/bases/shared/devices/drum-synth/device";
-import { createDrumSynthEngine } from "@/registry/bases/shared/devices/drum-synth/engine";
+} from "@/registry/bases/devices/drum-synth/device";
+import { createDrumSynthEngine } from "@/registry/bases/devices/drum-synth/engine";
 
 class FakeParam {
   value = 0;

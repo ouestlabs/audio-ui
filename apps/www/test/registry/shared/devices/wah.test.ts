@@ -7,8 +7,8 @@ import {
   wahDevice,
   wahReach,
   wahSettings,
-} from "@/registry/bases/shared/devices/wah/device";
-import { createWahEngine } from "@/registry/bases/shared/devices/wah/engine";
+} from "@/registry/bases/devices/wah/device";
+import { createWahEngine } from "@/registry/bases/devices/wah/engine";
 
 const RATE = 48_000;
 const BLOCK = 128;

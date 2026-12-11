@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { formatValue } from "@/registry/bases/shared/audio-ui/elements/value-display";
+import { formatValue } from "@/registry/bases/audio-ui/elements/value-display";
 
 describe("formatValue", () => {
   test("reads each kind as a DAW shows it", () => {

@@ -5,7 +5,7 @@ description: Add, change, rename or remove an item of the audio/ui shadcn regist
 
 # Add or change a registry item
 
-All paths below are under `apps/www/src/registry/bases/shared/` unless they start with `apps/`. The rules for file names, exports, icons and colors are in `AGENTS.md` ("Registry items"); [CONTRIBUTING.md](../../../CONTRIBUTING.md) has the long version with a full `_registry.ts` example.
+All paths below are under `apps/www/src/registry/bases/` unless they start with `apps/`. The rules for file names, exports, icons and colors are in `AGENTS.md` ("Registry items"); [CONTRIBUTING.md](../../../CONTRIBUTING.md) has the long version with a full `_registry.ts` example.
 
 ## 1. Pick the place and the type
 
@@ -23,7 +23,7 @@ Before writing, open the closest existing item of the same kind and copy its sha
 ## 2. Write it
 
 - Elements add appearance only. Behavior (pointer, keyboard, ARIA, value logic) belongs in the primitive: if you need new behavior, switch to the `change-primitive` skill.
-- Import audio elements from `@/registry/bases/shared/audio-ui/elements/...` and ui parts from `@/components/ui/<name>` (shadcn serves them as it publishes them; the base's `ui/` holds only what shadcn has none of, the toolbar). An element whose file names the behavior library has its variant in `bases/ui-sdk/`, imported as `@/components/audio-ui/<name>`.
+- Import audio elements from `@/registry/bases/audio-ui/elements/...` and ui parts from `@/components/ui/<name>` (shadcn serves them as it publishes them). A ui-sdk component shadcn does not publish is imported from `@ui-sdk/react/<name>` itself, with `@ui-sdk/core` and `@ui-sdk/react` in the item's `dependencies`.
 - Live signals (playheads, meters, spectra) go through a source or a ref, never a `setState` per frame.
 - Set a Web Audio parameter with `setTargetAtTime`, not `.value =`, so a drag never clicks.
 - Reuse the shared audio glue listed in `AGENTS.md` ("Shared audio glue"): an engine loads its worklet with `loadWorklet` (`lib/audio-worklet`), an instrument block plays chords with `usePolyphony`. Add the item to `registryDependencies`.
@@ -34,7 +34,7 @@ Before writing, open the closest existing item of the same kind and copy its sha
 Add the entry to the matching `_registry.ts`, through the factories of `bases/items.ts`: `libItem(name, spec)` (file `lib/<name>.ts` unless `files` says otherwise), `hookItem(name, spec)` (`hooks/<name>.ts`), `deviceItems(name, parts)`. Write an item out in full only when it fits none of them (an alias with no file, files of several types):
 
 - `name` is the install name (`npx shadcn add @audio-ui/<name>`), usually the file name without extension
-- `files[].path` is relative to `bases/shared/`
+- `files[].path` is relative to `bases/`
 - `target` (optional, per file): where the file lands in a project, for the items that belong in a folder of their own. A device's files (`device.ts`, `engine.ts`, `panel.tsx`; the audio.js its worklet runs comes from `@/lib/engine/kernels`, listed in `packages/engine/scripts/kernels.ts` and written by `bun run kernels:build` there, and the processors its description uses from `@/lib/engine/dsp`: never import an `@audio/*` atom in the registry) sit in `devices/<name>/` and install to `components/audio-ui/devices/<name>/`, and the build rewrites every import of them to match. Declare a device with one `deviceItems("<name>", { device, engine, panel })` in `devices/_registry.ts`: it makes the `<name>-device`, `<name>-engine` and `<name>-panel` items, their paths and targets, the dependencies every part has (the state, `device-panel`, `@audio-ui/react`) and the `<name>` item that installs all three. Everything else installs flat by its type.
 - `registryDependencies`: `"@audio-ui/<name>"` for our items, `"@shadcn/<name>"` for shadcn's
 - `dependencies`: the npm packages the file imports (`"zod"`; a module of the engine or of webgl is imported as `@/engine/<module>` or `@/webgl/<module>`, and the build adds its item)

@@ -34,11 +34,11 @@ import { COMPUTER_KEY_MOVES, letterOf } from "@/models/trigger/computer-keys";
 import {
   ELECTRIC_PIANO_PRESETS,
   electricPianoDevice,
-} from "@/registry/bases/shared/devices/electric-piano/device";
+} from "@/registry/bases/devices/electric-piano/device";
 import {
   ORGAN_PRESETS,
   organDevice,
-} from "@/registry/bases/shared/devices/organ/device";
+} from "@/registry/bases/devices/organ/device";
 import {
   attackSeconds,
   cutoffHertz,
@@ -47,12 +47,12 @@ import {
   polySynthDevice,
   releaseSeconds,
   resonanceDecibels,
-} from "@/registry/bases/shared/devices/poly-synth/device";
+} from "@/registry/bases/devices/poly-synth/device";
 import {
   STRING_MACHINE_PRESETS,
   stringMachineDevice,
-} from "@/registry/bases/shared/devices/string-machine/device";
-import { tapeKeysDevice } from "@/registry/bases/shared/devices/tape-keys/device";
+} from "@/registry/bases/devices/string-machine/device";
+import { tapeKeysDevice } from "@/registry/bases/devices/tape-keys/device";
 import type { KeysInstrumentId } from "@/registry/lib/devices/keys-instrument";
 
 /** What any instrument's controls make for its engine. */

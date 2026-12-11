@@ -151,7 +151,7 @@ The registry is built on one base, `ui-sdk`: its components share a library of b
 }
 ```
 
-Every item installs the same way, `npx shadcn@latest add @audio-ui/knob`, with the ui components it uses (button, select, dialog, menus): shadcn publishes them for `ui-sdk`, and audio/ui adds only what shadcn has none of, the toolbar, and a label over the library's own, which names a slider or a radio group. A project made on another base installs none of the registry's items: start it again on `ui-sdk`.
+Every item installs the same way, `npx shadcn@latest add @audio-ui/knob`, with the ui components it uses (button, select, dialog, menus), which shadcn publishes for `ui-sdk`. A project made on another base installs none of the registry's items: start it again on `ui-sdk`.
 
 To start a project, let shadcn set it up, then add items as above:
 

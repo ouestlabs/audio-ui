@@ -4,8 +4,8 @@ import {
   chorusDevice,
   chorusSettings,
   chorusSweep,
-} from "@/registry/bases/shared/devices/chorus/device";
-import { createChorusEngine } from "@/registry/bases/shared/devices/chorus/engine";
+} from "@/registry/bases/devices/chorus/device";
+import { createChorusEngine } from "@/registry/bases/devices/chorus/engine";
 import {
   distortionCurve,
   distortionDevice,
@@ -13,8 +13,8 @@ import {
   distortionShape,
   distortionTable,
   TABLE_DOMAIN,
-} from "@/registry/bases/shared/devices/distortion/device";
-import { createDistortionEngine } from "@/registry/bases/shared/devices/distortion/engine";
+} from "@/registry/bases/devices/distortion/device";
+import { createDistortionEngine } from "@/registry/bases/devices/distortion/engine";
 
 class FakeParam {
   value = 0;

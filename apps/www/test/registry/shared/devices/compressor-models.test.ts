@@ -8,7 +8,7 @@ import {
   compressorSettings,
   compressorUnused,
   modelCurve,
-} from "@/registry/bases/shared/devices/compressor/device";
+} from "@/registry/bases/devices/compressor/device";
 import { MANIFEST_HOST } from "@/registry/lib/devices/manifest-worklet";
 import { madeProcessor, type Processor } from "./manifest-processor";
 

@@ -7,7 +7,7 @@ import {
   unlimiterLift,
   unlimiterSettings,
   unlimiterUnused,
-} from "@/registry/bases/shared/devices/unlimiter/device";
+} from "@/registry/bases/devices/unlimiter/device";
 import { MANIFEST_HOST } from "@/registry/lib/devices/manifest-worklet";
 import { madeProcessor } from "./manifest-processor";
 

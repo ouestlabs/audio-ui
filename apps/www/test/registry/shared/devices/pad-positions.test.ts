@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 import {
   pocketSynthPitch,
   pocketSynthPosition,
-} from "@/registry/bases/shared/devices/pocket-synth/device";
+} from "@/registry/bases/devices/pocket-synth/device";
 import {
   waveShaperPitch,
   waveShaperPosition,
-} from "@/registry/bases/shared/devices/wave-shaper/device";
+} from "@/registry/bases/devices/wave-shaper/device";
 
 describe("a pitch's place on a synth's pad", () => {
   test("is the inverse of the pitch a place plays", () => {

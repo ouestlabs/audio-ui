@@ -4,7 +4,7 @@ import {
   TRANSIENT_WORKLET,
   transientDevice,
   transientSettings,
-} from "@/registry/bases/shared/devices/transient/device";
+} from "@/registry/bases/devices/transient/device";
 import { MANIFEST_HOST } from "@/registry/lib/devices/manifest-worklet";
 import { madeProcessor } from "./manifest-processor";
 

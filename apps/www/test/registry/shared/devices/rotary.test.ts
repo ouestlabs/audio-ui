@@ -5,8 +5,8 @@ import {
   rotaryBands,
   rotaryDevice,
   rotarySettings,
-} from "@/registry/bases/shared/devices/rotary/device";
-import { createRotaryEngine } from "@/registry/bases/shared/devices/rotary/engine";
+} from "@/registry/bases/devices/rotary/device";
+import { createRotaryEngine } from "@/registry/bases/devices/rotary/engine";
 
 const RATE = 48_000;
 const BLOCK = 128;

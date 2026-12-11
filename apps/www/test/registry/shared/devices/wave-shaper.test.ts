@@ -6,8 +6,8 @@ import {
   waveShaperDevice,
   waveShaperPitch,
   waveShaperResonance,
-} from "@/registry/bases/shared/devices/wave-shaper/device";
-import { createWaveShaperEngine } from "@/registry/bases/shared/devices/wave-shaper/engine";
+} from "@/registry/bases/devices/wave-shaper/device";
+import { createWaveShaperEngine } from "@/registry/bases/devices/wave-shaper/engine";
 
 class FakeParam {
   value = 0;

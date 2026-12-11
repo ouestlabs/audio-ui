@@ -3,8 +3,8 @@ import {
   multibandBands,
   multibandDevice,
   multibandSettings,
-} from "@/registry/bases/shared/devices/multiband/device";
-import { createMultibandEngine } from "@/registry/bases/shared/devices/multiband/engine";
+} from "@/registry/bases/devices/multiband/device";
+import { createMultibandEngine } from "@/registry/bases/devices/multiband/engine";
 
 class FakeParam {
   value = 0;

@@ -8,8 +8,8 @@ import {
   MAX_DELAY_SECONDS,
   multitapTaps,
   nearestDivision,
-} from "@/registry/bases/shared/devices/delay/device";
-import { createDelayEngine } from "@/registry/bases/shared/devices/delay/engine";
+} from "@/registry/bases/devices/delay/device";
+import { createDelayEngine } from "@/registry/bases/devices/delay/engine";
 
 class FakeParam {
   value = 0;

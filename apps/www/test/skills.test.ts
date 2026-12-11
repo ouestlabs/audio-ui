@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import {
+  audioUi,
+  audioUi as baseAudio,
+} from "@/registry/bases/audio-ui/_registry";
+import { components } from "@/registry/bases/components/_registry";
+import { devices } from "@/registry/bases/devices/_registry";
+import { hooks } from "@/registry/bases/hooks/_registry";
 import { ENGINE_MODULES } from "@/registry/bases/modules";
-import { audioUi } from "@/registry/bases/shared/audio-ui/_registry";
-import { components } from "@/registry/bases/shared/components/_registry";
-import { devices } from "@/registry/bases/shared/devices/_registry";
-import { hooks } from "@/registry/bases/shared/hooks/_registry";
-import { audioUi as baseAudio } from "@/registry/bases/ui-sdk/audio-ui/_registry";
 import { lib } from "@/registry/lib/_registry";
 import { primitives } from "@/registry/primitives/_registry";
 import {
@@ -107,7 +109,7 @@ const uiSource = (
     [
       `${ROOT}/apps/www/src/registry/primitives`,
       // The skins, which define the axes and tokens a skill may name.
-      `${ROOT}/apps/www/src/registry/bases/shared/audio-ui/skins`,
+      `${ROOT}/apps/www/src/registry/bases/audio-ui/skins`,
     ].map((folder) => read("**/*.{ts,tsx}", folder))
   )
 )

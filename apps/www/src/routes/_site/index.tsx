@@ -12,7 +12,7 @@ import { siteConfig } from "@/lib/config";
 import { getHomeIndex } from "@/lib/docs/content/spaces";
 import { buildPageMetadata, buildSoftwareJsonLd } from "@/lib/seo/seo";
 import { cn } from "@/lib/utils";
-import BlockAudioEditor from "@/registry/bases/ui-sdk/components/audio-editor/react/block-audio-editor";
+import BlockAudioEditor from "@/registry/bases/components/audio-editor/react/block-audio-editor";
 
 /** The component spaces and the guides, read once on the server. */
 const loadHome = createServerFn({ method: "GET" }).handler(() =>

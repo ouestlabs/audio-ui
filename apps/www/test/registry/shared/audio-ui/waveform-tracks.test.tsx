@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { Waveform } from "@/registry/bases/shared/audio-ui/elements/waveform";
+import { Waveform } from "@/registry/bases/audio-ui/elements/waveform";
 
 afterEach(cleanup);
 

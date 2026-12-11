@@ -6,16 +6,16 @@ import type {
   ParameterDescriptor,
 } from "@/engine/device";
 import { midiToHz } from "@/engine/pitch";
-import { electricPianoDevice } from "@/registry/bases/shared/devices/electric-piano/device";
-import { createElectricPianoEngine } from "@/registry/bases/shared/devices/electric-piano/engine";
-import { organDevice } from "@/registry/bases/shared/devices/organ/device";
-import { createOrganEngine } from "@/registry/bases/shared/devices/organ/engine";
-import { polySynthDevice } from "@/registry/bases/shared/devices/poly-synth/device";
-import { createPolySynthEngine } from "@/registry/bases/shared/devices/poly-synth/engine";
-import { stringMachineDevice } from "@/registry/bases/shared/devices/string-machine/device";
-import { createStringMachineEngine } from "@/registry/bases/shared/devices/string-machine/engine";
-import { tapeKeysDevice } from "@/registry/bases/shared/devices/tape-keys/device";
-import { createTapeKeysEngine } from "@/registry/bases/shared/devices/tape-keys/engine";
+import { electricPianoDevice } from "@/registry/bases/devices/electric-piano/device";
+import { createElectricPianoEngine } from "@/registry/bases/devices/electric-piano/engine";
+import { organDevice } from "@/registry/bases/devices/organ/device";
+import { createOrganEngine } from "@/registry/bases/devices/organ/engine";
+import { polySynthDevice } from "@/registry/bases/devices/poly-synth/device";
+import { createPolySynthEngine } from "@/registry/bases/devices/poly-synth/engine";
+import { stringMachineDevice } from "@/registry/bases/devices/string-machine/device";
+import { createStringMachineEngine } from "@/registry/bases/devices/string-machine/engine";
+import { tapeKeysDevice } from "@/registry/bases/devices/tape-keys/device";
+import { createTapeKeysEngine } from "@/registry/bases/devices/tape-keys/engine";
 import { createPolyphony } from "@/registry/lib/devices/polyphony";
 
 /** A note's parameters, by id: its pitch in hertz, its velocity, and what else the instrument's notes have. */

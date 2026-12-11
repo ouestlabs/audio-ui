@@ -6,7 +6,7 @@ import {
   numberScaleOf,
   travelStepOf,
 } from "@/engine/device";
-import { polySynthDevice } from "@/registry/bases/shared/devices/poly-synth/device";
+import { polySynthDevice } from "@/registry/bases/devices/poly-synth/device";
 import type { ModelChange } from "../model";
 import { createParameter, followChoice } from ".";
 

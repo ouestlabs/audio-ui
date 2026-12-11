@@ -5,8 +5,8 @@ import {
   tiltEqCurve,
   tiltEqDevice,
   tiltEqSettings,
-} from "@/registry/bases/shared/devices/tilt-eq/device";
-import { createTiltEqEngine } from "@/registry/bases/shared/devices/tilt-eq/engine";
+} from "@/registry/bases/devices/tilt-eq/device";
+import { createTiltEqEngine } from "@/registry/bases/devices/tilt-eq/engine";
 
 const RATE = 48_000;
 const BLOCK = 128;

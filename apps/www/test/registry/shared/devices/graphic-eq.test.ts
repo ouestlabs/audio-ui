@@ -5,8 +5,8 @@ import {
   graphicEqBands,
   graphicEqCurve,
   graphicEqDevice,
-} from "@/registry/bases/shared/devices/graphic-eq/device";
-import { createGraphicEqEngine } from "@/registry/bases/shared/devices/graphic-eq/engine";
+} from "@/registry/bases/devices/graphic-eq/device";
+import { createGraphicEqEngine } from "@/registry/bases/devices/graphic-eq/engine";
 
 const RATE = 48_000;
 const defaults = graphicEqDevice.defaults();

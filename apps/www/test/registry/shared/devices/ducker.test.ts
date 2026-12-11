@@ -7,7 +7,7 @@ import {
   duckerCurve,
   duckerDevice,
   duckerSettings,
-} from "@/registry/bases/shared/devices/ducker/device";
+} from "@/registry/bases/devices/ducker/device";
 import { MANIFEST_HOST } from "@/registry/lib/devices/manifest-worklet";
 import { contractParams } from "@/registry/lib/engine/device";
 import { madeProcessor, published } from "./manifest-processor";

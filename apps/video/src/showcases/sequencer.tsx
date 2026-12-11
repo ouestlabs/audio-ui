@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from "react";
-import { Sequencer } from "@/registry/bases/shared/audio-ui/elements/sequencer";
+import { Sequencer } from "@/registry/bases/audio-ui/elements/sequencer";
 import { createSource } from "@/registry/primitives/primitive";
 
 const STEPS = 16;

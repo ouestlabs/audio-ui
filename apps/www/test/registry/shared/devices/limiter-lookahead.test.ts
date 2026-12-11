@@ -6,7 +6,7 @@ import {
   limiterCurve,
   limiterDevice,
   limiterSettings,
-} from "@/registry/bases/shared/devices/limiter/device";
+} from "@/registry/bases/devices/limiter/device";
 import { MANIFEST_HOST } from "@/registry/lib/devices/manifest-worklet";
 import { madeProcessor, type Processor, published } from "./manifest-processor";
 

@@ -17,9 +17,9 @@ import {
   mountInShadow,
   type ShadowSkin,
 } from "@/lib/registry/core/mount-styled";
-import { Fader } from "@/registry/bases/shared/audio-ui/elements/fader";
-import { Knob } from "@/registry/bases/shared/audio-ui/elements/knob";
-import { Meter } from "@/registry/bases/shared/audio-ui/elements/meter";
+import { Fader } from "@/registry/bases/audio-ui/elements/fader";
+import { Knob } from "@/registry/bases/audio-ui/elements/knob";
+import { Meter } from "@/registry/bases/audio-ui/elements/meter";
 
 type Props = Record<string, unknown>;
 
@@ -57,20 +57,15 @@ function ReactPlayground({
 }
 
 const VUE = {
-  fader: () =>
-    import("@/registry/bases/shared/audio-ui/elements/vue/Fader.vue"),
-  knob: () => import("@/registry/bases/shared/audio-ui/elements/vue/Knob.vue"),
-  meter: () =>
-    import("@/registry/bases/shared/audio-ui/elements/vue/Meter.vue"),
+  fader: () => import("@/registry/bases/audio-ui/elements/vue/Fader.vue"),
+  knob: () => import("@/registry/bases/audio-ui/elements/vue/Knob.vue"),
+  meter: () => import("@/registry/bases/audio-ui/elements/vue/Meter.vue"),
 };
 
 const SVELTE = {
-  fader: () =>
-    import("@/registry/bases/shared/audio-ui/elements/svelte/Fader.svelte"),
-  knob: () =>
-    import("@/registry/bases/shared/audio-ui/elements/svelte/Knob.svelte"),
-  meter: () =>
-    import("@/registry/bases/shared/audio-ui/elements/svelte/Meter.svelte"),
+  fader: () => import("@/registry/bases/audio-ui/elements/svelte/Fader.svelte"),
+  knob: () => import("@/registry/bases/audio-ui/elements/svelte/Knob.svelte"),
+  meter: () => import("@/registry/bases/audio-ui/elements/svelte/Meter.svelte"),
 };
 
 const WEB = {

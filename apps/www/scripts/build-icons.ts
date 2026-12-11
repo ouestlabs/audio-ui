@@ -3,7 +3,7 @@
  * Writes one barrel of icons per icon library (`src/registry/icons/__lucide__.ts`
  * and the rest) from the icons the registry uses: the `<IconPlaceholder>`
  * usages in the shadcn bases and in the audio catalog and elements under
- * `registry/bases/shared`, the icon arrays in `src/components`, and the Lucide
+ * `registry/bases`, the icon arrays in `src/components`, and the Lucide
  * icons `scan-icons.ts` reported as unmapped.
  *
  * Run: bun run icons:build [--watch]
@@ -23,8 +23,8 @@ const UNMAPPED_FILE = `${ICONS_DIR}/unmapped-icons.json`;
 // Where `<IconPlaceholder>` is used: every base, and the items they share.
 const PLACEHOLDER_DIRS = [
   "src/registry/bases",
-  "src/registry/bases/shared/components",
-  "src/registry/bases/shared/audio-ui",
+  "src/registry/bases/components",
+  "src/registry/bases/audio-ui",
   // The ui components, written from shadcn's: the toast's icons.
   "src/components/ui",
 ].map((dir) => `${PROJECT_ROOT}/${dir}`);

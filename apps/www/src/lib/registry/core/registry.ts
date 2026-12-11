@@ -7,19 +7,17 @@
  * Performance optimization:
  * - Categories are loaded from registry.json (small JSON manifest)
  * - Component category SEO copy is in seo.json (lazy-loaded in helpers)
- * - Metadata is loaded from the bases' registries
+ * - Metadata is read from the registry's items
  * - Components are lazy-loaded on-demand
  */
 
 import * as React from "react";
+import { audioUi } from "../../../registry/bases/audio-ui/_registry";
+import { components } from "../../../registry/bases/components/_registry";
 import componentsManifest from "../../../registry/bases/components.json";
+import { devices } from "../../../registry/bases/devices/_registry";
 import registryStats from "../../../registry/bases/registry.json";
 import registrySeo from "../../../registry/bases/seo.json";
-import { audioUi } from "../../../registry/bases/shared/audio-ui/_registry";
-import { components } from "../../../registry/bases/shared/components/_registry";
-import { devices } from "../../../registry/bases/shared/devices/_registry";
-import { audioUi as sdkAudio } from "../../../registry/bases/ui-sdk/audio-ui/_registry";
-import { components as sdkComponents } from "../../../registry/bases/ui-sdk/components/_registry";
 import { lib } from "../../../registry/lib/_registry";
 import type { ShadowSkin } from "./mount-styled";
 
@@ -209,12 +207,7 @@ function getRegistrySeoMapCached(): Record<string, CategorySeoInfo> {
   return _registrySeo;
 }
 
-interface MetadataData {
-  Metadata: Record<string, Record<string, RegistryItem>>;
-}
-
 let _stats: StatsData | null = null;
-const _metadataCache: Record<string, MetadataData> = {};
 let _catalogItems: ComponentCatalogItem[] | null = null;
 let _categoryIndex: Map<string, ComponentCatalogItem[]> | null = null;
 
@@ -234,63 +227,24 @@ function getStats(): StatsData {
   return _stats;
 }
 
-/** The items no behavior library names, which the base serves from `bases/shared/`. */
-const SHARED: unknown[][] = [audioUi, devices, components, lib];
+/** Every item of the registry by name: those of `bases/`, then `lib/`. */
+let items: Map<string, RegistryItem> | null = null;
 
-/** The items of the base whose files name its behavior library, and the blocks it alone makes. */
-const SUB_REGISTRIES: Record<string, unknown[][]> = {
-  "ui-sdk": [sdkAudio, sdkComponents],
-};
-
-/** Which base's folder holds an item's files, by the base asked for. */
-const ORIGINS: Record<string, Record<string, string>> = {};
-
-/** Merges one sub-registry's items into `metadata` by name. */
-function mergeSubRegistry(
-  metadata: Record<string, RegistryItem>,
-  items: unknown[]
-): void {
-  for (const item of items as RegistryItem[]) {
-    metadata[item.name] = item;
-  }
-}
-
-function getMetadata(base = "ui-sdk"): MetadataData {
-  if (!_metadataCache[base]) {
-    try {
-      const metadata: Record<string, RegistryItem> = {};
-      const origins: Record<string, string> = {};
-
-      for (const items of SHARED) {
-        mergeSubRegistry(metadata, items);
-        for (const item of items as RegistryItem[]) {
-          origins[item.name] = "shared";
-        }
-      }
-      for (const items of SUB_REGISTRIES[base] ?? []) {
-        mergeSubRegistry(metadata, items);
-        for (const item of items as RegistryItem[]) {
-          origins[item.name] = base;
-        }
-      }
-      ORIGINS[base] = origins;
-
-      _metadataCache[base] = { Metadata: { [base]: metadata } };
-    } catch (e) {
-      console.error(`Failed to load registry for base: ${base}`, e);
-      // Fallback to empty if not found
-      _metadataCache[base] = { Metadata: { [base]: {} } };
-    }
-  }
-  return _metadataCache[base];
-}
-
-/**
- * Get metadata for a specific registry item
- */
-export function getRegistryItemMetadata(name: string, base = "ui-sdk") {
-  const { Metadata } = getMetadata(base);
-  return Metadata[base]?.[name];
+/** An item of the registry, by name. */
+export function getRegistryItemMetadata(
+  name: string
+): RegistryItem | undefined {
+  items ??= new Map(
+    (
+      [
+        ...audioUi,
+        ...devices,
+        ...components,
+        ...lib,
+      ] as unknown as RegistryItem[]
+    ).map((item) => [item.name, item])
+  );
+  return items.get(name);
 }
 
 const componentCache = new Map<string, React.LazyExoticComponent<any>>();
@@ -302,8 +256,8 @@ const componentModules = import.meta.glob<{ default: React.ComponentType }>([
 
 /** The demos of the other frameworks, by their files: a Vue or Svelte component, or a web function that draws into an element. */
 const frameworkModules = import.meta.glob<{ default: unknown }>([
-  "../../../registry/bases/*/components/**/*-demo.{vue,svelte}",
-  "../../../registry/bases/*/components/**/*-demo.js",
+  "../../../registry/bases/components/**/*-demo.{vue,svelte}",
+  "../../../registry/bases/components/**/*-demo.js",
 ]);
 
 type Mount = (
@@ -362,28 +316,22 @@ async function frameworkDemo(
   };
 }
 
-/**
- * Get a lazy-loaded component by base and name
- */
-export function getComponent(
-  base: string,
+/** A registry item's demo or block as a lazy component, by name. */
+export function getRegistryComponent(
   name: string
 ): React.LazyExoticComponent<any> | null {
-  const cacheKey = `${base}:${name}`;
-
-  const cachedComponent = componentCache.get(cacheKey);
+  const cachedComponent = componentCache.get(name);
   if (cachedComponent !== undefined) {
     return cachedComponent;
   }
 
-  const item = getRegistryItemMetadata(name, base);
+  const item = getRegistryItemMetadata(name);
   if (!item?.files?.[0]?.path) {
     return null;
   }
 
-  // The path in the metadata is relative to the base, e.g. "audio-ui/elements/knob.tsx".
-  const origin = ORIGINS[base]?.[name] ?? base;
-  const path = `../../../registry/bases/${origin}/${item.files[0].path}`;
+  // The path in the metadata is relative to `bases/`, e.g. "audio-ui/elements/knob.tsx".
+  const path = `../../../registry/bases/${item.files[0].path}`;
   const loadFramework = frameworkModules[path];
   const load = loadFramework
     ? () => frameworkDemo(loadFramework, path)
@@ -394,15 +342,8 @@ export function getComponent(
 
   const lazyComponent = React.lazy(load);
 
-  componentCache.set(cacheKey, lazyComponent);
+  componentCache.set(name, lazyComponent);
   return lazyComponent;
-}
-
-/**
- * Check if a component exists in the registry
- */
-export function hasComponent(base: string, name: string): boolean {
-  return !!getRegistryItemMetadata(name, base);
 }
 
 // ============================================================================
@@ -627,35 +568,4 @@ export function searchCatalog(query: string): ComponentCatalogItem[] {
       });
     }) ?? []
   );
-}
-
-// ============================================================================
-// Component Functions
-// ============================================================================
-
-/**
- * Get a lazy-loaded component by name
- */
-export function getRegistryComponent(name: string, styleName = "ui-sdk-nova") {
-  const base = getRegistryKey(styleName);
-  return getComponent(base, name);
-}
-
-function getRegistryKey(styleName: string): string {
-  if (styleName.startsWith("ui-sdk-")) {
-    return "ui-sdk";
-  }
-  return styleName;
-}
-
-/** The style an item is shown in: the one asked for, or for an item only another base makes, the same look in that base. */
-export function registryStyleFor(name: string, styleName: string): string {
-  const base = getRegistryKey(styleName);
-  if (base === styleName || hasComponent(base, name)) {
-    return styleName;
-  }
-  const own = Object.keys(SUB_REGISTRIES).find((other) =>
-    hasComponent(other, name)
-  );
-  return own ? `${own}${styleName.slice(base.length)}` : styleName;
 }

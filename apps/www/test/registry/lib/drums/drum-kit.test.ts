@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { drumSynthDevice } from "@/registry/bases/shared/devices/drum-synth/device";
+import { drumSynthDevice } from "@/registry/bases/devices/drum-synth/device";
 import {
   DRUM_KIT_PADS,
   DRUM_NOTES,

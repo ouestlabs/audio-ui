@@ -4,15 +4,15 @@ import {
   gateCurve,
   gateDevice,
   gateSettings,
-} from "@/registry/bases/shared/devices/gate/device";
-import { createGateEngine } from "@/registry/bases/shared/devices/gate/engine";
-import { limiterDevice } from "@/registry/bases/shared/devices/limiter/device";
-import { createLimiterEngine } from "@/registry/bases/shared/devices/limiter/engine";
+} from "@/registry/bases/devices/gate/device";
+import { createGateEngine } from "@/registry/bases/devices/gate/engine";
+import { limiterDevice } from "@/registry/bases/devices/limiter/device";
+import { createLimiterEngine } from "@/registry/bases/devices/limiter/engine";
 import {
   utilityDevice,
   utilitySettings,
-} from "@/registry/bases/shared/devices/utility/device";
-import { createUtilityEngine } from "@/registry/bases/shared/devices/utility/engine";
+} from "@/registry/bases/devices/utility/device";
+import { createUtilityEngine } from "@/registry/bases/devices/utility/engine";
 
 class FakeParam {
   value = 0;

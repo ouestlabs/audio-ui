@@ -6,7 +6,7 @@ import { chmod, mkdir, rm, symlink } from "node:fs/promises";
 import { ducker } from "@audio/dynamics-ducker/audio";
 import { toVst3 } from "@audio/plugin-vst";
 import { $ } from "bun";
-import { DUCKER_PROCESSOR } from "../../apps/www/src/registry/bases/shared/devices/ducker/device";
+import { DUCKER_PROCESSOR } from "../../apps/www/src/registry/bases/devices/ducker/device";
 
 const dist = `${import.meta.dir}/dist`;
 const tools = `${dist}/tools`;

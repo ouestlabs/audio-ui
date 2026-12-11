@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import { fireEvent, render } from "@testing-library/react";
-import { CurveSelect } from "@/registry/bases/shared/audio-ui/elements/curve-select";
-import { saturate } from "@/registry/bases/shared/devices/saturator/device";
+import { CurveSelect } from "@/registry/bases/audio-ui/elements/curve-select";
+import { saturate } from "@/registry/bases/devices/saturator/device";
 
 const OPTIONS = [
   { label: "Soft", value: "soft" },

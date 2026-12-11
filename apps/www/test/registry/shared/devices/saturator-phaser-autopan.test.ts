@@ -4,23 +4,23 @@ import {
   autoPanSettings,
   autoPanSweep,
   autoPanWave,
-} from "@/registry/bases/shared/devices/auto-pan/device";
-import { createAutoPanEngine } from "@/registry/bases/shared/devices/auto-pan/engine";
+} from "@/registry/bases/devices/auto-pan/device";
+import { createAutoPanEngine } from "@/registry/bases/devices/auto-pan/engine";
 import {
   PHASER_STAGES,
   phaserDevice,
   phaserSettings,
   phaserSweep,
-} from "@/registry/bases/shared/devices/phaser/device";
-import { createPhaserEngine } from "@/registry/bases/shared/devices/phaser/engine";
+} from "@/registry/bases/devices/phaser/device";
+import { createPhaserEngine } from "@/registry/bases/devices/phaser/engine";
 import {
   saturate,
   saturatorCurve,
   saturatorDevice,
   saturatorSettings,
   saturatorTable,
-} from "@/registry/bases/shared/devices/saturator/device";
-import { createSaturatorEngine } from "@/registry/bases/shared/devices/saturator/engine";
+} from "@/registry/bases/devices/saturator/device";
+import { createSaturatorEngine } from "@/registry/bases/devices/saturator/engine";
 
 class FakeParam {
   value = 0;

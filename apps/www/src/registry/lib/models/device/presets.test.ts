@@ -4,7 +4,7 @@ import {
   type PolySynthState,
   polySynthDevice,
   polySynthPreset,
-} from "@/registry/bases/shared/devices/poly-synth/device";
+} from "@/registry/bases/devices/poly-synth/device";
 import { createModelAgent } from "../agent";
 import { createModelHistory } from "../history";
 import type { ModelChange } from "../model";

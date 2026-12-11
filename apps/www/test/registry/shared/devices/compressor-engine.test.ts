@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { compressorDevice } from "@/registry/bases/shared/devices/compressor/device";
-import { createCompressorEngine } from "@/registry/bases/shared/devices/compressor/engine";
+import { compressorDevice } from "@/registry/bases/devices/compressor/device";
+import { createCompressorEngine } from "@/registry/bases/devices/compressor/engine";
 
 class FakeParam {
   value = 0;

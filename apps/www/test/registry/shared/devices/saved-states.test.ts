@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { compressorDevice } from "@/registry/bases/shared/devices/compressor/device";
-import { deesserDevice } from "@/registry/bases/shared/devices/deesser/device";
-import { filterDevice } from "@/registry/bases/shared/devices/filter/device";
-import { gateDevice } from "@/registry/bases/shared/devices/gate/device";
-import { limiterDevice } from "@/registry/bases/shared/devices/limiter/device";
-import { transientDevice } from "@/registry/bases/shared/devices/transient/device";
+import { compressorDevice } from "@/registry/bases/devices/compressor/device";
+import { deesserDevice } from "@/registry/bases/devices/deesser/device";
+import { filterDevice } from "@/registry/bases/devices/filter/device";
+import { gateDevice } from "@/registry/bases/devices/gate/device";
+import { limiterDevice } from "@/registry/bases/devices/limiter/device";
+import { transientDevice } from "@/registry/bases/devices/transient/device";
 
 describe("a project saved with the Clean models", () => {
   test("plays on the audio.js model, and what a device no longer has is dropped", () => {

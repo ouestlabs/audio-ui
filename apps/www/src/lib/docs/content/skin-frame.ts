@@ -1,6 +1,6 @@
 import type { SkinId } from "@/hooks/use-skin";
 import type { ShadowSkin } from "@/lib/registry/core/mount-styled";
-import { devices } from "@/registry/bases/shared/devices/_registry";
+import { devices } from "@/registry/bases/devices/_registry";
 
 /** The elements a skin dresses, in every framework: a preview of one wears the skin chosen. */
 const SKINNABLE =

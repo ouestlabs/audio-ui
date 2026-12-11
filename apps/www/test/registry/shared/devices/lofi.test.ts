@@ -5,8 +5,8 @@ import {
   lofiCurve,
   lofiDevice,
   lofiSettings,
-} from "@/registry/bases/shared/devices/lofi/device";
-import { createLofiEngine } from "@/registry/bases/shared/devices/lofi/engine";
+} from "@/registry/bases/devices/lofi/device";
+import { createLofiEngine } from "@/registry/bases/devices/lofi/engine";
 
 const defaults = lofiDevice.defaults();
 const RATE = 48_000;

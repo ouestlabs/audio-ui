@@ -6,8 +6,8 @@ import {
   frequencyShifterDevice,
   frequencyShifterPartials,
   frequencyShifterSettings,
-} from "@/registry/bases/shared/devices/frequency-shifter/device";
-import { createFrequencyShifterEngine } from "@/registry/bases/shared/devices/frequency-shifter/engine";
+} from "@/registry/bases/devices/frequency-shifter/device";
+import { createFrequencyShifterEngine } from "@/registry/bases/devices/frequency-shifter/engine";
 
 const RATE = 48_000;
 const BLOCK = 128;

@@ -1,6 +1,6 @@
 import { defineDevice } from "@/engine/device";
-import { compressorDevice } from "@/registry/bases/shared/devices/compressor/device";
-import { createCompressorEngine } from "@/registry/bases/shared/devices/compressor/engine";
+import { compressorDevice } from "@/registry/bases/devices/compressor/device";
+import { createCompressorEngine } from "@/registry/bases/devices/compressor/engine";
 import {
   createDeviceSignal,
   type SignalTarget,

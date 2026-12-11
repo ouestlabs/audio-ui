@@ -3,19 +3,19 @@ import {
   autoPanDevice,
   autoPanSettings,
   autoPanSweep,
-} from "@/registry/bases/shared/devices/auto-pan/device";
-import { createAutoPanEngine } from "@/registry/bases/shared/devices/auto-pan/engine";
+} from "@/registry/bases/devices/auto-pan/device";
+import { createAutoPanEngine } from "@/registry/bases/devices/auto-pan/engine";
 import {
   chorusDevice,
   chorusSettings,
   chorusSweep,
-} from "@/registry/bases/shared/devices/chorus/device";
-import { createChorusEngine } from "@/registry/bases/shared/devices/chorus/engine";
+} from "@/registry/bases/devices/chorus/device";
+import { createChorusEngine } from "@/registry/bases/devices/chorus/engine";
 import {
   phaserDevice,
   phaserSettings,
-} from "@/registry/bases/shared/devices/phaser/device";
-import { createPhaserEngine } from "@/registry/bases/shared/devices/phaser/engine";
+} from "@/registry/bases/devices/phaser/device";
+import { createPhaserEngine } from "@/registry/bases/devices/phaser/engine";
 import { lfoRate } from "@/registry/lib/devices/synced-rate";
 
 class FakeParam {

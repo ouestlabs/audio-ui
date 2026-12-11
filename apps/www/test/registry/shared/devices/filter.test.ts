@@ -11,8 +11,8 @@ import {
   filterDevice,
   resonanceDb,
   resonanceFromDb,
-} from "@/registry/bases/shared/devices/filter/device";
-import { createFilterEngine } from "@/registry/bases/shared/devices/filter/engine";
+} from "@/registry/bases/devices/filter/device";
+import { createFilterEngine } from "@/registry/bases/devices/filter/engine";
 
 class FakeParam {
   value = 0;

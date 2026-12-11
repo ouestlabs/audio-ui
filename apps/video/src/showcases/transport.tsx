@@ -5,7 +5,7 @@ import {
   Transport,
   TransportTempo,
   transportTime,
-} from "@/registry/bases/shared/audio-ui/elements/transport";
+} from "@/registry/bases/audio-ui/elements/transport";
 
 const LOOP_BARS = 4;
 const START = 0.3;

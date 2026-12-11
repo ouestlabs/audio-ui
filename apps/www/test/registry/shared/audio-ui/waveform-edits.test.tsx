@@ -7,7 +7,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/core/agent";
-import { Waveform } from "@/registry/bases/shared/audio-ui/elements/waveform";
+import { Waveform } from "@/registry/bases/audio-ui/elements/waveform";
 import type { WaveformEdit } from "@/registry/primitives/waveform/core";
 
 afterEach(cleanup);

@@ -7,7 +7,7 @@ import {
   deesserResponse,
   deesserSettings,
   deesserUnused,
-} from "@/registry/bases/shared/devices/deesser/device";
+} from "@/registry/bases/devices/deesser/device";
 import { MANIFEST_HOST } from "@/registry/lib/devices/manifest-worklet";
 import { madeProcessor } from "./manifest-processor";
 

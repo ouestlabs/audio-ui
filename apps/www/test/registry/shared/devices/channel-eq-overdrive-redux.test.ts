@@ -3,16 +3,16 @@ import {
   channelEqBands,
   channelEqCurve,
   channelEqDevice,
-} from "@/registry/bases/shared/devices/channel-eq/device";
-import { createChannelEqEngine } from "@/registry/bases/shared/devices/channel-eq/engine";
+} from "@/registry/bases/devices/channel-eq/device";
+import { createChannelEqEngine } from "@/registry/bases/devices/channel-eq/engine";
 import {
   overdriveBand,
   overdriveDevice,
   overdriveSettings,
   overdriveTable,
   TABLE_DOMAIN,
-} from "@/registry/bases/shared/devices/overdrive/device";
-import { createOverdriveEngine } from "@/registry/bases/shared/devices/overdrive/engine";
+} from "@/registry/bases/devices/overdrive/device";
+import { createOverdriveEngine } from "@/registry/bases/devices/overdrive/engine";
 import {
   quantize,
   REDUX_WORKLET,
@@ -20,8 +20,8 @@ import {
   reduxDevice,
   reduxSettings,
   reduxTable,
-} from "@/registry/bases/shared/devices/redux/device";
-import { createReduxEngine } from "@/registry/bases/shared/devices/redux/engine";
+} from "@/registry/bases/devices/redux/device";
+import { createReduxEngine } from "@/registry/bases/devices/redux/engine";
 
 class FakeParam {
   value = 0;

@@ -1,4 +1,4 @@
-import { Waveform } from "@/registry/bases/shared/audio-ui/elements/waveform";
+import { Waveform } from "@/registry/bases/audio-ui/elements/waveform";
 import { MOTION, noise, ramp } from "../motion.ts";
 
 const DURATION = 8;

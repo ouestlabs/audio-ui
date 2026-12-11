@@ -9,8 +9,8 @@ import {
   fmSynthPreset,
   ratioOf,
   releaseSeconds,
-} from "@/registry/bases/shared/devices/fm-synth/device";
-import { createFmSynthEngine } from "@/registry/bases/shared/devices/fm-synth/engine";
+} from "@/registry/bases/devices/fm-synth/device";
+import { createFmSynthEngine } from "@/registry/bases/devices/fm-synth/engine";
 
 class FakeParam {
   value = 0;

@@ -6,7 +6,7 @@ import {
   PlotGraph,
   PlotGrid,
   PlotHandle,
-} from "@/registry/bases/shared/audio-ui/elements/plot";
+} from "@/registry/bases/audio-ui/elements/plot";
 import { MOTION, ramp, tw } from "../motion.ts";
 
 const MIN_HZ = 20;

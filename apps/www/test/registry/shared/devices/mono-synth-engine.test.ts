@@ -8,8 +8,8 @@ import {
   monoSynthPreset,
   releaseSeconds,
   volumeGain,
-} from "@/registry/bases/shared/devices/mono-synth/device";
-import { createMonoSynthEngine } from "@/registry/bases/shared/devices/mono-synth/engine";
+} from "@/registry/bases/devices/mono-synth/device";
+import { createMonoSynthEngine } from "@/registry/bases/devices/mono-synth/engine";
 
 class FakeParam {
   value = 0;

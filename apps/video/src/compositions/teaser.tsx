@@ -1,4 +1,4 @@
-import { Knob } from "@/registry/bases/shared/audio-ui/elements/knob";
+import { Knob } from "@/registry/bases/audio-ui/elements/knob";
 import {
   glyphEntrance,
   LOGO_PATH,

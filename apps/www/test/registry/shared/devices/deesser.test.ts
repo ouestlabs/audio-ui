@@ -3,8 +3,8 @@ import {
   deesserDevice,
   deesserResponse,
   deesserSettings,
-} from "@/registry/bases/shared/devices/deesser/device";
-import { createDeesserEngine } from "@/registry/bases/shared/devices/deesser/engine";
+} from "@/registry/bases/devices/deesser/device";
+import { createDeesserEngine } from "@/registry/bases/devices/deesser/engine";
 
 class FakeParam {
   value = 0;

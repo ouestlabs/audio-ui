@@ -2,7 +2,7 @@
 
 A trial: the registry's Ducker, described once, built as a native plugin. It is not part of the registry or of the workspaces, and nothing here is published.
 
-The processor is the one the web engine plays, `DUCKER_PROCESSOR` in `apps/www/src/registry/bases/shared/devices/ducker/device.ts`, with the parameters `contractParams` derives from `duckerDevice`. It is compiled with [`@audio/plugin-vst`](https://github.com/audiojs/plugin) and [jz](https://github.com/dy/jz).
+The processor is the one the web engine plays, `DUCKER_PROCESSOR` in `apps/www/src/registry/bases/devices/ducker/device.ts`, with the parameters `contractParams` derives from `duckerDevice`. It is compiled with [`@audio/plugin-vst`](https://github.com/audiojs/plugin) and [jz](https://github.com/dy/jz).
 
 ## Build
 

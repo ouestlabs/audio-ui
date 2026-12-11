@@ -3,8 +3,8 @@ import {
   TRANSIENT_WORKLET,
   transientDevice,
   transientSettings,
-} from "@/registry/bases/shared/devices/transient/device";
-import { createTransientEngine } from "@/registry/bases/shared/devices/transient/engine";
+} from "@/registry/bases/devices/transient/device";
+import { createTransientEngine } from "@/registry/bases/devices/transient/engine";
 
 class FakeParam {
   value = 0;

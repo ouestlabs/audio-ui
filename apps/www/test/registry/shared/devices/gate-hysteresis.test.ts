@@ -4,7 +4,7 @@ import {
   GATE_WORKLET,
   gateDevice,
   gateSettings,
-} from "@/registry/bases/shared/devices/gate/device";
+} from "@/registry/bases/devices/gate/device";
 import { MANIFEST_HOST } from "@/registry/lib/devices/manifest-worklet";
 import { madeProcessor, published } from "./manifest-processor";
 

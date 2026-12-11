@@ -4,8 +4,8 @@ import {
   PHASER_WORKLET,
   phaserDevice,
   phaserSettings,
-} from "@/registry/bases/shared/devices/phaser/device";
-import { createPhaserEngine } from "@/registry/bases/shared/devices/phaser/engine";
+} from "@/registry/bases/devices/phaser/device";
+import { createPhaserEngine } from "@/registry/bases/devices/phaser/engine";
 
 const RATE = 48_000;
 const BLOCK = 128;

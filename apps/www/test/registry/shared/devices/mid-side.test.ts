@@ -4,8 +4,8 @@ import {
   DETUNE_WORKLET,
   midSideDevice,
   midSideSettings,
-} from "@/registry/bases/shared/devices/mid-side/device";
-import { createMidSideEngine } from "@/registry/bases/shared/devices/mid-side/engine";
+} from "@/registry/bases/devices/mid-side/device";
+import { createMidSideEngine } from "@/registry/bases/devices/mid-side/engine";
 
 class FakeParam {
   value = 0;

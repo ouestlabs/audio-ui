@@ -25,8 +25,8 @@ const PROJECT_ROOT = Bun.fileURLToPath(new URL("..", import.meta.url)).slice(
   -1
 );
 
-// The audio items: those of bases/shared, and the base's own variants. Catalog blocks: bases/shared/components.
-const TARGET_DIRS = ["src/registry/bases/shared", "src/registry/bases/ui-sdk"];
+// The audio items, the base's variants and the catalog's blocks: all of bases/.
+const TARGET_DIRS = ["src/registry/bases"];
 const OUTPUT_FILE = "src/registry/icons/scanned-icons.json";
 const UNMAPPED_OUTPUT_FILE = "src/registry/icons/unmapped-icons.json";
 

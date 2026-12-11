@@ -5,8 +5,8 @@ import {
   stutterCycle,
   stutterDevice,
   stutterSettings,
-} from "@/registry/bases/shared/devices/stutter/device";
-import { createStutterEngine } from "@/registry/bases/shared/devices/stutter/engine";
+} from "@/registry/bases/devices/stutter/device";
+import { createStutterEngine } from "@/registry/bases/devices/stutter/engine";
 
 const RATE = 48_000;
 const BLOCK = 128;

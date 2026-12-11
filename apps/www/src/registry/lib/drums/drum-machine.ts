@@ -32,7 +32,7 @@ import { padKeysOf } from "@/models/trigger/computer-keys";
 import {
   type DrumSynthState,
   drumSynthDevice,
-} from "@/registry/bases/shared/devices/drum-synth/device";
+} from "@/registry/bases/devices/drum-synth/device";
 import { drumKit } from "@/registry/lib/drums/drum-kit";
 
 /** The kit the drum machine plays: the registry's, a Drum Synth per pad, the snare and the clap in a small room, the hats in a choke group. */

@@ -4,8 +4,8 @@ import {
   pocketSynthCutoff,
   pocketSynthDevice,
   pocketSynthPitch,
-} from "@/registry/bases/shared/devices/pocket-synth/device";
-import { createPocketSynthEngine } from "@/registry/bases/shared/devices/pocket-synth/engine";
+} from "@/registry/bases/devices/pocket-synth/device";
+import { createPocketSynthEngine } from "@/registry/bases/devices/pocket-synth/engine";
 
 class FakeParam {
   value = 0;
