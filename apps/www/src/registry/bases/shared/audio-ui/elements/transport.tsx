@@ -221,8 +221,7 @@ function foldExtra(bar: HTMLElement) {
     }
     bar.toggleAttribute("data-extra-folded", bar.clientWidth < needed);
   };
-  look();
-  // Looked at again on the next frame, outside the layout pass that resized it: folding the bar there lays it out again, which the browser reports as a ResizeObserver loop.
+  // Looked at on the frame after the observer first sees the bar, and after each resize, outside the layout pass: folding the bar there lays it out again, which the browser reports as a ResizeObserver loop. Not at once: a read while the page mounts lays it out again.
   let frame = 0;
   const observer = new ResizeObserver(() => {
     cancelAnimationFrame(frame);

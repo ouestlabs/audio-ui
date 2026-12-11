@@ -160,7 +160,10 @@ const classFor = (kept: string | null, path: string) => {
   const window = {
     document: {
       documentElement: {
-        classList: { add: (name: string) => classes.add(name) },
+        classList: {
+          add: (name: string) => classes.add(name),
+          contains: (name: string) => classes.has(name),
+        },
       },
     },
     localStorage: kept ? { "audio-ui-framework": kept } : {},

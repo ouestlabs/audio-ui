@@ -563,9 +563,10 @@ export function useTimeAxis(axis: TimeAxis) {
     if (!element) {
       return;
     }
-    const measure = () => axis.measure(element.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
+    // Its first width is the observer's, read after layout: a read at once, while the page mounts, lays it out again.
+    const observer = new ResizeObserver(() =>
+      axis.measure(element.clientWidth)
+    );
     observer.observe(element);
     return () => {
       observer.disconnect();

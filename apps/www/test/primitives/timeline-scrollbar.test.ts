@@ -153,6 +153,26 @@ describe("the tracks' scrollbar", () => {
     return { bar, pointer, thumb, view, viewport };
   };
 
+  it("reads the tracks on the next frame, not while the page mounts", async () => {
+    const view = mount(
+      timeline,
+      { duration: 16 },
+      '<root aria-label="Arrangement"><viewport><lane/></viewport><track-scrollbar/></root>'
+    );
+    try {
+      const bar = document.querySelector(
+        '[data-slot="timeline-track-scroll-thumb"]'
+      )?.parentElement as HTMLElement;
+      // A read while the page mounts would lay it out again: the viewport's observer, or the next frame, tells it.
+      expect(bar.hasAttribute("hidden")).toBe(false);
+      await new Promise((done) => requestAnimationFrame(done));
+      // Nothing is laid out here: the tracks all fit, and the bar goes.
+      expect(bar.hasAttribute("hidden")).toBe(true);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("shows how much of the tracks is seen, and goes while they all fit", () => {
     const some = tracks(100);
     try {

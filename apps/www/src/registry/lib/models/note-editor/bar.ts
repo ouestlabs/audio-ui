@@ -388,9 +388,13 @@ export function bindNoteTools(
     typeof ResizeObserver === "undefined"
       ? undefined
       : new ResizeObserver(look);
-  resized?.observe(host.parentElement ?? host);
-  resized?.observe(row);
-  look();
+  // Its first look is the observer's, before the first paint: a read at once, while the page mounts, lays it out again.
+  if (resized) {
+    resized.observe(host.parentElement ?? host);
+    resized.observe(row);
+  } else {
+    look();
+  }
 
   /** `B` in the panel while it shows notes: draw or select. */
   const key = (event: KeyboardEvent) => {

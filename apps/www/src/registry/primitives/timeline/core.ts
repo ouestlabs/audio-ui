@@ -1536,7 +1536,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
             }
             report();
           };
-          report();
 
           // A resize is reported on the next frame, so the lanes are not styled inside the layout pass that measured them.
           let frame = 0;
@@ -1552,6 +1551,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
 
           // The one place that reacts to the zoom changing, once the lanes are laid out again.
           let applying = false;
+          // Measured once at bind, by `settle` below: each read more, while the page mounts, lays it out again.
           const settle = () => {
             const current = drawnZoom();
             if (previous && previous.zoom > 0 && previous.zoom !== current) {
