@@ -25,6 +25,23 @@ export const placedAt = (value: number) => ({
   position: "absolute",
 });
 
+/** Set on a part that moves every frame: one unit's width in px, for a transform, which a share of the lane cannot be. */
+export const UNIT_X_PROPERTY = "--timeline-unit-x";
+
+/**
+ * Moves a part to its `--timeline-offset` by a transform of `--timeline-unit-x`:
+ * a part that moves every frame, as the playhead does, lays nothing out.
+ * `unit` gives a unit's width in px when it is known before any layout.
+ */
+export const movedTo = (value: number, unit?: number) => ({
+  [OFFSET_PROPERTY]: String(value),
+  ...(unit === undefined ? {} : { [UNIT_X_PROPERTY]: `${unit}px` }),
+  left: "0",
+  position: "absolute",
+  transform: `translateX(calc(var(${UNIT_X_PROPERTY}, 0px) * var(${OFFSET_PROPERTY})))`,
+  "will-change": "transform",
+});
+
 /** Places a part from `start` along the lane, `length` units long. */
 export const placedOver = (start: number, length: number) => ({
   ...placedAt(start),

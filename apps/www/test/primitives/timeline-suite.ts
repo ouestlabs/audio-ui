@@ -208,12 +208,23 @@ const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 export function timelineSuite(framework: string, mount: MountTimeline) {
   describe(`the timeline in ${framework}`, () => {
-    test("the playhead sits at the position, placed by the lane's unit", async () => {
+    test("the playhead sits at the position, moved by a transform of the lane's unit in px", async () => {
       const p = await render(mount, { playhead: true }, { position: 25 });
       expect(styleOf(p.playhead)).toContain("--timeline-offset: 25");
       expect(styleOf(p.playhead)).toContain(
-        "left: calc(var(--timeline-unit) * var(--timeline-offset))"
+        "transform: translateX(calc(var(--timeline-unit-x, 0px) * var(--timeline-offset)))"
       );
+      expect(styleOf(p.playhead)).toContain("left: 0");
+      p.unmount();
+    });
+
+    test("zoomed, the playhead knows a unit's width in px from the start", async () => {
+      const p = await render(
+        mount,
+        { playhead: true },
+        { defaultZoom: 24, position: 4 }
+      );
+      expect(styleOf(p.playhead)).toContain("--timeline-unit-x: 24px");
       p.unmount();
     });
 

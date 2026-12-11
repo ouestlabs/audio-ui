@@ -473,7 +473,7 @@ A Root owns the position, the zoom and the grid. Everything else is a part you p
 - **Ruler**: the lane that moves the position. A press jumps to the pointer, a drag scrubs, Shift scrubs four times finer. It holds the native `<input type="range">` that takes the keys and carries the name.
 - **Lane**: a strip the parts are placed on. Its `--timeline-unit` CSS variable is the width of one unit. With `seekable`, a press on its bare area moves the position.
 - **Track**, **TrackHeader**, **TrackResizeHandle**: a row with a header that stays at the left edge, and a handle that asks for a new height.
-- **Playhead**: follows the position through its `--timeline-offset` variable, with no render.
+- **Playhead**: follows the position through its `--timeline-offset` variable, with no render, moved by a transform of `--timeline-unit-x` (a unit's width in px, read with its lane's), so a frame of playback lays nothing out.
 - **Mark**: a point at a `value`. With `movable`, a drag or the arrows move it.
 - **Region**, **RegionHandle**: a stretch laid over a lane, such as a loop.
 - **Clip**, **ClipHeader**, **ClipHandle**, **ClipFade**, **ClipFadeHandle**: a stretch of a source that moves, trims and fades.
