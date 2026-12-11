@@ -53,8 +53,13 @@ function useActiveItem(itemIds: string[]) {
       activeAt((element) => element.getBoundingClientRect().top);
     }
 
-    function onScroll() {
-      if (ticking) {
+    function onScroll(event: Event) {
+      // Only a scroll that moves the headings: not a timeline's or a code block's scrolling inside the page.
+      const { target } = event;
+      if (
+        ticking ||
+        (target instanceof Element && !target.contains(elements[0] ?? null))
+      ) {
         return;
       }
       ticking = true;
