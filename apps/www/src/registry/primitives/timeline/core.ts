@@ -1600,12 +1600,13 @@ export const timeline: TimelinePrimitive = definePrimitive({
                 0,
                 anchoredScroll(at, current, origin())
               );
-              el.scrollLeft = scrollStart;
               previous = { scrollStart, zoom: current };
               const view = api.viewport.get();
               if (view.scrollStart !== scrollStart || view.zoom !== current) {
                 api.viewport.set({ ...view, scrollStart, zoom: current });
               }
+              // Written last, once the parts are placed for the new window: the one layout the scroll forces lays them all out, and the frame has none left to do.
+              el.scrollLeft = scrollStart;
               return;
             }
             previous = { scrollStart: el.scrollLeft, zoom: current };
