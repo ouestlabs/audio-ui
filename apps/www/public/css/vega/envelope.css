@@ -334,6 +334,9 @@
       --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
+  &[data-selected] {
+    background-color: var(--primary);
+  }
   @media (prefers-reduced-motion: reduce) {
     transition-property: none;
   }
@@ -347,9 +350,6 @@
       content: var(--tw-content);
       inset: calc(var(--spacing, 0.25rem) * -3.5);
     }
-  }
-  &:where([data-selected="true"]) {
-    background-color: var(--primary);
   }
 }
 [data-slot=envelope-point-value] {

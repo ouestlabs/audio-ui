@@ -437,7 +437,7 @@ export function Roll({ notes, onNotes }: { notes: Note[]; onNotes: (notes: Note[
         <PianoRoll.Rows>{(pitch) => <PianoRoll.Row className="data-[color=black]:bg-muted" pitch={pitch} />}</PianoRoll.Rows>
         <PianoRoll.Notes>
           {(note) => (
-            <PianoRoll.Note className="rounded bg-primary data-selected:ring-2" note={note}>
+            <PianoRoll.Note className="rounded bg-primary data-[selected]:ring-2" note={note}>
               <PianoRoll.NoteHandle className="absolute inset-y-0 right-0 w-1" edge="end" note={note} />
             </PianoRoll.Note>
           )}
@@ -477,7 +477,7 @@ const emit = defineEmits<{ notes: [notes: Note[]] }>();
       </PianoRoll.Rows>
       <PianoRoll.Notes>
         <template #default="{ note }">
-          <PianoRoll.Note class="rounded bg-primary data-selected:ring-2" :note="note">
+          <PianoRoll.Note class="rounded bg-primary data-[selected]:ring-2" :note="note">
             <PianoRoll.NoteHandle class="absolute inset-y-0 right-0 w-1" edge="end" :note="note" />
           </PianoRoll.Note>
         </template>
@@ -509,7 +509,7 @@ const emit = defineEmits<{ notes: [notes: Note[]] }>();
     </PianoRoll.Rows>
     <PianoRoll.Notes>
       {#snippet children(note)}
-        <PianoRoll.Note class="rounded bg-primary data-selected:ring-2" {note}>
+        <PianoRoll.Note class="rounded bg-primary data-[selected]:ring-2" {note}>
           <PianoRoll.NoteHandle class="absolute inset-y-0 right-0 w-1" edge="end" {note} />
         </PianoRoll.Note>
       {/snippet}

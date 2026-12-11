@@ -228,7 +228,7 @@
 [data-slot=piano-roll-row][data-in-scale][data-color="black"] {
   background-color: transparent;
 }
-[data-slot=piano-roll-row]:where([data-selected="true"]) {
+[data-slot=piano-roll-row][data-selected] {
   background-color: var(--primary);
   @supports (color: color-mix(in lab, red, red)) {
     background-color: color-mix(in oklab, var(--primary) 10%, transparent);
@@ -453,7 +453,7 @@
   --tw-ease: var(--ease-out, cubic-bezier(0, 0, 0.2, 1));
   transition-timing-function: var(--ease-out, cubic-bezier(0, 0, 0.2, 1));
   :is(:where([data-slot=piano-roll])[data-has-selection] &) {
-    &:not(*:where([data-selected="true"])) {
+    &:not(*[data-selected]) {
       opacity: 25%;
     }
   }
