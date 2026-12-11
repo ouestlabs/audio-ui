@@ -115,9 +115,11 @@ export const ENABLED_TEXT =
 export function deviceControlRows(name: DeviceDocName): ControlRow[] {
   const device = DEVICE_DOCS[name];
   return device.describe().parameters.map((parameter) => {
-    // A reading in a table has no trailing zero: "-70 dB", not "-70.0 dB".
+    // In English, as the page is: in the browser's locale, the numbers would differ from the server's and the page would not hydrate. A reading in a table has no trailing zero: "-70 dB", not "-70.0 dB".
     const format = (value: number | string | boolean) =>
-      device.format(parameter.id as never, value).replace(/\.0(?!\d)/g, "");
+      device
+        .format(parameter.id as never, value, "en")
+        .replace(/\.0(?!\d)/g, "");
     let range = "On or off";
     if (parameter.type === "string") {
       range = (parameter.options ?? [])

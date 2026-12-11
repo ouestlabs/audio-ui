@@ -284,7 +284,7 @@ import { eqResponse } from "@/lib/engine/analysis";
 </Plot>;
 ```
 
-`fn` is `y = fn(x)` in the axes' units. `@/lib/engine/analysis` gives you the functions for the usual curves: `eqResponse`, `biquadResponse` and `compressorOutput`, and for keeping a band's handle on the curve, `bandHandleDb` (where it sits) and `bandGainForHandle` (the gain that puts it where the pointer is).
+`fn` is `y = fn(x)` in the axes' units. A curve is sampled once for each function: give it a new function to draw a new curve, and keep the same one for a curve that did not change, which then costs nothing to draw again. `@/lib/engine/analysis` gives you the functions for the usual curves: `eqResponse`, `biquadResponse` and `compressorOutput`, and for keeping a band's handle on the curve, `bandHandleDb` (where it sits) and `bandGainForHandle` (the gain that puts it where the pointer is).
 
 </ForFrameworks>
 

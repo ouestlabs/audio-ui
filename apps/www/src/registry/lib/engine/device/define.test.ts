@@ -287,6 +287,11 @@ describe("format", () => {
     expect(compressor.format("release", 80)).toBe("80 ms");
   });
 
+  test("prints a value in the locale it is given", () => {
+    expect(compressor.format("thresholdDb", -18, "fr")).toBe("-18,0 dB");
+    expect(compressor.format("thresholdDb", -18, "en")).toBe("-18.0 dB");
+  });
+
   test("prints a toggle as On or Off", () => {
     expect(compressor.format("enabled", true)).toBe("On");
     expect(compressor.format("enabled", false)).toBe("Off");

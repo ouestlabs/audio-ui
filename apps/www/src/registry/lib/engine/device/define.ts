@@ -270,8 +270,12 @@ export interface Device<Parameters extends readonly ParameterDescriptor[]> {
   /** The device as JSON: what a catalog lists and an agent is told. */
   describe: () => DeviceDescription;
   readonly description: string;
-  /** Prints a parameter's value for a readout, with its unit. */
-  format: (id: Parameters[number]["id"], value: ParameterValue) => string;
+  /** Prints a parameter's value for a readout, with its unit, in `locale` or else the runtime's. */
+  format: (
+    id: Parameters[number]["id"],
+    value: ParameterValue,
+    locale?: string
+  ) => string;
   /** The glyph that stands for it, as it was defined. None for a device defined without one. */
   readonly glyph?: Glyph;
   /** How a panel gathers the parameters. Empty for a device that declares no group. */
@@ -518,9 +522,9 @@ export function defineDevice<
       const parameter = byId.get(id);
       return parameter ? valueAtPosition(parameter, position) : Number.NaN;
     },
-    format: (id, value) => {
+    format: (id, value, locale) => {
       const parameter = byId.get(id);
-      return parameter ? formatOf(parameter, value) : "";
+      return parameter ? formatOf(parameter, value, locale) : "";
     },
     glyph: definition.glyph,
     groups,
