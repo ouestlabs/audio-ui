@@ -477,7 +477,7 @@ A Root owns the position, the zoom and the grid. Everything else is a part you p
 - **Mark**: a point at a `value`. With `movable`, a drag or the arrows move it.
 - **Region**, **RegionHandle**: a stretch laid over a lane, such as a loop.
 - **Clip**, **ClipHeader**, **ClipHandle**, **ClipFade**, **ClipFadeHandle**: a stretch of a source that moves, trims and fades.
-- **BarTicks**, **TimeTicks**: the ticks of the window shown, in bars and beats or in time, painted with no render.
+- **BarTicks**, **TimeTicks**: the ticks of the window shown, in bars and beats or in time, drawn on a canvas with no render: the labels in the part's `color` and font, the lines in its `border-color`.
 - **Scrollbar**, **ScrollThumb**, **TrackScrollbar**: a bar with the stretch the viewport shows, which a drag scrolls, and one for the tracks.
 
 <FrameworkTabs defaultValue="react">
@@ -729,7 +729,7 @@ In the web adapter, the position is the `input` and `change` events, and the res
 
 - `data-scrubbing` on the Root while a pointer moves the position, `data-fitted` while no zoom is set, `data-disabled` on every part.
 - `data-selected`, `data-dragging` and `data-fading` (`in` or `out`) on a clip and its parts, `data-edge` on a handle, `data-clip`, `data-region`, `data-track` for the name.
-- `data-whole` on the scrollbar while the whole timeline is shown, `data-scale` on the ticks and `data-major` on a tick with a label.
+- `data-whole` on the scrollbar while the whole timeline is shown, and `data-scale` on the ticks.
 - A clip sets `--clip-offset`, `--clip-source-length`, `--clip-fade-in`, `--clip-fade-out`, their `-max` and `--clip-unit` for what you draw inside it, such as a waveform.
 
 ### Parts

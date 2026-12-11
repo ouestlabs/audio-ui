@@ -22,8 +22,8 @@ const loadHome = createServerFn({ method: "GET" }).handler(() =>
 const title = "audio/ui: the Audio UI Component Library for React";
 
 export const Route = createFileRoute("/_site/")({
-  // Its audio editor is the registry's, for every framework: each choice of the customizer shows on it.
-  staticData: { customizer: "all" },
+  // Its audio editor is the registry's, for every framework: each choice of the customizer shows on it. The title and the editor fill the frame, so its fade at the foot waits for a scroll.
+  staticData: { customizer: "all", fillsFrame: true },
   component: IndexPage,
   // The docs do not change while the site runs: read once, not on every visit.
   gcTime: Number.POSITIVE_INFINITY,
@@ -65,14 +65,13 @@ function IndexPage() {
   return (
     <>
       <JsonLd data={buildSoftwareJsonLd()} />
-      {/* The title and the editor under it fill what the frame shows, the editor taking what the title leaves: both in view as the page opens, the frame's fade at its foot waiting for a scroll (`data-fills-frame`). */}
+      {/* The title and the editor under it fill what the frame shows, the editor taking what the title leaves: both in view as the page opens, the frame's fade at its foot waiting for a scroll (`fillsFrame`). */}
       <div
         className={
           expanded
             ? "flex flex-1 flex-col"
             : "grid h-full min-h-min shrink-0 grid-rows-[auto_minmax(18rem,1fr)]"
         }
-        data-fills-frame=""
       >
         {expanded ? null : <HomeHero />}
         {/* Under the title, the registry's audio editor itself: what a user installs, working, flat against the frame as a preview shows it, the frame drawing its edges; its size is the grid's, never the waveform's, whose canvas takes the size it is given. */}
