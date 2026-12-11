@@ -48,7 +48,7 @@ export function CopyButton({
               "absolute top-3 right-2 z-10 bg-site-code hover:opacity-100 focus-visible:opacity-100",
               className
             )}
-            data-slot="copy-button"
+            data-part="copy-button"
             onClick={handleCopy}
             size="icon"
             variant={variant}

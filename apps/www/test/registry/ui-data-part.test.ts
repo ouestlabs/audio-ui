@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Glob } from "bun";
 import { builtItems, inBuiltFiles, uiNames, uiTags } from "./ui-tags";
 
 /**
@@ -18,5 +19,21 @@ test("the registry names a ui component it renders with data-part, never data-sl
       .filter((tag) => DATA_SLOT.test(tag.attributes))
       .map((tag) => `<${tag.name} data-slot>`)
   );
+  expect(given).toEqual([]);
+});
+
+test("the site names a ui component it renders with data-part, never data-slot", async () => {
+  const given: string[] = [];
+  for await (const path of new Glob("src/components/**/*.tsx").scan(".")) {
+    if (path.startsWith("src/components/ui/")) {
+      continue;
+    }
+    const content = await Bun.file(path).text();
+    for (const tag of uiTags(content, uiNames(content))) {
+      if (DATA_SLOT.test(tag.attributes)) {
+        given.push(`${path}: <${tag.name} data-slot>`);
+      }
+    }
+  }
   expect(given).toEqual([]);
 });
