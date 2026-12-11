@@ -8,6 +8,7 @@ import react from "@vitejs/plugin-react";
 import vue from "@vitejs/plugin-vue";
 import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { defineConfig } from "vite";
+import { hasDescendants } from "./scripts/has-descendants.mts";
 import { prerenderPages } from "./scripts/site-paths.mts";
 
 // The TanStack Start app, run on Cloudflare's runtime in dev as in production.
@@ -46,6 +47,8 @@ const ICON_SOURCES = {
 };
 
 export default defineConfig({
+  // Tailwind's group-has variants, written so Chrome can tell what a :has() change touches: see has-descendants.mts.
+  css: { postcss: { plugins: [hasDescendants()] } },
   define: {
     "import.meta.env.VITE_BUILD_DAY": JSON.stringify(buildDay),
     "import.meta.env.VITE_DEPLOYMENT_ID": JSON.stringify(deploymentId),
