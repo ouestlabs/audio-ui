@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 
 /**
  * What `shadcn add` follows: every `@audio-ui/<name>` an item asks for is an
- * item of its own style. A ui component a base leaves to shadcn is asked for
- * as `@shadcn/<name>`, never as ours. One style of each base is enough: a
- * base's styles differ in their classes, not in what they ask for.
+ * item of its own style. A ui component the base leaves to shadcn is asked
+ * for as `@shadcn/<name>`, never as ours. One style is enough: the styles
+ * differ in their classes, not in what they ask for.
  */
 
 const STYLES = `${import.meta.dir}/../../public/r/styles`;
@@ -15,7 +15,7 @@ interface Served {
   registryDependencies?: string[];
 }
 
-for (const style of ["base-nova", "ui-sdk-nova"]) {
+for (const style of ["ui-sdk-nova"]) {
   test(`every @audio-ui dependency of ${style} is an item of ${style}`, async () => {
     const files = await Array.fromAsync(
       new Bun.Glob("*.json").scan({ cwd: `${STYLES}/${style}` })

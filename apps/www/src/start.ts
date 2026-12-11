@@ -18,7 +18,11 @@ import { getLlmsTxt } from "@/lib/agents/llms";
 import { negotiate } from "@/lib/agents/negotiate";
 import { registryEvent } from "@/lib/agents/registry-event";
 import { methodResponse, rateLimitedResponse } from "@/lib/agents/rest-api";
-import { BUILT_STYLES, DEFAULT_STYLE } from "@/lib/registry/core/styles";
+import {
+  BUILT_STYLES,
+  DEFAULT_STYLE,
+  REMOVED_STYLE,
+} from "@/lib/registry/core/styles";
 import { addressOfLayoutPath } from "@/lib/seo/layout-paths";
 
 /**
@@ -227,6 +231,20 @@ async function registryFile(request: Request, url: URL) {
   return response;
 }
 
+/** A style of the `base` base, which the registry no longer builds: not ui-sdk's files in its place, which its project could not use. */
+function removedStyle() {
+  return new Response(
+    "The registry builds the ui-sdk base alone: start the project again with `npx shadcn@latest init --base ui-sdk`, then add the items.\n",
+    {
+      headers: {
+        "Cache-Control": "no-store",
+        "Content-Type": "text/plain; charset=utf-8",
+      },
+      status: 404,
+    }
+  );
+}
+
 /**
  * The registry's addresses. Whatever a project installed from, the item is at
  * `/r/styles/<style>/<name>.json?v=<deployment>`: the bare addresses redirect
@@ -237,6 +255,11 @@ function registry(request: Request, url: URL) {
   const version = url.searchParams.get("v");
   const style = REGISTRY_STYLED_ITEM.exec(url.pathname);
   const item = REGISTRY_ITEM.exec(url.pathname);
+  const named =
+    style?.[1] ?? REGISTRY_STYLES.exec(url.pathname)?.[1]?.split("/")[0];
+  if (named && REMOVED_STYLE.test(named)) {
+    return removedStyle();
+  }
   const target = new URL(url);
   target.search = "";
   if (item) {

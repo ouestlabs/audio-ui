@@ -8,7 +8,10 @@ export const BUILT_STYLES = [
   "luma",
   "rhea",
   "sera",
-].flatMap((name) => [`base-${name}`, `ui-sdk-${name}`]);
+].map((name) => `ui-sdk-${name}`);
 
 /** What a project that names a style we do not build installs. */
-export const DEFAULT_STYLE = "base-nova";
+export const DEFAULT_STYLE = "ui-sdk-nova";
+
+/** The styles of the `base` base, which the registry no longer builds: a project made on it gets none of our files, rather than ui-sdk's in their place, and starts again with `shadcn init --base ui-sdk`. */
+export const REMOVED_STYLE = /^base-[a-z]+$/;

@@ -1,1 +1,0 @@
-{"$schema":"https://ui.shadcn.com/schema/registry-item.json","dependencies":[],"description":"Moved to the engine, @/lib/engine/midi: installs it.","files":[],"name":"midi-input","registryDependencies":["@audio-ui/engine-midi"],"type":"registry:lib"}

@@ -1,5 +1,5 @@
 {
   "root": true,
-  "title": "Base UI",
+  "title": "Component pages",
   "pages": ["(elements)", "(workstation)", "(devices)"]
 }

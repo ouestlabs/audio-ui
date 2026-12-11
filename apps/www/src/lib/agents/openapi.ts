@@ -774,7 +774,7 @@ ${VERSIONING}`,
           parameters: [
             {
               description:
-                "The project's style, from its components.json, such as base-nova or new-york.",
+                "The project's style, from its components.json, such as ui-sdk-nova or new-york.",
               example: DEFAULT_STYLE,
               in: "path",
               name: "style",

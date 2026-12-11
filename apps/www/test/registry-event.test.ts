@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { registryEvent } from "@/lib/agents/registry-event";
 
 const client = (headers: Record<string, string>) =>
-  registryEvent(new Headers(headers), "base-nova", "knob")?.properties.client;
+  registryEvent(new Headers(headers), "ui-sdk-nova", "knob")?.properties.client;
 
 describe("registryEvent", () => {
   test("names the shadcn CLI by the headers it sends", () => {
@@ -38,7 +38,7 @@ describe("registryEvent", () => {
     expect(
       registryEvent(
         new Headers({ "sec-fetch-site": "same-origin" }),
-        "base-nova",
+        "ui-sdk-nova",
         "knob"
       )
     ).toBeUndefined();
@@ -46,16 +46,20 @@ describe("registryEvent", () => {
 
   test("the index is not an item", () => {
     expect(
-      registryEvent(new Headers(), "base-nova", "registry")
+      registryEvent(new Headers(), "ui-sdk-nova", "registry")
     ).toBeUndefined();
   });
 
   test("says which item, in which style", () => {
     expect(
-      registryEvent(new Headers({ "user-agent": "shadcn" }), "base-lyra", "pad")
+      registryEvent(
+        new Headers({ "user-agent": "shadcn" }),
+        "ui-sdk-lyra",
+        "pad"
+      )
     ).toEqual({
       name: "registry_access",
-      properties: { client: "shadcn", component: "pad", style: "base-lyra" },
+      properties: { client: "shadcn", component: "pad", style: "ui-sdk-lyra" },
     });
   });
 });

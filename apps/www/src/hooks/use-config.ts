@@ -1,17 +1,18 @@
 import { createLocalStorage } from "@ui-sdk/core";
 import { useSyncExternalStore } from "react";
-import type {
-  BaseColorName,
-  BaseName,
-  ChartColorName,
-  FontHeadingValue,
-  FontValue,
-  IconLibraryName,
-  MenuAccentValue,
-  MenuColorValue,
-  RadiusValue,
-  StyleName,
-  ThemeName,
+import {
+  BASES,
+  type BaseColorName,
+  type BaseName,
+  type ChartColorName,
+  type FontHeadingValue,
+  type FontValue,
+  type IconLibraryName,
+  type MenuAccentValue,
+  type MenuColorValue,
+  type RadiusValue,
+  type StyleName,
+  type ThemeName,
 } from "@/registry/config";
 
 export type Config = {
@@ -65,13 +66,21 @@ const listeners = new Set<() => void>();
 let current: Config | undefined;
 let stopStorage: (() => void) | undefined;
 
+/** Whether `name` is a base the registry builds: a config saved on the `base` base names one it no longer does. */
+const isBuiltBase = (name: unknown): name is BaseName =>
+  BASES.some((base) => base.name === name);
+
 function parse(json: string | null): Config {
   try {
     const stored: unknown = JSON.parse(json ?? "null");
-    // A config saved by an older version lacks the choices added since.
-    return stored && typeof stored === "object"
-      ? { ...DEFAULT_CONFIG, ...stored }
-      : DEFAULT_CONFIG;
+    if (!(stored && typeof stored === "object")) {
+      return DEFAULT_CONFIG;
+    }
+    // A config saved by an older version lacks the choices added since, and may name a base the registry no longer builds.
+    const config = { ...DEFAULT_CONFIG, ...stored };
+    return isBuiltBase(config.base)
+      ? config
+      : { ...config, base: DEFAULT_CONFIG.base };
   } catch {
     return DEFAULT_CONFIG;
   }
@@ -114,7 +123,7 @@ function setConfig(next: Config | ((previous: Config) => Config)) {
 export function keptBase(): string | null {
   try {
     const stored = JSON.parse(storage.get() ?? "null");
-    return typeof stored?.base === "string" ? stored.base : null;
+    return isBuiltBase(stored?.base) ? stored.base : null;
   } catch {
     return null;
   }

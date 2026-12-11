@@ -83,12 +83,27 @@ describe("the config", () => {
     expect(result.current[0]).toEqual({ ...DEFAULT_CONFIG, style: "lyra" });
     expect(keptBase()).toBeNull();
 
-    act(() => result.current[1]((config) => ({ ...config, base: "base" })));
-    expect(result.current[0].base).toBe("base");
-    expect(JSON.parse(localStorage.getItem("config") ?? "null").base).toBe(
-      "base"
+    act(() => result.current[1]((config) => ({ ...config, style: "vega" })));
+    expect(result.current[0].style).toBe("vega");
+    expect(JSON.parse(localStorage.getItem("config") ?? "null").style).toBe(
+      "vega"
     );
-    expect(keptBase()).toBe("base");
+    expect(keptBase()).toBe("ui-sdk");
+
+    // Saved on the `base` base, which the registry no longer builds: read as ui-sdk, the other choices kept.
+    const removed = JSON.stringify({ base: "base", style: "lyra" });
+    act(() => {
+      localStorage.setItem("config", removed);
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: "config",
+          newValue: removed,
+          storageArea: localStorage,
+        })
+      );
+    });
+    expect(result.current[0]).toEqual({ ...DEFAULT_CONFIG, style: "lyra" });
+    expect(keptBase()).toBeNull();
     // The config is the page's: the files that run after this one find it as a new page has it.
     act(() => result.current[1](DEFAULT_CONFIG));
   });

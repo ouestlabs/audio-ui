@@ -7,7 +7,7 @@ import { REACT_LIBS } from "@/lib/docs/content/framework-paths";
  * built registry decides, so a library that comes to need React shows here.
  */
 
-const BUILT = `${import.meta.dir}/../public/r/styles/base-nova`;
+const BUILT = `${import.meta.dir}/../public/r/styles/ui-sdk-nova`;
 const DOCS = `${import.meta.dir}/../src/content/docs/lib`;
 const REACT_IMPORT = /from "(?:react(?:-dom)?(?:\/[^"]*)?|@\/hooks\/[^"]*)"/;
 const TSX = /\.tsx$/;

@@ -63,8 +63,6 @@ export const EVERY_FRAMEWORK_PATHS: readonly string[] = [
   COMPONENTS_INDEX,
 ];
 
-const PRIMITIVE_PATHS = EVERY_FRAMEWORK_PATHS;
-
 const PREFIXED = /^\/docs\/(react|svelte|vue|web-components)(?:\/(.*))?$/;
 const TRAILING_SLASH = /\/$/;
 const SEGMENT_OF = new Map<string, Segment>(
@@ -84,7 +82,7 @@ function addressable(pathname: string, framework: string): boolean {
   }
   return (
     framework === "react" ||
-    PRIMITIVE_PATHS.includes(pathname) ||
+    EVERY_FRAMEWORK_PATHS.includes(pathname) ||
     !REACT_ADDRESSES.some((prefix) => under(pathname, prefix))
   );
 }
@@ -145,7 +143,7 @@ export const FRAMEWORK_CLASS_SCRIPT = `
     if (!/^(react|vue|svelte|web)$/.test(kept)) return;
     var path = location.pathname.replace(/\\/$/, '');
     var under = function (prefix) { return path === prefix || path.indexOf(prefix + '/') === 0; };
-    var shown = kept === 'react' || ${JSON.stringify(PRIMITIVE_PATHS)}.indexOf(path) >= 0 || !${JSON.stringify(REACT_ADDRESSES)}.some(under);
+    var shown = kept === 'react' || ${JSON.stringify(EVERY_FRAMEWORK_PATHS)}.indexOf(path) >= 0 || !${JSON.stringify(REACT_ADDRESSES)}.some(under);
     var name = 'framework-' + (shown ? kept : 'react');
     // Added only when missing: the router runs the head's scripts again after a navigation, and a class written again restyles the page.
     if (!document.documentElement.classList.contains(name)) document.documentElement.classList.add(name);
@@ -167,7 +165,7 @@ export const FRAMEWORK_REDIRECT_SCRIPT = `
         Object.entries(FRAMEWORK_SEGMENTS).map(([segment, id]) => [id, segment])
       )
     )};
-    var primitives = ${JSON.stringify(PRIMITIVE_PATHS)};
+    var primitives = ${JSON.stringify(EVERY_FRAMEWORK_PATHS)};
     var reactOnly = ${JSON.stringify(REACT_ADDRESSES)};
     var kept = localStorage['audio-ui-framework'];
     var segment = segments[kept];

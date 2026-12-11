@@ -23,7 +23,7 @@ Before writing, open the closest existing item of the same kind and copy its sha
 ## 2. Write it
 
 - Elements add appearance only. Behavior (pointer, keyboard, ARIA, value logic) belongs in the primitive: if you need new behavior, switch to the `change-primitive` skill.
-- Import audio elements from `@/registry/bases/shared/audio-ui/elements/...` and ui parts from `@/components/ui/<name>` (shadcn serves them as it publishes them; a base's `ui/` holds only what shadcn has none of, the toolbar). An element whose file names a behavior library has a variant in `bases/base/` and `bases/ui-sdk/`, imported as `@/components/audio-ui/<name>`.
+- Import audio elements from `@/registry/bases/shared/audio-ui/elements/...` and ui parts from `@/components/ui/<name>` (shadcn serves them as it publishes them; the base's `ui/` holds only what shadcn has none of, the toolbar). An element whose file names the behavior library has its variant in `bases/ui-sdk/`, imported as `@/components/audio-ui/<name>`.
 - Live signals (playheads, meters, spectra) go through a source or a ref, never a `setState` per frame.
 - Set a Web Audio parameter with `setTargetAtTime`, not `.value =`, so a drag never clicks.
 - Reuse the shared audio glue listed in `AGENTS.md` ("Shared audio glue"): an engine loads its worklet with `loadWorklet` (`lib/audio-worklet`), an instrument block plays chords with `usePolyphony`. Add the item to `registryDependencies`.
@@ -44,7 +44,7 @@ Renaming or removing an item: also search for its old name in `apps/www/src/cont
 
 ## 4. Docs
 
-- A demo appears in a docs page through `<ComponentPreview styleName="base-nova" name="<demo-name>" />`.
+- A demo appears in a docs page through `<ComponentPreview name="<demo-name>" />`.
 - In docs, an installed component is imported as `@/components/audio-ui/<name>` (where the registry puts it), and its source titled `components/audio-ui/<name>.tsx`. `bun test test/install-paths.test.ts` checks every such import.
 - Every hook and lib gets its own entry page, `docs/hooks/<name>.mdx` or `docs/lib/<name>.mdx`: frontmatter `title` (the hook's name, or the lib's file name) and `description`, then `<Entry name="<name>" />` and a `## Usage` section with an example checked against the source. List it once in that folder's `meta.json`, under the `---Group---` it belongs to. Run `bun run registry:build` so `entries.generated.json` knows it; `test/registry-entries-docs.test.ts` fails on an entry with no page or a page with no entry.
 - A component page or an engine guide that uses the hook or the lib says what it does in a sentence and links to its entry, rather than repeating its usage.

@@ -141,16 +141,9 @@ npm install @ui-sdk/core@0.1.0-beta.25 @ui-sdk/web@0.1.0-beta.25
 
 <ForFrameworks only="react">
 
-## Choose a base
+## The base
 
-A base is a complete set of components over one library of behaviors: focus, keys, popups. audio/ui ships two, as styles of the registry, each in the eight looks (`nova`, `vega`, `maia`, `lyra`, `mira`, `luma`, `rhea`, `sera`):
-
-| Base | Style in `components.json` | Behaviors from |
-| --- | --- | --- |
-| `base` | `base-nova` | `@base-ui/react` |
-| `ui-sdk` | `ui-sdk-nova` | `@ui-sdk/react` |
-
-The style you set chooses. Every item installs the same way, `npx shadcn@latest add @audio-ui/knob`, and the base decides what comes with it: the ui components an item uses (button, select, dialog, menus) and the items that name a library, such as the rocker switch and the parameter field, which have a variant in each base. Pick one base for a project: files of the other bring their own library along.
+The registry is built on one base, `ui-sdk`: its components share a library of behaviors with the primitives (focus, keys, popups). It comes in eight looks, the styles of the registry (`nova`, `vega`, `maia`, `lyra`, `mira`, `luma`, `rhea`, `sera`), set in `components.json`:
 
 ```json title="components.json"
 {
@@ -158,22 +151,20 @@ The style you set chooses. Every item installs the same way, `npx shadcn@latest 
 }
 ```
 
-The ui components an item uses come from shadcn, which publishes them for both bases: its `ui-sdk-<style>` components on `ui-sdk`, its `base-<style>` ones on `base`. audio/ui adds only what shadcn has none of, the toolbar, and on `ui-sdk` a label over the library's own, which names a slider or a radio group. The items are written with the names of `ui-sdk` (`closeOnSelect`, `finalFocus="none"`, `onValueCommit`): on `base`, the dropdown menu, the popover and the slider are shadcn's, served by audio/ui so they take those names too. Any other component you add comes from shadcn, over the library of your project.
+Every item installs the same way, `npx shadcn@latest add @audio-ui/knob`, with the ui components it uses (button, select, dialog, menus): shadcn publishes them for `ui-sdk`, and audio/ui adds only what shadcn has none of, the toolbar, and a label over the library's own, which names a slider or a radio group. A project made on another base installs none of the registry's items: start it again on `ui-sdk`.
 
-To start a project on a base, let shadcn set it up, then add items as above:
+To start a project, let shadcn set it up, then add items as above:
 
 ```bash
 npx shadcn@latest init --base ui-sdk
 ```
 
-On `ui-sdk`, import its layer first in your global stylesheet, above Tailwind's import, so your own styles win over its behavior CSS and a page rendered on the server keeps closed content hidden before it hydrates:
+Import the library's layer first in your global stylesheet, above Tailwind's import, so your own styles win over its behavior CSS and a page rendered on the server keeps closed content hidden before it hydrates:
 
 ```css title="src/styles/globals.css"
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 ```
-
-In the customizer of this site, the Component Library picker switches the base the previews and the code shown are for.
 
 </ForFrameworks>
 

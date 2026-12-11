@@ -7,7 +7,7 @@ import {
 } from "@/lib/docs/content/install-docs";
 
 const DOCS = `${import.meta.dir}/../src/content/docs`;
-const BUILT = `${import.meta.dir}/../public/r/styles/base-nova`;
+const BUILT = `${import.meta.dir}/../public/r/styles/ui-sdk-nova`;
 const INSTALL_TAG = /<Install\s+([^>]*?)\/>/g;
 
 describe("installPlan", () => {

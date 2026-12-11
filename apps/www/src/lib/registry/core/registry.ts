@@ -7,12 +7,11 @@
  * Performance optimization:
  * - Categories are loaded from registry.json (small JSON manifest)
  * - Component category SEO copy is in seo.json (lazy-loaded in helpers)
- * - Metadata is loaded per-base from base/registry.ts
+ * - Metadata is loaded from the bases' registries
  * - Components are lazy-loaded on-demand
  */
 
 import * as React from "react";
-import { audioUi as baseAudio } from "../../../registry/bases/base/audio-ui/_registry";
 import componentsManifest from "../../../registry/bases/components.json";
 import registryStats from "../../../registry/bases/registry.json";
 import registrySeo from "../../../registry/bases/seo.json";
@@ -235,12 +234,11 @@ function getStats(): StatsData {
   return _stats;
 }
 
-/** The items no behavior library names, which every base serves from `bases/shared/`. */
+/** The items no behavior library names, which the base serves from `bases/shared/`. */
 const SHARED: unknown[][] = [audioUi, devices, components, lib];
 
-/** The items of each base whose files name its behavior library, by the same name and path in each, and the blocks only one base makes. */
+/** The items of the base whose files name its behavior library, and the blocks it alone makes. */
 const SUB_REGISTRIES: Record<string, unknown[][]> = {
-  base: [baseAudio],
   "ui-sdk": [sdkAudio, sdkComponents],
 };
 
@@ -257,7 +255,7 @@ function mergeSubRegistry(
   }
 }
 
-function getMetadata(base = "base"): MetadataData {
+function getMetadata(base = "ui-sdk"): MetadataData {
   if (!_metadataCache[base]) {
     try {
       const metadata: Record<string, RegistryItem> = {};
@@ -288,22 +286,9 @@ function getMetadata(base = "base"): MetadataData {
 }
 
 /**
- * Get full metadata for all bases or a specific base
- */
-export function getRegistryMetadata(base?: string) {
-  if (base) {
-    const { Metadata } = getMetadata(base);
-    return Metadata[base] || {};
-  }
-
-  const { Metadata } = getMetadata("base");
-  return { base: Metadata.base };
-}
-
-/**
  * Get metadata for a specific registry item
  */
-export function getRegistryItemMetadata(name: string, base = "base") {
+export function getRegistryItemMetadata(name: string, base = "ui-sdk") {
   const { Metadata } = getMetadata(base);
   return Metadata[base]?.[name];
 }
@@ -657,9 +642,6 @@ export function getRegistryComponent(name: string, styleName = "ui-sdk-nova") {
 }
 
 function getRegistryKey(styleName: string): string {
-  if (styleName.startsWith("base-")) {
-    return "base";
-  }
   if (styleName.startsWith("ui-sdk-")) {
     return "ui-sdk";
   }

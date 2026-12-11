@@ -24,7 +24,7 @@ const items: BuiltItem[] = await Promise.all(
     await Array.fromAsync(
       new Bun.Glob("*.json").scan({
         absolute: true,
-        cwd: `${import.meta.dir}/../public/r/styles/base-nova`,
+        cwd: `${import.meta.dir}/../public/r/styles/ui-sdk-nova`,
       })
     )
   ).map((path) => Bun.file(path).json())

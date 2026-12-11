@@ -11,7 +11,7 @@
  *   public/r/styles/{style}/{name}.json    one file per item per style
  *   public/r/styles/{style}/registry.json  the style's items, without file contents
  *
- * The `default` style is not written: next.config.ts redirects it to base-nova.
+ * The `default` style is not written: the Worker redirects it to DEFAULT_STYLE.
  *
  * Run: bun run registry:build
  */
@@ -65,7 +65,7 @@ import {
 } from "../src/registry/bases/shared/audio-ui/elements/xypad.tsx";
 import { HARDWARE_CSS } from "../src/registry/bases/shared/audio-ui/skins/hardware-css.ts";
 import { NEU_CSS } from "../src/registry/bases/shared/audio-ui/skins/neu-css.ts";
-import { BASES as ALL_BASES } from "../src/registry/bases.ts";
+import { BASES } from "../src/registry/bases.ts";
 import { THEMES } from "../src/registry/themes.ts";
 import {
   type CssObject,
@@ -91,10 +91,9 @@ const OUTPUT_ROOT = `${PROJECT_ROOT}/public/r/styles`;
 
 const NAMESPACE = "@audio-ui";
 const HOMEPAGE = "https://www.audio-ui.dev";
-const DEFAULT_STYLE = "base-nova";
+const DEFAULT_STYLE = "ui-sdk-nova";
 
-// Every base serves the items of `bases/shared/`, which name no behavior library and drive the manifests, beside its own: the `ui/` components its style is made of and the variants of the items that name its library.
-const BASES = ALL_BASES;
+// The base serves the items of `bases/shared/`, which name no behavior library and drive the manifests, beside its own: the `ui/` components its style is made of and the variants of the items that name its library.
 const SHARED = "shared";
 /** The folders at the registry root that every base serves: a file path that starts with it is read from there, the others from `bases/`. */
 const ROOT_FOLDERS = ["lib", "primitives"];
@@ -769,7 +768,7 @@ async function verifyStyle(styleName: string) {
 // Main
 // ---------------------------------------------------------------------------
 
-// The items of `bases/shared/` first, then each base's own.
+// The items of `bases/shared/` first, then the base's own.
 const itemsByBase = new Map(
   await Promise.all(
     [SHARED, ...BASES.map(({ name }) => name)].map(
