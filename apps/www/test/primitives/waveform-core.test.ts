@@ -190,9 +190,9 @@ describe("what the waveform shows", () => {
   it("puts the playhead where the position is, along the stretch shown", () => {
     const { view } = make({ duration: 200 });
     try {
-      expect(view.root.style.getPropertyValue("--waveform-position")).toBe(
-        "25%"
-      );
+      expect(
+        view.part("playhead")?.style.getPropertyValue("--waveform-position")
+      ).toBe("25%");
     } finally {
       view.unmount();
     }
@@ -228,9 +228,10 @@ describe("a live source", () => {
     const { view } = make({ source: feed.live });
     try {
       feed.move(25);
-      expect(view.root.style.getPropertyValue("--waveform-position")).toBe(
-        "25%"
-      );
+      expect(
+        view.part("playhead")?.style.getPropertyValue("--waveform-position")
+      ).toBe("25%");
+      expect(view.root.style.getPropertyValue("--waveform-position")).toBe("");
       expect(view.part("input")?.getAttribute("aria-valuetext")).toBe("25%");
     } finally {
       view.unmount();

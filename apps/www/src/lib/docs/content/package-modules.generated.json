@@ -2448,7 +2448,7 @@
       {
         "kind": "interface",
         "name": "WaveLook",
-        "summary": "How the wave is drawn: its colour by frequency, its fill, its channels in a row each or in one, the colormap, and the weighting of its levels."
+        "summary": "How the wave is drawn: its colour by frequency, its fill, its channels in a row each or in one (in every view, the spectrogram then of their mix), the colormap, and the weighting of its levels."
       },
       {
         "kind": "function",

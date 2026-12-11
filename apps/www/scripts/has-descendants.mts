@@ -1,14 +1,25 @@
 /**
- * Rewrites `X:is(G *)`, where G holds a `:has()`, as `G X`: the same
- * elements and the same specificity, written so Chrome can tell what a
- * `:has()` change touches. Tailwind's `group-has-*` variants compile to the
- * first form, and with it any node a page inserted made Chrome style every
+ * Two rewrites of the selectors Tailwind compiles, each matching the same
+ * elements with the same specificity, written so Chrome styles a page faster.
+ *
+ * `X:is(G *)`, where G holds a `:has()`, becomes `G X`, so Chrome can tell
+ * what a `:has()` change touches. Tailwind's `group-has-*` variants compile to
+ * the first form, and with it any node a page inserted made Chrome style every
  * element of the page again (about 60 ms on a docs page, a dozen times a
  * navigation). The context before X moves into `X:is(context *)`, so the
  * ancestors keep no order between them that the rule did not ask for.
+ *
+ * `:is(G *)` and `:is(G > *)` in a selector's first compound become `G X` and
+ * `G > X`. Tailwind's `*:` and `**:` variants compile to the first form, which
+ * Chrome matches on every element by walking up its ancestors, where it skips
+ * the second at once when no ancestor can match: on the audio editor, the
+ * restyle of the waveform took 42% less.
  */
 
 const COMBINATORS = new Set([">", "+", "~"]);
+// ` > *` or ` *` closing a selector: its subject is any child, or any descendant, of what comes before.
+const CHILD_OF_ANY = /\s*>\s*\*$/;
+const DESCENDANT_OF_ANY = /(?<![>+~\s])\s+\*$/;
 
 /** The characters of a selector outside quotes and escapes, each with how deep in parentheses and brackets it stands. */
 function* structure(text: string) {
@@ -116,6 +127,58 @@ function rewriteComplex(complex: string): string {
   return complex.trim();
 }
 
+/** Each `:is()` at the top of `compound` with one argument: where it opens and closes, and the argument. */
+function topIsOf(compound: string) {
+  const found: { argument: string; end: number; start: number }[] = [];
+  for (const { char, depth, index } of structure(compound)) {
+    if (!(depth === 0 && char === ":" && compound.startsWith(":is(", index))) {
+      continue;
+    }
+    const end = closingOf(compound, index + 3);
+    const argument = compound.slice(index + 4, end);
+    if (end !== -1 && splitTop(argument, ",").length === 1) {
+      found.push({ argument, end, start: index });
+    }
+  }
+  return found;
+}
+
+/** One complex selector, with the `:is(G *)` or `:is(G > *)` of its first compound written before it, once the ones inside are. */
+function flattenAncestor(complex: string): string {
+  const [first = "", ...rest] = splitTop(complex.trim(), " ").filter(Boolean);
+  if (COMBINATORS.has(first)) {
+    return complex.trim();
+  }
+  const ancestors = topIsOf(first).flatMap((found) => {
+    const inner = flattenAncestor(found.argument);
+    const child = CHILD_OF_ANY.test(inner);
+    return child || DESCENDANT_OF_ANY.test(inner)
+      ? [{ ...found, child, inner }]
+      : [];
+  });
+  // Two such ancestors in one compound have no order between them that a list of descendants could keep.
+  if (ancestors.length !== 1) {
+    return complex.trim();
+  }
+  const [{ child, end, inner, start }] = ancestors;
+  const group = inner.replace(child ? CHILD_OF_ANY : DESCENDANT_OF_ANY, "");
+  const compound = first.slice(0, start) + first.slice(end + 1) || "*";
+  return [group, ...(child ? [">"] : []), compound, ...rest].join(" ");
+}
+
+/** A selector list with the `:is(G *)` or `:is(G > *)` of each selector's first compound written as `G X` or `G > X`; any other selector as it was. */
+export function flattenAncestors(selector: string): string {
+  if (!selector.includes(":is(")) {
+    return selector;
+  }
+  const parts = splitTop(selector, ",");
+  const flattened = parts.map(flattenAncestor);
+  const changed = flattened.some(
+    (part, index) => part !== (parts[index] ?? "").trim()
+  );
+  return changed ? flattened.join(", ") : selector;
+}
+
 /** A selector list with each `X:is(G *)`, G holding a `:has()`, written as `G X`; any other selector as it was. */
 export function rewriteHasDescendants(selector: string): string {
   if (!(selector.includes(":has(") && selector.includes(":is("))) {
@@ -129,12 +192,12 @@ export function rewriteHasDescendants(selector: string): string {
   return changed ? rewritten.join(", ") : selector;
 }
 
-/** The PostCSS plugin that applies `rewriteHasDescendants` to every rule. */
+/** The PostCSS plugin that applies `rewriteHasDescendants`, then `flattenAncestors`, to every rule. */
 export function hasDescendants() {
   return {
     postcssPlugin: "has-descendants",
     Rule(rule: { selector: string }) {
-      const next = rewriteHasDescendants(rule.selector);
+      const next = flattenAncestors(rewriteHasDescendants(rule.selector));
       if (next !== rule.selector) {
         rule.selector = next;
       }

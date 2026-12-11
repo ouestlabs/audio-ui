@@ -719,21 +719,30 @@ export const transport: TransportPrimitive = definePrimitive({
         input.addEventListener("pointerdown", down);
         input.addEventListener("pointerup", up);
         input.addEventListener("input", move);
+        // What each frame wrote last: an attribute written again restyles the range, so only a change is.
+        let max = "";
+        let played = "";
+        let text = "";
         const stop = part.api.watch(() => {
           const total = part.api.duration();
           input.disabled = !total;
-          input.max = String(total);
+          if (String(total) !== max) {
+            max = String(total);
+            input.max = max;
+          }
           if (!held) {
             input.value = String(part.api.time());
           }
-          input.style.setProperty(
-            "--transport-played",
-            `${total ? (Number(input.value) / total) * 100 : 0}%`
-          );
-          input.setAttribute(
-            "aria-valuetext",
-            `${part.api.clock(part.api.time())} of ${part.api.clock(total)}`
-          );
+          const share = `${total ? (Number(input.value) / total) * 100 : 0}%`;
+          if (share !== played) {
+            played = share;
+            input.style.setProperty("--transport-played", share);
+          }
+          const words = `${part.api.clock(part.api.time())} of ${part.api.clock(total)}`;
+          if (words !== text) {
+            text = words;
+            input.setAttribute("aria-valuetext", words);
+          }
         });
         return () => {
           stop();

@@ -158,8 +158,23 @@ export function attachNotes(canvas: HTMLCanvasElement, view: () => NotesView) {
   // Nothing to draw on in an element that is not a canvas, or on a server.
   const context =
     typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
-  const draw = () => {
+  // Its box as its observer last gave it: a draw on every change of the window reads no layout.
+  let box: { height: number; width: number } | undefined;
+  const measure = () => {
     const { height, width } = canvas.getBoundingClientRect();
+    box = { height, width };
+    return box;
+  };
+  const observer =
+    typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(() => {
+          measure();
+          draw();
+        });
+  const draw = () => {
+    // With no observer to say when it changes, measured each time.
+    const { height, width } = (observer ? box : undefined) ?? measure();
     const ratio = globalThis.devicePixelRatio || 1;
     const pixels = [Math.round(width * ratio), Math.round(height * ratio)];
     if (canvas.width !== pixels[0] || canvas.height !== pixels[1]) {
@@ -199,8 +214,6 @@ export function attachNotes(canvas: HTMLCanvasElement, view: () => NotesView) {
       context.restore();
     }
   };
-  const observer =
-    typeof ResizeObserver === "undefined" ? null : new ResizeObserver(draw);
   observer?.observe(canvas);
   return { destroy: () => observer?.disconnect(), draw };
 }

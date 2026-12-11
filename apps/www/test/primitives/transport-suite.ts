@@ -138,6 +138,32 @@ export function transportSuite(framework: string, mount: MountTransport) {
       t.unmount();
     });
 
+    test("a frame writes on the range only what changed: its length and its words stay while the time moves within a second", async () => {
+      const t = await render(mount);
+      await t.act(() => {
+        t.player.time = 2.1;
+      });
+      const written: string[] = [];
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          written.push(record.attributeName ?? "");
+        }
+      });
+      observer.observe(t.seek, { attributes: true });
+      await t.act(() => {
+        t.player.time = 2.4;
+      });
+      await t.act(() => {
+        t.player.time = 2.7;
+      });
+      await Promise.resolve();
+      observer.disconnect();
+      expect(t.seek.value).toBe("2.7");
+      expect(written).not.toContain("max");
+      expect(written).not.toContain("aria-valuetext");
+      t.unmount();
+    });
+
     test("the range seeks, and Back to the start goes home", async () => {
       const t = await render(mount);
       await t.act(() => {

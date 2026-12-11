@@ -37,7 +37,7 @@ A `WaveLook` says how it is drawn:
 
 - `color`: `"none"` (one colour), `"bands"` (lows, mids and highs as red, green and blue), `"layers"` (each band drawn over the others), `"centroid"` (where the spectrum centres) or `"dominant"` (the loudest frequency, greyed as it is noisy). A colour other than `"none"` reads `stretches`.
 - `fill`: `"body"`, `"cloud"`, `"density"`, `"flat"` or `"rms"`, how the inside of the shape is shaded. `fillShade` gives the same shade without the GPU, for a swatch.
-- `lanes`: `"split"` draws a row for each channel, `"one"` draws them in one.
+- `lanes`: `"split"` draws a row for each channel, `"one"` draws them in one, in every view: over each other in the wave, their mix in the spectrogram, the notes once.
 - `map`: the colormap of `"centroid"` and `"dominant"`, as for the spectrogram.
 - `weighting`: `"a"` or `"k"` draws the levels as that curve hears them (it reads `weigh`), `"none"` as they are.
 

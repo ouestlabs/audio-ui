@@ -136,7 +136,7 @@ export const lookOf = (
   look?: Partial<WaveformSpectrogramLook> | null
 ): WaveformSpectrogramLook => ({ ...SPECTROGRAM_LOOK, ...look });
 
-/** Where a sound's channels are: a row each, or all in one, each in its own hue. */
+/** Where a sound's channels are, in every view: a row each, or all in one, each in its own hue in the wave, as their mix in the spectrogram. */
 export type WaveformLanes = "one" | "split";
 
 /** A wave's look. */
@@ -144,7 +144,7 @@ export interface WaveformWaveLook {
   /** How it takes its colour from what it holds in frequency: `none`, the text colour. */
   color: WaveformSpectralColor;
   fill: WaveformFill;
-  /** A row for each channel, or all of them in one, over each other; tracks keep a row each. */
+  /** A row for each channel, or all of them in one, in every view: over each other in the wave, as their mix in the spectrogram, the notes once. Tracks keep a row each. */
   lanes: WaveformLanes;
   /** The colormap `layers`, `centroid` and `dominant` colour it in, low to high. */
   map: WaveformColormap;
