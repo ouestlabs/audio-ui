@@ -164,6 +164,23 @@ export function transportSuite(framework: string, mount: MountTransport) {
       t.unmount();
     });
 
+    test("the readouts write their text in place: the same text node, its data changed", async () => {
+      const t = await render(mount);
+      await t.act(() => {
+        t.player.time = 0.5;
+      });
+      const position = t.part("position").firstChild;
+      const time = t.part("time").firstChild;
+      await t.act(() => {
+        t.player.time = 2.5;
+      });
+      expect(t.part("position").textContent).toBe("2.2.1");
+      expect(t.part("position").firstChild).toBe(position);
+      expect(t.part("time").textContent).toBe("0:02 / 0:16");
+      expect(t.part("time").firstChild).toBe(time);
+      t.unmount();
+    });
+
     test("the range seeks, and Back to the start goes home", async () => {
       const t = await render(mount);
       await t.act(() => {

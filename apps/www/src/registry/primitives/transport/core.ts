@@ -305,6 +305,22 @@ const inField = (target: EventTarget | null) =>
   target instanceof HTMLSelectElement ||
   (target instanceof HTMLElement && target.isContentEditable);
 
+const TEXT_NODE = 3;
+
+/** Writes `text` in `el`'s one text node, kept from one change to the next: a node put in place of another restyles more of the page than its text. */
+function writeText(el: HTMLElement, text: string) {
+  const node = el.firstChild;
+  // By its type, not `instanceof Text`: an element in a frame has the frame's Text.
+  if (node?.nodeType === TEXT_NODE && node === el.lastChild) {
+    const written = node as Text;
+    if (written.data !== text) {
+      written.data = text;
+    }
+    return;
+  }
+  el.textContent = text;
+}
+
 /**
  * The transport: play and pause, the position in bars and in time, a seek,
  * and a loop, over whatever plays. It holds no sound and no clock: it reads a
@@ -632,10 +648,7 @@ export const transport: TransportPrimitive = definePrimitive({
       attrs: () => ({ "aria-label": "Position", "aria-live": "off" }),
       bind: (el, part) =>
         part.api.watch(() => {
-          const text = part.api.countdown() ?? part.api.bar(part.api.beats());
-          if (el.textContent !== text) {
-            el.textContent = text;
-          }
+          writeText(el, part.api.countdown() ?? part.api.bar(part.api.beats()));
         }),
     }),
     "punch-in": slot<PartProps, object>({
@@ -758,12 +771,12 @@ export const transport: TransportPrimitive = definePrimitive({
       bind: (el, part) =>
         part.api.watch(() => {
           const total = part.api.duration();
-          const text = total
-            ? `${part.api.clock(part.api.time())} / ${part.api.clock(total)}`
-            : part.api.clock(part.api.time());
-          if (el.textContent !== text) {
-            el.textContent = text;
-          }
+          writeText(
+            el,
+            total
+              ? `${part.api.clock(part.api.time())} / ${part.api.clock(total)}`
+              : part.api.clock(part.api.time())
+          );
         }),
     }),
   }),

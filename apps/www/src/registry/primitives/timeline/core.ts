@@ -23,10 +23,12 @@ import {
 import {
   LENGTH_PROPERTY,
   laneOf,
+  movedTo,
   OFFSET_PROPERTY,
   paintScale,
   placedAt,
   UNIT_PROPERTY,
+  UNIT_X_PROPERTY,
   unitLength,
 } from "./layout";
 import type {
@@ -1204,23 +1206,50 @@ export const timeline: TimelinePrimitive = definePrimitive({
             : false,
         }),
       }),
-      // A marker at the playback position, following it straight in the DOM.
+      // A marker at the playback position, following it straight in the DOM by a transform: a frame of playback lays nothing out.
       playhead: slot<object, TimelinePublicState>({
-        attrs: (state: TimelineState, { api }) => ({
-          ...stateAttrs(state),
-          "aria-hidden": "true",
-          style: css(placedAt(api.position.get())),
-        }),
+        attrs: (state: TimelineState, { api }) => {
+          // Zoomed, a unit's width is known before any layout; fitted, it is a share of the lane, which the bind reads.
+          const { zoom } = api.latest();
+          return {
+            ...stateAttrs(state),
+            "aria-hidden": "true",
+            style: css(movedTo(api.position.get(), zoom ?? undefined)),
+          };
+        },
         bind: (el, part) => {
-          const follow = () =>
+          const lane = laneOf(el) ?? el.parentElement;
+          // The lane's width as its observer last gave it: a frame reads no layout.
+          let width = 0;
+          let unit = "";
+          const follow = () => {
             el.style.setProperty(
               OFFSET_PROPERTY,
               String(part.api.position.get())
             );
+            const { zoom } = part.api.latest();
+            const { duration } = part.store.get();
+            const next = `${zoom ?? (duration > 0 ? width / duration : 0)}px`;
+            if (next !== unit) {
+              unit = next;
+              el.style.setProperty(UNIT_X_PROPERTY, next);
+            }
+          };
+          const observer =
+            lane && typeof ResizeObserver !== "undefined"
+              ? new ResizeObserver(() => {
+                  width = lane.clientWidth;
+                  follow();
+                })
+              : undefined;
+          if (lane) {
+            observer?.observe(lane);
+          }
           follow();
           const offPosition = part.api.position.subscribe(follow);
           const offStore = part.store.subscribe(follow);
           return () => {
+            observer?.disconnect();
             offPosition();
             offStore();
           };
