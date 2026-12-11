@@ -1,6 +1,6 @@
 <script lang="ts">
-import Pad from "@/registry/bases/shared/audio-ui/elements/svelte/Pad.svelte";
-import PadItem from "@/registry/bases/shared/audio-ui/elements/svelte/PadItem.svelte";
+import Pad from "@/registry/bases/audio-ui/elements/svelte/Pad.svelte";
+import PadItem from "@/registry/bases/audio-ui/elements/svelte/PadItem.svelte";
 
 let props = $props();
 </script>

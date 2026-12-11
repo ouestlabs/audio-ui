@@ -2,7 +2,7 @@
  * Build Static Registry
  *
  * Pre-compiles every registry item (the audio components, hooks and lib items,
- * and the catalog blocks and demos under `registry/bases/{base}`) into
+ * and the catalog blocks and demos under `registry/bases/`) into
  * static JSON in `public/r/styles/`, so the registry is served from the CDN
  * edge with no serverless function in between.
  *
@@ -19,6 +19,39 @@
 import { $ } from "bun";
 import { transformStyleClassNames } from "../src/lib/code/code-utils.ts";
 import { isCatalogItemName } from "../src/lib/registry/catalog/catalog-name.ts";
+import { ENVELOPE_SHAKE } from "../src/registry/bases/audio-ui/_registry.ts";
+import {
+  envelopeParts,
+  envelopeSizes,
+} from "../src/registry/bases/audio-ui/elements/envelope.tsx";
+import {
+  faderParts,
+  faderSizes,
+} from "../src/registry/bases/audio-ui/elements/fader.tsx";
+import {
+  knobParts,
+  knobSizes,
+} from "../src/registry/bases/audio-ui/elements/knob.tsx";
+import {
+  meterParts,
+  meterSizes,
+} from "../src/registry/bases/audio-ui/elements/meter.tsx";
+import { padParts } from "../src/registry/bases/audio-ui/elements/pad.tsx";
+import {
+  pianoParts,
+  pianoSizes,
+} from "../src/registry/bases/audio-ui/elements/piano.tsx";
+import { pianoRollParts } from "../src/registry/bases/audio-ui/elements/piano-roll-parts.ts";
+import { plotParts } from "../src/registry/bases/audio-ui/elements/plot.tsx";
+import { sequencerParts } from "../src/registry/bases/audio-ui/elements/sequencer.tsx";
+import { transportParts } from "../src/registry/bases/audio-ui/elements/transport.tsx";
+import { waveformParts } from "../src/registry/bases/audio-ui/elements/waveform-parts.ts";
+import {
+  xypadParts,
+  xypadSizes,
+} from "../src/registry/bases/audio-ui/elements/xypad.tsx";
+import { HARDWARE_CSS } from "../src/registry/bases/audio-ui/skins/hardware-css.ts";
+import { NEU_CSS } from "../src/registry/bases/audio-ui/skins/neu-css.ts";
 import { categories, rootSeo } from "../src/registry/bases/categories.ts";
 import { HOOK_GROUPS, LIB_GROUPS } from "../src/registry/bases/items.ts";
 import {
@@ -32,39 +65,6 @@ import {
   SHIPPED_PRIMITIVES,
   sharedDependencies,
 } from "../src/registry/bases/primitives.ts";
-import { ENVELOPE_SHAKE } from "../src/registry/bases/shared/audio-ui/_registry.ts";
-import {
-  envelopeParts,
-  envelopeSizes,
-} from "../src/registry/bases/shared/audio-ui/elements/envelope.tsx";
-import {
-  faderParts,
-  faderSizes,
-} from "../src/registry/bases/shared/audio-ui/elements/fader.tsx";
-import {
-  knobParts,
-  knobSizes,
-} from "../src/registry/bases/shared/audio-ui/elements/knob.tsx";
-import {
-  meterParts,
-  meterSizes,
-} from "../src/registry/bases/shared/audio-ui/elements/meter.tsx";
-import { padParts } from "../src/registry/bases/shared/audio-ui/elements/pad.tsx";
-import {
-  pianoParts,
-  pianoSizes,
-} from "../src/registry/bases/shared/audio-ui/elements/piano.tsx";
-import { pianoRollParts } from "../src/registry/bases/shared/audio-ui/elements/piano-roll-parts.ts";
-import { plotParts } from "../src/registry/bases/shared/audio-ui/elements/plot.tsx";
-import { sequencerParts } from "../src/registry/bases/shared/audio-ui/elements/sequencer.tsx";
-import { transportParts } from "../src/registry/bases/shared/audio-ui/elements/transport.tsx";
-import { waveformParts } from "../src/registry/bases/shared/audio-ui/elements/waveform-parts.ts";
-import {
-  xypadParts,
-  xypadSizes,
-} from "../src/registry/bases/shared/audio-ui/elements/xypad.tsx";
-import { HARDWARE_CSS } from "../src/registry/bases/shared/audio-ui/skins/hardware-css.ts";
-import { NEU_CSS } from "../src/registry/bases/shared/audio-ui/skins/neu-css.ts";
 import { BASES } from "../src/registry/bases.ts";
 import { THEMES } from "../src/registry/themes.ts";
 import {
@@ -93,19 +93,16 @@ const NAMESPACE = "@audio-ui";
 const HOMEPAGE = "https://www.audio-ui.dev";
 const DEFAULT_STYLE = "ui-sdk-nova";
 
-// The base serves the items of `bases/shared/`, which name no behavior library and drive the manifests, beside its own: the `ui/` components its style is made of and the variants of the items that name its library.
-const SHARED = "shared";
-/** The folders at the registry root that every base serves: a file path that starts with it is read from there, the others from `bases/`. */
+/** The folders at the registry root: a file path that starts with one is read from there, the others from `bases/`. */
 const ROOT_FOLDERS = ["lib", "primitives"];
 const isRootPath = (path: string) =>
   ROOT_FOLDERS.some((folder) => path.startsWith(`${folder}/`));
-const UI_BASE = "ui-sdk";
 
 // Style names only: `registry/styles.tsx` also holds inline JSX icon SVGs that
 // can't be evaluated here, and the set is `registry/styles/style-*.css`.
 const STYLES = ["vega", "nova", "maia", "lyra", "mira", "luma", "rhea", "sera"];
 
-// The folders of a base that hold registry items. Each `_registry.ts` exports
+// The folders that hold registry items. Each `_registry.ts` exports
 // an array named after its folder, in camel case (`audioUi` for `audio-ui`); a later folder wins on a repeated name.
 const REGISTRY_FOLDERS = [
   "audio-ui",
@@ -114,7 +111,6 @@ const REGISTRY_FOLDERS = [
   "components",
   "lib",
   "primitives",
-  "ui",
 ];
 
 // A folder a registry file imports from, and where it lands in a project. The longest first: `audio-ui/` is every folder of audio.
@@ -122,17 +118,14 @@ const INSTALL_PREFIXES: [prefix: string, installed: string][] = [
   ["audio-ui/elements/", "@/components/audio-ui/"],
   ["audio-ui/panels/", "@/components/audio-ui/"],
   ["audio-ui/", "@/components/audio-ui/"],
-  ["ui/", "@/components/ui/"],
   ["hooks/", "@/hooks/"],
   ["lib/", "@/lib/"],
   ["components/", "@/components/examples/"],
 ];
 
-// A module of a source tree, by what follows its root: the per-style copies the design system generates, the bases themselves, and `lib/` at the registry root. One pass finds every import of a file, where a pattern for each file of the registry read it a thousand times over.
-const SOURCE_MODULE = new RegExp(
-  `@/registry/(?:bases/(?:__generated/base-(?:${STYLES.join("|")})|shared|base|ui-sdk)/|(?=(?:lib|primitives)/))([^"'\`\\s]*)`,
-  "g"
-);
+// A module of a source tree, by what follows its root: `bases/`, or `lib/` and `primitives/` at the registry root. One pass finds every import of a file, where a pattern for each file of the registry read it a thousand times over.
+const SOURCE_MODULE =
+  /@\/registry\/(?:bases\/|(?=(?:lib|primitives)\/))([^"'`\s]*)/g;
 
 // A lib or a hook written in a group folder installs beside the others: `lib/notes/note-edits` is `@/lib/note-edits`.
 const GROUP_MODULE = new RegExp(
@@ -189,8 +182,6 @@ interface SourceItem {
   devDependencies?: string[];
   files?: SourceFile[];
   name: string;
-  /** The folder of `bases/` that holds the item's files, when it is not the base built. */
-  origin?: string;
   registryDependencies?: string[];
   title?: string;
   type: string;
@@ -220,7 +211,6 @@ interface BuiltItem {
 
 /** One style of one base, with the `cn-*` classes it defines. */
 interface StyleBuild {
-  base: string;
   cnClasses: Map<string, string>;
   name: string;
 }
@@ -266,15 +256,11 @@ async function readCnClasses(style: string): Promise<Map<string, string>> {
   return classes;
 }
 
-/**
- * The hooks of a style name the attributes of the parts they were written for: ui-sdk's parts carry others.
- * `forUiSdk`: a file written for ui-sdk, whose own `data-[active]` is ui-sdk's.
- */
-function toUiSdkAttributes(content: string, forUiSdk: boolean): string {
-  const renamed = content.replace(ACTIVE, "data-selected");
-  return (
-    forUiSdk ? renamed : renamed.replace(ACTIVE_VARIANT, "data-[selected]")
-  )
+/** The hooks of a style name the attributes of the parts they were written for: ui-sdk's parts carry others. */
+function toUiSdkAttributes(content: string): string {
+  return content
+    .replace(ACTIVE, "data-selected")
+    .replace(ACTIVE_VARIANT, "data-[selected]")
     .replace(GROUP_ORIENTATION, "group-data-[orientation=$1]/")
     .replace(ORIENTATION, "data-[orientation=$1]:")
     .replace(POPUP_OPEN, "data-open")
@@ -299,13 +285,8 @@ function expandCnClasses(
 const camelCase = (name: string) =>
   name.replace(DASH_LETTER, (_, letter: string) => letter.toUpperCase());
 
-async function loadFolder(base: string, folder: string): Promise<SourceItem[]> {
-  // `lib/` is the registry's own, at its root: every base serves it.
-  const root = ROOT_FOLDERS.includes(folder);
-  if (root && base !== SHARED) {
-    return [];
-  }
-  const path = `${root ? REGISTRY : `${BASES_DIR}/${base}`}/${folder}/_registry.ts`;
+async function loadFolder(folder: string): Promise<SourceItem[]> {
+  const path = `${ROOT_FOLDERS.includes(folder) ? REGISTRY : BASES_DIR}/${folder}/_registry.ts`;
   if (!(await Bun.file(path).exists())) {
     return [];
   }
@@ -313,11 +294,8 @@ async function loadFolder(base: string, folder: string): Promise<SourceItem[]> {
   return registry[camelCase(folder)] ?? [];
 }
 
-async function loadItems(base: string): Promise<Map<string, SourceItem>> {
-  // Each base publishes its own ui components: a base takes the others from shadcn.
-  const folders = await Promise.all(
-    REGISTRY_FOLDERS.map((folder) => loadFolder(base, folder))
-  );
+async function loadItems(): Promise<Map<string, SourceItem>> {
+  const folders = await Promise.all(REGISTRY_FOLDERS.map(loadFolder));
   return new Map(folders.flat().map((item) => [item.name, item]));
 }
 
@@ -336,15 +314,7 @@ function readableTitle(name: string) {
 }
 
 async function buildManifests(): Promise<void> {
-  // The shared catalog, then the blocks only one base makes, each once.
-  const folders = await Promise.all(
-    [SHARED, ...BASES.map(({ name }) => name)].map((base) =>
-      loadFolder(base, "components")
-    )
-  );
-  const items = [
-    ...new Map(folders.flat().map((item) => [item.name, item])).values(),
-  ];
+  const items = await loadFolder("components");
 
   const catalog = items.map((item) => ({
     categories: item.categories ?? [],
@@ -479,7 +449,7 @@ async function buildFile(
 ): Promise<BuiltFile | null> {
   const source = isRootPath(file.path)
     ? `src/registry/${file.path}`
-    : `src/registry/bases/${item.origin ?? build.base}/${file.path}`;
+    : `src/registry/bases/${file.path}`;
   let content: string;
   try {
     content = await Bun.file(`${PROJECT_ROOT}/${source}`).text();
@@ -492,9 +462,7 @@ async function buildFile(
   content = transformStyleClassNames(content, build.name);
   // 2. cn-* placeholder classes become their utility classes
   content = expandCnClasses(content, build.cnClasses);
-  if (build.base === UI_BASE) {
-    content = toUiSdkAttributes(content, source.includes(`/bases/${UI_BASE}/`));
-  }
+  content = toUiSdkAttributes(content);
   // 3. Import paths become the paths the files land at
   content = transformImportPaths(content);
   // 4. export default becomes a named export
@@ -595,15 +563,9 @@ async function buildItem(
     files,
     name: item.name,
     // Our own items are served under the @audio-ui namespace.
-    registryDependencies: withSharedItems(item, files)?.map((dependency) => {
-      const shadcn = SHADCN_DEPENDENCY.exec(dependency)?.[1];
-      if (shadcn && itemsByBase.get(build.base)?.has(shadcn)) {
-        return `${NAMESPACE}/${shadcn}`;
-      }
-      return itemNames.has(dependency)
-        ? `${NAMESPACE}/${dependency}`
-        : dependency;
-    }),
+    registryDependencies: withSharedItems(item, files)?.map((dependency) =>
+      itemNames.has(dependency) ? `${NAMESPACE}/${dependency}` : dependency
+    ),
     title: item.title,
     type: item.type,
   };
@@ -623,7 +585,7 @@ function indexEntry(item: BuiltItem) {
 // ---------------------------------------------------------------------------
 
 async function emitItem(name: string, build: StyleBuild) {
-  const item = itemOf(name, build.base);
+  const item = sourceItems.get(name);
   const built = item ? await buildItem(item, build) : null;
   if (!built) {
     return null;
@@ -768,14 +730,8 @@ async function verifyStyle(styleName: string) {
 // Main
 // ---------------------------------------------------------------------------
 
-// The items of `bases/shared/` first, then the base's own.
-const itemsByBase = new Map(
-  await Promise.all(
-    [SHARED, ...BASES.map(({ name }) => name)].map(
-      async (name) => [name, await loadItems(name)] as const
-    )
-  )
-);
+// Every item, by its name: those of `bases/`, then `lib/` and `primitives/`.
+const sourceItems = await loadItems();
 // A file that says where it installs (`target`) is imported from there: its
 // source module becomes that path, before the folder rules above apply.
 const SOURCE_EXTENSION = /\.tsx?$/;
@@ -783,9 +739,7 @@ const INDEX_FILE = /\/index$/;
 const ADAPTER_ITEM = /^([a-z-]+)-(react|vue|svelte|web)$/;
 const SVELTE_ROOT = /^~\/src\/lib\//;
 const explicitTargets = new Map<string, string>();
-for (const item of [...itemsByBase.values()].flatMap((items) => [
-  ...items.values(),
-])) {
+for (const item of sourceItems.values()) {
   for (const file of item.files ?? []) {
     // A shared file a Svelte item ships under `$lib` keeps the address its own item gives it: a Svelte file reads it there anyway.
     if (
@@ -812,20 +766,7 @@ for (const item of [...itemsByBase.values()].flatMap((items) => [
   }
 }
 // Every item name, once, in the order the registry lists them.
-const itemNames = new Set(
-  [...itemsByBase.values()].flatMap((items) => [...items.keys()])
-);
-
-// A base serves its own items and, beside them, every item of `bases/shared/`. Each base answers their `@shadcn/<name>` dependencies with its own components, and leaves to shadcn the ones it has none of.
-const SHADCN_DEPENDENCY = /^@shadcn\/([a-z-]+)$/;
-function itemOf(name: string, base: string): SourceItem | undefined {
-  const own = itemsByBase.get(base)?.get(name);
-  if (own) {
-    return own;
-  }
-  const shared = itemsByBase.get(SHARED)?.get(name);
-  return shared && { ...shared, origin: SHARED };
-}
+const itemNames = new Set(sourceItems.keys());
 
 const startedAt = Date.now();
 console.log("Building static registry...");
@@ -917,7 +858,6 @@ await Bun.write(
 );
 const builds: StyleBuild[] = BASES.flatMap(({ name: base }) =>
   STYLES.map((style) => ({
-    base,
     cnClasses: cnClassesByStyle.get(style) ?? new Map(),
     name: `${base}-${style}`,
   }))

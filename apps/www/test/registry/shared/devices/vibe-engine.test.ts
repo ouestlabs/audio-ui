@@ -8,8 +8,8 @@ import {
   vibeDevice,
   vibeLight,
   vibeMix,
-} from "@/registry/bases/shared/devices/vibe/device";
-import { createVibeEngine } from "@/registry/bases/shared/devices/vibe/engine";
+} from "@/registry/bases/devices/vibe/device";
+import { createVibeEngine } from "@/registry/bases/devices/vibe/engine";
 
 class FakeParam {
   value = 0;

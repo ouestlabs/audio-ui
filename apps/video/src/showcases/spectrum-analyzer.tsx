@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "react";
-import { Piano } from "@/registry/bases/shared/audio-ui/elements/piano";
-import { SpectrumAnalyzer } from "@/registry/bases/shared/audio-ui/elements/spectrum-analyzer";
+import { Piano } from "@/registry/bases/audio-ui/elements/piano";
+import { SpectrumAnalyzer } from "@/registry/bases/audio-ui/elements/spectrum-analyzer";
 import { createSource } from "@/registry/primitives/primitive";
 import { noise } from "../motion.ts";
 

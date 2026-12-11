@@ -11,20 +11,19 @@
 
 import type { RegistryItem } from "shadcn/schema";
 import { MODULE_SETS } from "../src/registry/bases/modules.ts";
-import { BASES } from "../src/registry/bases.ts";
 
 const WEB = `${import.meta.dir}/..`;
-const SHARED = `${WEB}/src/registry/bases/shared`;
+const BASES_DIR = `${WEB}/src/registry/bases`;
 const REGISTRY = `${WEB}/src/registry`;
 
 /** The folders at the registry root, which every base serves. */
 const ROOT_FOLDERS = ["lib", "primitives"];
 
-/** A registry file by its path: `lib/` and `primitives/` are at the registry root, the rest in `bases/shared/`. */
+/** A registry file by its path: `lib/` and `primitives/` are at the registry root, the rest in `bases/`. */
 const sourceOf = (path: string) =>
   ROOT_FOLDERS.some((folder) => path.startsWith(`${folder}/`))
     ? `${REGISTRY}/${path}`
-    : `${SHARED}/${path}`;
+    : `${BASES_DIR}/${path}`;
 export const MANIFEST = `${WEB}/src/lib/docs/content/entries.generated.json`;
 const FOLDERS = ["audio-ui", "devices", "hooks", "components", "lib"];
 
@@ -94,16 +93,11 @@ const importOf = (path: string) =>
 
 const DASH_LETTER = /-([a-z])/g;
 
-/** The items of `folders`: the shared ones, or with `base`, those the base makes for itself. */
-async function loadItems(
-  folders: readonly string[],
-  base?: string
-): Promise<RegistryItem[]> {
+/** The items of `folders`. */
+async function loadItems(folders: readonly string[]): Promise<RegistryItem[]> {
   const loaded = await Promise.all(
     folders.map(async (folder) => {
-      const path = base
-        ? `${REGISTRY}/bases/${base}/${folder}/_registry.ts`
-        : `${ROOT_FOLDERS.includes(folder) ? REGISTRY : SHARED}/${folder}/_registry.ts`;
+      const path = `${ROOT_FOLDERS.includes(folder) ? REGISTRY : BASES_DIR}/${folder}/_registry.ts`;
       if (!(await Bun.file(path).exists())) {
         return [];
       }
@@ -124,14 +118,8 @@ async function loadItems(
 }
 
 export async function buildEntries(): Promise<Entry[]> {
-  // What uses an entry: a shared item, or one a base makes for itself.
-  const all = (
-    await Promise.all(
-      [undefined, ...BASES.map(({ name }) => name)].map((base) =>
-        loadItems(FOLDERS, base)
-      )
-    )
-  ).flat();
+  // What uses an entry: any item of the registry.
+  const all = await loadItems(FOLDERS);
   // A module of the engine, of webgl or of the models has its page in its own section, headed by its module.
   const own = (await loadItems(["hooks", "lib"])).filter(
     (item) =>

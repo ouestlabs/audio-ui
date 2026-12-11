@@ -1,7 +1,7 @@
 /**
  * Writes the site's ui components: shadcn's own for the ui-sdk base, as
  * `shadcn add` writes them in a `ui-sdk-nova` project with the site's
- * `components.json`, and from this registry what shadcn publishes none of.
+ * `components.json`.
  *
  * The CLI runs in a project of its own, in a temporary folder, so it changes
  * none of the site's files but the ones copied back. Its icon library is one
@@ -15,7 +15,6 @@ import { $ } from "bun";
 
 const WEB = `${import.meta.dir}/..`;
 const ROOT = `${WEB}/../..`;
-const PUBLISHED = `${WEB}/public/r/styles/ui-sdk-nova`;
 
 // What the site imports, as shadcn publishes it: the CLI adds what they need,
 // such as the label of a field.
@@ -64,9 +63,6 @@ const LEFT_OUT = {
     "src/lib/highlighter.tsx",
   ]),
 };
-
-// What this registry publishes for ui-sdk: what shadcn has none of.
-const OWN = ["toolbar"];
 
 const ICON_PLACEHOLDER = '"@/app/(create)/components/icon-placeholder"';
 // The CLI keeps it even with `rsc: false`, and it means nothing to the site.
@@ -149,20 +145,7 @@ const fromShadcn = await Promise.all(
 );
 await $`rm -rf ${project}`.quiet();
 
-const ours = await Promise.all(
-  OWN.map(async (name) => {
-    const item: { files: { content: string; target: string }[] } =
-      await Bun.file(`${PUBLISHED}/${name}.json`).json();
-    return Promise.all(
-      item.files.map(async ({ content, target }) => {
-        await Bun.write(`${WEB}/src/${target}`, `${content}\n`);
-        return `src/${target}`;
-      })
-    );
-  })
-);
-
-const paths = [...fromShadcn.flat(), ...ours.flat()];
+const paths = fromShadcn.flat();
 // Formatted like the rest of the repository, so a sync shows what changed.
 await $`bunx biome check --write ${paths}`.cwd(WEB).quiet().nothrow();
 console.log(`Wrote ${paths.length} files`);

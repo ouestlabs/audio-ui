@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { compressorDevice } from "@/registry/bases/shared/devices/compressor/device";
-import { delayDevice } from "@/registry/bases/shared/devices/delay/device";
-import { distortionDevice } from "@/registry/bases/shared/devices/distortion/device";
-import { equalizerDevice } from "@/registry/bases/shared/devices/equalizer/device";
-import { limiterDevice } from "@/registry/bases/shared/devices/limiter/device";
-import { overdriveDevice } from "@/registry/bases/shared/devices/overdrive/device";
-import { saturatorDevice } from "@/registry/bases/shared/devices/saturator/device";
-import { waveShaperDevice } from "@/registry/bases/shared/devices/wave-shaper/device";
+import { compressorDevice } from "@/registry/bases/devices/compressor/device";
+import { delayDevice } from "@/registry/bases/devices/delay/device";
+import { distortionDevice } from "@/registry/bases/devices/distortion/device";
+import { equalizerDevice } from "@/registry/bases/devices/equalizer/device";
+import { limiterDevice } from "@/registry/bases/devices/limiter/device";
+import { overdriveDevice } from "@/registry/bases/devices/overdrive/device";
+import { saturatorDevice } from "@/registry/bases/devices/saturator/device";
+import { waveShaperDevice } from "@/registry/bases/devices/wave-shaper/device";
 import { oversamplingSeconds } from "@/registry/lib/devices/oversampling";
 
 describe("the latency devices declare", () => {

@@ -6,8 +6,8 @@ import {
   reverbDevice,
   reverbImpulse,
   reverbSettings,
-} from "@/registry/bases/shared/devices/reverb/device";
-import { createReverbEngine } from "@/registry/bases/shared/devices/reverb/engine";
+} from "@/registry/bases/devices/reverb/device";
+import { createReverbEngine } from "@/registry/bases/devices/reverb/engine";
 
 class FakeParam {
   value = 0;

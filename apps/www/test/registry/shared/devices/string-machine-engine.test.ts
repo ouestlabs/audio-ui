@@ -9,8 +9,8 @@ import {
   stringMachineDevice,
   stringMachinePreset,
   volumeGain,
-} from "@/registry/bases/shared/devices/string-machine/device";
-import { createStringMachineEngine } from "@/registry/bases/shared/devices/string-machine/engine";
+} from "@/registry/bases/devices/string-machine/device";
+import { createStringMachineEngine } from "@/registry/bases/devices/string-machine/engine";
 
 class FakeParam {
   value = 0;

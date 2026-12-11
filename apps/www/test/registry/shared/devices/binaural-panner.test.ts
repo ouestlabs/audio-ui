@@ -7,8 +7,8 @@ import {
   binauralPlace,
   binauralPoint,
   LARGEST_HEAD_M,
-} from "@/registry/bases/shared/devices/binaural-panner/device";
-import { createBinauralPannerEngine } from "@/registry/bases/shared/devices/binaural-panner/engine";
+} from "@/registry/bases/devices/binaural-panner/device";
+import { createBinauralPannerEngine } from "@/registry/bases/devices/binaural-panner/engine";
 
 const RATE = 48_000;
 const BLOCK = 128;

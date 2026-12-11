@@ -6,52 +6,33 @@ import { createApp, defineComponent, h, nextTick } from "vue";
 import {
   Envelope,
   envelopeParts,
-} from "@/registry/bases/shared/audio-ui/elements/envelope";
-import {
-  Fader,
-  faderParts,
-} from "@/registry/bases/shared/audio-ui/elements/fader";
-import {
-  Knob,
-  knobParts,
-} from "@/registry/bases/shared/audio-ui/elements/knob";
-import {
-  Meter,
-  meterParts,
-} from "@/registry/bases/shared/audio-ui/elements/meter";
-import {
-  Pad,
-  PadItem,
-  padParts,
-} from "@/registry/bases/shared/audio-ui/elements/pad";
-import {
-  Piano,
-  pianoParts,
-} from "@/registry/bases/shared/audio-ui/elements/piano";
+} from "@/registry/bases/audio-ui/elements/envelope";
+import { Fader, faderParts } from "@/registry/bases/audio-ui/elements/fader";
+import { Knob, knobParts } from "@/registry/bases/audio-ui/elements/knob";
+import { Meter, meterParts } from "@/registry/bases/audio-ui/elements/meter";
+import { Pad, PadItem, padParts } from "@/registry/bases/audio-ui/elements/pad";
+import { Piano, pianoParts } from "@/registry/bases/audio-ui/elements/piano";
 import {
   Sequencer,
   sequencerParts,
-} from "@/registry/bases/shared/audio-ui/elements/sequencer";
-import EnvelopeSvelte from "@/registry/bases/shared/audio-ui/elements/svelte/Envelope.svelte";
-import FaderSvelte from "@/registry/bases/shared/audio-ui/elements/svelte/Fader.svelte";
-import KnobSvelte from "@/registry/bases/shared/audio-ui/elements/svelte/Knob.svelte";
-import MeterSvelte from "@/registry/bases/shared/audio-ui/elements/svelte/Meter.svelte";
-import PianoSvelte from "@/registry/bases/shared/audio-ui/elements/svelte/Piano.svelte";
-import SequencerSvelte from "@/registry/bases/shared/audio-ui/elements/svelte/Sequencer.svelte";
-import XYPadSvelte from "@/registry/bases/shared/audio-ui/elements/svelte/XYPad.svelte";
-import EnvelopeVue from "@/registry/bases/shared/audio-ui/elements/vue/Envelope.vue";
-import FaderVue from "@/registry/bases/shared/audio-ui/elements/vue/Fader.vue";
-import KnobVue from "@/registry/bases/shared/audio-ui/elements/vue/Knob.vue";
-import MeterVue from "@/registry/bases/shared/audio-ui/elements/vue/Meter.vue";
-import PadVue from "@/registry/bases/shared/audio-ui/elements/vue/Pad.vue";
-import PadItemVue from "@/registry/bases/shared/audio-ui/elements/vue/PadItem.vue";
-import PianoVue from "@/registry/bases/shared/audio-ui/elements/vue/Piano.vue";
-import SequencerVue from "@/registry/bases/shared/audio-ui/elements/vue/Sequencer.vue";
-import XYPadVue from "@/registry/bases/shared/audio-ui/elements/vue/XYPad.vue";
-import {
-  XYPad,
-  xypadParts,
-} from "@/registry/bases/shared/audio-ui/elements/xypad";
+} from "@/registry/bases/audio-ui/elements/sequencer";
+import EnvelopeSvelte from "@/registry/bases/audio-ui/elements/svelte/Envelope.svelte";
+import FaderSvelte from "@/registry/bases/audio-ui/elements/svelte/Fader.svelte";
+import KnobSvelte from "@/registry/bases/audio-ui/elements/svelte/Knob.svelte";
+import MeterSvelte from "@/registry/bases/audio-ui/elements/svelte/Meter.svelte";
+import PianoSvelte from "@/registry/bases/audio-ui/elements/svelte/Piano.svelte";
+import SequencerSvelte from "@/registry/bases/audio-ui/elements/svelte/Sequencer.svelte";
+import XYPadSvelte from "@/registry/bases/audio-ui/elements/svelte/XYPad.svelte";
+import EnvelopeVue from "@/registry/bases/audio-ui/elements/vue/Envelope.vue";
+import FaderVue from "@/registry/bases/audio-ui/elements/vue/Fader.vue";
+import KnobVue from "@/registry/bases/audio-ui/elements/vue/Knob.vue";
+import MeterVue from "@/registry/bases/audio-ui/elements/vue/Meter.vue";
+import PadVue from "@/registry/bases/audio-ui/elements/vue/Pad.vue";
+import PadItemVue from "@/registry/bases/audio-ui/elements/vue/PadItem.vue";
+import PianoVue from "@/registry/bases/audio-ui/elements/vue/Piano.vue";
+import SequencerVue from "@/registry/bases/audio-ui/elements/vue/Sequencer.vue";
+import XYPadVue from "@/registry/bases/audio-ui/elements/vue/XYPad.vue";
+import { XYPad, xypadParts } from "@/registry/bases/audio-ui/elements/xypad";
 
 import { partSelector } from "../../scripts/portable-css.ts";
 import StyledPadSvelte from "./fixtures/styled-pad.svelte";

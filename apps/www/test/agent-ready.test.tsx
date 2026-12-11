@@ -26,7 +26,7 @@ mock.module("@/lib/utils", () => ({
   normalizeSlug: (value: string) => value.toLowerCase().replaceAll(" ", "-"),
 }));
 const { default: SequencerDemo } = await import(
-  "@/registry/bases/shared/components/sequencer/react/sequencer-demo"
+  "@/registry/bases/components/sequencer/react/sequencer-demo"
 );
 
 let approved = false;

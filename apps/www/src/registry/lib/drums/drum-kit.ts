@@ -18,8 +18,8 @@ import {
   type DrumSynthVoice,
   drumSynthDevice,
   drumSynthPreset,
-} from "@/registry/bases/shared/devices/drum-synth/device";
-import { reverbDevice } from "@/registry/bases/shared/devices/reverb/device";
+} from "@/registry/bases/devices/drum-synth/device";
+import { reverbDevice } from "@/registry/bases/devices/reverb/device";
 
 /** The kit's pads: the note each answers, on the notes General MIDI writes drums on, its name and its voice. */
 export const DRUM_KIT_PADS: readonly {

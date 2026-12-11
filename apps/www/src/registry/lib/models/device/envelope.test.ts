@@ -4,7 +4,7 @@ import {
   decaySeconds,
   polySynthDevice,
   releaseSeconds,
-} from "@/registry/bases/shared/devices/poly-synth/device";
+} from "@/registry/bases/devices/poly-synth/device";
 import { createModelHistory } from "../history";
 import { createDeviceControls } from ".";
 import { createDeviceEnvelope } from "./envelope";

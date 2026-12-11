@@ -27,12 +27,6 @@ const deploymentId =
 // The day of the build, read in Node: the same string in the server's bundle and in the browser's (see menu-updates.ts).
 const buildDay = new Date().toISOString().slice(0, 10);
 
-const SDK_VARIANTS = [
-  "menu-select",
-  "parameter-field",
-  "rocker-switch",
-  "value-commit",
-];
 // What a demo of Vue, Svelte or the web imports a module of the engine, of webgl or of the models as.
 const MODULE_IMPORT = /^@\/(engine|webgl|models)\/([a-z-]+)$/;
 // A file of a model's module, `@/models/note-editor/bar`, as the TypeScript paths have it.
@@ -90,16 +84,6 @@ export default defineConfig({
   resolve: {
     // The demos of Vue and Svelte are not read by the TypeScript paths the dependency scan uses.
     alias: [
-      // The site is built on ui-sdk: the items that name a behavior library resolve to its variants.
-      ...SDK_VARIANTS.map((name) => ({
-        find: `@/components/audio-ui/${name}`,
-        replacement: fileURLToPath(
-          new URL(
-            `./src/registry/bases/ui-sdk/audio-ui/elements/${name}.tsx`,
-            import.meta.url
-          )
-        ),
-      })),
       {
         find: "@/registry",
         replacement: fileURLToPath(new URL("./src/registry", import.meta.url)),

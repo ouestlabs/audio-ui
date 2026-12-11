@@ -1,7 +1,7 @@
 import { ArrowUpIcon, MousePointer2Icon, SparklesIcon } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
-import { Knob } from "@/registry/bases/shared/audio-ui/elements/knob";
+import { Knob } from "@/registry/bases/audio-ui/elements/knob";
 import { cn } from "@/registry/lib/utils";
 
 import { glyphEntrance, Lockup, LockupUrl, Typed } from "../brand.tsx";

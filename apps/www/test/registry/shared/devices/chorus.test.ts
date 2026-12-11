@@ -5,8 +5,8 @@ import {
   chorusDevice,
   chorusSettings,
   chorusSweep,
-} from "@/registry/bases/shared/devices/chorus/device";
-import { createChorusEngine } from "@/registry/bases/shared/devices/chorus/engine";
+} from "@/registry/bases/devices/chorus/device";
+import { createChorusEngine } from "@/registry/bases/devices/chorus/engine";
 
 const RATE = 48_000;
 const BLOCK = 128;

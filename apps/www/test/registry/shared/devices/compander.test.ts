@@ -5,7 +5,7 @@ import {
   companderCurve,
   companderDevice,
   companderSettings,
-} from "@/registry/bases/shared/devices/compander/device";
+} from "@/registry/bases/devices/compander/device";
 import { MANIFEST_HOST } from "@/registry/lib/devices/manifest-worklet";
 import { madeProcessor } from "./manifest-processor";
 

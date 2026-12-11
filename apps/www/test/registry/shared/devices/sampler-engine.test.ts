@@ -7,8 +7,8 @@ import {
   samplerDevice,
   sliceOf,
   volumeGain,
-} from "@/registry/bases/shared/devices/sampler/device";
-import { createSamplerEngine } from "@/registry/bases/shared/devices/sampler/engine";
+} from "@/registry/bases/devices/sampler/device";
+import { createSamplerEngine } from "@/registry/bases/devices/sampler/engine";
 
 class FakeParam {
   value = 0;

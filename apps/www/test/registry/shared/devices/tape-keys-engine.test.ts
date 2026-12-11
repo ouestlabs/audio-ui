@@ -5,8 +5,8 @@ import {
   TAPE_SECONDS,
   tapeKeysDevice,
   volumeGain,
-} from "@/registry/bases/shared/devices/tape-keys/device";
-import { createTapeKeysEngine } from "@/registry/bases/shared/devices/tape-keys/engine";
+} from "@/registry/bases/devices/tape-keys/device";
+import { createTapeKeysEngine } from "@/registry/bases/devices/tape-keys/engine";
 
 class FakeParam {
   value = 0;

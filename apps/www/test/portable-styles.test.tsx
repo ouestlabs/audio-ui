@@ -10,40 +10,38 @@ mock.module("@/lib/utils", () => ({
 }));
 
 const { Knob, knobParts } = await import(
-  "@/registry/bases/shared/audio-ui/elements/knob"
+  "@/registry/bases/audio-ui/elements/knob"
 );
 const { Fader, faderParts } = await import(
-  "@/registry/bases/shared/audio-ui/elements/fader"
+  "@/registry/bases/audio-ui/elements/fader"
 );
 const { Meter, meterParts } = await import(
-  "@/registry/bases/shared/audio-ui/elements/meter"
+  "@/registry/bases/audio-ui/elements/meter"
 );
 const { Envelope, envelopeParts } = await import(
-  "@/registry/bases/shared/audio-ui/elements/envelope"
+  "@/registry/bases/audio-ui/elements/envelope"
 );
 const { Pad, PadItem, padParts } = await import(
-  "@/registry/bases/shared/audio-ui/elements/pad"
+  "@/registry/bases/audio-ui/elements/pad"
 );
 const { Piano, pianoParts } = await import(
-  "@/registry/bases/shared/audio-ui/elements/piano"
+  "@/registry/bases/audio-ui/elements/piano"
 );
-const Plot = await import("@/registry/bases/shared/audio-ui/elements/plot");
-const Wave = await import("@/registry/bases/shared/audio-ui/elements/waveform");
+const Plot = await import("@/registry/bases/audio-ui/elements/plot");
+const Wave = await import("@/registry/bases/audio-ui/elements/waveform");
 const WaveParts = await import(
-  "@/registry/bases/shared/audio-ui/elements/waveform-parts"
+  "@/registry/bases/audio-ui/elements/waveform-parts"
 );
 const { createSource } = await import("@/registry/primitives/primitive");
-const Roll = await import(
-  "@/registry/bases/shared/audio-ui/elements/piano-roll"
-);
+const Roll = await import("@/registry/bases/audio-ui/elements/piano-roll");
 const RollParts = await import(
-  "@/registry/bases/shared/audio-ui/elements/piano-roll-parts"
+  "@/registry/bases/audio-ui/elements/piano-roll-parts"
 );
 const { Sequencer, sequencerParts } = await import(
-  "@/registry/bases/shared/audio-ui/elements/sequencer"
+  "@/registry/bases/audio-ui/elements/sequencer"
 );
 const { XYPad, xypadParts } = await import(
-  "@/registry/bases/shared/audio-ui/elements/xypad"
+  "@/registry/bases/audio-ui/elements/xypad"
 );
 
 const { partSelector } = await import("../scripts/portable-css.ts");

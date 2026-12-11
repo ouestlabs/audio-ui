@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { flushSync, mount, unmount } from "svelte";
 import { createApp, h, nextTick } from "vue";
-import ParameterFieldSvelte from "@/registry/bases/shared/audio-ui/elements/svelte/ParameterField.svelte";
-import ParameterFieldVue from "@/registry/bases/shared/audio-ui/elements/vue/ParameterField.vue";
+import ParameterFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/ParameterField.svelte";
+import ParameterFieldVue from "@/registry/bases/audio-ui/elements/vue/ParameterField.vue";
 
 /** A frequency typed with or without its unit, in hertz or kilohertz. */
 const HERTZ = /^\s*([\d.]+)\s*(k)?\s*(?:hz)?\s*$/i;

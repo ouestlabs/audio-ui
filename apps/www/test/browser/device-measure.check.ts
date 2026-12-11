@@ -2,8 +2,8 @@ import { measureLatency, measureResponse } from "@/engine/device";
 import {
   equalizerCurve,
   equalizerDevice,
-} from "@/registry/bases/shared/devices/equalizer/device";
-import { createEqualizerEngine } from "@/registry/bases/shared/devices/equalizer/engine";
+} from "@/registry/bases/devices/equalizer/device";
+import { createEqualizerEngine } from "@/registry/bases/devices/equalizer/engine";
 import { assert, check } from "./harness.ts";
 
 /** An engine that only delays the sound, by `seconds`. */

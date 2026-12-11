@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { useTanStackHighlightedCode } from "@/registry/bases/shared/hooks/use-tanstack-highlighted-code";
+import { useTanStackHighlightedCode } from "@/registry/bases/hooks/use-tanstack-highlighted-code";
 
 /** A line as markup, to read its classes and its text. */
 const markupOf = (line: ReactNode) => renderToStaticMarkup(line);

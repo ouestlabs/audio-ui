@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { act, fireEvent, render, within } from "@testing-library/react";
-import {
-  Tuner,
-  TunerDisplay,
-} from "@/registry/bases/shared/audio-ui/elements/tuner";
-import type { PitchReading } from "@/registry/bases/shared/hooks/analysis/use-pitch";
+import { Tuner, TunerDisplay } from "@/registry/bases/audio-ui/elements/tuner";
+import type { PitchReading } from "@/registry/bases/hooks/analysis/use-pitch";
 import { createSource } from "@/registry/primitives/primitive";
 
 const A4_LABEL = /A4/;

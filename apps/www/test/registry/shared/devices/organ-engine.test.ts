@@ -7,11 +7,11 @@ import {
   organDevice,
   organPreset,
   volumeGain,
-} from "@/registry/bases/shared/devices/organ/device";
+} from "@/registry/bases/devices/organ/device";
 import {
   createOrganEngine,
   registrationTrim,
-} from "@/registry/bases/shared/devices/organ/engine";
+} from "@/registry/bases/devices/organ/engine";
 
 class FakeParam {
   value = 0;

@@ -1,0 +1,1665 @@
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
+import { createController, formatShortcut } from "@ui-sdk/core";
+import {
+  type CSSProperties,
+  createContext,
+  Fragment,
+  type ReactNode,
+  type RefObject,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuShortcut,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { toggleVariants } from "@/components/ui/toggle";
+import {
+  type ArrangementHandlers,
+  createArrangementHandlers,
+  keyOnMarker,
+  markerOnLane,
+} from "@/models/arrangement";
+import {
+  AUTOMATION_HEADER_CLASS,
+  AUTOMATION_LANE_CLASS,
+  AUTOMATION_NAME_CLASS,
+  AUTOMATION_REENABLE_CLASS,
+  AUTOMATION_ROW_CLASS,
+  AUTOMATION_TOGGLE_CLASS,
+  AUTOMATION_VALUE_CLASS,
+  automationAfter,
+  automationToggle,
+  bindAutomation,
+} from "@/models/arrangement/automation-lane";
+import {
+  bindClipContent,
+  CLIP_CONTENT_CLASS,
+  CLIP_TURNS_CLASS,
+} from "@/models/arrangement/clip-content";
+import { snapPointsOf } from "@/models/arrangement/clip-drag";
+import { bindClips } from "@/models/arrangement/clip-gestures";
+import {
+  CLIP_LOOK_CLASS,
+  clipLook,
+  reachesOf,
+} from "@/models/arrangement/clip-look";
+import {
+  bindClipView,
+  CLIP_BRACE_CLASS,
+  CLIP_BRACE_EDGE_CLASS,
+  CLIP_BRACE_LANE_CLASS,
+  CLIP_DETAIL_CLASS,
+  CLIP_LOOP_CLASS,
+  CLIP_LOOP_LABELS,
+  CLIP_LOOP_REGION,
+  CLIP_PANEL_BAR_CLASS,
+  CLIP_PANEL_BODY_CLASS,
+  CLIP_PANEL_BODY_ID,
+  CLIP_PANEL_CLASS,
+  CLIP_PANEL_HEAD_CLASS,
+  CLIP_PANEL_MESSAGE_CLASS,
+  CLIP_REGION,
+  CLIP_SHADE_CLASS,
+  CLIP_TITLE_CLASS,
+  CLIP_TRIM_CLASS,
+  clipNotesShown,
+  clipPanelOf,
+  clipPositionOf,
+  clipShadeStyles,
+  loopClipShown,
+  loopFromRegion,
+  seekInClip,
+  trimFromRegion,
+} from "@/models/arrangement/clip-panel";
+import {
+  HEAD_CORNER_CLASS,
+  LOOP_CLASS,
+  LOOP_OFF_CLASS,
+  METER_START_CLASS,
+  nameField,
+} from "@/models/arrangement/gestures";
+import { bindGrid } from "@/models/arrangement/grid-menu";
+import { bindLocators } from "@/models/arrangement/locators";
+import { bindMeterLane } from "@/models/arrangement/meter-lane";
+import { bindRecordingTake } from "@/models/arrangement/recording-take";
+import { bindSelection } from "@/models/arrangement/selection-gestures";
+import {
+  AUDITION_CLASS,
+  auditionToggle,
+  bindTakes,
+  TAKE_HEADER_CLASS,
+  TAKE_NAME_CLASS,
+  TAKE_ROW_CLASS,
+  TAKES_TOGGLE_CLASS,
+  takesToggle,
+} from "@/models/arrangement/take-gestures";
+import {
+  bindTracks,
+  clipColorOn,
+  FOLD_CLASS,
+  headerSwitches,
+  rowClass,
+  rowHeight,
+  TRACK_HEADER_CLASS,
+  TRACK_NAME_CLASS,
+  trackKindLabel,
+  trackLook,
+  UNDER_TRACKS_CLASS,
+} from "@/models/arrangement/track-gestures";
+import { bindTransportKeys } from "@/models/arrangement/transport-keys";
+import { bindViewKeys } from "@/models/arrangement/view-keys";
+import type { AutomationLane } from "@/models/automation";
+import type { ClipView } from "@/models/clip-view";
+import { type Clips, GAIN_RANGE, TRANSPOSE_RANGE } from "@/models/clips";
+import type { Marker, Markers } from "@/models/markers";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
+import {
+  useSequence,
+  useTimeAxis,
+  useTransport,
+  useView,
+} from "@/models/react";
+import type { Sequence, tracksOf } from "@/models/sequence";
+import type { Sources } from "@/models/sources";
+import {
+  playedLane,
+  type Take,
+  TRACK_HEIGHT,
+  type Track as TrackState,
+  takeLabel,
+} from "@/models/tracks";
+import type { Transport } from "@/models/transport";
+import { ParameterField } from "@/registry/bases/audio-ui/elements/parameter-field";
+import { PianoRollStrip } from "@/registry/bases/audio-ui/elements/piano-roll";
+import {
+  Timeline,
+  TimelineClip,
+  TimelineClipFade,
+  TimelineClipFadeHandle,
+  TimelineClipHandle,
+  TimelineClipHeader,
+  TimelineLane,
+  TimelineMark,
+  TimelinePlayhead,
+  TimelineRegion,
+  TimelineRegionHandle,
+  TimelineRuler,
+  TimelineScrollbar,
+  TimelineTicks,
+  TimelineTrack,
+  TimelineTrackHeader,
+  TimelineTrackResizeHandle,
+  TimelineTrackScrollbar,
+  TimelineViewport,
+} from "@/registry/bases/audio-ui/elements/timeline";
+import {
+  Waveform,
+  WaveformRegion,
+  WaveformRegionHandle,
+} from "@/registry/bases/audio-ui/elements/waveform";
+import { NoteRoll } from "@/registry/bases/audio-ui/panels/note-roll";
+import type { ArrangementSession } from "@/registry/lib/arrangement/arrangement-session";
+import {
+  CLIP_EDGE_LABELS,
+  type ClipEditor,
+  editorPropsOf,
+  placeIn,
+} from "@/registry/lib/editing/clip-editor";
+import { cn } from "@/registry/lib/utils";
+import {
+  type WaveformApi,
+  waveformShortcuts,
+} from "@/registry/primitives/waveform/core";
+
+type Track = ReturnType<typeof tracksOf>[number];
+
+/** The width of the track headers in an arrangement `width` px wide, what the lanes start after: less in a narrow one. `FRAME_CLASS` is the same in CSS. */
+export const headerWidth = (width: number) =>
+  Math.min(220, Math.max(128, width * 0.3));
+
+/** What an arrangement is in: a container, the width of its track headers set from its own. */
+const FRAME_CLASS =
+  "@container [--timeline-header-width:clamp(128px,30cqw,220px)]";
+
+/** As wide as the track headers. */
+const HEADER_CLASS = "w-(--timeline-header-width)";
+
+/** The track headers' column where there is no track: under the last one, and beside the time. */
+const COLUMN_CLASS =
+  "sticky left-0 z-20 shrink-0 border-foreground/20 border-e bg-background";
+
+/** The head: over the track headers' column the grid's menu, then the start's signature and tempo beside the ruler, which their bindings draw; and its lanes. */
+function HeadRow({
+  children,
+  meterStart,
+}: {
+  children: ReactNode;
+  meterStart: RefObject<HTMLDivElement | null>;
+}) {
+  return (
+    <div className="sticky top-0 z-40 flex w-max min-w-full shrink-0 border-foreground/20 border-b bg-background">
+      <div className={cn(HEADER_CLASS, HEAD_CORNER_CLASS)}>
+        <div className="flex grow border-b" data-grid-menu="" />
+        <div className={METER_START_CLASS} ref={meterStart} />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+    </div>
+  );
+}
+
+/** A name typed into a marker, in the field the other frameworks use: Enter or leaving it keeps the name, Escape gives it up. */
+function MarkerName({
+  name,
+  onDone,
+}: {
+  name: string;
+  onDone: (name: string | undefined) => void;
+}) {
+  const host = useRef<HTMLSpanElement>(null);
+  const latest = useRef(onDone);
+  latest.current = onDone;
+  useEffect(() => {
+    // The field is made once; what it reports goes to the latest callback.
+    if (host.current && !host.current.firstChild) {
+      nameField(host.current, name, (kept) => latest.current(kept));
+    }
+  }, [name]);
+  return <span className="contents" ref={host} />;
+}
+
+/**
+ * A marker on its lane. A drag moves it, and so do the arrows (a beat, a bar
+ * with Shift); a double-click or Enter names it; Delete takes it away. The
+ * markers can refuse each of those, and say who made them.
+ */
+function MarkerMark({
+  marker,
+  markers,
+  place,
+}: {
+  marker: Marker;
+  markers: Markers;
+  place: string;
+}) {
+  const [naming, setNaming] = useState(false);
+  const onValueChange = useCallback(
+    (
+      value: number,
+      details: { cancel: () => void; reason: string; source?: string }
+    ) => {
+      const moved = markers.move(marker.id, value, {
+        reason: details.reason,
+        source: details.source,
+      });
+      if (!moved.ok) {
+        details.cancel();
+      }
+    },
+    [marker.id, markers]
+  );
+  const startNaming = useCallback(() => setNaming(true), []);
+  const onKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLElement>) =>
+      keyOnMarker(markers, event, marker, startNaming),
+    [marker, markers, startNaming]
+  );
+  const onDoubleClick = useCallback(() => setNaming(true), []);
+  const onDone = useCallback(
+    (name: string | undefined) => {
+      setNaming(false);
+      if (name !== undefined && name.trim() !== marker.name) {
+        markers.rename(marker.id, name, {
+          reason: "rename",
+          source: "keyboard",
+        });
+      }
+    },
+    [marker.id, marker.name, markers]
+  );
+  return (
+    <TimelineMark
+      aria-label={`Marker ${marker.name}, ${place}`}
+      className="pointer-events-auto z-10 cursor-ew-resize border-s-2 border-foreground pe-1.5 font-medium outline-none focus-visible:bg-accent"
+      data-marker={marker.id}
+      mark={`marker-${marker.id}`}
+      onDoubleClick={onDoubleClick}
+      onKeyDown={onKeyDown}
+      onValueChange={onValueChange}
+      role="button"
+      tabIndex={0}
+      value={marker.at}
+    >
+      {naming ? <MarkerName name={marker.name} onDone={onDone} /> : marker.name}
+    </TimelineMark>
+  );
+}
+
+/** One track: its header with its fold, its name, mute, solo and arm, and its lane of clips. */
+function TrackRow({
+  grid,
+  on,
+  own,
+  selection,
+  silent,
+  track,
+}: {
+  grid: number;
+  on: Pick<ArrangementHandlers, "onResize" | "onResized">;
+  /** What the tracks hold of it: its name, its colour, its height and its switches, which `bindTracks` presses. */
+  own: TrackState;
+  selection: readonly string[];
+  /** Not heard: muted, or another is soloed. */
+  silent: boolean;
+  track: Track;
+}) {
+  const onHeightChange = useCallback(
+    (next: number | undefined, details: { event?: Event; source?: string }) =>
+      on.onResize(track.id, next, details),
+    [on, track.id]
+  );
+  const folded = own.folded === true;
+  const toggle = takesToggle(own);
+  const shown = automationToggle(own);
+  return (
+    <TimelineTrack
+      aria-label={own.name}
+      className={rowClass(own)}
+      data-folded={folded ? "" : undefined}
+      data-silent={silent ? "" : undefined}
+      height={rowHeight(own)}
+      maxHeight={TRACK_HEIGHT.max}
+      minHeight={TRACK_HEIGHT.min}
+      onHeightChange={onHeightChange}
+      onHeightCommitted={on.onResized}
+      role="group"
+      step={TRACK_HEIGHT.step}
+      track={track.id}
+    >
+      <TimelineTrackHeader
+        className={TRACK_HEADER_CLASS}
+        style={trackLook(own) as CSSProperties}
+      >
+        <button
+          aria-expanded={!folded}
+          aria-label={`Fold ${own.name}`}
+          className={cn(
+            toggleVariants({ size: "sm", variant: "default" }),
+            FOLD_CLASS,
+            "size-6 min-w-6 px-0"
+          )}
+          data-slot="toggle"
+          data-track-action="fold"
+          type="button"
+        >
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevronRight} />
+        </button>
+        <button
+          aria-description={trackKindLabel(own)}
+          className={TRACK_NAME_CLASS}
+          data-track-label=""
+          type="button"
+        >
+          {own.name}
+        </button>
+        {toggle ? (
+          <button
+            aria-expanded={toggle.expanded}
+            aria-label={toggle.label}
+            className={cn(
+              toggleVariants({ size: "sm", variant: "default" }),
+              TAKES_TOGGLE_CLASS
+            )}
+            data-slot="toggle"
+            data-take-action="toggle"
+            type="button"
+          >
+            <GlyphIcon className="size-4 shrink-0" glyph={glyphs.takes} />
+          </button>
+        ) : null}
+        <button
+          aria-expanded={shown.expanded}
+          aria-label={shown.label}
+          className={cn(
+            toggleVariants({ size: "sm", variant: "default" }),
+            AUTOMATION_TOGGLE_CLASS
+          )}
+          data-automation-action="toggle"
+          data-slot="toggle"
+          type="button"
+        >
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.automation} />
+        </button>
+        {headerSwitches(own).map((each) => (
+          <button
+            aria-label={each.label}
+            aria-pressed={each.pressed}
+            className={cn(
+              toggleVariants({ size: "sm", variant: "outline" }),
+              "size-6 min-w-6 px-0",
+              each.tone
+            )}
+            data-pressed={each.pressed ? "" : undefined}
+            data-slot="toggle"
+            data-track-action={each.action}
+            key={each.action}
+            type="button"
+          >
+            {"glyph" in each ? (
+              <GlyphIcon className="size-4 shrink-0" glyph={each.glyph} />
+            ) : (
+              each.text
+            )}
+          </button>
+        ))}
+      </TimelineTrackHeader>
+      <TimelineLane
+        className="h-auto flex-1 border-b-0"
+        data-track={track.id}
+        gridStep={grid}
+      >
+        <TimelinePlayhead />
+        <LaneClips
+          clips={track.clips}
+          label={own.name}
+          own={own}
+          selection={selection}
+        />
+      </TimelineLane>
+      {folded ? null : (
+        <TimelineTrackResizeHandle aria-label={`${own.name} height`} />
+      )}
+    </TimelineTrack>
+  );
+}
+
+/** How far each clip's edges reach in what it plays, by its id: see `reachesOf`. */
+const ClipReaches = createContext<ReadonlyMap<string, number>>(new Map());
+
+/** A lane's clips, named after it: a clip with no colour of its own wears its track's; its edges held by its source while it plays it once, backwards when it is reversed; fades on a sound's alone, since notes have none. */
+function LaneClips({
+  clips,
+  label,
+  own,
+  selection,
+}: {
+  clips: Track["clips"];
+  /** The lane's name: its track's, or its take lane's. */
+  label: string;
+  own: TrackState;
+  selection: readonly string[];
+}) {
+  const reaches = use(ClipReaches);
+  const sound = (own.kind ?? "audio") === "audio";
+  return clips.map((clip) => {
+    const { title, ...look } = clipLook({
+      ...clip,
+      color: clipColorOn(clip, own),
+    });
+    return (
+      <TimelineClip
+        {...look}
+        aria-label={`${label}, ${title}`}
+        className={CLIP_LOOK_CLASS}
+        clip={clip.id}
+        key={clip.id}
+        reversed={clip.reversed}
+        selected={selection.includes(clip.id)}
+        sourceLength={reaches.get(clip.id)}
+        value={clip.value}
+      >
+        <div className={CLIP_CONTENT_CLASS} data-clip-content={clip.id} />
+        <div className={CLIP_TURNS_CLASS} data-clip-turns={clip.id} />
+        <TimelineClipHeader>{title}</TimelineClipHeader>
+        {sound ? <TimelineClipFade edge="in" /> : null}
+        {sound ? <TimelineClipFade edge="out" /> : null}
+        <TimelineClipHandle aria-label={`${clip.name} start`} edge="start" />
+        <TimelineClipHandle aria-label={`${clip.name} end`} edge="end" />
+        {sound ? (
+          <TimelineClipFadeHandle
+            aria-label={`${clip.name} fade in`}
+            edge="in"
+          />
+        ) : null}
+        {sound ? (
+          <TimelineClipFadeHandle
+            aria-label={`${clip.name} fade out`}
+            edge="out"
+          />
+        ) : null}
+      </TimelineClip>
+    );
+  });
+}
+
+/** A take lane of a track: its header with its name, and its lane of clips, which `bindTakes` draws what the track plays from in. */
+function TakeRow({
+  grid,
+  lane,
+  on,
+  owner,
+  selection,
+  take,
+}: {
+  grid: number;
+  lane: Track;
+  on: Pick<ArrangementHandlers, "onResize" | "onResized">;
+  owner: TrackState;
+  selection: readonly string[];
+  take: Take;
+}) {
+  const label = takeLabel(owner, take);
+  const alone = auditionToggle(owner, take);
+  const onHeightChange = useCallback(
+    (next: number | undefined, details: { event?: Event; source?: string }) =>
+      on.onResize(take.id, next, details),
+    [on, take.id]
+  );
+  return (
+    <TimelineTrack
+      aria-label={label}
+      className={TAKE_ROW_CLASS}
+      data-auditioned={alone.pressed ? "" : undefined}
+      data-take-of={owner.id}
+      height={take.height}
+      maxHeight={TRACK_HEIGHT.max}
+      minHeight={TRACK_HEIGHT.min}
+      onHeightChange={onHeightChange}
+      onHeightCommitted={on.onResized}
+      role="group"
+      step={TRACK_HEIGHT.step}
+      track={take.id}
+    >
+      <TimelineTrackHeader
+        className={TAKE_HEADER_CLASS}
+        style={trackLook(owner) as CSSProperties}
+      >
+        <button className={TAKE_NAME_CLASS} data-take-label="" type="button">
+          {take.name}
+        </button>
+        <button
+          aria-label={alone.label}
+          aria-pressed={alone.pressed}
+          className={cn(
+            toggleVariants({ size: "sm", variant: "outline" }),
+            AUDITION_CLASS
+          )}
+          data-pressed={alone.pressed ? "" : undefined}
+          data-slot="toggle"
+          data-take-action="audition"
+          type="button"
+        >
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.headphones} />
+        </button>
+      </TimelineTrackHeader>
+      <TimelineLane
+        className="h-auto flex-1 border-b-0"
+        data-track={take.id}
+        gridStep={grid}
+      >
+        <TimelinePlayhead />
+        <LaneClips
+          clips={lane.clips}
+          label={label}
+          own={owner}
+          selection={selection}
+        />
+      </TimelineLane>
+      <TimelineTrackResizeHandle aria-label={`${label} height`} />
+    </TimelineTrack>
+  );
+}
+
+/** An automation lane of a track: its header with its parameter and its value at the position, and its lane, which `bindAutomation` draws the line in. */
+function AutomationRow({
+  grid,
+  lane,
+  on,
+}: {
+  grid: number;
+  lane: AutomationLane;
+  on: Pick<ArrangementHandlers, "onResize" | "onResized">;
+}) {
+  const label = `${lane.track.name}, ${lane.parameter.label}`;
+  const onHeightChange = useCallback(
+    (next: number | undefined, details: { event?: Event; source?: string }) =>
+      on.onResize(lane.id, next, details),
+    [on, lane.id]
+  );
+  return (
+    <TimelineTrack
+      aria-label={label}
+      className={AUTOMATION_ROW_CLASS}
+      data-automation-of={lane.track.id}
+      height={lane.height}
+      maxHeight={TRACK_HEIGHT.max}
+      minHeight={TRACK_HEIGHT.min}
+      onHeightChange={onHeightChange}
+      onHeightCommitted={on.onResized}
+      role="group"
+      step={TRACK_HEIGHT.step}
+      track={lane.id}
+    >
+      <TimelineTrackHeader
+        className={AUTOMATION_HEADER_CLASS}
+        style={trackLook(lane.track) as CSSProperties}
+      >
+        <button
+          aria-haspopup="menu"
+          className={AUTOMATION_NAME_CLASS}
+          data-automation-label=""
+          type="button"
+        >
+          {lane.parameter.label}
+        </button>
+        <span className={AUTOMATION_VALUE_CLASS} data-automation-value="" />
+        <button
+          aria-label="Re-enable automation"
+          className={cn(
+            toggleVariants({ size: "sm", variant: "default" }),
+            AUTOMATION_REENABLE_CLASS
+          )}
+          data-automation-reenable=""
+          type="button"
+        >
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.rotateCcw} />
+        </button>
+      </TimelineTrackHeader>
+      <TimelineLane className="h-auto flex-1 border-b-0" gridStep={grid}>
+        <TimelinePlayhead />
+        <div className={AUTOMATION_LANE_CLASS} data-automation-lane={lane.id} />
+      </TimelineLane>
+      <TimelineTrackResizeHandle aria-label={`${label} height`} />
+    </TimelineTrack>
+  );
+}
+
+/** A MIDI clip's notes in the note roll, over the span of its source, the transport's playhead across them; over them, its brace while the clip loops, else its region, whose edges trim it; what it does not play shaded. */
+function ClipNotes({
+  clipView,
+  loop,
+  onCommit,
+  onLoop,
+  onTrim,
+  position,
+  window,
+}: {
+  clipView: ClipView;
+  /** The stretch of its source the clip loops, in beats: none while it plays once. */
+  loop: readonly [number, number] | undefined;
+  /** A drag of the brace or of the region ends: one step. */
+  onCommit: () => void;
+  onLoop: (
+    value: readonly [number, number],
+    details: { reason?: string }
+  ) => void;
+  onTrim: (
+    value: readonly [number, number],
+    details: { reason?: string }
+  ) => void;
+  /** The transport's position in the clip's source, in beats. */
+  position: ReturnType<typeof clipPositionOf>;
+  /** The stretch of its source the clip plays, in beats. */
+  window: readonly [number, number] | undefined;
+}) {
+  const { step } = clipView.notes.spec;
+  // What the clip does not play, shaded over its notes: outside its loop while it loops, as in Vue and on the web.
+  const played = loop ?? window;
+  const shade = played ? clipShadeStyles(played) : undefined;
+  return (
+    <NoteRoll
+      editor={clipView}
+      grid={
+        shade ? (
+          <>
+            <div
+              aria-hidden="true"
+              className={CLIP_SHADE_CLASS}
+              data-clip-shade="before"
+              style={shade.before}
+            />
+            <div
+              aria-hidden="true"
+              className={CLIP_SHADE_CLASS}
+              data-clip-shade="after"
+              style={shade.after}
+            />
+          </>
+        ) : null
+      }
+      position={position}
+      top={
+        <>
+          {loop ? (
+            <PianoRollStrip sticky="top">
+              <TimelineLane
+                aria-label="Clip loop"
+                className={CLIP_BRACE_LANE_CLASS}
+              >
+                <TimelineRegion
+                  className={LOOP_CLASS}
+                  minLength={step}
+                  onValueChange={onLoop}
+                  onValueCommit={onCommit}
+                  region={CLIP_LOOP_REGION}
+                  value={loop}
+                >
+                  <TimelineRegionHandle
+                    aria-label={CLIP_LOOP_LABELS.start}
+                    edge="start"
+                  />
+                  <TimelineRegionHandle
+                    aria-label={CLIP_LOOP_LABELS.end}
+                    edge="end"
+                  />
+                </TimelineRegion>
+              </TimelineLane>
+            </PianoRollStrip>
+          ) : null}
+          {!loop && window ? (
+            <PianoRollStrip sticky="top">
+              <TimelineLane aria-label="Clip" className={CLIP_BRACE_LANE_CLASS}>
+                <TimelineRegion
+                  className={CLIP_TRIM_CLASS}
+                  minLength={step}
+                  onValueChange={onTrim}
+                  onValueCommit={onCommit}
+                  region={CLIP_REGION}
+                  value={window}
+                >
+                  <TimelineRegionHandle
+                    aria-label={CLIP_EDGE_LABELS.start}
+                    edge="start"
+                  />
+                  <TimelineRegionHandle
+                    aria-label={CLIP_EDGE_LABELS.end}
+                    edge="end"
+                  />
+                </TimelineRegion>
+              </TimelineLane>
+            </PianoRollStrip>
+          ) : null}
+        </>
+      }
+    />
+  );
+}
+
+type SoundCommands = ReturnType<typeof createController<WaveformApi>>;
+
+/** The edits of the selection an audio clip's right-click holds, each the waveform's own, by its key too. */
+const SOUND_TOOLS = [
+  {
+    glyph: glyphs.scissors,
+    keys: waveformShortcuts.cut,
+    label: "Cut",
+    run: (commands: SoundCommands) => commands.cutSelection(),
+  },
+  {
+    glyph: glyphs.copy,
+    keys: waveformShortcuts.copy,
+    label: "Copy",
+    run: (commands: SoundCommands) => commands.copySelection(),
+  },
+  {
+    glyph: glyphs.clipboard,
+    keys: waveformShortcuts.paste,
+    label: "Paste",
+    run: (commands: SoundCommands) => commands.paste(),
+  },
+  {
+    glyph: glyphs.trash,
+    keys: waveformShortcuts.remove,
+    label: "Delete",
+    run: (commands: SoundCommands) => commands.removeSelection(),
+  },
+  {
+    glyph: glyphs.fit,
+    keys: waveformShortcuts.crop,
+    label: "Crop",
+    run: (commands: SoundCommands) => commands.cropSelection(),
+  },
+] as const;
+
+type SoundEdit = (typeof SOUND_TOOLS)[number];
+
+/** Runs an edit; with nothing selected, on what the clip plays, its loop or its stretch, as its frame shows. */
+function editSound(
+  tool: SoundEdit,
+  commands: SoundCommands,
+  editor: ClipEditor
+) {
+  try {
+    tool.run(commands);
+  } catch (error) {
+    const sound = editor.sound();
+    if (tool.label === "Paste" || !sound) {
+      throw error;
+    }
+    commands.select(sound.loop ?? sound.window);
+    tool.run(commands);
+  }
+}
+
+/** What a sound tool's item runs: its edit on the waveform, saying why it could not. */
+function soundEdit(
+  tool: SoundEdit,
+  commands: SoundCommands,
+  editor: ClipEditor,
+  onSaid: (said: string) => void
+) {
+  return () => {
+    try {
+      editSound(tool, commands, editor);
+      onSaid("");
+    } catch (error) {
+      onSaid(error instanceof Error ? error.message : String(error));
+    }
+  };
+}
+
+/** A gain said with its sign: +3.0, -6.0. */
+const SIGNED: Intl.NumberFormatOptions = { signDisplay: "exceptZero" };
+
+/** The numbers a clip's bar sets: a sound's gain, in dB, and how far notes are transposed, in semitones. */
+const CLIP_NUMBERS = {
+  gain: {
+    label: "Gain",
+    precision: 1,
+    range: GAIN_RANGE,
+    step: 0.1,
+    unit: "dB",
+  },
+  transpose: {
+    label: "Transpose",
+    precision: 0,
+    range: TRANSPOSE_RANGE,
+    step: 1,
+    unit: "st",
+  },
+} as const;
+
+/** A number in the clip's bar, flat as the bar's buttons: the bar's height, a tint under the pointer, its name as they write theirs. */
+const CLIP_NUMBER_CLASS =
+  "h-full w-32 shrink-0 self-stretch rounded-none border-0 bg-transparent shadow-none hover:bg-muted dark:bg-transparent has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring has-[input:focus-visible]:ring-inset [&_[data-slot=input-group-addon]_span]:text-xs [&_[data-slot=input-group-addon]_span]:normal-case [&_[data-slot=input-group-addon]_span]:tracking-normal";
+
+/**
+ * A number of the clip shown, in its bar: dragged or typed, it is written
+ * once the gesture ends, one step of the history.
+ */
+function ClipNumber({
+  clipView,
+  clips,
+  field,
+  sequence,
+}: {
+  clipView: ClipView;
+  clips: Clips;
+  field: keyof typeof CLIP_NUMBERS;
+  sequence: Sequence;
+}) {
+  const items = useSyncExternalStore(
+    sequence.subscribe,
+    sequence.get,
+    sequence.get
+  );
+  const { label, precision, range, step, unit } = CLIP_NUMBERS[field];
+  const id = clipView.shown()?.id;
+  const value = items.find((item) => item.id === id)?.[field] ?? 0;
+  const [moving, setMoving] = useState<number | null>(null);
+  const commit = useCallback(
+    (next: number) => {
+      setMoving(null);
+      if (id && next !== value) {
+        clips[field](next, [id], { source: "keyboard" });
+      }
+    },
+    [clips, field, id, value]
+  );
+  return (
+    <ParameterField
+      className={CLIP_NUMBER_CLASS}
+      format={SIGNED}
+      label={label}
+      max={range[1]}
+      min={range[0]}
+      onValueChange={setMoving}
+      onValueCommit={commit}
+      precision={precision}
+      size="sm"
+      step={step}
+      unit={unit}
+      value={moving ?? value}
+    />
+  );
+}
+
+/** The ways the clip's sound is drawn, as the waveform names them. */
+const SOUND_VIEWS = [
+  { glyph: glyphs.waveform, label: "Wave", value: "wave" },
+  { glyph: glyphs.spectrogram, label: "Spectrogram", value: "spectrogram" },
+  { glyph: glyphs.midiNotes, label: "Notes", value: "notes" },
+] as const;
+
+/** The view of the clip's sound, as a menu in its bar: the one shown named on its button. */
+function SoundViewMenu({ editor }: { editor: ClipEditor }) {
+  const look = useSyncExternalStore(editor.subscribe, editor.look, editor.look);
+  const shown =
+    SOUND_VIEWS.find((view) => view.value === look.view) ?? SOUND_VIEWS[0];
+  const turn = useCallback(
+    (value: string) => {
+      const view = SOUND_VIEWS.find((one) => one.value === value);
+      if (view) {
+        editor.turn({ view: view.value });
+      }
+    },
+    [editor]
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`View: ${shown.label}`}
+        className={CLIP_LOOP_CLASS}
+        data-agent-hidden=""
+      >
+        <GlyphIcon className="size-4 shrink-0" glyph={shown.glyph} />
+        {shown.label}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        aria-label="View"
+        className="w-auto min-w-40"
+        data-agent-hidden=""
+      >
+        <DropdownMenuRadioGroup onValueChange={turn} value={shown.value}>
+          {SOUND_VIEWS.map((view) => (
+            <DropdownMenuRadioItem
+              closeOnSelect
+              key={view.value}
+              value={view.value}
+            >
+              <GlyphIcon className="size-4 shrink-0" glyph={view.glyph} />
+              {view.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * An audio clip's tools in its bar, as a MIDI clip's notes have theirs: why
+ * the last edit of its right-click could not be made, its view, and its
+ * channels drawn in one row or a row each.
+ */
+function SoundTools({
+  editor,
+  said,
+}: {
+  editor: ClipEditor;
+  /** Why the last edit could not be made, or nothing. */
+  said: string;
+}) {
+  const look = useSyncExternalStore(editor.subscribe, editor.look, editor.look);
+  const split = look.waveLook.lanes === "split";
+  const turn = useCallback(
+    () =>
+      editor.turn({
+        waveLook: { ...editor.look().waveLook, lanes: split ? "one" : "split" },
+      }),
+    [editor, split]
+  );
+  return (
+    <div className="flex min-w-0 items-stretch">
+      <span
+        aria-live="polite"
+        className="flex min-w-0 items-center truncate px-3 text-muted-foreground text-xs"
+      >
+        {said}
+      </span>
+      <SoundViewMenu editor={editor} />
+      <button
+        aria-pressed={split}
+        className={CLIP_LOOP_CLASS}
+        data-agent-hidden
+        disabled={look.view !== "wave"}
+        onClick={turn}
+        type="button"
+      >
+        <GlyphIcon className="size-4 shrink-0" glyph={glyphs.stereo} />
+        Split channels
+      </button>
+    </div>
+  );
+}
+
+/**
+ * An audio clip's sound, edited as the transport's is: its source's waveform
+ * with every tool but the markers and the take, the transport's playhead in
+ * it, and the stretch the clip plays, whose edges trim it.
+ */
+function ClipSound({
+  clipView,
+  commands,
+  editor,
+  onSaid,
+  sequence,
+  sources,
+  transport,
+}: {
+  clipView: ClipView;
+  commands: SoundCommands;
+  editor: ClipEditor;
+  onSaid: (said: string) => void;
+  sequence: Sequence;
+  sources: Sources;
+  transport: Transport;
+}) {
+  const sound = useSyncExternalStore(
+    editor.subscribe,
+    editor.sound,
+    editor.sound
+  );
+  // Its look is the editor's: a change of view draws it again.
+  useSyncExternalStore(editor.subscribe, editor.look, editor.look);
+  const guides = useSyncExternalStore(
+    editor.guides.subscribe,
+    editor.guides.get,
+    editor.guides.get
+  );
+  const position = useMemo(
+    () => clipPositionOf(clipView, transport, sources),
+    [clipView, sources, transport]
+  );
+  const place = useMemo(() => placeIn(clipView, editor), [clipView, editor]);
+  const trim = useCallback(
+    (value: readonly [number, number], details: { reason?: string }) => {
+      trimFromRegion(clipView, sources, value, details);
+    },
+    [clipView, sources]
+  );
+  const loopTo = useCallback(
+    (value: readonly [number, number], details: { reason?: string }) => {
+      loopFromRegion(clipView, sources, value, details);
+    },
+    [clipView, sources]
+  );
+  const seek = useCallback(
+    (value: number, details: { reason?: string }) => {
+      seekInClip(clipView, transport, sources, value, details);
+    },
+    [clipView, sources, transport]
+  );
+  if (!sound) {
+    return null;
+  }
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger className="h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto]">
+        <Waveform
+          {...editorPropsOf(editor)}
+          aria-label={sound.label}
+          channels={sound.channels}
+          className="h-auto min-h-0 rounded-none"
+          controller={commands}
+          cues={sound.cues}
+          duration={sound.duration}
+          gainLine={sound.gainLine}
+          getAriaValueText={place}
+          grid
+          guides={guides}
+          largeStep={sound.steps.large}
+          levelRuler
+          notes={editor.notes()}
+          onValueChange={seek}
+          pauses={sound.pauses}
+          ruler
+          source={position}
+          step={sound.steps.small}
+          thumb={false}
+          variant="playhead"
+        >
+          {sound.loop ? (
+            <WaveformRegion
+              className={CLIP_BRACE_CLASS}
+              onValueChange={loopTo}
+              onValueCommit={sequence.end}
+              region={CLIP_LOOP_REGION}
+              value={sound.loop}
+            >
+              <WaveformRegionHandle
+                aria-label={CLIP_LOOP_LABELS.start}
+                className={CLIP_BRACE_EDGE_CLASS}
+                edge="start"
+                getAriaValueText={place}
+              />
+              <WaveformRegionHandle
+                aria-label={CLIP_LOOP_LABELS.end}
+                className={CLIP_BRACE_EDGE_CLASS}
+                edge="end"
+                getAriaValueText={place}
+              />
+            </WaveformRegion>
+          ) : (
+            <WaveformRegion
+              onValueChange={trim}
+              onValueCommit={sequence.end}
+              region={CLIP_REGION}
+              value={sound.window}
+            >
+              <WaveformRegionHandle
+                aria-label={CLIP_EDGE_LABELS.start}
+                edge="start"
+                getAriaValueText={place}
+              />
+              <WaveformRegionHandle
+                aria-label={CLIP_EDGE_LABELS.end}
+                edge="end"
+                getAriaValueText={place}
+              />
+            </WaveformRegion>
+          )}
+        </Waveform>
+      </ContextMenuTrigger>
+      <ContextMenuContent aria-label="Edit" className="w-48" data-agent-hidden>
+        {SOUND_TOOLS.map((tool) => (
+          <ContextMenuItem
+            key={tool.label}
+            onSelect={soundEdit(tool, commands, editor, onSaid)}
+          >
+            <GlyphIcon className="size-4 shrink-0" glyph={tool.glyph} />
+            {tool.label}
+            <ContextMenuShortcut>
+              {formatShortcut(tool.keys)}
+            </ContextMenuShortcut>
+          </ContextMenuItem>
+        ))}
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+/** The clip view under the arrangement: its bar, which opens and closes it, and once open the clip shown's notes or its sound. */
+function ClipPanel({
+  clips,
+  clipView,
+  editor,
+  sequence,
+  sources,
+  transport,
+}: {
+  clips: Clips;
+  clipView: ClipView;
+  editor: ClipEditor;
+  sequence: Sequence;
+  sources: Sources;
+  transport: Transport;
+}) {
+  const state = useSyncExternalStore(
+    clipView.subscribe,
+    clipView.get,
+    clipView.get
+  );
+  // What the bar says follows the clip's name and source too, which the arrangement draws again for.
+  const said = clipPanelOf(clipView, sources);
+  const position = useMemo(
+    () => clipPositionOf(clipView, transport, sources),
+    [clipView, sources, transport]
+  );
+  const loopShown = useCallback(
+    () => loopClipShown(clipView, clips),
+    [clipView, clips]
+  );
+  // What the bar's sound tools ask the waveform.
+  const commands = useMemo(() => createController<WaveformApi>(), []);
+  const [soundSaid, setSoundSaid] = useState("");
+  // The tools of the notes in its bar, and B, as in Vue and on the web.
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = panel.current;
+    return element
+      ? bindNoteTools(element, clipView, () =>
+          clipNotesShown(clipView, sources)
+        )
+      : undefined;
+  }, [clipView, sources]);
+  const loopTo = useCallback(
+    (value: readonly [number, number], details: { reason?: string }) => {
+      loopFromRegion(clipView, sources, value, details);
+    },
+    [clipView, sources]
+  );
+  const trimTo = useCallback(
+    (value: readonly [number, number], details: { reason?: string }) => {
+      trimFromRegion(clipView, sources, value, details);
+    },
+    [clipView, sources]
+  );
+  let body: ReactNode = null;
+  if (state.open && said.notes) {
+    body = (
+      <ClipNotes
+        clipView={clipView}
+        key={clipView.shown()?.id}
+        loop={said.loop}
+        onCommit={sequence.end}
+        onLoop={loopTo}
+        onTrim={trimTo}
+        position={position}
+        window={said.window}
+      />
+    );
+  } else if (state.open && said.sound) {
+    body = (
+      <ClipSound
+        clipView={clipView}
+        commands={commands}
+        editor={editor}
+        onSaid={setSoundSaid}
+        sequence={sequence}
+        sources={sources}
+        transport={transport}
+      />
+    );
+  } else if (state.open) {
+    body = <p className={CLIP_PANEL_MESSAGE_CLASS}>{said.message}</p>;
+  }
+  return (
+    <div
+      className={CLIP_PANEL_CLASS}
+      data-clip-view=""
+      data-open={state.open ? "" : undefined}
+      ref={panel}
+    >
+      <div className={CLIP_PANEL_HEAD_CLASS}>
+        <button
+          aria-controls={state.open ? CLIP_PANEL_BODY_ID : undefined}
+          aria-expanded={state.open}
+          className={CLIP_PANEL_BAR_CLASS}
+          data-agent-hidden
+          data-clip-view-action="toggle"
+          type="button"
+        >
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevronRight} />
+          <span className={CLIP_TITLE_CLASS}>{said.title}</span>
+          <span className={CLIP_DETAIL_CLASS}>{said.detail}</span>
+        </button>
+        {state.open && said.notes ? (
+          <ClipNumber
+            clips={clips}
+            clipView={clipView}
+            field="transpose"
+            sequence={sequence}
+          />
+        ) : null}
+        <div
+          className={NOTE_TOOLS_CLASS}
+          data-note-tools=""
+          hidden={!(state.open && said.notes)}
+        />
+        {state.open && said.sound ? (
+          <ClipNumber
+            clips={clips}
+            clipView={clipView}
+            field="gain"
+            sequence={sequence}
+          />
+        ) : null}
+        {state.open && said.sound ? (
+          <SoundTools editor={editor} said={soundSaid} />
+        ) : null}
+        <button
+          aria-label="Loop clip"
+          aria-pressed={said.looped === true}
+          className={CLIP_LOOP_CLASS}
+          data-agent-hidden
+          data-clip-view-action="loop"
+          disabled={said.looped === undefined}
+          onClick={loopShown}
+          type="button"
+        >
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.loop} />
+          Loop
+        </button>
+      </div>
+      {state.open ? (
+        <div className={CLIP_PANEL_BODY_CLASS} id={CLIP_PANEL_BODY_ID}>
+          {body}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * An arrangement's views over the models of its session: the track headers
+ * and their lanes of clips, with their takes and automation lanes, the
+ * markers, the meter, the loop, the ruler and the playhead, and the clip view
+ * under them. Each gesture is an edit of the models, and one step of the
+ * session's history.
+ */
+export function Arrangement({ session }: { session: ArrangementSession }) {
+  const {
+    automation,
+    axis,
+    clips,
+    clipView,
+    division,
+    edges,
+    editor,
+    markers,
+    meter,
+    recording,
+    selected,
+    sequence,
+    sources,
+    takes,
+    time,
+    tracks: own,
+    transport,
+    view,
+  } = session;
+  const { selection, timeline, tracks } = useSequence(
+    sequence,
+    own,
+    sources.kindOf,
+    automation.steer
+  );
+  const items = useSyncExternalStore(
+    sequence.subscribe,
+    sequence.get,
+    sequence.get
+  );
+  const reaches = useMemo(() => reachesOf(items, sources), [items, sources]);
+  // A drag carrying points onto a lane its track does not show: drawn while it goes on.
+  useSyncExternalStore(
+    (listener) =>
+      automation.subscribe((change) => {
+        if (change.reason === "carry") {
+          listener();
+        }
+      }),
+    () =>
+      own
+        .get()
+        .map((track) =>
+          automation
+            .carriedOnto(track.id)
+            .map((lane) => lane.id)
+            .join(",")
+        )
+        .join("|"),
+    () => ""
+  );
+  const states = useSyncExternalStore(
+    (listener) => own.subscribe(() => listener()),
+    own.get,
+    own.get
+  );
+  const shown = useView(view);
+  const changes = useSyncExternalStore(
+    (listener) => meter.subscribe(() => listener()),
+    meter.get,
+    meter.get
+  );
+  const meterLane = useRef<HTMLDivElement>(null);
+  const meterStart = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const lane = meterLane.current;
+    return lane
+      ? bindMeterLane(
+          lane,
+          { meter, transport },
+          { step: () => axis.snapStep(sequence.spec.step) },
+          meterStart.current ?? undefined
+        )
+      : undefined;
+  }, [axis, meter, sequence, transport]);
+  const named = useSyncExternalStore(
+    (listener) => markers.subscribe(() => listener()),
+    markers.get,
+    markers.get
+  );
+  const play = useTransport(transport);
+  const { loop } = play.state;
+  const zoom = useTimeAxis(axis);
+  useEffect(() => {
+    const root = zoom.frame.current;
+    if (!root) {
+      return;
+    }
+    const stops = [
+      bindLocators(root, markers, transport),
+      bindViewKeys(root, view),
+      bindGrid(root, division, axis, automation),
+      bindClips(root, {
+        clips,
+        kinds: { clip: sources.kindOf, lane: own.kindOf },
+        selection: selected,
+        sequence,
+        time,
+      }),
+      bindTracks(root, {
+        automation,
+        selection: selected,
+        sequence,
+        takes,
+        tracks: own,
+      }),
+      bindTakes(
+        root,
+        {
+          automation,
+          selection: selected,
+          sequence,
+          takes,
+          tracks: own,
+        },
+        {
+          nameOf: meter.nameOf,
+          step: () => axis.snapStep(sequence.spec.step),
+        }
+      ),
+      bindClipContent(root, { sequence, sources, tracks: own, view }),
+      bindRecordingTake(root, recording),
+      bindTransportKeys(root, { meter, recording, transport }),
+      // Over the arrangement and the clip view beside it.
+      bindClipView(root.parentElement ?? root, clipView),
+      bindAutomation(
+        root,
+        { automation, selection: selected, tracks: own, transport },
+        {
+          nameOf: meter.nameOf,
+          step: () => axis.snapStep(sequence.spec.step),
+        }
+      ),
+      bindSelection(
+        root,
+        { meter, selection: selected },
+        {
+          points: () => snapPointsOf(sequence, markers),
+          step: () => axis.snapStep(sequence.spec.step),
+        }
+      ).stop,
+    ];
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
+  }, [
+    automation,
+    axis,
+    clipView,
+    clips,
+    division,
+    markers,
+    meter,
+    own,
+    recording,
+    selected,
+    sequence,
+    sources,
+    takes,
+    time,
+    transport,
+    view,
+    zoom.frame,
+  ]);
+  const on = useMemo(
+    () =>
+      createArrangementHandlers({
+        automation,
+        clipKind: sources.kindOf,
+        loop: edges,
+        markers,
+        sequence,
+        takes,
+        tracks: own,
+        transport,
+      }),
+    [automation, edges, markers, own, sequence, sources, takes, transport]
+  );
+  const onMarkerLaneDoubleClick = useCallback(
+    (event: React.MouseEvent) =>
+      markerOnLane(markers, transport, event, {
+        length: meter.length(),
+        step: axis.snapStep(sequence.spec.step),
+      }),
+    [axis, markers, meter, sequence, transport]
+  );
+  return (
+    <div className="flex h-full w-full flex-col">
+      <div
+        className={cn(FRAME_CLASS, "min-h-0 w-full flex-1")}
+        data-agent-hidden
+        ref={zoom.frame}
+      >
+        <Timeline
+          {...timeline}
+          {...play.timeline}
+          {...zoom.timeline}
+          className="h-full overflow-hidden rounded-none border-0"
+          duration={changes.length}
+          onRangeChange={shown.onRangeChange}
+          reveal={shown.reveal}
+          signatures={changes.signatures}
+          snapPoints={axis.grid().snap ? snapPointsOf(sequence, markers) : []}
+          snapStep={axis.snapStep(sequence.spec.step)}
+          tempi={changes.tempi}
+          tempo={play.state.bpm}
+        >
+          <div className="flex min-h-0 flex-1">
+            <TimelineViewport
+              className="flex flex-1 flex-col"
+              scrollbar="hidden"
+            >
+              <HeadRow meterStart={meterStart}>
+                <TimelineLane
+                  aria-label="Loop and markers"
+                  className="h-5 select-none whitespace-nowrap border-b text-foreground text-xs"
+                  onDoubleClick={onMarkerLaneDoubleClick}
+                >
+                  <TimelineRegion
+                    aria-label="Loop"
+                    className={cn(
+                      LOOP_CLASS,
+                      loop.on ? undefined : LOOP_OFF_CLASS
+                    )}
+                    data-punch-in={play.state.punch.in ? "" : undefined}
+                    data-punch-out={play.state.punch.out ? "" : undefined}
+                    onValueChange={on.onLoopChange}
+                    onValueCommit={on.onLoopCommit}
+                    value={[loop.start, loop.end]}
+                  >
+                    <TimelineRegionHandle
+                      aria-label="Loop start"
+                      edge="start"
+                    />
+                    <TimelineRegionHandle aria-label="Loop end" edge="end" />
+                  </TimelineRegion>
+                  {named.map((marker) => (
+                    <MarkerMark
+                      key={marker.id}
+                      marker={marker}
+                      markers={markers}
+                      place={transport.nameOf(marker.at)}
+                    />
+                  ))}
+                </TimelineLane>
+                <TimelineRuler
+                  aria-label="Position"
+                  className="h-5 border-b-0"
+                  getAriaValueText={transport.nameOf}
+                >
+                  <TimelineTicks />
+                  <div className="absolute inset-0" ref={meterLane} />
+                  <TimelinePlayhead />
+                </TimelineRuler>
+              </HeadRow>
+              <ClipReaches value={reaches}>
+                {tracks.map((track, index) => {
+                  const owned =
+                    states.length > 0 ? own.laneOf(track.id) : undefined;
+                  if (!owned) {
+                    return null;
+                  }
+                  const row = owned.take ? (
+                    <TakeRow
+                      grid={zoom.state.lines}
+                      lane={track}
+                      on={on}
+                      owner={owned.track}
+                      selection={selection}
+                      take={owned.take}
+                    />
+                  ) : (
+                    <TrackRow
+                      grid={zoom.state.lines}
+                      on={on}
+                      own={owned.track}
+                      selection={selection}
+                      // Not heard, or a take of it heard alone.
+                      silent={
+                        !own.heard(track.id) ||
+                        playedLane(owned.track) !== track.id
+                      }
+                      track={track}
+                    />
+                  );
+                  return (
+                    <Fragment key={track.id}>
+                      {row}
+                      {automationAfter(
+                        tracks.map((each) => each.id),
+                        index,
+                        own,
+                        automation
+                      ).map((lane) => (
+                        <AutomationRow
+                          grid={zoom.state.lines}
+                          key={lane.id}
+                          lane={lane}
+                          on={on}
+                        />
+                      ))}
+                    </Fragment>
+                  );
+                })}
+              </ClipReaches>
+              <div className={UNDER_TRACKS_CLASS} data-under-tracks="">
+                <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
+                <TimelineLane
+                  className="h-auto flex-1 border-b-0"
+                  gridStep={zoom.state.lines}
+                >
+                  <TimelinePlayhead />
+                </TimelineLane>
+              </div>
+              <div className="sticky bottom-0 z-40 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background">
+                <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
+                <TimelineLane className="h-5 flex-1 border-b-0">
+                  <TimelineTicks scale="time" />
+                  <TimelinePlayhead />
+                </TimelineLane>
+              </div>
+            </TimelineViewport>
+            <TimelineTrackScrollbar />
+          </div>
+          <div className="flex shrink-0 items-stretch">
+            <div
+              className={cn(HEADER_CLASS, "relative shrink-0")}
+              data-add-track=""
+            />
+            <TimelineScrollbar className="min-w-0 flex-1" />
+          </div>
+        </Timeline>
+      </div>
+      <ClipPanel
+        clips={clips}
+        clipView={clipView}
+        editor={editor}
+        sequence={sequence}
+        sources={sources}
+        transport={transport}
+      />
+    </div>
+  );
+}

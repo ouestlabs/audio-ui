@@ -789,9 +789,6 @@
   "master-bus": [
     "lib/master-bus.ts"
   ],
-  "menu-select": [
-    "components/audio-ui/menu-select.tsx"
-  ],
   "meter-element-svelte": [
     "~/src/lib/components/audio-ui/meter/Meter.svelte"
   ],
@@ -1651,9 +1648,6 @@
   "timeline": [
     "components/audio-ui/timeline.tsx"
   ],
-  "toolbar": [
-    "components/ui/toolbar.tsx"
-  ],
   "track-chain": [
     "components/audio-ui/track-chain.tsx"
   ],
@@ -1790,9 +1784,6 @@
   ],
   "utility-panel": [
     "components/audio-ui/devices/utility/panel.tsx"
-  ],
-  "value-commit": [
-    "components/audio-ui/value-commit.tsx"
   ],
   "value-display-demo": [
     "components/examples/value-display-demo.tsx"

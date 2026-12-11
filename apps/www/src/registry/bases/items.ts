@@ -89,7 +89,7 @@ export const LIB_GROUPS = {
   notes: ["note-edits"],
 } as const satisfies Record<string, readonly string[]>;
 
-/** The folders of `bases/shared/hooks/`, by use, with the hooks each holds. A hook installs to `hooks/<name>.ts` whichever folder it is written in. */
+/** The folders of `bases/hooks/`, by use, with the hooks each holds. A hook installs to `hooks/<name>.ts` whichever folder it is written in. */
 export const HOOK_GROUPS = {
   analysis: ["use-audio-levels", "use-pitch", "use-spectrum"],
   devices: [

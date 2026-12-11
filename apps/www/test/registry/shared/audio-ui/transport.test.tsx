@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { act, render } from "@testing-library/react";
-import { Transport } from "@/registry/bases/shared/audio-ui/elements/transport";
+import { Transport } from "@/registry/bases/audio-ui/elements/transport";
 import { installFrames } from "../../../primitives/helpers.ts";
 
 /** The observers made while a test runs, each with the elements it observes. */

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { act, renderHook } from "@testing-library/react";
 import { pageAgent } from "@/models/agent";
-import { chorusDevice } from "@/registry/bases/shared/devices/chorus/device";
-import { useDeviceControls } from "@/registry/bases/shared/hooks/devices/use-device-controls";
+import { chorusDevice } from "@/registry/bases/devices/chorus/device";
+import { useDeviceControls } from "@/registry/bases/hooks/devices/use-device-controls";
 
 describe("useDeviceControls", () => {
   test("starts at the state given, the device's defaults where it names none", () => {

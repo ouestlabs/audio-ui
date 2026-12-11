@@ -6,7 +6,7 @@ import {
   expanderCurve,
   expanderDevice,
   expanderSettings,
-} from "@/registry/bases/shared/devices/expander/device";
+} from "@/registry/bases/devices/expander/device";
 import { MANIFEST_HOST } from "@/registry/lib/devices/manifest-worklet";
 import { madeProcessor, published } from "./manifest-processor";
 

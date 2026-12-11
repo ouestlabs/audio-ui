@@ -13,7 +13,7 @@
   --font-serif: "Instrument Serif", ui-serif, serif;
 }
 
-@source "../../www/src/registry/bases/shared/audio-ui";
+@source "../../www/src/registry/bases/audio-ui";
 @source "../../www/src/components/ui";
 
 /* Frames are seeked, not played: a transition would show each value halfway. */

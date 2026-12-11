@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { takesPlay } from "@/lib/registry/catalog/is-block";
-import { components } from "@/registry/bases/shared/components/_registry";
+import { components } from "@/registry/bases/components/_registry";
 
 const DEVICES = components
   .map((item) => item.name)
@@ -40,6 +40,7 @@ describe("takesPlay", () => {
     const effects = DEVICES.filter(
       (name) =>
         ![
+          "block-audio-editor",
           "block-device-browser",
           "block-drum-machine",
           "block-mixer",

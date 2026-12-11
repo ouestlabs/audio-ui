@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { render } from "@testing-library/react";
-import { Fader } from "@/registry/bases/shared/audio-ui/elements/fader";
-import { Knob } from "@/registry/bases/shared/audio-ui/elements/knob";
+import { Fader } from "@/registry/bases/audio-ui/elements/fader";
+import { Knob } from "@/registry/bases/audio-ui/elements/knob";
 
 const kilohertz = (hz: number) => `${(hz / 1000).toFixed(1)} kHz`;
 const decibels = (db: number) => `${db.toFixed(1)} dB`;

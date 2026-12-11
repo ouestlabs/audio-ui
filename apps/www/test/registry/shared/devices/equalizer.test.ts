@@ -4,8 +4,8 @@ import {
   equalizerCurve,
   equalizerDevice,
   FILTER_TAKES,
-} from "@/registry/bases/shared/devices/equalizer/device";
-import { createEqualizerEngine } from "@/registry/bases/shared/devices/equalizer/engine";
+} from "@/registry/bases/devices/equalizer/device";
+import { createEqualizerEngine } from "@/registry/bases/devices/equalizer/engine";
 
 class FakeParam {
   value = 0;

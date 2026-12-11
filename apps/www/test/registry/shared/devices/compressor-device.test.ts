@@ -3,7 +3,7 @@ import {
   compressorCurve,
   compressorDevice,
   compressorSettings,
-} from "@/registry/bases/shared/devices/compressor/device";
+} from "@/registry/bases/devices/compressor/device";
 
 const defaults = compressorDevice.defaults();
 

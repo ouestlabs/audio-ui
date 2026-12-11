@@ -6,15 +6,15 @@ import {
   bassEnhancerBands,
   bassEnhancerDevice,
   bassEnhancerSettings,
-} from "@/registry/bases/shared/devices/bass-enhancer/device";
-import { createBassEnhancerEngine } from "@/registry/bases/shared/devices/bass-enhancer/engine";
+} from "@/registry/bases/devices/bass-enhancer/device";
+import { createBassEnhancerEngine } from "@/registry/bases/devices/bass-enhancer/engine";
 import {
   EXCITER_WORKLET,
   exciterBand,
   exciterDevice,
   exciterSettings,
-} from "@/registry/bases/shared/devices/exciter/device";
-import { createExciterEngine } from "@/registry/bases/shared/devices/exciter/engine";
+} from "@/registry/bases/devices/exciter/device";
+import { createExciterEngine } from "@/registry/bases/devices/exciter/engine";
 
 const RATE = 48_000;
 const BLOCK = 128;

@@ -4,8 +4,8 @@ import { useCallback } from "react";
 import {
   AudioSessionProvider,
   useAudioSession,
-} from "@/registry/bases/shared/hooks/input/use-audio-session";
-import { useDemoSource } from "@/registry/bases/shared/hooks/use-demo-source";
+} from "@/registry/bases/hooks/input/use-audio-session";
+import { useDemoSource } from "@/registry/bases/hooks/use-demo-source";
 
 function Device({ fallback }: { fallback: "groove" | "chord" }) {
   const name = useDemoSource(fallback);

@@ -5,11 +5,11 @@ import {
   guitarDevice,
   muteShare,
   volumeGain,
-} from "@/registry/bases/shared/devices/guitar/device";
+} from "@/registry/bases/devices/guitar/device";
 import {
   createGuitarEngine,
   stringSamples,
-} from "@/registry/bases/shared/devices/guitar/engine";
+} from "@/registry/bases/devices/guitar/engine";
 
 class FakeParam {
   value = 0;

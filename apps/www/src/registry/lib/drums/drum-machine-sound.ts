@@ -5,19 +5,19 @@ import type { Sequence } from "@/models/sequence";
 import type { Levels } from "@/models/signal/levels";
 import type { Transport } from "@/models/transport";
 import type { TriggerEvent } from "@/models/trigger";
-import type { DrumSynthState } from "@/registry/bases/shared/devices/drum-synth/device";
+import type { DrumSynthState } from "@/registry/bases/devices/drum-synth/device";
 import {
   createDrumSynthEngine,
   type DrumSynthEngine,
-} from "@/registry/bases/shared/devices/drum-synth/engine";
+} from "@/registry/bases/devices/drum-synth/engine";
 import {
   type ReverbState,
   reverbDevice,
-} from "@/registry/bases/shared/devices/reverb/device";
+} from "@/registry/bases/devices/reverb/device";
 import {
   createReverbEngine,
   type ReverbEngine,
-} from "@/registry/bases/shared/devices/reverb/engine";
+} from "@/registry/bases/devices/reverb/engine";
 import {
   createMasterBus,
   type MasterBus,

@@ -9,8 +9,8 @@ import {
   polySynthPreset,
   releaseSeconds,
   volumeGain,
-} from "@/registry/bases/shared/devices/poly-synth/device";
-import { createPolySynthEngine } from "@/registry/bases/shared/devices/poly-synth/engine";
+} from "@/registry/bases/devices/poly-synth/device";
+import { createPolySynthEngine } from "@/registry/bases/devices/poly-synth/engine";
 
 class FakeParam {
   value = 0;

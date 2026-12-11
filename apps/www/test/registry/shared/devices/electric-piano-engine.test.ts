@@ -6,8 +6,8 @@ import {
   electricPianoPreset,
   ringSeconds,
   volumeGain,
-} from "@/registry/bases/shared/devices/electric-piano/device";
-import { createElectricPianoEngine } from "@/registry/bases/shared/devices/electric-piano/engine";
+} from "@/registry/bases/devices/electric-piano/device";
+import { createElectricPianoEngine } from "@/registry/bases/devices/electric-piano/engine";
 
 class FakeParam {
   value = 0;

@@ -22,10 +22,7 @@ import {
   isPlayground,
 } from "@/lib/docs/playground/playgrounds";
 import { isBlock, isExpandable } from "@/lib/registry/catalog/is-block";
-import {
-  getRegistryComponent,
-  registryStyleFor,
-} from "@/lib/registry/core/registry";
+import { getRegistryComponent } from "@/lib/registry/core/registry";
 import type { IconLibraryName } from "@/registry/config";
 
 const DEMO_FRAMEWORK = /-(vue|svelte|web)-demo$/;
@@ -193,8 +190,7 @@ function RegistryComponentPreview({
   previewClassName?: string;
   code?: string;
 }) {
-  const style = registryStyleFor(name, styleName);
-  const Component = getRegistryComponent(name, style);
+  const Component = getRegistryComponent(name);
   // The code without its own copy button: the panel's bar copies it.
   const source = React.useCallback(
     (onCode: (code: string) => void, shown: boolean) => (
@@ -205,10 +201,10 @@ function RegistryComponentPreview({
         name={name}
         onCode={onCode}
         showCopyButton={false}
-        styleName={style}
+        styleName={styleName}
       />
     ),
-    [code, iconLibrary, name, style]
+    [code, iconLibrary, name, styleName]
   );
 
   if (!Component) {

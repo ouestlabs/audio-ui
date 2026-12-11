@@ -5,7 +5,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useMidiInput } from "@/registry/bases/shared/hooks/input/use-midi-input";
+import { useMidiInput } from "@/registry/bases/hooks/input/use-midi-input";
 
 /**
  * Connects the page's MIDI input from a preview's bar, for the previews that

@@ -6,23 +6,19 @@ mock.module("@/lib/utils", () => ({
   cn: (...classes: unknown[]) => classes.filter(Boolean).join(" "),
 }));
 
-const { Knob } = await import("@/registry/bases/shared/audio-ui/elements/knob");
-const { Fader } = await import(
-  "@/registry/bases/shared/audio-ui/elements/fader"
-);
+const { Knob } = await import("@/registry/bases/audio-ui/elements/knob");
+const { Fader } = await import("@/registry/bases/audio-ui/elements/fader");
 const { DevicePanel } = await import(
-  "@/registry/bases/shared/audio-ui/panels/device-panel"
+  "@/registry/bases/audio-ui/panels/device-panel"
 );
 const { compressorDevice } = await import(
-  "@/registry/bases/shared/devices/compressor/device"
+  "@/registry/bases/devices/compressor/device"
 );
 const { HARDWARE_CSS } = await import(
-  "@/registry/bases/shared/audio-ui/skins/hardware-css"
+  "@/registry/bases/audio-ui/skins/hardware-css"
 );
-const { NEU_CSS } = await import(
-  "@/registry/bases/shared/audio-ui/skins/neu-css"
-);
-const { AXES } = await import("@/registry/bases/shared/audio-ui/skins/axes");
+const { NEU_CSS } = await import("@/registry/bases/audio-ui/skins/neu-css");
+const { AXES } = await import("@/registry/bases/audio-ui/skins/axes");
 const { plainSkinSheet, skinSheet } = await import("../scripts/skin-css.ts");
 
 afterEach(cleanup);

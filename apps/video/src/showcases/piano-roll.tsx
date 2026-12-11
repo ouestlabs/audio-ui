@@ -4,13 +4,13 @@ import {
   PianoRollKeys,
   PianoRollStrip,
   PianoRollViewport,
-} from "@/registry/bases/shared/audio-ui/elements/piano-roll";
+} from "@/registry/bases/audio-ui/elements/piano-roll";
 import {
   Timeline,
   TimelineMark,
   TimelinePlayhead,
   TimelineRuler,
-} from "@/registry/bases/shared/audio-ui/elements/timeline";
+} from "@/registry/bases/audio-ui/elements/timeline";
 import { ramp } from "../motion.ts";
 
 const STEPS_PER_BEAT = 4;

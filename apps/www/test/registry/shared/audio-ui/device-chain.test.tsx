@@ -14,7 +14,7 @@ mock.module("@tanstack/react-router", () => ({
   useNavigate: () => () => undefined,
 }));
 const { DEVICE_DRAG_TYPE, DeviceChain, DeviceChainSlot } = await import(
-  "@/registry/bases/shared/audio-ui/elements/device-chain"
+  "@/registry/bases/audio-ui/elements/device-chain"
 );
 
 // happy-dom lays nothing out: each test says what is under the pointer.

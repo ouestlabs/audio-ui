@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { audioUi } from "@/registry/bases/shared/audio-ui/_registry";
-import { hooks } from "@/registry/bases/shared/hooks/_registry";
+import { audioUi } from "@/registry/bases/audio-ui/_registry";
+import { hooks } from "@/registry/bases/hooks/_registry";
 import { lib } from "@/registry/lib/_registry";
 import { primitives } from "@/registry/primitives/_registry";
 

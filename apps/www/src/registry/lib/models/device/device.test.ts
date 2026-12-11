@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   type PolySynthState,
   polySynthDevice,
-} from "@/registry/bases/shared/devices/poly-synth/device";
+} from "@/registry/bases/devices/poly-synth/device";
 import { createDeviceControls } from ".";
 
 const controls = () => createDeviceControls(polySynthDevice);
