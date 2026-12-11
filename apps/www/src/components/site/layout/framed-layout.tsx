@@ -1,4 +1,5 @@
 import { PanelLeftIcon, SlidersHorizontalIcon } from "@audio-ui/icons/react";
+import { useMatches } from "@tanstack/react-router";
 import { useShortcutHint } from "@ui-sdk/react/shortcuts";
 import { Suspense, useCallback, useMemo } from "react";
 import {
@@ -34,6 +35,13 @@ import { cn } from "@/lib/utils";
 /** What the bar adds from `lg` while the navigation is shut, from the preference on the page: right from the first paint. */
 const CLOSED_BLOCK = "hidden lg:[html[data-navigation=closed]_&]:block";
 const CLOSED_FLEX = "hidden lg:[html[data-navigation=closed]_&]:flex";
+
+declare module "@tanstack/react-router" {
+  interface StaticDataRouteOption {
+    /** The page's first screen fills the frame to its foot, as the home's editor does: the fade at the foot waits for a scroll. */
+    fillsFrame?: boolean;
+  }
+}
 
 const BOTH_SIDES: readonly Side[] = ["left", "right"];
 const LEFT_SIDE: readonly Side[] = ["left"];
@@ -160,6 +168,9 @@ export function FramedLayout({
   // A page where nothing follows the customizer shows neither it nor its button.
   const scope = useCustomizerScope();
   const customizable = scope !== "none";
+  const fillsFrame = useMatches({
+    select: (matches) => matches.at(-1)?.staticData.fillsFrame === true,
+  });
 
   return (
     <SidebarProvider
@@ -212,7 +223,11 @@ export function FramedLayout({
                   {children}
                 </div>
                 <div aria-hidden="true" className="frame-fade-t" />
-                <div aria-hidden="true" className="frame-fade-b" />
+                <div
+                  aria-hidden="true"
+                  className="frame-fade-b"
+                  data-fills-frame={fillsFrame ? "" : undefined}
+                />
               </FrameContent>
               {footer}
             </Frame>

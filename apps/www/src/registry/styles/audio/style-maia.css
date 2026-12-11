@@ -503,7 +503,7 @@
   }
 
   .cn-timeline-ticks {
-    @apply text-[0.625rem] text-muted-foreground *:border-foreground/30;
+    @apply border-foreground/30 text-[0.625rem] text-muted-foreground;
   }
 
   .cn-timeline-lane {

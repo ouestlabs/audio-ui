@@ -321,10 +321,11 @@
 /*
  * A page whose first screen fills the frame to its foot (the home, its editor under the title): the bottom fade
  * comes in only as the page scrolls, so it never lies over the foot of that screen, and goes out at the end.
+ * The route says so (`staticData.fillsFrame`), never a `:has()` on the scroller: that one made every change in
+ * the page restyle all of it.
  */
 @supports (animation-timeline: scroll()) {
-  [data-scroll-restoration-id="page"]:has(> [data-fills-frame])
-    ~ .frame-fade-b {
+  .frame-fade-b[data-fills-frame] {
     animation:
       frame-fade-in linear both,
       frame-fade-out linear forwards;

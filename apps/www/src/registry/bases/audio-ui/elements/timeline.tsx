@@ -891,10 +891,7 @@ function TimelineTicks({
     scale === "time" ? TimelinePrimitive.TimeTicks : TimelinePrimitive.BarTicks;
   return (
     <Ticks
-      className={cn(
-        "cn-timeline-ticks select-none tabular-nums *:top-auto *:bottom-0 *:h-1 *:border-s *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:ps-1 [&>[data-major]]:leading-5",
-        className
-      )}
+      className={cn("cn-timeline-ticks", className)}
       data-slot="timeline-ticks"
       {...props}
     />
