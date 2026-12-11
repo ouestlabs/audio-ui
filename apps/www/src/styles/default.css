@@ -519,8 +519,8 @@
     padding-inline: 0;
   }
 
-  /* The code scrolls sideways in its panel, fading at the edges it runs past, and keeps its inset at the far end. */
-  [data-rehype-pretty-code-figure]:not(:has([data-code-command])) pre code {
+  /* The code scrolls sideways in its panel, fading at the edges it runs past, and keeps its inset at the far end. An install command's code scrolls in its own frame. Not `:not(:has(...))` on the figure: that made the browser style every block's code again on each node a page inserts. */
+  [data-rehype-pretty-code-figure] pre code:not([data-code-command] *) {
     display: block;
     padding-inline-end: calc(var(--spacing) * 4);
     overflow-x: auto;
