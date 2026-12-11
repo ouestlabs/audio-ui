@@ -1356,6 +1356,8 @@
     border: 1px solid var(--audio-ui-input);
 
     &[aria-pressed="true"] {
+      --icon-accent: currentColor;
+      --icon-record: currentColor;
       color: var(--audio-ui-background);
       background: var(--audio-ui-foreground);
       border-color: var(--audio-ui-foreground);

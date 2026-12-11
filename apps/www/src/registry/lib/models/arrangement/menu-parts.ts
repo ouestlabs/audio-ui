@@ -112,7 +112,7 @@ const PICKER_CLASS =
   "dark cn-popover-content cn-menu-translucent origin-(--transform-origin) isolate w-60 border-0 p-2.5 outline-none transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0";
 /** A hue among the picker's swatches, the button its element holds: ringed while it is the colour. */
 const SWATCH_CLASS =
-  "block size-6 rounded-md style-lyra:rounded-none ring-1 ring-foreground/15 outline-none [background:var(--color-picker-color)] focus-visible:ring-2 focus-visible:ring-ring data-selected:ring-2 data-selected:ring-foreground";
+  "block size-6 rounded-md style-lyra:rounded-none ring-1 ring-foreground/15 outline-none [background:var(--color-picker-color)] focus-visible:ring-2 focus-visible:ring-ring data-[selected]:ring-2 data-[selected]:ring-foreground";
 /** A thumb of the picker, centred on its point, filled with the colour it holds. */
 const THUMB_CLASS =
   "absolute block size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full style-lyra:rounded-none border-2 border-foreground shadow-sm ring-1 ring-background/40 outline-none [background:var(--color-picker-color)] focus-visible:ring-2 focus-visible:ring-ring";

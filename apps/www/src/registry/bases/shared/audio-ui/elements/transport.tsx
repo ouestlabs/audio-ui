@@ -88,7 +88,10 @@ export const transportParts = Object.freeze({
   ),
   "transport-needle":
     "origin-[12.1px_15.1px] [transform-box:view-box] motion-safe:in-data-metronome:in-data-playing:rotate-(--transport-swing)",
-  "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
+  "transport-play": cn(
+    buttonVariants({ size: "icon-sm", variant: "default" }),
+    "[--icon-accent:currentColor]"
+  ),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
     "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
@@ -101,7 +104,7 @@ export const transportParts = Object.freeze({
     "w-16 shrink-0 font-mono text-sm tabular-nums in-data-counting:text-destructive",
   "transport-record": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background! motion-safe:data-counting:animate-pulse motion-safe:data-record-waiting:animate-pulse"
+    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background! aria-pressed:[--icon-record:currentColor] motion-safe:data-counting:animate-pulse motion-safe:data-record-waiting:animate-pulse"
   ),
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":

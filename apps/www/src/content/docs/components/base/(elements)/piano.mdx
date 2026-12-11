@@ -377,7 +377,7 @@ export function Keys({ on, off }: { on: (pitch: number, velocity: number) => voi
       {({ pitches }) =>
         pitches.map((pitch) => (
           <Piano.Key
-            className="rounded-b border bg-background data-[color=black]:z-10 data-[color=black]:h-2/3 data-[color=black]:bg-foreground data-selected:bg-primary"
+            className="rounded-b border bg-background data-[color=black]:z-10 data-[color=black]:h-2/3 data-[color=black]:bg-foreground data-[selected]:bg-primary"
             key={pitch}
             pitch={pitch}
           />
@@ -412,7 +412,7 @@ const emit = defineEmits<{ on: [pitch: number, velocity: number]; off: [pitch: n
         v-for="pitch in state.pitches"
         :key="pitch"
         :pitch="pitch"
-        class="rounded-b border bg-background data-[color=black]:z-10 data-[color=black]:h-2/3 data-[color=black]:bg-foreground data-selected:bg-primary"
+        class="rounded-b border bg-background data-[color=black]:z-10 data-[color=black]:h-2/3 data-[color=black]:bg-foreground data-[selected]:bg-primary"
       />
     </template>
   </Piano.Root>
@@ -439,7 +439,7 @@ const emit = defineEmits<{ on: [pitch: number, velocity: number]; off: [pitch: n
 >
   {#snippet children(state)}
     {#each state.pitches as pitch (pitch)}
-      <Piano.Key class="rounded-b border bg-background data-[color=black]:z-10 data-[color=black]:h-2/3 data-[color=black]:bg-foreground data-selected:bg-primary" {pitch} />
+      <Piano.Key class="rounded-b border bg-background data-[color=black]:z-10 data-[color=black]:h-2/3 data-[color=black]:bg-foreground data-[selected]:bg-primary" {pitch} />
     {/each}
   {/snippet}
 </Piano.Root>

@@ -367,7 +367,7 @@ export function Drums({ play }: { play: (name: string, velocity: number) => void
   return (
     <Pad.Root className="grid grid-cols-2 gap-2" columns={2} onPadOn={(value, { velocity }) => play(value, velocity)}>
       {KIT.map((name) => (
-        <Pad.Item className="size-20 rounded-md bg-muted data-selected:bg-primary" key={name} value={name}>
+        <Pad.Item className="size-20 rounded-md bg-muted data-[selected]:bg-primary" key={name} value={name}>
           {name}
         </Pad.Item>
       ))}
@@ -390,7 +390,7 @@ const emit = defineEmits<{ play: [name: string, velocity: number] }>();
 
 <template>
   <Pad.Root class="grid grid-cols-2 gap-2" :columns="2" @pad-on="(value, { velocity }) => emit('play', value, velocity)">
-    <Pad.Item v-for="name in kit" :key="name" :value="name" class="size-20 rounded-md bg-muted data-selected:bg-primary">
+    <Pad.Item v-for="name in kit" :key="name" :value="name" class="size-20 rounded-md bg-muted data-[selected]:bg-primary">
       {{ name }}
     </Pad.Item>
   </Pad.Root>
@@ -411,7 +411,7 @@ const emit = defineEmits<{ play: [name: string, velocity: number] }>();
 
 <Pad.Root class="grid grid-cols-2 gap-2" columns={2} onPadOn={(value, { velocity }) => play(value, velocity)}>
   {#each kit as name (name)}
-    <Pad.Item class="size-20 rounded-md bg-muted data-selected:bg-primary" value={name}>{name}</Pad.Item>
+    <Pad.Item class="size-20 rounded-md bg-muted data-[selected]:bg-primary" value={name}>{name}</Pad.Item>
   {/each}
 </Pad.Root>
 ```

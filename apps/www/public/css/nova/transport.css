@@ -613,7 +613,6 @@
   align-items: center;
   justify-content: center;
   border-radius: min(var(--radius-md), 12px);
-  border-radius: var(--radius);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -632,6 +631,7 @@
   outline-style: none;
   -webkit-user-select: none;
   user-select: none;
+  --icon-accent: currentColor;
   &:hover {
     @media (hover: hover) {
       background-color: var(--primary);
@@ -1074,6 +1074,9 @@
   }
   &[aria-pressed="true"] {
     color: var(--background) !important;
+  }
+  &[aria-pressed="true"] {
+    --icon-record: currentColor;
   }
   @media (prefers-reduced-motion: no-preference) {
     &[data-counting] {

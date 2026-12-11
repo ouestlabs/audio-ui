@@ -117,7 +117,7 @@ function Pads({
         {PADS.pads.map((pad) => (
           <PadItem
             aria-keyshortcuts={letters.get(pad.id)}
-            className="relative aspect-auto after:pointer-events-none after:absolute after:end-2 after:top-2 after:font-mono after:text-[0.625rem] after:opacity-70 after:content-[attr(data-computer-key)] data-chosen:not-data-selected:border-foreground/50"
+            className="relative aspect-auto after:pointer-events-none after:absolute after:end-2 after:top-2 after:font-mono after:text-[0.625rem] after:opacity-70 after:content-[attr(data-computer-key)] data-chosen:not-data-[selected]:border-foreground/50"
             data-chosen={pad.id === picked ? "" : undefined}
             data-computer-key={letters.get(pad.id)}
             key={pad.id}

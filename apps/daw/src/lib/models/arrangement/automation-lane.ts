@@ -142,7 +142,7 @@ const HIT_CLASS =
   "cursor-pointer stroke-transparent [pointer-events:stroke] [stroke-width:12] pointer-coarse:[stroke-width:24] in-data-drawing:cursor-crosshair";
 /** A point: the waveform's flat square, filled while the keys are on it, its reach wider than it. */
 const POINT_CLASS =
-  "pointer-events-auto absolute size-2 -translate-1/2 cursor-grab border border-(--automation-color) bg-background after:absolute after:-inset-1.5 data-selected:bg-(--automation-color) in-data-[dragging]:cursor-grabbing in-data-drawing:cursor-crosshair";
+  "pointer-events-auto absolute size-2 -translate-1/2 cursor-grab border border-(--automation-color) bg-background after:absolute after:-inset-1.5 data-[selected]:bg-(--automation-color) in-data-[dragging]:cursor-grabbing in-data-drawing:cursor-crosshair";
 /** The handle at the middle of a segment that rises or falls, which bends it: round, as the envelope's, ringed while it is dragged. */
 const CURVE_CLASS =
   "pointer-events-auto absolute size-2.5 -translate-1/2 cursor-ns-resize rounded-full border border-(--automation-color) bg-background after:absolute after:-inset-1.5 hover:ring-4 hover:ring-ring/30 data-dragging:ring-4 data-dragging:ring-ring/30 pointer-coarse:after:-inset-3 in-data-drawing:cursor-crosshair";
