@@ -412,7 +412,7 @@
       border-radius: max(calc(var(--frame-radius) - 3px), 0px);
     }
 
-    [data-slot="copy-button"] {
+    [data-part="copy-button"] {
       top: calc(2px + var(--spacing) * 2);
       right: calc(2px + var(--spacing) * 2);
       background-color: var(--site-background);
@@ -420,7 +420,7 @@
     }
 
     /* In a header: the same size and the same line as the buttons beside it. */
-    &:has([data-rehype-pretty-code-title]) [data-slot="copy-button"] {
+    &:has([data-rehype-pretty-code-title]) [data-part="copy-button"] {
       top: calc(1px + var(--spacing) * 1.25) !important;
       right: calc(var(--spacing) * 2) !important;
       width: calc(var(--spacing) * 8);
