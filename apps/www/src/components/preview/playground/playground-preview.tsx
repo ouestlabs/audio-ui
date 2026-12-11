@@ -190,15 +190,18 @@ export function PlaygroundSource({
   framework,
   name,
   onCode,
+  shown = true,
 }: {
   framework: Framework;
   name: PlaygroundName;
   onCode: (code: string) => void;
+  /** Whether the code is drawn: a panel not opened yet only reports it. */
+  shown?: boolean;
 }) {
   const [values] = usePlayground(name);
   const { code, language } = codeOf(name, framework, values, useLook());
   useEffect(() => {
     onCode(code);
   }, [code, onCode]);
-  return <HighlightedCode code={code} language={language} />;
+  return shown ? <HighlightedCode code={code} language={language} /> : null;
 }

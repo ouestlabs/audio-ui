@@ -19,9 +19,10 @@ function StackedFile({
   path: string;
 }) {
   const source = useCallback(
-    (onCode: (code: string) => void) => (
+    (onCode: (code: string) => void, shown: boolean) => (
       <DocsComponentSource
         file={index}
+        hidden={!shown}
         language={EXTENSION.exec(path)?.[1]}
         name={name}
         onCode={onCode}
