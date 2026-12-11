@@ -79,6 +79,17 @@ const describeValue = (value: number, axis: "x" | "y") =>
 const clampGain = (gainDb: number) =>
   Math.min(MAX_DB, Math.max(-MAX_DB, gainDb));
 
+/** One response a band, kept while the band is the same object: a band that does not move keeps its function, and the plot does not sample it again. */
+const bandResponses = new WeakMap<Band, (hz: number) => number>();
+const responseOf = (band: Band) => {
+  let response = bandResponses.get(band);
+  if (!response) {
+    response = biquadResponse(band);
+    bandResponses.set(band, response);
+  }
+  return response;
+};
+
 interface BandHandleProps {
   active: boolean;
   bands: readonly EqBand[];
@@ -344,10 +355,7 @@ export default function PlotDemo() {
   const [editing, setEditing] = useState<number | null>(null);
   const selected = Math.min(selectedRaw, Math.max(0, bands.length - 1));
   const response = useMemo(() => eqResponse(bands), [bands]);
-  const bandCurves = useMemo(
-    () => bands.map((item) => biquadResponse(item)),
-    [bands]
-  );
+  const bandCurves = useMemo(() => bands.map(responseOf), [bands]);
   const addBand = useCallback((frequency: number, gainDb: number) => {
     setBands((current) => {
       if (current.length >= MAX_BANDS) {

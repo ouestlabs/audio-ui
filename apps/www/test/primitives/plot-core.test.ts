@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { checkServer, mount } from "@ui-sdk/core/testing";
 import {
   bandOf,
+  curveOf,
   lineOf,
   type PlotAxis,
   type PlotPoint,
@@ -47,6 +48,29 @@ function handle(options: Record<string, unknown> = {}, extra = "") {
 
 const valueOfHandle = (view: ReturnType<typeof handle>["view"]) =>
   view.api.handleView(view.state, { handle: "cutoff" }).value;
+
+describe("a curve's path", () => {
+  it("samples a function once for the same axes, and again for another function or other axes", () => {
+    let calls = 0;
+    const fn = (hz: number) => {
+      calls += 1;
+      return Math.log10(hz) * 10;
+    };
+    const line = curveOf(axes, fn);
+    const sampled = calls;
+    expect(sampled).toBeGreaterThan(0);
+    // The same axes, written anew: what the plot hands a curve at each render.
+    expect(curveOf({ x: { ...log }, y: { ...linear } }, fn)).toBe(line);
+    // An area under the same function closes the line it drew.
+    expect(curveOf(axes, fn, undefined, 0)).toBe(`${line} L 1 1 L 0 1 Z`);
+    expect(calls).toBe(sampled);
+    curveOf({ x: log, y: { max: 50, min: 0, scale: "linear" } }, fn);
+    expect(calls).toBeGreaterThan(sampled);
+    const before = calls;
+    curveOf(axes, (hz) => fn(hz));
+    expect(calls).toBeGreaterThan(before);
+  });
+});
 
 describe("the plot's axes", () => {
   it("place a value along a linear axis and bring it back", () => {

@@ -181,8 +181,7 @@ function curvePath(
   fn: (x: number) => number,
   x: PlotAxis,
   y: PlotAxis,
-  samples: number,
-  fillTo?: number
+  samples: number
 ) {
   const count = Math.max(2, Math.round(samples));
   const grid = Array.from({ length: count }, (_, index) => index / (count - 1));
@@ -193,8 +192,21 @@ function curvePath(
   const points = adaptiveSamples(height, grid, TOLERANCE).map(
     ([along, up]) => `${round(along)} ${round(1 - up)}`
   );
-  return closed(`M ${points.join(" L ")}`, y, fillTo);
+  return `M ${points.join(" L ")}`;
 }
+
+/**
+ * The line each function was last drawn to, with the axes and samples it was
+ * drawn over: a curve whose function did not change is not sampled again,
+ * and an area and a line drawn from one function sample it once.
+ */
+const drawnCurves = new WeakMap<
+  (x: number) => number,
+  { path: string; samples: number; x: PlotAxis; y: PlotAxis }
+>();
+
+const sameAxis = (a: PlotAxis, b: PlotAxis) =>
+  a.min === b.min && a.max === b.max && a.scale === b.scale;
 
 /**
  * An SVG path through `values` spread evenly across the whole x axis, in the
@@ -678,13 +690,26 @@ export const ticksOf = (
   }));
 };
 
-/** The path of a curve, in the 1 by 1 box with y going up: what a `curve` part draws. */
+/** The path of a curve, in the 1 by 1 box with y going up: what a `curve` part draws. A function is sampled again only once it is another one, or the axes change. */
 export const curveOf = (
   axes: PlotState["axes"],
   fn: (x: number) => number,
-  samples?: number,
+  samples = 256,
   fillTo?: number
-) => curvePath(fn, axes.x, axes.y, samples ?? 256, fillTo);
+) => {
+  const last = drawnCurves.get(fn);
+  if (
+    last &&
+    last.samples === samples &&
+    sameAxis(last.x, axes.x) &&
+    sameAxis(last.y, axes.y)
+  ) {
+    return closed(last.path, axes.y, fillTo);
+  }
+  const path = curvePath(fn, axes.x, axes.y, samples);
+  drawnCurves.set(fn, { path, samples, x: axes.x, y: axes.y });
+  return closed(path, axes.y, fillTo);
+};
 
 /** The path of a trace of `values`: what a `trace` part draws. */
 export const traceOf = (
