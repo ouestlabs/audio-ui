@@ -431,3 +431,35 @@ describe("the waveform on the server", () => {
     checkServer(waveform, { defaultValue: 50, duration: 100 }, markup);
   });
 });
+
+describe("the grid", () => {
+  it("draws no line at the window's edges: the frame around the sound draws them", () => {
+    const width = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "clientWidth"
+    );
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+      configurable: true,
+      get: () => 400,
+    });
+    const { view } = make(
+      { duration: 8 },
+      '<root aria-label="Take"><control><grid/></control></root>'
+    );
+    try {
+      const lefts = [
+        ...view.root.querySelectorAll<HTMLElement>(
+          '[data-slot="waveform-grid-line"]'
+        ),
+      ].map((line) => line.style.left);
+      expect(lefts.length).toBeGreaterThan(0);
+      expect(lefts).not.toContain("0%");
+      expect(lefts).not.toContain("100%");
+    } finally {
+      view.unmount();
+      if (width) {
+        Object.defineProperty(HTMLElement.prototype, "clientWidth", width);
+      }
+    }
+  });
+});

@@ -2751,7 +2751,7 @@ function Picture({
     },
     [ask, selection]
   );
-  // The channels in one row are inked in the theme's own colours, the first over the second; the playhead is its line alone, with no thumb; the caret shows where the keys are, with no ring around the sound. The sound fills the height it is given, and half its width where nothing gives one, in every view.
+  // The channels in one row are inked in the theme's own colours, the first over the second; the playhead is its line alone, with no thumb; the caret shows where the keys are, with no ring around the sound. The sound fills the height it is given, and half its width where nothing gives one, in every view; a line at its left, as the level ruler has one at its right, frames it zoomed in or not.
   return (
     <ContextMenu>
       <ContextMenuTrigger
@@ -2763,7 +2763,7 @@ function Picture({
         <Waveform
           aria-label="Song"
           channels={audio.channels}
-          className="aspect-2/1 h-auto min-h-0 self-stretch rounded-none has-focus-visible:ring-0"
+          className="aspect-2/1 h-auto min-h-0 self-stretch rounded-none shadow-[inset_1px_0_0_var(--border)] has-focus-visible:ring-0"
           controller={commands}
           cues={audio.cues}
           duration={audio.duration}

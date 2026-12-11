@@ -2723,9 +2723,13 @@ function followOthers(el: HTMLElement, store: Store<WaveformState>) {
 
 const SVG = "http://www.w3.org/2000/svg";
 
-/** The ramps of an edit over a row `height` px high, each mirrored about silence as the sound is. */
-function drawRamps(el: HTMLElement, state: WaveformState, edit: WaveformEdit) {
-  const height = el.clientHeight;
+/** The ramps of an edit over `el`, `height` px high, each mirrored about silence as the sound is. */
+function drawRamps(
+  el: HTMLElement,
+  state: WaveformState,
+  edit: WaveformEdit,
+  height: number
+) {
   const [start, end] = shownOf(state);
   const rows = state.tracks.length
     ? [[0, height] as const]
@@ -2782,6 +2786,17 @@ function labelledAt(
   return handle === "gain" ? (held[0] + held[1]) / 2 : editAt(state, handle);
 }
 
+/** Places `label` clear of its edge's line, at `share` of a surface `width` px wide: after it, or before it with no room left in the window. */
+function placeClear(label: HTMLElement, share: number, width: number) {
+  const edge = share * width;
+  const after = edge + LABEL_GAP;
+  const left =
+    after + label.offsetWidth > width
+      ? edge - LABEL_GAP - label.offsetWidth
+      : after;
+  label.style.left = `${Math.max(left, LABEL_GAP)}px`;
+}
+
 /**
  * Writes in `el` what the handle of an edit does while the pointer or the
  * focus is on it, and draws the edit being made from it, with its words.
@@ -2793,14 +2808,28 @@ function followEdit(
   describe: () => DescribeEdit | undefined
 ) {
   let drawn: unknown[] = [];
+  // Its label is placed in pixels: placed again with the surface.
+  const size = sizeOf(el, () => paint());
+  const clear = () => {
+    if (drawn.length > 0) {
+      drawn = [];
+      el.replaceChildren();
+    }
+  };
   const paint = () => {
     const state = store.get();
     const { cue, duration, edit, editing } = state;
     const { fadeCurve, levels, moving, pointed } = state;
     const handle = editing === "gain-line" ? null : (editing ?? pointed);
+    // With nothing to label, nothing to measure.
+    if (!handle) {
+      clear();
+      return;
+    }
     const held = selectionShown(state);
     const next = [duration, edit, editing, fadeCurve, levels, moving, handle];
-    const window = [...shownOf(state), ...(held ?? []), el.clientHeight];
+    const { height, width } = size.get();
+    const window = [...shownOf(state), ...(held ?? []), height];
     const all = [...next, cue, ...window];
     if (
       all.length === drawn.length &&
@@ -2810,7 +2839,7 @@ function followEdit(
     }
     drawn = all;
     const at = labelledAt(state, handle);
-    if (!handle || at === null) {
+    if (at === null) {
       el.replaceChildren();
       return;
     }
@@ -2823,25 +2852,19 @@ function followEdit(
     label.textContent = handleText(state, handle, describe());
     el.replaceChildren(
       ...(editing && edit && state.view === "wave"
-        ? drawRamps(el, state, edit)
+        ? drawRamps(el, state, edit, height)
         : []),
       label
     );
     if (handle === "move" || handle === "cue" || handle === "length") {
-      // Clear of the edge's line: after it, or before it with no room left in the window.
-      const edge = share * el.clientWidth;
-      const after = edge + LABEL_GAP;
-      const left =
-        after + label.offsetWidth > el.clientWidth
-          ? edge - LABEL_GAP - label.offsetWidth
-          : after;
-      label.style.left = `${Math.max(left, LABEL_GAP)}px`;
+      placeClear(label, share, width);
     }
   };
   paint();
   const off = store.subscribe(paint);
   return () => {
     off();
+    size.stop();
     el.replaceChildren();
   };
 }
@@ -9575,14 +9598,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
           style: css(overlay),
         }),
         bind: (el, part) =>
-          followTicks(el, part.store, "waveform-grid-line", (state, width) =>
-            frameTicks(
-              shownOf(state),
+          followTicks(el, part.store, "waveform-grid-line", (state, width) => {
+            const [start, end] = shownOf(state);
+            // A line on an edge of the window would double the frame around the sound.
+            return frameTicks(
+              [start, end],
               width,
               state.frameLook.grid,
               nyquistOf(state) * 2
-            )
-          ),
+            ).filter(({ value }) => value > start && value < end);
+          }),
         state: (state: WaveformState) => publicState(state),
       }),
       // Lines behind the sound at the level ruler's levels.
