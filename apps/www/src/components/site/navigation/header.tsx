@@ -21,19 +21,21 @@ import { cn } from "@/lib/utils";
 // The tree the layout's loader reads on the server. Reading `source` here would ship every docs page and its demos to every page.
 type PageTree = ReturnType<typeof source.getPageTree>;
 
-/** The wordmark, a link home. pl-2: the mark's own margin and round edge make 10px read wider than the right side. */
+/** The wordmark, a link home. */
 const LOGO_CLASS =
-  "flex h-8 shrink-0 items-center rounded-lg pr-2.5 pl-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+  "flex shrink-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+/** The wordmark fills its link: the mark answers the pointer over its whole box. pl-2: the mark's own margin and round edge make 10px read wider than the right side. */
+const WORDMARK_CLASS = "h-full flex-1 pr-2.5 pl-2 text-foreground";
 
 function SiteLogo() {
   return (
     <Link
       aria-label="audio/ui home"
-      className={LOGO_CLASS}
+      className={cn(LOGO_CLASS, "h-8 flex-1")}
       draggable={false}
       to="/"
     >
-      <Wordmark className="text-foreground text-xl" slot="sidebar" />
+      <Wordmark className={cn(WORDMARK_CLASS, "text-xl")} slot="sidebar" />
     </Link>
   );
 }
@@ -131,12 +133,12 @@ export function SiteHeader({
           ) : null}
           <Link
             aria-label="audio/ui home"
-            className={cn(LOGO_CLASS, "max-md:hidden")}
+            className={cn(LOGO_CLASS, "self-stretch max-md:hidden")}
             draggable={false}
             to="/"
           >
             <Wordmark
-              className="text-foreground text-xl sm:text-2xl"
+              className={cn(WORDMARK_CLASS, "text-xl sm:text-2xl")}
               slot="header"
             />
           </Link>
