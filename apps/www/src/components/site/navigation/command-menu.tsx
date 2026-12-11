@@ -73,18 +73,6 @@ export function CommandMenu({
 }) {
   const router = useRouter();
   const isMac = useIsMac();
-  // The pages of the reader's framework alone.
-  const [framework] = useFramework();
-  const shownGroups = React.useMemo(
-    () =>
-      groups
-        .map((group) => ({
-          ...group,
-          pages: group.pages.filter((page) => shownTo(page.url, framework)),
-        }))
-        .filter((group) => group.pages.length > 0),
-    [framework, groups]
-  );
   const [config] = useConfig();
   const [open, setOpen] = React.useState(false);
   const trigger = React.useRef<HTMLButtonElement>(null);
@@ -233,69 +221,13 @@ export function CommandMenu({
                   title="No results found"
                 />
               </CommandEmpty>
-              {navItems && navItems.length > 0 && (
-                <CommandGroup
-                  className="p-0! **:data-[slot=command-group-label]:scroll-mt-16 **:data-[slot=command-group-label]:p-3! **:data-[slot=command-group-label]:pb-1!"
-                  heading="Pages"
-                >
-                  {navItems.map((item) => (
-                    <CommandMenuItem
-                      disabled={item.soon}
-                      highlightType="page"
-                      href={item.soon ? undefined : item.href}
-                      key={item.href}
-                      keywords={["nav", "navigation", item.label.toLowerCase()]}
-                      onHighlight={highlight}
-                      onNavigate={navigate}
-                      value={`Navigation ${item.label}`}
-                    >
-                      <BookOpenIcon />
-                      <span
-                        className={cn(
-                          "min-w-0 flex-1 truncate",
-                          item.soon && "opacity-50"
-                        )}
-                      >
-                        {item.label}
-                      </span>
-                      {item.soon ? (
-                        <span className="site-rounded-sm ml-auto bg-site-muted px-1.5 py-0.5 font-medium text-[10px] text-site-muted-foreground leading-none">
-                          Soon
-                        </span>
-                      ) : null}
-                    </CommandMenuItem>
-                  ))}
-                </CommandGroup>
-              )}
-              {shownGroups.map((group) => (
-                <CommandGroup
-                  className="p-0! **:data-[slot=command-group-label]:scroll-mt-16 **:data-[slot=command-group-label]:p-3! **:data-[slot=command-group-label]:pb-1!"
-                  heading={group.name}
-                  key={group.id}
-                >
-                  {group.pages.map((item) => (
-                    <CommandMenuItem
-                      highlightPayload={
-                        item.isComponent
-                          ? `${packageManager} dlx shadcn@latest add ${item.url.split("/").pop()}`
-                          : ""
-                      }
-                      highlightType={item.isComponent ? "component" : "page"}
-                      href={item.url}
-                      key={item.url}
-                      keywords={item.isComponent ? ["component"] : undefined}
-                      onHighlight={highlight}
-                      onNavigate={navigate}
-                      value={item.name ? `${group.name} ${item.name}` : ""}
-                    >
-                      {item.isComponent ? <ComponentIcon /> : <BookOpenIcon />}
-                      <span className="min-w-0 flex-1 truncate">
-                        {item.name}
-                      </span>
-                    </CommandMenuItem>
-                  ))}
-                </CommandGroup>
-              ))}
+              <CommandMenuPages
+                groups={groups}
+                navItems={navItems}
+                onHighlight={highlight}
+                onNavigate={navigate}
+                packageManager={packageManager}
+              />
             </CommandList>
           </FrameContent>
         </Command>
@@ -325,6 +257,102 @@ export function CommandMenu({
         </FrameFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+const GROUP_CLASS =
+  "p-0! **:data-[slot=command-group-label]:scroll-mt-16 **:data-[slot=command-group-label]:p-3! **:data-[slot=command-group-label]:pb-1!";
+
+/**
+ * The menu's pages, those of the reader's framework alone. Made once the menu
+ * shows them: a closed menu, on every page, renders none of its hundreds of
+ * entries as the reader goes from page to page.
+ */
+function CommandMenuPages({
+  groups,
+  navItems,
+  onHighlight,
+  onNavigate,
+  packageManager,
+}: {
+  groups: CommandMenuGroup[];
+  navItems?: { href: string; label: string; soon?: boolean }[];
+  onHighlight: (type: HighlightType, payload: string) => void;
+  onNavigate: (href: string) => void;
+  packageManager: string;
+}) {
+  const [framework] = useFramework();
+  const shownGroups = React.useMemo(
+    () =>
+      groups
+        .map((group) => ({
+          ...group,
+          pages: group.pages.filter((page) => shownTo(page.url, framework)),
+        }))
+        .filter((group) => group.pages.length > 0),
+    [framework, groups]
+  );
+  return (
+    <>
+      {navItems && navItems.length > 0 && (
+        <CommandGroup className={GROUP_CLASS} heading="Pages">
+          {navItems.map((item) => (
+            <CommandMenuItem
+              disabled={item.soon}
+              highlightType="page"
+              href={item.soon ? undefined : item.href}
+              key={item.href}
+              keywords={["nav", "navigation", item.label.toLowerCase()]}
+              onHighlight={onHighlight}
+              onNavigate={onNavigate}
+              value={`Navigation ${item.label}`}
+            >
+              <BookOpenIcon />
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate",
+                  item.soon && "opacity-50"
+                )}
+              >
+                {item.label}
+              </span>
+              {item.soon ? (
+                <span className="site-rounded-sm ml-auto bg-site-muted px-1.5 py-0.5 font-medium text-[10px] text-site-muted-foreground leading-none">
+                  Soon
+                </span>
+              ) : null}
+            </CommandMenuItem>
+          ))}
+        </CommandGroup>
+      )}
+      {shownGroups.map((group) => (
+        <CommandGroup
+          className={GROUP_CLASS}
+          heading={group.name}
+          key={group.id}
+        >
+          {group.pages.map((item) => (
+            <CommandMenuItem
+              highlightPayload={
+                item.isComponent
+                  ? `${packageManager} dlx shadcn@latest add ${item.url.split("/").pop()}`
+                  : ""
+              }
+              highlightType={item.isComponent ? "component" : "page"}
+              href={item.url}
+              key={item.url}
+              keywords={item.isComponent ? ["component"] : undefined}
+              onHighlight={onHighlight}
+              onNavigate={onNavigate}
+              value={item.name ? `${group.name} ${item.name}` : ""}
+            >
+              {item.isComponent ? <ComponentIcon /> : <BookOpenIcon />}
+              <span className="min-w-0 flex-1 truncate">{item.name}</span>
+            </CommandMenuItem>
+          ))}
+        </CommandGroup>
+      ))}
+    </>
   );
 }
 
