@@ -33,11 +33,18 @@ export function FilePanel({
   onCode?: (code: string) => void;
   /** Where the file lands (`components/audio-ui/knob/core.ts`), or its name. */
   path: string;
-  /** The code, given where to report it once loaded. */
-  source: (onCode: (code: string) => void) => ReactNode;
+  /** The code, given where to report it once loaded, and whether to draw it: a panel not opened yet only loads it, for its copy button. */
+  source: (onCode: (code: string) => void, shown: boolean) => ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [code, setOwnCode] = useState<string>();
+  // Drawn once opened, and kept: its highlighted code can be thousands of elements a closed panel never shows.
+  const [opened, setOpened] = useState(false);
+  const onOpenChange = useCallback((open: boolean) => {
+    if (open) {
+      setOpened(true);
+    }
+  }, []);
   const setCode = useCallback(
     (loaded: string) => {
       setOwnCode(loaded);
@@ -55,6 +62,7 @@ export function FilePanel({
   const folder = parts.at(-1);
   return (
     <Collapsible
+      onOpenChange={onOpenChange}
       render={
         <FrameContent
           className={cn(
@@ -95,7 +103,7 @@ export function FilePanel({
         ) : null}
       </div>
       <CollapsibleContent className="overflow-hidden" keepMounted>
-        {near ? source(setCode) : null}
+        {near ? source(setCode, opened) : null}
       </CollapsibleContent>
     </Collapsible>
   );

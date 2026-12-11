@@ -1,10 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { cloudflare } from "@cloudflare/vite-plugin";
+import babel from "@rolldown/plugin-babel";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { devtools } from "@tanstack/devtools-vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import react from "@vitejs/plugin-react";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import vue from "@vitejs/plugin-vue";
 import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { defineConfig } from "vite";
@@ -76,6 +77,8 @@ export default defineConfig({
       },
     }),
     react(),
+    // React Compiler: components and hooks memoized at build time, as the Next.js site had them.
+    babel({ presets: [reactCompilerPreset()] }),
   ],
   // The source is public, so its maps can be too: served beside the chunks, they
   // let PostHog read an error's frames with no upload step. Only an open DevTools loads them.

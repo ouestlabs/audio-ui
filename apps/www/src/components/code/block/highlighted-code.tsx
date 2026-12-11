@@ -3,6 +3,7 @@ import {
   renderTokens,
 } from "@tanstack/highlight/core";
 import type * as React from "react";
+import { useMemo } from "react";
 import { highlighter } from "@/lib/code/highlighter";
 
 /** Renders the highlighter's nodes as elements, each keyed by where its text starts in the code. */
@@ -58,7 +59,11 @@ export function HighlightedCode({
   code: string;
   language?: string;
 }) {
-  const { elements, lang } = highlightedElements(code, language);
+  // Tokenized again only when the code changes: a render of what holds it does not.
+  const { elements, lang } = useMemo(
+    () => highlightedElements(code, language),
+    [code, language]
+  );
   return (
     <pre
       className={`th-code th-code--${lang} th-code--line-numbers`}

@@ -52,11 +52,12 @@ function PlaygroundComponentPreview({
   const framework = frameworkOfDemo(name);
   const { file } = codeOf(playground, framework, {});
   const source = React.useCallback(
-    (onCode: (code: string) => void) => (
+    (onCode: (code: string) => void, shown: boolean) => (
       <PlaygroundSource
         framework={framework}
         name={playground}
         onCode={onCode}
+        shown={shown}
       />
     ),
     [framework, playground]
@@ -196,9 +197,10 @@ function RegistryComponentPreview({
   const Component = getRegistryComponent(name, style);
   // The code without its own copy button: the panel's bar copies it.
   const source = React.useCallback(
-    (onCode: (code: string) => void) => (
+    (onCode: (code: string) => void, shown: boolean) => (
       <ComponentSource
         code={code}
+        hidden={!shown}
         iconLibrary={iconLibrary}
         name={name}
         onCode={onCode}

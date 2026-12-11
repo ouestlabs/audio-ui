@@ -46,7 +46,7 @@ export function ComponentPreviewTabs({
   /** The registry name of what is shown. */
   name: string;
   /** The code, given where to report it once loaded: the panel's copy button copies it, open or closed. */
-  source: (onCode: (code: string) => void) => React.ReactNode;
+  source: (onCode: (code: string) => void, shown: boolean) => React.ReactNode;
 }) {
   const previewRef = React.useRef<HTMLDivElement>(null);
   // The file as the registry names it (`knob-demo.js`), known before anything loads: the bar never changes once drawn.
@@ -59,11 +59,13 @@ export function ComponentPreviewTabs({
   // elements, pointer listeners, etc.). Defer mounting each one until it's
   // near the viewport, same pattern as the components catalog grid
   // (component-card-container.tsx), to keep docs pages from feeling laggy.
-  const hasBeenVisible = useIntersectionObserver(previewRef, {
+  const near = useIntersectionObserver(previewRef, {
     freezeOnceVisible: true,
     rootMargin: "800px",
     threshold: 0,
   });
+  // Mounted in a render React can pause: a demo mounted at once held the page in one long task.
+  const hasBeenVisible = React.useDeferredValue(near);
 
   const hosted = usePreviewHost(expand);
   const shown = expand ? (

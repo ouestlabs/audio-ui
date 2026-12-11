@@ -25,6 +25,8 @@ export interface ComponentSourceProps {
   eventName?: "copy_component_code";
   /** Which file of the registry item to show, when it installs several. @default 0 */
   file?: number;
+  /** Loads the code and reports it to `onCode`, but shows nothing: for a panel not opened yet, whose highlighted code would be thousands of elements no one sees. */
+  hidden?: boolean;
   iconLibrary?: IconLibraryName;
   language?: string;
   maxLines?: number;
@@ -41,6 +43,7 @@ export function ComponentSource({
   name,
   src,
   file = 0,
+  hidden = false,
   title,
   language,
   className,
@@ -155,6 +158,10 @@ export function ComponentSource({
       onCode?.(code);
     }
   }, [code, onCode]);
+
+  if (hidden) {
+    return null;
+  }
 
   if (isLoading) {
     // The room the code takes, with nothing moving in it.
