@@ -100,7 +100,7 @@ const press = (type: string, clientY: number) =>
   });
 
 describe("the level ruler", () => {
-  it("has one row for every channel of a wave in one lane, and one each in a spectrogram or with tracks", () => {
+  it("has one row for every channel in one lane, in every view, and one each split or with tracks", () => {
     const counted = (options: Record<string, unknown>) => {
       const { rows, unmount } = make({
         waveLook: { lanes: "one" },
@@ -114,8 +114,12 @@ describe("the level ruler", () => {
       return found;
     };
     expect(counted({})).toEqual([1, 0]);
+    expect(counted({ view: "spectrogram" })).toEqual([1, 0]);
+    expect(counted({ view: "notes" })).toEqual([1, 0]);
     expect(counted({ waveLook: { lanes: "split" } })).toEqual([2, 1]);
-    expect(counted({ view: "spectrogram" })).toEqual([2, 1]);
+    expect(
+      counted({ view: "spectrogram", waveLook: { lanes: "split" } })
+    ).toEqual([2, 1]);
     const tracks = ["Kick", "Snare"].map((name) => ({
       channels: [new Float32Array(8)],
       name,

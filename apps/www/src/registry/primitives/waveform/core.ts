@@ -493,10 +493,11 @@ const WHEEL_UNIT = [1, 16, 400] as const;
  * primitive's own; the painters of the wave and the spectrogram are given in
  * `paint`.
  *
- * The position reaches the DOM in one place, the Root's `bind`: the
- * `--waveform-position` CSS variable the playhead and thumb follow, the store
- * the painters read, and the input assistive technology reads. A live `source`
- * therefore paints every frame with no render.
+ * The position reaches the DOM from one place, the Root's `bind`: the store
+ * the painters read, from which the playhead and thumb write the
+ * `--waveform-position` CSS variable they follow on themselves alone, and the
+ * input assistive technology reads. A live `source` therefore paints every
+ * frame with no render, restyling only the parts that stand at the position.
  *
  * A region is named, by its `region` prop, and holds a value of its own.
  * What it reports goes through the Root, `onRegionChange` and
@@ -511,6 +512,23 @@ export type WaveformRegionValue = RangeValue;
 const noop = () => undefined;
 
 const POSITION_PROPERTY = "--waveform-position";
+
+/**
+ * Writes the position's share on `el`, a part that stands at it, outside any
+ * render: as the position moves, that part restyles and nothing around it.
+ */
+function followPosition(el: HTMLElement, position: Store<number>) {
+  let written = "";
+  const paint = () => {
+    const share = percentOf(position.get());
+    if (share !== written) {
+      written = share;
+      el.style.setProperty(POSITION_PROPERTY, share);
+    }
+  };
+  paint();
+  return position.subscribe(paint);
+}
 
 /** A share of the track is meaningful whatever unit `duration` is in. */
 const describeAsPercent = (value: number, duration: number) =>
@@ -1583,11 +1601,25 @@ function nyquistOf({ channels = [], duration, tracks }: WaveformState) {
   return duration > 0 && longest ? longest / duration / 2 : 22_050;
 }
 
-/** How many rows there are: a track each, a channel each, or one for every channel of a wave. */
-const rowCount = ({ channels, tracks, view, waveLook }: WaveformState) =>
-  !tracks.length && view === "wave" && waveLook.lanes === "one"
-    ? 1
-    : channels?.length || 1;
+/** How many rows there are: a track each, or a channel each, or one for every channel in every view with `lanes` at `one`. */
+const rowCount = ({ channels, tracks, waveLook }: WaveformState) =>
+  !tracks.length && waveLook.lanes === "one" ? 1 : channels?.length || 1;
+
+/** Whether a sound's channels share one row: they are drawn as one, the spectrogram of their mix. */
+const merged = (state: WaveformState) =>
+  rowCount(state) === 1 && (state.channels?.length ?? 0) > 1;
+
+/** The channels averaged into one. */
+function mixOf(channels: WaveformChannels): Float32Array {
+  const length = Math.max(0, ...channels.map((channel) => channel.length));
+  const mix = new Float32Array(length);
+  for (const channel of channels) {
+    for (let index = 0; index < channel.length; index += 1) {
+      mix[index] = (mix[index] ?? 0) + (channel[index] ?? 0) / channels.length;
+    }
+  }
+  return mix;
+}
 
 /** The rows of a surface `height` px high: the channels', or the tracks' under their names. */
 const rowsOf = (state: WaveformState, height: number) =>
@@ -1905,6 +1937,10 @@ function takeRow(state: WaveformState) {
 function takeRows(state: WaveformState, height: number) {
   const rows = rowsOf(state, height);
   const row = takeRow(state);
+  if (row === null && merged(state)) {
+    const [y, tall] = rows[0] ?? [0, height];
+    return (state.channels ?? []).map((_, index) => [index, y, tall] as const);
+  }
   if (row === null) {
     return rows.map(([y, tall], index) => [index, y, tall] as const);
   }
@@ -2050,6 +2086,12 @@ const stateAttrs = (state: WaveformState) => ({
 const percentOf = (share: number) =>
   `${Math.min(1, Math.max(0, share)) * 100}%`;
 
+/** The share of the window the playhead stands at: while a crossfade is made, where its sound is drawn. */
+const drawnShare = (state: WaveformState) => {
+  const { value } = viewOf(state);
+  return shareOf(state, state.editing ? timeAfter(value, state.edit) : value);
+};
+
 /** The element a region's pixels are measured on: the track it is positioned in. */
 const trackOf = (region: Element | null): Element | null =>
   region
@@ -2093,6 +2135,35 @@ function repaint(
 }
 
 /**
+ * `el`'s size as its last layout gave it: read once, then again only when it
+ * is resized, so a painter that runs on every change of the store reads no
+ * layout. `onResize` paints again with the new size.
+ */
+function sizeOf(el: HTMLElement, onResize: () => void) {
+  let size: { height: number; width: number } | undefined;
+  const read = () => {
+    size = { height: el.clientHeight, width: el.clientWidth };
+    return size;
+  };
+  // The element's own window's, so an element in a frame is observed there.
+  const Observer =
+    el.ownerDocument.defaultView?.ResizeObserver ??
+    (typeof ResizeObserver === "undefined" ? undefined : ResizeObserver);
+  const observer = Observer
+    ? new Observer(() => {
+        read();
+        onResize();
+      })
+    : undefined;
+  observer?.observe(el);
+  return {
+    // With no observer to say when it changes, read each time.
+    get: () => (observer ? (size ?? read()) : read()),
+    stop: () => observer?.disconnect(),
+  };
+}
+
+/**
  * Fills `el` with a mark for each tick of the window shown, placed across it,
  * again whenever the window moves or the element is resized: the ruler's
  * times and the grid's lines fall at the same places. `dress` gives a mark
@@ -2106,10 +2177,11 @@ function followTicks(
   dress: (mark: HTMLElement, tick: RulerTick) => void = noop
 ) {
   let drawn = "";
+  const size = sizeOf(el, () => paint());
   const paint = () => {
     const state = store.get();
     const [start, end] = shownOf(state);
-    const width = el.clientWidth;
+    const { width } = size.get();
     const { grid, ruler } = state.frameLook;
     const next = `${start} ${end} ${width} ${grid} ${ruler}`;
     if (next === drawn) {
@@ -2135,14 +2207,9 @@ function followTicks(
   };
   paint();
   const off = store.subscribe(paint);
-  const observer =
-    typeof ResizeObserver === "undefined"
-      ? undefined
-      : new ResizeObserver(paint);
-  observer?.observe(el);
   return () => {
     off();
-    observer?.disconnect();
+    size.stop();
     el.replaceChildren();
   };
 }
@@ -2254,12 +2321,13 @@ function oversOf(
  */
 function followClipping(el: HTMLElement, store: Store<WaveformState>) {
   let drawn: unknown[] = [];
+  const size = sizeOf(el, () => paint());
   const stretches = (
     state: WaveformState,
     rows: ReturnType<typeof laneRows>
   ) => {
     const [start, end] = shownOf(state);
-    const width = el.clientWidth;
+    const { width } = size.get();
     const across = (time: number) => ((time - start) / (end - start)) * width;
     const marks: HTMLElement[] = [];
     const taken = new Set<string>();
@@ -2311,10 +2379,19 @@ function followClipping(el: HTMLElement, store: Store<WaveformState>) {
     const state = store.get();
     const { channels, clipping, edit, frameLook, levels, view } = state;
     const marked = frameLook.clipping === "marked" && clipping.length > 0;
-    const rows = rowsOf(state, el.clientHeight);
+    // With nothing to draw, nothing to measure.
+    if (!marked) {
+      if (drawn.length > 0) {
+        drawn = [];
+        el.replaceChildren();
+      }
+      return;
+    }
+    const { height, width } = size.get();
+    const rows = rowsOf(state, height);
     const all = [
       ...[clipping, channels?.length, marked, edit, levels, view],
-      ...[String(shownOf(state)), el.clientWidth, String(rows)],
+      ...[String(shownOf(state)), width, String(rows)],
     ];
     if (all.every((each, index) => each === drawn[index])) {
       return;
@@ -2328,14 +2405,9 @@ function followClipping(el: HTMLElement, store: Store<WaveformState>) {
   };
   paint();
   const off = store.subscribe(paint);
-  const observer =
-    typeof ResizeObserver === "undefined"
-      ? undefined
-      : new ResizeObserver(paint);
-  observer?.observe(el);
   return () => {
     off();
-    observer?.disconnect();
+    size.stop();
     el.replaceChildren();
   };
 }
@@ -2352,9 +2424,12 @@ function followTrackScroll(el: HTMLElement, store: Store<WaveformState>) {
     insetInline: "0",
   });
   el.appendChild(thumb);
+  const surface = el.parentElement;
+  const size = surface ? sizeOf(surface, () => paint()) : undefined;
   const paint = () => {
     const state = store.get();
-    const height = el.parentElement?.clientHeight ?? 0;
+    // With no tracks, nothing to measure.
+    const height = state.tracks.length ? (size?.get().height ?? 0) : 0;
     const spare = state.tracks.length ? spareOf(height, layoutOf(state)) : 0;
     el.toggleAttribute("hidden", spare === 0);
     if (spare > 0) {
@@ -2365,16 +2440,9 @@ function followTrackScroll(el: HTMLElement, store: Store<WaveformState>) {
   };
   paint();
   const off = store.subscribe(paint);
-  const observer =
-    typeof ResizeObserver === "undefined"
-      ? undefined
-      : new ResizeObserver(paint);
-  if (el.parentElement) {
-    observer?.observe(el.parentElement);
-  }
   return () => {
     off();
-    observer?.disconnect();
+    size?.stop();
     thumb.remove();
   };
 }
@@ -2382,9 +2450,10 @@ function followTrackScroll(el: HTMLElement, store: Store<WaveformState>) {
 /** Keeps a strip over each gap between two channels. Returns what empties `el`. */
 function followGaps(el: HTMLElement, store: Store<WaveformState>) {
   let drawn = "";
+  const size = sizeOf(el, () => paint());
   const paint = () => {
     const state = store.get();
-    const rows = rowsOf(state, el.clientHeight);
+    const rows = rowsOf(state, size.get().height);
     const muted = state.trackNames.filter(
       (name) => state.trackSettings[name]?.muted
     );
@@ -2397,14 +2466,9 @@ function followGaps(el: HTMLElement, store: Store<WaveformState>) {
   };
   paint();
   const off = store.subscribe(paint);
-  const observer =
-    typeof ResizeObserver === "undefined"
-      ? undefined
-      : new ResizeObserver(paint);
-  observer?.observe(el);
   return () => {
     off();
-    observer?.disconnect();
+    size.stop();
     el.replaceChildren();
   };
 }
@@ -2524,10 +2588,11 @@ function followLevels(
   };
   let rows: HTMLElement[] = [];
   let drawn = "";
+  const size = sizeOf(el, () => paint());
   const paint = () => {
     const state = store.get();
     const { aim, levels, levelUnit } = state;
-    const height = el.clientHeight;
+    const { height } = size.get();
     const places = rowsOf(state, height);
     const count = places.length;
     const edited = state.tracks.length ? editedOf(state) : null;
@@ -2563,14 +2628,9 @@ function followLevels(
   };
   paint();
   const off = store.subscribe(paint);
-  const observer =
-    typeof ResizeObserver === "undefined"
-      ? undefined
-      : new ResizeObserver(paint);
-  observer?.observe(el);
   return () => {
     off();
-    observer?.disconnect();
+    size.stop();
     drawGaps(el, []);
     for (const row of rows) {
       row.remove();
@@ -2851,9 +2911,10 @@ function followGuides(el: HTMLElement, store: Store<WaveformState>) {
     tag.textContent = text;
     into.appendChild(tag);
     const { offsetHeight: tall, offsetWidth: wide } = tag;
-    const at = x * el.clientWidth;
+    const { width } = surface.get();
+    const at = x * width;
     const left = side === "after" ? at + LABEL_GAP : at - LABEL_GAP - wide;
-    const most = el.clientWidth - wide - LABEL_GAP;
+    const most = width - wide - LABEL_GAP;
     tag.style.left = `${Math.max(Math.min(left, most), LABEL_GAP)}px`;
     const over = Math.min(Math.max(y * height - tall / 2, 0), height - tall);
     tag.style.top = `${top + over}px`;
@@ -2891,11 +2952,22 @@ function followGuides(el: HTMLElement, store: Store<WaveformState>) {
     }
   };
   let drawn: unknown[] = [];
+  // Their words are placed in pixels: they are placed again with the surface.
+  const surface = sizeOf(el, () => paint());
   const paint = () => {
     const state = store.get();
     const { channels, duration, frequencies, frequencyScale } = state;
     const { guides, levels, track, tracks, view } = state;
-    const size = [el.clientWidth, String(rowsOf(state, el.clientHeight))];
+    // With nothing to draw, nothing to measure.
+    if (guides.length === 0) {
+      if (drawn.length > 0) {
+        drawn = [];
+        el.replaceChildren();
+      }
+      return;
+    }
+    const { height, width } = surface.get();
+    const size = [width, String(rowsOf(state, height))];
     const next = [
       ...[channels, duration, frequencies, frequencyScale, guides, levels],
       ...[track, tracks, view, ...shownOf(state), ...size],
@@ -2908,20 +2980,16 @@ function followGuides(el: HTMLElement, store: Store<WaveformState>) {
     }
     drawn = next;
     el.replaceChildren();
-    const rows = rowsOf(state, el.clientHeight);
+    const rows = rowsOf(state, height);
     for (const guide of guides) {
       draw(state, rows, guide);
     }
   };
   paint();
   const off = store.subscribe(paint);
-  // Their words are placed in pixels: they are placed again with the surface.
-  const view = page.defaultView;
-  const sizes = view?.ResizeObserver ? new view.ResizeObserver(paint) : null;
-  sizes?.observe(el);
   return () => {
     off();
-    sizes?.disconnect();
+    surface.stop();
     el.replaceChildren();
   };
 }
@@ -2995,18 +3063,29 @@ function followGainLine(el: HTMLElement, store: Store<WaveformState>) {
       label.toggleAttribute("data-under", y - top < LABEL_ROOM);
       label.toggleAttribute(
         "data-before",
-        (1 - share) * el.clientWidth < LABEL_PIXELS
+        (1 - share) * surface.get().width < LABEL_PIXELS
       );
       return [mark, label];
     });
     return [svg, ...marks];
   };
   let drawn: unknown[] = [];
+  // The points are placed in pixels: they are placed again with the surface.
+  const surface = sizeOf(el, () => paint());
   const paint = () => {
     const state = store.get();
     const points = lineShown(state);
     const { duration, gainPoint } = state;
-    const size = [el.clientWidth, String(rowsOf(state, el.clientHeight))];
+    // With nothing to draw, nothing to measure.
+    if (!points) {
+      if (drawn.length > 0) {
+        drawn = [];
+        el.replaceChildren();
+      }
+      return;
+    }
+    const { height, width } = surface.get();
+    const size = [width, String(rowsOf(state, height))];
     const next = [points, duration, gainPoint, ...shownOf(state), ...size];
     if (
       next.length === drawn.length &&
@@ -3016,21 +3095,17 @@ function followGainLine(el: HTMLElement, store: Store<WaveformState>) {
     }
     drawn = next;
     const rows = state.tracks.length
-      ? [[0, el.clientHeight] as const]
-      : rowsOf(state, el.clientHeight);
+      ? [[0, height] as const]
+      : rowsOf(state, height);
     el.replaceChildren(
       ...(points ? rows.flatMap((row) => rowOf(state, points, row)) : [])
     );
   };
   paint();
   const off = store.subscribe(paint);
-  // The points are placed in pixels: they are placed again with the surface.
-  const view = page.defaultView;
-  const sizes = view?.ResizeObserver ? new view.ResizeObserver(paint) : null;
-  sizes?.observe(el);
   return () => {
     off();
-    sizes?.disconnect();
+    surface.stop();
     el.replaceChildren();
   };
 }
@@ -3145,10 +3220,19 @@ function boxTop(state: WaveformState) {
 /** Draws in `el` the boxes shown, each a rectangle in each row it is in: the track edited's, or every channel's. Returns what empties it. */
 function followBox(el: HTMLElement, store: Store<WaveformState>) {
   let drawn = "";
+  const size = sizeOf(el, () => paint());
   const paint = () => {
     const state = store.get();
     const boxes = boxesOf(state);
-    const height = el.clientHeight;
+    // With nothing to draw, nothing to measure.
+    if (boxes.length === 0) {
+      if (drawn) {
+        drawn = "";
+        el.replaceChildren();
+      }
+      return;
+    }
+    const { height } = size.get();
     const rows = rowsOf(state, height);
     const next = `${rows} ${JSON.stringify(boxes)} ${height} ${shownOf(state)} ${state.frequencies} ${state.frequencyScale} ${editedOf(state)}`;
     if (next === drawn) {
@@ -3182,14 +3266,9 @@ function followBox(el: HTMLElement, store: Store<WaveformState>) {
   };
   paint();
   const off = store.subscribe(paint);
-  const observer =
-    typeof ResizeObserver === "undefined"
-      ? undefined
-      : new ResizeObserver(paint);
-  observer?.observe(el);
   return () => {
     off();
-    observer?.disconnect();
+    size.stop();
     el.replaceChildren();
   };
 }
@@ -8997,6 +9076,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
                 tracks.length > 0,
                 view,
                 frequencyScale,
+                merged(part.store.get()),
                 ...(channels ?? []),
               ];
             },
@@ -9006,7 +9086,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
               painter =
                 channels && now.view === "spectrogram"
                   ? now.paint?.spectrogram?.(el as HTMLCanvasElement, {
-                      channels,
+                      channels: merged(now) ? [mixOf(channels)] : channels,
                       draft: draftOf(now),
                       duration: soundDuration,
                       frequencies: now.frequencies,
@@ -9152,8 +9232,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
         }),
         bind: (el, part) => {
           // An element of its own, so it can be drawn clear of the lines it crosses.
-          const text = el.ownerDocument.createElement("span");
-          el.appendChild(text);
+          const label = el.ownerDocument.createElement("span");
+          // One text node, its data written: a node put in place of another makes the page restyle more than the label.
+          const text = el.ownerDocument.createTextNode("");
+          label.appendChild(text);
+          el.appendChild(label);
+          const size = sizeOf(el.parentElement ?? el, () => paint());
           const paint = () => {
             const hovered = part.api.hover.get();
             const state = part.store.get();
@@ -9163,25 +9247,27 @@ export const waveform: WaveformPrimitive = definePrimitive({
             if (!shown) {
               return;
             }
+            const { width } = size.get();
             const share = shareOf(state, hovered);
             el.style.left = percentOf(share);
-            const surface = el.parentElement ?? el;
             // Near the end, its time is written on the other side of the line.
-            el.toggleAttribute(
-              "data-flip",
-              (1 - share) * surface.clientWidth < LABEL_PIXELS
-            );
+            el.toggleAttribute("data-flip", (1 - share) * width < LABEL_PIXELS);
+            const [start, end] = shownOf(state);
             const next =
-              part.props.format?.(hovered, pixelOf(state, surface)) ?? "";
-            if (text.textContent !== next) {
-              text.textContent = next;
+              part.props.format?.(
+                hovered,
+                (end - start) / Math.max(width, 1)
+              ) ?? "";
+            if (text.data !== next) {
+              text.data = next;
             }
           };
           paint();
           const off = part.api.hover.subscribe(paint);
           return () => {
             off();
-            text.remove();
+            size.stop();
+            label.remove();
           };
         },
         props: { format: "value" },
@@ -9356,10 +9442,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
           ...stateAttrs(state),
           "aria-hidden": "true",
           style: css({
+            [POSITION_PROPERTY]: percentOf(drawnShare(state)),
             left: `var(${POSITION_PROPERTY})`,
             position: "absolute",
           }),
         }),
+        bind: (el, part) => followPosition(el, part.api.position),
         state: (state: WaveformState) => publicState(state),
       }),
       // The ranges and carets beside the active one.
@@ -9790,20 +9878,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
       "region-start": edgeSlot("start"),
       "region-start-input": edgeInputSlot("start"),
       root: slot<object, WaveformPublicState>({
-        attrs: (state: WaveformState) => ({
-          ...stateAttrs(state),
-          style: css({
-            [POSITION_PROPERTY]: percentOf(
-              shareOf(
-                state,
-                state.editing
-                  ? timeAfter(viewOf(state).value, state.edit)
-                  : viewOf(state).value
-              )
-            ),
-          }),
-        }),
-        // The single place a position reaches the DOM, outside any render.
+        attrs: (state: WaveformState) => stateAttrs(state),
+        // The single place a position reaches the store the parts follow, outside any render.
         bind: (el, part) => {
           const { position } = part.api;
           // The position and the window painted last, which tell a playhead that ran off from a view scrolled away.
@@ -9830,7 +9906,6 @@ export const waveform: WaveformPrimitive = definePrimitive({
             // While a crossfade is made, the caret is where its sound is drawn.
             const drawn = now.editing ? timeAfter(next, now.edit) : next;
             const share = shareOf(part.store.get(), drawn);
-            el.style.setProperty(POSITION_PROPERTY, percentOf(share));
             // Outside the stretch shown, a playhead has nowhere true to stand.
             el.toggleAttribute("data-outside", share < 0 || share > 1);
             position.set(share);
@@ -9990,12 +10065,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
           ...stateAttrs(state),
           "aria-hidden": "true",
           style: css({
+            [POSITION_PROPERTY]: percentOf(drawnShare(state)),
             left: `var(${POSITION_PROPERTY})`,
             position: "absolute",
             // Centering stays in `transform`, so `translate` remains free for styling.
             transform: "translateX(-50%)",
           }),
         }),
+        bind: (el, part) => followPosition(el, part.api.position),
         state: (state: WaveformState) => publicState(state),
       }),
     };

@@ -18,31 +18,31 @@ export const waveformParts = Object.freeze({
   // The level ruler stands beside the sound, the times under the sound alone.
   waveform:
     "group/waveform w-full min-w-0 data-disabled:cursor-not-allowed has-data-[slot=waveform-level-ruler]:grid has-data-[slot=waveform-level-ruler]:grid-cols-[minmax(0,1fr)_auto]",
+  // Where the sound runs on past the window, the edges say so, and the control lends its layers the width they fade over.
   "waveform-control":
-    "cn-waveform col-start-1 relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-cue:cursor-col-resize data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-[grab=open]:cursor-col-resize data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
+    "cn-waveform col-start-1 relative w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-[>[data-slot=waveform-edges][data-start]:not([hidden])]:[--waveform-fade-start:--spacing(6)] has-[>[data-slot=waveform-edges][data-end]:not([hidden])]:[--waveform-fade-end:--spacing(6)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 data-loading:cursor-progress data-aiming:cursor-crosshair data-cue:cursor-col-resize data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-[grab=open]:cursor-col-resize data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
   // The shape of the sound, in the text colour: drawn by the waveform's `paint`.
   // Positioned, so it is drawn over the grid behind it.
   "waveform-wave":
-    "pointer-events-none relative block size-full text-foreground/70",
+    "pointer-events-none relative block size-full text-foreground/70 [mask-image:linear-gradient(to_right,transparent,black_var(--waveform-fade-start,0px),black_calc(100%_-_var(--waveform-fade-end,0px)),transparent)]",
   // Its silence is the ground under it, its loudest the text colour. Over the
   // wave's place, which a web host keeps while the wave is hidden.
   "waveform-spectrogram":
-    "pointer-events-none absolute inset-0 block size-full text-foreground",
+    "pointer-events-none absolute inset-0 block size-full text-foreground [mask-image:linear-gradient(to_right,transparent,black_var(--waveform-fade-start,0px),black_calc(100%_-_var(--waveform-fade-end,0px)),transparent)]",
   // A voice's notes on a piano's keys, its pitch line in the primary colour.
   "waveform-notes":
-    "pointer-events-none absolute inset-0 block size-full text-foreground [--waveform-pitch:var(--primary)]",
+    "pointer-events-none absolute inset-0 block size-full text-foreground [--waveform-pitch:var(--primary)] [mask-image:linear-gradient(to_right,transparent,black_var(--waveform-fade-start,0px),black_calc(100%_-_var(--waveform-fade-end,0px)),transparent)]",
   // A take being recorded, over what it replaces.
   "waveform-take":
-    "pointer-events-none absolute inset-0 block size-full text-destructive/80",
+    "pointer-events-none absolute inset-0 block size-full text-destructive/80 [mask-image:linear-gradient(to_right,transparent,black_var(--waveform-fade-start,0px),black_calc(100%_-_var(--waveform-fade-end,0px)),transparent)]",
   "waveform-playhead":
     "cn-waveform-playhead group-data-outside/waveform:hidden",
   // Its edges part the sound from the times, there or not a thumb to drag.
   // The grid's lines are its own spans, at the ruler's times.
   "waveform-grid":
     "*:inset-y-0 *:w-px *:bg-foreground/5 [&>[data-major]]:bg-foreground/10 data-[grid=paper]:*:bg-foreground/10 data-[grid=paper]:[&>[data-fine]]:bg-foreground/5 data-[grid=paper]:[&>[data-major]]:bg-foreground/20",
-  // The sound fading into the page where it runs on: a waveform on another ground gives it its own.
-  "waveform-edges":
-    "before:absolute before:inset-y-0 before:left-0 before:w-6 before:bg-linear-to-r before:from-background before:to-transparent not-data-start:before:hidden after:absolute after:inset-y-0 after:right-0 after:w-6 after:bg-linear-to-l after:from-background after:to-transparent not-data-end:after:hidden",
+  // Draws nothing itself: its `data-start` and `data-end` fade the sound's own layers, so the lines around the sound stay whole, on any ground.
+  "waveform-edges": "",
   // Its marks are its own: the stretch that clips, where it crosses full scale, and what is past it.
   "waveform-clipping":
     "[&>[data-slot=waveform-clipping-stretch]]:h-0.5 [&>[data-slot=waveform-clipping-stretch]]:bg-destructive [&>[data-slot=waveform-clipping-over]]:bg-destructive/10 [&>[data-slot=waveform-clipping-cross]]:size-1.75 [&>[data-slot=waveform-clipping-cross]]:-translate-1/2 [&>[data-slot=waveform-clipping-cross]]:before:absolute [&>[data-slot=waveform-clipping-cross]]:before:inset-y-0 [&>[data-slot=waveform-clipping-cross]]:before:left-1/2 [&>[data-slot=waveform-clipping-cross]]:before:w-px [&>[data-slot=waveform-clipping-cross]]:before:-translate-x-1/2 [&>[data-slot=waveform-clipping-cross]]:before:bg-destructive [&>[data-slot=waveform-clipping-cross]]:after:absolute [&>[data-slot=waveform-clipping-cross]]:after:inset-x-0 [&>[data-slot=waveform-clipping-cross]]:after:top-1/2 [&>[data-slot=waveform-clipping-cross]]:after:h-px [&>[data-slot=waveform-clipping-cross]]:after:-translate-y-1/2 [&>[data-slot=waveform-clipping-cross]]:after:bg-destructive",

@@ -2464,16 +2464,19 @@ function timeAt(event: MouseEvent, visible: WaveformWindow) {
   return from + ((event.clientX - box.left) / box.width) * (to - from);
 }
 
-/** The pause under the pointer, as the window shows it: none while a button is held or past the sound. */
+/** The pause under the pointer, as the window shows it: none while a button is held or past the sound, and no measure with no pause to find. */
 function pauseAt(
   event: PointerEvent,
   visible: WaveformWindow,
   pauses: Audio["pauses"]
 ) {
-  const at = event.buttons === 0 ? timeAt(event, visible) : null;
+  if (!pauses?.length || event.buttons !== 0) {
+    return null;
+  }
+  const at = timeAt(event, visible);
   return at === null
     ? null
-    : (pauses?.find(([start, end]) => at >= start && at <= end) ?? null);
+    : (pauses.find(([start, end]) => at >= start && at <= end) ?? null);
 }
 
 /** audio.js's processes a right-click offers over a stretch, each named as it does, with its glyph. */
@@ -2748,7 +2751,7 @@ function Picture({
     },
     [ask, selection]
   );
-  // The channels in one row are inked in the theme's own colours, the first over the second; the playhead is its line alone, with no thumb; the caret shows where the keys are, with no ring around the sound.
+  // The channels in one row are inked in the theme's own colours, the first over the second; the playhead is its line alone, with no thumb; the caret shows where the keys are, with no ring around the sound. The sound fills the height it is given, and half its width where nothing gives one, in every view.
   return (
     <ContextMenu>
       <ContextMenuTrigger
@@ -2760,7 +2763,7 @@ function Picture({
         <Waveform
           aria-label="Song"
           channels={audio.channels}
-          className="h-auto min-h-0 rounded-none has-focus-visible:ring-0"
+          className="aspect-2/1 h-auto min-h-0 self-stretch rounded-none has-focus-visible:ring-0"
           controller={commands}
           cues={audio.cues}
           duration={audio.duration}

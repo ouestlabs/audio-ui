@@ -103,8 +103,11 @@ describe("the waveform as a custom element", () => {
   });
 
   it("puts the playhead where the position is", async () => {
-    const { root } = await show();
-    expect(root.style.getPropertyValue("--waveform-position")).toBe("30%");
+    const { control } = await show();
+    const playhead = control.querySelector<HTMLElement>(
+      "audio-ui-waveform-playhead"
+    );
+    expect(playhead?.style.getPropertyValue("--waveform-position")).toBe("30%");
   });
 
   it("reports a key on its input as the waveform's own input event", async () => {

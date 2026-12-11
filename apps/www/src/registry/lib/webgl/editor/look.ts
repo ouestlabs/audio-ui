@@ -4,7 +4,7 @@ import type { WaveformColormap } from "./colormaps";
 import type { WaveformFill } from "./fills";
 import type { WaveformSpectralColor } from "./spectral-color";
 
-/** How the wave is drawn: its colour by frequency, its fill, its channels in a row each or in one, the colormap, and the weighting of its levels. */
+/** How the wave is drawn: its colour by frequency, its fill, its channels in a row each or in one (in every view, the spectrogram then of their mix), the colormap, and the weighting of its levels. */
 export interface WaveLook {
   color: WaveformSpectralColor;
   fill: WaveformFill;

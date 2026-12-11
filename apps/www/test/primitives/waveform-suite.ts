@@ -147,29 +147,33 @@ const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 export function waveformSuite(framework: string, mount: MountWaveform) {
   describe(`the waveform in ${framework}`, () => {
-    test("the position is a CSS variable the playhead and thumb follow", async () => {
+    test("the position is a CSS variable the playhead and thumb follow, written on them alone", async () => {
       const p = await render(
         mount,
         { playhead: true, thumb: true },
         { value: 25 }
       );
-      expect(styleOf(p.root)).toContain("--waveform-position: 25%");
+      expect(styleOf(p.playhead)).toContain("--waveform-position: 25%");
       expect(styleOf(p.playhead)).toContain("left: var(--waveform-position)");
+      expect(styleOf(p.thumb)).toContain("--waveform-position: 25%");
       expect(styleOf(p.thumb)).toContain("translateX(-50%)");
+      expect(styleOf(p.root)).not.toContain("--waveform-position");
       p.unmount();
     });
 
-    test("a live source moves the position in the DOM", async () => {
+    test("a live source moves the playhead in the DOM, and writes nothing on the root", async () => {
       const source = createSource(10);
-      const p = await render(mount, {}, { source });
-      expect(styleOf(p.root)).toContain("--waveform-position: 10%");
+      const p = await render(mount, { playhead: true }, { source });
+      expect(styleOf(p.playhead)).toContain("--waveform-position: 10%");
+      const rootStyle = styleOf(p.root);
       await p.act(() => source.set(60));
-      expect(styleOf(p.root)).toContain("--waveform-position: 60%");
+      expect(styleOf(p.playhead)).toContain("--waveform-position: 60%");
+      expect(styleOf(p.root)).toBe(rootStyle);
       p.unmount();
     });
 
     test("a press seeks to the pointer, a drag scrubs, and the end commits", async () => {
-      const p = await render(mount);
+      const p = await render(mount, { playhead: true });
       await p.act(() => {
         pointer(p.control, "pointerdown", { clientX: 40, pointerId: 1 });
       });
@@ -181,7 +185,7 @@ export function waveformSuite(framework: string, mount: MountWaveform) {
       await frame();
       await p.act(() => undefined);
       expect(p.changes.at(-1)).toEqual([70, "drag", "mouse"]);
-      expect(styleOf(p.root)).toContain("--waveform-position: 70%");
+      expect(styleOf(p.playhead)).toContain("--waveform-position: 70%");
       await p.act(() => {
         pointer(p.control, "pointerup", { clientX: 70, pointerId: 1 });
       });
@@ -206,7 +210,7 @@ export function waveformSuite(framework: string, mount: MountWaveform) {
     test("a change can be refused", async () => {
       const p = await render(
         mount,
-        {},
+        { playhead: true },
         {
           onValueChange: (_value: number, details: ChangeDetails) =>
             details.cancel(),
@@ -214,7 +218,7 @@ export function waveformSuite(framework: string, mount: MountWaveform) {
       );
       await p.act(() => key(p.input, "ArrowRight"));
       expect(p.changes).toHaveLength(1);
-      expect(styleOf(p.root)).toContain("--waveform-position: 0%");
+      expect(styleOf(p.playhead)).toContain("--waveform-position: 0%");
       p.unmount();
     });
 
@@ -255,16 +259,20 @@ export function waveformSuite(framework: string, mount: MountWaveform) {
     test("a range shows a stretch: the position and a marker follow it, outside it a playhead is marked", async () => {
       const p = await render(
         mount,
-        { marker: { value: 25 } },
+        { marker: { value: 25 }, playhead: true },
         { range: [0, 50], value: 25 }
       );
-      expect(styleOf(p.root)).toContain("--waveform-position: 50%");
+      expect(styleOf(p.playhead)).toContain("--waveform-position: 50%");
       expect(styleOf(p.marker)).toContain("left: 50%");
       expect(p.root.hasAttribute("data-outside")).toBe(false);
       p.unmount();
-      const outside = await render(mount, {}, { range: [0, 50], value: 75 });
+      const outside = await render(
+        mount,
+        { playhead: true },
+        { range: [0, 50], value: 75 }
+      );
       expect(outside.root.hasAttribute("data-outside")).toBe(true);
-      expect(styleOf(outside.root)).toContain("--waveform-position: 100%");
+      expect(styleOf(outside.playhead)).toContain("--waveform-position: 100%");
       outside.unmount();
     });
 

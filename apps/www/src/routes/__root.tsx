@@ -20,7 +20,6 @@ import { IconsProvider } from "@/components/icons/icons-context";
 import { JsonLd } from "@/components/site/json-ld";
 import { QueryProvider } from "@/components/site/providers/query-provider";
 import { TailwindIndicator } from "@/components/site/tailwind-indicator";
-import { Toaster } from "@/components/ui/toast";
 import { keptBase } from "@/hooks/use-config";
 import { frameworkChoice, keptFramework } from "@/hooks/use-framework";
 import { densityChoice, sizeChoice } from "@/hooks/use-look";
@@ -275,7 +274,6 @@ function RootDocument() {
             <PreloadErrors />
             <TranslatedPage />
             <PresetHandler />
-            <Toaster />
           </QueryProvider>
           <ColorSchemeClass />
         </Preferences>

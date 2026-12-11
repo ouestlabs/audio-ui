@@ -47,7 +47,6 @@ const SHADCN = [
   "slider",
   "spinner",
   "tabs",
-  "toast",
   "toggle",
   "toggle-group",
   "tooltip",
