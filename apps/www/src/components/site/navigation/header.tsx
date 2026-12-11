@@ -17,28 +17,26 @@ import { siteConfig } from "@/lib/config";
 import { buildCommandMenuGroups } from "@/lib/docs/content/command-groups";
 import type { source } from "@/lib/docs/content/source";
 import { cn } from "@/lib/utils";
-import { Button } from "../../ui/button";
 
 // The tree the layout's loader reads on the server. Reading `source` here would ship every docs page and its demos to every page.
 type PageTree = ReturnType<typeof source.getPageTree>;
 
+/** The wordmark, a link home. */
+const LOGO_CLASS =
+  "flex shrink-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+/** The wordmark fills its link: the mark answers the pointer over its whole box. pl-2: the mark's own margin and round edge make 10px read wider than the right side. */
+const WORDMARK_CLASS = "h-full flex-1 pr-2.5 pl-2 text-foreground";
+
 function SiteLogo() {
   return (
-    <Button
-      // pl-2: the icon's built-in margin plus its round edge make 10px read wider than the right side
-      className="pl-2"
-      render={
-        <Link
-          aria-label="audio/ui home"
-          className="flex items-center"
-          draggable={false}
-          to="/"
-        >
-          <Wordmark className="text-foreground text-xl" slot="sidebar" />
-        </Link>
-      }
-      variant="ghost"
-    />
+    <Link
+      aria-label="audio/ui home"
+      className={cn(LOGO_CLASS, "h-8 flex-1")}
+      draggable={false}
+      to="/"
+    >
+      <Wordmark className={cn(WORDMARK_CLASS, "text-xl")} slot="sidebar" />
+    </Link>
   );
 }
 
@@ -133,23 +131,17 @@ export function SiteHeader({
           {tree ? (
             <SiteHeaderMobileNav navItems={siteConfig.navItems} tree={tree} />
           ) : null}
-          <Button
-            className="hidden pl-2 md:flex"
-            render={
-              <Link
-                aria-label="audio/ui home"
-                className="flex items-center"
-                draggable={false}
-                to="/"
-              >
-                <Wordmark
-                  className="text-foreground text-xl sm:text-2xl"
-                  slot="header"
-                />
-              </Link>
-            }
-            variant="ghost"
-          />
+          <Link
+            aria-label="audio/ui home"
+            className={cn(LOGO_CLASS, "self-stretch max-md:hidden")}
+            draggable={false}
+            to="/"
+          >
+            <Wordmark
+              className={cn(WORDMARK_CLASS, "text-xl sm:text-2xl")}
+              slot="header"
+            />
+          </Link>
           <MainNav className="hidden lg:flex" items={siteConfig.navItems} />
           <div className="ml-auto flex items-center gap-2">
             <SiteHeaderCommandMenu
