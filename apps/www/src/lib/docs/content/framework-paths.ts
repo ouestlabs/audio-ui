@@ -146,7 +146,9 @@ export const FRAMEWORK_CLASS_SCRIPT = `
     var path = location.pathname.replace(/\\/$/, '');
     var under = function (prefix) { return path === prefix || path.indexOf(prefix + '/') === 0; };
     var shown = kept === 'react' || ${JSON.stringify(PRIMITIVE_PATHS)}.indexOf(path) >= 0 || !${JSON.stringify(REACT_ADDRESSES)}.some(under);
-    document.documentElement.classList.add('framework-' + (shown ? kept : 'react'));
+    var name = 'framework-' + (shown ? kept : 'react');
+    // Added only when missing: the router runs the head's scripts again after a navigation, and a class written again restyles the page.
+    if (!document.documentElement.classList.contains(name)) document.documentElement.classList.add(name);
   })();
 `;
 

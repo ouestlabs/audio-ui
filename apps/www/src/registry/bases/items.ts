@@ -272,7 +272,7 @@ export function libModuleItems(): RegistryItem[] {
  * built and tested with. A bare name would install whatever npm's `latest` is
  * that day. `test/ui-sdk-version.test.ts` keeps it with the site's.
  */
-export const UI_SDK = "0.1.0-beta.24";
+export const UI_SDK = "0.1.0-beta.25";
 
 /** The frameworks a primitive is rendered in, with the files each one installs. */
 export interface PrimitiveFramework {

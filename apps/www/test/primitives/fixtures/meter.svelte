@@ -7,11 +7,13 @@ let {
   labels = false,
   marks = [],
   options = {},
+  unnamed = false,
 }: {
   decibels: (formatted: string) => string;
   labels?: boolean;
   marks?: number[];
   options?: Record<string, unknown>;
+  unnamed?: boolean;
 } = $props();
 </script>
 
@@ -27,7 +29,7 @@ let {
       (_, index) => index
     ) as index (index)}
       <Meter.Channel
-        aria-label={`Output ${index + 1}`}
+        aria-label={unnamed ? undefined : `Output ${index + 1}`}
         getAriaValueText={decibels}
         {index}
       >

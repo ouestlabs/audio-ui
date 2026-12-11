@@ -1515,7 +1515,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
               width: el.clientWidth,
               zoom: drawnZoom(),
             };
-            // Bound before it was laid out, as Vue does: the first zoom is measured from the layout it got since.
+            // Bound while it had no width, as a hidden timeline is: the first zoom is measured from the layout it got since.
             if (previous?.zoom === 0) {
               previous.zoom = next.zoom;
             }
@@ -1536,7 +1536,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
             }
             report();
           };
-          report();
 
           // A resize is reported on the next frame, so the lanes are not styled inside the layout pass that measured them.
           let frame = 0;
@@ -1552,6 +1551,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
 
           // The one place that reacts to the zoom changing, once the lanes are laid out again.
           let applying = false;
+          // Measured once at bind, by `settle` below: each read more, while the page mounts, lays it out again.
           const settle = () => {
             const current = drawnZoom();
             if (previous && previous.zoom > 0 && previous.zoom !== current) {

@@ -5,7 +5,6 @@ import { createAgent } from "@ui-sdk/react/agent";
 // happy-dom lacks the popover and layout APIs the ui-sdk popups read.
 HTMLElement.prototype.showPopover = () => undefined;
 HTMLElement.prototype.hidePopover = () => undefined;
-Element.prototype.getAnimations = () => [];
 Element.prototype.scrollIntoView = () => undefined;
 
 // Bun's mocks outlive the file, so every export of lib/utils stays: it reaches the SEO helpers

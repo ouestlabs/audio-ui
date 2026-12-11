@@ -37,16 +37,20 @@ function useActiveItem(itemIds: string[]) {
 
     let ticking = false;
 
-    function update() {
-      ticking = false;
+    function activeAt(top: (element: Element) => number) {
       let current: string | null = null;
       for (const element of elements) {
-        if (element.getBoundingClientRect().top > ACTIVE_HEADING_OFFSET) {
+        if (top(element) > ACTIVE_HEADING_OFFSET) {
           break;
         }
         current = element.id;
       }
       setActiveId(current);
+    }
+
+    function update() {
+      ticking = false;
+      activeAt((element) => element.getBoundingClientRect().top);
     }
 
     function onScroll() {
@@ -66,8 +70,18 @@ function useActiveItem(itemIds: string[]) {
       return false;
     }
 
+    // The first look is an observer's, given the headings where the page is laid out anyway: a read here, while the page mounts, lays it out again.
+    const first = new IntersectionObserver((entries, observer) => {
+      observer.disconnect();
+      const tops = new Map(
+        entries.map((entry) => [entry.target, entry.boundingClientRect.top])
+      );
+      activeAt((element) => tops.get(element) ?? Number.POSITIVE_INFINITY);
+    });
     if (!syncFromHash()) {
-      update();
+      for (const element of elements) {
+        first.observe(element);
+      }
     }
 
     const controller = new AbortController();
@@ -81,7 +95,10 @@ function useActiveItem(itemIds: string[]) {
     window.addEventListener("resize", onScroll, { signal });
     window.addEventListener("hashchange", syncFromHash, { signal });
 
-    return () => controller.abort();
+    return () => {
+      first.disconnect();
+      controller.abort();
+    };
   }, [itemIds]);
 
   return activeId;

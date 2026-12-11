@@ -19,12 +19,12 @@ function attributes(options: MeterTree["options"]) {
 
 meterSuite(
   "custom elements",
-  async ({ count, labels, marks, options }) => {
+  async ({ count, labels, marks, options, unnamed }) => {
     const container = document.body.appendChild(document.createElement("div"));
     const channels = Array.from(
       { length: count },
       (_, index) => `
-        <audio-ui-meter-channel index="${index}" aria-label="Output ${index + 1}">
+        <audio-ui-meter-channel index="${index}"${unnamed ? "" : ` aria-label="Output ${index + 1}"`}>
           <audio-ui-meter-track>
             <audio-ui-meter-indicator></audio-ui-meter-indicator>
             <audio-ui-meter-peak></audio-ui-meter-peak>

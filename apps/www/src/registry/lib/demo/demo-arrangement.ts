@@ -110,6 +110,9 @@ function pass(
   );
 }
 
+/** The beat and the groove, made once a page: each call hands out copies, so no arrangement changes another's. */
+let sounds: { beat: Float32Array; groove: Float32Array } | undefined;
+
 /**
  * What the arrangement's demo clips play, eight bars at 120 BPM: the drums'
  * beat and the bass's groove, sounds made here rather than decoded, and the
@@ -117,9 +120,10 @@ function pass(
  * keys' lane plays; the third began a bar late.
  */
 export function demoArrangementSources(): ClipSource[] {
+  sounds ??= { beat: beat(32), groove: groove(24) };
   return [
     {
-      channels: [beat(32)],
+      channels: [sounds.beat.slice()],
       id: "beat",
       kind: "audio",
       name: "Beat",
@@ -127,7 +131,7 @@ export function demoArrangementSources(): ClipSource[] {
       tempo: TEMPO,
     },
     {
-      channels: [groove(24)],
+      channels: [sounds.groove.slice()],
       id: "groove",
       kind: "audio",
       name: "Groove",

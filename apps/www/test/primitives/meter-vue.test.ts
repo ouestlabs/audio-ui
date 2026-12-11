@@ -2,7 +2,7 @@ import { createApp, h, nextTick } from "vue";
 import { Meter } from "@/registry/primitives/meter/vue/index.ts";
 import { decibels, meterSuite } from "./meter-suite.ts";
 
-meterSuite("Vue", async ({ labels, marks, options }) => {
+meterSuite("Vue", async ({ labels, marks, options, unnamed }) => {
   const container = document.body.appendChild(document.createElement("div"));
   const app = createApp({
     render: () =>
@@ -18,7 +18,7 @@ meterSuite("Vue", async ({ labels, marks, options }) => {
               h(
                 Meter.Channel,
                 {
-                  "aria-label": `Output ${index + 1}`,
+                  "aria-label": unnamed ? undefined : `Output ${index + 1}`,
                   getAriaValueText: decibels,
                   index,
                   key: index,
