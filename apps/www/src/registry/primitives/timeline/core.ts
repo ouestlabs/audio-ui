@@ -1515,7 +1515,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
               width: el.clientWidth,
               zoom: drawnZoom(),
             };
-            // Bound before it was laid out, as Vue does: the first zoom is measured from the layout it got since.
+            // Bound while it had no width, as a hidden timeline is: the first zoom is measured from the layout it got since.
             if (previous?.zoom === 0) {
               previous.zoom = next.zoom;
             }

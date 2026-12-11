@@ -46,7 +46,7 @@ The meter's behavior is one file, the primitive, written on the UI SDK kernel an
 
 ## Installation
 
-The primitives are built on the [UI SDK](https://ui-sdk.dev) kernel, in beta. Nothing of ours comes from npm: the primitive and its adapter are files you copy into your project and own, and the only packages are the kernel's. The commands name its version, `@ui-sdk/*@0.1.0-beta.24`.
+The primitives are built on the [UI SDK](https://ui-sdk.dev) kernel, in beta. Nothing of ours comes from npm: the primitive and its adapter are files you copy into your project and own, and the only packages are the kernel's. The commands name its version, `@ui-sdk/*@0.1.0-beta.25`.
 
 <ForFrameworks only="react">
 
@@ -129,7 +129,7 @@ npx @audio-ui/cli add meter --headless
 <TabsContent value="react">
 
 ```bash
-npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/react@0.1.0-beta.24
+npm install @ui-sdk/core@0.1.0-beta.25 @ui-sdk/react@0.1.0-beta.25
 ```
 
 </TabsContent>
@@ -137,7 +137,7 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/react@0.1.0-beta.24
 <TabsContent value="vue">
 
 ```bash
-npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/vue@0.1.0-beta.24 vue
+npm install @ui-sdk/core@0.1.0-beta.25 @ui-sdk/vue@0.1.0-beta.25 vue
 ```
 
 </TabsContent>
@@ -145,7 +145,7 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/vue@0.1.0-beta.24 vue
 <TabsContent value="svelte">
 
 ```bash
-npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/svelte@0.1.0-beta.24 svelte
+npm install @ui-sdk/core@0.1.0-beta.25 @ui-sdk/svelte@0.1.0-beta.25 svelte
 ```
 
 </TabsContent>
@@ -153,7 +153,7 @@ npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/svelte@0.1.0-beta.24 svelte
 <TabsContent value="web">
 
 ```bash
-npm install @ui-sdk/core@0.1.0-beta.24 @ui-sdk/web@0.1.0-beta.24
+npm install @ui-sdk/core@0.1.0-beta.25 @ui-sdk/web@0.1.0-beta.25
 ```
 
 </TabsContent>
@@ -584,7 +584,7 @@ The Mark takes a `value` and sits along the length at its level. A Channel takes
 
 ### Accessibility
 
-Each channel is a `role="meter"` with `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and an `aria-valuetext` that reads the level as a number with its unit, not as a share of the range. `aria-valuenow` stays within the range: a level past either end, or silence, is said by the text. `channelLabel(name, index, count)`, exported by the primitive, names a channel as the styled meter does. Name it with `aria-label`, or with a Label part inside it, which sets `aria-labelledby`. The Indicator, the Peak and the Value are hidden from assistive technology: the channel announces its own level.
+Each channel is a `role="meter"` with `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and an `aria-valuetext` that reads the level as a number with its unit, not as a share of the range. `aria-valuenow` stays within the range: a level past either end, or silence, is said by the text. `channelLabel(name, index, count)`, exported by the primitive, names a channel as the styled meter does. Name it with `aria-label`, or with a Label part inside it, which sets `aria-labelledby`: given both, the `aria-label` names it. The Indicator, the Peak and the Value are hidden from assistive technology: the channel announces its own level.
 
 ### Parts
 

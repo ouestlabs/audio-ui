@@ -20,6 +20,8 @@ export interface MeterTree {
   labels?: boolean;
   marks?: number[];
   options: MeterOptions;
+  /** Whether the channels go without an `aria-label`, so a label part alone names each one. */
+  unnamed?: boolean;
 }
 
 /** A meter a framework rendered. */
@@ -37,7 +39,7 @@ export const decibels = (formatted: string) => `${formatted} dB`;
 async function render(
   mount: MountMeter,
   options: MeterOptions = {},
-  extra: Pick<MeterTree, "labels" | "marks"> = {}
+  extra: Pick<MeterTree, "labels" | "marks" | "unnamed"> = {}
 ) {
   const levels = (options.value as number[] | undefined)?.length;
   const source = options.source as
@@ -218,7 +220,11 @@ export function meterSuite(
     });
 
     test("a label names its channel through aria-labelledby", async () => {
-      const m = await render(mount, { value: [-6] }, { labels: true });
+      const m = await render(
+        mount,
+        { value: [-6] },
+        { labels: true, unnamed: true }
+      );
       expect(m.labels[0]?.id).not.toBe("");
       expect(m.channels[0]?.getAttribute("aria-labelledby")).toBe(
         m.labels[0]?.id
@@ -227,12 +233,23 @@ export function meterSuite(
     });
 
     test("each channel is named by its own label", async () => {
-      const m = await render(mount, { value: [-6, -12] }, { labels: true });
+      const m = await render(
+        mount,
+        { value: [-6, -12] },
+        { labels: true, unnamed: true }
+      );
       const ids = m.labels.map((label) => label.id);
       expect(new Set(ids).size).toBe(2);
       expect(
         m.channels.map((channel) => channel.getAttribute("aria-labelledby"))
       ).toEqual(ids);
+      m.unmount();
+    });
+
+    test("an aria-label given to a channel names it over its label", async () => {
+      const m = await render(mount, { value: [-6] }, { labels: true });
+      expect(m.channels[0]?.getAttribute("aria-label")).toBe("Output 1");
+      expect(m.channels[0]?.hasAttribute("aria-labelledby")).toBe(false);
       m.unmount();
     });
 
