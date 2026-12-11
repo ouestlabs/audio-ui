@@ -75,11 +75,11 @@ function IndexPage() {
         data-fills-frame=""
       >
         {expanded ? null : <HomeHero />}
-        {/* Under the title, the registry's audio editor itself: what a user installs, working, flat against the frame as a preview shows it; its size is the grid's, never the waveform's, whose canvas takes the size it is given. */}
+        {/* Under the title, the registry's audio editor itself: what a user installs, working, flat against the frame as a preview shows it, the frame drawing its edges; its size is the grid's, never the waveform's, whose canvas takes the size it is given. */}
         <section
           aria-labelledby="home-editor"
           className={cn(
-            "flex min-h-0 flex-col contain-size [&_.cn-audio-panel]:flex-1 [&_.cn-audio-panel]:rounded-none [&_.cn-audio-panel]:border-0 [&_.cn-audio-panel]:bg-transparent",
+            "flex min-h-0 flex-col contain-size [&_.cn-audio-panel]:flex-1 [&_.cn-audio-panel]:rounded-none [&_.cn-audio-panel]:border-0 [&_.cn-audio-panel]:bg-transparent [&_[data-slot=waveform-control]]:shadow-none",
             expanded ? "flex-1" : "border-t"
           )}
         >
