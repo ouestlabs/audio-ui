@@ -1,1 +1,0 @@
-{"$schema":"https://ui.shadcn.com/schema/registry-item.json","description":"Gone: a playhead with no sound is not a clock. Installs a transport model and the models' player, whose step player plays on the audio clock.","files":[],"name":"use-playback-clock","registryDependencies":["@audio-ui/models-transport","@audio-ui/models-player"],"type":"registry:hook"}

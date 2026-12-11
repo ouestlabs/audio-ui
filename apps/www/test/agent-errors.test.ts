@@ -62,20 +62,20 @@ describe("jsonNotFound", () => {
 
 describe("registryNotFound", () => {
   test("answers in the shape the shadcn CLI prints, with where to look", async () => {
-    const response = registryNotFound("base-nova", "nope");
+    const response = registryNotFound("ui-sdk-nova", "nope");
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type")).toContain("application/json");
     expect(response.headers.get("cache-control")).toBe("no-store");
     const body = (await response.json()) as ApiError;
     expect(shadcnError.safeParse(body).success).toBe(true);
     expect(body.message).toBe(
-      'The registry has no item "nope" in the style "base-nova".'
+      'The registry has no item "nope" in the style "ui-sdk-nova".'
     );
     expect(body.hint).toContain(`${siteConfig.url}/r/registry.json`);
   });
 
   test("does not vary on Accept: the registry only speaks JSON", () => {
-    expect(registryNotFound("base-nova", "nope").headers.get("vary")).toBe(
+    expect(registryNotFound("ui-sdk-nova", "nope").headers.get("vary")).toBe(
       null
     );
   });

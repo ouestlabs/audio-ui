@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 const STYLES = `${import.meta.dir}/../src/registry/styles/audio`;
-const SERVED = `${import.meta.dir}/../public/r/styles/base-nova`;
+const SERVED = `${import.meta.dir}/../public/r/styles/ui-sdk-nova`;
 const SERVED_UI_SDK = `${import.meta.dir}/../public/r/styles/ui-sdk-nova`;
 const COMMENT = /\/\*[\s\S]*?\*\//g;
 const APPLIED_SELECTOR = /([^{};]+)\{\s*@apply\b/g;

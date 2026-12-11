@@ -11,8 +11,8 @@ import {
 } from "@/components/customizer/look/look-pickers";
 import { MenuAccentPicker } from "@/components/customizer/pickers/accent-picker";
 import { BaseColorPicker } from "@/components/customizer/pickers/base-color-picker";
-import { BasePicker } from "@/components/customizer/pickers/base-picker";
 import { ChartColorPicker } from "@/components/customizer/pickers/chart-color-picker";
+import { ComponentLibrary } from "@/components/customizer/pickers/component-library";
 import { FontPicker } from "@/components/customizer/pickers/font-picker";
 import { IconLibraryPicker } from "@/components/customizer/pickers/icon-library-picker";
 import {
@@ -96,7 +96,7 @@ export function CustomizerSidebarContent({
     </>
   ) : (
     <>
-      <BasePicker anchorRef={anchorRef} isMobile={isMobile} />
+      <ComponentLibrary />
       <StylePicker anchorRef={anchorRef} isMobile={isMobile} styles={STYLES} />
       <BaseColorPicker anchorRef={anchorRef} isMobile={isMobile} />
       <ThemePicker

@@ -176,7 +176,7 @@ function kick(ctx: AudioContext, out: AudioNode, time: number, decay = 0.4) {
 }
 ```
 
-A snare is band-passed noise plus a short triangle click, a hat is high-passed noise with a very short decay. The registry's `drum-synthesis` lib is this same code with `triggerKick`, `triggerSnare` and `triggerHihat`, and it has no imports: copy `https://www.audio-ui.dev/r/base-nova/drum-synthesis.json` by hand if you do not use shadcn.
+A snare is band-passed noise plus a short triangle click, a hat is high-passed noise with a very short decay. The registry's `drum-synthesis` lib is this same code with `triggerKick`, `triggerSnare` and `triggerHihat`, and it has no imports: copy `https://www.audio-ui.dev/r/ui-sdk-nova/drum-synthesis.json` by hand if you do not use shadcn.
 
 ### 1.4 Chords from an instrument that plays one voice
 

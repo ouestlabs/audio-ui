@@ -21,7 +21,7 @@ Changes to the published package (`packages/icons`) require a changeset (`bun ru
 
 ## The Two Registry Trees
 
-`apps/www/src/registry/` is the one registry tree: the design system (styles, icons, fonts, themes, started from shadcn/ui and now audio/ui's own) and, in `bases/`, the audio components, blocks, demos, hooks and lib, plus the ui components of each base. It is all editable, and `bases/` is where contributions go.
+`apps/www/src/registry/` is the one registry tree: the design system (styles, icons, fonts, themes, started from shadcn/ui and now audio/ui's own) and, in `bases/`, the audio components, blocks, demos, hooks and lib, plus the ui components of the base, `bases/ui-sdk/`. It is all editable, and `bases/` is where contributions go.
 
 ### `src/registry/bases/` layout
 
@@ -51,7 +51,7 @@ apps/www/src/registry/bases/
 └── (the style hooks of the audio components: styles/audio/style-{vega,nova,maia,lyra,mira,luma,rhea,sera}.css)
 ```
 
-The audio items live in `bases/shared/`, served by every base; `bases/base/` and `bases/ui-sdk/` hold only what names their behavior library. File paths inside each `_registry.ts` are **relative to its base folder** (`bases/shared/` for the audio items) (e.g. `components/knob/knob-demo.tsx`, `audio-ui/elements/fader.tsx`).
+The audio items live in `bases/shared/`; `bases/ui-sdk/`, the registry's one base, holds only what names its behavior library. File paths inside each `_registry.ts` are **relative to its base folder** (`bases/shared/` for the audio items) (e.g. `components/knob/knob-demo.tsx`, `audio-ui/elements/fader.tsx`).
 
 ### Registry item types
 
@@ -109,7 +109,7 @@ import { AudioPlayer, AudioPlayerPlay } from "@/registry/bases/shared/audio-ui/p
 import { Knob } from "@/registry/bases/shared/audio-ui/elements/knob";
 ```
 
-**ui components, by where they install (each base provides them):**
+**ui components, by where they install (the base provides them):**
 
 ```tsx
 import { Button } from "@/components/ui/button";
@@ -253,7 +253,7 @@ Every registry item is declared in the `_registry.ts` of its folder. Blocks and 
 ```ts
 registryDependencies: [
   "@audio-ui/{name}",  // audio/ui item (component, hook, or lib) → @audio-ui/name
-  "@shadcn/{name}", // shadcn/ui component, each base answers with its own → @audio-ui/name
+  "@shadcn/{name}", // shadcn/ui component, the base answers with its own → @audio-ui/name
 ]
 ```
 
@@ -286,14 +286,14 @@ content/docs/
 Use the existing MDX components, not raw HTML:
 
 ```mdx
-<ComponentPreview styleName="base-nova" name="knob-demo" />
+<ComponentPreview name="knob-demo" />
 
-<ComponentSource styleName="base-nova" name="knob" title="components/audio-ui/knob.tsx" />
+<ComponentSource name="knob" title="components/audio-ui/knob.tsx" />
 ```
 
 A page goes in the folder of its space, and in that folder's `meta.json`; the folder does not show in its URL (`/docs/components/base/knob`). The spaces and the grouping rules are in [AGENTS.md](AGENTS.md#docs-appswwwsrccontentdocs).
 
-`<ComponentPreview>` renders the demo referenced by its registry `name` (the first file of the item is lazy-loaded), with `base-nova` as the default style. The Installation section is `<Install name="<item>" packages="<npm packages>" />`, or `kind="device"` for a device (its three pieces and its demo); `source` and `title` say which item's code the Manual tab shows and where it lands, when they are not the defaults. A page whose installation differs writes its own `<CodeTabs>` with `<Steps>`/`<Step>` and `<TabsList>`/`<TabsTrigger>`/`<TabsContent>`.
+`<ComponentPreview>` renders the demo referenced by its registry `name` (the first file of the item is lazy-loaded), with `ui-sdk-nova` as the default style. The Installation section is `<Install name="<item>" packages="<npm packages>" />`, or `kind="device"` for a device (its three pieces and its demo); `source` and `title` say which item's code the Manual tab shows and where it lands, when they are not the defaults. A page whose installation differs writes its own `<CodeTabs>` with `<Steps>`/`<Step>` and `<TabsList>`/`<TabsTrigger>`/`<TabsContent>`.
 
 ---
 

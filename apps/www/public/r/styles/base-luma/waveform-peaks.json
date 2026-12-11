@@ -1,1 +1,0 @@
-{"$schema":"https://ui.shadcn.com/schema/registry-item.json","dependencies":[],"description":"Moved: the peaks are in @/engine/analysis and the decoding in @/engine/files, as this lib gave both: installs them.","files":[],"name":"waveform-peaks","registryDependencies":["@audio-ui/engine-analysis","@audio-ui/engine-files"],"type":"registry:lib"}

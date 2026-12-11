@@ -3,7 +3,7 @@ import type { BaseName, IconLibraryName, StyleName } from "@/registry/config";
 
 export const DEFAULT_DOCS_STYLE_NAME = "ui-sdk-nova";
 
-/** A registry style is its base and its look: `ui-sdk-nova` is the `ui-sdk` base in `nova`, `base-nova` the `base` one. */
+/** A registry style is its base and its look: `ui-sdk-nova` is the `ui-sdk` base in `nova`. */
 function splitStyleName(styleName: string) {
   const base = styleName.startsWith("ui-sdk-")
     ? "ui-sdk"

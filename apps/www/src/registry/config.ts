@@ -202,7 +202,6 @@ export type Preset = {
 } & Omit<DesignSystemConfig, "pointer">;
 
 export const PRESETS: Preset[] = [
-  // Base.
   {
     base: "ui-sdk",
     baseColor: "neutral",
@@ -214,12 +213,12 @@ export const PRESETS: Preset[] = [
     item: "Item",
     menuAccent: "subtle",
     menuColor: "default",
-    name: "base-vega",
+    name: "ui-sdk-vega",
     radius: "default",
     rtl: false,
     style: "vega",
     theme: "neutral",
-    title: "Vega (Base)",
+    title: "Vega",
   },
   {
     base: "ui-sdk",
@@ -232,12 +231,12 @@ export const PRESETS: Preset[] = [
     item: "Item",
     menuAccent: "subtle",
     menuColor: "default",
-    name: "base-nova",
+    name: "ui-sdk-nova",
     radius: "default",
     rtl: false,
     style: "nova",
     theme: "neutral",
-    title: "Nova (Base)",
+    title: "Nova",
   },
   {
     base: "ui-sdk",
@@ -250,12 +249,12 @@ export const PRESETS: Preset[] = [
     item: "Item",
     menuAccent: "subtle",
     menuColor: "default",
-    name: "base-maia",
+    name: "ui-sdk-maia",
     radius: "default",
     rtl: false,
     style: "maia",
     theme: "neutral",
-    title: "Maia (Base)",
+    title: "Maia",
   },
   {
     base: "ui-sdk",
@@ -268,12 +267,12 @@ export const PRESETS: Preset[] = [
     item: "Item",
     menuAccent: "subtle",
     menuColor: "default",
-    name: "base-lyra",
+    name: "ui-sdk-lyra",
     radius: "default",
     rtl: false,
     style: "lyra",
     theme: "neutral",
-    title: "Lyra (Base)",
+    title: "Lyra",
   },
   {
     base: "ui-sdk",
@@ -286,12 +285,12 @@ export const PRESETS: Preset[] = [
     item: "Item",
     menuAccent: "subtle",
     menuColor: "default",
-    name: "base-mira",
+    name: "ui-sdk-mira",
     radius: "default",
     rtl: false,
     style: "mira",
     theme: "neutral",
-    title: "Mira (Base)",
+    title: "Mira",
   },
   // Luma.
   {
@@ -305,12 +304,12 @@ export const PRESETS: Preset[] = [
     item: "Item",
     menuAccent: "subtle",
     menuColor: "default",
-    name: "base-luma",
+    name: "ui-sdk-luma",
     radius: "default",
     rtl: false,
     style: "luma",
     theme: "neutral",
-    title: "Luma (Base)",
+    title: "Luma",
   },
   // Rhea.
   {
@@ -324,12 +323,12 @@ export const PRESETS: Preset[] = [
     item: "Item",
     menuAccent: "subtle",
     menuColor: "default",
-    name: "base-rhea",
+    name: "ui-sdk-rhea",
     radius: "default",
     rtl: false,
     style: "rhea",
     theme: "neutral",
-    title: "Rhea (Base)",
+    title: "Rhea",
   },
   // Sera.
   {
@@ -343,12 +342,12 @@ export const PRESETS: Preset[] = [
     item: "Item",
     menuAccent: "subtle",
     menuColor: "default",
-    name: "base-sera",
+    name: "ui-sdk-sera",
     radius: "default",
     rtl: false,
     style: "sera",
     theme: "taupe",
-    title: "Sera (Base)",
+    title: "Sera",
   },
 ];
 

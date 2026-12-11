@@ -36,8 +36,10 @@ function findBaseSubfolderChildren(
       continue;
     }
 
-    // Match by $id or by name.
-    const isBase = child.$id === "base" || nodeText(child.name) === "Base UI";
+    // The folder whose pages are under `/docs/components/base/`: its id is made up, its title may change.
+    const isBase = getAllPagesFromFolder(child).some((page) =>
+      page.url.startsWith(`/docs/components/${DOCS_BASE_FOLDER}/`)
+    );
 
     if (currentBase === "base" && isBase) {
       return child.children;
@@ -217,7 +219,7 @@ function sectionsOf(children: PageTreeFolder["children"]): PageTreeSection[] {
 }
 
 // The folder of the components' docs the address is in: `/docs/components/base/alert`.
-// One folder serves the pages of both bases (the address of a page for the ui-sdk base is a rewrite of it), so an address with no base in it, such as `/docs/components` itself, reads that folder too, not the style's default base, which has no folder of its own.
+// One folder holds the component pages (the address of a page for the ui-sdk base is a rewrite of it), so an address with no base in it, such as `/docs/components` itself, reads that folder too, not the style's default base, which has no folder of its own.
 export function getCurrentBase(pathname: string): string {
   const baseMatch =
     pathname.match(COMPONENTS_BASE_PATH_REGEX) ??

@@ -74,9 +74,9 @@ interface BuiltItem {
   registryDependencies?: string[];
 }
 
-// An item installs the same files in every style: base-nova's items, then those only ui-sdk serves.
+// An item installs the same files in every style: nova's stand for all.
 const served = new Map<string, string>();
-for (const style of ["base-nova", "ui-sdk-nova"]) {
+for (const style of ["ui-sdk-nova"]) {
   const dir = `${import.meta.dir}/../public/r/styles/${style}`;
   for (const name of new Bun.Glob("*.json").scanSync(dir)) {
     if (!served.has(name)) {

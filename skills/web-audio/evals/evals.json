@@ -3,7 +3,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "I have a Next.js app with shadcn/ui (base-nova). Add a small synth panel: an oscillator I can start and stop, a filter cutoff knob, a resonance knob and an output volume fader in dB.",
+      "prompt": "I have a Next.js app with shadcn/ui (ui-sdk-nova). Add a small synth panel: an oscillator I can start and stop, a filter cutoff knob, a resonance knob and an output volume fader in dB.",
       "expected_output": "Registry Knob and Fader installed with npx shadcn@latest add @audio-ui/..., wired to Web Audio nodes with ramped parameters, a lazily created AudioContext resumed in the start click.",
       "files": [],
       "expectations": [

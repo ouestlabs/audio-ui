@@ -40,7 +40,7 @@ export function transformStyleClassNames(
   code: string,
   styleName: string
 ): string {
-  // Extract the visual style name (e.g., "nova" from "base-nova")
+  // Extract the visual style name (e.g., "nova" from "ui-sdk-nova")
   const style = styleName.split("-").pop() || styleName;
   const stylePrefix = `style-${style}:`;
 

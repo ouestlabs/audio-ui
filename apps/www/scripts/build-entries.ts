@@ -153,7 +153,7 @@ export async function buildEntries(): Promise<Entry[]> {
         registryDependencies: (item.registryDependencies ?? []).map((dep) =>
           dep.replace("@audio-ui/", "")
         ),
-        // A variant each base makes is one item, by its name.
+        // An item is one entry, by its name, whichever folder holds it.
         usedBy: [
           ...new Set(
             all
@@ -440,15 +440,11 @@ export const ITEM_FILES_MANIFEST = `${WEB}/src/lib/docs/content/item-files.gener
  * the list is in its HTML.
  */
 export async function buildItemFiles(): Promise<Record<string, string[]>> {
-  // A file lands at the same place in every style: base-nova's items, then those only ui-sdk serves.
+  // A file lands at the same place in every style: nova's items stand for all.
   const paths = new Map<string, string>();
-  for (const style of ["base-nova", "ui-sdk-nova"]) {
-    const dir = `${WEB}/public/r/styles/${style}`;
-    for (const name of new Bun.Glob("*.json").scanSync(dir)) {
-      if (!paths.has(name)) {
-        paths.set(name, `${dir}/${name}`);
-      }
-    }
+  const dir = `${WEB}/public/r/styles/ui-sdk-nova`;
+  for (const name of new Bun.Glob("*.json").scanSync(dir)) {
+    paths.set(name, `${dir}/${name}`);
   }
   const built = await Promise.all(
     [...paths.keys()].sort().map(
