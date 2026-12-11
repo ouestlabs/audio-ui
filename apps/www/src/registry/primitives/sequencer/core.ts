@@ -10,6 +10,7 @@ import {
   dispatch,
   type GridCell,
   type GridFocus,
+  live,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
@@ -771,6 +772,8 @@ export const sequencer: SequencerPrimitive = definePrimitive({
     };
   },
   controlled: ["value", "velocities"],
+  // A stroke begins and ends without rendering the root, which would render every cell with it.
+  live: ["painting"],
   name: "sequencer",
   options: {
     defaultValue: "value",
@@ -876,7 +879,6 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       },
       attrs: (state: SequencerState) => ({
         "data-disabled": state.disabled ? "" : undefined,
-        "data-painting": state.painting ? "" : undefined,
         role: "group",
         // For a stylesheet to lay each row's cells out in a line.
         style: css({
@@ -884,6 +886,9 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           "touch-action": "none",
         }),
       }),
+      live: live((state: SequencerState) => ({
+        "data-painting": state.painting ? "" : undefined,
+      })),
       // The step being played is marked on its cells without a render.
       bind: (_el, part) => {
         let watched: StepSource | undefined;
