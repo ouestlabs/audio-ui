@@ -9,6 +9,8 @@ description: "The React bindings: a hook for each model (`useParameter`, `useTri
 
 Each hook gives the props that bind a primitive to a model. Every view of one model shows the same value, and the agent reaches the model itself, shown or not.
 
+The file opts out of the React Compiler (`"use no memo"`): its hooks read models that change in place, through the snapshots they subscribe to and memos whose dependencies say what they read, and a compiler that kept a derived value, such as a step grid, for as long as its model is the same object would show a view the value it first computed. A project that compiles with it keeps the line.
+
 ```tsx
 import { Fader } from "@/components/audio-ui/fader";
 import { Knob } from "@/components/audio-ui/knob";

@@ -4,20 +4,72 @@
  * description is the `rack` of its track device; this lib reads it, plans it
  * and plays it.
  */
-import type { DeviceContext, ParameterValue } from "@/engine/device";
+import type {
+  Device,
+  DeviceContext,
+  DeviceState,
+  EffectEngine,
+  EngineFactory,
+  InstrumentEngine,
+  ParameterDescriptor,
+  ParameterValue,
+} from "@/engine/device";
 import { panGains } from "@/engine/playback";
 import type { Rack, RackChain, TrackDevice } from "@/models/chain/rack";
-import type {
-  AnyDeviceState,
-  LibraryDevice,
-  LibraryEngine,
-} from "@/registry/lib/devices/device-library";
 
 /** The longest a chain can wait for the others, in seconds. */
 const MAX_WAIT_SECONDS = 2;
 
-/** Finds a device of the library by the id a track device stores. */
-export type FindDevice = (id: string) => LibraryDevice | undefined;
+/** A device's state as a host keeps it: a value for each parameter id. */
+export type AnyDeviceState = Readonly<Record<string, ParameterValue>>;
+
+/**
+ * Any engine a rack plays, an effect's or an instrument's, as a host holds
+ * them side by side on a track: what both contracts share, an effect's input
+ * and key where it has them, an instrument's notes where it has them, its
+ * note as the parameters its `note` descriptors name.
+ */
+export type LibraryEngine = Omit<
+  EffectEngine<AnyDeviceState>,
+  "input" | "sidechain"
+> &
+  Partial<Pick<EffectEngine<AnyDeviceState>, "input" | "sidechain">> &
+  Partial<
+    Pick<
+      InstrumentEngine<AnyDeviceState, Record<string, number>>,
+      "noteOff" | "noteOn"
+    >
+  >;
+
+/** A device a rack plays: its description and how to make its engine. */
+export interface PlayableDevice {
+  create: EngineFactory<AnyDeviceState, LibraryEngine>;
+  device: Device<readonly ParameterDescriptor[]>;
+  /** An instrument whose engine is the whole of it, one note at a time: a host makes one and gives it every note, as it glides from one to the next. */
+  mono?: boolean;
+}
+
+/** Pairs a device with its engine, checked against each other, as a rack plays it. */
+export function playableDevice<
+  const Parameters extends readonly ParameterDescriptor[],
+>(
+  device: Device<Parameters>,
+  create: EngineFactory<
+    DeviceState<Parameters>,
+    | EffectEngine<DeviceState<Parameters>>
+    | InstrumentEngine<DeviceState<Parameters>, never>
+  >,
+  options: { mono?: boolean } = {}
+): PlayableDevice {
+  return {
+    create: create as unknown as PlayableDevice["create"],
+    device: device as unknown as PlayableDevice["device"],
+    ...options,
+  };
+}
+
+/** Finds a device by the id a track device stores: in the whole library (`libraryDevice`), or among the few a host plays, so it installs only those. */
+export type FindDevice = (id: string) => PlayableDevice | undefined;
 
 /** The chains a solo lets through: the soloed ones, or all of them while none is. */
 export function heardChains(chains: readonly RackChain[]): Set<string> {
@@ -52,7 +104,7 @@ export function macroPositions(
 /** A device's state as it plays: its own, with what the macros mapped to it set. */
 export function playedState(
   device: TrackDevice,
-  entry: LibraryDevice,
+  entry: PlayableDevice,
   positions: MacroPositions
 ): AnyDeviceState {
   const mapped = positions.get(device.id);
@@ -109,6 +161,8 @@ export function rackLatency(
 export interface RackEngine {
   /** Where the chain `id` takes its sound in: what a drum rack plays a pad into. */
   chainInput: (id: string) => AudioNode | undefined;
+  /** What the chain `id` gives the rack's sum: its sound after its devices, its volume and its pan, what a meter of the chain reads. */
+  chainOutput: (id: string) => AudioNode | undefined;
   dispose: () => void;
   readonly input: AudioNode;
   /** How long it delays the sound now, in seconds. */
@@ -125,7 +179,7 @@ interface Placed {
   bypass: DelayNode;
   device: TrackDevice;
   /** What it plays as: an engine of the library, or a rack within the rack. */
-  link: { engine: LibraryEngine; entry: LibraryDevice } | { rack: RackEngine };
+  link: { engine: LibraryEngine; entry: PlayableDevice } | { rack: RackEngine };
 }
 
 interface PlayedChain {
@@ -363,6 +417,7 @@ export function createRackEngine(
 
   return {
     chainInput: (id) => chains.get(id)?.input,
+    chainOutput: (id) => chains.get(id)?.merger,
     dispose: () => {
       for (const chain of chains.values()) {
         disposeChain(chain);

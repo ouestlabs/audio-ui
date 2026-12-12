@@ -9,6 +9,8 @@ description: "Drum racks: an instrument whose chains are pads, each answering a 
 
 An instrument of pads: each chain answers a note with the instrument at its head (a [Drum Synth](/docs/components/base/drum-synth), say), or a voice of the drum synthesis or a recording, into its own devices, summed as a rack with its macros. A pad of a choke group cuts the others short.
 
+A pad's chain is built the first time it plays, a soloed one at once, and the others one an idle moment after an update, so a first hit builds no room it does not play through. `ready()` builds them all before it resolves, as a render needs. A stop (`release`) silences the hits told for after it as they come, and the pad's next hit opens it again. `chainOutput(id)` is a pad's sound after its chain and its mix, for a meter.
+
 ```ts
 import { createDrumRackEngine, padsOf } from "@/lib/drum-rack";
 
@@ -16,6 +18,8 @@ const drums = createDrumRackEngine(ctx, libraryDevice);
 drums.output.connect(destination);
 drums.update(rack, { tempo });
 const pads = padsOf(rack, 36); // the chains a note plays
+drums.noteOn({ pitch: 36, velocity: 1 }, ctx.currentTime, "hit-1"); // builds the kick's chain, then plays it
+levels.listen(drums.chainOutput(pads[0].id)); // the kick metered after its mix
 ```
 
 Start a rack from [`drum-kit`](/docs/lib/drum-kit); its face is the [Drum rack panel](/docs/components/base/rack#drum-racks), and the [arrangement player](/docs/lib/arrangement-player) plays it on a MIDI track.

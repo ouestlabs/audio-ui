@@ -845,16 +845,6 @@
     "description": "Every device of the registry with its engine, by shelf: what a host needs to build a track's chain from the ids a project stores, and what a device browser lists",
     "exports": [
       {
-        "kind": "type",
-        "name": "AnyDeviceState",
-        "summary": "A device's state as a host keeps it: a value for each parameter id."
-      },
-      {
-        "kind": "type",
-        "name": "LibraryEngine",
-        "summary": "Any engine of the library, an effect's or an instrument's, as a host holds them side by side on a track: what both contracts share, an effect's input and key where it has them, an instrument's notes where it has them, its note as the parameters its `note` descriptors name."
-      },
-      {
         "kind": "interface",
         "name": "LibraryDevice",
         "summary": "A device of the library: its description, how to make its engine, and the shelf it sits on."
@@ -887,6 +877,7 @@
     "kind": "lib",
     "name": "device-library",
     "registryDependencies": [
+      "rack",
       "auto-pan-device",
       "auto-pan-engine",
       "channel-eq-device",
@@ -987,10 +978,7 @@
       "block-device-browser",
       "block-device-chain",
       "block-mixer",
-      "instrument-rack",
-      "rack",
-      "track-chain",
-      "voice-pool"
+      "track-chain"
     ]
   },
   {
@@ -1265,7 +1253,7 @@
   },
   {
     "dependencies": [],
-    "description": "What a drum machine's kit is heard through: a Drum Synth per pad with its pan and its room over a master bus, the hats choking each other, each pad's sound following its controls, the pattern played on the audio clock as the transport goes, and the pad chosen metered",
+    "description": "What a drum machine's kit is heard through: a drum rack's engine over a master bus, each pad's chain built as it is first played, the hats choking each other, each pad's sound following its controls, the pattern played on the audio clock as the transport goes, and the pad chosen metered",
     "exports": [
       {
         "kind": "interface",
@@ -1275,7 +1263,7 @@
       {
         "kind": "function",
         "name": "createKitSound",
-        "summary": "The kit `rack` heard from the page, a pad's Drum Synth per hit, each through its pan and, for the snare and the clap, the room their reverb makes, one for the pads whose reverbs are set alike: its audio is made on the `context` the first strike asks for, which a gesture makes, since a page sounds only after one (`() => webAudio.getContext()` for the page's own)."
+        "summary": "The kit `rack` heard from the page, through a drum rack's engine (`createDrumRackEngine`): each pad's chain, its instrument (a Drum Synth), its effects (the room of the snare and the clap) and its mix, with its choke group, into a master bus."
       },
       {
         "kind": "function",
@@ -1296,11 +1284,13 @@
     "name": "drum-machine-sound",
     "registryDependencies": [
       "drum-machine",
+      "drum-rack",
       "drum-synth-device",
       "drum-synth-engine",
+      "master-bus",
+      "rack",
       "reverb-device",
-      "reverb-engine",
-      "master-bus"
+      "reverb-engine"
     ],
     "usedBy": [
       "block-drum-machine",
@@ -1311,7 +1301,7 @@
   },
   {
     "dependencies": [],
-    "description": "Drum racks: an instrument whose chains are pads, each answering a note with the instrument at its head, such as a Drum Synth, or else a voice of the drum synthesis or a recording, into its own devices, a pad of a choke group cutting the others short; the engine that plays one on a MIDI track.",
+    "description": "Drum racks: an instrument whose chains are pads, each answering a note with the instrument at its head, such as a Drum Synth, or else a voice of the drum synthesis or a recording, into its own devices, a pad of a choke group cutting the others short; the engine that plays one on a MIDI track, each pad's chain built as it is first played.",
     "exports": [
       {
         "kind": "type",
@@ -1347,7 +1337,8 @@
       "voice-pool"
     ],
     "usedBy": [
-      "arrangement-player"
+      "arrangement-player",
+      "drum-machine-sound"
     ]
   },
   {
@@ -1577,7 +1568,6 @@
     "kind": "lib",
     "name": "instrument-rack",
     "registryDependencies": [
-      "device-library",
       "rack",
       "voice-pool"
     ],
@@ -1861,8 +1851,28 @@
     "exports": [
       {
         "kind": "type",
+        "name": "AnyDeviceState",
+        "summary": "A device's state as a host keeps it: a value for each parameter id."
+      },
+      {
+        "kind": "type",
+        "name": "LibraryEngine",
+        "summary": "Any engine a rack plays, an effect's or an instrument's, as a host holds them side by side on a track: what both contracts share, an effect's input and key where it has them, an instrument's notes where it has them, its note as the parameters its `note` descriptors name."
+      },
+      {
+        "kind": "interface",
+        "name": "PlayableDevice",
+        "summary": "A device a rack plays: its description and how to make its engine."
+      },
+      {
+        "kind": "function",
+        "name": "playableDevice",
+        "summary": "Pairs a device with its engine, checked against each other, as a rack plays it."
+      },
+      {
+        "kind": "type",
         "name": "FindDevice",
-        "summary": "Finds a device of the library by the id a track device stores."
+        "summary": "Finds a device by the id a track device stores: in the whole library (`libraryDevice`), or among the few a host plays, so it installs only those."
       },
       {
         "kind": "function",
@@ -1911,13 +1921,14 @@
     "from": "@/lib/rack",
     "kind": "lib",
     "name": "rack",
-    "registryDependencies": [
-      "device-library"
-    ],
+    "registryDependencies": [],
     "usedBy": [
       "arrangement-player",
+      "device-library",
+      "drum-machine-sound",
       "drum-rack",
-      "instrument-rack"
+      "instrument-rack",
+      "voice-pool"
     ]
   },
   {
@@ -2956,8 +2967,8 @@
     "kind": "lib",
     "name": "voice-pool",
     "registryDependencies": [
-      "device-library",
-      "polyphony"
+      "polyphony",
+      "rack"
     ],
     "usedBy": [
       "arrangement-player",

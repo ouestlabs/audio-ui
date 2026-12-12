@@ -66,14 +66,16 @@ const items: RegistryItem[] = [
   libItem("drum-machine-sound", {
     categories: ["lib", "audio", "pad", "sequencer"],
     description:
-      "What a drum machine's kit is heard through: a Drum Synth per pad with its pan and its room over a master bus, the hats choking each other, each pad's sound following its controls, the pattern played on the audio clock as the transport goes, and the pad chosen metered",
+      "What a drum machine's kit is heard through: a drum rack's engine over a master bus, each pad's chain built as it is first played, the hats choking each other, each pad's sound following its controls, the pattern played on the audio clock as the transport goes, and the pad chosen metered",
     registryDependencies: [
       "@audio-ui/drum-machine",
+      "@audio-ui/drum-rack",
       "@audio-ui/drum-synth-device",
       "@audio-ui/drum-synth-engine",
+      "@audio-ui/master-bus",
+      "@audio-ui/rack",
       "@audio-ui/reverb-device",
       "@audio-ui/reverb-engine",
-      "@audio-ui/master-bus",
     ],
   }),
   libItem("audio-editor", {
@@ -120,7 +122,6 @@ const items: RegistryItem[] = [
     dependencies: [],
     description:
       "Racks: devices in parallel chains, each with its volume, pan, switch and solo, lined up on the slowest and summed, and eight macros that turn parameters of the devices inside over a stretch of their travel; the engine that plays one on a track's chain.",
-    registryDependencies: ["@audio-ui/device-library"],
   }),
   libItem("device-signal", {
     categories: ["lib", "audio", "device", "web-audio"],
@@ -132,7 +133,7 @@ const items: RegistryItem[] = [
     categories: ["lib", "audio"],
     dependencies: [],
     description:
-      "Drum racks: an instrument whose chains are pads, each answering a note with the instrument at its head, such as a Drum Synth, or else a voice of the drum synthesis or a recording, into its own devices, a pad of a choke group cutting the others short; the engine that plays one on a MIDI track.",
+      "Drum racks: an instrument whose chains are pads, each answering a note with the instrument at its head, such as a Drum Synth, or else a voice of the drum synthesis or a recording, into its own devices, a pad of a choke group cutting the others short; the engine that plays one on a MIDI track, each pad's chain built as it is first played.",
     registryDependencies: [
       "@audio-ui/drum-synthesis",
       "@audio-ui/instrument-rack",
@@ -151,18 +152,14 @@ const items: RegistryItem[] = [
     dependencies: [],
     description:
       "Note players: what a MIDI track plays through, all taking notes the same way, and the voice pool that plays an instrument of the library with a voice for each note it holds, the oldest given up first.",
-    registryDependencies: ["@audio-ui/device-library", "@audio-ui/polyphony"],
+    registryDependencies: ["@audio-ui/polyphony", "@audio-ui/rack"],
   }),
   libItem("instrument-rack", {
     categories: ["lib", "audio"],
     dependencies: [],
     description:
       "Instrument racks: an instrument whose chains each start with an instrument of the library, then effects, all played by every note in layers and summed as a rack with its macros; the engine that plays one on a MIDI track.",
-    registryDependencies: [
-      "@audio-ui/device-library",
-      "@audio-ui/rack",
-      "@audio-ui/voice-pool",
-    ],
+    registryDependencies: ["@audio-ui/rack", "@audio-ui/voice-pool"],
   }),
   libItem("recording", {
     categories: ["lib", "audio", "timeline"],
@@ -255,6 +252,7 @@ const items: RegistryItem[] = [
     description:
       "Every device of the registry with its engine, by shelf: what a host needs to build a track's chain from the ids a project stores, and what a device browser lists",
     registryDependencies: [
+      "@audio-ui/rack",
       "@audio-ui/auto-pan-device",
       "@audio-ui/auto-pan-engine",
       "@audio-ui/channel-eq-device",

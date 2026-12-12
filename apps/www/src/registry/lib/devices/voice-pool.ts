@@ -7,11 +7,11 @@
 
 import type { DeviceContext } from "@/engine/device";
 import { midiToHz } from "@/engine/pitch";
+import { createPolyphony } from "@/registry/lib/devices/polyphony";
 import type {
   AnyDeviceState,
-  LibraryDevice,
-} from "@/registry/lib/devices/device-library";
-import { createPolyphony } from "@/registry/lib/devices/polyphony";
+  PlayableDevice,
+} from "@/registry/lib/devices/rack";
 
 /** A note to play: its pitch and velocity, 0 to 1, and the instrument's own note parameters it sets over them, such as a pad's frequency and cutoff. */
 export interface PlayedNote {
@@ -35,7 +35,7 @@ export interface NotePlayer {
 
 /** The note parameters an instrument is given for `note`: its defaults, the pitch's frequency, the velocity, then the note's own. */
 export function noteParameters(
-  entry: LibraryDevice,
+  entry: PlayableDevice,
   note: PlayedNote
 ): Record<string, number> {
   return {
@@ -50,14 +50,14 @@ export function noteParameters(
 
 /** An instrument played by a pool of voices: what `update` changes in all of them. */
 export interface VoicePool extends NotePlayer {
-  readonly entry: LibraryDevice;
+  readonly entry: PlayableDevice;
   update: (values: AnyDeviceState, context?: DeviceContext) => void;
 }
 
 /** A mono instrument: its one engine takes every note, and lets each go by its id. */
 function createMonoPlayer(
   ctx: BaseAudioContext,
-  entry: LibraryDevice,
+  entry: PlayableDevice,
   values: AnyDeviceState,
   context: DeviceContext | undefined,
   output: AudioNode
@@ -97,7 +97,7 @@ function createMonoPlayer(
  */
 export function createVoicePool(
   ctx: BaseAudioContext,
-  entry: LibraryDevice,
+  entry: PlayableDevice,
   values: AnyDeviceState,
   context: DeviceContext | undefined,
   count: number,

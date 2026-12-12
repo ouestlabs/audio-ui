@@ -4,7 +4,9 @@
  * chain, such as a Drum Synth, or else the pad's own sound (a voice of the
  * drum synthesis, or a recording). The rack sums them as any rack does, with
  * its macros over the devices inside, and a pad of a choke group cuts the
- * others of its group short.
+ * others of its group short. A pad's chain is built the first time it plays,
+ * and the others an idle moment after, so a first hit builds no room it does
+ * not play through.
  */
 import type { DeviceContext } from "@/engine/device";
 import type {
@@ -55,6 +57,8 @@ export function padsOf(rack: Rack, note: number): RackChain[] {
  * `output`.
  */
 export interface DrumRackEngine extends NotePlayer {
+  /** What the pad `id`'s chain gives the rack's sum, after its devices and its mix: what a meter of the pad reads. Asked for, the chain is built if it was not yet. */
+  chainOutput: (id: string) => AudioNode | undefined;
   /** How long it delays the sound, in seconds: its slowest chain. */
   latency: () => number;
   readonly output: AudioNode;
@@ -74,6 +78,15 @@ const PAD_PITCH = 60;
 /** How many voices a pad's instrument has, when it is not one engine for every note. */
 const PAD_VOICES = 4;
 
+/** Runs `run` once the page is idle, or soon where the browser cannot tell. */
+function whenIdle(run: () => void) {
+  if (typeof requestIdleCallback === "function") {
+    requestIdleCallback(run);
+  } else {
+    setTimeout(run, 1);
+  }
+}
+
 /** A pad's instrument: the device it is, played by a pool of voices into the pad. */
 interface PadPlayer {
   device: TrackDevice;
@@ -86,7 +99,10 @@ interface PadPlayer {
  * let go with its note off, or else the pad's sound, through a gain as loud as
  * the velocity, ringing for its decay whatever the note's length. Every pad
  * sounds through a gain of its own, which a hit on another pad of its choke
- * group closes. Devices are made with `find`.
+ * group closes, and which a stop closes as each hit told after it comes. A
+ * pad's chain is built when it is first played or metered, a soloed one at
+ * once, and the others one an idle moment after an update; `ready` builds
+ * them all. Devices are made with `find`.
  */
 export function createDrumRackEngine(
   ctx: BaseAudioContext,
@@ -94,6 +110,14 @@ export function createDrumRackEngine(
 ): DrumRackEngine {
   const rack = createRackEngine(ctx, find, { fed: false });
   let current: Rack = { chains: [], macros: [] };
+  let context: DeviceContext | undefined;
+  let outer: MacroPositions | undefined;
+  /** The pads whose chains are built: the others are built as they are first played, or an idle moment after an update. */
+  const awake = new Set<string>();
+  let idling = false;
+  let disposed = false;
+  /** The times of the hits told to each pad's instrument and not heard yet, which a stop silences as they come. */
+  const told = new Map<string, number[]>();
   let recordings: ReadonlyMap<string, PadRecording> = new Map();
   const buffers = new WeakMap<object, AudioBuffer>();
   let pending: { gain: GainNode; time: number }[] = [];
@@ -176,8 +200,7 @@ export function createDrumRackEngine(
   /** Brings the instrument at the head of a pad's chain in step: made, updated, or let go when the pad has none. */
   const syncPlayer = (
     chain: RackChain,
-    positions: ReturnType<typeof macroPositions>,
-    context: DeviceContext | undefined
+    positions: ReturnType<typeof macroPositions>
   ) => {
     const played = chain.pad ? chainInstrument(chain.devices, find) : undefined;
     const player = players.get(chain.id);
@@ -213,6 +236,68 @@ export function createDrumRackEngine(
     });
   };
 
+  /** Builds and brings in step the chains of the pads that are awake, their instruments too, the pads gone let go. */
+  const apply = () => {
+    const kept = new Set(current.chains.map((chain) => chain.id));
+    for (const id of [...awake]) {
+      if (!kept.has(id)) {
+        awake.delete(id);
+      }
+    }
+    rack.update(
+      {
+        ...current,
+        chains: current.chains.filter((chain) => awake.has(chain.id)),
+      },
+      context,
+      outer
+    );
+    const positions = macroPositions(current, outer);
+    for (const chain of [...padGains.keys(), ...players.keys()]) {
+      if (!awake.has(chain)) {
+        dropPad(chain);
+      }
+    }
+    for (const chain of current.chains) {
+      if (awake.has(chain.id)) {
+        syncPlayer(chain, positions);
+      }
+    }
+  };
+
+  /** Builds the chains of the pads `ids` that are not built yet. */
+  const wake = (ids: readonly string[]) => {
+    const fresh = ids.filter(
+      (id) => !awake.has(id) && current.chains.some((chain) => chain.id === id)
+    );
+    if (fresh.length === 0) {
+      return;
+    }
+    for (const id of fresh) {
+      awake.add(id);
+    }
+    apply();
+  };
+
+  /** Builds the chains still asleep, one an idle moment. */
+  const wakeIdle = () => {
+    if (idling || disposed) {
+      return;
+    }
+    const next = current.chains.find((chain) => !awake.has(chain.id));
+    if (!next) {
+      return;
+    }
+    idling = true;
+    whenIdle(() => {
+      idling = false;
+      if (!disposed) {
+        wake([next.id]);
+        wakeIdle();
+      }
+    });
+  };
+
   const cancel = (time: number) => {
     for (const hit of pending) {
       if (hit.time > time) {
@@ -227,6 +312,14 @@ export function createDrumRackEngine(
     for (const gain of padGains.values()) {
       gain.gain.cancelScheduledValues(time);
     }
+    // An instrument's hit told for after the stop is silenced as it comes: the pad closes then, and its next hit opens it.
+    for (const [chain, times] of told) {
+      const next = Math.min(...times.filter((at) => at > time));
+      if (Number.isFinite(next)) {
+        padGains.get(chain)?.gain.setValueAtTime(0, next);
+      }
+    }
+    told.clear();
   };
 
   /** Cuts short the other pads of `chain`'s choke group at `time`. */
@@ -247,12 +340,15 @@ export function createDrumRackEngine(
       return;
     }
     pending = pending.filter((item) => item.time > ctx.currentTime);
-    for (const chain of padsOf(current, note)) {
+    const pads = padsOf(current, note);
+    wake(pads.map((chain) => chain.id));
+    for (const chain of pads) {
       const into = padGainOf(chain.id);
       if (!(into && chain.pad)) {
         continue;
       }
       choke(chain, time);
+      into.gain.cancelScheduledValues(time);
       into.gain.setValueAtTime(1, time);
       const player = players.get(chain.id);
       if (player) {
@@ -261,6 +357,10 @@ export function createDrumRackEngine(
           time,
           `${id}:${chain.id}`
         );
+        told.set(chain.id, [
+          ...(told.get(chain.id) ?? []).filter((at) => at > ctx.currentTime),
+          time,
+        ]);
       } else if (chain.pad.sound) {
         const gain = ctx.createGain();
         gain.gain.value = Math.min(1, velocity);
@@ -272,7 +372,12 @@ export function createDrumRackEngine(
   };
 
   return {
+    chainOutput: (id) => {
+      wake([id]);
+      return rack.chainOutput(id);
+    },
     dispose: () => {
+      disposed = true;
       for (const item of pending) {
         item.gain.disconnect();
       }
@@ -292,28 +397,28 @@ export function createDrumRackEngine(
     noteOn: (note, time, id) => hit(note.pitch, note.velocity, time, id),
     output: rack.output,
     ready: async () => {
+      wake(current.chains.map((chain) => chain.id));
       await Promise.all([
         rack.ready(),
         ...[...players.values()].map((player) => player.pool.ready()),
       ]);
     },
     release: cancel,
-    update: (next, context, sources, outer) => {
+    update: (next, nextContext, sources, macros) => {
       current = next;
+      context = nextContext;
+      outer = macros;
       if (sources) {
         recordings = sources;
       }
-      rack.update(next, context, outer);
-      const positions = macroPositions(next, outer);
-      const kept = new Set(next.chains.map((chain) => chain.id));
-      for (const chain of [...padGains.keys(), ...players.keys()]) {
-        if (!kept.has(chain)) {
-          dropPad(chain);
+      // A solo leaves the other pads silent: the soloed ones are built at once, so none sounds that should not.
+      for (const chain of next.chains) {
+        if (chain.mix?.soloed) {
+          awake.add(chain.id);
         }
       }
-      for (const chain of next.chains) {
-        syncPlayer(chain, positions, context);
-      }
+      apply();
+      wakeIdle();
     },
   };
 }

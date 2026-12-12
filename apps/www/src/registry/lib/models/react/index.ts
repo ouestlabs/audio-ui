@@ -1,3 +1,12 @@
+/*
+ * The React Compiler leaves this file alone. Its hooks read models that change
+ * in place, through snapshots they subscribe to and memos whose dependencies
+ * say what they read; a compiler that keyed a derived value, such as a step
+ * grid, on the model alone would hand a view the value it first computed, the
+ * model changing under it unseen.
+ */
+"use no memo";
+
 import {
   useCallback,
   useEffect,
