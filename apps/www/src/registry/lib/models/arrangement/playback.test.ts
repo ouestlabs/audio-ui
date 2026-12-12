@@ -329,6 +329,35 @@ describe("the clock's schedule", () => {
     ]);
   });
 
+  it("starts at the first frame a note due before it, as a play's lead steps over one, and stops it where it would have", () => {
+    // A play from beat 1 (0.5 s) whose lead is 0.1 s: that stretch is due 0.1 s before the first frame, at 10 s of the clock.
+    expect(
+      notesInRun(
+        notes,
+        { at: 0.5, length: 0.1, when: 9.9 },
+        at120,
+        undefined,
+        10
+      )
+    ).toEqual([{ note: notes[0], start: 10, stop: 10.4 }]);
+    // A note over before the first frame comes ends as it begins.
+    expect(
+      notesInRun(
+        [{ end: 1.1, pitch: 60, start: 1, velocity: 1 }],
+        { at: 0.5, length: 0.1, when: 9.9 },
+        at120,
+        undefined,
+        10
+      )
+    ).toEqual([
+      {
+        note: { end: 1.1, pitch: 60, start: 1, velocity: 1 },
+        start: 10,
+        stop: 10,
+      },
+    ]);
+  });
+
   it("starts ahead of the playhead, round the loop when that passes its end", () => {
     const loop = { end: 4, on: true, start: 2 };
     expect(startOf(at120, 1, loop, 0.25)).toBe(0.75);
@@ -363,6 +392,10 @@ describe("the clock's schedule", () => {
     expect(
       clicksInRun(sections, { at: 0, length: 0.5, when: 0 }, at120)
     ).toEqual([{ accent: true, at: 0 }]);
+    // One due before the first frame (10 s), as a play's lead steps over it, clicks then.
+    expect(
+      clicksInRun(sections, { at: 0, length: 0.1, when: 9.9 }, at120, 10)
+    ).toEqual([{ accent: true, at: 10 }]);
   });
 
   it("clicks a count-in before it plays, each bar's first beat accented", () => {

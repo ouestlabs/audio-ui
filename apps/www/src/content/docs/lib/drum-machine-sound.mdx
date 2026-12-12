@@ -7,7 +7,7 @@ description: "What a drum machine's kit is heard through: a Drum Synth per pad w
 
 ## Usage
 
-`createKitSound(rack, { context, levels })` plays the pads of a [drum-machine](/docs/lib/drum-machine) kit through a master bus, on the audio context the first strike asks for, and writes the level of the pad `meter` names into `levels` for a meter and the agent.
+`createKitSound(rack, { context, levels })` plays the pads of a [drum-machine](/docs/lib/drum-machine) kit through a master bus, on the audio context the first strike asks for, and writes the level of the pad `meter` names into `levels` for a meter and the agent. The first strike makes only its own pad's voice, and the others are made while the page is idle; pads whose reverbs are set alike play through one room.
 
 ```ts
 import { followChoice } from "@/lib/models/parameter";

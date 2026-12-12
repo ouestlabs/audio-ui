@@ -1275,7 +1275,7 @@
       {
         "kind": "function",
         "name": "createKitSound",
-        "summary": "The kit `rack` heard from the page, a pad's Drum Synth per hit, each through its pan and, for the snare and the clap, its room: its audio is made on the `context` the first strike asks for, which a gesture makes, since a page sounds only after one (`() => webAudio.getContext()` for the page's own)."
+        "summary": "The kit `rack` heard from the page, a pad's Drum Synth per hit, each through its pan and, for the snare and the clap, the room their reverb makes, one for the pads whose reverbs are set alike: its audio is made on the `context` the first strike asks for, which a gesture makes, since a page sounds only after one (`() => webAudio.getContext()` for the page's own)."
       },
       {
         "kind": "function",

@@ -163,6 +163,8 @@ export interface Transport {
     origin?: ChangeOrigin,
     options?: { countIn?: boolean; endless?: boolean }
   ) => ModelCallResult;
+  /** Where its play began while it plays, or where it stands while stopped: what a player starts from, the moment before it heard of the play included. */
+  playedFrom: () => number;
   /** Switches punch in or out, at the loop's edges: `on` given, or the other way round. */
   punch: (
     edge: unknown,
@@ -708,6 +710,7 @@ export function createTransport(
       read,
     },
     beat,
+    playedFrom: () => anchor.beat,
     confirm: options.confirm,
     countdown,
     countIn: setCountIn,

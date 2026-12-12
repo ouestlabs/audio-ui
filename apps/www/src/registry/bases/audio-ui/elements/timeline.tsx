@@ -122,6 +122,18 @@ export function useTimelineValues(): TimelineValues | null {
   return context ? { ...context, zoom } : null;
 }
 
+/** The same values with the zoom as the source that holds it, what a piano roll follows with no render: a zoom renders nothing that reads them. */
+export function useTimelineOptions() {
+  const context = use(TimelineValuesContext);
+  return useMemo(() => {
+    if (!context) {
+      return null;
+    }
+    const { zoom, ...values } = context;
+    return { ...values, zoomSource: zoom };
+  }, [context]);
+}
+
 /** Registers `callbacks` for the part called `name` in the timeline's registry, for as long as the part is there. */
 function useRegistered<Kind extends "clips" | "marks" | "regions" | "tracks">(
   kind: Kind,

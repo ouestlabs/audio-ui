@@ -17,6 +17,7 @@ import posthog, { type PostHogConfig } from "posthog-js";
 import { useEffect } from "react";
 import { PresetHandler } from "@/components/customizer/preset-handler";
 import { IconsProvider } from "@/components/icons/icons-context";
+import { FpsIndicator } from "@/components/site/fps-indicator";
 import { JsonLd } from "@/components/site/json-ld";
 import { QueryProvider } from "@/components/site/providers/query-provider";
 import { TailwindIndicator } from "@/components/site/tailwind-indicator";
@@ -286,6 +287,7 @@ function RootDocument() {
               </IconsProvider>
             </Analytics>
             <TailwindIndicator />
+            <FpsIndicator />
             <StyleSheets />
             <PreloadErrors />
             <TranslatedPage />

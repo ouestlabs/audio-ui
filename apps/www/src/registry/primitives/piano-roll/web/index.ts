@@ -247,8 +247,8 @@ export const parts = createParts(pianoRoll, {
       value: jsonAttribute,
       zoom: numberAttribute,
     },
-    // A live position, the label of a note and the id of a new one are set as properties.
-    properties: ["createNoteId", "getNoteLabel", "source"],
+    // A live position, a zoom held outside, the label of a note and the id of a new one are set as properties.
+    properties: ["createNoteId", "getNoteLabel", "source", "zoomSource"],
     render: drawParts,
     tag: "audio-ui-piano-roll",
   },
