@@ -114,8 +114,9 @@ export function CodeBlockCommand({
           variant="outline"
         />
       </FrameHeader>
-      <FrameContent className="no-scrollbar scroll-fade-x overflow-x-auto bg-site-code">
-        <div className="px-4 py-3.5">
+      <FrameContent className="bg-site-code">
+        {/* The fade is the text's: on the panel, it would take the border with it. */}
+        <div className="no-scrollbar scroll-fade-x overflow-x-auto px-4 py-3.5">
           <pre>
             <code
               className="relative mr-4 font-mono text-sm leading-none"

@@ -210,7 +210,7 @@ export function MobileNav({
       />
       <PopoverContent
         align="start"
-        className="site-menu cn-menu-target flex lg:hidden h-(--available-height) w-(--available-width) flex-col gap-2 overflow-hidden rounded-(--frame-radius)! p-2 [--menu-inner-radius:max(calc(var(--frame-radius)-0.5rem),0px)]"
+        className="site-menu cn-menu-target cn-menu-translucent flex lg:hidden h-(--available-height) w-(--available-width) flex-col gap-2 overflow-hidden rounded-(--frame-radius)! p-2 [--menu-inner-radius:max(calc(var(--frame-radius)-0.5rem),0px)]"
         side="bottom"
         sideOffset={16}
       >

@@ -21,7 +21,6 @@ import {
   BASES,
   type BaseColorName,
   type BaseName,
-  type ChartColorName,
   type FontHeadingValue,
   type FontValue,
   type IconLibraryName,
@@ -46,7 +45,6 @@ const fontHeadingLiterals = [
 const designSystemSearchParams = {
   base: oneOf<BaseName>(BASES.map((b) => b.name)),
   baseColor: oneOf<BaseColorName>(BASE_COLORS.map((b) => b.name)),
-  chartColor: oneOf<ChartColorName>(THEMES.map((t) => t.name)),
   custom: searchBoolean,
   font: oneOf<FontValue>(FONTS.map((f) => f.value)),
   fontHeading: oneOf<FontHeadingValue>(fontHeadingLiterals),
@@ -135,11 +133,3 @@ export const useDesignSystemSearchParams = ({
 
   return [params, setParams] as const;
 };
-
-export function isTranslucentMenuColor(
-  menuColor?: MenuColorValue | null
-): menuColor is "default-translucent" | "inverted-translucent" {
-  return (
-    menuColor === "default-translucent" || menuColor === "inverted-translucent"
-  );
-}

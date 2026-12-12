@@ -6,7 +6,6 @@ const CUSTOMIZER_CHOICES = [
   "Style",
   "Base Color",
   "Theme",
-  "Chart Color",
   "Icon Library",
   "Heading",
   "Font",

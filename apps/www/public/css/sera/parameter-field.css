@@ -60,7 +60,7 @@
   &:has(*[data-align="block-start"]) {
     border-radius: 0;
   }
-  &:has(*:is([data-part=input-group-control]:focus-visible)) {
+  &:has(*:is([data-slot=input-group-control]:focus-visible)) {
     border-bottom-color: var(--ring);
   }
   &:has(*:is([data-slot][aria-invalid=true])) {

@@ -15,9 +15,6 @@
   background-color: transparent;
 }
 @layer properties;
-:root, :host {
-  --radius-md: calc(var(--radius) - 2px);
-}
 [data-slot=transport] {
   container-type: inline-size;
   container-name: transport;
@@ -32,18 +29,18 @@
 }
 [data-slot=transport-automation-arm] {
   display: inline-flex;
-  width: calc(var(--spacing, 0.25rem) * 7);
-  height: calc(var(--spacing, 0.25rem) * 7);
+  width: calc(var(--spacing, 0.25rem) * 6);
+  height: calc(var(--spacing, 0.25rem) * 6);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: calc(var(--radius) - 2px);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
   background-clip: padding-box;
-  font-size: var(--text-sm, 0.875rem);
-  line-height: var(--tw-leading, var(--text-sm--line-height, calc(1.25 / 0.875)));
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--leading-relaxed, 1.625);
   --tw-font-weight: var(--font-weight-medium, 500);
   font-weight: var(--font-weight-medium, 500);
   white-space: nowrap;
@@ -68,13 +65,13 @@
     border-color: var(--ring);
   }
   &:focus-visible {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -92,9 +89,6 @@
   :where(*[data-extra-folded]) & {
     display: none;
   }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
-  }
   &[aria-expanded="true"] {
     background-color: var(--muted);
   }
@@ -105,7 +99,7 @@
     border-color: var(--destructive);
   }
   &[aria-invalid="true"] {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &[aria-invalid="true"] {
@@ -159,24 +153,28 @@
     flex-shrink: 0;
   }
   & svg:not([class*='size-']) {
+    width: calc(var(--spacing, 0.25rem) * 3);
+    height: calc(var(--spacing, 0.25rem) * 3);
+  }
+  & svg:not([class*='size-']) {
     width: calc(var(--spacing, 0.25rem) * 4);
     height: calc(var(--spacing, 0.25rem) * 4);
   }
 }
 [data-slot=transport-count-in] {
   display: inline-flex;
-  width: calc(var(--spacing, 0.25rem) * 7);
-  height: calc(var(--spacing, 0.25rem) * 7);
+  width: calc(var(--spacing, 0.25rem) * 6);
+  height: calc(var(--spacing, 0.25rem) * 6);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: calc(var(--radius) - 2px);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
   background-clip: padding-box;
-  font-size: var(--text-sm, 0.875rem);
-  line-height: var(--tw-leading, var(--text-sm--line-height, calc(1.25 / 0.875)));
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--leading-relaxed, 1.625);
   --tw-font-weight: var(--font-weight-medium, 500);
   font-weight: var(--font-weight-medium, 500);
   white-space: nowrap;
@@ -201,13 +199,13 @@
     border-color: var(--ring);
   }
   &:focus-visible {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -225,9 +223,6 @@
   :where(*[data-extra-folded]) & {
     display: none;
   }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
-  }
   &[aria-expanded="true"] {
     background-color: var(--muted);
   }
@@ -238,7 +233,7 @@
     border-color: var(--destructive);
   }
   &[aria-invalid="true"] {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &[aria-invalid="true"] {
@@ -287,6 +282,10 @@
   }
   & svg {
     flex-shrink: 0;
+  }
+  & svg:not([class*='size-']) {
+    width: calc(var(--spacing, 0.25rem) * 3);
+    height: calc(var(--spacing, 0.25rem) * 3);
   }
   & svg:not([class*='size-']) {
     width: calc(var(--spacing, 0.25rem) * 4);
@@ -336,18 +335,18 @@
 }
 [data-slot=transport-loop] {
   display: inline-flex;
-  width: calc(var(--spacing, 0.25rem) * 7);
-  height: calc(var(--spacing, 0.25rem) * 7);
+  width: calc(var(--spacing, 0.25rem) * 6);
+  height: calc(var(--spacing, 0.25rem) * 6);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: calc(var(--radius) - 2px);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
   background-clip: padding-box;
-  font-size: var(--text-sm, 0.875rem);
-  line-height: var(--tw-leading, var(--text-sm--line-height, calc(1.25 / 0.875)));
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--leading-relaxed, 1.625);
   --tw-font-weight: var(--font-weight-medium, 500);
   font-weight: var(--font-weight-medium, 500);
   white-space: nowrap;
@@ -372,13 +371,13 @@
     border-color: var(--ring);
   }
   &:focus-visible {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -396,9 +395,6 @@
   :where(*[data-extra-folded]) & {
     display: none;
   }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
-  }
   &[aria-expanded="true"] {
     background-color: var(--muted);
   }
@@ -409,7 +405,7 @@
     border-color: var(--destructive);
   }
   &[aria-invalid="true"] {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &[aria-invalid="true"] {
@@ -460,24 +456,28 @@
     flex-shrink: 0;
   }
   & svg:not([class*='size-']) {
+    width: calc(var(--spacing, 0.25rem) * 3);
+    height: calc(var(--spacing, 0.25rem) * 3);
+  }
+  & svg:not([class*='size-']) {
     width: calc(var(--spacing, 0.25rem) * 4);
     height: calc(var(--spacing, 0.25rem) * 4);
   }
 }
 [data-slot=transport-metronome] {
   display: inline-flex;
-  width: calc(var(--spacing, 0.25rem) * 7);
-  height: calc(var(--spacing, 0.25rem) * 7);
+  width: calc(var(--spacing, 0.25rem) * 6);
+  height: calc(var(--spacing, 0.25rem) * 6);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: calc(var(--radius) - 2px);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
   background-clip: padding-box;
-  font-size: var(--text-sm, 0.875rem);
-  line-height: var(--tw-leading, var(--text-sm--line-height, calc(1.25 / 0.875)));
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--leading-relaxed, 1.625);
   --tw-font-weight: var(--font-weight-medium, 500);
   font-weight: var(--font-weight-medium, 500);
   white-space: nowrap;
@@ -502,13 +502,13 @@
     border-color: var(--ring);
   }
   &:focus-visible {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -526,9 +526,6 @@
   :where(*[data-extra-folded]) & {
     display: none;
   }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
-  }
   &[aria-expanded="true"] {
     background-color: var(--muted);
   }
@@ -539,7 +536,7 @@
     border-color: var(--destructive);
   }
   &[aria-invalid="true"] {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &[aria-invalid="true"] {
@@ -588,6 +585,10 @@
   }
   & svg {
     flex-shrink: 0;
+  }
+  & svg:not([class*='size-']) {
+    width: calc(var(--spacing, 0.25rem) * 3);
+    height: calc(var(--spacing, 0.25rem) * 3);
   }
   & svg:not([class*='size-']) {
     width: calc(var(--spacing, 0.25rem) * 4);
@@ -607,19 +608,19 @@
 }
 [data-slot=transport-play] {
   display: inline-flex;
-  width: calc(var(--spacing, 0.25rem) * 7);
-  height: calc(var(--spacing, 0.25rem) * 7);
+  width: calc(var(--spacing, 0.25rem) * 6);
+  height: calc(var(--spacing, 0.25rem) * 6);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: calc(var(--radius) - 2px);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
   background-color: var(--primary);
   background-clip: padding-box;
-  font-size: var(--text-sm, 0.875rem);
-  line-height: var(--tw-leading, var(--text-sm--line-height, calc(1.25 / 0.875)));
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--leading-relaxed, 1.625);
   --tw-font-weight: var(--font-weight-medium, 500);
   font-weight: var(--font-weight-medium, 500);
   white-space: nowrap;
@@ -644,13 +645,13 @@
     border-color: var(--ring);
   }
   &:focus-visible {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -665,14 +666,11 @@
   &:disabled {
     opacity: 50%;
   }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
-  }
   &[aria-invalid="true"] {
     border-color: var(--destructive);
   }
   &[aria-invalid="true"] {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &[aria-invalid="true"] {
@@ -702,6 +700,10 @@
   }
   & svg {
     flex-shrink: 0;
+  }
+  & svg:not([class*='size-']) {
+    width: calc(var(--spacing, 0.25rem) * 3);
+    height: calc(var(--spacing, 0.25rem) * 3);
   }
   & svg:not([class*='size-']) {
     width: calc(var(--spacing, 0.25rem) * 4);
@@ -710,18 +712,18 @@
 }
 [data-slot=transport-punch-in] {
   display: inline-flex;
-  width: calc(var(--spacing, 0.25rem) * 7);
-  height: calc(var(--spacing, 0.25rem) * 7);
+  width: calc(var(--spacing, 0.25rem) * 6);
+  height: calc(var(--spacing, 0.25rem) * 6);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: calc(var(--radius) - 2px);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
   background-clip: padding-box;
-  font-size: var(--text-sm, 0.875rem);
-  line-height: var(--tw-leading, var(--text-sm--line-height, calc(1.25 / 0.875)));
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--leading-relaxed, 1.625);
   --tw-font-weight: var(--font-weight-medium, 500);
   font-weight: var(--font-weight-medium, 500);
   white-space: nowrap;
@@ -746,13 +748,13 @@
     border-color: var(--ring);
   }
   &:focus-visible {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -770,9 +772,6 @@
   :where(*[data-extra-folded]) & {
     display: none;
   }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
-  }
   &[aria-expanded="true"] {
     background-color: var(--muted);
   }
@@ -783,7 +782,7 @@
     border-color: var(--destructive);
   }
   &[aria-invalid="true"] {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &[aria-invalid="true"] {
@@ -837,24 +836,28 @@
     flex-shrink: 0;
   }
   & svg:not([class*='size-']) {
+    width: calc(var(--spacing, 0.25rem) * 3);
+    height: calc(var(--spacing, 0.25rem) * 3);
+  }
+  & svg:not([class*='size-']) {
     width: calc(var(--spacing, 0.25rem) * 4);
     height: calc(var(--spacing, 0.25rem) * 4);
   }
 }
 [data-slot=transport-punch-out] {
   display: inline-flex;
-  width: calc(var(--spacing, 0.25rem) * 7);
-  height: calc(var(--spacing, 0.25rem) * 7);
+  width: calc(var(--spacing, 0.25rem) * 6);
+  height: calc(var(--spacing, 0.25rem) * 6);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: calc(var(--radius) - 2px);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
   background-clip: padding-box;
-  font-size: var(--text-sm, 0.875rem);
-  line-height: var(--tw-leading, var(--text-sm--line-height, calc(1.25 / 0.875)));
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--leading-relaxed, 1.625);
   --tw-font-weight: var(--font-weight-medium, 500);
   font-weight: var(--font-weight-medium, 500);
   white-space: nowrap;
@@ -879,13 +882,13 @@
     border-color: var(--ring);
   }
   &:focus-visible {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -903,9 +906,6 @@
   :where(*[data-extra-folded]) & {
     display: none;
   }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
-  }
   &[aria-expanded="true"] {
     background-color: var(--muted);
   }
@@ -916,7 +916,7 @@
     border-color: var(--destructive);
   }
   &[aria-invalid="true"] {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &[aria-invalid="true"] {
@@ -968,6 +968,10 @@
   }
   & svg {
     flex-shrink: 0;
+  }
+  & svg:not([class*='size-']) {
+    width: calc(var(--spacing, 0.25rem) * 3);
+    height: calc(var(--spacing, 0.25rem) * 3);
   }
   & svg:not([class*='size-']) {
     width: calc(var(--spacing, 0.25rem) * 4);
@@ -989,18 +993,18 @@
 }
 [data-slot=transport-record] {
   display: inline-flex;
-  width: calc(var(--spacing, 0.25rem) * 7);
-  height: calc(var(--spacing, 0.25rem) * 7);
+  width: calc(var(--spacing, 0.25rem) * 6);
+  height: calc(var(--spacing, 0.25rem) * 6);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: calc(var(--radius) - 2px);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
   background-clip: padding-box;
-  font-size: var(--text-sm, 0.875rem);
-  line-height: var(--tw-leading, var(--text-sm--line-height, calc(1.25 / 0.875)));
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--leading-relaxed, 1.625);
   --tw-font-weight: var(--font-weight-medium, 500);
   font-weight: var(--font-weight-medium, 500);
   white-space: nowrap;
@@ -1026,13 +1030,13 @@
     border-color: var(--ring);
   }
   &:focus-visible {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -1047,9 +1051,6 @@
   &:disabled {
     opacity: 50%;
   }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
-  }
   &[aria-expanded="true"] {
     background-color: var(--muted);
   }
@@ -1060,7 +1061,7 @@
     border-color: var(--destructive);
   }
   &[aria-invalid="true"] {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &[aria-invalid="true"] {
@@ -1121,25 +1122,28 @@
     flex-shrink: 0;
   }
   & svg:not([class*='size-']) {
+    width: calc(var(--spacing, 0.25rem) * 3);
+    height: calc(var(--spacing, 0.25rem) * 3);
+  }
+  & svg:not([class*='size-']) {
     width: calc(var(--spacing, 0.25rem) * 4);
     height: calc(var(--spacing, 0.25rem) * 4);
   }
 }
 [data-slot=transport-rewind] {
   display: inline-flex;
-  width: calc(var(--spacing, 0.25rem) * 7);
-  height: calc(var(--spacing, 0.25rem) * 7);
+  width: calc(var(--spacing, 0.25rem) * 6);
+  height: calc(var(--spacing, 0.25rem) * 6);
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
-  border-radius: var(--radius);
+  border-radius: calc(var(--radius) - 2px);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
   background-clip: padding-box;
-  font-size: var(--text-sm, 0.875rem);
-  line-height: var(--tw-leading, var(--text-sm--line-height, calc(1.25 / 0.875)));
+  font-size: var(--text-xs, 0.75rem);
+  line-height: var(--leading-relaxed, 1.625);
   --tw-font-weight: var(--font-weight-medium, 500);
   font-weight: var(--font-weight-medium, 500);
   white-space: nowrap;
@@ -1164,13 +1168,13 @@
     border-color: var(--ring);
   }
   &:focus-visible {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -1185,9 +1189,6 @@
   &:disabled {
     opacity: 50%;
   }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
-  }
   &[aria-expanded="true"] {
     background-color: var(--muted);
   }
@@ -1198,7 +1199,7 @@
     border-color: var(--destructive);
   }
   &[aria-invalid="true"] {
-    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
+    --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   &[aria-invalid="true"] {
@@ -1238,6 +1239,10 @@
   }
   & svg {
     flex-shrink: 0;
+  }
+  & svg:not([class*='size-']) {
+    width: calc(var(--spacing, 0.25rem) * 3);
+    height: calc(var(--spacing, 0.25rem) * 3);
   }
   & svg:not([class*='size-']) {
     width: calc(var(--spacing, 0.25rem) * 4);

@@ -16,7 +16,7 @@ function ContextMenuTrigger({
 }: React.ComponentProps<typeof MenuPrimitive.MenuContextTrigger>) {
   return (
     <MenuPrimitive.MenuContextTrigger
-      className={cn("select-none", className)}
+      className={cn("cn-context-menu-trigger select-none", className)}
       {...props}
     />
   );
@@ -35,7 +35,7 @@ function ContextMenuContent({
       align={align}
       alignOffset={alignOffset}
       className={cn(
-        "max-h-(--available-height) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 animate-none! relative bg-popover/70 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 **:data-[slot$=-item]:focus:bg-foreground/10 **:data-[slot$=-item]:data-highlighted:bg-foreground/10 **:data-[slot$=-separator]:bg-foreground/5 **:data-[slot$=-trigger]:focus:bg-foreground/10 **:data-[slot$=-trigger]:aria-expanded:bg-foreground/10! **:data-[variant=destructive]:focus:bg-foreground/10! **:data-[variant=destructive]:text-accent-foreground! **:data-[variant=destructive]:**:text-accent-foreground!",
+        "cn-context-menu-content cn-menu-target cn-menu-translucent max-h-(--available-height) origin-(--transform-origin) overflow-x-hidden overflow-y-auto outline-none",
         className
       )}
       side={side}
@@ -60,10 +60,7 @@ function ContextMenuLabel({
 }) {
   return (
     <MenuPrimitive.MenuGroupLabel
-      className={cn(
-        "px-1.5 py-1 text-xs font-medium text-muted-foreground data-inset:ps-7",
-        className
-      )}
+      className={cn("cn-context-menu-label", className)}
       data-inset={inset}
       {...props}
     />
@@ -82,7 +79,7 @@ function ContextMenuItem({
   return (
     <MenuPrimitive.MenuItem
       className={cn(
-        "group/context-menu-item relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:ps-7 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 focus:*:[svg]:text-accent-foreground data-[variant=destructive]:*:[svg]:text-destructive",
+        "cn-context-menu-item group/context-menu-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
       data-inset={inset}
@@ -113,7 +110,7 @@ function ContextMenuSubTrigger({
   return (
     <MenuPrimitive.MenuSubTrigger
       className={cn(
-        "flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:ps-7 data-open:bg-accent data-open:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "cn-context-menu-sub-trigger flex cursor-default items-center outline-hidden select-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
       data-inset={inset}
@@ -121,7 +118,7 @@ function ContextMenuSubTrigger({
     >
       {children}
       <IconPlaceholder
-        className="rtl:rotate-180 ms-auto"
+        className="cn-rtl-flip ml-auto"
         hugeicons="ArrowRight01Icon"
         lucide="ChevronRightIcon"
         phosphor="CaretRightIcon"
@@ -145,7 +142,7 @@ function ContextMenuSubContent({
       align={align}
       alignOffset={alignOffset}
       className={cn(
-        "max-h-(--available-height) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 animate-none! relative bg-popover/70 before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:backdrop-blur-2xl before:backdrop-saturate-150 **:data-[slot$=-item]:focus:bg-foreground/10 **:data-[slot$=-item]:data-highlighted:bg-foreground/10 **:data-[slot$=-separator]:bg-foreground/5 **:data-[slot$=-trigger]:focus:bg-foreground/10 **:data-[slot$=-trigger]:aria-expanded:bg-foreground/10! **:data-[variant=destructive]:focus:bg-foreground/10! **:data-[variant=destructive]:text-accent-foreground! **:data-[variant=destructive]:**:text-accent-foreground!",
+        "cn-context-menu-content cn-context-menu-subcontent cn-menu-target cn-menu-translucent max-h-(--available-height) origin-(--transform-origin) overflow-x-hidden overflow-y-auto outline-none",
         className
       )}
       side={side}
@@ -176,14 +173,14 @@ function ContextMenuCheckboxItem({
     <MenuPrimitive.MenuCheckboxItem
       checked={checked}
       className={cn(
-        "relative flex cursor-default items-center gap-1.5 rounded-md py-1 pe-8 ps-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:ps-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "cn-context-menu-checkbox-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
       data-inset={inset}
       value={value ?? id}
       {...props}
     >
-      <span className="pointer-events-none absolute end-2">
+      <span className="cn-context-menu-item-indicator pointer-events-none">
         <MenuPrimitive.MenuItemIndicator>
           <IconPlaceholder
             hugeicons="Tick02Icon"
@@ -220,13 +217,13 @@ function ContextMenuRadioItem({
   return (
     <MenuPrimitive.MenuRadioItem
       className={cn(
-        "relative flex cursor-default items-center gap-1.5 rounded-md py-1 pe-8 ps-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:ps-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "cn-context-menu-radio-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
       data-inset={inset}
       {...props}
     >
-      <span className="pointer-events-none absolute end-2">
+      <span className="cn-context-menu-item-indicator pointer-events-none">
         <MenuPrimitive.MenuItemIndicator>
           <IconPlaceholder
             hugeicons="Tick02Icon"
@@ -248,7 +245,7 @@ function ContextMenuSeparator({
 }: React.ComponentProps<typeof MenuPrimitive.MenuSeparator>) {
   return (
     <MenuPrimitive.MenuSeparator
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      className={cn("cn-context-menu-separator", className)}
       {...props}
     />
   );
@@ -260,10 +257,7 @@ function ContextMenuShortcut({
 }: React.ComponentProps<"span">) {
   return (
     <span
-      className={cn(
-        "ms-auto text-xs tracking-widest text-muted-foreground group-focus/context-menu-item:text-accent-foreground",
-        className
-      )}
+      className={cn("cn-context-menu-shortcut", className)}
       data-slot="context-menu-shortcut"
       {...props}
     />

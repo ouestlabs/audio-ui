@@ -428,7 +428,7 @@ function SoundMenu({
         data-agent-hidden=""
         render={
           <Button
-            className="min-w-0 max-w-48 shrink font-mono font-normal text-muted-foreground text-sm hover:text-foreground aria-expanded:text-foreground @max-sm/bar:px-1"
+            className="min-w-0 max-w-48 shrink font-mono font-normal text-muted-foreground text-sm normal-case tracking-normal hover:text-foreground aria-expanded:text-foreground @max-sm/bar:px-1"
             size="sm"
             variant="ghost"
           />
@@ -1839,7 +1839,7 @@ function Fact({
             ref={trigger}
             render={
               <Button
-                className="px-1.5 font-mono font-normal text-muted-foreground tabular-nums"
+                className="px-1.5 font-mono font-normal text-muted-foreground normal-case tabular-nums tracking-normal"
                 size="xs"
                 variant="ghost"
               />

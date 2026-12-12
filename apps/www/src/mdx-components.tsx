@@ -233,7 +233,7 @@ export function getMDXComponents(components?: MDXComponents): MDXComponents {
     pre: ({ className, children, ...props }: React.ComponentProps<"pre">) => (
       <pre
         className={cn(
-          "scrollbar-y min-w-0 overflow-x-auto px-4 py-3.5 outline-none has-data-[slot=tabs]:p-0",
+          "scrollbar-y min-w-0 overflow-x-auto px-4 py-3.5 outline-none has-data-code-command:p-0!",
           className
         )}
         {...props}

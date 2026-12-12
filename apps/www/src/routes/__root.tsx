@@ -56,6 +56,7 @@ import {
 } from "@/lib/site/sidebars";
 import { guardTranslatedPage } from "@/lib/translated-page";
 import { cn } from "@/lib/utils";
+import { DEFAULT_CONFIG } from "@/registry/config";
 import fontsCss from "@/styles/fonts.css?url";
 import globalsCss from "@/styles/globals.css?url";
 
@@ -273,7 +274,9 @@ function RootDocument() {
       <body
         className={cn(
           "group/body overscroll-none antialiased [--footer-height:--spacing(14)] [--header-height:--spacing(14)] xl:[--footer-height:--spacing(24)]",
-          "[&:not(:has([data-slot=component-preview]))]:font-site-sans"
+          "[&:not(:has([data-slot=component-preview]))]:font-site-sans",
+          // The default style and base color, until the boot script or the customizer puts the reader's: shadcn's ui reads its classes from them.
+          `style-${DEFAULT_CONFIG.style} base-color-${DEFAULT_CONFIG.baseColor}`
         )}
         suppressHydrationWarning
       >

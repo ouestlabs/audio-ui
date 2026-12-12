@@ -70,7 +70,8 @@ const SWITCH = `${TOOL} text-muted-foreground aria-pressed:text-foreground data-
 const ROW =
   "flex w-max items-stretch data-folded:pointer-events-none data-folded:invisible data-folded:absolute data-folded:inset-y-0 data-folded:end-0";
 /** What an item says it holds, at its end. */
-const SAID = "ms-auto ps-6 text-muted-foreground text-xs tabular-nums";
+const SAID =
+  "ms-auto ps-6 text-muted-foreground text-xs tabular-nums group-data-open/item:text-accent-foreground";
 
 /** A scale's name, as a menu says it: `"Harmonic minor"`. */
 const sentence = (name: string) =>

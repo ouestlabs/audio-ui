@@ -57,14 +57,14 @@
       box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
     }
   }
-  &:has(*:is([data-part=input-group-control]:focus-visible)) {
+  &:has(*:is([data-slot=input-group-control]:focus-visible)) {
     border-color: var(--ring);
   }
-  &:has(*:is([data-part=input-group-control]:focus-visible)) {
+  &:has(*:is([data-slot=input-group-control]:focus-visible)) {
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
-  &:has(*:is([data-part=input-group-control]:focus-visible)) {
+  &:has(*:is([data-slot=input-group-control]:focus-visible)) {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
       --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);

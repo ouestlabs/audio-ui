@@ -15,9 +15,6 @@
   background-color: transparent;
 }
 @layer properties;
-:root, :host {
-  --radius-md: calc(var(--radius) - 2px);
-}
 [data-slot=transport] {
   container-type: inline-size;
   container-name: transport;
@@ -37,7 +34,7 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius-2xl, 1rem);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -74,7 +71,7 @@
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -91,9 +88,6 @@
   }
   :where(*[data-extra-folded]) & {
     display: none;
-  }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
   }
   &[aria-expanded="true"] {
     background-color: var(--muted);
@@ -170,7 +164,7 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius-2xl, 1rem);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -207,7 +201,7 @@
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -224,9 +218,6 @@
   }
   :where(*[data-extra-folded]) & {
     display: none;
-  }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
   }
   &[aria-expanded="true"] {
     background-color: var(--muted);
@@ -341,7 +332,7 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius-2xl, 1rem);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -378,7 +369,7 @@
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -395,9 +386,6 @@
   }
   :where(*[data-extra-folded]) & {
     display: none;
-  }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
   }
   &[aria-expanded="true"] {
     background-color: var(--muted);
@@ -471,7 +459,7 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius-2xl, 1rem);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -508,7 +496,7 @@
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -525,9 +513,6 @@
   }
   :where(*[data-extra-folded]) & {
     display: none;
-  }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
   }
   &[aria-expanded="true"] {
     background-color: var(--muted);
@@ -612,7 +597,7 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius-2xl, 1rem);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -650,7 +635,7 @@
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -664,9 +649,6 @@
   }
   &:disabled {
     opacity: 50%;
-  }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
   }
   &[aria-invalid="true"] {
     border-color: var(--destructive);
@@ -715,7 +697,7 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius-2xl, 1rem);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -752,7 +734,7 @@
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -769,9 +751,6 @@
   }
   :where(*[data-extra-folded]) & {
     display: none;
-  }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
   }
   &[aria-expanded="true"] {
     background-color: var(--muted);
@@ -848,7 +827,7 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius-2xl, 1rem);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -885,7 +864,7 @@
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -902,9 +881,6 @@
   }
   :where(*[data-extra-folded]) & {
     display: none;
-  }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
   }
   &[aria-expanded="true"] {
     background-color: var(--muted);
@@ -994,7 +970,7 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius-2xl, 1rem);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -1032,7 +1008,7 @@
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -1046,9 +1022,6 @@
   }
   &:disabled {
     opacity: 50%;
-  }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
   }
   &[aria-expanded="true"] {
     background-color: var(--muted);
@@ -1132,8 +1105,7 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: min(var(--radius-md), 12px);
-  border-radius: var(--radius);
+  border-radius: var(--radius-2xl, 1rem);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -1170,7 +1142,7 @@
   &:focus-visible {
     --tw-ring-color: var(--ring);
     @supports (color: color-mix(in lab, red, red)) {
-      --tw-ring-color: color-mix(in oklab, var(--ring) 50%, transparent);
+      --tw-ring-color: color-mix(in oklab, var(--ring) 30%, transparent);
     }
   }
   &:active {
@@ -1184,9 +1156,6 @@
   }
   &:disabled {
     opacity: 50%;
-  }
-  :where(*[data-slot="button-group"]) & {
-    border-radius: var(--radius);
   }
   &[aria-expanded="true"] {
     background-color: var(--muted);

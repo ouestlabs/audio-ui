@@ -10,10 +10,10 @@ import {
   PickerTrigger,
   usePickerSide,
 } from "@/components/customizer/pickers/picker";
-import { useConfig } from "@/hooks/use-config";
+import { useDesign, useSetChoices } from "@/hooks/use-design";
 import { useMounted } from "@/hooks/use-mounted";
-import { useDesignSystemSearchParams } from "@/lib/design-system/search-params";
-import { RADII, type RadiusValue } from "@/registry/config";
+import { isSquareStyle, takesRadius } from "@/lib/design-system/design-rules";
+import { getStyle, RADII, type RadiusValue } from "@/registry/config";
 
 export function RadiusPicker({
   isMobile,
@@ -26,29 +26,28 @@ export function RadiusPicker({
   defaultNote?: string;
 }) {
   const mounted = useMounted();
-  const [params, setParams] = useDesignSystemSearchParams();
-  const [config, setConfig] = useConfig();
-
-  const radiusValue = params.radius ?? config.radius;
-  const currentRadius = RADII.find((radius) => radius.name === radiusValue);
+  const design = useDesign();
+  const setChoices = useSetChoices();
+  const square = isSquareStyle(design.style);
+  const currentRadius = RADII.find((radius) => radius.name === design.radius);
   const defaultRadius = RADII.find((radius) => radius.name === "default");
   const otherRadii = RADII.filter((radius) => radius.name !== "default");
 
   const handleValueChange = React.useCallback(
-    (value: string) => {
-      const newRadius = value as RadiusValue;
-      setParams({ radius: newRadius });
-      setConfig((prev) => ({ ...prev, radius: newRadius }));
-    },
-    [setParams, setConfig]
+    (value: string) => setChoices({ radius: value as RadiusValue }),
+    [setChoices]
   );
 
   return (
     <div className="group/picker relative">
       <Picker>
-        <PickerTrigger>
+        <PickerTrigger disabled={mounted && square}>
           <div className="flex flex-col justify-start text-left">
-            <div className="text-site-muted-foreground text-xs">Radius</div>
+            <div className="text-site-muted-foreground text-xs">
+              {mounted && square
+                ? `Radius, set by ${getStyle(design.style)?.title}`
+                : "Radius"}
+            </div>
             <div className="font-medium text-site-foreground text-sm">
               {mounted ? currentRadius?.label : "..."}
             </div>
@@ -88,7 +87,11 @@ export function RadiusPicker({
             <PickerSeparator />
             <PickerGroup>
               {otherRadii.map((radius) => (
-                <PickerRadioItem key={radius.name} value={radius.name}>
+                <PickerRadioItem
+                  disabled={!takesRadius(design.style, radius.name)}
+                  key={radius.name}
+                  value={radius.name}
+                >
                   {radius.label}
                 </PickerRadioItem>
               ))}

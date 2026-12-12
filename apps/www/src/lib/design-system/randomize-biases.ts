@@ -1,9 +1,4 @@
-import type {
-  BaseColorName,
-  Radius,
-  StyleName,
-  ThemeName,
-} from "@/registry/config";
+import type { BaseColorName, StyleName, ThemeName } from "@/registry/config";
 
 import type { FONTS } from "./fonts";
 
@@ -25,7 +20,6 @@ export type BiasFilter<T> = (
 
 export type RandomizeBiases = {
   fonts?: BiasFilter<(typeof FONTS)[number]>;
-  radius?: BiasFilter<Radius>;
   // Add more bias filters as needed:
   // styles?: BiasFilter<Style>
   // baseColors?: BiasFilter<BaseColor>
@@ -45,14 +39,6 @@ export const RANDOMIZE_BIASES: RandomizeBiases = {
     }
 
     return fonts;
-  },
-  radius: (radii, context) => {
-    // When style is lyra, always use "none" radius
-    if (context.style === "lyra") {
-      return radii.filter((radius) => radius.name === "none");
-    }
-
-    return radii;
   },
   // Add more biases here as needed:
   // Example: When baseColor is "blue", prefer certain themes

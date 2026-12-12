@@ -183,7 +183,7 @@ export const DEFAULT_CONFIG: DesignSystemConfig = {
   chartColor: "neutral",
   font: "geist",
   fontHeading: "geist-mono",
-  iconLibrary: "lucide",
+  iconLibrary: "phosphor",
   item: "Item",
   menuAccent: "subtle",
   menuColor: "default",
@@ -191,7 +191,7 @@ export const DEFAULT_CONFIG: DesignSystemConfig = {
   radius: "default",
   rtl: false,
   style: "nova",
-  template: "next",
+  template: "start",
   theme: "neutral",
 };
 

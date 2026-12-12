@@ -1,3 +1,4 @@
+import { allowedDesign } from "@/lib/design-system/design-rules";
 import { themeCss } from "@/lib/design-system/theme-vars";
 import { SKIN_VARIABLES } from "@/lib/docs/content/element-skins";
 import {
@@ -40,9 +41,7 @@ export function themeStylesheet(
   styling: StylingId,
   look: { density?: DensityId; size?: SizeId } = {}
 ): string {
-  // The lyra style draws square corners whatever the radius, as the page does.
-  const radius = config.style === "lyra" ? "none" : config.radius;
-  const built = buildRegistryTheme({ ...config, radius }).cssVars;
+  const built = buildRegistryTheme(allowedDesign(config)).cssVars;
   const size = SIZES.find((each) => each.id === look.size)?.factor ?? 1;
   const density =
     DENSITIES.find((each) => each.id === look.density)?.factor ?? 1;

@@ -4,7 +4,6 @@ import {
   BASES,
   type BaseColorName,
   type BaseName,
-  type ChartColorName,
   type FontHeadingValue,
   type FontValue,
   type IconLibraryName,
@@ -25,7 +24,6 @@ export type Config = {
   style: StyleName;
   theme: ThemeName;
   baseColor: BaseColorName;
-  chartColor: ChartColorName;
   font: FontValue;
   fontHeading: FontHeadingValue;
   iconLibrary: IconLibraryName;
@@ -42,21 +40,20 @@ export const DEFAULT_CONFIG: Config = {
   // Design system defaults (matching DEFAULT_CONFIG from registry/config.ts)
   base: "ui-sdk",
   baseColor: "neutral",
-  chartColor: "neutral",
   custom: false,
   font: "geist",
   fontHeading: "geist-mono",
-  iconLibrary: "lucide",
+  iconLibrary: "phosphor",
   installationType: "cli",
   item: "preview",
   menuAccent: "subtle",
   menuColor: "default",
   // App preferences
-  packageManager: "pnpm",
+  packageManager: "bun",
   radius: "default",
   size: 100,
   style: "nova",
-  template: "next",
+  template: "start",
   theme: "neutral",
 };
 

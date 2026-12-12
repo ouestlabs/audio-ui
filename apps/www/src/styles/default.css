@@ -555,7 +555,7 @@
   --site-ring: var(--ring);
 }
 
-/* The mobile menu follows the customizer's Menu choices: its ground is the popover's, and translucent when asked. */
+/* The site's own menus, the mobile one and the customizer's, follow its Menu choices: their ground is the popover's, and translucent when asked. */
 .site-menu {
   color: var(--popover-foreground);
   background-color: var(--popover);
