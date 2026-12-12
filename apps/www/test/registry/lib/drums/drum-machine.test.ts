@@ -4,6 +4,7 @@ import { DEVICE_LIBRARY } from "@/registry/lib/devices/device-library";
 import {
   choosePadsStruck,
   createKit,
+  KIT,
   KIT_RACK,
   KIT_TRACK,
   type Kit,
@@ -61,6 +62,34 @@ describe("createKit", () => {
     kit.history.undo();
     expect(kit.kitPreset.get()).toBe("studio");
     expect(tune()).toBe(studio);
+  });
+
+  test("puts the registry's rows back as a kit is chosen: rows taken away come back, rows added go with their steps and lengths, one step of undo", () => {
+    const kit = createKit();
+    kit.rowsEditor.remove("Rim");
+    kit.rowsEditor.duplicate("Clap");
+    kit.rowsEditor.rename("Kick", "Boom");
+    const added = String(kit.rows().find((row) => row.name === "Clap 2")?.id);
+    kit.rowsEditor.length("Clap 2", 5);
+    kit.pattern.edit([
+      {
+        item: { lane: added, length: 0.25, start: 1, velocity: 0.8 },
+        type: "add",
+      },
+    ]);
+    const names = kit.rows().map((row) => row.name);
+    kit.kitPreset.set("deep");
+    expect(kit.rows().map((row) => row.name)).toStrictEqual(
+      KIT.chains.map((chain) => chain.name)
+    );
+    expect(kit.pattern.get().some((item) => item.lane === added)).toBe(false);
+    expect(kit.rowLengths.get()[added]).toBeUndefined();
+    expect(kit.chosen.get()).toBe("kit-kick");
+    kit.history.undo();
+    expect(kit.kitPreset.get()).toBe("studio");
+    expect(kit.rows().map((row) => row.name)).toStrictEqual(names);
+    expect(kit.pattern.get().some((item) => item.lane === added)).toBe(true);
+    expect(kit.rowLengths.get()[added]).toBe(5);
   });
 
   test("loads a beat as it is chosen, its steps and its length, one step of undo", () => {

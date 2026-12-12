@@ -369,16 +369,6 @@ const rackIn = (value: unknown): Rack => ({
   })),
 });
 
-/** The Drum Synth's state a kit to start from moves, for the row `id`: the registry's kit's for a row of it, else the preset of its voice. */
-const baseOf = (id: string, state: AnyState): DrumSynthState => {
-  const own = KIT.chains
-    .find((chain) => chain.id === id)
-    ?.devices.find((device) => device.device === drumSynthDevice.id);
-  return own
-    ? (own.state as DrumSynthState)
-    : drumSynthPreset(state.voice as DrumSynthVoice);
-};
-
 /** Where a pad sits between the speakers, from -1 (left) to 1 (right), written `L30`, `C`, `R15`. */
 export const PAN: NumberParameter = {
   anchor: 0,
@@ -796,7 +786,7 @@ export interface Patterns extends Model {
   shown: () => string;
 }
 
-/** What the kit asks of its patterns besides: the steps of rows taken away, taken from the patterns not shown. */
+/** What the kit asks of its patterns besides: the steps and the lengths of rows taken away, taken from the patterns not shown. */
 interface KitPatterns extends Patterns {
   prune: (rows: ReadonlySet<string>, origin: ChangeOrigin) => void;
 }
@@ -1132,9 +1122,16 @@ function createPatterns({
           return each;
         }
         const kept = each.items.filter((item) => rows.has(item.lane));
-        return kept.length === each.items.length
-          ? each
-          : { ...each, items: kept };
+        const lengths = Object.entries(each.rowLengths);
+        const stay = lengths.filter(([row]) => rows.has(row));
+        if (kept.length === each.items.length && stay.length === lengths.length) {
+          return each;
+        }
+        return {
+          ...each,
+          items: kept,
+          rowLengths: Object.fromEntries(stay),
+        };
       });
       if (next.some((each, at) => each !== list[at])) {
         commit(next, origin);
@@ -1760,10 +1757,10 @@ function followLength({
 
 /**
  * Loads the kit and the beat as a person or the agent chooses them, in the
- * same step of undo as the choice: the kit's sound on each row's Drum Synth,
- * its pan the registry's on a row of its kit; the beat's steps on the rows it
- * names, and its length. Undo and redo put the sounds and the steps back with
- * the choice, and load nothing.
+ * same step of undo as the choice: the registry's rows in the kit's sound,
+ * a row taken away back and a row added gone with its steps; the beat's
+ * steps on the rows it names, and its length. Undo and redo put the rows and
+ * the steps back with the choice, and load nothing.
  */
 function followPresets({
   beatPreset,
@@ -1773,6 +1770,7 @@ function followPresets({
   length,
   pattern,
   rows,
+  tracks,
 }: Pick<
   Kit,
   | "beatPreset"
@@ -1782,39 +1780,26 @@ function followPresets({
   | "length"
   | "pattern"
   | "rows"
+  | "tracks"
 >) {
   kitPreset.subscribe((change) => {
     if (change.type !== "commit" || RESTORED.has(change.reason)) {
       return;
     }
     const origin = { reason: "kit", source: change.source };
-    history.join(() => {
-      for (const row of rows()) {
-        const synth = row.devices.find(
-          (device) => device.device === drumSynthDevice.id
-        );
-        if (!synth) {
-          continue;
-        }
-        chains.set(
-          KIT_TRACK,
-          synth.id,
-          padStateIn(kitPreset.get(), baseOf(row.id, synth.state)),
-          origin
-        );
-        const own = KIT.chains.find((chain) => chain.id === row.id);
-        if (own) {
-          chains.setChain(
-            KIT_TRACK,
-            KIT_RACK,
-            row.id,
-            { mix: { pan: own.mix?.pan ?? 0 } },
-            origin
-          );
-        }
-      }
-      return { ok: true };
-    });
+    history.join(() =>
+      tracks.setDevices(
+        KIT_TRACK,
+        chains
+          .devices(KIT_TRACK)
+          .map((device) =>
+            device.id === KIT_RACK
+              ? { ...device, rack: rackIn(kitPreset.get()) }
+              : device
+          ),
+        origin
+      )
+    );
   });
   beatPreset.subscribe((change) => {
     if (change.type !== "commit" || RESTORED.has(change.reason)) {
@@ -2047,16 +2032,28 @@ export function createKit(
     const orphaned = (items: readonly Item[]) =>
       items.filter((item) => !ids.has(item.lane));
     const orphans = orphaned(pattern.get());
-    // The patterns not shown lose the row's steps too, in the same step.
+    // Its length goes too, so a row of the same id brought back later plays the pattern's; the patterns not shown lose the row's steps and length in the same step.
+    const gone = (lengths: RowLengths) =>
+      Object.keys(lengths).some((row) => !ids.has(row));
     const elsewhere = patterns
       .get()
       .some(
         (each) =>
-          each.id !== patterns.shown() && orphaned(each.items).length > 0
+          each.id !== patterns.shown() &&
+          (orphaned(each.items).length > 0 || gone(each.rowLengths))
       );
-    if (orphans.length > 0 || elsewhere) {
+    const lengthGone = gone(rowLengths.get());
+    if (orphans.length > 0 || elsewhere || lengthGone) {
       history.join(() => {
         patterns.prune(ids, told);
+        if (lengthGone) {
+          rowLengths.set(
+            Object.fromEntries(
+              Object.entries(rowLengths.get()).filter(([row]) => ids.has(row))
+            ),
+            told
+          );
+        }
         return pattern.edit(
           orphans.map((item) => ({ id: item.id, type: "remove" as const })),
           told
@@ -2073,6 +2070,7 @@ export function createKit(
     length,
     pattern,
     rows,
+    tracks,
   });
   return {
     beatPreset,
