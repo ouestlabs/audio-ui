@@ -58,6 +58,65 @@ function freshId(prefix: string, taken: Set<string>): string {
   return id;
 }
 
+/** A name's number at its end, as in "Kick 2". */
+const TRAILING_NUMBER = /\s+\d+$/;
+
+/** A copy's name: the first of "Name 2", "Name 3"... that no chain of `chains` has. */
+function copyName(name: string, chains: readonly RackChain[]) {
+  const names = new Set(chains.map((chain) => chain.name));
+  const base = name.replace(TRAILING_NUMBER, "");
+  let count = 2;
+  while (names.has(`${base} ${count}`)) {
+    count += 1;
+  }
+  return `${base} ${count}`;
+}
+
+/** The first note after `note` that no pad of `rack` answers, round past 127 to 0; none once all 128 have a pad. */
+function freeNote(rack: Rack, note: number): number | undefined {
+  const used = new Set(
+    rack.chains.flatMap((chain) => (chain.pad ? [chain.pad.note] : []))
+  );
+  for (let step = 1; step < 128; step += 1) {
+    const candidate = (note + step) % 128;
+    if (!used.has(candidate)) {
+      return candidate;
+    }
+  }
+}
+
+/**
+ * A copy of `devices` whose devices and chains have ids none of `taken` has,
+ * which it then holds, down the racks within; `renamed` gathers each old id's
+ * new one, which a rack's macros follow to the copies of the devices they map.
+ */
+function copiedDevices(
+  devices: readonly TrackDevice[],
+  taken: Set<string>,
+  renamed: Map<string, string>
+): TrackDevice[] {
+  return devices.map((device) => {
+    const id = freshId(device.device.split(".").at(-1) ?? "device", taken);
+    renamed.set(device.id, id);
+    if (!device.rack) {
+      return { ...device, id };
+    }
+    const chains = device.rack.chains.map((chain) => ({
+      ...chain,
+      devices: copiedDevices(chain.devices, taken, renamed),
+      id: freshId("chain", taken),
+    }));
+    const macros = device.rack.macros.map((macro) => ({
+      ...macro,
+      mappings: macro.mappings.map((mapping) => ({
+        ...mapping,
+        device: renamed.get(mapping.device) ?? mapping.device,
+      })),
+    }));
+    return { ...device, id, rack: { chains, macros } };
+  });
+}
+
 /** The device `id` of a chain, wherever it is, down the racks within. */
 export function findDevice(
   devices: readonly TrackDevice[],
@@ -342,6 +401,13 @@ export interface DeviceChains extends Model {
   ) => ModelCallResult;
   /** The devices on a track's chain, in order. */
   devices: (track: unknown) => readonly TrackDevice[];
+  /** Copies a rack's chain right after it, its devices with ids of their own: a drum rack's pad on the next note no pad answers, named "Kick 2" after "Kick". */
+  duplicateChain: (
+    track: unknown,
+    rack: unknown,
+    chain: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   end: () => void;
   /** Puts the effects named on a track's chain into a new rack, one chain of them, where the first of them was. */
   group: (
@@ -369,6 +435,14 @@ export interface DeviceChains extends Model {
   move: (
     track: unknown,
     id: unknown,
+    to: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Moves a rack's chain to the place `to` among its chains, from 0. */
+  moveChain: (
+    track: unknown,
+    rack: unknown,
+    chain: unknown,
     to: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
@@ -539,7 +613,11 @@ export function createDeviceChains(options: {
         return { error: `${nameOf(device.device)} is no rack.` };
       }
       const rack = change(device.rack, device);
-      return "error" in rack ? rack : { ...device, rack };
+      if ("error" in rack) {
+        return rack;
+      }
+      // The same rack: nothing changed, and no step is made.
+      return rack === device.rack ? device : { ...device, rack };
     });
 
   /** Adds `made` into a rack's chain, `{ rack, chain, index }`: an instrument only into an instrument rack's or a drum rack's. */
@@ -733,6 +811,87 @@ export function createDeviceChains(options: {
           }
         : { error: `The rack has no chain ${JSON.stringify(chain)}.` }
     );
+
+  const duplicateChain: DeviceChains["duplicateChain"] = (
+    asked,
+    rack,
+    chain,
+    origin = {}
+  ) => {
+    let copy: RackChain | undefined;
+    const done = changingRack(
+      asked,
+      rack,
+      origin,
+      "duplicate chain",
+      (inside) => {
+        const at = inside.chains.findIndex((each) => each.id === chain);
+        const original = inside.chains[at];
+        if (!original) {
+          return { error: `The rack has no chain ${JSON.stringify(chain)}.` };
+        }
+        const note = original.pad
+          ? freeNote(inside, original.pad.note)
+          : undefined;
+        if (original.pad && note === undefined) {
+          return { error: "Every note of the drum rack has a pad already." };
+        }
+        const inUse = taken();
+        copy = {
+          ...original,
+          devices: copiedDevices(original.devices, inUse, new Map()),
+          id: freshId("chain", inUse),
+          name: copyName(original.name, inside.chains),
+          ...(original.pad && note !== undefined
+            ? { pad: { ...original.pad, note } }
+            : {}),
+        };
+        return {
+          ...inside,
+          chains: [
+            ...inside.chains.slice(0, at + 1),
+            copy,
+            ...inside.chains.slice(at + 1),
+          ],
+        };
+      }
+    );
+    return done.ok && copy
+      ? { ...done, chain: copy.id, name: copy.name }
+      : done;
+  };
+
+  const moveChain: DeviceChains["moveChain"] = (
+    asked,
+    rack,
+    chain,
+    to,
+    origin = {}
+  ) =>
+    changingRack(asked, rack, origin, "move chain", (inside) => {
+      const from = inside.chains.findIndex((each) => each.id === chain);
+      const moved = inside.chains[from];
+      if (!moved) {
+        return { error: `The rack has no chain ${JSON.stringify(chain)}.` };
+      }
+      if (typeof to !== "number" || !Number.isFinite(to)) {
+        return {
+          error: `A place among the rack's chains is a number from 0. ${JSON.stringify(to)} is not.`,
+        };
+      }
+      const place = Math.min(
+        inside.chains.length - 1,
+        Math.max(0, Math.round(to))
+      );
+      if (place === from) {
+        return inside;
+      }
+      const rest = inside.chains.filter((each) => each.id !== chain);
+      return {
+        ...inside,
+        chains: [...rest.slice(0, place), moved, ...rest.slice(place)],
+      };
+    });
 
   const setChain: DeviceChains["setChain"] = (
     asked,
@@ -955,6 +1114,8 @@ export function createDeviceChains(options: {
       "group",
       "addChain",
       "removeChain",
+      "duplicateChain",
+      "moveChain",
       "setChain",
       "macro",
       "map",
@@ -983,6 +1144,10 @@ export function createDeviceChains(options: {
           return addChain(a, b, origin);
         case "removeChain":
           return removeChain(a, b, c, origin);
+        case "duplicateChain":
+          return duplicateChain(a, b, c, origin);
+        case "moveChain":
+          return moveChain(a, b, c, d, origin);
         case "setChain":
           return setChain(a, b, c, d, origin);
         case "macro":
@@ -1022,6 +1187,7 @@ export function createDeviceChains(options: {
     choke,
     confirm: options.confirm,
     devices: (asked) => tracks.trackOf(asked)?.devices ?? NONE,
+    duplicateChain,
     end: () => tracks.end(),
     group,
     id: options.id ?? "device-chains",
@@ -1029,6 +1195,7 @@ export function createDeviceChains(options: {
     macro,
     map,
     move,
+    moveChain,
     movePad: movePadOn,
     pad,
     remove,
