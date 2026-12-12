@@ -1,4 +1,5 @@
 import type { ColorScheme } from "@ui-sdk/core";
+import type { FrameRate } from "@/lab/lib/frame-rate";
 import type { Framework } from "@/lab/lib/search";
 import type { Model, ModelCallResult, ModelChange } from "@/models/model";
 
@@ -8,6 +9,8 @@ type Theme = (typeof THEMES)[number];
 
 /** What the studio around the bench is now, and what it is asked to change. */
 export interface StudioHost {
+  /** The page's frame rate over the last half second, as the header shows it: `null` while nothing counts frames. */
+  frameRate: () => FrameRate | null;
   open: (page: string) => void;
   /** The pages of the studio, by id, in the order of its list. */
   pages: readonly string[];
@@ -20,8 +23,8 @@ const refused = (error: string): ModelCallResult => ({ error, ok: false });
 
 /**
  * The studio as an agent sees it, beside the components on the bench: the
- * page open, the framework they are drawn in, the theme and the bottom
- * panel, and the same changes a person makes from the header.
+ * page open, the framework they are drawn in, the theme, the bottom panel and
+ * the page's frame rate, and the same changes a person makes from the header.
  */
 export function createStudioModel(
   host: StudioHost,
@@ -37,6 +40,7 @@ export function createStudioModel(
     const { framework, page, panelOpen } = host.read();
     const { resolved, value } = scheme.get();
     return {
+      frameRate: host.frameRate(),
       framework,
       frameworks: FRAMEWORKS,
       page,

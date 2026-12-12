@@ -73,7 +73,11 @@ export function WebMcpBadge({ active }: { active: boolean | null }) {
       {active === false ? null : (
         <Badge
           active
-          className={active === null ? "sm:in-data-webmcp:flex" : "sm:flex"}
+          className={
+            active === null
+              ? "@min-[38rem]/header:in-data-webmcp:flex"
+              : "@min-[38rem]/header:flex"
+          }
           description="This browser can give the page's tools to an agent."
           title="WebMCP is on"
         >
@@ -95,7 +99,11 @@ export function WebMcpBadge({ active }: { active: boolean | null }) {
       )}
       {active === true ? null : (
         <Badge
-          className={active === null ? "sm:not-in-data-webmcp:flex" : "sm:flex"}
+          className={
+            active === null
+              ? "@min-[38rem]/header:not-in-data-webmcp:flex"
+              : "@min-[38rem]/header:flex"
+          }
           description="This browser can't give the page's tools to an agent. Chrome can, behind a flag."
           title="Turn on WebMCP"
         >
