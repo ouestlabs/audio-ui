@@ -61,6 +61,7 @@ const channels = await renderArrangement(
 - It plays the stretch from `from` to `to`, in beats, into an `OfflineAudioContext`, without the loop or the metronome: an effect's tail is cut where the stretch ends.
 - It starts once every clip player has heard of the play and every instrument's and device's engine is in the graph (the player's `ready()`), so a short render never comes out silent.
 - `signal` stops it, the promise rejected with the signal's reason.
+- A play is heard from its very first moment: the transport waits where it begins for the time the speakers take to play it, about 50 ms, and the first time for the page's audio to be ready (`transport.hold`). A play after a count-in starts on the beat it counted.
 - The player keeps time by its `clock`: the page's starts a play 30 ms ahead, so every player hears of it first, and wakes the scheduler every 25 ms; a render's starts on the first frame and is woken every 25 ms of the render's own time.
 
 ```ts

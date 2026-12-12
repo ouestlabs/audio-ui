@@ -680,9 +680,10 @@ export function createRecording(options: {
     const held = passAt === now && late > 0;
     // Punched in later: its take begins when the transport comes to it.
     const begun = skip === 0;
-    // The first sample came this many samples after the sound reached the input: the input's latency and the offset.
+    // The first sample came this many samples after the sound reached the input: the input's latency and the offset. A play still waiting where it begins leaves later by as much.
     const behind = Math.round(
-      ((stream.latency ?? 0) + state.offset / 1000) * stream.rate
+      ((stream.latency ?? 0) + state.offset / 1000 + transport.held()) *
+        stream.rate
     );
     // Where the first sample goes from the pass's start, in samples: before it, those are passed over.
     const first = (held ? Math.round(late / beat) : -skip) - behind;

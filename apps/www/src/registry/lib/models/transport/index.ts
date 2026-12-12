@@ -133,6 +133,17 @@ export interface Transport {
   countdown: () => Countdown | undefined;
   /** Switches the count-in a recording plays first: `true` or `false`, a length in bars (1, 2 or 4) that switches it on, or the other way round with nothing. */
   countIn: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** How long a play still waits where it begins, in seconds: 0 once it goes. */
+  held: () => number;
+  /**
+   * Makes a play wait where it begins, `seconds` from now, and says whether it
+   * does: what plays it asks this for the time its sound takes to be heard, so
+   * it is heard from its first moment, the position leaving with it. Asked as
+   * the play begins, or begins again where it is moved to, by what listens to
+   * it, and again while it still waits. One on its way is not held, nor one
+   * after a count-in, which gave its beat.
+   */
+  hold: (seconds: number) => boolean;
   readonly id: string;
   readonly label: string;
   /** Loops between two positions, or stops looping with `false`. */
@@ -281,6 +292,24 @@ export function createTransport(
     return end !== undefined && anchor.beat < end ? Math.min(gone, end) : gone;
   };
   const beat = () => beatAt(clock());
+  /** Whether a play is beginning: while its listeners hear of it, who may have it wait. */
+  let beginning = false;
+  const held = () =>
+    run.kind === "playing" ? Math.max(0, anchor.time - clock()) : 0;
+  const hold = (seconds: number) => {
+    const holds = run.kind === "playing" && (beginning || held() > 0);
+    if (holds) {
+      anchor = { ...anchor, time: clock() + seconds };
+    }
+    return holds;
+  };
+  /** Anchored where it is, at `now`: what changes from here on starts from it, a play that waits still waiting. */
+  const anchorAt = (at: number, now = clock()) => {
+    anchor = {
+      beat: at,
+      time: run.kind === "playing" ? Math.max(now, anchor.time) : now,
+    };
+  };
   const turns = () => {
     const length = loop.end - loop.start;
     if (
@@ -341,6 +370,13 @@ export function createTransport(
       listener({ ...change, gesture: false, type: "change" });
       listener({ ...change, type: "commit" });
     }
+  };
+
+  /** Tells of a play that begins, or begins again elsewhere. */
+  const begin = (origin: ChangeOrigin, reason: string) => {
+    beginning = true;
+    emit(origin, reason);
+    beginning = false;
   };
 
   const positionError = (asked: unknown) =>
@@ -410,7 +446,7 @@ export function createTransport(
       emit(origin, "countIn");
     } else {
       anchor = { beat: from, time: clock() };
-      emit(origin, "play");
+      begin(origin, "play");
     }
     return where();
   };
@@ -495,7 +531,7 @@ export function createTransport(
       return { error: positionError(position), ok: false as const };
     }
     anchor = { beat: to, time: clock() };
-    emit(origin, "seek");
+    begin(origin, "seek");
     return where();
   };
 
@@ -505,7 +541,7 @@ export function createTransport(
     origin: ChangeOrigin = {}
   ): ModelCallResult => {
     if (start === false || start === "off") {
-      anchor = { beat: beat(), time: clock() };
+      anchorAt(beat());
       loop = { ...loop, on: false };
       emit(origin, "loop");
       return { loop: "off", ok: true };
@@ -524,7 +560,7 @@ export function createTransport(
         ok: false,
       };
     }
-    anchor = { beat: beat(), time: clock() };
+    anchorAt(beat());
     loop = { end: to, on: true, start: from };
     emit(origin, "loop");
     return { loop: `${nameOf(from)} to ${nameOf(to)}`, ok: true };
@@ -542,7 +578,7 @@ export function createTransport(
       };
     }
     if (start !== loop.start || end !== loop.end) {
-      anchor = { beat: beat(), time: clock() };
+      anchorAt(beat());
       loop = { ...loop, end, start };
       emit(origin, "loop");
     }
@@ -628,7 +664,7 @@ export function createTransport(
     if (change.type === "change" && run.kind === "playing") {
       const now = clock();
       const before = (change.previous as MeterValue).tempi;
-      anchor = { beat: beatAt(now, undefined, before), time: now };
+      anchorAt(beatAt(now, undefined, before), now);
     }
     watchEnd();
   });
@@ -637,7 +673,7 @@ export function createTransport(
   tempo.subscribe((change) => {
     if (change.type === "change") {
       const now = clock();
-      anchor = { beat: beatAt(now, change.previous as number), time: now };
+      anchorAt(beatAt(now, change.previous as number), now);
     } else if (state.bpm !== change.value) {
       emit({ reason: change.reason, source: change.source }, "tempo");
     }
@@ -714,6 +750,8 @@ export function createTransport(
     confirm: options.confirm,
     countdown,
     countIn: setCountIn,
+    held,
+    hold,
     id: options.id ?? "transport",
     label: options.label ?? "Transport",
     loop: setLoop,

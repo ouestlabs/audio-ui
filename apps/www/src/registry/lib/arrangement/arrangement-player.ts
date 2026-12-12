@@ -37,7 +37,7 @@ import type { Levels } from "@/models/signal/levels";
 import type { AudioSource, Sources } from "@/models/sources";
 import { notesIn } from "@/models/sources/played";
 import { playedLane, type Track, type Tracks } from "@/models/tracks";
-import type { Transport } from "@/models/transport";
+import type { Countdown, Transport } from "@/models/transport";
 import {
   type ClipPlayer,
   createClipPlayer,
@@ -71,6 +71,8 @@ import { sectionsOf } from "@/registry/primitives/timeline/meter";
 
 /** How far ahead a play starts, so every player has heard of it before its first frame, in seconds. */
 const LEAD = 0.03;
+/** The most the first play waits for the page's audio, in seconds: what is ready plays then. */
+const PATIENCE = 1;
 /** How far ahead the notes are scheduled, and how often the scheduler wakes, in seconds and milliseconds. */
 const AHEAD = 0.12;
 const TICK = 25;
@@ -350,7 +352,7 @@ export function createArrangementPlayer(models: {
   sources: Pick<Sources, "notesOf" | "source" | "subscribe">;
   tracks: Pick<Tracks, "get" | "heard" | "parameters" | "subscribe">;
   transport: Pick<Transport, "beat" | "countdown" | "state" | "subscribe"> &
-    Partial<Pick<Transport, "playedFrom">>;
+    Partial<Pick<Transport, "hold" | "playedFrom">>;
   /** The whole mix's volume, in dB: at its bottom, silence. */
   volume?: Pick<Parameter, "descriptor" | "get" | "subscribe">;
 }) {
@@ -361,6 +363,9 @@ export function createArrangementPlayer(models: {
   let bus: MasterBus | undefined;
   let room: ConvolverNode | undefined;
   let players = false;
+  /** Whether the page's audio is ready, and whether a play waits for it to be. */
+  let primed = false;
+  let awaited = false;
   let disposed = false;
   let state: PlaybackState = STOPPED;
   let scheduled = 0;
@@ -810,6 +815,16 @@ export function createArrangementPlayer(models: {
     }
   };
 
+  /** When the play a count-in leads to starts on the context's clock, the speakers' delay taken off. */
+  const countedAt = (on: BaseAudioContext, count: Countdown) => {
+    const [first] = countInClicks(count, transport.beat(), time);
+    return (
+      on.currentTime +
+      (first?.before ?? 0) * (count.left / count.beats) -
+      latencyOf(on)
+    );
+  };
+
   /**
    * Clicks the count-in going on, the metronome on or off, each on the
    * context's clock as the speakers play it; one due now or a little before
@@ -820,16 +835,14 @@ export function createArrangementPlayer(models: {
     if (!(ctx && count)) {
       return;
     }
-    const list = countInClicks(count, transport.beat(), time);
-    const latency = latencyOf(ctx);
-    // When it plays, the speakers' delay taken off.
-    const plays =
-      ctx.currentTime +
-      (list[0]?.before ?? 0) * (count.left / count.beats) -
-      latency;
-    for (const { accent, before } of list) {
+    const plays = countedAt(ctx, count);
+    for (const { accent, before } of countInClicks(
+      count,
+      transport.beat(),
+      time
+    )) {
       const at = plays - before;
-      if (at >= ctx.currentTime - latency - LEAD) {
+      if (at >= ctx.currentTime - latencyOf(ctx) - LEAD) {
         click(counts, Math.max(at, ctx.currentTime), accent);
       }
     }
@@ -863,10 +876,10 @@ export function createArrangementPlayer(models: {
   };
 
   /**
-   * What a play steps over before its first frame, a note struck where it
-   * plays from first of all: the lead (`ahead` seconds), and the moment it took
-   * this player to hear of a play that began, if it began within the
-   * scheduler's reach. Begun at the first frame, that late, each ended where
+   * What a play that did not wait steps over before its first frame, a note
+   * struck where it plays from first of all: the lead (`ahead` seconds), and
+   * the moment it took this player to hear of a play that began, if it began
+   * within the scheduler's reach. Begun at the first frame, that late, each ended where
    * it would have; inside a loop ending at `loopEnd`, up to its end only.
    */
   const playSteppedOver = (ahead: number, loopEnd: number | undefined) => {
@@ -891,43 +904,83 @@ export function createArrangementPlayer(models: {
     playClicks(run, scheduled);
   };
 
+  /** The frame a play told ahead, while its count-in goes on, starts at by itself. */
+  let foretold: number | undefined;
+
+  /** Has the players play from `position`, in seconds, as the context's clock comes to `when`, or stand there, in place of what they were told. */
+  const place = (
+    on: BaseAudioContext,
+    playing: boolean,
+    position: number,
+    when: number
+  ) => {
+    const rate = on.sampleRate;
+    const { loop } = transport.state();
+    state = {
+      at: toFrames(when, rate),
+      loop:
+        loop.on && loop.end > loop.start
+          ? [
+              toFrames(time.seconds(loop.start), rate),
+              toFrames(time.seconds(loop.end), rate),
+            ]
+          : null,
+      playing,
+      position: toFrames(position, rate),
+    };
+    scheduled = when;
+    for (const strip of strips.values()) {
+      strip.player?.schedule(state);
+      // A play told ahead that is not to be: stopped at its frame too.
+      if (foretold !== undefined && foretold > state.at) {
+        strip.player?.schedule({ ...state, at: foretold });
+      }
+    }
+    foretold = undefined;
+    if (playing) {
+      sleep ??= clock.wake(tick);
+    } else {
+      sleep?.();
+      sleep = undefined;
+    }
+  };
+
   /** Takes the transport's state over: where it plays from, whether it does and its loop. */
   const sync = () => {
     if (!ctx) {
       return;
     }
-    const rate = ctx.sampleRate;
     const { loop, playing } = transport.state();
-    const looped = loop.on && loop.end > loop.start;
-    // Played a little ahead, so what the speakers play lines up with the playhead.
-    const ahead = clock.lead + latencyOf(ctx);
-    const position = startOf(time, transport.beat(), loop, playing ? ahead : 0);
+    // The first play waits for the page's audio to be ready: nothing plays before.
+    if (playing && !primed && transport.hold?.(PATIENCE)) {
+      awaited = true;
+      return;
+    }
+    const lag = clock.lead + latencyOf(ctx);
+    // A play that begins waits there for the speakers to play it, and is heard whole. One on its way is played a little ahead, so what the speakers play lines up with the playhead.
+    const waits = playing && transport.hold?.(lag) === true;
+    const ahead = playing && !waits ? lag : 0;
+    const from = startOf(time, transport.beat(), loop, ahead);
     silence();
-    state = {
-      at: toFrames(ctx.currentTime + clock.lead, rate),
-      loop: looped
-        ? [
-            toFrames(time.seconds(loop.start), rate),
-            toFrames(time.seconds(loop.end), rate),
-          ]
-        : null,
-      playing,
-      position: toFrames(position, rate),
-    };
-    scheduled = ctx.currentTime + clock.lead;
-    for (const strip of strips.values()) {
-      strip.player?.schedule(state);
-    }
+    place(ctx, playing, from, ctx.currentTime + clock.lead);
     mix();
-    if (playing) {
-      playSteppedOver(ahead, looped ? loop.end : undefined);
+    if (waits) {
+      tick();
+    } else if (playing) {
+      playSteppedOver(ahead, state.loop ? loop.end : undefined);
     }
-    if (playing && !sleep) {
-      sleep = clock.wake(tick);
+  };
+
+  /** Tells the play a count-in leads to ahead, to start by itself on the beat it counts: it cannot wait as another does. */
+  const foretell = () => {
+    const count = transport.countdown();
+    if (!(ctx && primed && count)) {
+      return;
     }
-    if (!playing && sleep) {
-      sleep();
-      sleep = undefined;
+    const when = countedAt(ctx, count);
+    if (when > ctx.currentTime + clock.lead) {
+      place(ctx, true, time.seconds(transport.beat()), when);
+      foretold = state.at;
     }
   };
 
@@ -975,6 +1028,24 @@ export function createArrangementPlayer(models: {
         sync();
       })
       .catch(() => undefined);
+    // What a play waits for, once: its audio running, and all that plays in it.
+    const everything = Promise.all([
+      ready(),
+      realtime(audio) ? audio.resume() : undefined,
+    ]).catch(() => undefined);
+    const patience = new Promise((resolve) =>
+      setTimeout(resolve, PATIENCE * 1000)
+    );
+    Promise.race([everything, patience]).then(() => {
+      primed = true;
+      if (disposed) {
+        return;
+      }
+      if (awaited) {
+        sync();
+      }
+      foretell();
+    });
   };
 
   let pending = false;
@@ -998,9 +1069,35 @@ export function createArrangementPlayer(models: {
     });
   };
 
+  let counting = false;
+  /** A count-in going on: clicked once, and the play it leads to told ahead. */
+  const followCount = () => {
+    if (counting) {
+      return;
+    }
+    counting = true;
+    if (retime()) {
+      arrange();
+    }
+    playCount();
+    foretell();
+  };
+  /** Any other change of the transport, taken over: but a play told ahead while it was counted, which plays already, on its beat. */
+  const follow = (playing: boolean) => {
+    counting = false;
+    const retimed = retime();
+    if (retimed) {
+      arrange();
+    }
+    if (playing && foretold !== undefined && !retimed) {
+      foretold = undefined;
+      return;
+    }
+    sync();
+  };
+
   // The metronome switched while it plays changes nothing else: the notes held go on. Each change is told twice, as it is made and committed, with the same state.
   let switched = transport.state();
-  let counting = false;
   const stops = [
     transport.subscribe(() => {
       const now = transport.state();
@@ -1011,29 +1108,17 @@ export function createArrangementPlayer(models: {
         }
         return;
       }
+      switched = now;
+      if (now.counting || now.playing) {
+        // In the gesture that plays, or records: the page's audio may start only now.
+        start();
+        wake(ctx);
+      }
       if (now.counting) {
-        // In the gesture that records: the page's audio may start only now, and the count is clicked once.
-        start();
-        wake(ctx);
-        if (!counting) {
-          counting = true;
-          if (retime()) {
-            arrange();
-          }
-          playCount();
-        }
-        return;
+        followCount();
+      } else {
+        follow(now.playing);
       }
-      counting = false;
-      if (transport.state().playing) {
-        // In the gesture that plays: the page's audio may start only now.
-        start();
-        wake(ctx);
-      }
-      if (retime()) {
-        arrange();
-      }
-      sync();
     }),
     meter.subscribe(soon),
     sequence.subscribe(soon),
