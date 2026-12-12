@@ -77,6 +77,9 @@ As for the arrangement and the piano roll:
 - A sample dropped on a row's name or its pad, or picked with the row's Sample button, plays on that row, decoded by the engine's files module (`@/engine/files`). The recordings go with the kit, by id.
 - A list of one-shots to pick from comes with #925, the demo sounds of audio.js.
 
+- Done (2026-12-12). The kit keeps the recordings it is given (`recordings`), by id, for its rows to play; `rowsEditor.sample` has a row play one in place of its instrument, named after it, one step of undo, and `setSample` sets its tune and its decay. A file dropped on a row's strip or its pad, or picked with "Load sample…" in the row's menu, is decoded by `decodeAudioChannels` and played on that row; "From a file…" in "Add row" makes a row of it. The row chosen shows its recording's Tune and Decay. The kit's sound plays the recordings its pads name (`setRecordings`).
+- Checked on the Pad page: a WAV dropped on the Rim row is heard when its pad is struck, its tune turned with the keys and undone, and a row made from a file.
+
 ### 5. Lengths
 
 - The pattern is 1 to 64 steps long: a number field, with 16, 32, 48 and 64 at hand. A row has a length of its own, the pattern's at most, set from its strip's menu or by the agent. Shortening takes away the steps past the end in the same step of undo, as the pattern's length does now.

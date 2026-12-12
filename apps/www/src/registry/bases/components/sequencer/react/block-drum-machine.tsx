@@ -1,6 +1,8 @@
 import { ellipsis, plus } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
+  type ChangeEvent,
+  type DragEvent,
   type FocusEvent,
   type KeyboardEvent,
   useCallback,
@@ -26,6 +28,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { decodeAudioChannels } from "@/engine/files";
 import { createMidiInput, type MidiInput } from "@/engine/midi";
 import { pageAgent } from "@/models/agent";
 import {
@@ -97,6 +100,103 @@ const LIBRARY_DEVICES = new Map(
 /** How many pads a row of pads holds: three while nine fit, then four, as the computer's keys run from Q to R. */
 const padColumnsOf = (pads: number) => (pads > 9 ? 4 : PAD_COLUMNS);
 
+/** A file's name without its extension: a recording's name. */
+const EXTENSION = /\.[^.]+$/;
+
+/** Whether a drag carries files. */
+const carriesFiles = (event: DragEvent<HTMLElement>) =>
+  event.dataTransfer.types.includes("Files");
+
+/** Lets a drag of files land, as a copy. */
+const takeFiles = (event: DragEvent<HTMLElement>) => {
+  if (carriesFiles(event)) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  }
+};
+
+/**
+ * Loads the first of `files` as a recording the kit keeps, on the page's
+ * audio context, and has the row `row` play it, or a new row; the row that
+ * plays it is chosen. A file the browser cannot decode changes nothing.
+ */
+function useLoadSample({
+  chosen,
+  recordings,
+  rowsEditor,
+}: Pick<Kit, "chosen" | "recordings" | "rowsEditor">) {
+  return useCallback(
+    async (files: readonly File[], row?: string) => {
+      const [file] = files;
+      if (!file) {
+        return;
+      }
+      const context = webAudio.getContext();
+      if (!context) {
+        return;
+      }
+      const channels = await decodeAudioChannels(
+        context,
+        await file.arrayBuffer()
+      ).catch(() => undefined);
+      if (!channels) {
+        return;
+      }
+      const id = recordings.add({
+        channels,
+        name: file.name.replace(EXTENSION, "") || file.name,
+        sampleRate: context.sampleRate,
+      });
+      const by = { reason: "sample", source: "pointer" };
+      const done = (
+        row ? rowsEditor.sample(row, id, by) : rowsEditor.add(id, undefined, by)
+      ) as { ok: boolean; row?: string };
+      const played = row ?? done.row;
+      if (done.ok && played) {
+        chosen.set(played, { reason: "row", source: "pointer" });
+      }
+    },
+    [chosen, recordings, rowsEditor]
+  );
+}
+
+/** A file input, hidden, which a menu's item opens: what it picks goes to `onFiles`. */
+function FilePicker({
+  onFiles,
+  open,
+}: {
+  onFiles: (files: File[]) => void;
+  open: { current: (() => void) | null };
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    open.current = () => input.current?.click();
+    return () => {
+      open.current = null;
+    };
+  }, [open]);
+  const change = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const files = [...(event.currentTarget.files ?? [])];
+      // Cleared, so the same file picked again still loads.
+      event.currentTarget.value = "";
+      onFiles(files);
+    },
+    [onFiles]
+  );
+  return (
+    <input
+      accept="audio/*"
+      aria-hidden="true"
+      className="hidden"
+      onChange={change}
+      ref={input}
+      tabIndex={-1}
+      type="file"
+    />
+  );
+}
+
 /** The pad chosen, as a view follows it. */
 function useChosen(chosen: Parameter) {
   return useSyncExternalStore(chosen.subscribe, chosen.get, chosen.get);
@@ -156,10 +256,13 @@ function KitHead({
 function Pads({
   chosen,
   layout,
+  onFiles,
   pads,
   velocity,
 }: Pick<Kit, "chosen" | "pads" | "velocity"> & {
   layout?: ReadonlyMap<string, string>;
+  /** Files dropped on the pad of a row: a recording for it to play. */
+  onFiles: (files: File[], row: string) => void;
 }) {
   const area = useRef<HTMLDivElement>(null);
   const { pads: bound } = useTrigger(pads);
@@ -175,6 +278,16 @@ function Pads({
     [columns, list]
   );
   const letters = useMemo(() => padKeyLetters(keys, layout), [keys, layout]);
+  const drop = useCallback(
+    (event: DragEvent<HTMLElement>) => {
+      const { row } = event.currentTarget.dataset;
+      if (row && carriesFiles(event)) {
+        event.preventDefault();
+        onFiles([...event.dataTransfer.files], row);
+      }
+    },
+    [onFiles]
+  );
   useEffect(() => {
     const element = area.current;
     return element
@@ -199,7 +312,10 @@ function Pads({
             className="relative aspect-auto after:pointer-events-none after:absolute after:end-2 after:top-2 after:font-mono after:text-[0.625rem] after:opacity-70 after:content-[attr(data-computer-key)] data-chosen:not-data-[selected]:border-foreground/50"
             data-chosen={pad.id === picked ? "" : undefined}
             data-computer-key={letters.get(pad.id)}
+            data-row={pad.id}
             key={pad.id}
+            onDragOver={takeFiles}
+            onDrop={drop}
             value={pad.id}
           >
             {pad.label}
@@ -251,17 +367,113 @@ function PadControls({
 }
 
 /** The panel of the row chosen, under the pads: its controls, kept on its chain. */
+/** How a semitone count reads. */
+const semitones = (value: number) =>
+  `${value > 0 ? "+" : ""}${Math.round(value)} st`;
+/** How a length in seconds reads. */
+const seconds = (value: number) =>
+  value < 1 ? `${Math.round(value * 1000)} ms` : `${value.toFixed(2)} s`;
+
+/** The panel of a row that plays a recording: how far it is tuned and how long it rings, a knob's turn one step of undo. */
+function SamplePanel({
+  chains,
+  editor,
+  row,
+}: Pick<Kit, "chains"> & { editor: Rows; row: RackChain }) {
+  const sound = row.pad?.sound;
+  const turning = useRef<{ open: boolean }>({ open: false });
+  const turn = useCallback(
+    (shape: { decay?: number; tune?: number }) => {
+      const gesture = turning.current;
+      if (!gesture.open) {
+        gesture.open = chains.begin({ reason: "drag", source: "pointer" });
+      }
+      editor.setSample(row.id, shape, { reason: "drag", source: "pointer" });
+    },
+    [chains, editor, row.id]
+  );
+  const turned = useCallback(() => {
+    const gesture = turning.current;
+    if (gesture.open) {
+      gesture.open = false;
+      chains.end();
+    }
+  }, [chains]);
+  const tune = useCallback((value: number) => turn({ tune: value }), [turn]);
+  const decay = useCallback((value: number) => turn({ decay: value }), [turn]);
+  if (sound?.kind !== "sample") {
+    return null;
+  }
+  return (
+    <div
+      aria-label={row.name}
+      className="flex shrink-0 justify-around gap-2 border-t px-2 py-2.5"
+      role="group"
+    >
+      <div className="flex flex-col items-center gap-0.5">
+        <Knob
+          anchor={0}
+          aria-label="Tune"
+          formatValue={semitones}
+          max={24}
+          min={-24}
+          onValueChange={tune}
+          onValueCommit={turned}
+          size="sm"
+          step={1}
+          value={sound.tune}
+        />
+        <span aria-hidden="true" className="text-[10px] text-muted-foreground">
+          Tune
+        </span>
+      </div>
+      <div className="flex flex-col items-center gap-0.5">
+        <Knob
+          aria-label="Decay"
+          formatValue={seconds}
+          max={4}
+          min={0.02}
+          onValueChange={decay}
+          onValueCommit={turned}
+          scale="log"
+          size="sm"
+          step={0.001}
+          value={sound.decay}
+        />
+        <span aria-hidden="true" className="text-[10px] text-muted-foreground">
+          Decay
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** The panel of the row chosen, under the pads: its instrument's controls, kept on its chain, or its recording's tune and decay. */
 function PadPanel({
+  chains,
   chosen,
   controlsOf,
+  editor,
   levels,
+  rows,
   tracks,
-}: Pick<Kit, "chosen" | "controlsOf" | "levels" | "tracks">) {
+}: Pick<
+  Kit,
+  "chains" | "chosen" | "controlsOf" | "levels" | "rows" | "tracks"
+> & { editor: Rows }) {
   const picked = String(useChosen(chosen));
   const sound = useRowControls({ controlsOf, tracks }, picked);
-  return sound ? (
-    <PadControls key={sound.controls.panel.id} levels={levels} sound={sound} />
-  ) : null;
+  const row = useRows({ rows, tracks }).find((each) => each.id === picked);
+  if (sound) {
+    return (
+      <PadControls
+        key={sound.controls.panel.id}
+        levels={levels}
+        sound={sound}
+      />
+    );
+  }
+  return row ? <SamplePanel chains={chains} editor={editor} row={row} /> : null;
 }
 
 /** The sounds a row can play, as items of a menu: the Drum Synth's voices, then the instruments. */
@@ -362,6 +574,7 @@ function RowMenu({
   editor,
   first,
   last,
+  onFiles,
   only,
   onRename,
   row,
@@ -370,11 +583,18 @@ function RowMenu({
   editor: Rows;
   first: boolean;
   last: boolean;
+  onFiles: (files: File[], row: string) => void;
   only: boolean;
   onRename: () => void;
   row: RackChain;
   sounds: readonly RowSound[];
 }) {
+  const pick = useRef<(() => void) | null>(null);
+  const open = useCallback(() => pick.current?.(), []);
+  const picked = useCallback(
+    (files: File[]) => onFiles(files, row.id),
+    [onFiles, row.id]
+  );
   const by = useMemo(() => ({ reason: "menu", source: "pointer" }), []);
   const duplicate = useCallback(
     () => editor.duplicate(row.id, by),
@@ -423,6 +643,7 @@ function RowMenu({
               <SoundItems onPick={sound} sounds={sounds} />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          <DropdownMenuItem onSelect={open}>Load sample…</DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
@@ -435,6 +656,7 @@ function RowMenu({
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>
+      <FilePicker onFiles={picked} open={pick} />
     </DropdownMenu>
   );
 }
@@ -451,6 +673,7 @@ function RowStrip({
   editor,
   first,
   last,
+  onFiles,
   only,
   picked,
   row,
@@ -459,11 +682,21 @@ function RowStrip({
   editor: Rows;
   first: boolean;
   last: boolean;
+  onFiles: (files: File[], row: string) => void;
   only: boolean;
   picked: boolean;
   row: RackChain;
   sounds: readonly RowSound[];
 }) {
+  const drop = useCallback(
+    (event: DragEvent<HTMLElement>) => {
+      if (carriesFiles(event)) {
+        event.preventDefault();
+        onFiles([...event.dataTransfer.files], row.id);
+      }
+    },
+    [onFiles, row.id]
+  );
   const [naming, setNaming] = useState(false);
   const mix = { gain: 1, muted: false, pan: 0, soloed: false, ...row.mix };
   const by = useMemo(() => ({ reason: "strip", source: "pointer" }), []);
@@ -528,9 +761,13 @@ function RowStrip({
   const pan = useCallback((value: number) => turn({ pan: value }), [turn]);
   return (
     <div
+      aria-label={`${row.name} row`}
       className="flex min-w-0 items-center gap-1 pe-1"
       data-chosen={picked ? "" : undefined}
       data-slot="drum-row-strip"
+      onDragOver={takeFiles}
+      onDrop={drop}
+      role="group"
     >
       <Toggle
         aria-label={`Mute ${row.name}`}
@@ -597,6 +834,7 @@ function RowStrip({
         editor={editor}
         first={first}
         last={last}
+        onFiles={onFiles}
         only={only}
         onRename={name}
         row={row}
@@ -607,8 +845,17 @@ function RowStrip({
 }
 
 /** Adds a row playing the sound picked, and chooses it. */
-function AddRow({ chosen, editor }: Pick<Kit, "chosen"> & { editor: Rows }) {
+function AddRow({
+  chosen,
+  editor,
+  onFiles,
+}: Pick<Kit, "chosen"> & {
+  editor: Rows;
+  onFiles: (files: File[]) => void;
+}) {
   const sounds = useMemo(() => editor.sounds(), [editor]);
+  const pick = useRef<(() => void) | null>(null);
+  const open = useCallback(() => pick.current?.(), []);
   const add = useCallback(
     (sound: RowSound) => {
       const done = editor.add(sound.label, undefined, {
@@ -637,7 +884,12 @@ function AddRow({ chosen, editor }: Pick<Kit, "chosen"> & { editor: Rows }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent className="max-h-(--available-height) w-48 overflow-y-auto">
         <SoundItems onPick={add} sounds={sounds} />
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem onSelect={open}>From a file…</DropdownMenuItem>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
+      <FilePicker onFiles={onFiles} open={pick} />
     </DropdownMenu>
   );
 }
@@ -648,10 +900,12 @@ function PatternHead({
   chosen,
   editor,
   length,
+  onFiles,
   swing,
   velocity,
 }: Pick<Kit, "beatPreset" | "chosen" | "length" | "swing" | "velocity"> & {
   editor: Rows;
+  onFiles: (files: File[]) => void;
 }) {
   const { options, segmented } = useChoice(length);
   const { field: swingField } = useParameter(swing);
@@ -667,7 +921,7 @@ function PatternHead({
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 pb-3">
       <ChoiceMenu parameter={beatPreset} />
-      <AddRow chosen={chosen} editor={editor} />
+      <AddRow chosen={chosen} editor={editor} onFiles={onFiles} />
       <ToggleGroup
         aria-label={segmented["aria-label"]}
         data-agent-hidden=""
@@ -701,6 +955,7 @@ function Grid({
   chains,
   chosen,
   editor,
+  onFiles,
   pattern,
   rows,
   tracks,
@@ -708,7 +963,10 @@ function Grid({
 }: Pick<
   Kit,
   "chains" | "chosen" | "pattern" | "rows" | "tracks" | "transport"
-> & { editor: Rows }) {
+> & {
+  editor: Rows;
+  onFiles: (files: File[], row: string) => void;
+}) {
   const { sequencer } = useSequence(pattern);
   const picked = useChosen(chosen);
   const list = useRows({ rows, tracks });
@@ -725,6 +983,7 @@ function Grid({
           editor={editor}
           first={index === 0}
           last={index === list.length - 1}
+          onFiles={onFiles}
           only={list.length === 1}
           picked={each.id === picked}
           row={each}
@@ -732,7 +991,7 @@ function Grid({
         />
       ) : null;
     },
-    [chains, chosen, editor, list, picked, sounds]
+    [chains, chosen, editor, list, onFiles, picked, sounds]
   );
   return (
     // Its time runs left to right, right to left too.
@@ -785,6 +1044,19 @@ export default function BlockDrumMachine() {
     velocity,
   } = kit;
   const layout = useKeyboardLayout();
+  const load = useLoadSample(kit);
+  const loadOnRow = useCallback(
+    (files: File[], row: string) => {
+      load(files, row).catch(() => undefined);
+    },
+    [load]
+  );
+  const loadAsRow = useCallback(
+    (files: File[]) => {
+      load(files).catch(() => undefined);
+    },
+    [load]
+  );
   // The rack the rows start as: the sound follows it from there.
   const sound = useMemo(
     () =>
@@ -931,14 +1203,18 @@ export default function BlockDrumMachine() {
               <Pads
                 chosen={chosen}
                 layout={layout}
+                onFiles={loadOnRow}
                 pads={pads}
                 velocity={velocity}
               />
             </div>
             <PadPanel
+              chains={kit.chains}
               chosen={chosen}
               controlsOf={kit.controlsOf}
+              editor={kit.rowsEditor}
               levels={levels}
+              rows={kit.rows}
               tracks={kit.tracks}
             />
           </div>
@@ -948,6 +1224,7 @@ export default function BlockDrumMachine() {
               chosen={chosen}
               editor={kit.rowsEditor}
               length={length}
+              onFiles={loadAsRow}
               swing={swing}
               velocity={velocity}
             />
@@ -955,6 +1232,7 @@ export default function BlockDrumMachine() {
               chains={kit.chains}
               chosen={chosen}
               editor={kit.rowsEditor}
+              onFiles={loadOnRow}
               pattern={pattern}
               rows={kit.rows}
               tracks={kit.tracks}

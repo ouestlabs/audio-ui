@@ -1200,6 +1200,16 @@
       },
       {
         "kind": "interface",
+        "name": "KitRecording",
+        "summary": "A recording a row plays: its name, its channels and its rate."
+      },
+      {
+        "kind": "interface",
+        "name": "KitRecordings",
+        "summary": "The recordings a kit holds, by id, for its rows to play: added as they are loaded, kept for as long as the kit, as a row's sound names one."
+      },
+      {
+        "kind": "interface",
         "name": "RowSound",
         "summary": "What a row plays, as a menu and the agent name it: a Drum Synth's voice, or an instrument the kit knows."
       },
@@ -1295,7 +1305,7 @@
       {
         "kind": "function",
         "name": "followRows",
-        "summary": "Keeps the kit's sound on the kit's rows: it plays their rack as it is now, a row added, taken away or moved, and a row's sound, mix or pan, as a person, the agent, a kit loaded or an undo changes them."
+        "summary": "Keeps the kit's sound on the kit's rows: it plays their rack as it is now, a row added, taken away or moved, and a row's sound, mix or pan, as a person, the agent, a kit loaded or an undo changes them, and the recordings the rows play as they are loaded."
       },
       {
         "kind": "function",
