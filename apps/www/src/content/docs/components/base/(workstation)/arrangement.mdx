@@ -607,7 +607,7 @@ With the latest SvelteKit, import through `#lib` in place of `$lib`: `#lib/compo
 </script>
 ```
 
-In the web adapter, a live `source` is a property, and so is a Grid's `snapPoints` as a JSON attribute. A clip, a region, a track and a mark are named by an attribute (`clip`, `region`, `track`, `mark`) that the parts that belong to it repeat. The inputs, and a fade's curve, are made for you. Each part binds a microtask after it connects: read the element's state after that.
+In the web adapter, a live `source` and a `zoomSource` are properties, and so is a Grid's `snapPoints` as a JSON attribute. A clip, a region, a track and a mark are named by an attribute (`clip`, `region`, `track`, `mark`) that the parts that belong to it repeat. The inputs, and a fade's curve, are made for you. Each part binds a microtask after it connects: read the element's state after that.
 
 </TabsContent>
 
@@ -620,6 +620,8 @@ A clip, a region, a track and a mark each hold a controller of their own, and a 
 ### A live position
 
 Give the Root a `source`, a live position in the shape of an external store: `getSnapshot()` returns it and `subscribe(listener)` is called on each tick. The Playhead, the Ruler's input and a seek follow it straight in the DOM, with no render. `createSource` from the `primitive` item makes one, and `useTransportClock` from the registry gives you one on the audio clock.
+
+A zoom that several views share is given the same way, as a `zoomSource`: a zoom step goes to `onZoomChange`, and the lanes follow the source once its owner sets it, with no render of the Root. Over the models, `useTimeAxis` hands the axis's zoom to the Timeline this way.
 
 ## Interaction
 
@@ -694,6 +696,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `position`, `defaultPosition` | `number` | `0` | The playback position, controlled or starting. |
 | `source` | `{ getSnapshot, subscribe }` | | A live position, followed with no render. |
 | `zoom`, `defaultZoom` | `number` | fits the width | px per unit. Unset, the timeline fits its width until zoomed. |
+| `zoomSource` | `{ getSnapshot, subscribe }` | | A zoom held outside, `null` while it fits, followed with no render. A zoom step goes to `onZoomChange`, and the timeline zooms once the source changes. Over `zoom` and `defaultZoom`. |
 | `minZoom`, `maxZoom` | `number` | `0`, `Infinity` | The zoom's limits. |
 | `duration` | `number` | `1` | The length of the timeline, in your units. |
 | `snapStep`, `snapOffset` | `number` | `0` | The grid every gesture lands on unless Cmd/Ctrl is held. 0 is no grid. |

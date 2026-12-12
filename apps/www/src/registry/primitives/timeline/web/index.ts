@@ -246,7 +246,7 @@ export const parts = createParts(timeline, {
       snapPoints: jsonAttribute,
       zoom: numberAttribute,
     },
-    properties: ["source"],
+    properties: ["source", "zoomSource"],
     state: {
       position: {
         get: (api) => api.position.get(),
