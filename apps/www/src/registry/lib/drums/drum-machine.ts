@@ -142,8 +142,8 @@ export const SWING: NumberParameter = {
 /** The beats a pattern of `steps` steps lasts. */
 const beatsOf = (steps: unknown) => Number(steps) * PATTERN.step;
 
-/** What a history puts back: the steps come back with the length, so none is taken away. */
-const RESTORED = new Set(["cancel", "redo", "undo"]);
+/** What a history puts back, or a pattern shown: the steps come with the length, so none is taken away. */
+const RESTORED = new Set(["cancel", "redo", "show", "undo"]);
 
 /** The pad of the kit named `name`'s id. */
 const padId = (name: string) =>
@@ -761,6 +761,399 @@ function soundNameOf(
     : "Nothing";
 }
 
+/** A pattern as the kit keeps it: its name, its length in steps, its rows' own lengths and its steps. */
+export interface KitPattern {
+  id: string;
+  items: readonly Item[];
+  length: number;
+  name: string;
+  rowLengths: RowLengths;
+}
+
+/** The patterns as a person's menus and the agent edit them, by name: each change but a show one step of the kit's history. The pattern shown is the kit's `pattern`, `length` and `rowLengths`, which write to it as they change. */
+export interface Patterns extends Model {
+  /** Adds an empty pattern after the others, as long as the one shown, named `name` or by the first letter free, and shows it. */
+  add: (name?: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Takes away every step of a pattern, the one shown when none is named; its length and its rows' lengths stay. */
+  clear: (pattern?: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Copies a pattern right after it, the one shown when none is named, and shows the copy. */
+  duplicate: (pattern?: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** The patterns, in their order. */
+  get: () => readonly KitPattern[];
+  /** Takes a pattern away; the last one stays. */
+  remove: (pattern: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Renames a pattern: a name no other pattern has. */
+  rename: (
+    pattern: unknown,
+    name: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Puts back a whole list of patterns, as undo does: the pattern shown is one whose steps it changed, or the one shown still. */
+  set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Shows a pattern, by its name or its id: the one the grid edits and the transport plays, no step of undo. While the transport plays, the pattern goes on from the step it is on. */
+  show: (pattern: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** The id of the pattern shown. */
+  shown: () => string;
+}
+
+/** What the kit asks of its patterns besides: the steps of rows taken away, taken from the patterns not shown. */
+interface KitPatterns extends Patterns {
+  prune: (rows: ReadonlySet<string>, origin: ChangeOrigin) => void;
+}
+
+/** The first letter no pattern is named, then "Pattern 27" and on. */
+const freePatternName = (names: ReadonlySet<string>) => {
+  for (let code = 65; code <= 90; code += 1) {
+    const letter = String.fromCharCode(code);
+    if (!names.has(fold(letter))) {
+      return letter;
+    }
+  }
+  let count = 27;
+  while (names.has(fold(`Pattern ${count}`))) {
+    count += 1;
+  }
+  return `Pattern ${count}`;
+};
+
+const isPattern = (value: unknown): value is KitPattern => {
+  const each = value as Partial<KitPattern> | null;
+  return (
+    typeof each === "object" &&
+    each !== null &&
+    typeof each.id === "string" &&
+    typeof each.name === "string" &&
+    typeof each.length === "number" &&
+    Array.isArray(each.items) &&
+    typeof each.rowLengths === "object" &&
+    each.rowLengths !== null
+  );
+};
+
+/**
+ * The kit's patterns, the first named A and holding what the kit starts
+ * with. The pattern shown lives in `pattern`, `length` and `rowLengths`: a
+ * commit of theirs writes it here, one step of the history that tracks this
+ * model, and showing another loads it into them, which is no step. An undo
+ * or a redo shows a pattern whose steps it changed, so what it takes back is
+ * seen.
+ */
+function createPatterns({
+  length,
+  pattern,
+  rowLengths,
+}: Pick<Kit, "length" | "pattern" | "rowLengths">): KitPatterns {
+  const refuse = (error: string): ModelCallResult => ({ error, ok: false });
+  const live = (id: string, name: string): KitPattern => ({
+    id,
+    items: pattern.get(),
+    length: Number(length.get()),
+    name,
+    rowLengths: rowLengths.get(),
+  });
+  let list: readonly KitPattern[] = [live("pattern-1", "A")];
+  let shownId = "pattern-1";
+  let made = 1;
+  // While a pattern is loaded into the live models, what they tell is not written back.
+  let loading = false;
+  const listeners = new Set<(change: ModelChange) => void>();
+  const tell = (
+    previous: readonly KitPattern[],
+    origin: ChangeOrigin,
+    committed: boolean
+  ) => {
+    const change = {
+      previous,
+      reason: origin.reason ?? "patterns",
+      source: origin.source ?? ("programmatic" as const),
+      value: list,
+    };
+    for (const listener of listeners) {
+      listener({ ...change, gesture: false, type: "change" });
+      if (committed) {
+        listener({ ...change, type: "commit" });
+      }
+    }
+  };
+  const commit = (next: readonly KitPattern[], origin: ChangeOrigin) => {
+    const previous = list;
+    list = next;
+    tell(previous, origin, true);
+  };
+  const entryOf = (id: string) => list.find((each) => each.id === id);
+  const patternOf = (asked: unknown) => {
+    if (asked === undefined || asked === null) {
+      return entryOf(shownId);
+    }
+    if (typeof asked !== "string") {
+      return;
+    }
+    const wanted = fold(asked);
+    return list.find((each) => each.id === asked || fold(each.name) === wanted);
+  };
+  const noPattern = (asked: unknown) =>
+    refuse(
+      `No pattern is ${JSON.stringify(asked)}. The patterns are ${list
+        .map((each) => each.name)
+        .join(", ")}.`
+    );
+  const told = (origin: ChangeOrigin, reason: string) => ({
+    ...origin,
+    reason: origin.reason ?? reason,
+  });
+  const nextId = () => {
+    made += 1;
+    while (list.some((each) => each.id === `pattern-${made}`)) {
+      made += 1;
+    }
+    return `pattern-${made}`;
+  };
+
+  /** Puts `entry` in the live models, as `origin`: nothing of theirs is written back, and nothing past an end is taken away. */
+  const load = (entry: KitPattern, origin: ChangeOrigin) => {
+    loading = true;
+    try {
+      if (rowLengths.get() !== entry.rowLengths) {
+        rowLengths.set(entry.rowLengths, origin);
+      }
+      if (Number(length.get()) !== entry.length) {
+        length.set(entry.length, origin);
+      }
+      if (pattern.get() !== entry.items) {
+        pattern.set(entry.items, origin);
+      }
+    } finally {
+      loading = false;
+    }
+  };
+
+  // The pattern shown, written as its live models commit: one step of undo with what made them.
+  const write = (origin: ChangeOrigin) => {
+    const at = list.findIndex((each) => each.id === shownId);
+    const was = list[at];
+    if (loading || !was) {
+      return;
+    }
+    const now = live(was.id, was.name);
+    if (
+      now.items !== was.items ||
+      now.length !== was.length ||
+      now.rowLengths !== was.rowLengths
+    ) {
+      commit(list.with(at, now), origin);
+    }
+  };
+  for (const model of [rowLengths, length, pattern]) {
+    model.subscribe((change) => {
+      if (change.type === "commit") {
+        write({ reason: change.reason, source: change.source });
+      }
+    });
+  }
+
+  const show: Patterns["show"] = (asked, origin = {}) => {
+    const entry = patternOf(asked);
+    if (!entry) {
+      return noPattern(asked);
+    }
+    if (entry.id !== shownId) {
+      shownId = entry.id;
+      load(entry, { reason: "show", source: origin.source });
+      // A show is told and not committed: no history records it.
+      tell(list, { reason: "show", source: origin.source }, false);
+    }
+    return { ok: true, shown: entry.name };
+  };
+
+  /** Adds `entry` at `at` as one step, and shows it. */
+  const insert = (entry: KitPattern, at: number, origin: ChangeOrigin) => {
+    commit([...list.slice(0, at), entry, ...list.slice(at)], origin);
+    show(entry.id, origin);
+    return { name: entry.name, ok: true as const };
+  };
+
+  const add: Patterns["add"] = (asked, origin = {}) => {
+    const names = new Set(list.map((each) => fold(each.name)));
+    const name =
+      typeof asked === "string" && asked.trim() ? asked.trim() : undefined;
+    if (name && names.has(fold(name))) {
+      return refuse(`A pattern is named ${name} already.`);
+    }
+    return insert(
+      {
+        id: nextId(),
+        items: [],
+        length: Number(length.get()),
+        name: name ?? freePatternName(names),
+        rowLengths: {},
+      },
+      list.length,
+      told(origin, "add pattern")
+    );
+  };
+
+  const duplicate: Patterns["duplicate"] = (asked, origin = {}) => {
+    const entry = patternOf(asked);
+    if (!entry) {
+      return noPattern(asked);
+    }
+    const names = new Set(list.map((each) => fold(each.name)));
+    let name = `${entry.name} 2`;
+    for (let count = 3; names.has(fold(name)); count += 1) {
+      name = `${entry.name} ${count}`;
+    }
+    return insert(
+      { ...entry, id: nextId(), name },
+      list.indexOf(entry) + 1,
+      told(origin, "duplicate pattern")
+    );
+  };
+
+  const clear: Patterns["clear"] = (asked, origin = {}) => {
+    const entry = patternOf(asked);
+    if (!entry) {
+      return noPattern(asked);
+    }
+    if (entry.items.length === 0) {
+      return { ok: true };
+    }
+    const by = told(origin, "clear pattern");
+    if (entry.id === shownId) {
+      return pattern.set([], by);
+    }
+    commit(list.with(list.indexOf(entry), { ...entry, items: [] }), by);
+    return { ok: true };
+  };
+
+  const rename: Patterns["rename"] = (asked, name, origin = {}) => {
+    const entry = patternOf(asked);
+    if (!entry || asked === undefined) {
+      return noPattern(asked);
+    }
+    const wanted = typeof name === "string" ? name.trim() : "";
+    if (!wanted) {
+      return refuse("A pattern's name is some text.");
+    }
+    if (
+      list.some((each) => each !== entry && fold(each.name) === fold(wanted))
+    ) {
+      return refuse(`A pattern is named ${wanted} already.`);
+    }
+    if (wanted !== entry.name) {
+      commit(
+        list.with(list.indexOf(entry), { ...entry, name: wanted }),
+        told(origin, "rename pattern")
+      );
+    }
+    return { name: wanted, ok: true };
+  };
+
+  const remove: Patterns["remove"] = (asked, origin = {}) => {
+    const entry = patternOf(asked);
+    if (!entry || asked === undefined) {
+      return noPattern(asked);
+    }
+    if (list.length === 1) {
+      return refuse("The last pattern stays.");
+    }
+    const at = list.indexOf(entry);
+    const by = told(origin, "remove pattern");
+    const next = list.filter((each) => each !== entry);
+    // The pattern shown taken away shows the one after it, or the one before.
+    const neighbour = next[Math.min(at, next.length - 1)];
+    if (entry.id === shownId && neighbour) {
+      show(neighbour.id, by);
+    }
+    commit(next, by);
+    return { ok: true };
+  };
+
+  const set: Patterns["set"] = (value, origin = {}) => {
+    if (!(Array.isArray(value) && value.length > 0 && value.every(isPattern))) {
+      return refuse(
+        "Patterns are a list of at least one { id, name, length, rowLengths, items }."
+      );
+    }
+    const previous = list;
+    const at = previous.findIndex((each) => each.id === shownId);
+    list = value as readonly KitPattern[];
+    // Shown: a pattern whose steps came back or changed, the one shown when it is one of them or nothing changed, else the one before its place, as the one it was added after.
+    const changed = list.filter((each) => !previous.includes(each));
+    const stays = entryOf(shownId);
+    const next =
+      stays && (changed.length === 0 || changed.includes(stays))
+        ? stays
+        : (changed[0] ?? list[Math.min(Math.max(at - 1, 0), list.length - 1)]);
+    if (next) {
+      shownId = next.id;
+      load(next, origin);
+    }
+    tell(previous, origin, true);
+    return { ok: true };
+  };
+
+  const actions: Record<
+    string,
+    (args: unknown[], origin: ChangeOrigin) => ModelCallResult
+  > = {
+    add: ([name], origin) => add(name, origin),
+    clear: ([which], origin) => clear(which, origin),
+    duplicate: ([which], origin) => duplicate(which, origin),
+    remove: ([which], origin) => remove(which, origin),
+    rename: ([which, name], origin) => rename(which, name, origin),
+    show: ([which], origin) => show(which, origin),
+  };
+
+  return {
+    add,
+    agent: {
+      actions: Object.keys(actions),
+      call: (action, args, origin) =>
+        actions[action]?.(args, origin) ??
+        refuse(`The patterns have no ${action}.`),
+      component: "patterns",
+      read: () => ({
+        patterns: list.map((each) => ({
+          name: each.name,
+          steps: each.length,
+          struck: each.items.length,
+          ...(each.id === shownId ? { shown: true } : {}),
+        })),
+      }),
+    },
+    clear,
+    duplicate,
+    get: () => list,
+    id: "patterns",
+    label: "Patterns",
+    prune: (rows, origin) => {
+      const next = list.map((each) => {
+        if (each.id === shownId) {
+          return each;
+        }
+        const kept = each.items.filter((item) => rows.has(item.lane));
+        return kept.length === each.items.length
+          ? each
+          : { ...each, items: kept };
+      });
+      if (next.some((each, at) => each !== list[at])) {
+        commit(next, origin);
+      }
+    },
+    remove,
+    rename,
+    set,
+    show,
+    shown: () => shownId,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
 /**
  * The rows of a kit as one model, by row name: what the block's menus and the
  * agent add, copy, move, name, mix and sound, each one step of `history`,
@@ -1206,7 +1599,7 @@ function createRows({
   };
 }
 
-/** What is struck and what plays: the rows, a Drum Rack's chains on the kit's track, struck as pads, the velocity of the computer's keys, the pattern, its length and its swing, the row chosen and its controls, the transport and the recording of the pads into the pattern, each the agent's too, the level of the row chosen, the kit's history, and the bars the pattern and the transport count in. */
+/** What is struck and what plays: the rows, a Drum Rack's chains on the kit's track, struck as pads, the velocity of the computer's keys, the patterns, the one shown with its length, and the swing, the row chosen and its controls, the transport and the recording of the pads into the pattern, each the agent's too, the level of the row chosen, the kit's history, and the bars the pattern and the transport count in. */
 export interface Kit {
   /** The beat chosen to start from. */
   beatPreset: Parameter;
@@ -1219,20 +1612,22 @@ export interface Kit {
   history: ModelHistory;
   /** The kit chosen to start from. */
   kitPreset: Parameter;
+  /** The length of the pattern shown, in steps: each change written to it, a step of the kit's history. */
   length: Parameter;
   levels: Levels;
   meter: Meter;
   /** The rows struck as pads, a pad a row, following the rows. */
   pads: Trigger;
-  /** The steps, a lane a row, following the rows. */
+  /** The steps of the pattern shown, a lane a row, following the rows: each change written to it, a step of the kit's history. */
   pattern: Sequence;
+  /** The patterns, the one shown in `pattern`, `length` and `rowLengths`: added, copied, cleared, named, taken away and shown, by name. */
+  patterns: Patterns;
   /** The rack of the rows, as it is now: what the kit's sound plays. */
   rack: () => Rack;
   recording: NoteRecording;
-  /** The rows as a person's menus and the agent edit them, by name: added, copied, moved, named, mixed, sounded and taken away. */
   /** The recordings the rows may play, added as they are loaded. */
   recordings: KitRecordings;
-  /** How many steps each row plays, a row that plays the pattern's whole length left out: each change a step of the kit's history. */
+  /** How many steps each row of the pattern shown plays, a row that plays its whole length left out: each change written to it, a step of the kit's history. */
   rowLengths: RowLengthsStore;
   /** The rows, the rack's chains, in their order. */
   rows: () => readonly RackChain[];
@@ -1535,7 +1930,7 @@ export function createKit(
     chains.devices(KIT_TRACK).find((device) => device.id === KIT_RACK)
       ?.rack ?? { chains: [], macros: [] };
   const rows = () => rack().chains;
-  for (const model of [pattern, length, swing, kitPreset, beatPreset, tracks]) {
+  for (const model of [swing, kitPreset, beatPreset, tracks]) {
     history.track(model);
   }
   const transport = createTransport({ confirm, meter });
@@ -1557,7 +1952,9 @@ export function createKit(
   );
   const recordings = createRecordings();
   const rowLengths = createRowLengths();
-  history.track(rowLengths);
+  // The pattern shown lives in the pattern, its length and its rows' lengths, which write it to the patterns: the history keeps them there.
+  const patterns = createPatterns({ length, pattern, rowLengths });
+  history.track(patterns);
   const kept = new Map<string, KeptControls>();
   const controlsOf = (id: string): RowControls | undefined => {
     const row = rows().find((each) => each.id === id);
@@ -1647,14 +2044,24 @@ export function createKit(
       return;
     }
     const ids = new Set(now.map((row) => row.id));
-    const orphans = pattern.get().filter((item) => !ids.has(item.lane));
-    if (orphans.length > 0) {
-      history.join(() =>
-        pattern.edit(
+    const orphaned = (items: readonly Item[]) =>
+      items.filter((item) => !ids.has(item.lane));
+    const orphans = orphaned(pattern.get());
+    // The patterns not shown lose the row's steps too, in the same step.
+    const elsewhere = patterns
+      .get()
+      .some(
+        (each) =>
+          each.id !== patterns.shown() && orphaned(each.items).length > 0
+      );
+    if (orphans.length > 0 || elsewhere) {
+      history.join(() => {
+        patterns.prune(ids, told);
+        return pattern.edit(
           orphans.map((item) => ({ id: item.id, type: "remove" as const })),
           told
-        )
-      );
+        );
+      });
     }
   });
   followLength({ history, length, meter, pattern, transport });
@@ -1679,6 +2086,7 @@ export function createKit(
     meter,
     pads,
     pattern,
+    patterns,
     rack,
     // The pads struck while it plays, each pass round the loop written to the pattern as one step of undo.
     recording: createNoteRecording({

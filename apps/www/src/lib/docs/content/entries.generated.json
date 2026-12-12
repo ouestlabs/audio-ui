@@ -1091,7 +1091,7 @@
   },
   {
     "dependencies": [],
-    "description": "A drum machine as a screen plays and sets it: its rows, the chains of a drum rack on a track of its own, nine to start, struck as pads, the velocity of the computer's keys, a pattern of one to sixty-four steps with its swing, each row looping at a length of its own when it has one, the row chosen and its controls, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
+    "description": "A drum machine as a screen plays and sets it: its rows, the chains of a drum rack on a track of its own, nine to start, struck as pads, the velocity of the computer's keys, patterns of one to sixty-four steps, one shown and played at a time, with their swing, each row looping at a length of its own when it has one, the row chosen and its controls, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
     "exports": [
       {
         "kind": "const",
@@ -1245,8 +1245,18 @@
       },
       {
         "kind": "interface",
+        "name": "KitPattern",
+        "summary": "A pattern as the kit keeps it: its name, its length in steps, its rows' own lengths and its steps."
+      },
+      {
+        "kind": "interface",
+        "name": "Patterns",
+        "summary": "The patterns as a person's menus and the agent edit them, by name: each change but a show one step of the kit's history."
+      },
+      {
+        "kind": "interface",
         "name": "Kit",
-        "summary": "What is struck and what plays: the rows, a Drum Rack's chains on the kit's track, struck as pads, the velocity of the computer's keys, the pattern, its length and its swing, the row chosen and its controls, the transport and the recording of the pads into the pattern, each the agent's too, the level of the row chosen, the kit's history, and the bars the pattern and the transport count in."
+        "summary": "What is struck and what plays: the rows, a Drum Rack's chains on the kit's track, struck as pads, the velocity of the computer's keys, the patterns, the one shown with its length, and the swing, the row chosen and its controls, the transport and the recording of the pads into the pattern, each the agent's too, the level of the row chosen, the kit's history, and the bars the pattern and the transport count in."
       },
       {
         "kind": "const",

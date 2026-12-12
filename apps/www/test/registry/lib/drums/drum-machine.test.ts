@@ -349,6 +349,133 @@ describe("the rows' own lengths", () => {
   });
 });
 
+describe("the patterns", () => {
+  const names = (kit: Pick<Kit, "patterns">) =>
+    kit.patterns.get().map((each) => each.name);
+  const shownName = (kit: Pick<Kit, "patterns">) =>
+    kit.patterns.get().find((each) => each.id === kit.patterns.shown())?.name;
+  const kick = (start: number) => ({
+    item: { lane: "kit-kick", length: 0.25, start, velocity: 0.8 },
+    type: "add" as const,
+  });
+  /** The steps by their ids: a sequence keeps them in its own order. */
+  const byId = (items: readonly { id: string }[]) =>
+    items.toSorted((a, b) => a.id.localeCompare(b.id));
+
+  test("start with one, A, holding the beat; one added is empty, as long as the one shown, and shown", () => {
+    const kit = createKit();
+    expect(names(kit)).toStrictEqual(["A"]);
+    expect(kit.patterns.get()[0]?.items).toBe(kit.pattern.get());
+    kit.length.set(32);
+    expect(kit.patterns.add().ok).toBe(true);
+    expect(names(kit)).toStrictEqual(["A", "B"]);
+    expect(shownName(kit)).toBe("B");
+    expect(kit.pattern.get()).toHaveLength(0);
+    expect(kit.length.get()).toBe(32);
+    kit.history.undo();
+    expect(names(kit)).toStrictEqual(["A"]);
+    expect(shownName(kit)).toBe("A");
+    expect(kit.pattern.get().length).toBeGreaterThan(0);
+  });
+
+  test("showing one is no step of undo; an undo shows the pattern whose steps it takes back", () => {
+    const kit = createKit();
+    const beat = kit.pattern.get();
+    kit.patterns.add();
+    kit.pattern.edit([kick(1)]);
+    const steps = kit.history.canUndo();
+    expect(kit.patterns.show("A").ok).toBe(true);
+    expect(kit.history.canUndo()).toBe(steps);
+    expect(byId(kit.pattern.get())).toStrictEqual(byId(beat));
+    kit.history.undo();
+    expect(shownName(kit)).toBe("B");
+    expect(kit.pattern.get()).toHaveLength(0);
+    kit.history.redo();
+    expect(shownName(kit)).toBe("B");
+    expect(startsOf(kit.pattern, "kit-kick")).toStrictEqual([1]);
+  });
+
+  test("each keeps its own length and its rows' lengths, which the meter and the loop follow as it is shown", () => {
+    const kit = createKit();
+    kit.rowsEditor.length("Closed Hat", 6);
+    kit.patterns.add();
+    kit.length.set(32);
+    expect(kit.meter.length()).toBe(8);
+    expect(kit.transport.state().loop.end).toBe(8);
+    expect(kit.rowLengths.get()["kit-closed-hat"]).toBeUndefined();
+    kit.transport.seek(6);
+    kit.patterns.show("A");
+    expect(kit.length.get()).toBe(16);
+    expect(kit.meter.length()).toBe(4);
+    expect(kit.transport.state().loop.end).toBe(4);
+    // On from the step it is on, inside the pattern's bar.
+    expect(kit.transport.beat()).toBe(2);
+    expect(kit.rowLengths.get()["kit-closed-hat"]).toBe(6);
+    expect(
+      kit.pattern.lanes().find((lane) => lane.id === "kit-closed-hat")?.steps
+    ).toBe(6);
+  });
+
+  test("copied with its steps and lengths after it, cleared, renamed apart and taken away, the last one staying", () => {
+    const kit = createKit();
+    kit.length.set(32);
+    const beat = kit.pattern.get();
+    expect(kit.patterns.duplicate().ok).toBe(true);
+    expect(names(kit)).toStrictEqual(["A", "A 2"]);
+    expect(shownName(kit)).toBe("A 2");
+    expect(byId(kit.pattern.get())).toStrictEqual(byId(beat));
+    expect(kit.length.get()).toBe(32);
+    expect(kit.patterns.clear().ok).toBe(true);
+    expect(kit.pattern.get()).toHaveLength(0);
+    expect(kit.length.get()).toBe(32);
+    expect(kit.patterns.rename("A 2", "a").ok).toBe(false);
+    expect(kit.patterns.rename("A 2", "Fill").ok).toBe(true);
+    expect(names(kit)).toStrictEqual(["A", "Fill"]);
+    expect(kit.patterns.remove("Fill").ok).toBe(true);
+    expect(shownName(kit)).toBe("A");
+    expect(kit.patterns.remove("A").ok).toBe(false);
+    kit.history.undo();
+    expect(names(kit)).toStrictEqual(["A", "Fill"]);
+    expect(shownName(kit)).toBe("Fill");
+  });
+
+  test("a row taken away takes its steps from every pattern, in the same step", () => {
+    const kit = createKit();
+    kit.patterns.duplicate();
+    kit.patterns.show("A");
+    kit.rowsEditor.remove("Kick");
+    const lanes = (items: readonly { lane: string }[]) =>
+      items.filter((item) => item.lane === "kit-kick").length;
+    expect(kit.patterns.get().map((each) => lanes(each.items))).toStrictEqual([
+      0, 0,
+    ]);
+    kit.history.undo();
+    expect(kit.patterns.get().every((each) => lanes(each.items) > 0)).toBe(
+      true
+    );
+  });
+
+  test("the agent adds, copies, clears, names, shows and takes away patterns by name, and reads which one is shown", () => {
+    const kit = createKit();
+    const call = (action: string, ...args: unknown[]) =>
+      kit.patterns.agent.call(action, args, {
+        reason: "agent",
+        source: "agent",
+      });
+    expect(call("add", "Verse").ok).toBe(true);
+    expect(call("duplicate", "A").ok).toBe(true);
+    expect(call("show", "verse").ok).toBe(true);
+    expect(call("show", "Chorus").ok).toBe(false);
+    expect(kit.patterns.agent.read()).toStrictEqual({
+      patterns: [
+        { name: "A", steps: 16, struck: kit.patterns.get()[0]?.items.length },
+        { name: "A 2", steps: 16, struck: kit.patterns.get()[1]?.items.length },
+        { name: "Verse", shown: true, steps: 16, struck: 0 },
+      ],
+    });
+  });
+});
+
 describe("choosePadsStruck", () => {
   test("chooses the pad a person presses, not one the agent strikes", () => {
     const { chosen, pads } = createKit();

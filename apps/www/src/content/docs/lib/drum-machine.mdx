@@ -1,13 +1,13 @@
 ---
 title: drum-machine
-description: "A drum machine as a screen plays and sets it: its rows, the chains of a drum rack on a track of its own, nine to start, struck as pads, the velocity of the computer's keys, a pattern of one to sixty-four steps with its swing, each row looping at a length of its own when it has one, the row chosen and its controls, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo"
+description: "A drum machine as a screen plays and sets it: its rows, the chains of a drum rack on a track of its own, nine to start, struck as pads, the velocity of the computer's keys, patterns of one to sixty-four steps, one shown and played at a time, with their swing, each row looping at a length of its own when it has one, the row chosen and its controls, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo"
 ---
 
 <Entry name="drum-machine" />
 
 ## Usage
 
-`createKit` makes every model of the drum machine, each one the page's agent can reach. Its rows are the chains of a drum rack on a track of its own (`tracks`), nine to start, edited through `chains` as a track's chain is: added, taken away, copied (`duplicateChain`), moved (`moveChain`), named and mixed. The pads (`pads`), the pattern's lanes and the row `chosen` follow them. Beside them: the velocity of the computer's keys, the pattern and its `length` and `swing`, the kit and the beat to start from (`kitPreset`, `beatPreset`), the `transport` and the `recording`, with one `history` for all of them.
+`createKit` makes every model of the drum machine, each one the page's agent can reach. Its rows are the chains of a drum rack on a track of its own (`tracks`), nine to start, edited through `chains` as a track's chain is: added, taken away, copied (`duplicateChain`), moved (`moveChain`), named and mixed. The pads (`pads`), the pattern's lanes and the row `chosen` follow them. Beside them: the velocity of the computer's keys, the `patterns`, the one shown as `pattern` with its `length`, the `swing`, the kit and the beat to start from (`kitPreset`, `beatPreset`), the `transport` and the `recording`, with one `history` for all of them.
 
 ```ts
 import {
@@ -29,6 +29,10 @@ kit.rows(); // the rows now, the rack's chains in their order
 
 kit.length.set(32); // two bars: the meter, the pattern and the transport's loop follow
 kit.rowsEditor.length("Closed Hat", 6); // the hats loop every six steps, across the beat
+
+kit.patterns.add(); // "B", empty, as long as the pattern shown, and shown
+kit.patterns.duplicate("A"); // "A 2", A's steps and lengths, right after it
+kit.patterns.show("A"); // what the grid edits and the transport plays: no step of undo
 kit.rack(); // their rack, what the kit's sound plays
 
 // The pad a person strikes on the pads is the one chosen.
@@ -47,6 +51,8 @@ const playhead = playheadOf(kit.transport); // the step playing, -1 while stoppe
 - A row taken away takes its steps in the same step of undo, which brings both back. When the row chosen goes, the first row is chosen.
 - A kit chosen loads every Drum Synth row's sound, and a beat its steps on the rows it names and its length, in the same step of undo as the choice; undo and redo load nothing.
 - The length is the meter's, in steps from 1 to 64 (`LENGTHS` are the four at hand, one to four bars): the pattern and the transport's loop follow it, and a pattern shortened loses the steps past its end in the same step of undo.
+- The patterns (`patterns`, "Patterns" to the agent) each have their name, length, rows' own lengths and steps, by name: `add` makes an empty one as long as the one shown, named by the first letter free; `duplicate` copies one right after it; `clear` takes its steps away; `rename` gives it a name no other has; `remove` takes it away, the last one staying. Each is one step of undo. `show` shows one: the grid edits it and the transport plays it, no step of undo; while it plays, it goes on from the step it is on, and the meter and the loop follow its length.
+- `pattern`, `length` and `rowLengths` are the pattern shown: each change of theirs is written to it, one step of undo, and an undo shows the pattern whose steps it takes back. A row taken away takes its steps from every pattern.
 - A row may play fewer steps than the pattern and loop at its own length: `rowsEditor.length(row, steps)` sets it, `"pattern"` takes it back, one step of undo that takes away the row's steps past its new end. `ROW_LENGTHS` are the lengths a menu offers, `rowLengths` holds them by row, and the row's lane carries its `steps`, so the grid marks its cells past its end outside and the sound plays its steps again from its own end. A row copied keeps its length, and a length the pattern's or longer is the pattern's.
 - The recording writes the pads struck while the transport plays to the step nearest each hit, in the row whose note it is, at its velocity, on the step a row of its own length plays then, one pass round the loop a step of undo; `recordedStepsOf({ pads, pattern })` tells the grid which steps it marks as they come.
 - The computer's keys strike the first nine pads, three rows of three from Q, by their place on the keyboard: `padKeysOf(ids, PAD_COLUMNS)` of the trigger's computer keys lays them out.
