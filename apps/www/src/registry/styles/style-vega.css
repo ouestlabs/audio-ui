@@ -208,7 +208,7 @@
   }
 
   .cn-button-group-orientation-horizontal {
-    @apply [&>[data-slot]:not(:has(~[data-slot]))]:rounded-r-md!;
+    @apply [&>[data-slot]:not([data-slot=select-form-input]):not(:has(~[data-slot]:not([data-slot=select-form-input])))]:rounded-r-md!;
   }
 
   .cn-button-group-orientation-horizontal-ui-sdk {
@@ -216,7 +216,7 @@
   }
 
   .cn-button-group-orientation-vertical {
-    @apply [&>[data-slot]:not(:has(~[data-slot]))]:rounded-b-md!;
+    @apply [&>[data-slot]:not([data-slot=select-form-input]):not(:has(~[data-slot]:not([data-slot=select-form-input])))]:rounded-b-md!;
   }
 
   .cn-button-group-orientation-vertical-ui-sdk {

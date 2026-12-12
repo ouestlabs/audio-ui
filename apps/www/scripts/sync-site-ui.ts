@@ -15,7 +15,6 @@
 import { $ } from "bun";
 
 const WEB = `${import.meta.dir}/..`;
-const ROOT = `${WEB}/../..`;
 const UI = "src/components/ui";
 
 // What the site and the registry import. What they import comes with them.
@@ -63,6 +62,10 @@ const SITE_IMPORT = /"@\/registry\/bases\/ui-sdk\/(hooks|lib)\/([a-z-]+)"/g;
 const LEFT_OVER = /"@\/(?:registry|app)\//;
 // A class a style has nothing to say of.
 const EMPTY_RULE = /\n\s*\.[\w-]+ \{\s*\}/g;
+// The last of a button group, whose outer corners are rounded: not the hidden input ui-sdk puts after a select's trigger.
+const LAST_IN_GROUP = "[&>[data-slot]:not(:has(~[data-slot]))]";
+const LAST_SHOWN_IN_GROUP =
+  "[&>[data-slot]:not([data-slot=select-form-input]):not(:has(~[data-slot]:not([data-slot=select-form-input])))]";
 const PACKAGE_IMPORT = /from "((?:@[^/"]+\/)?[^/".@][^/"]*)/g;
 
 const { version } = await Bun.file(
@@ -177,7 +180,9 @@ const stylePaths = await Promise.all(
     const path = `src/registry/styles/style-${style}.css`;
     await Bun.write(
       `${WEB}/${path}`,
-      (await fromSource(`styles/style-${style}.css`)).replace(EMPTY_RULE, "")
+      (await fromSource(`styles/style-${style}.css`))
+        .replace(EMPTY_RULE, "")
+        .replaceAll(LAST_IN_GROUP, LAST_SHOWN_IN_GROUP)
     );
     return path;
   })
@@ -185,5 +190,5 @@ const stylePaths = await Promise.all(
 
 const paths = [...uiPaths, ...stylePaths];
 // Formatted like the rest of the repository, so a sync shows what changed.
-await $`bunx biome check --write ${paths}`.cwd(ROOT).quiet().nothrow();
+await $`bunx biome check --write ${paths}`.cwd(WEB).quiet();
 console.log(`Wrote ${paths.length} files from shadcn ${version}`);
