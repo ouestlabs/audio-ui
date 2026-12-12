@@ -2610,10 +2610,11 @@ function Picture({
     ask,
     audition,
     copied,
+    cues,
     editTrack,
     guides,
     mark,
-    marks: kept,
+    markers: placed,
     player,
     recorder,
     scrub,
@@ -2629,12 +2630,8 @@ function Picture({
     recorder.get,
     recorder.get
   );
-  const places = useSyncExternalStore(
-    kept.subscribe,
-    kept.markers,
-    kept.markers
-  );
-  const hand = useSyncExternalStore(kept.subscribe, kept.cues, kept.cues);
+  const places = useSyncExternalStore(placed.subscribe, placed.get, placed.get);
+  const hand = useSyncExternalStore(cues.subscribe, cues.get, cues.get);
   const audio = useMemo(() => withCues(made, hand), [made, hand]);
   const found = notesIn(audio, view);
   const marks = useSyncExternalStore(guides.subscribe, guides.get, guides.get);
@@ -2999,11 +2996,20 @@ export default function BlockAudioEditor() {
       }
     };
     let last = document.text();
+    let queued = false;
+    // The changes of one gesture, a moved marker's step taken away and written again, are made once.
     const stop = document.subscribe(() => {
-      if (document.text() !== last) {
-        last = document.text();
-        make().catch(() => undefined);
+      if (queued) {
+        return;
       }
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        if (!gone && document.text() !== last) {
+          last = document.text();
+          make().catch(() => undefined);
+        }
+      });
     });
     return () => {
       gone = true;

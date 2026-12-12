@@ -39,6 +39,16 @@ chain.groups; // [{ name: "Master", place: { from: 32, to: 41 }, steps: [1, 2] }
 text.slice(chain.steps[0].places[0].from, chain.steps[0].places[0].to); // "-6"
 ```
 
+A `mark(time, label)` step marks a moment, and `mark({ at, d }, label)` a stretch, in seconds of the sound where the step stands: what a script comes to gives where audio.js placed each once the steps after it were made, by time (`markers`, `regions`). One whose moment the steps after it take away is in neither.
+
+```ts
+const { markers } = await renderScript(
+  "audio('take.wav').mark(3, 'Verse').remove({ at: 0, d: 1 })",
+  sources
+);
+// [{ label: "Verse", time: 2 }]
+```
+
 A source a script names is taken from `sources` when it is there, its samples as they are; any other name is an address audio.js opens itself (`blob:`, `https:`). A call that does not edit (`play`, `save`, `read`) is refused, and so is one audio.js does not have.
 
 `ScriptSound` is one sound as `<audio-sound>` is, with no element and nothing to serve: it runs its script, plays it on the context `context` gives, and is a player as a media element is (`play`, `pause`, `time`, `playing`, `duration`, their events), so [`playerOf`](/docs/models/player) makes a transport's player of it. Once it has run, a new script runs again, and what plays gives way to the new sound where it is.

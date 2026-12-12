@@ -2076,7 +2076,7 @@
       {
         "kind": "function",
         "name": "outputOf",
-        "summary": "What a sound comes to, its edits made."
+        "summary": "What a sound comes to, its edits made: its marks are placed once it is read."
       },
       {
         "kind": "function",
@@ -2090,8 +2090,18 @@
       },
       {
         "kind": "interface",
+        "name": "SoundMarker",
+        "summary": "A moment a `mark(time, label)` step marks, where audio.js placed it once the steps after it were made: in seconds of the sound made."
+      },
+      {
+        "kind": "interface",
         "name": "SoundOutput",
-        "summary": "What a script came to: its samples, a channel each, and how many there are of each."
+        "summary": "What a script came to: its samples, a channel each, and how many there are of each; the moments and stretches its `mark()` steps marked, by time."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundRegion",
+        "summary": "A stretch a `mark({ at, d }, label)` step marks, where audio.js placed it once the steps after it were made: in seconds of the sound made."
       },
       {
         "kind": "interface",

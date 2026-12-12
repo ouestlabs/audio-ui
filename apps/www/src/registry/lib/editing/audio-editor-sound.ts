@@ -13,6 +13,7 @@ import {
   ScriptSound,
   type SoundSamples,
   type SoundStatement,
+  type SoundStep,
 } from "@/engine/sound";
 import { loadWorklet } from "@/engine/worklet";
 import type { ModelCallResult, Source } from "@/models/model";
@@ -20,15 +21,17 @@ import { type Player, playerOf } from "@/models/player";
 import {
   type AskedEdit,
   type Audio,
+  type Cues,
   clipOf,
+  createCues,
   createGuides,
-  createMarks,
   cuesWarped,
   type Guides,
   gainLineIn,
   linePointsOf,
   type MadeEdit,
-  type Marks,
+  markedBy,
+  markersOf,
   stepEditOf,
   stepOf,
   wordsOfEdit,
@@ -38,7 +41,9 @@ import {
   type PageSelection,
   type ScriptDocument,
   type StepOrigin,
+  type TextChange,
   writeChain,
+  writeValue,
 } from "@/registry/lib/editing/script-document";
 import type {
   ScrubDetails,
@@ -482,6 +487,8 @@ export interface Sound {
   compare: () => Promise<{ audio: Audio; gain: number } | null>;
   /** Keeps what was copied as it sounds now, for the pastes to come. */
   copied: (clip: WaveformClip | null) => void;
+  /** The cues put and taken off by hand, each change a step of the script's history. They change no sound. */
+  cues: Cues;
   /** Lets go of what it plays through; the context stays the page's. */
   dispose: () => void;
   /** The script, all there is of the sound's edits: each edit asked is written into it, and the sound is what it makes. */
@@ -490,13 +497,16 @@ export interface Sound {
   editTrack: (name: string) => void;
   /** The marks over the sound. */
   guides: Guides;
-  /** Takes other markers: those an edit took along are its own already. */
+  /** Takes the markers as the waveform gives them, a step of the script: one put is a `mark()` step at the end, one taken away its step gone, one moved or named its step written again, or at the end where an edit comes after it. Those an edit took along are audio.js's already. */
   mark: (
     markers: readonly WaveformMarker[],
     details: { reason: string; source?: string }
   ) => void;
-  /** The markers over the sound and the cues put by hand, each change a step of the script's history. */
-  marks: Marks;
+  /** The markers shown: where audio.js placed the `mark()` steps at the last run, or as the waveform just gave them, till the script is made again. */
+  markers: {
+    get: () => readonly WaveformMarker[];
+    subscribe: (listener: () => void) => () => void;
+  };
   /** The script the sound was opened from: what Before plays. */
   opened: string;
   /** What plays: audio.js's sound of the script, as a player. */
@@ -533,6 +543,94 @@ function runnable(script: string) {
   }
 }
 
+/** A marker's number among the `mark()` steps of its chain that run, in its id. */
+const MARKER_NUMBER = /marker-(\d+)$/;
+
+/** A `mark()` call as the script writes it: a moment, or a stretch from `at`, `length` long; and its name. */
+const markCallOf = (at: number, length: number, label = "") => {
+  const from = Number(Math.max(0, at).toFixed(6));
+  const marked =
+    length > 0 ? `{ at: ${from}, d: ${Number(length.toFixed(6))} }` : from;
+  return `mark(${marked}${label ? `, ${writeValue(label)}` : ""})`;
+};
+
+/** What a change of the markers did, in words: what its step is called. */
+function markerWords(counts: Record<string, number>) {
+  const done = Object.entries(counts).filter(([, count]) => count > 0);
+  const [only] = done;
+  if (!only || done.length > 1) {
+    return "Markers changed";
+  }
+  const [what, many] = only;
+  return `${many === 1 ? "Marker" : `${many} markers`} ${what}`;
+}
+
+/** What changed from the markers shown to those the waveform gives: those put, those taken away, those moved or named with what they were, and what that did, in words. */
+function markersChanged(
+  before: readonly WaveformMarker[],
+  next: readonly WaveformMarker[]
+) {
+  const was = new Map(before.map((marker) => [marker.id, marker]));
+  const kept = new Set(next.map(({ id }) => id));
+  const lengthOf = (marker: WaveformMarker) => marker.length ?? 0;
+  const movedFrom = (marker: WaveformMarker, old: WaveformMarker) =>
+    old.time !== marker.time || lengthOf(old) !== lengthOf(marker);
+  const changed = next.flatMap((marker) => {
+    const old = was.get(marker.id);
+    return old &&
+      (movedFrom(marker, old) || (old.label ?? "") !== (marker.label ?? ""))
+      ? [{ marker, old }]
+      : [];
+  });
+  const added = next.filter(({ id }) => !was.has(id));
+  const removed = before.filter(({ id }) => !kept.has(id));
+  const moved = changed.filter(({ marker, old }) =>
+    movedFrom(marker, old)
+  ).length;
+  return {
+    added,
+    changed,
+    name: markerWords({
+      added: added.length,
+      moved,
+      named: changed.length - moved,
+      removed: removed.length,
+    }),
+    removed,
+  };
+}
+
+/** A marker moved or named, as a change of its step at `index` among `steps`: written again where it is, or, where an edit comes after it, taken away and written at the end, a mark's time being the sound's where it stands. */
+function remarked(
+  steps: readonly SoundStep[],
+  index: number,
+  marker: WaveformMarker,
+  old: WaveformMarker
+): { call?: string; gone?: number; replaced?: TextChange } {
+  const step = steps[index];
+  const marked = step && markedBy(step);
+  if (!(step && marked)) {
+    return {};
+  }
+  const length = marker.length ?? 0;
+  if (
+    steps.slice(index + 1).some((each) => each.on && each.call.name !== "mark")
+  ) {
+    return { call: markCallOf(marker.time, length, marker.label), gone: index };
+  }
+  return {
+    replaced: {
+      from: step.place.from + 1,
+      insert: markCallOf(
+        marked.at + marker.time - old.time,
+        length > 0 ? marked.length + length - (old.length ?? 0) : 0,
+        marker.label
+      ),
+      to: step.place.to,
+    },
+  };
+}
+
 /**
  * A sound to edit, as audio.js makes it from a script: the script it is
  * opened from, `audio('chime.wav')`, or several sounds, a `const` each,
@@ -559,12 +657,15 @@ export function createSound({
   sources: () => Record<string, SoundSamples>;
 }): Sound {
   const document = createScriptDocument({ selection, text: script });
-  const marks = createMarks();
-  document.history.track(marks);
+  const cues = createCues();
+  document.history.track(cues);
   const guides = createGuides(document);
-  const mark: Sound["mark"] = (markers, { reason, source }) => {
-    if (reason !== "edit") {
-      marks.mark(markers, source ?? "programmatic");
+  let shown: readonly WaveformMarker[] = [];
+  const shownListeners = new Set<() => void>();
+  const show = (next: readonly WaveformMarker[]) => {
+    shown = next;
+    for (const listener of shownListeners) {
+      listener();
     }
   };
   /** The files the script opens: the given ones, then each take. */
@@ -597,17 +698,22 @@ export function createSound({
       .join("\n");
   const sound = new ScriptSound({ context, sources });
   const player = playerOf(sound);
-  const known = new Map<string, WaveformTrack>();
-  /** Each sound of the mix as a track: made alone, since the mix gives one sound; one whose script is in `known` is not made again. */
+  const known = new Map<
+    string,
+    { markers: WaveformMarker[]; track: WaveformTrack }
+  >();
+  /** Each sound of the mix as a track, with the markers of its `mark()` steps: made alone, since the mix gives one sound; one whose script is in `known` is not made again. */
   const tracksOf = async (sounds: readonly SoundStatement[]) => {
     const rows: WaveformTrack[] = [];
+    const markers: WaveformMarker[] = [];
     for (const [index, each] of sounds.entries()) {
       const name = nameOf(each, index);
       const alone = writeChain(each.chain);
       const gainLine = gainLineIn(each.chain.steps);
       const same = known.get(alone);
       if (same) {
-        rows.push({ ...same, gainLine, name });
+        rows.push({ ...same.track, gainLine, name });
+        markers.push(...same.markers);
         continue;
       }
       // One at a time: each is a whole render.
@@ -619,17 +725,19 @@ export function createSound({
       } else if (output) {
         audio = EMPTY;
       }
-      if (audio) {
+      if (audio && output) {
         const track = {
           ...audio,
           cues: cuesWarped(audio.cues, each.chain.steps),
           name,
         };
-        known.set(alone, track);
+        const own = markersOf(output, each.chain.steps, name);
+        known.set(alone, { markers: own, track });
         rows.push({ ...track, gainLine });
+        markers.push(...own);
       }
     }
-    return rows;
+    return { markers, rows };
   };
   /** The text last asked to be made. */
   let asked = "";
@@ -654,22 +762,24 @@ export function createSound({
     const several = sounds.length > 1;
     sound.script = several ? mixOf(sounds, settings.get()) : text;
     const output = await sound.run();
-    const audio =
-      output && listened(output.channels, output.sampleRate, output.length);
-    const steps = sounds[0]?.chain.steps ?? [];
-    const made =
-      audio && several
-        ? { ...audio, tracks: await tracksOf(sounds) }
-        : audio && {
-            ...audio,
-            cues: cuesWarped(audio.cues, steps),
-            gainLine: gainLineIn(steps),
-          };
-    if (asked === text) {
-      now = made;
-      return made;
+    if (!output) {
+      return null;
     }
-    return null;
+    const audio = listened(output.channels, output.sampleRate, output.length);
+    const steps = sounds[0]?.chain.steps ?? [];
+    const rows = several ? await tracksOf(sounds) : null;
+    if (asked !== text) {
+      return null;
+    }
+    now = rows
+      ? { ...audio, tracks: rows.rows }
+      : {
+          ...audio,
+          cues: cuesWarped(audio.cues, steps),
+          gainLine: gainLineIn(steps),
+        };
+    show(rows ? rows.markers : markersOf(output, steps));
+    return now;
   };
   const voice = createScrub({ context });
   let method: ScrubMethod | null = "hybrid";
@@ -771,10 +881,86 @@ export function createSound({
     return document.history.batch(() => {
       const done = writeStep(made, { name: wordsOfEdit(edit), source });
       if (done.ok) {
-        marks.carry(made, duration, source);
+        cues.carry(made, duration, source);
       }
       return done;
     }).ok;
+  };
+  /** The markers of `track` as the waveform changed them, written into its sound's chain. */
+  const writeMarkersOf = (
+    track: string | null,
+    { added, changed, removed }: ReturnType<typeof markersChanged>,
+    origin: StepOrigin
+  ) => {
+    if (track !== null) {
+      editSound(track);
+    }
+    const own = (marker: WaveformMarker) => (marker.track ?? null) === track;
+    const steps = document.steps();
+    // Where the k-th `mark()` step that runs is among the steps.
+    const marking = steps.flatMap((step, index) =>
+      step.on && markedBy(step) ? [index] : []
+    );
+    const indexOf = ({ id }: WaveformMarker) =>
+      marking[Number(MARKER_NUMBER.exec(id)?.[1] ?? 0) - 1];
+    const made = changed.flatMap(({ marker, old }) => {
+      const index = own(marker) ? indexOf(marker) : undefined;
+      return index === undefined ? [] : [remarked(steps, index, marker, old)];
+    });
+    const replaced = made.flatMap((each) =>
+      each.replaced ? [each.replaced] : []
+    );
+    const gone = [
+      ...made.flatMap((each) => (each.gone === undefined ? [] : [each.gone])),
+      ...removed.flatMap((marker) => {
+        const index = own(marker) ? indexOf(marker) : undefined;
+        return index === undefined ? [] : [index];
+      }),
+    ];
+    const calls = [
+      ...added
+        .filter(own)
+        .map(({ label, length = 0, time }) => markCallOf(time, length, label)),
+      ...made.flatMap((each) => (each.call ? [each.call] : [])),
+    ];
+    if (replaced.length) {
+      document.change(replaced, origin);
+    }
+    // From the last back, so each place holds for those before it.
+    for (const index of gone.sort((a, b) => b - a)) {
+      document.remove(index, origin);
+    }
+    if (calls.length) {
+      document.add(calls, origin);
+    }
+  };
+  /** The markers as the waveform gives them, written into the script, one step of its history. */
+  const writeMarkers = (
+    before: readonly WaveformMarker[],
+    next: readonly WaveformMarker[],
+    source: Source
+  ) => {
+    const changes = markersChanged(before, next);
+    const { added, changed, name, removed } = changes;
+    const tracks = new Set(
+      [...added, ...removed, ...changed.map(({ marker }) => marker)].map(
+        ({ track }) => track ?? null
+      )
+    );
+    document.history.batch(() => {
+      for (const track of tracks) {
+        writeMarkersOf(track, changes, { name, source });
+      }
+      return { ok: true };
+    });
+  };
+  const mark: Sound["mark"] = (next, { reason, source }) => {
+    if (reason === "edit") {
+      return;
+    }
+    const before = shown;
+    show(next);
+    writeMarkers(before, next, source ?? "programmatic");
   };
   const recorder = createRecorder({ context });
   let takes = 0;
@@ -831,7 +1017,7 @@ export function createSound({
     ask: (next, source) => {
       const before = now;
       if (next.type === "cue") {
-        marks.cue(next, source);
+        cues.cue(next, source);
       } else if (next.type === "move" && next.into !== undefined) {
         // A stretch carried into another track waits for the script's tracks.
         return;
@@ -886,6 +1072,7 @@ export function createSound({
     copied: (next) => {
       clip = next ? clipOf(next, scriptOf(next.track)) : "";
     },
+    cues,
     dispose: () => {
       voice.remove();
       audition(null);
@@ -900,7 +1087,15 @@ export function createSound({
     },
     guides,
     mark,
-    marks,
+    markers: {
+      get: () => shown,
+      subscribe: (listener) => {
+        shownListeners.add(listener);
+        return () => {
+          shownListeners.delete(listener);
+        };
+      },
+    },
     opened: script,
     player,
     point: (index) => {

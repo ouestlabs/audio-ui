@@ -4,8 +4,8 @@ import { createModelAgent } from "@/models/agent";
 import {
   AUTO_EDIT,
   type CallEdit,
+  createCues,
   createEditListModel,
-  createMarks,
   dragsValue,
   EDIT_KINDS,
   EDIT_RECIPES,
@@ -113,17 +113,19 @@ describe("the list of edits", () => {
     });
   });
 
-  it("writes its edits into the script, each a step named as the list names it, which keeps the markers where they are", () => {
-    const marks = createMarks();
-    const marker = { id: "m", label: "Here", time: 3 };
-    marks.mark([marker], "pointer");
+  it("writes its edits into the script, each a step named as the list names it, which keeps the cues where they are", () => {
+    const cues = createCues();
+    cues.cue(
+      { on: true, range: [3, 3], time: 3, track: null, type: "cue" },
+      "pointer"
+    );
     const made = listedEditOf(edit("highpass"), [80], whole);
-    marks.carry(made, 8, "pointer");
+    cues.carry(made, 8, "pointer");
     expect(stepOf(made)).toBe(".highpass(80)");
     expect(edited("audio('a.wav')", [made], null)).toBe(
       "audio('a.wav').highpass(80)"
     );
-    expect(marks.markers()).toEqual([marker]);
+    expect(cues.get().map(({ time }) => time)).toEqual([3]);
     expect(wordsOfEdit(made)).toBe("Highpass 80Hz");
   });
 

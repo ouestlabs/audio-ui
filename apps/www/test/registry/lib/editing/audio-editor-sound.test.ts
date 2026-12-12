@@ -164,26 +164,64 @@ describe("a sound to edit, as audio.js makes it from its script", () => {
     sound.dispose();
   });
 
-  it("carries the markers along in the step of the edit that moves them, and puts cues by hand, a step each", async () => {
+  it("writes a marker put as a mark() step at the end, which audio.js carries along through the edits after it", async () => {
     const sound = soundOf();
     await sound.ready;
-    sound.mark([{ id: "m", time: 1.5 }], { reason: "add", source: "pointer" });
+    sound.mark([{ id: "marker-1", label: "Here", time: 1.5 }], {
+      reason: "add",
+      source: "pointer",
+    });
+    expect(sound.document.text()).toBe("audio('a.wav')\n  .mark(1.5, 'Here')");
+    expect(sound.document.get().name).toBe("Marker added");
+    // Shown at once, as the waveform gave it.
+    expect(sound.markers.get()).toStrictEqual([
+      { id: "marker-1", label: "Here", time: 1.5 },
+    ]);
     sound.ask(deleted, "pointer");
-    expect(sound.marks.markers()).toStrictEqual([{ id: "m", time: 0.5 }]);
+    await sound.run();
+    expect(sound.markers.get()).toStrictEqual([
+      { id: "marker-1", label: "Here", time: 0.5 },
+    ]);
+    sound.document.history.undo();
+    await sound.run();
+    expect(sound.markers.get()).toStrictEqual([
+      { id: "marker-1", label: "Here", time: 1.5 },
+    ]);
+    sound.dispose();
+  });
+
+  it("writes a marker moved or named again where its step is, or at the end where an edit comes after it, and takes its step away with it", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    const marker = { id: "marker-1", time: 1.5 };
+    sound.mark([marker], { reason: "add" });
+    sound.mark([{ ...marker, label: "Here", time: 1.25 }], { reason: "drag" });
+    expect(sound.document.text()).toBe("audio('a.wav')\n  .mark(1.25, 'Here')");
+    sound.ask(deleted, "pointer");
+    await sound.run();
+    sound.mark([{ ...marker, label: "Here", time: 0.75 }], { reason: "drag" });
+    expect(sound.document.text()).toBe(
+      "audio('a.wav')\n  .remove({ at: 0, d: 1, xfade: 0.01 })\n  .mark(0.75, 'Here')"
+    );
+    expect(sound.document.get().name).toBe("Marker moved");
+    sound.mark([], { reason: "remove" });
+    expect(sound.document.text()).toBe(
+      "audio('a.wav')\n  .remove({ at: 0, d: 1, xfade: 0.01 })"
+    );
+    sound.dispose();
+  });
+
+  it("puts and takes off cues by hand, a step each, which change no sound", async () => {
+    const sound = soundOf();
+    await sound.ready;
     sound.ask(
       { on: true, range: [0.2, 0.2], time: 0.2, track: null, type: "cue" },
       "pointer"
     );
-    expect(sound.marks.cues()).toHaveLength(1);
-    // A cue changes no sound.
-    expect(sound.document.text()).toContain(".remove(");
+    expect(sound.cues.get()).toHaveLength(1);
+    expect(sound.document.text()).toBe("audio('a.wav')");
     sound.document.history.undo();
-    expect(sound.marks.cues()).toHaveLength(0);
-    sound.document.history.undo();
-    expect([sound.document.text(), sound.marks.markers()]).toStrictEqual([
-      "audio('a.wav')",
-      [{ id: "m", time: 1.5 }],
-    ]);
+    expect(sound.cues.get()).toHaveLength(0);
     sound.dispose();
   });
 
@@ -242,6 +280,15 @@ describe("a sound to edit, as audio.js makes it from its script", () => {
     expect(sound.document.text()).toBe(
       "const a = audio('a.wav')\n  .gain(-3, { at: 0, d: 1 })\nconst b = audio('b.wav').crop({ at: 0, d: 1 })"
     );
+    // A marker of a row is a step of its sound.
+    sound.mark([{ id: "marker-1", time: 0.5, track: "b" }], { reason: "add" });
+    expect(sound.document.text()).toBe(
+      "const a = audio('a.wav')\n  .gain(-3, { at: 0, d: 1 })\nconst b = audio('b.wav').crop({ at: 0, d: 1 })\n  .mark(0.5)"
+    );
+    await sound.run();
+    expect(sound.markers.get()).toStrictEqual([
+      { id: "b/marker-1", time: 0.5, track: "b" },
+    ]);
     sound.dispose();
   });
 

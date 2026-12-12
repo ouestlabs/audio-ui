@@ -493,24 +493,19 @@ export const edited = (
     )
     .join("");
 
-const NONE: readonly WaveformMarker[] = [];
-
-/** What a sound's markers and the cues put by hand are at a step of its history. */
-interface MarksValue {
-  cues: readonly WaveformMarker[];
-  markers: readonly WaveformMarker[];
-}
-
 /**
- * The markers put over a sound and the cues put and taken off by hand, a
- * model a history tracks beside the script: each change one step, and an
- * edit that moves the sound carries them along in its own step. They change
- * no sound.
+ * The cues put and taken off by hand, a model a history tracks beside the
+ * script: each change one step, and an edit that moves the sound carries them
+ * along in its own step. They change no sound, and save into no file.
  */
-export function createMarks() {
-  let value: MarksValue = { cues: NONE, markers: NONE };
+export function createCues() {
+  let value: readonly WaveformMarker[] = [];
   const listeners = new Set<(change: ModelChange) => void>();
-  const put = (next: MarksValue, reason: string, source: Source) => {
+  const put = (
+    next: readonly WaveformMarker[],
+    reason: string,
+    source: Source
+  ) => {
     const previous = value;
     value = next;
     for (const listener of listeners) {
@@ -526,7 +521,7 @@ export function createMarks() {
     }
   };
   return {
-    /** The markers and the cues carried along by `edit`, made on a sound `duration` long: a process, a change of the whole sound and the list's edits, which audio.js alone knows the times of, carry none. */
+    /** The cues carried along by `edit`, made on a sound `duration` long: a process, a change of the whole sound and the list's edits, which audio.js alone knows the times of, carry none. */
     carry: (edit: MadeEdit, duration: number, source: Source) => {
       if (
         edit.type === "process" ||
@@ -536,28 +531,19 @@ export function createMarks() {
       ) {
         return;
       }
-      const next = {
-        cues: markersAfter(value.cues, edit, duration),
-        markers: markersAfter(value.markers, edit, duration),
-      };
-      if (next.cues !== value.cues || next.markers !== value.markers) {
+      const next = markersAfter(value, edit, duration);
+      if (next !== value) {
         put(next, "edit", source);
       }
     },
     /** A cue put or taken off by hand: one put there before goes, one taken off there comes back. */
     cue: (edit: Extract<WaveformEdit, { type: "cue" }>, source: Source) =>
-      put({ ...value, cues: handAfter(value.cues, edit) }, "cue", source),
-    /** The cues put and taken off by hand. */
-    cues: () => value.cues,
+      put(handAfter(value, edit), "cue", source),
     get: () => value,
-    id: "marks",
-    label: "Marks",
-    /** Other markers, in place of those there are. */
-    mark: (markers: readonly WaveformMarker[], source: Source) =>
-      put({ ...value, markers }, "mark", source),
-    markers: () => value.markers,
+    id: "cues",
+    label: "Cues",
     set: (next: unknown, origin: { reason: string; source: Source }) => {
-      put(next as MarksValue, origin.reason, origin.source);
+      put(next as readonly WaveformMarker[], origin.reason, origin.source);
       return { ok: true };
     },
     subscribe: (listener: (change: ModelChange) => void) => {
@@ -569,13 +555,136 @@ export function createMarks() {
   };
 }
 
-export type Marks = ReturnType<typeof createMarks>;
+export type Cues = ReturnType<typeof createCues>;
 
 /** Whether a value of a script is an object of named values: a call's options. */
 const isOptions = (
   value: SoundValue | undefined
 ): value is { readonly [key: string]: SoundValue } =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** What a `mark()` step marks where it stands in the chain: its moment, or its stretch's start and length; `null` for a step of another call. */
+export function markedBy({
+  call,
+}: Pick<SoundStep, "call">): { at: number; length: number } | null {
+  if (call.name !== "mark") {
+    return null;
+  }
+  const [first] = call.args;
+  if (typeof first === "number") {
+    return { at: first, length: 0 };
+  }
+  if (isOptions(first) && typeof first.at === "number") {
+    const length = Number(first.d ?? first.duration ?? 0);
+    return { at: first.at, length: Number.isFinite(length) ? length : 0 };
+  }
+  return null;
+}
+
+/** The id of the marker the `k`-th `mark()` step that runs sets, in `track`. */
+export const markerId = (track: string | null, k: number) =>
+  `${track === null ? "" : `${track}/`}marker-${k + 1}`;
+
+/** A marker audio.js placed, as the waveform draws it. */
+interface Placed {
+  label: string;
+  length: number;
+  time: number;
+}
+
+/** Markers of one kind, each told by its step: the n-th in time the n-th step by the time it marks where they are as many, else the nearest pairs first, each step and each marker told once. */
+function pairsOf(
+  shown: readonly Placed[],
+  own: readonly { at: number; k: number }[]
+) {
+  const pairs = new Map<Placed, number>();
+  if (shown.length === own.length) {
+    for (const [index, marker] of shown.entries()) {
+      pairs.set(marker, own[index]?.k ?? 0);
+    }
+    return pairs;
+  }
+  const nearest = own
+    .flatMap(({ at, k }) =>
+      shown.map((each) => ({ far: Math.abs(each.time - at), k, marker: each }))
+    )
+    .sort((a, b) => a.far - b.far);
+  const taken = new Set<number>();
+  for (const { k, marker } of nearest) {
+    if (!(taken.has(k) || pairs.has(marker))) {
+      taken.add(k);
+      pairs.set(marker, k);
+    }
+  }
+  return pairs;
+}
+
+/**
+ * The markers a chain's `mark()` steps set, where audio.js placed them once
+ * the steps after them were made (`markers` and `regions` of what it made),
+ * each told by its step as audio.js's editor tells them: of its kind, a
+ * moment or a stretch, the n-th in time is the step that marks the n-th time
+ * where they are as many, else the nearest pairs first. In the steps' order,
+ * so one with no name has the number of its step; one no step is told by (a
+ * step after it repeated it) comes after them.
+ */
+export function markersOf(
+  {
+    markers,
+    regions,
+  }: {
+    markers: readonly { label: string; time: number }[];
+    regions: readonly { at: number; duration: number; label: string }[];
+  },
+  steps: readonly SoundStep[],
+  track: string | null = null
+): WaveformMarker[] {
+  const calls = steps.flatMap((step) => {
+    const marked = step.on ? markedBy(step) : null;
+    return marked ? [marked] : [];
+  });
+  const told: (WaveformMarker | undefined)[] = calls.map(() => undefined);
+  const others: WaveformMarker[] = [];
+  const drawn = (marker: Placed, id: string) => ({
+    id,
+    time: marker.time,
+    ...(marker.label ? { label: marker.label } : {}),
+    ...(marker.length > 0 ? { length: marker.length } : {}),
+    ...(track === null ? {} : { track }),
+  });
+  const kinds: [boolean, readonly Placed[]][] = [
+    [true, markers.map((marker) => ({ ...marker, length: 0 }))],
+    [
+      false,
+      regions.map(({ at, duration, label }) => ({
+        label,
+        length: duration,
+        time: at,
+      })),
+    ],
+  ];
+  for (const [moment, placed] of kinds) {
+    const shown = placed.toSorted((a, b) => a.time - b.time);
+    const own = calls
+      .map(({ at, length }, k) => ({ at, k, moment: length === 0 }))
+      .filter((each) => each.moment === moment)
+      .sort((a, b) => a.at - b.at);
+    const pairs = pairsOf(shown, own);
+    for (const marker of shown) {
+      const k = pairs.get(marker);
+      if (k === undefined) {
+        const id = markerId(track, calls.length + others.length);
+        others.push(drawn(marker, `${id}-more`));
+      } else {
+        told[k] = drawn(marker, markerId(track, k));
+      }
+    }
+  }
+  return [
+    ...told.filter((marker): marker is WaveformMarker => marker !== undefined),
+    ...others,
+  ];
+}
 
 /** A step's stretch of the sound, as its call says it, `{ at, d }` among its arguments; else all of a sound `duration` long. */
 export function rangeOfStep(

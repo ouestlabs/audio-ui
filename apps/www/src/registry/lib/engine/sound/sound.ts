@@ -18,10 +18,25 @@ export interface SoundSamples {
 /** The sounds a script opens by name (`audio('chime.wav')`); any other name is an address audio.js opens itself. */
 export type SoundSources = Readonly<Record<string, SoundSamples>>;
 
-/** What a script came to: its samples, a channel each, and how many there are of each. */
+/** A moment a `mark(time, label)` step marks, where audio.js placed it once the steps after it were made: in seconds of the sound made. */
+export interface SoundMarker {
+  readonly label: string;
+  readonly time: number;
+}
+
+/** A stretch a `mark({ at, d }, label)` step marks, where audio.js placed it once the steps after it were made: in seconds of the sound made. */
+export interface SoundRegion {
+  readonly at: number;
+  readonly duration: number;
+  readonly label: string;
+}
+
+/** What a script came to: its samples, a channel each, and how many there are of each; the moments and stretches its `mark()` steps marked, by time. */
 export interface SoundOutput {
   readonly channels: Float32Array[];
   readonly length: number;
+  readonly markers: readonly SoundMarker[];
+  readonly regions: readonly SoundRegion[];
   readonly sampleRate: number;
 }
 
@@ -174,13 +189,19 @@ export async function soundOf(
   return longest;
 }
 
-/** What a sound comes to, its edits made. */
+/** What a sound comes to, its edits made: its marks are placed once it is read. */
 export async function outputOf(sound: AudioInstance): Promise<SoundOutput> {
   const read = await sound.read();
   const channels = (Array.isArray(read) ? read : [read]) as Float32Array[];
   return {
     channels,
     length: channels[0]?.length ?? 0,
+    markers: sound.markers.map(({ label = "", time }) => ({ label, time })),
+    regions: sound.regions.map(({ at, duration, label = "" }) => ({
+      at,
+      duration,
+      label,
+    })),
     sampleRate: sound.sampleRate,
   };
 }

@@ -24,11 +24,12 @@ const audio = await sound.ready; // the samples the waveform draws
 sound.ask({ range: [0.5, 1], ranges: [[0.5, 1]], track: null, type: "remove" }, "agent");
 sound.document.text(); // "audio('chime.wav')\n  .remove({ at: 0.5, d: 0.5, xfade: 0.01 })"
 const after = await sound.run(); // `null` when the script changed again meanwhile
-sound.document.history.undo(); // the script as it was, the markers with it
+sound.document.history.undo(); // the script as it was, the cues with it
 ```
 
-- `document` is the script: the page makes the sound again when its text changes (`document.subscribe`, then `run()`), and undo and redo step through its states, giving back what was selected (`selection`, `{ get, set }`) with each. `marks` holds the markers and the cues put by hand, in the same history; `opened` is the script it was opened from.
-- `ask(edit, source)` writes an edit as its step, named by what it did: a gain line in place of the line the last step is, none taking it away, and the list's calls as a group under their name; the markers it moves are carried along in the same step. A cue put by hand is a step of `marks`. `editTrack(name)` writes into that sound from then on, as an edit made in its row does.
+- `document` is the script: the page makes the sound again when its text changes (`document.subscribe`, then `run()`), and undo and redo step through its states, giving back what was selected (`selection`, `{ get, set }`) with each. `cues` holds the cues put by hand, in the same history; `opened` is the script it was opened from.
+- `ask(edit, source)` writes an edit as its step, named by what it did: a gain line in place of the line the last step is, none taking it away, and the list's calls as a group under their name; the cues it moves are carried along in the same step. A cue put by hand is a step of `cues`. `editTrack(name)` writes into that sound from then on, as an edit made in its row does.
+- `mark(markers, details)` takes the markers as the waveform gives them, one step: one put is a `mark()` step at the end of the chain, one taken away its step gone, one moved or named its step written again where it is, or at the end where an edit comes after it, a mark's time being the sound's where it stands. `markers` is what is shown: where audio.js placed them at the last run, or as the waveform just gave them until the script is made again.
 - `player` is what plays, for a transport; `dispose` lets go of what it plays through, never of the page's context.
 - `scrub(time, details)` plays the moment held by the method `scrubBy` sets ([scrub](/docs/engine/scrub)), of one track and one band alone; what played waits, and goes on after.
 - `audition(heard)` plays an edit as it is being made, of its track alone, while `auditionBy(true)`.

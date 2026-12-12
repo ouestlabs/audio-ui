@@ -1,6 +1,6 @@
 ---
 title: audio-editor
-description: "An audio editor as a screen sets it: each edit as its step of an audio.js script, the markers and cues over the sound in the script's history, the marks of an edit once made or of a step pointed at, the steps read back, the loop, and the settings of the view, the sound held and the edit heard"
+description: "An audio editor as a screen sets it: each edit as its step of an audio.js script, the markers its mark() steps set and the cues put by hand in the script's history, the marks of an edit once made or of a step pointed at, the steps read back, the loop, and the settings of the view, the sound held and the edit heard"
 ---
 
 <Entry name="audio-editor" />
@@ -13,8 +13,8 @@ An editor's edits are its script: a [script-document](/docs/lib/script-document)
 import {
   createAudioEditorSettings,
   createGuides,
+  createCues,
   createLoopStore,
-  createMarks,
   stepEditOf,
   stepOf,
   wordsOfEdit,
@@ -22,12 +22,12 @@ import {
 import { createScriptDocument } from "@/lib/script-document";
 
 const script = createScriptDocument({ text: "audio('chime.wav')" });
-const marks = createMarks(); // the markers and the cues put by hand
-script.history.track(marks); // one history for both
+const cues = createCues(); // the cues put by hand, beside the script
+script.history.track(cues); // one history for both
 
 const cut = { range: [0.5, 1], ranges: [[0.5, 1]], track: null, type: "remove" } as const;
 script.history.batch(() => {
-  marks.carry(cut, 2, "agent"); // the markers it moves, on a sound 2 s long
+  cues.carry(cut, 2, "agent"); // the cues it moves, on a sound 2 s long
   return script.add(stepOf(cut), { name: wordsOfEdit(cut), source: "agent" });
 });
 script.text(); // "audio('chime.wav')\n  .remove({ at: 0.5, d: 0.5, xfade: 0.01 })"
@@ -44,7 +44,8 @@ const loop = createLoopStore(); // in beats, at `TEMPO`
 
 - `stepOf(edit)` is an edit as the calls of its step, `wordsOfEdit(edit)` what it did in words, which names its step of undo ("Deleted 0:00.50"). `edited(script, edits, track)` writes a list of edits after a script at once, as a clip's edits are.
 - An edit asked (`AskedEdit`) is one the waveform asks, or a `ProcessEdit` of the editor's own: audio.js's `normalize`, `declick` or `repair` over a stretch (`{ process, range, track, type: "process" }`), its length kept, so it moves no marker. `PROCESSES` says each in words for its step. Or a `WholeEdit` of the whole sound (`{ change, label, range, track: null, type: "whole" }`), its `SoundChange` audio.js's `resample(rate)`, `remix(channels)` (a count, or the channels kept in an order, `null` a silent one) or `phase(180, { channel })`, its `label` the words of its step; it moves no marker either.
-- `createMarks()` holds the markers put over the sound and the cues put and taken off by hand, a model the script's history tracks beside it: `carry(edit, duration, source)` moves them as the edit moves the sound (`markersAfter`), in the edit's own step; `mark(markers, source)` and `cue(edit, source)` are a step each. They change no sound.
+- A marker is a `mark(time, label)` step, a stretch `mark({ at, d }, label)`: audio.js carries it through the steps after it. `markersOf(made, steps, track)` gives the markers of what audio.js made, each told by its step as audio.js's editor tells them (of its kind, the n-th in time is the step that marks the n-th, else the nearest), with the id of its step, `marker-1` for the first `mark()` that runs (`markerId`); `markedBy(step)` is what a step marks where it stands.
+- `createCues()` holds the cues put and taken off by hand, a model the script's history tracks beside it: `carry(edit, duration, source)` moves them as the edit moves the sound (`markersAfter`), in the edit's own step; `cue(edit, source)` is a step. They change no sound, and save into no file.
 - The steps read back: `stepEditOf(step, text, duration)` is a step as an edit of the list, to mark over the sound with `guides.show`; `rangeOfStep(step, duration)` its stretch, `{ at, d }` among its arguments; `gainLineIn(steps)` the gain line the last step that runs draws (`linePointsOf(step)` a step's points); `cuesWarped(found, steps)` the cues found, each where a warp of the steps moved it; `flippedIn(steps, channel)` whether the steps flip a channel's polarity.
 - A paste carries the clip copied as it sounded then (`clipOf`), and a track of the mix edited alone keeps its own lines (`tracksIn`).
 - Each setting is a parameter (`VIEW`, `SOUND_HELD`, `EDIT_HEARD`, `GUIDES`, `CHANNELS`, `MARKERS`, `GAIN_LINE`) the page's agent can set; `scrubMethodOf(settings.scrub.get())` is the method a held caret plays, `null` when off.

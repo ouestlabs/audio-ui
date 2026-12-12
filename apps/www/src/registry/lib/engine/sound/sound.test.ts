@@ -72,6 +72,21 @@ describe("renderScript", () => {
     expect((await renderScript("audio(0)")).length).toBe(0);
   });
 
+  test("gives where each mark() step marks once the steps after it are made, a stretch too", async () => {
+    const output = await renderScript(
+      "audio('tone.wav').mark(0.75, 'Here').mark({ at: 0.5, d: 0.25 }).remove({ at: 0, d: 0.25 })",
+      { "tone.wav": tone() }
+    );
+    expect(output.markers).toEqual([{ label: "Here", time: 0.5 }]);
+    expect(output.regions).toEqual([{ at: 0.25, duration: 0.25, label: "" }]);
+    // A moment the steps after it take away is marked no more.
+    const gone = await renderScript(
+      "audio('tone.wav').mark(0.1).remove({ at: 0, d: 0.25 })",
+      { "tone.wav": tone() }
+    );
+    expect(gone.markers).toEqual([]);
+  });
+
   test("refuses a call that is not an edit, and one audio.js has not", async () => {
     const sources = { "tone.wav": tone() };
     await expect(
