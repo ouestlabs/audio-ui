@@ -79,6 +79,7 @@ import {
   parameterFieldSizes,
 } from "./portable-parameter-field.ts";
 import { plainSkinSheet, skinSheet } from "./skin-css.ts";
+import { writeIfChanged } from "./write-if-changed.ts";
 
 // ---------------------------------------------------------------------------
 // Where things are
@@ -369,19 +370,23 @@ async function buildManifests(): Promise<void> {
     "seo.json": seo,
   };
   await Promise.all(
-    Object.entries(manifests).map(([file, data]) =>
-      Bun.write(`${BASES_DIR}/${file}`, `${JSON.stringify(data, null, 2)}\n`)
-    )
+    Object.entries(manifests).map(async ([file, data]) => {
+      const text = `${JSON.stringify(data, null, 2)}\n`;
+      // Formatted as the repo's Biome formats it, so build then lint is idempotent.
+      const formatted =
+        await $`bunx biome check --write --stdin-file-path=${`src/registry/bases/${file}`} < ${new Response(text)}`
+          .cwd(PROJECT_ROOT)
+          .quiet()
+          .text()
+          .catch(() => {
+            console.warn(
+              `  Manifests: biome could not format ${file} (non-fatal)`
+            );
+            return text;
+          });
+      await writeIfChanged(`${BASES_DIR}/${file}`, formatted);
+    })
   );
-
-  // Normalize to the repo's Biome formatting so build then lint is idempotent.
-  try {
-    await $`bunx biome check --write ${Object.keys(manifests).map((file) => `src/registry/bases/${file}`)}`
-      .cwd(PROJECT_ROOT)
-      .quiet();
-  } catch {
-    console.warn("  Manifests: biome formatting pass failed (non-fatal)");
-  }
 
   console.log(
     `  Manifests: components.json (${catalog.length} items), registry.json (${categoryEntries.length} categories, counts derived), seo.json`
@@ -584,17 +589,24 @@ function indexEntry(item: BuiltItem) {
 // One style: build every item, write it, list it
 // ---------------------------------------------------------------------------
 
+/** The files this build writes under `OUTPUT_ROOT`, so the ones it no longer writes can go. */
+const outputs = new Set<string>();
+
+/** Writes a file of `OUTPUT_ROOT` if its content changed: `true` when it did. */
+function emit(path: string, content: string) {
+  outputs.add(path);
+  return writeIfChanged(`${OUTPUT_ROOT}/${path}`, content);
+}
+
 async function emitItem(name: string, build: StyleBuild) {
   const item = sourceItems.get(name);
   const built = item ? await buildItem(item, build) : null;
   if (!built) {
     return null;
   }
-  const bytes = await Bun.write(
-    `${OUTPUT_ROOT}/${build.name}/${name}.json`,
-    JSON.stringify(built)
-  );
-  return { built, bytes };
+  const text = JSON.stringify(built);
+  const changed = await emit(`${build.name}/${name}.json`, text);
+  return { built, bytes: Buffer.byteLength(text), changed };
 }
 
 async function buildStyle(build: StyleBuild) {
@@ -616,8 +628,8 @@ async function buildStyle(build: StyleBuild) {
   }
 
   // registry.json lists the style's items for `shadcn search` and `list`.
-  await Bun.write(
-    `${OUTPUT_ROOT}/${build.name}/registry.json`,
+  await emit(
+    `${build.name}/registry.json`,
     JSON.stringify({
       $schema: "https://ui.shadcn.com/schema/registry.json",
       homepage: HOMEPAGE,
@@ -628,6 +640,7 @@ async function buildStyle(build: StyleBuild) {
 
   return {
     bytes: emitted.reduce((total, { bytes }) => total + bytes, 0),
+    changed: emitted.filter(({ changed }) => changed).length,
     errors: failures.length,
     files: emitted.length,
     name: build.name,
@@ -771,20 +784,20 @@ const itemNames = new Set(sourceItems.keys());
 const startedAt = Date.now();
 console.log("Building static registry...");
 await buildManifests();
-await Bun.write(
+await writeIfChanged(
   `${REGISTRY}/styles/skins/hardware.css`,
   skinSheet(HARDWARE_CSS, "hardware-css.ts")
 );
-await Bun.write(
+await writeIfChanged(
   `${REGISTRY}/styles/skins/neu.css`,
   skinSheet(NEU_CSS, "neu-css.ts")
 );
 // The skins outside Tailwind: what Vue, Svelte, custom elements and the CLI read, as they are.
-await Bun.write(
+await writeIfChanged(
   `${PROJECT_ROOT}/public/css/skins/hardware.css`,
   plainSkinSheet(HARDWARE_CSS, "hardware-css.ts")
 );
-await Bun.write(
+await writeIfChanged(
   `${PROJECT_ROOT}/public/css/skins/neu.css`,
   plainSkinSheet(NEU_CSS, "neu-css.ts")
 );
@@ -809,7 +822,7 @@ for (const classes of cnClassesByStyle.values()) {
 // The default theme's tokens, for a page with no shadcn theme.
 const NEUTRAL = THEMES.find((theme) => theme.name === "neutral");
 if (NEUTRAL?.cssVars) {
-  await Bun.write(
+  await writeIfChanged(
     `${PROJECT_ROOT}/public/css/theme.css`,
     await themeSheet("neutral", NEUTRAL.cssVars)
   );
@@ -838,7 +851,7 @@ const PORTABLE: [
 await Promise.all(
   STYLES.flatMap((style) =>
     PORTABLE.map(async ([name, parts, sizes, extra]) =>
-      Bun.write(
+      writeIfChanged(
         `${PROJECT_ROOT}/public/css/${style}/${name}.css`,
         await portableSheet(
           name,
@@ -852,7 +865,7 @@ await Promise.all(
   )
 );
 // What the CLI reads to know which elements have a sheet, in which styles, and which skins it serves.
-await Bun.write(
+await writeIfChanged(
   `${PROJECT_ROOT}/public/css/index.json`,
   `${JSON.stringify({ elements: PORTABLE.map(([name]) => name), skins: ["hardware", "neu"], styles: STYLES }, null, 2)}\n`
 );
@@ -869,17 +882,14 @@ console.log(`  Total files to generate: ${builds.length * itemNames.size}`);
 console.log(`  Default style: ${DEFAULT_STYLE} (served via redirect)`);
 console.log();
 
-// Start from an empty output folder, so an item that was removed is gone.
-await $`rm -rf ${OUTPUT_ROOT}`.quiet();
-
 const styles = await Promise.all(builds.map(buildStyle));
-for (const { files, name } of styles) {
-  console.log(`  ${name}: ${files} files`);
+for (const { changed, files, name } of styles) {
+  console.log(`  ${name}: ${files} files, ${changed} changed`);
 }
 
 // The `default` style is a redirect to DEFAULT_STYLE, not a copy.
-await Bun.write(
-  `${OUTPUT_ROOT}/index.json`,
+await emit(
+  "index.json",
   JSON.stringify(
     [
       { label: "Default", name: "default" },
@@ -895,6 +905,17 @@ await Bun.write(
     2
   )
 );
+
+// An item or a style that was removed leaves no file behind.
+const stale = (
+  await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: OUTPUT_ROOT }))
+).filter((path) => !outputs.has(path));
+await Promise.all(
+  stale.map((path) => Bun.file(`${OUTPUT_ROOT}/${path}`).delete())
+);
+if (stale.length > 0) {
+  console.log(`  Stale files removed: ${stale.length}`);
+}
 
 console.log();
 console.log("Verifying generated files...");

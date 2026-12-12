@@ -11,6 +11,7 @@
 
 import type { RegistryItem } from "shadcn/schema";
 import { MODULE_SETS } from "../src/registry/bases/modules.ts";
+import { writeIfChanged } from "./write-if-changed.ts";
 
 const WEB = `${import.meta.dir}/..`;
 const BASES_DIR = `${WEB}/src/registry/bases`;
@@ -474,8 +475,9 @@ async function writeManifest(
     }
     return current === text;
   }
-  await Bun.write(manifest.path, text);
-  console.log(`${file} written`);
+  if (await writeIfChanged(manifest.path, text)) {
+    console.log(`${file} written`);
+  }
   return true;
 }
 

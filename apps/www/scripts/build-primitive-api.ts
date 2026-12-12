@@ -11,6 +11,7 @@
 
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
+import { writeIfChanged } from "./write-if-changed.ts";
 
 const WEB = join(import.meta.dir, "..");
 const PRIMITIVES = join(WEB, "src/registry/primitives");
@@ -334,8 +335,7 @@ if (import.meta.main) {
       );
       process.exit(1);
     }
-  } else {
-    await Bun.write(MANIFEST, text);
+  } else if (await writeIfChanged(MANIFEST, text)) {
     console.log("primitive-api.generated.json written");
   }
 }
