@@ -11,12 +11,12 @@ import {
   type Rack,
   type TrackDevice,
 } from "@/models/chain/rack";
-import type { LibraryDevice } from "@/registry/lib/devices/device-library";
 import {
   createRackEngine,
   type FindDevice,
   type MacroPositions,
   macroPositions,
+  type PlayableDevice,
   playedState,
 } from "@/registry/lib/devices/rack";
 import {
@@ -29,7 +29,7 @@ import {
 export function chainInstrument(
   devices: readonly TrackDevice[],
   find: FindDevice
-): { device: TrackDevice; entry: LibraryDevice } | undefined {
+): { device: TrackDevice; entry: PlayableDevice } | undefined {
   const [first] = devices;
   const entry = first?.instrument ? find(first.device) : undefined;
   return first && entry?.device.kind === "instrument"

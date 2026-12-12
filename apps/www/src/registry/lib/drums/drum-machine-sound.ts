@@ -1,46 +1,46 @@
-import type { Rack, RackChain } from "@/models/chain/rack";
+import { withChain } from "@/models/chain";
+import type { Rack } from "@/models/chain/rack";
 import type { Parameter } from "@/models/parameter";
 import { createStepPlayer } from "@/models/player/steps";
 import type { Sequence } from "@/models/sequence";
 import type { Levels } from "@/models/signal/levels";
 import type { Transport } from "@/models/transport";
 import type { TriggerEvent } from "@/models/trigger";
-import type { DrumSynthState } from "@/registry/bases/devices/drum-synth/device";
 import {
-  createDrumSynthEngine,
-  type DrumSynthEngine,
-} from "@/registry/bases/devices/drum-synth/engine";
-import {
-  type ReverbState,
-  reverbDevice,
-} from "@/registry/bases/devices/reverb/device";
-import {
-  createReverbEngine,
-  type ReverbEngine,
-} from "@/registry/bases/devices/reverb/engine";
+  type DrumSynthState,
+  drumSynthDevice,
+} from "@/registry/bases/devices/drum-synth/device";
+import { createDrumSynthEngine } from "@/registry/bases/devices/drum-synth/engine";
+import { reverbDevice } from "@/registry/bases/devices/reverb/device";
+import { createReverbEngine } from "@/registry/bases/devices/reverb/engine";
 import {
   createMasterBus,
   type MasterBus,
 } from "@/registry/lib/devices/master-bus";
+import { type FindDevice, playableDevice } from "@/registry/lib/devices/rack";
 import { type PadSound, swungStart } from "@/registry/lib/drums/drum-machine";
+import {
+  createDrumRackEngine,
+  type DrumRackEngine,
+} from "@/registry/lib/drums/drum-rack";
 
 /** The level the kit plays at, under the bus's limiter. */
 const LEVEL = 0.8;
 
-/** How fast a choked pad falls silent, as a time constant in seconds, as the registry's drum rack chokes one. */
-const CHOKE_SECONDS = 0.01;
+/** The devices the registry's kit plays, a Drum Synth on each pad and the room of the snare and the clap: all it needs, without the whole library. */
+const KIT_DEVICES = new Map([
+  [
+    drumSynthDevice.id,
+    playableDevice(drumSynthDevice, createDrumSynthEngine, { mono: true }),
+  ],
+  [reverbDevice.id, playableDevice(reverbDevice, createReverbEngine)],
+]);
 
-/** How fast a pad's pan follows its control, as a time constant in seconds, so a move clicks in nothing ringing. */
-const PAN_SECONDS = 0.02;
+/** Finds a device the registry's kit plays. */
+const kitDevice: FindDevice = (id) => KIT_DEVICES.get(id);
 
-/** Runs `run` once the page is idle, or soon where the browser cannot tell. */
-function whenIdle(run: () => void) {
-  if (typeof requestIdleCallback === "function") {
-    requestIdleCallback(run);
-  } else {
-    setTimeout(run, 1);
-  }
-}
+/** A pad's mix at unity, for one that has none. */
+const UNITY = { gain: 1, muted: false, pan: 0, soloed: false };
 
 /** The kit as the page hears it: a pad struck now or at a time of its clock, the hits to come taken back, each pad's sound and pan as its controls set them, the pad metered, and how to stop. */
 export interface KitSound {
@@ -49,223 +49,152 @@ export interface KitSound {
   dispose: () => void;
   /** Takes back the hits told and not heard yet, as a stop does: a drum ringing now rings on. */
   hush: () => void;
-  /** Measures the pad `target`'s output into the levels, after its pan and before its room: the pad chosen. */
+  /** Measures the pad `target`'s output into the levels, after its devices and its mix: the pad chosen. */
   meter: (target: string) => void;
   /** Sets the pad `target` between the speakers, from -1 (left) to 1 (right), what rings now moving with it. */
   pan: (target: string, value: number) => void;
-  /** Sounds a pad struck: a drum rings for its decay, so a pad let go changes nothing. */
+  /** Sounds a pad struck, and lets it go: a drum rings for its decay, so a pad let go changes nothing, while an instrument stops. */
   play: (event: TriggerEvent) => void;
-  /** Sounds the pad `target` at `velocity` (0 to 1), at `at` on the kit's clock, or now. */
-  strike: (target: string, velocity: number, at?: number) => void;
-  /** Sets the pad `target`'s Drum Synth to `state`, heard from its next hit, its volume at once. */
+  /** Sounds the pad `target` at `velocity` (0 to 1), at `at` on the kit's clock or now, and lets it go `length` seconds later when given. */
+  strike: (
+    target: string,
+    velocity: number,
+    at?: number,
+    length?: number
+  ) => void;
+  /** Sets the instrument at the head of the pad `target`'s chain to `state`, heard from its next hit, its volume at once. */
   update: (target: string, state: DrumSynthState) => void;
 }
 
-/** A pad's sound: its Drum Synth, the gain its choke group closes, its pan, and when its hits to come sound. */
-interface PadVoice {
-  choke: GainNode;
-  engine: DrumSynthEngine;
-  pan: StereoPannerNode;
-  /** The times of the hits told and not heard yet, on the kit's clock. */
-  pending: number[];
-}
-
-/** A pad's chain made on `ctx` into `output`, its Drum Synth at `state` and its pan at `place`: the Drum Synth, its choke's gain, its pan, then the room `roomOf` gives for its reverb, if it has one. */
-function padVoice(
-  ctx: AudioContext,
-  chain: RackChain,
-  output: AudioNode,
-  { place, state }: { place: number; state: DrumSynthState },
-  roomOf: (state: ReverbState) => ReverbEngine
-): PadVoice {
-  const engine = createDrumSynthEngine(ctx, state);
-  const choke = ctx.createGain();
-  const pan = ctx.createStereoPanner();
-  pan.pan.value = place;
-  engine.output.connect(choke).connect(pan);
-  const roomed = chain.devices.find(
-    (device) => device.device === reverbDevice.id
-  );
-  pan.connect(roomed ? roomOf(roomed.state as ReverbState).input : output);
-  return { choke, engine, pan, pending: [] };
-}
-
 /**
- * The kit `rack` heard from the page, a pad's Drum Synth per hit, each
- * through its pan and, for the snare and the clap, the room their reverb
- * makes, one for the pads whose reverbs are set alike: its audio is made
- * on the `context` the first strike asks for, which a gesture makes, since a
- * page sounds only after one (`() => webAudio.getContext()` for the page's
- * own). That strike makes its own pad's voice, and the others are made one an
- * idle moment after, so a first hit builds no room it does not play through;
- * a pad struck before its turn makes its voice then. A hit on a pad of a
- * choke group cuts the others of it short, as the closed hat cuts the open one. Each pad's Drum Synth and pan start where
- * the kit has them and follow what `update` and `pan` set, before the audio is
- * made too; the pad `meter` names is measured into `levels`. Where there is no
- * context, as in a test, it stays silent; disposed, it leaves the context
- * running for the rest of the page.
+ * The kit `rack` heard from the page, through a drum rack's engine
+ * (`createDrumRackEngine`): each pad's chain, its instrument (a Drum Synth),
+ * its effects (the room of the snare and the clap) and its mix, with its
+ * choke group, into a master bus. Its audio is made on the `context` the first
+ * strike asks for, which a gesture makes, since a page sounds only after one
+ * (`() => webAudio.getContext()` for the page's own). That strike builds its
+ * own pad's chain, and the others are built one an idle moment after, so a
+ * first hit builds no room it does not play through. Its pads play the
+ * devices `find` finds: the kit's own by default, a Drum Synth and a reverb,
+ * or `libraryDevice` for any device of the library. Each pad's sound and pan
+ * start where the rack has them and follow what `update` and `pan` set, before
+ * the audio is made too; the pad `meter` names is measured into `levels`.
+ * Where there is no context, as in a test, it stays silent; disposed, it
+ * leaves the context running for the rest of the page.
  */
 export function createKitSound(
   rack: Rack,
   {
     context,
+    find = kitDevice,
     levels,
   }: {
     context: () => AudioContext | null;
+    /** The devices its pads may play: the kit's own, a Drum Synth and a reverb, by default; `libraryDevice` for any device of the library. */
+    find?: FindDevice;
     levels?: Pick<Levels, "listen">;
   }
 ): KitSound {
+  /** The rack as the pads' sounds and pans are set: what the engine plays. */
+  let current = rack;
   let made: {
     bus: MasterBus;
     ctx: AudioContext;
-    /** The rooms, by their reverb's settings: one heard through, as two set alike would sound, makes half the work. */
-    rooms: Map<string, ReverbEngine>;
-    voices: Map<string, PadVoice>;
+    engine: DrumRackEngine;
   } | null = null;
-  // Each pad's sound as it is set, what its voice is made with.
-  const states = new Map<string, DrumSynthState>();
-  const places = new Map<string, number>();
-  for (const chain of rack.chains) {
-    const synth = chain.devices.find((device) => device.instrument);
-    if (synth) {
-      states.set(chain.id, synth.state as DrumSynthState);
-      places.set(chain.id, chain.mix?.pan ?? 0);
-    }
-  }
+  let hits = 0;
   let metered: string | undefined;
   let unmeter: (() => void) | undefined;
   const listen = () => {
     unmeter?.();
     unmeter = undefined;
-    const node = metered ? made?.voices.get(metered)?.pan : undefined;
+    const node =
+      metered === undefined ? undefined : made?.engine.chainOutput(metered);
     if (node && levels) {
       unmeter = levels.listen(node);
     }
   };
-  // A pad's voice, made the first time it is asked for, with its sound and its place as they are set by then.
-  const voiceOf = (sound: NonNullable<typeof made>, id: string) => {
-    const built = sound.voices.get(id);
-    const chain = rack.chains.find((each) => each.id === id);
-    const state = states.get(id);
-    if (built || !(chain && state)) {
-      return built;
-    }
-    const place = places.get(id) ?? 0;
-    const voice = padVoice(
-      sound.ctx,
-      chain,
-      sound.bus.input,
-      { place, state },
-      (settings) => {
-        const key = JSON.stringify(settings);
-        let room = sound.rooms.get(key);
-        if (!room) {
-          room = createReverbEngine(sound.ctx, settings);
-          room.output.connect(sound.bus.input);
-          sound.rooms.set(key, room);
-        }
-        return room;
-      }
-    );
-    sound.voices.set(id, voice);
-    if (id === metered) {
-      listen();
-    }
-    return voice;
-  };
   const ready = () => {
     const ctx = made ? null : context();
     if (ctx) {
-      const sound = {
-        bus: createMasterBus(ctx, LEVEL),
-        ctx,
-        rooms: new Map<string, ReverbEngine>(),
-        voices: new Map<string, PadVoice>(),
-      };
-      made = sound;
-      const waiting = rack.chains.map((chain) => chain.id);
-      const next = () => {
-        const id = waiting.shift();
-        if (made === sound && id !== undefined) {
-          voiceOf(sound, id);
-          whenIdle(next);
-        }
-      };
-      whenIdle(next);
+      const bus = createMasterBus(ctx, LEVEL);
+      const engine = createDrumRackEngine(ctx, find);
+      engine.output.connect(bus.input);
+      engine.update(current);
+      made = { bus, ctx, engine };
+      listen();
     }
     made?.ctx.resume().catch(() => undefined);
     return made;
   };
-  const strike = (target: string, velocity: number, when = 0) => {
-    const chain = rack.chains.find((each) => each.id === target);
-    const sound = chain ? ready() : null;
-    const voice = sound ? voiceOf(sound, target) : undefined;
-    if (!(chain && sound && voice)) {
+  const noteOf = (target: string) =>
+    current.chains.find((chain) => chain.id === target)?.pad?.note;
+  const setRack = (next: Rack) => {
+    current = next;
+    made?.engine.update(next);
+  };
+  const strike: KitSound["strike"] = (target, velocity, when, length) => {
+    const note = noteOf(target);
+    const sound = note === undefined ? null : ready();
+    if (!sound || note === undefined) {
       return;
     }
-    const now = sound.ctx.currentTime;
     // The first hit waits for the bus's limiter, which would take most of it.
-    const at = Math.max(now, sound.bus.settledAt, when);
-    const group = chain.pad?.choke;
-    if (group !== undefined) {
-      for (const other of rack.chains) {
-        if (other.id !== chain.id && other.pad?.choke === group) {
-          sound.voices
-            .get(other.id)
-            ?.choke.gain.setTargetAtTime(0, at, CHOKE_SECONDS);
-        }
-      }
+    const at = Math.max(sound.ctx.currentTime, sound.bus.settledAt, when ?? 0);
+    hits += 1;
+    const id = `hit-${hits}`;
+    sound.engine.noteOn({ pitch: note, velocity }, at, id);
+    if (length !== undefined) {
+      sound.engine.noteOff(at + length, id);
     }
-    voice.choke.gain.cancelScheduledValues(at);
-    voice.choke.gain.setValueAtTime(1, at);
-    voice.engine.noteOn({ velocity }, { at });
-    voice.pending = [...voice.pending.filter((each) => each > now), at];
   };
   return {
     clock: () => ready()?.ctx,
     dispose: () => {
       unmeter?.();
       unmeter = undefined;
-      for (const voice of made?.voices.values() ?? []) {
-        voice.engine.dispose();
-      }
-      for (const room of made?.rooms.values() ?? []) {
-        room.dispose();
-      }
+      made?.engine.dispose();
       made?.bus.dispose();
       made = null;
     },
-    // A hit to come is silenced by its pad's gain closing as it comes, and the chokes it would have made are taken back; what rings now is left alone.
     hush: () => {
-      const now = made?.ctx.currentTime ?? 0;
-      for (const voice of made?.voices.values() ?? []) {
-        const next = Math.min(...voice.pending.filter((each) => each > now));
-        voice.pending = [];
-        voice.choke.gain.cancelScheduledValues(now);
-        if (Number.isFinite(next)) {
-          voice.choke.gain.setValueAtTime(0, next);
-        }
+      if (made) {
+        made.engine.release(made.ctx.currentTime);
       }
     },
     meter: (target) => {
       metered = target;
       listen();
     },
-    pan: (target, value) => {
-      places.set(target, value);
-      const node = made?.voices.get(target)?.pan;
-      node?.pan.setTargetAtTime(value, node.context.currentTime, PAN_SECONDS);
-    },
+    pan: (target, value) =>
+      setRack(
+        withChain(current, target, (chain) => ({
+          ...chain,
+          mix: { ...UNITY, ...chain.mix, pan: value },
+        }))
+      ),
     play: ({ target, type, velocity }) => {
+      const note = noteOf(String(target));
       if (type === "on") {
-        strike(String(target), velocity);
+        const sound = note === undefined ? null : ready();
+        if (sound && note !== undefined) {
+          const at = Math.max(sound.ctx.currentTime, sound.bus.settledAt);
+          sound.engine.noteOn({ pitch: note, velocity }, at, `pad-${target}`);
+        }
+      } else if (made) {
+        made.engine.noteOff(made.ctx.currentTime, `pad-${target}`);
       }
     },
     strike,
-    update: (target, state) => {
-      states.set(target, state);
-      made?.voices.get(target)?.engine.update(state);
-    },
+    update: (target, state) =>
+      setRack(
+        withChain(current, target, (chain) => ({
+          ...chain,
+          devices: chain.devices.map((device) =>
+            device.instrument ? { ...device, state } : device
+          ),
+        }))
+      ),
   };
 }
 
@@ -323,8 +252,14 @@ export function playPattern(
     clock: sound.clock,
     heardAt: (step) => swungStart(step, swing.get()),
     hush: sound.hush,
+    // An instrument is let go a step later; a drum rings for its decay.
     play: (step, at) =>
-      sound.strike(step.lane, step.velocity ?? STEP_VELOCITY, at),
+      sound.strike(
+        step.lane,
+        step.velocity ?? STEP_VELOCITY,
+        at,
+        (step.length * 60) / Number(transport.tempo.get())
+      ),
     sequence: pattern,
     transport,
   }).dispose;

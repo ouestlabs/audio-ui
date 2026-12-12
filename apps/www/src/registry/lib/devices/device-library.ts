@@ -5,7 +5,6 @@ import type {
   EngineFactory,
   InstrumentEngine,
   ParameterDescriptor,
-  ParameterValue,
 } from "@/engine/device";
 import type { ChainDeviceDescription } from "@/models/chain";
 import { autoPanDevice } from "@/registry/bases/devices/auto-pan/device";
@@ -102,38 +101,23 @@ import { wahDevice } from "@/registry/bases/devices/wah/device";
 import { createWahEngine } from "@/registry/bases/devices/wah/engine";
 import { waveShaperDevice } from "@/registry/bases/devices/wave-shaper/device";
 import { createWaveShaperEngine } from "@/registry/bases/devices/wave-shaper/engine";
+import {
+  type AnyDeviceState,
+  type PlayableDevice,
+  playableDevice,
+} from "@/registry/lib/devices/rack";
 
-/** A device's state as a host keeps it: a value for each parameter id. */
-export type AnyDeviceState = Readonly<Record<string, ParameterValue>>;
-
-/**
- * Any engine of the library, an effect's or an instrument's, as a host holds
- * them side by side on a track: what both contracts share, an effect's input
- * and key where it has them, an instrument's notes where it has them, its
- * note as the parameters its `note` descriptors name.
- */
-export type LibraryEngine = Omit<
-  EffectEngine<AnyDeviceState>,
-  "input" | "sidechain"
-> &
-  Partial<Pick<EffectEngine<AnyDeviceState>, "input" | "sidechain">> &
-  Partial<
-    Pick<
-      InstrumentEngine<AnyDeviceState, Record<string, number>>,
-      "noteOff" | "noteOn"
-    >
-  >;
+export type {
+  AnyDeviceState,
+  LibraryEngine,
+} from "@/registry/lib/devices/rack";
 
 /** A device of the library: its description, how to make its engine, and the shelf it sits on. */
-export interface LibraryDevice {
-  create: EngineFactory<AnyDeviceState, LibraryEngine>;
-  device: Device<readonly ParameterDescriptor[]>;
-  /** An instrument whose engine is the whole of it, one note at a time: a host makes one and gives it every note, as it glides from one to the next. */
-  mono?: boolean;
+export interface LibraryDevice extends PlayableDevice {
   shelf: string;
 }
 
-/** Pairs a device with its engine, checked against each other, for a list that holds them all. */
+/** Pairs a device with its engine, checked against each other, on the shelf it sits on, for a list that holds them all. */
 function entry<const Parameters extends readonly ParameterDescriptor[]>(
   device: Device<Parameters>,
   create: EngineFactory<
@@ -144,12 +128,7 @@ function entry<const Parameters extends readonly ParameterDescriptor[]>(
   shelf: string,
   options: { mono?: boolean } = {}
 ): LibraryDevice {
-  return {
-    create: create as unknown as LibraryDevice["create"],
-    device: device as unknown as LibraryDevice["device"],
-    shelf,
-    ...options,
-  };
+  return { ...playableDevice(device, create, options), shelf };
 }
 
 /**

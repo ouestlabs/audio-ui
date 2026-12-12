@@ -1,13 +1,13 @@
 ---
 title: drum-machine-sound
-description: "What a drum machine's kit is heard through: a Drum Synth per pad with its pan and its room over a master bus, the hats choking each other, each pad's sound following its controls, the pattern played on the audio clock as the transport goes, and the pad chosen metered"
+description: "What a drum machine's kit is heard through: a drum rack's engine over a master bus, each pad's chain built as it is first played, the hats choking each other, each pad's sound following its controls, the pattern played on the audio clock as the transport goes, and the pad chosen metered"
 ---
 
 <Entry name="drum-machine-sound" />
 
 ## Usage
 
-`createKitSound(rack, { context, levels })` plays the pads of a [drum-machine](/docs/lib/drum-machine) kit through a master bus, on the audio context the first strike asks for, and writes the level of the pad `meter` names into `levels` for a meter and the agent. The first strike makes only its own pad's voice, and the others are made while the page is idle; pads whose reverbs are set alike play through one room.
+`createKitSound(rack, { context, levels })` plays the pads of a [drum-machine](/docs/lib/drum-machine) kit through a [drum rack's engine](/docs/lib/drum-rack) and a master bus, on the audio context the first strike asks for, and writes the level of the pad `meter` names into `levels` for a meter and the agent. Each pad is its chain: its Drum Synth, its effects (the room of the snare and the clap) and its mix. The first strike builds only its own pad's chain, and the others are built while the page is idle.
 
 ```ts
 import { followChoice } from "@/lib/models/parameter";
@@ -34,5 +34,7 @@ sound.dispose(); // leaves the page's context running
 ```
 
 - A pad of a choke group cuts the others short: the closed hat cuts the open one.
-- The steps are told 0.12 s ahead on the audio clock, each at its velocity, an off-beat sixteenth late by the swing; a stop takes back the hits not heard yet, and a drum ringing rings on.
+- The steps are told 0.12 s ahead on the audio clock, each at its velocity, an off-beat sixteenth late by the swing, and an instrument is let go a step later. A stop takes back the hits not heard yet, and a drum ringing rings on.
+- The pad metered is read after its chain and its mix, its room included.
+- Its pads play the devices `find` finds: the kit's own, a Drum Synth and a reverb, by default, or `libraryDevice` for any device of the library.
 - The first hit waits for the bus's limiter to settle.

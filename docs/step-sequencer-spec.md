@@ -44,6 +44,9 @@ As for the arrangement and the piano roll:
 - The chosen pad is metered after its mix, as it is now.
 - The install grows with the device library, every device's engine: measured before and after (`block-drum-machine` copies 212 files today). A host can give the engine fewer devices through its `find`.
 - Tested: a chain's instrument and its sample played on a stand-in context; the first hit measured on the page.
+- Done (2026-12-12). `createKitSound` keeps its interface and plays through `createDrumRackEngine`, so the block and both previews are unchanged. Building the kit's nine chains at once took 18 to 23 ms on the main thread, its first chain alone 1 to 3: the engine builds a chain when it is first played or metered, a soloed one at once, the rest one an idle moment after an update, and `ready` builds them all. A stop closes each pad's gain at its first hit told after the stop, which its next hit opens again: before, the drum rack's engine let an instrument's hits told ahead of a stop play on. `chainOutput` meters a pad after its chain and its mix.
+- Measured on the Pad page's block: the first sound 54 to 55 ms after the press (57 in production), its first beat whole, and 0.001 at the output 500 ms after a stop. The pads in the middle are 3 dB louder than before: the rack pans as the arrangement's racks do, where the kit's own sound used a stereo panner.
+- The install: the rack's types (`AnyDeviceState`, `LibraryEngine`, `PlayableDevice`, `FindDevice`, and `playableDevice` to pair a device with its engine) moved from the device library to `rack`, which the library still exports them from. The kit's sound finds only its Drum Synth and its reverb by default, so the block copies 218 files (212 before; 338 with the whole library), and the Pad and Sequencer previews 193 and 194 (187 and 188).
 
 ### 2. Rows are a Drum Rack's chains
 
