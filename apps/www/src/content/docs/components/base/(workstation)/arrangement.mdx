@@ -696,7 +696,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `position`, `defaultPosition` | `number` | `0` | The playback position, controlled or starting. |
 | `source` | `{ getSnapshot, subscribe }` | | A live position, followed with no render. |
 | `zoom`, `defaultZoom` | `number` | fits the width | px per unit. Unset, the timeline fits its width until zoomed. |
-| `zoomSource` | `{ getSnapshot, subscribe }` | | A zoom held outside, `null` while it fits, followed with no render. A zoom step goes to `onZoomChange`, and the timeline zooms once the source changes. Over `zoom` and `defaultZoom`. |
+| `zoomSource` | `{ getSnapshot, subscribe }` | | A zoom held outside, `null` while it fits, followed with no render while the Root is in the page. A zoom step goes to `onZoomChange`, and the timeline zooms once the source changes. Over `zoom` and `defaultZoom`. |
 | `minZoom`, `maxZoom` | `number` | `0`, `Infinity` | The zoom's limits. |
 | `duration` | `number` | `1` | The length of the timeline, in your units. |
 | `snapStep`, `snapOffset` | `number` | `0` | The grid every gesture lands on unless Cmd/Ctrl is held. 0 is no grid. |

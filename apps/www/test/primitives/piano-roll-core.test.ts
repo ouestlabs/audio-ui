@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { checkServer, mount } from "@ui-sdk/core/testing";
 import { type Note, pianoRoll } from "@/registry/primitives/piano-roll/core.ts";
+import { createSource } from "@/registry/primitives/primitive";
 
 const notes = (): Note[] => [
   { id: "a", length: 1, pitch: 60, start: 0, velocity: 0.8 },
@@ -61,6 +62,35 @@ const byId = (list: readonly Note[], id: string) =>
   list.find((each) => each.id === id);
 
 describe("the piano roll primitive", () => {
+  it("follows a zoom held outside only while its root is in the page: one never shown, as a render thrown away makes, keeps no listener", () => {
+    const held = createSource<number | null>(50);
+    let watchers = 0;
+    const counted = {
+      getSnapshot: held.getSnapshot,
+      subscribe: (listener: () => void) => {
+        watchers += 1;
+        const stop = held.subscribe(listener);
+        return () => {
+          watchers -= 1;
+          stop();
+        };
+      },
+    };
+    const made = pianoRoll({
+      duration: 8,
+      id: "never-shown",
+      zoomSource: counted,
+    });
+    expect(watchers).toBe(0);
+    expect(made.get().zoom).toBe(50);
+    const { view } = roll({ zoomSource: counted });
+    expect(watchers).toBe(1);
+    held.set(100);
+    expect(view.state.zoom).toBe(100);
+    view.unmount();
+    expect(watchers).toBe(0);
+  });
+
   it("holds the notes it is given, in the order they play", () => {
     const { held, view } = roll();
     try {

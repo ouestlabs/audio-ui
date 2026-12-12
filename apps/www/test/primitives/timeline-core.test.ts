@@ -282,6 +282,31 @@ describe("the timeline's zoom", () => {
     view.unmount();
     expect(watchers).toBe(0);
   });
+
+  it("follows a zoom held outside only once its root is in the page: one never shown, as a render thrown away makes, keeps no listener", () => {
+    const held = createSource<number | null>(50);
+    let watchers = 0;
+    const counted = {
+      getSnapshot: held.getSnapshot,
+      subscribe: (listener: () => void) => {
+        watchers += 1;
+        const stop = held.subscribe(listener);
+        return () => {
+          watchers -= 1;
+          stop();
+        };
+      },
+    };
+    const made = timeline({
+      duration: 16,
+      id: "never-shown",
+      zoomSource: counted,
+    });
+    expect(watchers).toBe(0);
+    held.set(100);
+    // Its zoom is the source's from the start all the same.
+    expect(made.get().zoom).toBe(50);
+  });
 });
 
 describe("what the timeline shows", () => {
