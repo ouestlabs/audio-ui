@@ -67,7 +67,7 @@ export function FpsIndicator() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed bottom-1 left-1 z-50 h-6 w-32 rounded-md border bg-popover px-2 font-mono text-popover-foreground text-xs tabular-nums leading-[1.375rem] shadow-xs contain-strict data-slow:text-destructive"
+      className="pointer-events-none fixed bottom-2 left-2 z-50 h-6 w-32 rounded-md border bg-popover px-2 font-mono text-popover-foreground text-xs tabular-nums leading-[1.375rem] shadow-xs contain-strict data-slow:text-destructive"
       data-fps-indicator=""
       ref={box}
     />
