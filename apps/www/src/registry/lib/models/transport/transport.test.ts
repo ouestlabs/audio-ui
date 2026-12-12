@@ -48,6 +48,69 @@ describe("Transport, its position", () => {
     expect(t.playedFrom()).toBeCloseTo(2.02, 9);
   });
 
+  it("waits where a play begins for what plays it to be heard, then goes", () => {
+    const { later, transport: t } = transport();
+    t.seek(2);
+    const stop = t.subscribe(() => t.hold(0.05));
+    t.play();
+    expect(t.held()).toBeCloseTo(0.05, 9);
+    later(0.04);
+    expect(t.beat()).toBe(2);
+    later(0.51);
+    expect(t.held()).toBe(0);
+    expect(t.beat()).toBeCloseTo(3, 9);
+    // Moved while it plays, it waits there too.
+    t.seek(8);
+    later(0.05);
+    expect(t.beat()).toBe(8);
+    stop();
+  });
+
+  it("can be asked to wait again while it waits, for longer or for less, and not once it goes", () => {
+    const { later, transport: t } = transport();
+    const stop = t.subscribe(() => t.hold(1));
+    t.play();
+    stop();
+    later(0.2);
+    expect(t.hold(0.05)).toBe(true);
+    later(0.55);
+    expect(t.beat()).toBeCloseTo(1, 9);
+    expect(t.hold(0.05)).toBe(false);
+    expect(t.beat()).toBeCloseTo(1, 9);
+  });
+
+  it("waits on through a change of the tempo or of the loop", () => {
+    const { later, transport: t } = transport();
+    const stop = t.subscribe(() => t.hold(0.1));
+    t.play();
+    stop();
+    later(0.05);
+    t.tempo.set(60);
+    t.loop("1.1", "3.1");
+    expect(t.held()).toBeCloseTo(0.05, 9);
+    later(1.05);
+    expect(t.beat()).toBeCloseTo(1, 9);
+  });
+
+  it("does not wait after a count-in, whose beat is given, nor while stopped", () => {
+    jest.useFakeTimers();
+    let now = 0;
+    const t = createTransport({ clock: () => now });
+    t.countIn(1);
+    const asked: boolean[] = [];
+    const stop = t.subscribe(() => asked.push(t.hold(0.05)));
+    t.play({}, { countIn: true });
+    now = 2;
+    jest.advanceTimersByTime(2000);
+    expect(t.state().playing).toBe(true);
+    now = 2.5;
+    expect(t.beat()).toBeCloseTo(1, 9);
+    t.stop();
+    expect(asked).not.toContain(true);
+    stop();
+    jest.useRealTimers();
+  });
+
   it("seeks to bars, beats and sixteenths, or to beats", () => {
     const { transport: t } = transport();
     t.seek("3.2.3");
