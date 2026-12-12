@@ -281,6 +281,44 @@ describe("the rows, as menus and the agent edit them", () => {
   });
 });
 
+describe("the rows' effects", () => {
+  const room = (kit: Pick<Kit, "rows">) =>
+    kit
+      .rows()
+      .find((row) => row.name === "Snare")
+      ?.devices.find((device) => !device.instrument)?.state;
+
+  test("are set by the effect's name, one step of undo, and read with the rows", () => {
+    const kit = createKit();
+    const mix = room(kit)?.mix;
+    expect(kit.rowsEditor.effect("Snare", "reverb", { mix: 40 }).ok).toBe(true);
+    expect(room(kit)?.mix).toBe(40);
+    const read = kit.rowsEditor.agent.read() as {
+      rows: {
+        effects?: { name: string; settings: { mix?: unknown } }[];
+        name: string;
+      }[];
+    };
+    const snare = read.rows.find((row) => row.name === "Snare");
+    expect(snare?.effects?.[0]?.name).toBe("Reverb");
+    expect(snare?.effects?.[0]?.settings.mix).toBe(40);
+    expect(
+      read.rows.find((row) => row.name === "Kick")?.effects
+    ).toBeUndefined();
+    kit.history.undo();
+    expect(room(kit)?.mix).toBe(mix);
+  });
+
+  test("refuse a row with no such effect, and say which it has", () => {
+    const kit = createKit();
+    const none = kit.rowsEditor.effect("Kick", "Reverb", { mix: 40 });
+    expect(none.ok).toBe(false);
+    const other = kit.rowsEditor.effect("Snare", "Delay", { mix: 40 });
+    expect(other).toMatchObject({ ok: false });
+    expect(String((other as { error?: string }).error)).toContain("Reverb");
+  });
+});
+
 describe("the rows' recordings", () => {
   const recording = (name: string) => ({
     channels: [new Float32Array(480).fill(0.5)],

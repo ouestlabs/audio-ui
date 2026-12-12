@@ -689,6 +689,13 @@ export interface Rows extends Model {
   ) => ModelCallResult;
   /** Copies a row right after it, on the next note no row answers. */
   duplicate: (row: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Sets an effect on a row's chain, named by its device's name or its id: its parameters by id, such as `{ mix: 30 }`, kept in range. */
+  effect: (
+    row: unknown,
+    effect: unknown,
+    settings: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** Sets how many steps a row plays, fewer than the pattern's, looping at its own length; `"pattern"` or none, the pattern's. Shortening takes away its steps past the end in the same step of undo. */
   length: (
     row: unknown,
@@ -1124,7 +1131,10 @@ function createPatterns({
         const kept = each.items.filter((item) => rows.has(item.lane));
         const lengths = Object.entries(each.rowLengths);
         const stay = lengths.filter(([row]) => rows.has(row));
-        if (kept.length === each.items.length && stay.length === lengths.length) {
+        if (
+          kept.length === each.items.length &&
+          stay.length === lengths.length
+        ) {
           return each;
         }
         return {
@@ -1392,6 +1402,44 @@ function createRows({
     });
   };
 
+  /** The effects on a row's chain, past its instrument, each with its device's name. */
+  const effectsOf = (row: RackChain) =>
+    row.devices
+      .filter((device) => !device.instrument)
+      .map((device) => ({
+        device,
+        name: devices.get(device.device)?.name ?? device.device,
+      }));
+  const effect: Rows["effect"] = (asked, which, settings, origin = {}) => {
+    const row = rowOf(asked);
+    if (!row) {
+      return noRow(asked);
+    }
+    const effects = effectsOf(row);
+    const wanted = typeof which === "string" ? fold(which) : undefined;
+    const found = effects.find(
+      (each) => each.device.id === which || fold(each.name) === wanted
+    );
+    if (!found) {
+      return refuse(
+        effects.length > 0
+          ? `${row.name} has no effect ${JSON.stringify(which)}. Its effects are ${effects.map((each) => each.name).join(", ")}.`
+          : `${row.name} has no effect.`
+      );
+    }
+    if (typeof settings !== "object" || settings === null) {
+      return refuse(
+        "An effect's settings are its parameters by id, such as { mix: 30 }."
+      );
+    }
+    return chains.set(
+      KIT_TRACK,
+      found.device.id,
+      settings,
+      told(origin, "effect")
+    );
+  };
+
   const length: Rows["length"] = (asked, steps, origin = {}) => {
     const row = rowOf(asked);
     if (!row) {
@@ -1548,6 +1596,8 @@ function createRows({
   > = {
     add: ([what, name], origin) => add(what, name, origin),
     duplicate: ([row], origin) => duplicate(row, origin),
+    effect: ([row, which, settings], origin) =>
+      effect(row, which, settings, origin),
     length: ([row, steps], origin) => length(row, steps, origin),
     mix: ([row, wanted], origin) => mix(row, wanted, origin),
     move: ([row, to], origin) => move(row, to, origin),
@@ -1575,12 +1625,21 @@ function createRows({
             ? {}
             : { steps: rowLengths.get()[row.id] }),
           ...(row.mix ? { mix: row.mix } : {}),
+          ...(effectsOf(row).length > 0
+            ? {
+                effects: effectsOf(row).map((each) => ({
+                  name: each.name,
+                  settings: each.device.state,
+                })),
+              }
+            : {}),
         })),
         recordings: [...recordings.get().values()].map((each) => each.name),
         sounds: sounds().map((each) => each.label),
       }),
     },
     duplicate,
+    effect,
     id: "rows",
     length,
     label: "Rows",

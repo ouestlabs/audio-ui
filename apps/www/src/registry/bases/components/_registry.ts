@@ -59,7 +59,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["sequencer", "pad", "instrument"],
     description:
-      "A step sequencer whose rows play anything, nine Drum Synths to start, an instrument or a recording dropped on a row: rows added, named, copied, moved, mixed and sounded, struck as pads by a pointer, the computer's keys, a MIDI device and an agent, the panel of the row chosen under them, and beside them its patterns of 1 to 64 steps, added, copied, cleared and named, one shown and played at a time, each row looping at a length of its own if it has one, played in a loop by the transport with its swing and recorded from the pads; a kit and a beat chosen by name, each change one step of its undo.",
+      "A step sequencer whose rows play anything, nine Drum Synths to start, an instrument or a recording dropped on a row: rows added, named, copied, moved by a drag, mixed and sounded, struck as pads by a pointer, the computer's keys, a MIDI device and an agent, the panel of the row chosen under them with its effects' own faces, and beside them its patterns of 1 to 64 steps, added, copied, cleared and named, one shown and played at a time, each row looping at a length of its own if it has one, played in a loop by the transport with its swing and recorded from the pads; a kit chosen by name putting its rows back, a beat its steps, each change one step of its undo.",
     files: [
       {
         path: "components/sequencer/react/block-step-sequencer.tsx",
@@ -82,6 +82,8 @@ export const components: RegistryItem[] = [
       "@audio-ui/knob",
       "@audio-ui/rack-panel",
       "@audio-ui/device-library",
+      "@audio-ui/device-panels",
+      "@audio-ui/sortable-drag",
       "@shadcn/button",
       "@shadcn/dropdown-menu",
       "@shadcn/input",

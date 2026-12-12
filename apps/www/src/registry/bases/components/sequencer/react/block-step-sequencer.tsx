@@ -1,4 +1,4 @@
-import { ellipsis, plus } from "@audio-ui/icons/glyphs";
+import { chevronDown, chevronUp, ellipsis, plus } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ChangeEvent,
@@ -6,6 +6,7 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -31,6 +32,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { ParameterValue } from "@/engine/device";
 import { decodeAudioChannels } from "@/engine/files";
 import { createMidiInput, type MidiInput } from "@/engine/midi";
 import { pageAgent } from "@/models/agent";
@@ -38,7 +40,8 @@ import {
   bindTransportKeys,
   transportSwitchKeys,
 } from "@/models/arrangement/transport-keys";
-import type { RackChain } from "@/models/chain/rack";
+import type { DeviceChains } from "@/models/chain";
+import type { RackChain, TrackDevice } from "@/models/chain/rack";
 import { followChoice, type Parameter } from "@/models/parameter";
 import {
   useKeyboardLayout,
@@ -54,6 +57,7 @@ import {
 } from "@/models/trigger/computer-keys";
 import { bindMidiKeys } from "@/models/trigger/midi-keys";
 import { sayNotes } from "@/models/trigger/said";
+import { devicePanel } from "@/registry/bases/audio-ui/device-panels";
 import { Knob } from "@/registry/bases/audio-ui/elements/knob";
 import { Pad, PadItem } from "@/registry/bases/audio-ui/elements/pad";
 import { ParameterField } from "@/registry/bases/audio-ui/elements/parameter-field";
@@ -78,6 +82,7 @@ import {
 import {
   choosePadsStruck,
   createKit,
+  KIT_TRACK,
   type Kit,
   LENGTHS,
   PAD_COLUMNS,
@@ -90,12 +95,12 @@ import {
   type Rows,
   recordedStepsOf,
 } from "@/registry/lib/drums/drum-machine";
-import { startSortableDrag } from "@/registry/lib/sortable-drag";
 import {
   createKitSound,
   followRows,
   playPattern,
 } from "@/registry/lib/drums/drum-machine-sound";
+import { startSortableDrag } from "@/registry/lib/sortable-drag";
 import { webAudio } from "@/registry/lib/web-audio";
 
 /** Every device of the library, by id: what a row may play, a sample's chain's effects too. */
@@ -483,6 +488,150 @@ function PadPanel({
     );
   }
   return row ? <SamplePanel chains={chains} editor={editor} row={row} /> : null;
+}
+
+/**
+ * Changes a face makes, a turn of one of its knobs one step of undo: the
+ * chains' gesture opens at its first change and ends as the pointer or the
+ * key is let go, or a moment after its last change, as a wheel's turn ends.
+ */
+function useFaceGesture(chains: DeviceChains) {
+  const gesture = useRef<{
+    open: boolean;
+    timer?: ReturnType<typeof setTimeout>;
+  }>({ open: false });
+  const end = useCallback(() => {
+    const held = gesture.current;
+    clearTimeout(held.timer);
+    window.removeEventListener("pointerup", end, true);
+    window.removeEventListener("keyup", end, true);
+    if (held.open) {
+      held.open = false;
+      chains.end();
+    }
+  }, [chains]);
+  useEffect(() => end, [end]);
+  return useCallback(
+    (apply: () => void) => {
+      const held = gesture.current;
+      if (!held.open) {
+        held.open = chains.begin({ reason: "drag", source: "pointer" });
+        window.addEventListener("pointerup", end, true);
+        window.addEventListener("keyup", end, true);
+      }
+      apply();
+      clearTimeout(held.timer);
+      held.timer = setTimeout(end, 400);
+    },
+    [chains, end]
+  );
+}
+
+/** An effect on the row chosen, folded to its name, or drawn with its device's own face, set as it is turned. */
+function EffectFace({
+  chains,
+  device,
+}: Pick<Kit, "chains"> & { device: TrackDevice }) {
+  const face = devicePanel(device.device);
+  const entry = libraryDevice(device.device);
+  const name = entry?.device.name ?? device.device;
+  const [open, setOpen] = useState(false);
+  // The focus goes with a fold or an unfold to the button that undoes it, once it is drawn: a face loads the first time it opens.
+  const toggled = useRef(false);
+  const toggle = useCallback(() => {
+    toggled.current = true;
+    setOpen((was) => !was);
+  }, []);
+  const focusOnToggle = useCallback((button: HTMLButtonElement | null) => {
+    if (button && toggled.current) {
+      toggled.current = false;
+      button.focus();
+    }
+  }, []);
+  // As the engine plays it: a parameter the state was saved without, at its default.
+  const shown = useMemo(
+    () =>
+      entry
+        ? (entry.device.sanitize(device.state) as Readonly<
+            Record<string, ParameterValue>
+          >)
+        : device.state,
+    [device.state, entry]
+  );
+  const turn = useFaceGesture(chains);
+  const change = useCallback(
+    (state: Readonly<Record<string, ParameterValue>>) =>
+      turn(() => {
+        chains.set(KIT_TRACK, device.id, state, {
+          reason: "face",
+          source: "pointer",
+        });
+      }),
+    [chains, device.id, turn]
+  );
+  if (!face) {
+    return null;
+  }
+  return open ? (
+    // Its face loads the first time an effect of its kind opens.
+    <Suspense fallback={null}>
+      <face.Panel className="w-full" onValueChange={change} value={shown}>
+        <Button
+          aria-expanded
+          aria-label={`Fold ${name}`}
+          onClick={toggle}
+          ref={focusOnToggle}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <GlyphIcon aria-hidden="true" className="size-4" glyph={chevronUp} />
+        </Button>
+      </face.Panel>
+    </Suspense>
+  ) : (
+    <Button
+      aria-expanded={false}
+      className="w-full justify-start"
+      onClick={toggle}
+      ref={focusOnToggle}
+      variant="outline"
+    >
+      {entry?.device.glyph ? (
+        <GlyphIcon
+          aria-hidden="true"
+          className="size-4"
+          data-icon="inline-start"
+          glyph={entry.device.glyph}
+        />
+      ) : null}
+      <span className="min-w-0 flex-1 truncate text-start">{name}</span>
+      <GlyphIcon
+        aria-hidden="true"
+        className="size-4"
+        data-icon="inline-end"
+        glyph={chevronDown}
+      />
+    </Button>
+  );
+}
+
+/** The effects on the row chosen, past its instrument, under the row's panel: each folded to its name, and opened to its device's own face. */
+function RowEffects({
+  chains,
+  chosen,
+  rows,
+  tracks,
+}: Pick<Kit, "chains" | "chosen" | "rows" | "tracks">) {
+  const picked = String(useChosen(chosen));
+  const row = useRows({ rows, tracks }).find((each) => each.id === picked);
+  const effects = row?.devices.filter((device) => !device.instrument) ?? [];
+  return effects.length > 0 ? (
+    <div className="flex flex-col gap-2 border-t p-2">
+      {effects.map((device) => (
+        <EffectFace chains={chains} device={device} key={device.id} />
+      ))}
+    </div>
+  ) : null;
 }
 
 /** The sounds a row can play, as items of a menu: the Drum Synth's voices, then the instruments. */
@@ -1247,11 +1396,11 @@ function Grid({
   const ghost = useRef<HTMLDivElement>(null);
   const drag = useCallback(
     (event: PointerEvent<HTMLButtonElement>, dragged: RackChain) => {
-      const rows = event.currentTarget.closest<HTMLElement>(
+      const lined = event.currentTarget.closest<HTMLElement>(
         '[data-slot="sequencer-row"]'
       )?.parentElement;
       const from = list.findIndex((each) => each.id === dragged.id);
-      if (event.button !== 0 || !rows || from === -1 || list.length < 2) {
+      if (event.button !== 0 || !lined || from === -1 || list.length < 2) {
         return;
       }
       event.preventDefault();
@@ -1263,7 +1412,7 @@ function Grid({
         from,
         ghost: () => ghost.current,
         items: [
-          ...rows.querySelectorAll<HTMLElement>(
+          ...lined.querySelectorAll<HTMLElement>(
             ':scope > [data-slot="sequencer-row"]'
           ),
         ],
@@ -1563,6 +1712,12 @@ export default function BlockStepSequencer() {
               controlsOf={kit.controlsOf}
               editor={kit.rowsEditor}
               levels={levels}
+              rows={kit.rows}
+              tracks={kit.tracks}
+            />
+            <RowEffects
+              chains={kit.chains}
+              chosen={chosen}
               rows={kit.rows}
               tracks={kit.tracks}
             />

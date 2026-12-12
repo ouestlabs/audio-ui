@@ -371,8 +371,6 @@ export interface TimelineApi extends ClipApi, RegionApi, ScrollbarApi {
   setRange: (range: TimelineWindow) => boolean;
   /** Shows the whole timeline. */
   showAll: () => boolean;
-  /** Follows `zoomSource` until the stop it returns, as the root does while it is in the page: a timeline never shown keeps no listener on it. */
-  watchZoom: () => () => void;
   trackFor: (
     props: TrackProps,
     /** Whether `props` are the track part's own, which hold what the track is given. */
@@ -384,6 +382,8 @@ export interface TimelineApi extends ClipApi, RegionApi, ScrollbarApi {
   tracks: Map<string, HTMLElement>;
   viewport: Store<ViewportMetrics>;
   viewportEl: { current: HTMLElement | null };
+  /** Follows `zoomSource` until the stop it returns, as the root does while it is in the page: a timeline never shown keeps no listener on it. */
+  watchZoom: () => () => void;
   /** px per unit, or null while fitted: read when needed, or followed. */
   zoom: { get: () => number | null; subscribe: (l: () => void) => () => void };
   /** Shows the window shown before the last `zoomToSelection`. */

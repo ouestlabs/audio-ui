@@ -1,0 +1,2 @@
+import{t}from"./xd8za4vv.js";var a={linear:{to:(n)=>n,from:(n)=>n},log:{to:Math.log,from:Math.exp}};function f(n,o,i="linear"){let{to:m}=typeof i==="string"?a[i]:i,r=m(o.min),c=m(o.max)-r,s=(m(t(n,o.min,o.max))-r)/c;return Number.isFinite(s)?t(s,0,1):0}function F(n,o,i="linear"){let{to:m,from:r}=typeof i==="string"?a[i]:i,c=m(o.min),s=r(c+t(n,0,1)*(m(o.max)-c));return t(s,o.min,o.max)}
+export{f,F};
