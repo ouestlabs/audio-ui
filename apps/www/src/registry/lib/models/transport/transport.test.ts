@@ -36,6 +36,18 @@ describe("Transport, its position", () => {
     expect(t.beat()).toBe(4);
   });
 
+  it("says where its play began while it plays, and where it stands while stopped", () => {
+    const { later, transport: t } = transport();
+    t.seek(2);
+    expect(t.playedFrom()).toBe(2);
+    t.play();
+    later(0.01);
+    expect(t.beat()).toBeCloseTo(2.02, 9);
+    expect(t.playedFrom()).toBe(2);
+    t.stop();
+    expect(t.playedFrom()).toBeCloseTo(2.02, 9);
+  });
+
   it("seeks to bars, beats and sixteenths, or to beats", () => {
     const { transport: t } = transport();
     t.seek("3.2.3");

@@ -349,7 +349,8 @@ export function createArrangementPlayer(models: {
   sequence: Pick<Sequence, "get" | "subscribe">;
   sources: Pick<Sources, "notesOf" | "source" | "subscribe">;
   tracks: Pick<Tracks, "get" | "heard" | "parameters" | "subscribe">;
-  transport: Pick<Transport, "beat" | "countdown" | "state" | "subscribe">;
+  transport: Pick<Transport, "beat" | "countdown" | "state" | "subscribe"> &
+    Partial<Pick<Transport, "playedFrom">>;
   /** The whole mix's volume, in dB: at its bottom, silence. */
   volume?: Pick<Parameter, "descriptor" | "get" | "subscribe">;
 }) {
@@ -765,8 +766,8 @@ export function createArrangementPlayer(models: {
     offs = offs.filter((off) => off.at > until);
   };
 
-  /** Begins the notes of each MIDI track that start in `run`, their ends told later. */
-  const playRun = (run: Run, loopEnd: number | undefined) => {
+  /** Begins the notes of each MIDI track that start in `run`, none before `floor`, their ends told later. */
+  const playRun = (run: Run, loopEnd: number | undefined, floor?: number) => {
     for (const [track, list] of notes) {
       const keys = strips.get(track)?.keys;
       if (!keys) {
@@ -776,7 +777,8 @@ export function createArrangementPlayer(models: {
         list,
         run,
         time,
-        loopEnd
+        loopEnd,
+        floor
       )) {
         // Each time round: its chance met or not, its velocity strayed.
         const heard = heardOnce(note, Math.random);
@@ -791,8 +793,8 @@ export function createArrangementPlayer(models: {
     }
   };
 
-  /** Clicks the beats of `run` with the metronome on, through the output. */
-  const playClicks = (run: Run) => {
+  /** Clicks the beats of `run` with the metronome on, through the output, none before `floor`. */
+  const playClicks = (run: Run, floor?: number) => {
     if (!(bus && transport.state().metronome)) {
       return;
     }
@@ -801,7 +803,8 @@ export function createArrangementPlayer(models: {
     for (const { accent, at } of clicksInRun(
       sectionsOf(first, signatures),
       run,
-      time
+      time,
+      floor
     )) {
       click(clicks, at, accent);
     }
@@ -859,6 +862,35 @@ export function createArrangementPlayer(models: {
     }
   };
 
+  /**
+   * What a play steps over before its first frame, a note struck where it
+   * plays from first of all: the lead (`ahead` seconds), and the moment it took
+   * this player to hear of a play that began, if it began within the
+   * scheduler's reach. Begun at the first frame, that late, each ended where
+   * it would have; inside a loop ending at `loopEnd`, up to its end only.
+   */
+  const playSteppedOver = (ahead: number, loopEnd: number | undefined) => {
+    const beat = transport.beat();
+    const began = transport.playedFrom?.() ?? beat;
+    const from =
+      began <= beat && time.seconds(beat) - time.seconds(began) <= AHEAD
+        ? began
+        : beat;
+    const at = time.seconds(from);
+    const length = time.seconds(beat) + ahead - at;
+    const left =
+      loopEnd !== undefined && from < loopEnd
+        ? time.seconds(loopEnd) - at
+        : length;
+    const run = {
+      at,
+      length: Math.min(length, left),
+      when: scheduled - length,
+    };
+    playRun(run, loopEnd, scheduled);
+    playClicks(run, scheduled);
+  };
+
   /** Takes the transport's state over: where it plays from, whether it does and its loop. */
   const sync = () => {
     if (!ctx) {
@@ -887,6 +919,9 @@ export function createArrangementPlayer(models: {
       strip.player?.schedule(state);
     }
     mix();
+    if (playing) {
+      playSteppedOver(ahead, looped ? loop.end : undefined);
+    }
     if (playing && !sleep) {
       sleep = clock.wake(tick);
     }
@@ -1261,7 +1296,8 @@ export function createMelodyPlayer({
   context: () => AudioContext | null;
   meter: Pick<Meter, "get" | "length" | "subscribe">;
   notes: Pick<Sequence, "get" | "id" | "label" | "subscribe">;
-  transport: Pick<Transport, "beat" | "countdown" | "state" | "subscribe">;
+  transport: Pick<Transport, "beat" | "countdown" | "state" | "subscribe"> &
+    Partial<Pick<Transport, "playedFrom">>;
 }) {
   const track: Track = { id: notes.id, kind: "midi", name: notes.label };
   const player = createArrangementPlayer({
