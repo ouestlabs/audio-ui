@@ -111,17 +111,22 @@ export const PATTERN: SequenceSpec = {
   step: 0.25,
 };
 
-/** How long the pattern is: a bar of sixteen steps, or two of thirty-two. */
-export const LENGTH: ChoiceParameter = {
-  default: "16",
+/** How long the pattern is, in steps: from one to sixty-four, a bar of sixteen to start. */
+export const LENGTH: NumberParameter = {
+  default: 16,
   id: "length",
-  kind: "choice",
   label: "Length",
-  options: [
-    { label: "16 steps", value: "16" },
-    { label: "32 steps", value: "32" },
-  ],
+  max: 64,
+  min: 1,
+  step: 1,
+  unit: "steps",
 };
+
+/** The pattern's lengths at hand, in steps: one to four bars. */
+export const LENGTHS = [16, 32, 48, 64] as const;
+
+/** A row's own lengths at hand, in steps, fewer than the pattern's: a row of three or five plays across the beat. */
+export const ROW_LENGTHS = [2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, 48] as const;
 
 /** How late the off-beat sixteenths play, from 0 % (straight) to 100 % (a third of a step late, as in a triplet). */
 export const SWING: NumberParameter = {
@@ -168,7 +173,8 @@ export const BEAT: Item[] = [
 interface BeatPreset {
   items: readonly Item[];
   label: string;
-  length: "16" | "32";
+  /** Its length, in steps. */
+  length: number;
   value: string;
 }
 
@@ -188,7 +194,7 @@ const hatsOf = (from = 0, steps = 16) =>
 
 /** The beats to start from, the first the drum machine's own. */
 export const BEATS: readonly BeatPreset[] = [
-  { items: BEAT, label: "Backbeat", length: "16", value: "backbeat" },
+  { items: BEAT, label: "Backbeat", length: 16, value: "backbeat" },
   {
     items: beatOf([
       ["Kick", 0, 1],
@@ -203,7 +209,7 @@ export const BEATS: readonly BeatPreset[] = [
       ["Open Hat", 14, 0.6],
     ]),
     label: "Four on the floor",
-    length: "16",
+    length: 16,
     value: "four-on-the-floor",
   },
   {
@@ -217,7 +223,7 @@ export const BEATS: readonly BeatPreset[] = [
       ...hatsOf(),
     ]),
     label: "Breakbeat",
-    length: "16",
+    length: 16,
     value: "breakbeat",
   },
   {
@@ -228,7 +234,7 @@ export const BEATS: readonly BeatPreset[] = [
       ...hatsOf(),
     ]),
     label: "Half time",
-    length: "16",
+    length: 16,
     value: "half-time",
   },
   {
@@ -247,7 +253,7 @@ export const BEATS: readonly BeatPreset[] = [
       ]),
     ],
     label: "Two bars",
-    length: "32",
+    length: 32,
     value: "two-bars",
   },
 ];
@@ -558,6 +564,54 @@ const ACCENTS = /\p{Diacritic}/gu;
 const fold = (text: string) =>
   text.normalize("NFD").replace(ACCENTS, "").trim().toLowerCase();
 
+/** How many steps each row plays, by its id: a row that plays the pattern's whole length is left out. */
+export type RowLengths = Readonly<Record<string, number>>;
+
+/** The rows' own lengths, as the kit's history keeps them: each change one step. */
+export interface RowLengthsStore {
+  get: () => RowLengths;
+  readonly id: string;
+  readonly label: string;
+  /** Puts back a whole set of lengths, as undo does. */
+  set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  subscribe: (listener: (change: ModelChange) => void) => () => void;
+}
+
+/** The rows' own lengths: none to start, every row the pattern's length. */
+function createRowLengths(): RowLengthsStore {
+  let lengths: RowLengths = {};
+  const listeners = new Set<(change: ModelChange) => void>();
+  return {
+    get: () => lengths,
+    id: "row-lengths",
+    label: "Row lengths",
+    set: (value, origin = {}) => {
+      if (typeof value !== "object" || value === null) {
+        return { error: "Row lengths are steps by row.", ok: false };
+      }
+      const previous = lengths;
+      lengths = value as RowLengths;
+      const change = {
+        previous,
+        reason: origin.reason ?? "row length",
+        source: origin.source ?? ("programmatic" as const),
+        value: lengths,
+      };
+      for (const listener of listeners) {
+        listener({ ...change, gesture: false, type: "change" });
+        listener({ ...change, type: "commit" });
+      }
+      return { ok: true };
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
 /** A recording a row plays: its name, its channels and its rate. */
 export interface KitRecording {
   channels: readonly Float32Array[];
@@ -645,6 +699,12 @@ export interface Rows extends Model {
   ) => ModelCallResult;
   /** Copies a row right after it, on the next note no row answers. */
   duplicate: (row: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Sets how many steps a row plays, fewer than the pattern's, looping at its own length; `"pattern"` or none, the pattern's. Shortening takes away its steps past the end in the same step of undo. */
+  length: (
+    row: unknown,
+    steps: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** Sets a row's mix: its `gain` (0 to 2, 1 at unity), `pan` (-1 to 1), `muted` and `soloed`. */
   mix: (row: unknown, mix: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Moves a row to the place `to` from 0, or `"up"` or `"down"` a place. */
@@ -711,14 +771,19 @@ function createRows({
   chains,
   devices,
   history,
+  patternSteps,
   recordings,
+  rowLengths,
   rows,
   tracks,
 }: {
   chains: DeviceChains;
   devices: KitDevices;
   history: ModelHistory;
+  /** How many steps the pattern has now. */
+  patternSteps: () => number;
   recordings: KitRecordings;
+  rowLengths: RowLengthsStore;
   rows: () => readonly RackChain[];
   tracks: Tracks;
 }): Rows {
@@ -921,14 +986,47 @@ function createRows({
 
   const duplicate: Rows["duplicate"] = (asked, origin = {}) => {
     const row = rowOf(asked);
-    return row
-      ? chains.duplicateChain(
-          KIT_TRACK,
-          KIT_RACK,
-          row.id,
-          told(origin, "duplicate row")
-        )
-      : noRow(asked);
+    if (!row) {
+      return noRow(asked);
+    }
+    const by = told(origin, "duplicate row");
+    // The copy plays as many steps as the row, in the same step.
+    return history.batch(() => {
+      const done = chains.duplicateChain(KIT_TRACK, KIT_RACK, row.id, by);
+      const own = rowLengths.get()[row.id];
+      const copy = (done as { chain?: string }).chain;
+      if (done.ok && copy && own !== undefined) {
+        rowLengths.set({ ...rowLengths.get(), [copy]: own }, by);
+      }
+      return done;
+    });
+  };
+
+  const length: Rows["length"] = (asked, steps, origin = {}) => {
+    const row = rowOf(asked);
+    if (!row) {
+      return noRow(asked);
+    }
+    const whole = patternSteps();
+    const own =
+      steps === "pattern" || steps === null || steps === undefined
+        ? whole
+        : steps;
+    if (
+      typeof own !== "number" ||
+      !Number.isInteger(own) ||
+      own < 1 ||
+      own > whole
+    ) {
+      return refuse(
+        `A row plays 1 to ${whole} steps, the pattern's length at most, or "pattern". ${JSON.stringify(steps)} is not.`
+      );
+    }
+    const { [row.id]: _, ...others } = rowLengths.get();
+    return rowLengths.set(
+      own === whole ? others : { ...others, [row.id]: own },
+      told(origin, "row length")
+    );
   };
 
   const move: Rows["move"] = (asked, to, origin = {}) => {
@@ -1060,6 +1158,7 @@ function createRows({
   > = {
     add: ([what, name], origin) => add(what, name, origin),
     duplicate: ([row], origin) => duplicate(row, origin),
+    length: ([row, steps], origin) => length(row, steps, origin),
     mix: ([row, wanted], origin) => mix(row, wanted, origin),
     move: ([row, to], origin) => move(row, to, origin),
     remove: ([row], origin) => remove(row, origin),
@@ -1082,6 +1181,9 @@ function createRows({
           name: row.name,
           note: row.pad?.note,
           sound: soundNameOf(row, devices, recordings),
+          ...(rowLengths.get()[row.id] === undefined
+            ? {}
+            : { steps: rowLengths.get()[row.id] }),
           ...(row.mix ? { mix: row.mix } : {}),
         })),
         recordings: [...recordings.get().values()].map((each) => each.name),
@@ -1090,6 +1192,7 @@ function createRows({
     },
     duplicate,
     id: "rows",
+    length,
     label: "Rows",
     mix,
     move,
@@ -1129,6 +1232,8 @@ export interface Kit {
   /** The rows as a person's menus and the agent edit them, by name: added, copied, moved, named, mixed, sounded and taken away. */
   /** The recordings the rows may play, added as they are loaded. */
   recordings: KitRecordings;
+  /** How many steps each row plays, a row that plays the pattern's whole length left out: each change a step of the kit's history. */
+  rowLengths: RowLengthsStore;
   /** The rows, the rack's chains, in their order. */
   rows: () => readonly RackChain[];
   /** The rows as a person's menus and the agent edit them, by name: added, copied, moved, named, mixed, sounded, given a recording and taken away. */
@@ -1180,10 +1285,15 @@ export const stepsRecorded =
     pattern,
   }: {
     pads: Pick<Trigger, "spec">;
-    pattern: Pick<Sequence, "get" | "length">;
+    pattern: Pick<Sequence, "get" | "lanes" | "length">;
   }) =>
   ({ notes }: NotePass): Edit[] => {
     const length = pattern.length();
+    // A row of its own length loops at it: a hit lands on the step it plays then.
+    const loopOf = (lane: string) => {
+      const steps = pattern.lanes().find((each) => each.id === lane)?.steps;
+      return steps === undefined ? length : steps * PATTERN.step;
+    };
     const hits = new Map<string, Omit<Item, "id">>();
     for (const note of notes) {
       const pad = padsNow(pads).find((each) => each.note === note.pitch);
@@ -1191,7 +1301,8 @@ export const stepsRecorded =
         continue;
       }
       const start =
-        (Math.round(note.start / PATTERN.step) * PATTERN.step) % length;
+        ((Math.round(note.start / PATTERN.step) * PATTERN.step) % length) %
+        loopOf(pad.id);
       hits.set(`${pad.id}@${start}`, {
         lane: pad.id,
         length: PATTERN.step,
@@ -1328,6 +1439,19 @@ function followPresets({
 }
 
 /** What tells two lists of rows apart for what follows them: their ids and names, and their notes. */
+/** The pattern's lanes for `rows`: a lane a row, named after it, with its own steps when it plays fewer than the pattern's. */
+const lanesOf = (
+  rows: readonly RackChain[],
+  lengths: RowLengths,
+  steps: number
+) =>
+  rows.map((row) => {
+    const own = lengths[row.id];
+    return own !== undefined && own < steps
+      ? { id: row.id, label: row.name, steps: own }
+      : { id: row.id, label: row.name };
+  });
+
 const keyOf = (rows: readonly RackChain[], notes: boolean) =>
   rows
     .map((row) => [row.id, row.name, notes ? row.pad?.note : ""].join("\u0000"))
@@ -1432,6 +1556,8 @@ export function createKit(
     { confirm }
   );
   const recordings = createRecordings();
+  const rowLengths = createRowLengths();
+  history.track(rowLengths);
   const kept = new Map<string, KeptControls>();
   const controlsOf = (id: string): RowControls | undefined => {
     const row = rows().find((each) => each.id === id);
@@ -1452,19 +1578,52 @@ export function createKit(
     }
     return made;
   };
-  let lanesSeen = keyOf(rows(), false);
+  const patternSteps = () => Math.round(Number(length.get()));
+  // The pattern's lanes, a row each, its own steps with it: told again when the rows, their lengths or the pattern's change.
+  const laneKey = () =>
+    JSON.stringify(lanesOf(rows(), rowLengths.get(), patternSteps()));
+  let lanesSeen = laneKey();
+  const syncLanes = (told: ChangeOrigin) => {
+    const key = laneKey();
+    if (key !== lanesSeen) {
+      lanesSeen = key;
+      pattern.setLanes(lanesOf(rows(), rowLengths.get(), patternSteps()), told);
+    }
+  };
+  pattern.setLanes(lanesOf(rows(), rowLengths.get(), patternSteps()), {
+    reason: "rows",
+  });
+  rowLengths.subscribe((change) => {
+    syncLanes({ reason: "row length", source: change.source });
+    // A row shortened takes away its steps past its new end, in the same step; undo and redo put them back.
+    if (change.type !== "commit" || RESTORED.has(change.reason)) {
+      return;
+    }
+    const lengths = rowLengths.get();
+    const past = pattern
+      .get()
+      .filter(
+        (item) =>
+          lengths[item.lane] !== undefined &&
+          item.start >= (lengths[item.lane] as number) * PATTERN.step - 1e-9
+      );
+    if (past.length > 0) {
+      history.join(() =>
+        pattern.edit(
+          past.map((item) => ({ id: item.id, type: "remove" as const })),
+          { reason: "row length", source: change.source }
+        )
+      );
+    }
+  });
+  length.subscribe((change) =>
+    syncLanes({ reason: "length", source: change.source })
+  );
   let padsSeen = keyOf(rows(), true);
   tracks.subscribe((change) => {
     const now = rows();
     const told = { reason: "rows", source: change.source };
-    const lanes = keyOf(now, false);
-    if (lanes !== lanesSeen) {
-      lanesSeen = lanes;
-      pattern.setLanes(
-        now.map((row) => ({ id: row.id, label: row.name })),
-        told
-      );
-    }
+    syncLanes(told);
     const struck = keyOf(now, true);
     if (struck !== padsSeen) {
       padsSeen = struck;
@@ -1534,11 +1693,14 @@ export function createKit(
     }),
     rows,
     recordings,
+    rowLengths,
     rowsEditor: createRows({
       chains,
       devices,
       history,
+      patternSteps,
       recordings,
+      rowLengths,
       rows,
       tracks,
     }),

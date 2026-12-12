@@ -3694,6 +3694,11 @@
       },
       {
         "kind": "function",
+        "name": "unfoldSteps",
+        "summary": "The steps a sequence of steps plays over its length: a row shorter than the sequence plays its steps again from its own end, so it loops at its own length and starts again with the sequence."
+      },
+      {
+        "kind": "function",
         "name": "stepEdits",
         "summary": "The edits that take the sequence to `pattern`, a row per lane there is now: a step on is an item, a step off none."
       },

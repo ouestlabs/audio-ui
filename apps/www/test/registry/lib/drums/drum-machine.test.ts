@@ -27,7 +27,7 @@ const startsOf = (pattern: Pick<Sequence, "get">, lane: string) =>
 describe("createKit", () => {
   test("makes the pattern two bars and one again, the steps past its end taken away in the same step of undo", () => {
     const { history, length, meter, pattern } = createKit();
-    length.set("32");
+    length.set(32);
     expect(meter.length()).toBe(8);
     pattern.edit([
       {
@@ -36,19 +36,19 @@ describe("createKit", () => {
       },
     ]);
     expect(startsOf(pattern, "kit-kick")).toStrictEqual([0, 2, 4]);
-    length.set("16");
+    length.set(16);
     expect(meter.length()).toBe(4);
     expect(startsOf(pattern, "kit-kick")).toStrictEqual([0, 2]);
     history.undo();
-    expect(length.get()).toBe("32");
+    expect(length.get()).toBe(32);
     expect(startsOf(pattern, "kit-kick")).toStrictEqual([0, 2, 4]);
   });
 
   test("brings the playhead into the pattern when it shortens under it", () => {
     const { length, transport } = createKit();
-    length.set("32");
+    length.set(32);
     transport.seek("2.2");
-    length.set("16");
+    length.set(16);
     expect(transport.beat()).toBe(1);
   });
 
@@ -66,11 +66,11 @@ describe("createKit", () => {
   test("loads a beat as it is chosen, its steps and its length, one step of undo", () => {
     const { beatPreset, history, length, pattern } = createKit();
     beatPreset.set("two-bars");
-    expect(length.get()).toBe("32");
+    expect(length.get()).toBe(32);
     expect(startsOf(pattern, "kit-kick")).toStrictEqual([0, 2, 4, 6]);
     history.undo();
     expect(beatPreset.get()).toBe("backbeat");
-    expect(length.get()).toBe("16");
+    expect(length.get()).toBe(16);
     expect(startsOf(pattern, "kit-kick")).toStrictEqual([0, 2]);
   });
 
@@ -81,7 +81,7 @@ describe("createKit", () => {
     });
     expect(kitPreset.get()).toBe("tight");
     expect(beatPreset.get()).toBe("two-bars");
-    expect(length.get()).toBe("32");
+    expect(length.get()).toBe(32);
     expect(history.canUndo()).toBe(false);
   });
 });
@@ -292,6 +292,60 @@ describe("the rows' recordings", () => {
     expect(kit.rowsEditor.sound("Shaker", "Kick").ok).toBe(true);
     expect(kit.rows().at(-1)?.devices[0]?.state.voice).toBe("kick");
     expect(kit.rowsEditor.sample("Kick", "Nothing").ok).toBe(false);
+  });
+});
+
+describe("the rows' own lengths", () => {
+  const startsOn = (kit: Pick<Kit, "pattern">, lane: string) =>
+    kit.pattern
+      .get()
+      .filter((item) => item.lane === lane)
+      .map((item) => item.start)
+      .sort((a, b) => a - b);
+
+  test("a row plays its own steps, its steps past its end taken away in the same step of undo", () => {
+    const kit = createKit();
+    expect(startsOn(kit, "kit-closed-hat")).toStrictEqual([
+      0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5,
+    ]);
+    expect(kit.rowsEditor.length("Closed Hat", 6).ok).toBe(true);
+    expect(
+      kit.pattern.lanes().find((lane) => lane.id === "kit-closed-hat")?.steps
+    ).toBe(6);
+    expect(startsOn(kit, "kit-closed-hat")).toStrictEqual([0, 0.5, 1]);
+    kit.history.undo();
+    expect(
+      kit.pattern.lanes().find((lane) => lane.id === "kit-closed-hat")?.steps
+    ).toBeUndefined();
+    expect(startsOn(kit, "kit-closed-hat")).toHaveLength(8);
+  });
+
+  test("is the pattern's at most, a copy keeps it, and the pattern's own takes it back", () => {
+    const kit = createKit();
+    expect(kit.rowsEditor.length("Rim", 20).ok).toBe(false);
+    kit.rowsEditor.length("Rim", 5);
+    kit.rowsEditor.duplicate("Rim");
+    const copy = kit.rows().find((row) => row.name === "Rim 2");
+    expect(kit.rowLengths.get()[copy?.id ?? ""]).toBe(5);
+    kit.rowsEditor.length("Rim", "pattern");
+    expect(kit.rowLengths.get()["kit-rim"]).toBeUndefined();
+  });
+
+  test("a hit recorded lands on the step its row plays then", () => {
+    const kit = createKit();
+    kit.rowsEditor.length("Rim", 3);
+    const edits = stepsRecorded(kit)({
+      at: 0,
+      end: 4,
+      // The sixth sixteenth: the rim, three steps long, plays its third.
+      notes: [{ end: 1.35, pitch: 37, start: 1.25, velocity: 0.7 }],
+    });
+    expect(edits).toStrictEqual([
+      {
+        item: { lane: "kit-rim", length: 0.25, start: 0.5, velocity: 0.7 },
+        type: "add",
+      },
+    ]);
   });
 });
 

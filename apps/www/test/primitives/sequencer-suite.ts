@@ -266,6 +266,36 @@ export function sequencerSuite(framework: string, mount: MountSequencer) {
       s.unmount();
     });
 
+    test("a row shorter than the longest: its cells past its end are outside, take no press, and its playhead loops at its own length", async () => {
+      const { createSource } = await import("@/registry/primitives/primitive");
+      const source = createSource(0);
+      const s = await render(mount, {
+        defaultValue: [
+          [true, false, false, false],
+          [false, true],
+        ],
+        source,
+      });
+      expect(s.cells()).toHaveLength(8);
+      expect(s.cell(1, 2).hasAttribute("data-outside")).toBe(true);
+      expect(s.cell(1, 2).hasAttribute("disabled")).toBe(true);
+      expect(s.cell(1, 1).hasAttribute("data-outside")).toBe(false);
+      await s.act(() =>
+        pointer(s.cell(1, 3), "pointerdown", {
+          clientX: 350,
+          clientY: 75,
+          pointerId: 1,
+        })
+      );
+      expect(s.changes).toHaveLength(0);
+      await s.act(() => source.set(3));
+      expect(s.cell(0, 3).hasAttribute("data-current")).toBe(true);
+      // The second row has two steps: it plays its second.
+      expect(s.cell(1, 1).hasAttribute("data-current")).toBe(true);
+      expect(s.cell(1, 3).hasAttribute("data-current")).toBe(false);
+      s.unmount();
+    });
+
     test("the step being played is marked with data-current from a live source", async () => {
       const { createSource } = await import("@/registry/primitives/primitive");
       const source = createSource(0);

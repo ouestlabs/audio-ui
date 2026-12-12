@@ -246,7 +246,7 @@ import { Sequencer } from "@/components/audio-ui/sequencer";
 />;
 ```
 
-`value` is a row per sound, each a list of steps: `boolean[][]`. `velocities` is how loud each step plays, from 0 to 1, in the same shape; a step it does not list plays at full. Add `showVelocity` for a bar under each row to draw them. `source` is the step being played, a live `{ getSnapshot, subscribe }` such as one made with `createSource`: a clock ticking every step never re-renders React.
+`value` is a row per sound, each a list of steps: `boolean[][]`. A row may be shorter than the longest: it loops at its own length, its cells past its end are outside (`data-outside`), and the playhead marks its own step, the step played modulo its length. `velocities` is how loud each step plays, from 0 to 1, in the same shape; a step it does not list plays at full. Add `showVelocity` for a bar under each row to draw them. `source` is the step being played, a live `{ getSnapshot, subscribe }` such as one made with `createSource`: a clock ticking every step never re-renders React.
 
 </ForFrameworks>
 
@@ -437,7 +437,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter, the gr
 
 | Option | Type | Default | |
 | --- | --- | --- | --- |
-| `value`, `defaultValue` | `boolean[][]` | | The pattern: a row for each sound, each a list of steps. Controlled, or the starting one. |
+| `value`, `defaultValue` | `boolean[][]` | | The pattern: a row for each sound, each a list of steps, a row as long as it loops. Controlled, or the starting one. |
 | `velocities`, `defaultVelocities` | `number[][]` | | How loud each step plays, from 0 to 1, a row for each sound like the pattern. A step it does not list plays at full. |
 | `source` | `{ getSnapshot, subscribe }` | | The step being played, followed with no render. |
 | `disabled` | `boolean` | `false` | Takes no gesture. |
@@ -455,7 +455,8 @@ Set on the Root, as props (an attribute in kebab case in the web adapter, the gr
 
 ### States to style from
 
-- `data-on` and `aria-pressed` on a cell while its step is on, `data-current` while it is the step being played, `data-row` and `data-step` for its place.
+- `data-on` and `aria-pressed` on a cell while its step is on, `data-current` while it is the step being played (its row's own, on a row shorter than the longest), `data-row` and `data-step` for its place.
+- `data-outside` on a cell and a velocity bar past their row's end, on a row shorter than the longest: disabled, out of the tab order, taking no press, no paint and no key.
 - `data-painting` on the Root while a pointer paints.
 - `data-selected` on the cells of the selected block, and `data-range-edge` on its edges.
 - `data-disabled` on every part.

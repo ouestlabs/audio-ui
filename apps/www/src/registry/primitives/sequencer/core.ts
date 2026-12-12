@@ -42,9 +42,12 @@ const hiddenInput = {
  * two values, the pattern and the velocities, each controlled or its own.
  *
  * A cell and a velocity bar are written by the app with their `row` and their
- * `step`; the primitive keys them by the pair, as `cell`. The step being
- * played comes from a `source` and is marked on its cells straight in the
- * DOM, with `data-current`, so a clock ticking every step renders nothing.
+ * `step`; the primitive keys them by the pair, as `cell`. A row may be
+ * shorter than the longest: it loops at its own length, and its cells past
+ * its end are outside (`data-outside`), taking no press, no paint and no key.
+ * The step being played comes from a `source` and is marked straight in the
+ * DOM, with `data-current`, on each row's own step (the step modulo the row's
+ * length), so a clock ticking every step renders nothing.
  */
 
 /** Which steps are on: a row per sound, a cell per step. */
@@ -82,6 +85,18 @@ const cellKey = ({ row, step }: CellAddress) => `${row}:${step}`;
 
 const isOn = (pattern: Pattern, { row, step }: CellAddress) =>
   pattern[row]?.[step] === true;
+
+/** Whether a cell lies past its row's end: a row shorter than the longest has fewer steps, and loops at its own length. */
+const isOutside = (pattern: Pattern, { row, step }: CellAddress) =>
+  step >= (pattern[row]?.length ?? 0);
+
+/** The steps of the longest row: how wide the grid is. */
+const widthOf = (pattern: Pattern) =>
+  pattern.reduce((widest, row) => Math.max(widest, row.length), 0);
+
+/** The step a row of `length` steps plays while the pattern plays `step`: it loops at its own length. */
+const ownStep = (step: number | null, length: number) =>
+  step === null || length <= 0 ? null : step % length;
 
 const velocityAt = (velocities: Velocities, { row, step }: CellAddress) =>
   velocities[row]?.[step] ?? DEFAULT_VELOCITY;
@@ -188,7 +203,7 @@ export interface SequencerState {
   velocities: Velocities;
 }
 
-/** What a view draws the sequencer from. */
+/** What a view draws the sequencer from: a row shorter than the longest draws its cells past its end as outside. */
 export interface SequencerSnapshot {
   disabled: boolean;
   painting: boolean;
@@ -209,7 +224,7 @@ export function viewOf(state: SequencerState): SequencerSnapshot {
     return cached;
   }
   const rows = state.value.length;
-  const steps = state.value[0]?.length ?? 0;
+  const steps = widthOf(state.value);
   const view: SequencerSnapshot = {
     disabled: state.disabled,
     painting: state.painting,
@@ -438,14 +453,14 @@ export const sequencer: SequencerPrimitive = definePrimitive({
         } as never,
       },
       {
-        cols: () => currentValue()[0]?.length ?? 0,
+        cols: () => widthOf(currentValue()),
         key: "active",
         rows: () => currentValue().length,
       }
     );
 
     const range = createCellRange(context, {
-      cols: () => currentValue()[0]?.length ?? 0,
+      cols: () => widthOf(currentValue()),
       grid,
       key: "range",
       rows: () => currentValue().length,
@@ -464,7 +479,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       event: Event
     ) => {
       const current = currentValue();
-      if (isOn(current, cell) === on) {
+      if (isOutside(current, cell) || isOn(current, cell) === on) {
         return false;
       }
       const next = setCell(current, cell, on);
@@ -518,12 +533,15 @@ export const sequencer: SequencerPrimitive = definePrimitive({
     ) => {
       const current = currentVelocities();
       const pattern = currentValue();
+      if (isOutside(pattern, cell)) {
+        return false;
+      }
       const next = setVelocity(
         current,
         cell,
         clamp(velocity, 0, 1),
         pattern.length,
-        pattern[0]?.length ?? 0
+        widthOf(pattern)
       );
       if (next[cell.row]?.[cell.step] === velocityAt(current, cell)) {
         return false;
@@ -713,7 +731,7 @@ export const sequencer: SequencerPrimitive = definePrimitive({
         event: PointerEvent,
         root: HTMLElement
       ) => {
-        if (!accepts(event)) {
+        if (isOutside(currentValue(), cell) || !accepts(event)) {
           return;
         }
         const gesture: Gesture = {
@@ -800,16 +818,18 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           : undefined;
         const stop =
           view.tabStop.row === cell.row && view.tabStop.step === cell.step;
+        const outside = isOutside(view.value, cell);
         return {
           "aria-pressed": String(on),
-          "data-disabled": view.disabled ? "" : undefined,
+          "data-disabled": view.disabled || outside ? "" : undefined,
           "data-on": on ? "" : undefined,
+          "data-outside": outside ? "" : undefined,
           "data-range-edge": selected?.["data-range-edge"],
           "data-selected": selected?.["data-selected"],
           "data-row": String(cell.row),
           "data-step": String(cell.step),
-          disabled: view.disabled ? "" : undefined,
-          tabindex: stop ? "0" : "-1",
+          disabled: view.disabled || outside ? "" : undefined,
+          tabindex: stop && !outside ? "0" : "-1",
           type: "button",
         };
       },
@@ -821,7 +841,13 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           col: cell.step,
           row: cell.row,
         });
-        el.toggleAttribute("data-current", part.api.playing.step === cell.step);
+        el.toggleAttribute(
+          "data-current",
+          ownStep(
+            part.api.playing.step,
+            part.store.get().value[cell.row]?.length ?? 0
+          ) === cell.step
+        );
         return () => {
           leave();
           part.api.cells.delete(key);
@@ -830,10 +856,10 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       on: {
         focus: (_event, { api, props }) => api.setTabStop(addressOf(props)),
         keydown: (event, { api, props, store }) => {
-          if (store.get().disabled) {
+          const cell = addressOf(props);
+          if (store.get().disabled || isOutside(store.get().value, cell)) {
             return;
           }
-          const cell = addressOf(props);
           if (
             (event.key === " " || event.key === "Enter") &&
             !(event.shiftKey || event.ctrlKey || event.metaKey)
@@ -893,14 +919,17 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       bind: (_el, part) => {
         let watched: StepSource | undefined;
         let stop: () => void = () => undefined;
-        const mark = (step: number | null, on: boolean) => {
-          if (step === null) {
-            return;
-          }
+        /** The rows' lengths the marks were last made for. */
+        let lengths = "";
+        // Each cell marked at its row's own step: a row shorter than the longest loops at its own length.
+        const mark = () => {
+          const { value } = part.store.get();
           for (const [key, node] of part.api.cells) {
-            if (key.endsWith(`:${step}`)) {
-              node.toggleAttribute("data-current", on);
-            }
+            const [row = 0, step = 0] = key.split(":").map(Number);
+            node.toggleAttribute(
+              "data-current",
+              ownStep(part.api.playing.step, value[row]?.length ?? 0) === step
+            );
           }
         };
         const follow = () => {
@@ -908,11 +937,11 @@ export const sequencer: SequencerPrimitive = definePrimitive({
           const step = current.source?.getSnapshot() ?? -1;
           const next =
             step >= 0 && step < viewOf(current).steps ? Math.floor(step) : null;
-          const previous = part.api.playing.step;
-          if (next !== previous) {
-            mark(previous, false);
+          const now = current.value.map((row) => row.length).join(",");
+          if (next !== part.api.playing.step || now !== lengths) {
             part.api.playing.step = next;
-            mark(next, true);
+            lengths = now;
+            mark();
           }
         };
         const watch = () => {
@@ -947,9 +976,11 @@ export const sequencer: SequencerPrimitive = definePrimitive({
       attrs: (state: SequencerState, { props }) => {
         const cell = addressOf(props);
         const velocity = velocityAt(state.velocities, cell);
+        const outside = isOutside(state.value, cell);
         return {
-          "data-disabled": state.disabled ? "" : undefined,
+          "data-disabled": state.disabled || outside ? "" : undefined,
           "data-on": isOn(state.value, cell) ? "" : undefined,
+          "data-outside": outside ? "" : undefined,
           "data-velocity": String(velocity),
           style: css({
             "--sequencer-velocity": String(velocity),
@@ -966,7 +997,12 @@ export const sequencer: SequencerPrimitive = definePrimitive({
         // A press draws the velocity where the pointer is, and a drag draws across the row; Alt brings it back to full.
         pointerdown: (event, { api, el, props, store }) => {
           const root = rootOf(el);
-          if (!root || store.get().disabled || event.button !== 0) {
+          if (
+            !root ||
+            store.get().disabled ||
+            event.button !== 0 ||
+            isOutside(store.get().value, addressOf(props))
+          ) {
             return;
           }
           event.preventDefault();
@@ -1000,16 +1036,17 @@ export const sequencer: SequencerPrimitive = definePrimitive({
     }>({
       attrs: (state: SequencerState, { props }) => {
         const velocity = velocityAt(state.velocities, addressOf(props));
+        const outside = isOutside(state.value, addressOf(props));
         return {
           "aria-valuetext": props.getAriaValueText
             ? props.getAriaValueText(velocity)
             : `${Math.round(velocity * 100)}%`,
-          disabled: state.disabled ? "" : undefined,
+          disabled: state.disabled || outside ? "" : undefined,
           max: "1",
           min: "0",
           step: "any",
           style: css(hiddenInput),
-          tabindex: props.step === state.tabStop.step ? "0" : "-1",
+          tabindex: props.step === state.tabStop.step && !outside ? "0" : "-1",
           type: "range",
           value: String(velocity),
         };
