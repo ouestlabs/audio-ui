@@ -79,6 +79,7 @@ import {
   type Kit,
   LENGTHS,
   PAD_COLUMNS,
+  type Patterns,
   panelOf,
   playheadOf,
   ROW_LENGTHS,
@@ -522,12 +523,14 @@ function SoundItem({
   return <DropdownMenuItem onSelect={pick}>{sound.label}</DropdownMenuItem>;
 }
 
-/** A row's name being typed: Enter or leaving keeps it, Escape takes it back. */
-function RowName({
+/** A name being typed, a row's or a pattern's: Enter or leaving keeps it, Escape takes it back. */
+function NameField({
+  className = "h-7 w-24 min-w-0 px-1.5 text-xs",
   name,
   onDone,
   onRename,
 }: {
+  className?: string;
   name: string;
   onDone: () => void;
   onRename: (name: string) => void;
@@ -562,7 +565,7 @@ function RowName({
   return (
     <Input
       aria-label={`Name of ${name}`}
-      className="h-7 w-24 min-w-0 px-1.5 text-xs"
+      className={className}
       defaultValue={name}
       onBlur={keep}
       onKeyDown={key}
@@ -881,7 +884,7 @@ function RowStrip({
         />
       </div>
       {naming ? (
-        <RowName name={row.name} onDone={named} onRename={rename} />
+        <NameField name={row.name} onDone={named} onRename={rename} />
       ) : (
         <button
           aria-pressed={picked}
@@ -960,16 +963,192 @@ function AddRow({
   );
 }
 
-/** The pattern's head over the grid: the beat by name as a menu of the beats, the pattern's length, a field with 16, 32, 48 and 64 steps at hand, its swing, and the velocity the computer's keys strike at. */
+/** The patterns as a view follows them: the list, and the one shown. */
+function usePatterns(patterns: Patterns) {
+  const list = useSyncExternalStore(
+    patterns.subscribe,
+    patterns.get,
+    patterns.get
+  );
+  const shown = useSyncExternalStore(
+    patterns.subscribe,
+    patterns.shown,
+    patterns.shown
+  );
+  return { list, shown };
+}
+
+/** The menu of the pattern shown: renamed, copied, cleared, taken away. */
+function PatternMenu({
+  empty,
+  name,
+  only,
+  onRename,
+  patterns,
+  shown,
+}: {
+  empty: boolean;
+  name: string;
+  only: boolean;
+  onRename: () => void;
+  patterns: Patterns;
+  shown: string;
+}) {
+  const by = useMemo(() => ({ reason: "menu", source: "pointer" }), []);
+  const duplicate = useCallback(
+    () => patterns.duplicate(shown, by),
+    [by, patterns, shown]
+  );
+  const clear = useCallback(
+    () => patterns.clear(shown, by),
+    [by, patterns, shown]
+  );
+  const remove = useCallback(
+    () => patterns.remove(shown, by),
+    [by, patterns, shown]
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`${name} menu`}
+        render={<Button size="icon" variant="ghost" />}
+      >
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={ellipsis} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-48">
+        <DropdownMenuGroup>
+          <DropdownMenuItem onSelect={onRename}>Rename</DropdownMenuItem>
+          <DropdownMenuItem onSelect={duplicate}>Duplicate</DropdownMenuItem>
+          <DropdownMenuItem disabled={empty} onSelect={clear}>
+            Clear
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem
+            disabled={only}
+            onSelect={remove}
+            variant="destructive"
+          >
+            Remove
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * The patterns, a button each, the one shown pressed: a press shows one, the
+ * one the grid edits and the transport plays; a double press or F2 names it
+ * in place. Beside them, a button that adds one and the menu of the one
+ * shown. Each change but a show is one step of undo.
+ */
+function PatternBar({ patterns }: Pick<Kit, "patterns">) {
+  const { list, shown } = usePatterns(patterns);
+  const [naming, setNaming] = useState(false);
+  const current = list.find((each) => each.id === shown);
+  const show = useCallback(
+    (values: string[], details: { reason: string; source?: string }) => {
+      const [value] = values;
+      if (value) {
+        patterns.show(value, {
+          reason: details.reason,
+          source: details.source,
+        });
+      }
+    },
+    [patterns]
+  );
+  const add = useCallback(
+    () => patterns.add(undefined, { reason: "button", source: "pointer" }),
+    [patterns]
+  );
+  const name = useCallback(() => setNaming(true), []);
+  const named = useCallback(() => setNaming(false), []);
+  const rename = useCallback(
+    (next: string) =>
+      patterns.rename(shown, next, { reason: "name", source: "keyboard" }),
+    [patterns, shown]
+  );
+  const keys = useCallback((event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "F2") {
+      event.preventDefault();
+      setNaming(true);
+    }
+  }, []);
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1">
+      <ToggleGroup
+        aria-label="Patterns"
+        className="flex-wrap"
+        data-agent-hidden=""
+        deselectable={false}
+        onValueChange={show}
+        value={[shown]}
+        variant="outline"
+      >
+        {list.map((each) =>
+          naming && each.id === shown ? (
+            <NameField
+              className="w-20 min-w-0"
+              key={each.id}
+              name={each.name}
+              onDone={named}
+              onRename={rename}
+            />
+          ) : (
+            <ToggleGroupItem
+              dir="auto"
+              key={each.id}
+              onDoubleClick={each.id === shown ? name : undefined}
+              onKeyDown={each.id === shown ? keys : undefined}
+              value={each.id}
+            >
+              {each.name}
+            </ToggleGroupItem>
+          )
+        )}
+      </ToggleGroup>
+      <Button
+        aria-label="Add pattern"
+        data-agent-hidden=""
+        onClick={add}
+        size="icon"
+        variant="outline"
+      >
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={plus} />
+      </Button>
+      {current ? (
+        <div className="contents" data-agent-hidden>
+          <PatternMenu
+            empty={current.items.length === 0}
+            name={current.name}
+            only={list.length === 1}
+            onRename={name}
+            patterns={patterns}
+            shown={shown}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The pattern's head over the grid: the patterns, the beat by name as a menu of the beats, the pattern's length, a field with 16, 32, 48 and 64 steps at hand, its swing, and the velocity the computer's keys strike at. */
 function PatternHead({
   beatPreset,
   chosen,
   editor,
   length,
   onFiles,
+  patterns,
   swing,
   velocity,
-}: Pick<Kit, "beatPreset" | "chosen" | "length" | "swing" | "velocity"> & {
+}: Pick<
+  Kit,
+  "beatPreset" | "chosen" | "length" | "patterns" | "swing" | "velocity"
+> & {
   editor: Rows;
   onFiles: (files: File[]) => void;
 }) {
@@ -991,9 +1170,10 @@ function PatternHead({
   );
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 pb-3">
+      <PatternBar patterns={patterns} />
       <ChoiceMenu parameter={beatPreset} />
       <AddRow chosen={chosen} editor={editor} onFiles={onFiles} />
-      <div className="w-32 shrink-0" data-agent-hidden>
+      <div className="w-40 shrink-0" data-agent-hidden>
         <ParameterField {...lengthField} />
       </div>
       <ToggleGroup
@@ -1087,9 +1267,10 @@ function Grid({
  * a Drum Synth, struck as pads by a pointer, the computer's keys (three rows
  * of three from Q, by their place), a MIDI device (by the General MIDI notes)
  * and an agent, the hats cutting each other short; the panel of the row
- * chosen under them; beside them the pattern, 1 to 64 steps a row, a row
- * looping at a length of its own when its menu gives one, a step on or off
- * by a press, a stroke, a key or the agent, the
+ * chosen under them; beside them the patterns, one shown and played at a
+ * time, each 1 to 64 steps a row, a row looping at a length of its own when
+ * its menu gives one, a step on or off by a press, a stroke, a key or the
+ * agent, the
  * velocities of the row chosen under it, played in a loop by the transport
  * with its swing, and recorded from the pads struck while it plays. A kit or
  * a beat chosen by name loads it; every change is a step of undo. Space plays
@@ -1199,6 +1380,8 @@ export default function BlockDrumMachine() {
       agent.register(pads),
       agent.register(velocity),
       agent.register(pattern),
+      // The patterns, which the agent adds, copies, clears, names, takes away and shows by name.
+      agent.register(kit.patterns),
       agent.register(chosen),
       agent.register(kitPreset),
       agent.register(beatPreset),
@@ -1299,6 +1482,7 @@ export default function BlockDrumMachine() {
               editor={kit.rowsEditor}
               length={length}
               onFiles={loadAsRow}
+              patterns={kit.patterns}
               swing={swing}
               velocity={velocity}
             />

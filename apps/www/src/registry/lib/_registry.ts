@@ -60,7 +60,7 @@ const items: RegistryItem[] = [
   libItem("drum-machine", {
     categories: ["lib", "audio", "pad", "sequencer"],
     description:
-      "A drum machine as a screen plays and sets it: its rows, the chains of a drum rack on a track of its own, nine to start, struck as pads, the velocity of the computer's keys, a pattern of one to sixty-four steps with its swing, each row looping at a length of its own when it has one, the row chosen and its controls, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
+      "A drum machine as a screen plays and sets it: its rows, the chains of a drum rack on a track of its own, nine to start, struck as pads, the velocity of the computer's keys, patterns of one to sixty-four steps, one shown and played at a time, with their swing, each row looping at a length of its own when it has one, the row chosen and its controls, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
     registryDependencies: [
       "@audio-ui/drum-kit",
       "@audio-ui/drum-synth-device",
