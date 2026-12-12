@@ -977,8 +977,8 @@
       "arrangement-player",
       "block-device-browser",
       "block-device-chain",
-      "block-drum-machine",
       "block-mixer",
+      "block-step-sequencer",
       "track-chain"
     ]
   },
@@ -1311,7 +1311,7 @@
       "reverb-device"
     ],
     "usedBy": [
-      "block-drum-machine",
+      "block-step-sequencer",
       "drum-machine-sound",
       "pad-demo",
       "sequencer",
@@ -1360,7 +1360,7 @@
       "reverb-engine"
     ],
     "usedBy": [
-      "block-drum-machine",
+      "block-step-sequencer",
       "pad-demo",
       "sequencer",
       "sequencer-demo"
@@ -3068,12 +3068,12 @@
     "usedBy": [
       "block-audio-editor",
       "block-device-chain",
-      "block-drum-machine",
       "block-drum-synth",
       "block-instrument",
       "block-mixer",
       "block-piano-roll",
       "block-sampler",
+      "block-step-sequencer",
       "block-synth-panel",
       "block-timeline",
       "pad-demo",

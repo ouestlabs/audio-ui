@@ -83,9 +83,6 @@
   "block-distortion": [
     "components/examples/block-distortion.tsx"
   ],
-  "block-drum-machine": [
-    "components/examples/block-drum-machine.tsx"
-  ],
   "block-drum-synth": [
     "components/examples/block-drum-synth.tsx"
   ],
@@ -175,6 +172,9 @@
   ],
   "block-saturator": [
     "components/examples/block-saturator.tsx"
+  ],
+  "block-step-sequencer": [
+    "components/examples/block-step-sequencer.tsx"
   ],
   "block-string-machine": [
     "components/examples/block-string-machine.tsx"

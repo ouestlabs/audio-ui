@@ -484,3 +484,15 @@ The tags the web adapter registers: the inputs inside a part are made for you.
 ## For an agent
 
 The sequencer declares three actions: `toggleCell({ row, step })` flips a step, `setVelocity({ row, step }, velocity)` sets one's velocity, from 0 to 1, and `clearRange()` turns off the selected block. Each is one change and one commit. The bridge of the framework you use (`createAgent` in `@ui-sdk/<framework>/agent`) runs them with the source `"agent"`, and an app can refuse a change as it refuses a press.
+
+<ForFrameworks only="react">
+
+## Examples
+
+### Step sequencer
+
+Rows of pads beside the patterns they play on a [Sequencer](/docs/components/base/sequencer), over the [models](/docs/models). A row is a chain of a [drum rack](/docs/lib/drum-rack), nine [Drum Synths](/docs/components/base/drum-synth) to start: it plays a Drum Synth, an instrument of the library or a recording dropped on it, and is added, named, copied, moved and mixed from its strip. A pad struck by the pointer, the computer's keys or a MIDI device sounds and is chosen: its sound on the panel under the pads, its velocities under its row. A pattern is 1 to 64 steps, a row looping at a length of its own when its menu gives one, and the patterns are added, copied, cleared and named, one shown and played at a time. The transport plays it in a loop with its swing, and records the pads struck while it plays. Each change is one step of undo, and the page's agent edits the same rows, patterns and steps.
+
+<ComponentPreview styleName="ui-sdk-nova" name="block-step-sequencer" />
+
+</ForFrameworks>
