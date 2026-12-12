@@ -127,6 +127,31 @@ describe("the transport primitive", () => {
     }
   });
 
+  it("leaves its player alone until its root is in the page, as an instance a render made and threw away", () => {
+    const player = createSilentPlayer(16);
+    transport({
+      defaultLoop: { end: 2, on: true, start: 0 },
+      id: "never-shown",
+      player,
+      tempo: 120,
+    });
+    player.play();
+    // Beat 2 is 1 s in: a transport in the page would send the player back to the start.
+    player.advance(1.5);
+    expect(player.time).toBe(1.5);
+  });
+
+  it("leaves its player alone once its root has left the page", () => {
+    const { player, view } = make({
+      defaultLoop: { end: 8, on: true, start: 4 },
+    });
+    view.unmount();
+    player.time = 2;
+    player.play();
+    player.advance(2.5);
+    expect(player.time).toBe(4.5);
+  });
+
   it("renders on the server", () => {
     checkServer(transport, { player: createSilentPlayer(4) }, markup);
   });

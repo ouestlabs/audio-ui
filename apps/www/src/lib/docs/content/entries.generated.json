@@ -1091,7 +1091,7 @@
   },
   {
     "dependencies": [],
-    "description": "A drum machine as a screen plays and sets it: its rows, the chains of a drum rack on a track of its own, nine to start, struck as pads, the velocity of the computer's keys, a pattern of sixteen or thirty-two steps with its swing, the row chosen and its controls, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
+    "description": "A drum machine as a screen plays and sets it: its rows, the chains of a drum rack on a track of its own, nine to start, struck as pads, the velocity of the computer's keys, a pattern of one to sixty-four steps with its swing, each row looping at a length of its own when it has one, the row chosen and its controls, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
     "exports": [
       {
         "kind": "const",
@@ -1136,7 +1136,17 @@
       {
         "kind": "const",
         "name": "LENGTH",
-        "summary": "How long the pattern is: a bar of sixteen steps, or two of thirty-two."
+        "summary": "How long the pattern is, in steps: from one to sixty-four, a bar of sixteen to start."
+      },
+      {
+        "kind": "const",
+        "name": "LENGTHS",
+        "summary": "The pattern's lengths at hand, in steps: one to four bars."
+      },
+      {
+        "kind": "const",
+        "name": "ROW_LENGTHS",
+        "summary": "A row's own lengths at hand, in steps, fewer than the pattern's: a row of three or five plays across the beat."
       },
       {
         "kind": "const",
@@ -1197,6 +1207,16 @@
         "kind": "function",
         "name": "panelOf",
         "summary": "A row's panel, group by group as its instrument has them, a Drum Synth's voice and tune, its decay, tone and snap, then its pan and its volume."
+      },
+      {
+        "kind": "type",
+        "name": "RowLengths",
+        "summary": "How many steps each row plays, by its id: a row that plays the pattern's whole length is left out."
+      },
+      {
+        "kind": "interface",
+        "name": "RowLengthsStore",
+        "summary": "The rows' own lengths, as the kit's history keeps them: each change one step."
       },
       {
         "kind": "interface",

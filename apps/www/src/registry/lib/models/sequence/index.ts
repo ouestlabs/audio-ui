@@ -212,6 +212,8 @@ export interface Lane {
   of?: string;
   /** What an automation lane's points are values of: they hold to its range, a switch's 0 and 1, a choice's indexes. */
   parameter?: ParameterDescriptor;
+  /** For a row of steps: how many steps it plays, fewer than the sequence's. It loops at its own length, and a step past its end is refused. */
+  steps?: number;
 }
 
 /** The values a lane's points take, from its parameter: a switch's 0 and 1, a choice's indexes; `undefined` without one. */
@@ -447,6 +449,14 @@ export function createSequence(
       (spec.kind === "points" && lanes.length > 0);
     if (!anywhere && Math.abs(steps - Math.round(steps)) > 1e-9) {
       return `${places.nameOf(item.start)} is not on the grid of ${noteValueOf(spec.step, signature)}.`;
+    }
+    const row =
+      spec.kind === "steps"
+        ? lanes.find((each) => each.id === item.lane)
+        : undefined;
+    // Put back whole, as an undo does, a step may lie past its row's end: the row's length comes back with it.
+    if (held && row?.steps !== undefined && steps >= row.steps - 1e-9) {
+      return `${places.nameOf(item.start)} is past the end of ${row.label}, which plays ${row.steps} steps.`;
     }
     if (
       item.velocity !== undefined &&
@@ -1024,17 +1034,63 @@ export function stepGridOf(sequence: Sequence): StepGrid {
   const lanes = sequence.lanes();
   const { step } = sequence.spec;
   const steps = Math.round(sequence.length() / step);
-  const pattern = lanes.map(() => new Array<boolean>(steps).fill(false));
-  const velocities = lanes.map(() => new Array<number>(steps).fill(0.8));
+  // A row plays its own steps, fewer than the sequence's: it is as long as it plays.
+  const own = (lane: Lane) =>
+    Math.max(1, Math.min(steps, Math.round(lane.steps ?? steps)));
+  const pattern = lanes.map((lane) =>
+    new Array<boolean>(own(lane)).fill(false)
+  );
+  const velocities = lanes.map((lane) =>
+    new Array<number>(own(lane)).fill(0.8)
+  );
   for (const item of sequence.get()) {
     const row = lanes.findIndex((lane) => lane.id === item.lane);
     const at = Math.round(item.start / step);
-    if (row >= 0 && at < steps) {
+    if (row >= 0 && at < (pattern[row]?.length ?? 0)) {
       (pattern[row] as boolean[])[at] = true;
       (velocities[row] as number[])[at] = item.velocity ?? 0.8;
     }
   }
   return { pattern, rows: lanes.map((lane) => lane.label), velocities };
+}
+
+/**
+ * The steps a sequence of steps plays over its length: a row shorter than the
+ * sequence plays its steps again from its own end, so it loops at its own
+ * length and starts again with the sequence. Each copy keeps its step's
+ * fields, its id the step's and its turn (`"n3@2"`); a step past its row's end
+ * is not played.
+ */
+export function unfoldSteps(
+  sequence: Pick<Sequence, "get" | "lanes" | "length" | "spec">
+): Item[] {
+  const { step } = sequence.spec;
+  const total = sequence.length();
+  const loops = new Map(
+    sequence
+      .lanes()
+      .flatMap((lane) =>
+        lane.steps === undefined ? [] : [[lane.id, lane.steps * step] as const]
+      )
+  );
+  return sequence.get().flatMap((item) => {
+    const loop = loops.get(item.lane);
+    if (loop === undefined || loop <= 0 || loop >= total - 1e-9) {
+      return [item];
+    }
+    if (item.start >= loop - 1e-9) {
+      return [];
+    }
+    const copies: Item[] = [item];
+    for (
+      let turn = 1, start = item.start + loop;
+      start < total - 1e-9;
+      turn += 1, start += loop
+    ) {
+      copies.push({ ...item, id: `${item.id}@${turn}`, start });
+    }
+    return copies;
+  });
 }
 
 /** The edits that take the sequence to `pattern`, a row per lane there is now: a step on is an item, a step off none. */

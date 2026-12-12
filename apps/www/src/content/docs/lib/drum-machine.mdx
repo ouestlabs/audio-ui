@@ -1,6 +1,6 @@
 ---
 title: drum-machine
-description: "A drum machine as a screen plays and sets it: its rows, the chains of a drum rack on a track of its own, nine to start, struck as pads, the velocity of the computer's keys, a pattern of sixteen or thirty-two steps with its swing, the row chosen and its controls, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo"
+description: "A drum machine as a screen plays and sets it: its rows, the chains of a drum rack on a track of its own, nine to start, struck as pads, the velocity of the computer's keys, a pattern of one to sixty-four steps with its swing, each row looping at a length of its own when it has one, the row chosen and its controls, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo"
 ---
 
 <Entry name="drum-machine" />
@@ -26,6 +26,9 @@ kit.rowsEditor.rename("Clap 2", "Hand clap");
 kit.rowsEditor.move("Hand clap", "up");
 kit.chains.duplicateChain(KIT_TRACK, KIT_RACK, "kit-snare"); // the same through the chains: "Snare 2", on the next free note
 kit.rows(); // the rows now, the rack's chains in their order
+
+kit.length.set(32); // two bars: the meter, the pattern and the transport's loop follow
+kit.rowsEditor.length("Closed Hat", 6); // the hats loop every six steps, across the beat
 kit.rack(); // their rack, what the kit's sound plays
 
 // The pad a person strikes on the pads is the one chosen.
@@ -43,6 +46,7 @@ const playhead = playheadOf(kit.transport); // the step playing, -1 while stoppe
 - The rows are the only place a row's sound is kept. `controlsOf(id)` gives a row's instrument's controls and its pan as parameters a knob and the agent set: each change is written to the chain, a turn of a knob one step of undo, and they follow the chain as an undo, a kit or the agent changes it.
 - A row taken away takes its steps in the same step of undo, which brings both back. When the row chosen goes, the first row is chosen.
 - A kit chosen loads every Drum Synth row's sound, and a beat its steps on the rows it names and its length, in the same step of undo as the choice; undo and redo load nothing.
-- The length is the meter's: the pattern and the transport's loop follow it, and a pattern shortened loses the steps past its end in the same step of undo.
-- The recording writes the pads struck while the transport plays to the step nearest each hit, in the row whose note it is, at its velocity, one pass round the loop a step of undo; `recordedStepsOf({ pads, pattern })` tells the grid which steps it marks as they come.
+- The length is the meter's, in steps from 1 to 64 (`LENGTHS` are the four at hand, one to four bars): the pattern and the transport's loop follow it, and a pattern shortened loses the steps past its end in the same step of undo.
+- A row may play fewer steps than the pattern and loop at its own length: `rowsEditor.length(row, steps)` sets it, `"pattern"` takes it back, one step of undo that takes away the row's steps past its new end. `ROW_LENGTHS` are the lengths a menu offers, `rowLengths` holds them by row, and the row's lane carries its `steps`, so the grid marks its cells past its end outside and the sound plays its steps again from its own end. A row copied keeps its length, and a length the pattern's or longer is the pattern's.
+- The recording writes the pads struck while the transport plays to the step nearest each hit, in the row whose note it is, at its velocity, on the step a row of its own length plays then, one pass round the loop a step of undo; `recordedStepsOf({ pads, pattern })` tells the grid which steps it marks as they come.
 - The computer's keys strike the first nine pads, three rows of three from Q, by their place on the keyboard: `padKeysOf(ids, PAD_COLUMNS)` of the trigger's computer keys lays them out.

@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -38,7 +39,6 @@ import {
 import type { RackChain } from "@/models/chain/rack";
 import { followChoice, type Parameter } from "@/models/parameter";
 import {
-  useChoice,
   useKeyboardLayout,
   useParameter,
   useSequence,
@@ -77,9 +77,11 @@ import {
   choosePadsStruck,
   createKit,
   type Kit,
+  LENGTHS,
   PAD_COLUMNS,
   panelOf,
   playheadOf,
+  ROW_LENGTHS,
   type RowControls,
   type RowSound,
   type Rows,
@@ -570,6 +572,30 @@ function RowName({
 }
 
 /** A row's menu: renamed, copied, moved, its sound changed, taken away. */
+/** A length of a row's menu: the row plays that many steps. */
+function LengthItem({
+  checked,
+  label,
+  onPick,
+  steps,
+}: {
+  checked: boolean;
+  label: string;
+  onPick: (steps: number | "pattern") => void;
+  steps: number | "pattern";
+}) {
+  const pick = useCallback(() => onPick(steps), [onPick, steps]);
+  return (
+    <DropdownMenuCheckboxItem
+      checked={checked}
+      closeOnSelect
+      onCheckedChange={pick}
+    >
+      {label}
+    </DropdownMenuCheckboxItem>
+  );
+}
+
 function RowMenu({
   editor,
   first,
@@ -577,6 +603,8 @@ function RowMenu({
   onFiles,
   only,
   onRename,
+  own,
+  patternSteps,
   row,
   sounds,
 }: {
@@ -586,6 +614,9 @@ function RowMenu({
   onFiles: (files: File[], row: string) => void;
   only: boolean;
   onRename: () => void;
+  /** How many steps the row plays, when fewer than the pattern's. */
+  own: number | undefined;
+  patternSteps: number;
   row: RackChain;
   sounds: readonly RowSound[];
 }) {
@@ -594,6 +625,11 @@ function RowMenu({
   const picked = useCallback(
     (files: File[]) => onFiles(files, row.id),
     [onFiles, row.id]
+  );
+  const lengthTo = useCallback(
+    (steps: number | "pattern") =>
+      editor.length(row.id, steps, { reason: "menu", source: "pointer" }),
+    [editor, row.id]
   );
   const by = useMemo(() => ({ reason: "menu", source: "pointer" }), []);
   const duplicate = useCallback(
@@ -644,6 +680,30 @@ function RowMenu({
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuItem onSelect={open}>Load sample…</DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>Length</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="max-h-(--available-height) w-48 overflow-y-auto">
+              <DropdownMenuGroup>
+                <LengthItem
+                  checked={own === undefined}
+                  label={`The pattern's, ${patternSteps}`}
+                  onPick={lengthTo}
+                  steps="pattern"
+                />
+                {ROW_LENGTHS.filter((steps) => steps < patternSteps).map(
+                  (steps) => (
+                    <LengthItem
+                      checked={own === steps}
+                      key={steps}
+                      label={`${steps} steps`}
+                      onPick={lengthTo}
+                      steps={steps}
+                    />
+                  )
+                )}
+              </DropdownMenuGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
@@ -675,6 +735,8 @@ function RowStrip({
   last,
   onFiles,
   only,
+  own,
+  patternSteps,
   picked,
   row,
   sounds,
@@ -684,6 +746,8 @@ function RowStrip({
   last: boolean;
   onFiles: (files: File[], row: string) => void;
   only: boolean;
+  own: number | undefined;
+  patternSteps: number;
   picked: boolean;
   row: RackChain;
   sounds: readonly RowSound[];
@@ -837,6 +901,8 @@ function RowStrip({
         onFiles={onFiles}
         only={only}
         onRename={name}
+        own={own}
+        patternSteps={patternSteps}
         row={row}
         sounds={sounds}
       />
@@ -894,7 +960,7 @@ function AddRow({
   );
 }
 
-/** The pattern's head over the grid: the beat by name as a menu of the beats, the pattern's length, 16 or 32 steps, its swing, and the velocity the computer's keys strike at. */
+/** The pattern's head over the grid: the beat by name as a menu of the beats, the pattern's length, a field with 16, 32, 48 and 64 steps at hand, its swing, and the velocity the computer's keys strike at. */
 function PatternHead({
   beatPreset,
   chosen,
@@ -907,36 +973,40 @@ function PatternHead({
   editor: Rows;
   onFiles: (files: File[]) => void;
 }) {
-  const { options, segmented } = useChoice(length);
+  const { field: lengthField } = useParameter(length);
   const { field: swingField } = useParameter(swing);
   const { field: velocityField } = useParameter(velocity);
-  const { onValueChange } = segmented;
+  const steps = String(lengthField.value);
   const choose = useCallback(
-    (
-      values: string[],
-      details: { cancel: () => void; reason: string; source?: string }
-    ) => onValueChange(values[0] ?? null, details),
-    [onValueChange]
+    (values: string[], details: { reason: string; source?: string }) => {
+      const [value] = values;
+      if (value) {
+        length.set(Number(value), {
+          reason: details.reason,
+          source: details.source,
+        });
+      }
+    },
+    [length]
   );
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 pb-3">
       <ChoiceMenu parameter={beatPreset} />
       <AddRow chosen={chosen} editor={editor} onFiles={onFiles} />
+      <div className="w-32 shrink-0" data-agent-hidden>
+        <ParameterField {...lengthField} />
+      </div>
       <ToggleGroup
-        aria-label={segmented["aria-label"]}
+        aria-label="Lengths at hand"
         data-agent-hidden=""
         deselectable={false}
         onValueChange={choose}
-        value={[segmented.value]}
+        value={[steps]}
         variant="outline"
       >
-        {options.map((option) => (
-          <ToggleGroupItem
-            dir="auto"
-            key={String(option.value)}
-            value={String(option.value)}
-          >
-            {option.label}
+        {LENGTHS.map((each) => (
+          <ToggleGroupItem dir="auto" key={each} value={String(each)}>
+            {each}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
@@ -967,9 +1037,10 @@ function Grid({
   editor: Rows;
   onFiles: (files: File[], row: string) => void;
 }) {
-  const { sequencer } = useSequence(pattern);
+  const { lanes, sequencer, timeline } = useSequence(pattern);
   const picked = useChosen(chosen);
   const list = useRows({ rows, tracks });
+  const patternSteps = Math.round(timeline.duration / timeline.snapStep);
   const row = list.findIndex((each) => each.id === picked);
   const playhead = useMemo(() => playheadOf(transport), [transport]);
   const sounds = useMemo(() => editor.sounds(), [editor]);
@@ -985,13 +1056,15 @@ function Grid({
           last={index === list.length - 1}
           onFiles={onFiles}
           only={list.length === 1}
+          own={lanes.find((lane) => lane.id === each.id)?.steps}
+          patternSteps={patternSteps}
           picked={each.id === picked}
           row={each}
           sounds={sounds}
         />
       ) : null;
     },
-    [chains, chosen, editor, list, onFiles, picked, sounds]
+    [chains, chosen, editor, lanes, list, onFiles, patternSteps, picked, sounds]
   );
   return (
     // Its time runs left to right, right to left too.
@@ -1014,8 +1087,9 @@ function Grid({
  * a Drum Synth, struck as pads by a pointer, the computer's keys (three rows
  * of three from Q, by their place), a MIDI device (by the General MIDI notes)
  * and an agent, the hats cutting each other short; the panel of the row
- * chosen under them; beside them the pattern, a row of 16 or 32 steps per
- * row, a step on or off by a press, a stroke, a key or the agent, the
+ * chosen under them; beside them the pattern, 1 to 64 steps a row, a row
+ * looping at a length of its own when its menu gives one, a step on or off
+ * by a press, a stroke, a key or the agent, the
  * velocities of the row chosen under it, played in a loop by the transport
  * with its swing, and recorded from the pads struck while it plays. A kit or
  * a beat chosen by name loads it; every change is a step of undo. Space plays

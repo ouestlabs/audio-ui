@@ -1,7 +1,7 @@
 import type { Rack } from "@/models/chain/rack";
 import type { Parameter } from "@/models/parameter";
 import { createStepPlayer } from "@/models/player/steps";
-import type { Sequence } from "@/models/sequence";
+import { type Sequence, unfoldSteps } from "@/models/sequence";
 import type { Levels } from "@/models/signal/levels";
 import type { Transport } from "@/models/transport";
 import type { TriggerEvent } from "@/models/trigger";
@@ -230,7 +230,7 @@ export function playPattern(
     swing,
     transport,
   }: {
-    pattern: Pick<Sequence, "get">;
+    pattern: Pick<Sequence, "get" | "lanes" | "length" | "spec">;
     swing: Pick<Parameter, "get">;
     transport: Pick<Transport, "beat" | "state" | "subscribe" | "tempo">;
   }
@@ -247,7 +247,8 @@ export function playPattern(
         at,
         (step.length * 60) / Number(transport.tempo.get())
       ),
-    sequence: pattern,
+    // A row of its own length plays its steps again from its own end, starting again with the pattern.
+    sequence: { get: () => unfoldSteps(pattern) },
     transport,
   }).dispose;
 }

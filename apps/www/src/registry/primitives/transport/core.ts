@@ -182,6 +182,8 @@ export interface TransportApi {
   countdown: () => string | undefined;
   /** How long the player is, in seconds. */
   duration: () => number;
+  /** Hears the player until the stop it returns, as the root does while it is in the page: a transport hears none before, so one never shown leaves it alone. */
+  hear: () => () => void;
   /** Stops, where it is. */
   pause: () => void;
   /** Plays, from where it is. */
@@ -401,17 +403,37 @@ export const transport: TransportPrimitive = definePrimitive({
     };
     let unsubscribe: (() => void) | undefined;
     let attached: Player | undefined;
+    // The player is heard while the root is in the page, and only then: an instance never shown, as one a render made and threw away, never moves it round a loop it no longer holds.
+    let hearing = 0;
     const attach = () => {
-      const held = player();
+      const held = hearing > 0 ? player() : undefined;
       if (held === attached) {
         return;
       }
       unsubscribe?.();
       attached = held;
       unsubscribe = held?.subscribe(heard);
-      heard();
+      if (held) {
+        heard();
+      } else if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
     };
-    attach();
+    const hear = () => {
+      hearing += 1;
+      attach();
+      let stopped = false;
+      return () => {
+        if (!stopped) {
+          stopped = true;
+          hearing -= 1;
+          attach();
+        }
+      };
+    };
+    // Where the player is at the start, read once: a server render shows it too.
+    read();
     // A player given after the start, like a property set on a connected element, is heard from then on.
     context.onOptions(() => {
       attach();
@@ -437,6 +459,7 @@ export const transport: TransportPrimitive = definePrimitive({
         return count && countdownText(count);
       },
       duration: () => player()?.duration ?? 0,
+      hear,
       pause: () => {
         player()?.pause();
       },
@@ -688,9 +711,7 @@ export const transport: TransportPrimitive = definePrimitive({
         role: "group",
         style: css({ "touch-action": "manipulation" }),
       }),
-      bind: (_el, part) => {
-        part.api.attach();
-      },
+      bind: (_el, part) => part.api.hear(),
       on: {
         // Space plays and pauses, Home goes back to the start, unless a field has the key.
         keydown: (event, { api }) => {

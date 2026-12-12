@@ -12,6 +12,7 @@ import {
   stepChange,
   stepGridOf,
   tracksOf,
+  unfoldSteps,
 } from ".";
 
 const drums = () =>
@@ -469,6 +470,60 @@ describe("Sequence of clips, as an arrangement holds them", () => {
     ).toStrictEqual([
       ["Bass", ["Groove"]],
       ["Keys", ["Chords"]],
+    ]);
+  });
+});
+
+describe("rows of their own lengths", () => {
+  const rows = () =>
+    createSequence(
+      {
+        id: "beat",
+        kind: "steps",
+        label: "Beat",
+        lanes: [
+          { id: "kick", label: "Kick" },
+          { id: "hat", label: "Hat", steps: 3 },
+        ],
+        length: 2,
+        step: 0.25,
+      },
+      {
+        items: [
+          { id: "k", lane: "kick", length: 0.25, start: 0 },
+          { id: "h", lane: "hat", length: 0.25, start: 0.25 },
+        ],
+      }
+    );
+
+  it("draws a row as long as it plays", () => {
+    const grid = stepGridOf(rows());
+    expect(grid.pattern.map((row) => row.length)).toStrictEqual([8, 3]);
+    expect(grid.pattern[1]).toStrictEqual([false, true, false]);
+  });
+
+  it("refuses a step past a row's end", () => {
+    const beat = rows();
+    const done = beat.edit([
+      { item: { lane: "hat", length: 0.25, start: 0.75 }, type: "add" },
+    ]);
+    expect(done.ok).toBe(false);
+    expect(
+      beat.edit([
+        { item: { lane: "hat", length: 0.25, start: 0.5 }, type: "add" },
+      ]).ok
+    ).toBe(true);
+  });
+
+  it("plays a short row again from its own end, starting again with the sequence", () => {
+    const played = unfoldSteps(rows())
+      .filter((item) => item.lane === "hat")
+      .map((item) => [item.id, item.start]);
+    // Every three sixteenths across two beats: the second sixteenth of each turn.
+    expect(played).toStrictEqual([
+      ["h", 0.25],
+      ["h@1", 1],
+      ["h@2", 1.75],
     ]);
   });
 });
