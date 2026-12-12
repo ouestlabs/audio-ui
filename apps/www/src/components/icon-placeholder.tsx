@@ -1,7 +1,5 @@
-import * as React from "react";
-import { lazy, Suspense } from "react";
+import { type ComponentProps, lazy, Suspense } from "react";
 import type { IconLibraryName } from "shadcn/icons";
-import { DesignSystemContext } from "@/components/customizer/design-system-provider";
 import { useConfig } from "@/hooks/use-config";
 import { useMounted } from "@/hooks/use-mounted";
 import { useDesignSystemSearchParams } from "@/lib/design-system/search-params";
@@ -40,15 +38,13 @@ export function IconPlaceholder({
   ...props
 }: {
   [K in IconLibraryName]: string;
-} & React.ComponentProps<"svg">) {
+} & ComponentProps<"svg">) {
   const mounted = useMounted();
-  const context = React.use(DesignSystemContext);
   const [params] = useDesignSystemSearchParams();
   const [config] = useConfig();
 
-  // Priority: Context (includes overrides) > URL Params > LocalStorage Config
-  const iconLibraryValue =
-    context?.iconLibrary ?? params.iconLibrary ?? config.iconLibrary;
+  // The URL's choice first, the saved one after.
+  const iconLibraryValue = params.iconLibrary ?? config.iconLibrary;
   const iconName = props[iconLibraryValue];
 
   if (!(iconName && mounted)) {

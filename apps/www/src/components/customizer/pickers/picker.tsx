@@ -34,6 +34,14 @@ function usePickerSide(isMobile: boolean) {
   return isMobile ? "top" : side;
 }
 
+/** What a picker's row looks like, for one whose popup is no menu. */
+const pickerTriggerClassName =
+  "site-rounded-xl md:site-rounded-lg in-data-[slot=sheet-content]:site-rounded-lg relative w-[160px] shrink-0 touch-manipulation select-none border border-site-foreground/10 bg-site-muted/50 p-2 font-site-sans hover:bg-site-muted disabled:opacity-50 data-open:bg-site-muted md:w-full in-data-[slot=sheet-content]:w-full md:border-transparent in-data-[slot=sheet-content]:border-transparent md:bg-transparent in-data-[slot=sheet-content]:bg-transparent";
+
+/** What a picker's popup looks like: the page's menus, at the width of its row. */
+const pickerPopupClassName =
+  "site-menu cn-menu-target cn-menu-translucent site-rounded-xl z-50 w-[calc(var(--anchor-width)-(--spacing(3.5)))] min-w-32 origin-(--transform-origin) border-0 font-site-sans shadow-md outline-none ring-1 ring-site-foreground/10 md:w-52";
+
 function Picker(props: ComponentProps<typeof Menu>) {
   return <Menu modal="pointer" {...props} />;
 }
@@ -43,13 +51,7 @@ function PickerTrigger({
   ...props
 }: ComponentProps<typeof MenuTrigger>) {
   return (
-    <MenuTrigger
-      className={cn(
-        "site-rounded-xl md:site-rounded-lg in-data-[slot=sheet-content]:site-rounded-lg relative w-[160px] shrink-0 touch-manipulation select-none border border-site-foreground/10 bg-site-muted/50 p-2 font-site-sans hover:bg-site-muted disabled:opacity-50 data-open:bg-site-muted md:w-full in-data-[slot=sheet-content]:w-full md:border-transparent in-data-[slot=sheet-content]:border-transparent md:bg-transparent in-data-[slot=sheet-content]:bg-transparent",
-        className
-      )}
-      {...props}
-    />
+    <MenuTrigger className={cn(pickerTriggerClassName, className)} {...props} />
   );
 }
 
@@ -75,7 +77,8 @@ function PickerContent({
         }
       }
       className={cn(
-        "data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 cn-menu-target no-scrollbar site-rounded-xl z-50 max-h-(--available-height) w-[calc(var(--anchor-width)-(--spacing(3.5)))] min-w-32 origin-(--transform-origin) overflow-y-auto overflow-x-hidden border-0 bg-site-popover p-1 font-site-sans text-site-popover-foreground shadow-md outline-none ring-1 ring-site-foreground/10 duration-100 data-closed:animate-out data-open:animate-in data-closed:overflow-hidden md:w-52",
+        pickerPopupClassName,
+        "data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 no-scrollbar max-h-(--available-height) overflow-y-auto overflow-x-hidden p-1 duration-100 data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
         className
       )}
       side={side}
@@ -301,5 +304,7 @@ export {
   PickerSubContent,
   PickerSubTrigger,
   PickerTrigger,
+  pickerPopupClassName,
+  pickerTriggerClassName,
   usePickerSide,
 };

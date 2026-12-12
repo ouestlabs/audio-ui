@@ -1,12 +1,13 @@
 /**
- * Writes the site's ui components: shadcn's own for the ui-sdk base, as
- * `shadcn add` writes them in a `ui-sdk-nova` project with the site's
- * `components.json`.
+ * Writes the site's ui components: shadcn's own source for the ui-sdk base,
+ * at the version of its CLI here, as shadcn's own preview runs it, and
+ * shadcn's style sheets beside the registry's (`registry/styles`). The
+ * components keep their `cn-*` classes, which the sheet of the style the
+ * customizer picks resolves on the page: the whole site takes the style, the
+ * menu and the rest of what the customizer picks.
  *
- * The CLI runs in a project of its own, in a temporary folder, so it changes
- * none of the site's files but the ones copied back. Its icon library is one
- * it does not know, so it leaves each `IconPlaceholder` in place: the site's
- * draws the library the customizer picks.
+ * Their imports are rewritten as the CLI writes them. Their icons stay
+ * `IconPlaceholder`s: the site's draws the library the customizer picks.
  *
  * Run after `bun run registry:build`: `bun run ui:sync`.
  */
@@ -14,10 +15,9 @@
 import { $ } from "bun";
 
 const WEB = `${import.meta.dir}/..`;
-const ROOT = `${WEB}/../..`;
+const UI = "src/components/ui";
 
-// What the site imports, as shadcn publishes it: the CLI adds what they need,
-// such as the label of a field.
+// What the site and the registry import. What they import comes with them.
 const SHADCN = [
   "accordion",
   "alert",
@@ -51,100 +51,144 @@ const SHADCN = [
   "toggle-group",
   "tooltip",
 ];
-
-// What shadcn's code block brings that the site leaves out: its hook over
-// Shiki, since the site highlights with TanStack Highlight
-// (`use-tanstack-highlighted-code`).
-const LEFT_OUT = {
-  dependencies: new Set(["shiki"]),
-  files: new Set([
-    "src/hooks/use-highlighted-code.ts",
-    "src/lib/highlighter.tsx",
-  ]),
-};
+const STYLES = ["vega", "nova", "maia", "lyra", "mira", "luma", "sera", "rhea"];
 
 const ICON_PLACEHOLDER = '"@/app/(create)/components/icon-placeholder"';
-// The CLI keeps it even with `rsc: false`, and it means nothing to the site.
+// shadcn's site marks its client files, which means nothing to this one.
 const USE_CLIENT = /^"use client";?\s*/;
+const UI_IMPORT = /"@\/registry\/bases\/ui-sdk\/ui\/([a-z-]+)"/g;
+// A hook or a lib of shadcn's site: the site has its own, at the same name.
+const SITE_IMPORT = /"@\/registry\/bases\/ui-sdk\/(hooks|lib)\/([a-z-]+)"/g;
+const LEFT_OVER = /"@\/(?:registry|app)\//;
+// A class a style has nothing to say of.
+const EMPTY_RULE = /\n\s*\.[\w-]+ \{\s*\}/g;
+// The last of a button group, whose outer corners are rounded: not the hidden input ui-sdk puts after a select's trigger.
+const LAST_IN_GROUP = "[&>[data-slot]:not(:has(~[data-slot]))]";
+const LAST_SHOWN_IN_GROUP =
+  "[&>[data-slot]:not([data-slot=select-form-input]):not(:has(~[data-slot]:not([data-slot=select-form-input])))]";
+const PACKAGE_IMPORT = /from "((?:@[^/"]+\/)?[^/".@][^/"]*)/g;
 
-interface Manifest {
-  dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
+const { version } = await Bun.file(
+  `${WEB}/node_modules/shadcn/package.json`
+).json();
+const SOURCE = `https://raw.githubusercontent.com/shadcn-ui/ui/shadcn@${version}/apps/v4/registry`;
+
+async function fromSource(path: string) {
+  const response = await fetch(`${SOURCE}/${path}`);
+  if (!response.ok) {
+    throw new Error(`shadcn ${version} has no ${path} (${response.status})`);
+  }
+  return response.text();
 }
 
-// The project the CLI writes into: the site's dependencies, at the versions
-// the catalog gives them, since the CLI reads Tailwind's to pick its classes.
-const project = (await $`mktemp -d`.text()).trim();
-const site: Manifest = await Bun.file(`${WEB}/package.json`).json();
-const catalog: Record<string, string> = (
-  await Bun.file(`${ROOT}/package.json`).json()
-).workspaces.catalog;
-const dependencies = Object.fromEntries(
-  Object.entries({ ...site.dependencies, ...site.devDependencies }).map(
-    ([name, range]) => [name, range === "catalog:" ? catalog[name] : range]
+/** The sources of `names` and of what they import, fetched a level at a time. */
+async function withImports(
+  names: Iterable<string>,
+  found = new Map<string, string>()
+): Promise<Map<string, string>> {
+  const fresh = [...new Set(names)].filter((name) => !found.has(name));
+  if (fresh.length === 0) {
+    return found;
+  }
+  const fetched = await Promise.all(
+    fresh.map((name) => fromSource(`bases/ui-sdk/ui/${name}.tsx`))
+  );
+  const imported: string[] = [];
+  for (const [index, name] of fresh.entries()) {
+    const source = fetched[index] as string;
+    found.set(name, source);
+    for (const [, dependency] of source.matchAll(UI_IMPORT)) {
+      imported.push(dependency as string);
+    }
+  }
+  return withImports(imported, found);
+}
+
+const sources = await withImports(SHADCN);
+
+// What shadcn's ui needs, the site must have.
+const site = await Bun.file(`${WEB}/package.json`).json();
+const installed = new Set([
+  ...Object.keys(site.dependencies ?? {}),
+  ...Object.keys(site.devDependencies ?? {}),
+]);
+const missing = new Set<string>();
+for (const source of sources.values()) {
+  for (const [, specifier] of source.matchAll(PACKAGE_IMPORT)) {
+    const name = (specifier as string).startsWith("@")
+      ? (specifier as string).split("/").slice(0, 2).join("/")
+      : (specifier as string).split("/")[0];
+    if (name && !installed.has(name)) {
+      missing.add(name);
+    }
+  }
+}
+const siteModules = new Set(
+  [...sources.values()].flatMap((source) =>
+    [...source.matchAll(SITE_IMPORT)].map(
+      ([, folder, name]) => `${folder}/${name}`
+    )
   )
 );
-const config = await Bun.file(`${WEB}/components.json`).json();
-await Bun.write(
-  `${project}/package.json`,
-  JSON.stringify({ dependencies, name: "site-ui", private: true })
-);
-await Bun.write(
-  `${project}/components.json`,
-  JSON.stringify({
-    ...config,
-    iconLibrary: "placeholder",
-    tailwind: { ...config.tailwind, css: "src/globals.css" },
+const lacking = await Promise.all(
+  [...siteModules].map(async (module) => {
+    const [ts, tsx] = await Promise.all([
+      Bun.file(`${WEB}/src/${module}.ts`).exists(),
+      Bun.file(`${WEB}/src/${module}.tsx`).exists(),
+    ]);
+    return ts || tsx ? null : `@/${module}`;
   })
 );
-await Bun.write(
-  `${project}/tsconfig.json`,
-  JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"] } } })
-);
-await Bun.write(`${project}/src/globals.css`, '@import "tailwindcss";\n');
-
-await $`${WEB}/node_modules/.bin/shadcn add ${SHADCN} --yes --overwrite --silent`
-  .cwd(project)
-  .quiet();
-
-const added: Manifest = await Bun.file(`${project}/package.json`).json();
-const missing = Object.keys(added.dependencies ?? {}).filter(
-  (name) => !(name in dependencies || LEFT_OUT.dependencies.has(name))
-);
-if (missing.length > 0) {
-  throw new Error(`The site lacks what shadcn's ui needs: ${missing}`);
+for (const module of lacking) {
+  if (module) {
+    missing.add(module);
+  }
+}
+if (missing.size > 0) {
+  throw new Error(`The site lacks what shadcn's ui needs: ${[...missing]}`);
 }
 
-const written = await Array.fromAsync(
-  new Bun.Glob("src/**/*.{ts,tsx}").scan({ cwd: project })
-);
-const fromShadcn = await Promise.all(
-  written.map(async (file) => {
-    if (LEFT_OUT.files.has(file)) {
-      return [];
+const uiPaths = await Promise.all(
+  [...sources].map(async ([name, source]) => {
+    const content = source
+      .replace(USE_CLIENT, "")
+      .replaceAll(ICON_PLACEHOLDER, '"@/components/icon-placeholder"')
+      .replace(UI_IMPORT, '"@/components/ui/$1"')
+      .replace(SITE_IMPORT, '"@/$1/$2"');
+    if (LEFT_OVER.test(content)) {
+      throw new Error(`shadcn's ${name} imports a file of its own site`);
     }
-    if (!file.startsWith("src/components/ui/")) {
-      // A hook or a lib the ui uses: the site has its own.
-      if (!(await Bun.file(`${WEB}/${file}`).exists())) {
-        throw new Error(
-          `shadcn's ui needs ${file}, which the site has none of`
-        );
-      }
-      return [];
-    }
-    const content = await Bun.file(`${project}/${file}`).text();
-    await Bun.write(
-      `${WEB}/${file}`,
-      content
-        .replace(USE_CLIENT, "")
-        .replaceAll(ICON_PLACEHOLDER, '"@/components/icon-placeholder"')
-    );
-    return [file];
+    const path = `${UI}/${name}.tsx`;
+    await Bun.write(`${WEB}/${path}`, content);
+    return path;
   })
 );
-await $`rm -rf ${project}`.quiet();
+// A component the site no longer imports goes.
+const present = await Array.fromAsync(
+  new Bun.Glob("*.tsx").scan(`${WEB}/${UI}`)
+);
+await Promise.all(
+  present
+    .filter((file) => !sources.has(file.slice(0, -".tsx".length)))
+    .map((file) => Bun.file(`${WEB}/${UI}/${file}`).delete())
+);
 
-const paths = fromShadcn.flat();
+// shadcn's style sheets, which resolve the `cn-*` classes by style, here and
+// in the registry's own items.
+const stylePaths = await Promise.all(
+  STYLES.map(async (style) => {
+    const path = `src/registry/styles/style-${style}.css`;
+    await Bun.write(
+      `${WEB}/${path}`,
+      (await fromSource(`styles/style-${style}.css`))
+        .replace(EMPTY_RULE, "")
+        .replaceAll(LAST_IN_GROUP, LAST_SHOWN_IN_GROUP)
+    );
+    return path;
+  })
+);
+
+const paths = [...uiPaths, ...stylePaths];
 // Formatted like the rest of the repository, so a sync shows what changed.
-await $`bunx biome check --write ${paths}`.cwd(WEB).quiet().nothrow();
-console.log(`Wrote ${paths.length} files`);
+await $`bunx biome check --write ${paths}`.cwd(WEB).quiet();
+console.log(`Wrote ${paths.length} files from shadcn ${version}`);

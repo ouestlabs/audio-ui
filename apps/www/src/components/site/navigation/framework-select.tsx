@@ -34,7 +34,7 @@ export function LogoOf({ id }: { id: FrameworkId }) {
 function FrameworkBadge({ id }: { id: FrameworkId }) {
   const Logo = LOGOS[id];
   return (
-    <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background">
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background group-focus/dropdown-menu-item:border-current/20 group-focus/dropdown-menu-item:bg-transparent">
       <Logo aria-hidden="true" className="size-4" />
     </span>
   );

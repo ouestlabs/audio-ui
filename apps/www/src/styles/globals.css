@@ -150,8 +150,29 @@
   --invert-foreground: var(--color-zinc-50);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
-  --icon-accent: var(--primary);
+  --icon-accent: currentColor;
   --icon-record: var(--destructive);
+}
+
+/*
+ * A glyph's accent is the theme's primary, told from its ink so it shows on any
+ * surface, a dark menu or a button filled with that primary: as it is under a
+ * dark ink, not too light, and lifted toward a light one. A theme with no color
+ * has no accent but the ink.
+ */
+@supports (color: oklch(from currentColor l c h)) {
+  :root {
+    --icon-accent: oklch(
+      from
+        color-mix(
+          in oklab,
+          oklch(from currentColor l c h / clamp(0.001, (l - 0.5) * 1000, 1)),
+          oklch(from var(--primary) min(l, 0.55) c h / clamp(0, c * 20, 1))
+        )
+        l c h /
+      1
+    );
+  }
 }
 
 .dark {
@@ -197,6 +218,8 @@
   --warning-foreground: var(--color-yellow-600);
   --invert: var(--color-zinc-700);
   --invert-foreground: var(--color-zinc-50);
+  /* Read again for an inverted menu, dark on a light page. */
+  --icon-record: var(--destructive);
 }
 
 @layer base {
@@ -239,6 +262,39 @@
   :where(a, .underline) {
     text-decoration-skip-ink: auto;
     text-underline-position: from-font;
+  }
+}
+
+/* What shadcn's ui marks with a class its style sheets leave to the page, as shadcn's own site styles it: the heading font, and the icons a right-to-left page mirrors. */
+@layer base {
+  .cn-font-heading {
+    @apply font-heading;
+  }
+
+  .cn-rtl-flip {
+    @apply rtl:rotate-180;
+  }
+}
+
+/* A highlighted item colors what is in it. In a project shadcn's classes are utilities, which win over the content's own colors; here its style sheets are a layer under them. */
+@layer utilities {
+  :is(
+      .cn-dropdown-menu-checkbox-item,
+      .cn-dropdown-menu-radio-item,
+      .style-mira .cn-context-menu-checkbox-item,
+      .style-mira .cn-context-menu-radio-item
+    ):focus
+    *,
+  .cn-context-menu-item:focus:not([data-variant="destructive"]) > svg,
+  :is(
+      .cn-dropdown-menu-item,
+      .cn-dropdown-menu-sub-trigger,
+      .cn-select-item,
+      .style-mira .cn-context-menu-item,
+      .style-mira .cn-context-menu-sub-trigger
+    ):focus:not([data-variant="destructive"])
+    * {
+    color: var(--accent-foreground);
   }
 }
 
@@ -288,9 +344,9 @@
 }
 
 /* A translucent menu blurs its own box: shadcn's menus blur a ::before laid over them, which in a scrolling menu scrolls away with the items and leaves the page showing through past the first screenful. */
-[class~="before:backdrop-blur-2xl"] {
+.cn-menu-translucent {
   backdrop-filter: blur(var(--blur-2xl)) saturate(150%);
 }
-[class~="before:backdrop-blur-2xl"]::before {
+.cn-menu-translucent::before {
   backdrop-filter: none;
 }

@@ -6,10 +6,9 @@ import {
 } from "shadcn/preset";
 import { DEFAULT_CONFIG } from "@/registry/config";
 
-/** What a preset code holds: the design system choices, and nothing about the page. */
+/** What a preset code holds: the design system choices, and nothing about the page. The chart colors, which the timeline's tracks and the waveform's marks are drawn in, are the theme's. */
 export const PRESET_KEYS = [
   "baseColor",
-  "chartColor",
   "font",
   "fontHeading",
   "iconLibrary",
@@ -29,14 +28,22 @@ export function getPresetCode(values: Partial<Record<PresetKey, string>>) {
   for (const key of PRESET_KEYS) {
     full[key] = values[key] ?? DEFAULT_CONFIG[key];
   }
-  return encodePreset(full as Partial<PresetConfig>);
+  return encodePreset({
+    ...full,
+    chartColor: full.theme,
+  } as Partial<PresetConfig>);
 }
 
 export const DEFAULT_PRESET_CODE = getPresetCode({});
 
 /** The design a code stands for, or null when it is not a code. */
 export function readPresetCode(code: string): PresetValues | null {
-  return isPresetCode(code) ? decodePreset(code) : null;
+  const decoded = isPresetCode(code) ? decodePreset(code) : null;
+  if (!decoded) {
+    return null;
+  }
+  const { chartColor: _, ...design } = decoded;
+  return design;
 }
 
 const PRESET_FLAG = /^--preset\s+(.+)$/i;

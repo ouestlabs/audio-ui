@@ -38,6 +38,7 @@
   align-items: center;
   justify-content: center;
   border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -171,6 +172,7 @@
   align-items: center;
   justify-content: center;
   border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -342,6 +344,7 @@
   align-items: center;
   justify-content: center;
   border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -472,6 +475,7 @@
   align-items: center;
   justify-content: center;
   border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -613,6 +617,7 @@
   align-items: center;
   justify-content: center;
   border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -716,6 +721,7 @@
   align-items: center;
   justify-content: center;
   border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -849,6 +855,7 @@
   align-items: center;
   justify-content: center;
   border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;
@@ -995,6 +1002,7 @@
   align-items: center;
   justify-content: center;
   border-radius: min(var(--radius-md), 12px);
+  border-radius: var(--radius);
   border-style: var(--tw-border-style);
   border-width: 1px;
   border-color: transparent;

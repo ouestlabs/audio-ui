@@ -10,10 +10,10 @@ import {
 import { type SiteSection, useSiteSections } from "@/hooks/use-sidebar-groups";
 import type { source } from "@/lib/docs/content/source";
 
-/** A section's glyph in a small bordered square. */
+/** A section's glyph in a small bordered square, which takes the ground of the item it is highlighted in. */
 function SectionBadge({ current, id }: { current: boolean; id: string }) {
   return (
-    <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background">
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background group-focus/dropdown-menu-item:border-current/20 group-focus/dropdown-menu-item:bg-transparent">
       <SectionIcon current={current} id={id} />
     </span>
   );

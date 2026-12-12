@@ -1,5 +1,5 @@
+import { useShortcut } from "@ui-sdk/react/shortcuts";
 import * as React from "react";
-import { ACTION_BUTTON_CLASS } from "@/components/customizer/actions/action-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,13 +13,18 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
-import { useConfig } from "@/hooks/use-config";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { useSetChoices } from "@/hooks/use-design";
 import {
   parsePresetInput,
   readPresetCode,
 } from "@/lib/design-system/preset-code";
-import { useDesignSystemSearchParams } from "@/lib/design-system/search-params";
 import { trackEvent } from "@/lib/events";
+import { outsideTypeahead } from "@/lib/site/outside-typeahead";
 
 const EXAMPLE = "b4iTmardw";
 
@@ -27,8 +32,7 @@ const EXAMPLE = "b4iTmardw";
 export function OpenPreset() {
   const [open, setOpen] = React.useState(false);
   const [input, setInput] = React.useState("");
-  const [, setParams] = useDesignSystemSearchParams();
-  const [, setConfig] = useConfig();
+  const setChoices = useSetChoices();
 
   const code = React.useMemo(() => parsePresetInput(input), [input]);
   const invalid = input.trim().length > 0 && code === null;
@@ -53,57 +57,33 @@ export function OpenPreset() {
       if (!design) {
         return;
       }
-      setConfig((previous) => ({ ...previous, ...design }));
-      setParams(design);
+      setChoices(design);
       trackEvent({ name: "open_preset", properties: { preset: code } });
       handleOpenChange(false);
     },
-    [code, handleOpenChange, setConfig, setParams]
+    [code, handleOpenChange, setChoices]
   );
-
-  React.useEffect(() => {
-    const down = (event: KeyboardEvent) => {
-      if (
-        (event.key !== "o" && event.key !== "O") ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey
-      ) {
-        return;
-      }
-      const { target } = event;
-      if (
-        (target instanceof HTMLElement && target.isContentEditable) ||
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement
-      ) {
-        return;
-      }
-      event.preventDefault();
-      setOpen(true);
-    };
-    document.addEventListener("keydown", down);
-    return () => document.removeEventListener("keydown", down);
-  }, []);
+  useShortcut("o", () => setOpen(true), {
+    description: "Open a preset",
+    when: outsideTypeahead,
+  });
 
   return (
     <Dialog onOpenChange={handleOpenChange} open={open}>
-      <DialogTrigger
-        render={
-          <Button className={ACTION_BUTTON_CLASS} size="sm" variant="ghost" />
-        }
-      >
-        <div className="flex flex-col justify-start text-left">
-          <div className="text-site-muted-foreground text-xs">Import</div>
-          <div className="font-medium text-site-foreground text-sm">
-            Open Preset
-          </div>
-        </div>
-        <Kbd className="hidden bg-site-foreground/10 text-site-foreground md:flex in-data-[slot=sheet-content]:flex">
-          O
-        </Kbd>
-      </DialogTrigger>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DialogTrigger
+              render={<Button aria-keyshortcuts="o" variant="outline" />}
+            />
+          }
+        >
+          Open Preset
+        </TooltipTrigger>
+        <TooltipContent className="flex items-center gap-2 pr-1">
+          Load a saved design <Kbd>O</Kbd>
+        </TooltipContent>
+      </Tooltip>
       <DialogContent>
         <form onSubmit={handleSubmit}>
           <DialogHeader>

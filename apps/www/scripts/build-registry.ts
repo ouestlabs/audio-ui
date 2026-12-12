@@ -138,6 +138,8 @@ const STYLE_WRAPPER = /\.style-[a-z]+\s*\{([\s\S]*)\}\s*$/;
 const APPLY_RULE = /\.([a-zA-Z0-9_-]+)\s*\{\s*@apply\s+([^;]+);\s*\}/g;
 const CN_CLASS = /\bcn-[a-zA-Z0-9_-]+\b/;
 const CN_CLASSES = new RegExp(CN_CLASS.source, "g");
+// The color and surface of menus made in TypeScript (`MENU_LOOK`): the customizer's on the site, the theme's popover in a project, since the shadcn CLI writes `menuColor` in JSX alone.
+const MENU_LOOK = '"cn-menu-target cn-menu-translucent"';
 const EXPORT_DEFAULT = /export default/g;
 // What a file installed beside it is imported as, `@/components/audio-ui/…`: `$lib/…` in Svelte.
 const INSTALLED_AUDIO_UI = /"@\/components\/audio-ui\//g;
@@ -466,7 +468,10 @@ async function buildFile(
   // 1. Style-specific classNames (style-vega:bg-white becomes bg-white)
   content = transformStyleClassNames(content, build.name);
   // 2. cn-* placeholder classes become their utility classes
-  content = expandCnClasses(content, build.cnClasses);
+  content = expandCnClasses(
+    content.replaceAll(MENU_LOOK, '""'),
+    build.cnClasses
+  );
   content = toUiSdkAttributes(content);
   // 3. Import paths become the paths the files land at
   content = transformImportPaths(content);

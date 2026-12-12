@@ -29,7 +29,7 @@ export function Command({ code }: { code: string }) {
   return (
     <figure className="" data-not-typeset="" data-rehype-pretty-code-figure="">
       <pre
-        className="scrollbar-y min-w-0 overflow-x-auto py-3.5 pr-14 pl-4 outline-none has-data-[slot=tabs]:px-0 has-data-[slot=tabs]:py-0 th-code th-code--shell"
+        className="scrollbar-y min-w-0 overflow-x-auto py-3.5 pr-14 pl-4 outline-none has-data-code-command:p-0! th-code th-code--shell"
         data-language="shell"
       >
         {commands ? (
@@ -74,7 +74,7 @@ function keyOf(part: InstallPart) {
 }
 
 /** A prompt to copy, drawn as a fence of the page is, with no package manager to choose. */
-function Prompt({ text }: { text: string }) {
+export function Prompt({ text }: { text: string }) {
   return (
     <figure className="" data-not-typeset="" data-rehype-pretty-code-figure="">
       <pre

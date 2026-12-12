@@ -31,13 +31,13 @@ function Slider({
       value={value}
       {...props}
     >
-      <SliderControl className="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col">
-        <SliderTrack className="relative grow overflow-hidden rounded-full bg-muted select-none data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1">
-          <SliderIndicator className="bg-primary select-none data-horizontal:h-full data-vertical:w-full" />
+      <SliderControl className="cn-slider relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:w-auto data-vertical:flex-col">
+        <SliderTrack className="cn-slider-track relative grow overflow-hidden select-none">
+          <SliderIndicator className="cn-slider-range select-none data-horizontal:h-full data-vertical:w-full" />
         </SliderTrack>
         {Array.from({ length: _values.length }, (_, index) => (
           <SliderThumb
-            className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
+            className="cn-slider-thumb block shrink-0 select-none disabled:pointer-events-none disabled:opacity-50"
             key={index}
           />
         ))}

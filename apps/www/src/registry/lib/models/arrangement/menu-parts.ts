@@ -11,10 +11,12 @@ import type { UiPopoverElement } from "@ui-sdk/web/popover";
 import { CLIP_COLORS, wearable } from "../sequence";
 import { CLIP_HUES, hueOf } from "./clip-look";
 
-/** What an arrangement's own menus are made of, ui-sdk's elements, the same in every view: the style's shape, inverted and translucent. */
+/** What an arrangement's own menus are made of, ui-sdk's elements, the same in every view: the style's shape, in the menus' color and surface. */
 
-export const POPUP_CLASS =
-  "dark cn-dropdown-menu-content cn-menu-translucent origin-(--transform-origin) isolate border-0 outline-none max-h-(--available-height) min-w-44 overflow-y-auto overscroll-contain scrollbar-none p-1 transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0";
+/** The menus' color and surface: the theme's popover while it is empty. The shadcn CLI writes a project's `menuColor` into the menus made in JSX, and these are not: set them alike here, with `dark` for inverted ones. */
+const MENU_LOOK = "cn-menu-target cn-menu-translucent";
+
+export const POPUP_CLASS = `${MENU_LOOK} cn-dropdown-menu-content origin-(--transform-origin) isolate border-0 outline-none max-h-(--available-height) min-w-44 overflow-y-auto overscroll-contain scrollbar-none p-1 transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0`;
 
 /** A hint's classes, as the transport's and the React `TooltipContent` and `TooltipShortcut`. */
 export const HINT_CLASS =
@@ -22,7 +24,7 @@ export const HINT_CLASS =
 export const HINT_SHORTCUT_CLASS =
   "-my-0.5 ms-0.5 -me-2 inline-flex h-5 rounded-sm min-w-5 shrink-0 items-center justify-center whitespace-nowrap bg-background px-1.5 font-medium font-mono text-foreground text-xs empty:hidden";
 export const ITEM_CLASS =
-  "cn-dropdown-menu-item relative flex! w-full cursor-default select-none items-center outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground data-disabled:opacity-50";
+  "group/item cn-dropdown-menu-item relative flex! w-full cursor-default select-none items-center outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground data-disabled:opacity-50";
 
 /** A glyph of the package, as the menus draw it. */
 export const glyphOf = (glyph: Glyph) =>
@@ -107,9 +109,8 @@ export function itemOf(
   return item;
 }
 
-/** The colour picker's popup, as the style draws a popover, inverted and translucent as the menus, as wide as its area. */
-const PICKER_CLASS =
-  "dark cn-popover-content cn-menu-translucent origin-(--transform-origin) isolate w-60 border-0 p-2.5 outline-none transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0";
+/** The colour picker's popup, as the style draws a popover, in the menus' color and surface, as wide as its area. */
+const PICKER_CLASS = `${MENU_LOOK} cn-popover-content origin-(--transform-origin) isolate w-60 border-0 p-2.5 outline-none transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0`;
 /** A hue among the picker's swatches, the button its element holds: ringed while it is the colour. */
 const SWATCH_CLASS =
   "block size-6 rounded-md style-lyra:rounded-none ring-1 ring-foreground/15 outline-none [background:var(--color-picker-color)] focus-visible:ring-2 focus-visible:ring-ring data-[selected]:ring-2 data-[selected]:ring-foreground";

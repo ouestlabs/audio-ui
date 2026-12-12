@@ -1,6 +1,7 @@
 import * as React from "react";
 import { CopyCss } from "@/components/customizer/actions/copy-css";
 import { CopyPreset } from "@/components/customizer/actions/copy-preset";
+import { GetCode } from "@/components/customizer/actions/get-code";
 import { OpenPreset } from "@/components/customizer/actions/open-preset";
 import { RandomButton } from "@/components/customizer/actions/random-button";
 import { ResetButton } from "@/components/customizer/actions/reset-button";
@@ -11,7 +12,6 @@ import {
 } from "@/components/customizer/look/look-pickers";
 import { MenuAccentPicker } from "@/components/customizer/pickers/accent-picker";
 import { BaseColorPicker } from "@/components/customizer/pickers/base-color-picker";
-import { ChartColorPicker } from "@/components/customizer/pickers/chart-color-picker";
 import { ComponentLibrary } from "@/components/customizer/pickers/component-library";
 import { FontPicker } from "@/components/customizer/pickers/font-picker";
 import { IconLibraryPicker } from "@/components/customizer/pickers/icon-library-picker";
@@ -30,7 +30,6 @@ import { useConfig } from "@/hooks/use-config";
 import { useCustomizerScope } from "@/hooks/use-customizer-scope";
 import { useSkin } from "@/hooks/use-skin";
 import { ELEMENT_CHOICES } from "@/lib/design-system/customizer-scope";
-import { FONT_HEADING_OPTIONS, FONTS } from "@/lib/design-system/fonts";
 import { AXIS_ORDER } from "@/lib/design-system/look";
 import { useDesignSystemSearchParams } from "@/lib/design-system/search-params";
 import { getThemesForBaseColor, STYLES } from "@/registry/config";
@@ -38,14 +37,11 @@ import { getThemesForBaseColor, STYLES } from "@/registry/config";
 interface CustomizerSidebarContentProps {
   anchorRef: React.RefObject<HTMLDivElement | null>;
   isMobile: boolean;
-  /** `list` stacks the choices down a column; `strip` lays them in one row to swipe along, for a short panel. */
-  layout?: "list" | "strip";
 }
 
 export function CustomizerSidebarContent({
   isMobile,
   anchorRef,
-  layout = "list",
 }: CustomizerSidebarContentProps) {
   const [params] = useDesignSystemSearchParams();
   const [config] = useConfig();
@@ -57,7 +53,6 @@ export function CustomizerSidebarContent({
     [effectiveBaseColor]
   );
 
-  const strip = layout === "strip";
   const [skin] = useSkin();
   // The skin and, for a skin of material, the axes it is made of: Digital has none.
   const look = (
@@ -104,18 +99,15 @@ export function CustomizerSidebarContent({
         isMobile={isMobile}
         themes={availableThemes}
       />
-      <ChartColorPicker anchorRef={anchorRef} isMobile={isMobile} />
       <IconLibraryPicker anchorRef={anchorRef} isMobile={isMobile} />
       <FontPicker
         anchorRef={anchorRef}
-        fonts={FONT_HEADING_OPTIONS}
         isMobile={isMobile}
         label="Heading"
         param="fontHeading"
       />
       <FontPicker
         anchorRef={anchorRef}
-        fonts={FONTS}
         isMobile={isMobile}
         label="Font"
         param="font"
@@ -125,64 +117,50 @@ export function CustomizerSidebarContent({
       <MenuAccentPicker anchorRef={anchorRef} isMobile={isMobile} />
     </>
   );
-  const actions = forElements ? (
-    <>
-      <CopyCss />
-      <RandomButton choices={ELEMENT_CHOICES} />
-      <ResetButton />
-    </>
-  ) : (
-    <>
-      <CopyPreset />
-      <OpenPreset />
-      <RandomButton />
-      <ResetButton />
-    </>
-  );
-
   return (
     <>
-      <div
-        className={
-          strip
-            ? "no-scrollbar scroll-fade-x snap-x overflow-x-auto overflow-y-hidden overscroll-x-contain"
-            : "scroll-fade-y no-scrollbar min-h-0 flex-1 overflow-y-auto"
-        }
-      >
-        {strip ? (
-          <div className="flex w-max flex-row gap-2 p-2">
-            {look}
-            {pickers}
-            {actions}
-          </div>
-        ) : (
-          <Tabs className="p-2" defaultValue="look">
-            <TabsList className="w-full">
-              <TabsTrigger value="look">Look</TabsTrigger>
-              <TabsTrigger value="component">Component</TabsTrigger>
-            </TabsList>
-            <TabsContent value="look">
-              <FieldGroup className="flex flex-col gap-0">
-                {look}
-                <p className="px-2.5 pt-4 pb-1 font-medium text-site-muted-foreground text-xs">
+      <div className="scroll-fade-y no-scrollbar min-h-0 flex-1 overflow-y-auto">
+        <Tabs className="p-2" defaultValue="look">
+          <TabsList className="w-full">
+            <TabsTrigger value="look">Look</TabsTrigger>
+            <TabsTrigger value="component">Component</TabsTrigger>
+          </TabsList>
+          <TabsContent value="look">
+            <FieldGroup className="flex flex-col gap-0">
+              {look}
+              <div className="flex items-center justify-between pt-3 pr-2 pb-1 pl-2.5">
+                <p className="font-medium text-site-muted-foreground text-xs">
                   Design system
                 </p>
-                {pickers}
-              </FieldGroup>
-            </TabsContent>
-            <TabsContent value="component">
-              <FieldGroup className="flex flex-col gap-0">
-                <ComponentPickers anchorRef={anchorRef} isMobile={isMobile} />
-              </FieldGroup>
-            </TabsContent>
-          </Tabs>
+                <ResetButton />
+              </div>
+              {pickers}
+            </FieldGroup>
+          </TabsContent>
+          <TabsContent value="component">
+            <FieldGroup className="flex flex-col gap-0">
+              <ComponentPickers anchorRef={anchorRef} isMobile={isMobile} />
+            </FieldGroup>
+          </TabsContent>
+        </Tabs>
+      </div>
+      <div className="mt-auto flex shrink-0 flex-col gap-2 p-3">
+        {forElements ? (
+          <>
+            <CopyCss />
+            <RandomButton choices={ELEMENT_CHOICES} />
+          </>
+        ) : (
+          <>
+            <CopyPreset />
+            <div className="flex flex-wrap gap-2 *:flex-auto">
+              <OpenPreset />
+              <RandomButton />
+            </div>
+            <GetCode />
+          </>
         )}
       </div>
-      {!strip && (
-        <div className="mt-auto flex shrink-0 flex-col gap-0 p-3">
-          {actions}
-        </div>
-      )}
     </>
   );
 }

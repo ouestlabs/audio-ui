@@ -1,6 +1,5 @@
 import { CheckIcon, CopyIcon } from "@audio-ui/icons/react";
-import * as React from "react";
-import { ACTION_BUTTON_CLASS } from "@/components/customizer/actions/action-button";
+import { useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { usePresetCode } from "@/hooks/use-preset-code";
@@ -11,7 +10,7 @@ export function CopyPreset() {
   const code = usePresetCode();
   const { copyToClipboard, isCopied } = useCopyToClipboard();
 
-  const handleClick = React.useCallback(() => {
+  const handleClick = useCallback(() => {
     copyToClipboard(`--preset ${code}`);
     trackEvent({ name: "copy_preset_command", properties: { preset: code } });
   }, [code, copyToClipboard]);
@@ -19,17 +18,14 @@ export function CopyPreset() {
   return (
     <Button
       aria-label={`Copy preset ${code}`}
-      className={ACTION_BUTTON_CLASS}
+      className="justify-between"
       onClick={handleClick}
-      size="sm"
-      variant="ghost"
+      variant="outline"
     >
-      <div className="flex min-w-0 flex-col justify-start text-left">
-        <div className="text-site-muted-foreground text-xs">Preset</div>
-        <div className="truncate font-medium text-site-foreground text-sm">
-          {isCopied ? "Copied" : `--preset ${code}`}
-        </div>
-      </div>
+      {/* A code reads by its case, whatever a style does to its buttons' text. */}
+      <span className="truncate font-site-mono font-normal text-xs normal-case tracking-normal">
+        {isCopied ? "Copied" : `--preset ${code}`}
+      </span>
       {isCopied ? (
         <CheckIcon aria-hidden="true" />
       ) : (

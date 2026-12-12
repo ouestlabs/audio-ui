@@ -1,6 +1,6 @@
 import { MenuIcon } from "@audio-ui/icons/react";
 import { usePreference } from "@ui-sdk/react/preferences";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback } from "react";
 import { LockButton } from "@/components/customizer/actions/lock-button";
 import {
   Picker,
@@ -13,19 +13,15 @@ import {
   PickerTrigger,
   usePickerSide,
 } from "@/components/customizer/pickers/picker";
-import { useConfig } from "@/hooks/use-config";
+import { useDesign, useSetChoices } from "@/hooks/use-design";
 import { useMounted } from "@/hooks/use-mounted";
-import {
-  isTranslucentMenuColor,
-  useDesignSystemSearchParams,
-} from "@/lib/design-system/search-params";
+import { isTranslucentMenu } from "@/lib/design-system/design-rules";
 import { colorScheme } from "@/lib/site/color-scheme";
 import type { MenuColorValue } from "@/registry/config";
 
 // ── Types ──
 
 type ColorChoice = "default" | "inverted";
-type SurfaceChoice = "solid" | "translucent";
 
 // ── Helpers ──
 
@@ -57,79 +53,35 @@ export function MenuColorPicker({
 }) {
   const { resolved: resolvedTheme } = usePreference(colorScheme);
   const mounted = useMounted();
-  const [params, setParams] = useDesignSystemSearchParams();
-  const [config, setConfig] = useConfig();
-  const menuColorValue = params.menuColor ?? config.menuColor;
+  const { menuColor } = useDesign();
+  const setChoices = useSetChoices();
   const isDark = mounted && resolvedTheme === "dark";
 
-  const lastSolidMenuAccentRef = useRef(params.menuAccent);
+  const colorChoice: ColorChoice = menuColor.startsWith("inverted")
+    ? "inverted"
+    : "default";
+  const translucent = isTranslucentMenu(menuColor);
+  const currentMenu = MENU_OPTIONS.find((m) => m.value === menuColor);
 
-  const colorChoice: ColorChoice =
-    menuColorValue === "inverted" || menuColorValue === "inverted-translucent"
-      ? "inverted"
-      : "default";
-
-  const surfaceChoice: SurfaceChoice =
-    menuColorValue === "default-translucent" ||
-    menuColorValue === "inverted-translucent"
-      ? "translucent"
-      : "solid";
-
-  const currentMenu = MENU_OPTIONS.find((m) => m.value === menuColorValue);
-
-  useEffect(() => {
-    if (surfaceChoice === "solid") {
-      lastSolidMenuAccentRef.current = params.menuAccent;
-    }
-  }, [params.menuAccent, surfaceChoice]);
-
-  const setColor = useCallback(
-    (color: ColorChoice) => {
-      const nextMenuColor = getMenuColorValue(
-        color,
-        surfaceChoice === "translucent"
-      );
-      setParams({
-        menuColor: nextMenuColor,
-        ...(isTranslucentMenuColor(nextMenuColor) && { menuAccent: "subtle" }),
-      });
-      setConfig((prev) => ({ ...prev, menuColor: nextMenuColor }));
-    },
-    [surfaceChoice, setParams, setConfig]
-  );
-
-  const setSurface = useCallback(
-    (choice: SurfaceChoice) => {
-      const isTranslucent = choice === "translucent";
-      const nextMenuColor = getMenuColorValue(colorChoice, isTranslucent);
-      const nextMenuAccent = isTranslucent
-        ? "subtle"
-        : lastSolidMenuAccentRef.current;
-      setParams({
-        menuAccent: nextMenuAccent,
-        menuColor: nextMenuColor,
-      });
-      setConfig((prev) => ({
-        ...prev,
-        menuAccent: nextMenuAccent ?? prev.menuAccent,
-        menuColor: nextMenuColor,
-      }));
-    },
-    [colorChoice, setParams, setConfig]
-  );
   const handleColorChange = useCallback(
-    (value: string) => setColor(value as ColorChoice),
-    [setColor]
+    (value: string) =>
+      setChoices({
+        menuColor: getMenuColorValue(value as ColorChoice, translucent),
+      }),
+    [setChoices, translucent]
   );
   const handleSurfaceChange = useCallback(
-    (value: string) => setSurface(value as SurfaceChoice),
-    [setSurface]
+    (value: string) =>
+      setChoices({
+        menuColor: getMenuColorValue(colorChoice, value === "translucent"),
+      }),
+    [colorChoice, setChoices]
   );
 
   return (
     <div className="group/picker relative">
       <Picker>
-        <PickerTrigger disabled={isDark && colorChoice === "inverted"}>
+        <PickerTrigger>
           <div className="min-w-0 flex-1 pr-10 text-left">
             <div className="text-site-muted-foreground text-xs">Menu</div>
             <div className="truncate font-medium text-site-foreground text-sm">
@@ -168,7 +120,7 @@ export function MenuColorPicker({
             <PickerLabel>Appearance</PickerLabel>
             <PickerRadioGroup
               onValueChange={handleSurfaceChange}
-              value={surfaceChoice}
+              value={translucent ? "translucent" : "solid"}
             >
               <PickerRadioItem closeOnClick={isMobile} value="solid">
                 Solid

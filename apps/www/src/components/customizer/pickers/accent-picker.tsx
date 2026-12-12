@@ -9,9 +9,9 @@ import {
   PickerTrigger,
   usePickerSide,
 } from "@/components/customizer/pickers/picker";
-import { useConfig } from "@/hooks/use-config";
+import { useDesign, useSetChoices } from "@/hooks/use-design";
 import { useMounted } from "@/hooks/use-mounted";
-import { useDesignSystemSearchParams } from "@/lib/design-system/search-params";
+import { isTranslucentMenu } from "@/lib/design-system/design-rules";
 import { MENU_ACCENTS, type MenuAccentValue } from "@/registry/config";
 
 export function MenuAccentPicker({
@@ -22,21 +22,15 @@ export function MenuAccentPicker({
   anchorRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const mounted = useMounted();
-  const [params, setParams] = useDesignSystemSearchParams();
-  const [config, setConfig] = useConfig();
-
-  const menuAccentValue = params.menuAccent ?? config.menuAccent;
+  const { menuAccent, menuColor } = useDesign();
+  const setChoices = useSetChoices();
   const currentAccent = MENU_ACCENTS.find(
-    (accent) => accent.value === menuAccentValue
+    (accent) => accent.value === menuAccent
   );
 
   const handleValueChange = React.useCallback(
-    (value: string) => {
-      const newMenuAccent = value as MenuAccentValue;
-      setParams({ menuAccent: newMenuAccent });
-      setConfig((prev) => ({ ...prev, menuAccent: newMenuAccent }));
-    },
-    [setParams, setConfig]
+    (value: string) => setChoices({ menuAccent: value as MenuAccentValue }),
+    [setChoices]
   );
 
   return (
@@ -100,7 +94,13 @@ export function MenuAccentPicker({
           >
             <PickerGroup>
               {MENU_ACCENTS.map((accent) => (
-                <PickerRadioItem key={accent.value} value={accent.value}>
+                <PickerRadioItem
+                  disabled={
+                    accent.value === "bold" && isTranslucentMenu(menuColor)
+                  }
+                  key={accent.value}
+                  value={accent.value}
+                >
                   {accent.label}
                 </PickerRadioItem>
               ))}

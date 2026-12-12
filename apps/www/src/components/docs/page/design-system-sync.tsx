@@ -2,6 +2,7 @@ import * as React from "react";
 import { useMenuColor } from "@/components/customizer/use-menu-color";
 import { useConfig } from "@/hooks/use-config";
 import { saveDesignSystemBoot } from "@/lib/design-system/boot-cache";
+import { allowedDesign } from "@/lib/design-system/design-rules";
 import { ensurePreviewFontsLoaded, FONTS } from "@/lib/design-system/fonts";
 import { useDesignSystemSearchParams } from "@/lib/design-system/search-params";
 import {
@@ -74,6 +75,7 @@ export function DocsDesignSystemEffects() {
     return FONTS.find((fontOption) => fontOption.value === config.fontHeading);
   }, [config.fontHeading, config.font, selectedFont]);
 
+  const { menuAccent, radius } = allowedDesign(config);
   // The theme's colors and radius, and the base color, so the previews show what the customizer picks.
   React.useLayoutEffect(() => {
     const { body } = document;
@@ -81,9 +83,9 @@ export function DocsDesignSystemEffects() {
     const { cssVars } = buildRegistryTheme({
       ...DEFAULT_CONFIG,
       baseColor: config.baseColor,
-      chartColor: config.chartColor ?? DEFAULT_CONFIG.chartColor,
-      menuAccent: config.menuAccent,
-      radius: config.style === "lyra" ? "none" : config.radius,
+      chartColor: config.theme,
+      menuAccent,
+      radius,
       theme: config.theme,
     });
     writeThemeVars(element, cssVars);
@@ -93,14 +95,7 @@ export function DocsDesignSystemEffects() {
       }
     }
     body.classList.add(`base-color-${config.baseColor}`);
-  }, [
-    config.baseColor,
-    config.chartColor,
-    config.menuAccent,
-    config.radius,
-    config.style,
-    config.theme,
-  ]);
+  }, [config.baseColor, config.theme, menuAccent, radius]);
 
   React.useLayoutEffect(() => {
     const { body } = document;

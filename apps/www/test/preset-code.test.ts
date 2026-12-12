@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { decodePreset } from "shadcn/preset";
 import {
   DEFAULT_PRESET_CODE,
   getPresetCode,
@@ -8,7 +9,6 @@ import {
 
 const rhea = {
   baseColor: "neutral",
-  chartColor: "red",
   font: "instrument-sans",
   fontHeading: "inherit",
   iconLibrary: "phosphor",
@@ -22,6 +22,10 @@ const rhea = {
 describe("preset code", () => {
   test("a design reads back as it was written", () => {
     expect(readPresetCode(getPresetCode(rhea))).toEqual(rhea);
+  });
+
+  test("the chart colors are the theme's", () => {
+    expect(decodePreset(getPresetCode(rhea))?.chartColor).toBe(rhea.theme);
   });
 
   test("what is left out is the default design", () => {

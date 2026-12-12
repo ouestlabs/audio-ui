@@ -25,6 +25,22 @@ Every glyph is drawn in one style: a 1.5 line on the 24 grid, square ends where 
 
 A glyph on a surface filled with that color, a primary button or a lit record button, sets the variable back to the text's color, as the transport's play button does: `[--icon-accent:currentColor]`.
 
+To have it right on every surface at once, a button filled with the primary or a dark menu on a light page, tell the accent from the glyph's ink, as this site does. It is the primary under a dark ink, lifted toward a light one, and the ink alone in a theme with no color:
+
+```css
+:root {
+  --icon-accent: oklch(
+    from
+      color-mix(
+        in oklab,
+        oklch(from currentColor l c h / clamp(0.001, (l - 0.5) * 1000, 1)),
+        oklch(from var(--primary) min(l, 0.55) c h / clamp(0, c * 20, 1))
+      )
+      l c h / 1
+  );
+}
+```
+
 The chrome of an app, in Files and Interface, is drawn in lines: no filled body but a point, like a slider's thumb, and a bar at most 3 thick. A line that runs through a point stops short of it, with the ground cut around the point.
 
 The icons of audio.js's modules are the ones [audio.js](https://audio.js.org) drew for them, brought to the 24 grid, and the style of the set is theirs.
