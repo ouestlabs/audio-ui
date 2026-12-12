@@ -1,0 +1,119 @@
+# The audio editor: the script at the center
+
+Issue #927. The audio editor keeps its sound as a list of edits, each of which writes a call of an audio.js script; the code it shows is a view of that script, read only. It becomes what audio.js's own editor is: the script is the document. Every edit, made on the waveform, from the list of edits, from the status bar's menus or by the agent, rewrites the script's text, and the sound is what that text makes. Undo steps back through the script's states. There is no second model of the edits to keep in step with it. The code is a panel beside the waveform: the same text, edited with completions, and the editor follows it.
+
+## Decisions (2026-12-12)
+
+1. The script is the document. Nothing beside it holds the edits: the waveform's marks, the words of each step, the markers and the takes are read from it.
+2. The code is a panel beside the waveform, opened by the code button of the bar, under the waveform where the editor is narrow. It is the document itself, not a copy of it.
+3. CodeMirror 6, its packages loaded as one module at the first gesture on the code. Until then the code is the static highlighted text, on the server too.
+4. The sound follows the text a moment after typing stops, about 300 ms; a slider or a gesture runs at once. A script that does not read keeps the last sound that worked, its error on its line and under the code.
+5. Completions: the calls after a dot, by kind, each with what it does and its settings; the files in `audio('…')`.
+6. Nothing in the script runs as JavaScript. The engine's reader reads it into audio.js's calls and the engine makes them, as now.
+
+## The reference
+
+audio.js's editor (its `app/` folder: `README.md`, `code.js`, `editor/edits.js`, `editor/run.js`, `editor/chain.js`, `stack.js`, `script.js`) holds the script as its document:
+
+- The script is read as a syntax tree, with where each statement, call and argument stands. Every act is a change of its text, `{ from, to, insert }`: a call added at the end of the chain edited, an argument rewritten in place, a step taken away, moved, turned off or grouped.
+- A step turned off is its call commented out where it stands (`// .fade(0.5)` on a line of its own, `/* .fade(0.5) */` within one): it stays in the chain, and a setting set on it goes into its comment. A group is a comment with its name over its calls, indented under it: a recipe is one.
+- Markers are steps, `.mark(2.5, 'verse')` and `.mark({ at: 1, d: 2 }, 'intro')`. A take is a file written in its place, `write(audio('take.wav'), { at: 2 })`; several takes of one place stand side by side, one heard, the others turned off.
+- Tracks are statements, a sound each, heard together (`let voice = audio('voice.wav')…`); a last statement can mix them into a master with steps of its own.
+- The history is the script after each step, named by what changed. Typing until a pause is one step; a slider's live moves never reach it; each step keeps what was selected before and after it, which undo and redo bring back. What is selected is the page's, not the script's.
+- A change is run a moment later; a newer run replaces one still waiting. The engine keeps what each step made, so a change renders from the first step it changes.
+- The code is CodeMirror, loaded once the code is reached for; before, the text is drawn with the same colours, so nothing moves when it comes. Completions list the calls by kind with what each does and its settings, a plugin's from its manifest, and the files inside the strings. A step that failed is marked with its error.
+
+## What it is made of
+
+| Piece | What exists | What it becomes |
+| --- | --- | --- |
+| Reader | `readScript` (`lib/engine/sound/script.ts`): one sound or several (`const a = audio(…)`), calls with numbers, texts, lists, objects and sounds; `//` comments skipped; no place kept | It keeps where each statement, call and argument stands, reads a call commented out as a step turned off and a group's comment as a group, and reads `/* */`. It stays the only reader of the script |
+| Document | the opened script (`opened.script`) and the edits (`createEdits` in `lib/editing/audio-editor.ts`), a step of `createModelHistory` each, written by `edited()` | A script document (`lib/editing/`): its text, its steps read from it, the changes that rewrite it, and its history of states |
+| Edits | `MadeEdit`: the waveform's edits (fade, crossfade, gain, move, gain line, warp, length, remove, paste, crop, band, repair, record, insert, pitch), a process, a change of the whole sound, a list's calls; `callOf` writes each as a call | A gesture writes the call `callOf` writes for it at the end of the chain edited, one change. `MadeEdit` stays as what a gesture asks, never as what is kept |
+| History | the edits' steps, each with the markers and the cues | The document's states, each named, with what was selected before and after it |
+| Marks over the sound | `createGuides` from each edit | Read from each step's call: the stretch its `{ at, d }` says, the boxes of a spectral call, what it is called |
+| Words | `stepsOf` and `wordsOf` from each edit | Read from each step's call: the list's name for it where the list has it, else what it does by its arguments |
+| Markers and cues | beside the edits, a snapshot each step | `.mark()` steps; where each stands once the steps after it are made, as audio.js gives it with the output |
+| Tracks | `tracksIn`, a move carried into another track (`carriedIn`), the track edited | A statement each; a move into another track a change on both statements, one step; a new track a new statement |
+| Takes | a `record` edit, its samples held by the app | A `write(audio('take-1'), { at })` call; its samples a source kept by name |
+| Sources | the sound opened, a file pasted (`blob:`) | Every file opened, recorded or pasted, kept by name while the editor is open, so undo and redo find each |
+| Recipes | several calls, one edit (`EDIT_RECIPES`) | A group: its name's comment over its calls, one step |
+| Code | `CodeButton`: a popover, read only, highlighted by `useTanStackHighlightedCode` | The document's editor, a panel beside the waveform |
+| Agent | `Script` (its steps, one pointed at), `Edit list` (`edit`, `recipe`) | `Script` reads and writes the text and its steps; the list writes calls into it |
+| Engine | `ScriptSound` (`lib/engine/sound/sound.ts`) runs the whole script at each change, on the main thread | It keeps what each step made at the last run, so a change renders from the first step it changes, and lists audio.js's calls for the completions (`soundCalls()`) |
+
+What stays as it is: the waveform and its gestures, the transport, the list of edits and its values, the status bar and its menus, Before, Save, the sound's menu (a file, an empty sound, a generator), the drop of a file. Each of them writes the script in place of an edit.
+
+## Rules
+
+- The script is the only state of the sound. The waveform, the list, the status bar, the code and the agent read it and write it.
+- Every change is one step of undo, named by what it did. Typing until a pause is one step; a slider's or a drag's live moves never reach the history.
+- What is selected is the page's, never the script's: undo brings back what was selected before the step, redo what was after it.
+- A step turned off stays in the chain, its call commented out where it stands, one step.
+- The newest script is the one heard and shown; a run replaces one still waiting.
+- Nothing in the script runs as JavaScript.
+- Every gesture has its keys and its agent action, and every state a person sees, an agent reads.
+- Each phase is tested without a browser (the reader, the document's changes, the history, the engine on audio.js), and checked in the browser on the Audio editor page: tabbed through, at its widest and its narrowest, a long sound edited, the first edit heard whole.
+- No product is named in the docs, the interface or the code but audio.js, which makes the sound.
+
+## Phases
+
+### 1. The reader reads places
+
+- `readScript` keeps where each statement, call and argument stands (`from`, `to`), with what it reads now.
+- A call commented out in a chain is a step turned off: `// .fade(0.5)` on a line of its own, `/* .fade(0.5) */` within one, read as the call it is, its arguments where they stand in the comment. A comment alone on a line over calls set in under it is a group, by its name.
+- `/* */` comments are read; any other comment is skipped as now.
+- Tests: places, steps turned off, groups, several sounds, and what it refuses, saying where.
+
+### 2. The script document
+
+- A model of the document (`createScriptDocument`): its text; its sounds and the steps of each (name, arguments with their places, on or off, the group it is in); the sound edited.
+- The changes, each a text change `{ from, to, insert }` the history keeps: a call added at the end of the chain edited (before a closing `save()`), a group of calls under its name, an argument set in place, a step taken away, turned off and on, moved among the steps of its statement, a group made, unmade and named.
+- The history: the text after each change, named; typing until a pause one step; a gesture's live changes (a drag, a slider) one step at its end; the selection before and after each step given back by undo and redo.
+- The agent's `Script`: reads the text and the steps; `write` puts a whole text, `add` adds a call, `set` sets an argument, `remove`, `turnOff`, `turnOn`, `move`; each one step.
+- Tests: each change on a sound and on several, the history and its names, the agent's actions.
+
+### 3. Every edit writes the script
+
+- The waveform's edits, the processes of the right-click, the status bar's changes, the list's edits and recipes write their calls through the document, one step each; a recipe as a group. The edits' model (`createEdits`) and `MadeEdit`'s history go.
+- What read the edits reads the steps: the marks over the sound, the words of each step, the edit heard as it is made (the script with the call being made), Before (the sound before the steps), Save.
+- Markers and cues are `.mark()` steps. The engine gives where each stands once the steps after it are made; the markers' strip reads them.
+- Every file opened, recorded or pasted is kept by name while the editor is open.
+- Opening another sound (a file, an empty sound, a generator) is one step: undo brings back the sound before and its edits.
+- The largest phase: each kind of edit is moved and checked in turn, the editor working between each.
+
+### 4. Tracks and takes in the script
+
+- A track is a statement: the track edited is the one the document writes into; a new track, a new statement; a move into another track, a change on both statements, one step.
+- A take is a `write()` of its recording at its place. Takes of one place stand side by side, the one heard on, the others turned off.
+- What each track's lane keeps outside the script (mute, height, what it shows) is kept by its name.
+
+### 5. The code panel
+
+- The code button opens a panel beside the waveform, under it where the editor is narrow: the document itself. It is the static highlighted text until the code is reached for (the pointer over it, a press, the keys); then CodeMirror takes its place with the caret where it was pressed, drawn with the same colours, so nothing moves.
+- Completions: the calls after a dot by kind (Silence, Level, Filter, Dynamics, Repair, Time & pitch, Effect, Color, Reverb, Space), each with what it does and its settings from `LISTED_EDITS`, then the rest of audio.js's calls, which `soundCalls()` of the engine's sound module lists, its parameters' names where audio.js says them; the files the editor holds inside `audio('…')`; a call put in with its parentheses.
+- Errors: a script that does not read is marked where it stops and said under the code; a step audio.js refuses is marked on its line; the last sound that worked stays.
+- The sound follows a moment after typing stops. An edit made elsewhere rewrites the text, the caret kept where its line is untouched.
+- Keys: Cmd or Ctrl and Z in the code step through the document's history; Escape gives the keys back to the waveform. The editor has its label, and is reached and left from the keys alone.
+- The bar's code button shows and hides the panel; folded, the ⋯ menu's Code item does.
+- Dependencies, in the block's item: `@codemirror/state`, `@codemirror/view`, `@codemirror/commands`, `@codemirror/language`, `@codemirror/lang-javascript`, `@codemirror/autocomplete`, `@codemirror/lint`. No meta package, no wrapper, no other editor.
+
+### 6. The chain's steps
+
+- The steps of the chain edited as pills in the bar, before Edit…: the sound it starts from first, then each step by its name and what it is set to, a step turned off dimmed.
+- A press opens a step's settings, a slider or a choice each, which rewrite its arguments in place, a drag one step. Its switch turns it off and on; its × takes it away. Dragged along the chain, or Alt and an arrow, it moves, one step.
+- Agent: the same through `Script`.
+
+### 7. Only what changed renders
+
+- The engine keeps what each step made at the last run, within a memory bound, so a change renders from the first step it changes; a run replaces one still waiting.
+- Measured: typing in the code of a five-minute sound with a stretch in its chain stays at 60 fps, and the sound follows within a second of the last key.
+- A worker of its own for the engine is weighed then, and left for later if the main thread holds.
+
+### 8. Docs, skill and measures
+
+- The Audio editor page: the script at the center, the code panel, the chain, what the agent reads and writes. An entry page for each new lib and module, the engine's reader and `soundCalls` on their module's page.
+- The skill's rules and the agent's actions.
+- Measured: the first gesture on the code loads CodeMirror under a budget set then (gzipped), and nothing of it loads before; the first edit heard whole.
+
+Left for later: the script kept between visits, a link that carries it, several sounds in tabs, the output shown up to a step chosen, the difference a step makes played alone.
