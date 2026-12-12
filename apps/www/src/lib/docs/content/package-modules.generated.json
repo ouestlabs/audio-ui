@@ -2020,6 +2020,11 @@
       },
       {
         "kind": "interface",
+        "name": "ScriptPlace",
+        "summary": "Where something stands in a script's text: from its first character to the one after its last."
+      },
+      {
+        "kind": "interface",
         "name": "SoundCall",
         "summary": "A call of a sound's chain: an op of audio.js and what it takes."
       },
@@ -2030,13 +2035,33 @@
       },
       {
         "kind": "interface",
+        "name": "SoundGroup",
+        "summary": "Steps of a chain grouped under a name: a comment alone on its line, over the steps set in under it."
+      },
+      {
+        "kind": "interface",
         "name": "SoundScript",
         "summary": "A script: one sound, or several named ones (`const chime = audio(…)`, a line each), heard together."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundStatement",
+        "summary": "A sound of a script: its chain, and its name where a statement gives it one (`const chime = audio(…)`), with where each stands."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundStep",
+        "summary": "A step of a chain as the text holds it: its call, which runs, or is turned off, commented out where it stands; where it stands and where each of its arguments does, in its comment for one turned off; and the group it is in."
       },
       {
         "kind": "type",
         "name": "SoundValue",
         "summary": "What a call of a script takes: a number, a text, a list, named values, or another sound."
+      },
+      {
+        "kind": "interface",
+        "name": "ValuePlace",
+        "summary": "Where a value stands in a script's text, with where each item of a list, and each value of an object by its key, stands."
       },
       {
         "kind": "function",

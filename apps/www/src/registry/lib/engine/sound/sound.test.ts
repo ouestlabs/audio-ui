@@ -28,6 +28,17 @@ describe("renderScript", () => {
     expect(peakOf(left, RATE / 4 + 10, RATE / 2)).toBeCloseTo(0.25, 1);
   });
 
+  test("makes none of a step turned off, its call commented out", async () => {
+    const output = await renderScript(
+      "audio('tone.wav')\n  // .gain(-200)\n  .crop({ at: 0, d: 0.5 }) /* .gain(-200) */",
+      { "tone.wav": tone() }
+    );
+    expect(output.length).toBe(RATE / 2);
+    expect(
+      peakOf(output.channels[0] ?? new Float32Array(), 0, RATE / 2)
+    ).toBeCloseTo(0.5, 1);
+  });
+
   test("hears several sounds together, as long as the longest", async () => {
     const output = await renderScript(
       "const a = audio('one.wav')\nconst b = audio('two.wav')",

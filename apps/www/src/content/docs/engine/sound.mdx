@@ -18,14 +18,25 @@ A script is audio.js's chain, `audio(source)` and its calls, as its editor write
 ```ts
 import { readScript, renderScript, ScriptSound } from "@/lib/engine/sound";
 
-readScript("audio('take.wav').gain(-6, { at: 2, d: 1 })");
-// { sounds: [{ name: null, chain: { source: "take.wav", calls: [{ name: "gain", args: [-6, { at: 2, d: 1 }] }] } }] }
+readScript("audio('take.wav').gain(-6, { at: 2, d: 1 })").sounds[0].chain.calls;
+// [{ name: "gain", args: [-6, { at: 2, d: 1 }] }]
 
 const sources = { "take.wav": { channels, sampleRate: 48_000 } };
 const { channels: edited } = await renderScript(
   "audio('take.wav').fade(0.5, { curve: 'cos' }).stretch(1.1, { at: 2, d: 1 })",
   sources
 );
+```
+
+`readScript` keeps where everything stands in the text, so an editor can rewrite one part of it in place: each sound's statement and its name (`place`, `namePlace`), its source (`sourcePlace`), and each step (`steps`), from its dot to its closing parenthesis, with each argument, a list's items and an object's values by key (`places`). A call commented out in a chain, `// .fade(0.5)` on a line of its own or `/* .fade(0.5) */` within one, is a step turned off: it is among the `steps`, `on: false`, its comment where it stands, and not among the `calls`, which run. A comment alone on its line heads the steps set in under it as a group, by its name (`groups`).
+
+```ts
+const text = "audio('take.wav')\n  .gain(-6)\n  // Master\n    .eq(100, 2)\n    // .limiter(-1)";
+const { chain } = readScript(text).sounds[0];
+chain.steps.map(({ call, on }) => `${call.name} ${on}`); // ["gain true", "eq true", "limiter false"]
+chain.calls.map(({ name }) => name); // ["gain", "eq"]
+chain.groups; // [{ name: "Master", place: { from: 32, to: 41 }, steps: [1, 2] }]
+text.slice(chain.steps[0].places[0].from, chain.steps[0].places[0].to); // "-6"
 ```
 
 A source a script names is taken from `sources` when it is there, its samples as they are; any other name is an address audio.js opens itself (`blob:`, `https:`). A call that does not edit (`play`, `save`, `read`) is refused, and so is one audio.js does not have.

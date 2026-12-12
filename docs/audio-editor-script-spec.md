@@ -64,6 +64,7 @@ What stays as it is: the waveform and its gestures, the transport, the list of e
 - A call commented out in a chain is a step turned off: `// .fade(0.5)` on a line of its own, `/* .fade(0.5) */` within one, read as the call it is, its arguments where they stand in the comment. A comment alone on a line over calls set in under it is a group, by its name.
 - `/* */` comments are read; any other comment is skipped as now.
 - Tests: places, steps turned off, groups, several sounds, and what it refuses, saying where.
+- Done (2026-12-12). `readScript` keeps `place` and `namePlace` for each statement, `place` and `sourcePlace` for each chain, and `steps` for each chain: its call, `on`, its `place` from the dot to the closing parenthesis, `places` for its arguments (a list's `items`, an object's `keys`), the `comment` of a step turned off, the `group` it is in. `groups` gives each group's name, its comment and its first and last step. `calls` stays the calls that run, so the engine and every caller are unchanged; the engine makes none of a step turned off. `/* */` comments are read, and one left open is refused, saying where. The new types (`ScriptPlace`, `ValuePlace`, `SoundStep`, `SoundGroup`, `SoundStatement`) are exported by the module and on its page.
 
 ### 2. The script document
 

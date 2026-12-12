@@ -1,10 +1,15 @@
 export {
   isChain,
   readScript,
+  type ScriptPlace,
   type SoundCall,
   type SoundChain,
+  type SoundGroup,
   type SoundScript,
+  type SoundStatement,
+  type SoundStep,
   type SoundValue,
+  type ValuePlace,
 } from "./script";
 export {
   loadAudio,
