@@ -2116,6 +2116,7 @@
     "name": "sortable-drag",
     "registryDependencies": [],
     "usedBy": [
+      "block-step-sequencer",
       "device-chain"
     ]
   },

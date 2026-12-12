@@ -326,6 +326,8 @@ export interface PianoRollApi {
   settleFocus: () => void;
   /** Replaces the notes as typed, or as an agent sets them: reports an `"input-change"` change and commit. */
   setValue: (value: readonly Note[], event?: Event) => void;
+  /** Follows `zoomSource` until the stop it returns, as the root does while it is in the page: a roll never shown keeps no listener on it. */
+  watchZoom: () => () => void;
 }
 
 type Slot<Props, Public = PianoRollPublicState> = SlotDefinition<
@@ -556,11 +558,12 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     };
     configure();
     context.onOptions(configure);
-    // A zoom held outside: the store takes it whenever it changes, so a zoom renders only the lanes it scales.
+    // A zoom held outside: the store takes it whenever it changes, so a zoom renders only the lanes it scales. It is followed while the root is in the page, and only then: an instance never shown, as one a render made and threw away, keeps no listener on it.
     let zoomFollowed: ZoomSource | undefined;
     let unfollowZoom: (() => void) | undefined;
+    let zoomWatchers = 0;
     const followZoom = () => {
-      const source = options().zoomSource;
+      const source = zoomWatchers > 0 ? options().zoomSource : undefined;
       if (source === zoomFollowed) {
         return;
       }
@@ -579,7 +582,18 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       unfollowZoom = source.subscribe(take);
       take();
     };
-    followZoom();
+    const watchZoom = () => {
+      zoomWatchers += 1;
+      followZoom();
+      let stopped = false;
+      return () => {
+        if (!stopped) {
+          stopped = true;
+          zoomWatchers -= 1;
+          followZoom();
+        }
+      };
+    };
     context.onOptions(followZoom);
     context.onDestroy(() => unfollowZoom?.());
     // What the controller reads of the held state: the notes, the selection and what the timeline gave.
@@ -630,6 +644,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       settleFocus,
       setValue: (value: readonly Note[], event?: Event) =>
         controller.setValue(value, event),
+      watchZoom,
     };
   },
   controlled: ["value", "selection", "lanes"],
@@ -982,6 +997,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             [ROWS_PROPERTY]: String(state.view.rows.pitches.length),
           }),
         }),
+        bind: (_el, part) => part.api.watchZoom(),
         state: (state: PianoRollState) => publicOf(state),
       }),
       row: slot({

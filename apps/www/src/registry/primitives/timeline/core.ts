@@ -382,6 +382,8 @@ export interface TimelineApi extends ClipApi, RegionApi, ScrollbarApi {
   tracks: Map<string, HTMLElement>;
   viewport: Store<ViewportMetrics>;
   viewportEl: { current: HTMLElement | null };
+  /** Follows `zoomSource` until the stop it returns, as the root does while it is in the page: a timeline never shown keeps no listener on it. */
+  watchZoom: () => () => void;
   /** px per unit, or null while fitted: read when needed, or followed. */
   zoom: { get: () => number | null; subscribe: (l: () => void) => () => void };
   /** Shows the window shown before the last `zoomToSelection`. */
@@ -584,11 +586,12 @@ export const timeline: TimelinePrimitive = definePrimitive({
     };
     configure();
     context.onOptions(configure);
-    // A zoom held outside: the store takes it whenever it changes, and the parts follow the store with no render.
+    // A zoom held outside: the store takes it whenever it changes, and the parts follow the store with no render. It is followed while the root is in the page, and only then: an instance never shown, as one a render made and threw away, keeps no listener on it.
     let zoomFollowed: ZoomSource | undefined;
     let unfollowZoom: () => void = noop;
+    let zoomWatchers = 0;
     const followZoom = () => {
-      const source = options().zoomSource;
+      const source = zoomWatchers > 0 ? options().zoomSource : undefined;
       if (source === zoomFollowed) {
         return;
       }
@@ -607,7 +610,18 @@ export const timeline: TimelinePrimitive = definePrimitive({
       unfollowZoom = source.subscribe(take);
       take();
     };
-    followZoom();
+    const watchZoom = () => {
+      zoomWatchers += 1;
+      followZoom();
+      let stopped = false;
+      return () => {
+        if (!stopped) {
+          stopped = true;
+          zoomWatchers -= 1;
+          followZoom();
+        }
+      };
+    };
     context.onOptions(followZoom);
     context.onDestroy(() => unfollowZoom());
     // A zoom that was given and is not any more goes back to where the timeline began: to the fit, or its default.
@@ -784,6 +798,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     };
 
     const result: TimelineApi = {
+      watchZoom,
       cameraKey: (event: KeyboardEvent) => {
         if (
           context.store.get().view.disabled ||
@@ -1327,10 +1342,12 @@ export const timeline: TimelinePrimitive = definePrimitive({
           watch();
           const offController = controller.subscribe(paint);
           const offStore = part.store.subscribe(watch);
+          const offZoom = part.api.watchZoom();
           return () => {
             offController();
             offStore();
             unfollow();
+            offZoom();
           };
         },
         state: (state: TimelineState) => publicState(state),
