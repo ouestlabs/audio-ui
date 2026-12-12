@@ -12,14 +12,16 @@ import {
   type DeviceChains,
 } from "@/models/chain";
 import {
+  DRUM_DECAYS,
   DRUM_RACK_DEVICE,
+  type DrumSound,
   type Rack,
   type RackChain,
 } from "@/models/chain/rack";
 import { createDeviceControls, type DeviceControls } from "@/models/device";
 import { createModelHistory, type ModelHistory } from "@/models/history";
 import { createMeter, type Meter } from "@/models/meter";
-import type { ModelChange } from "@/models/model";
+import type { Model, ModelCallResult, ModelChange } from "@/models/model";
 import {
   type ChangeOrigin,
   createParameter,
@@ -51,6 +53,7 @@ import {
   type Trigger,
 } from "@/models/trigger";
 import {
+  DRUM_SYNTH_VOICES,
   type DrumSynthState,
   type DrumSynthVoice,
   drumSynthDevice,
@@ -314,29 +317,34 @@ const padStateIn = (value: unknown, state: DrumSynthState) => ({
 /** A device's state as the chains keep it. */
 type AnyState = Readonly<Record<string, ParameterValue>>;
 
-/** The devices the kit's rows hold, by id: its Drum Synths and its rooms. */
-const KIT_DEVICES: ReadonlyMap<
+/** The devices a kit knows, by id: the ones its rows may hold. */
+export type KitDevices = ReadonlyMap<
   string,
   Device<readonly ParameterDescriptor[]>
-> = new Map(
+>;
+
+/** The devices the registry's kit holds, by id: its Drum Synths and its rooms; a kit given the library's knows every device. */
+export const KIT_DEVICES: KitDevices = new Map(
   [drumSynthDevice, reverbDevice].map((device) => [
     device.id,
     device as unknown as Device<readonly ParameterDescriptor[]>,
   ])
 );
 
-/** A device of the kit's rows, as the chains describe it: its name, whether it plays notes, its state at rest and the state it keeps of one asked for. */
-function describeKitDevice(id: string): ChainDeviceDescription | undefined {
-  const device = KIT_DEVICES.get(id);
-  return (
-    device && {
-      defaults: () => device.defaults() as AnyState,
-      instrument: device.kind === "instrument",
-      name: device.name,
-      sanitize: (state) => device.sanitize(state as never) as AnyState,
-    }
-  );
-}
+/** A device of `devices`, as the chains describe it: its name, whether it plays notes, its state at rest and the state it keeps of one asked for. */
+const describeIn =
+  (devices: KitDevices) =>
+  (id: string): ChainDeviceDescription | undefined => {
+    const device = devices.get(id);
+    return (
+      device && {
+        defaults: () => device.defaults() as AnyState,
+        instrument: device.kind === "instrument",
+        name: device.name,
+        sanitize: (state) => device.sanitize(state as never) as AnyState,
+      }
+    );
+  };
 
 /** The registry's kit in the sound of the kit `value`: each pad's Drum Synth moved as that kit moves it. */
 const rackIn = (value: unknown): Rack => ({
@@ -404,17 +412,18 @@ interface KeptControls extends RowControls {
 function rowControls(
   chains: DeviceChains,
   row: RackChain,
-  confirm: string | undefined
+  { confirm, devices }: { confirm: string | undefined; devices: KitDevices }
 ): KeptControls | undefined {
   const instrument = row.devices.find((each) => each.instrument);
-  const device = instrument ? KIT_DEVICES.get(instrument.device) : undefined;
+  const device = instrument ? devices.get(instrument.device) : undefined;
   if (!(instrument && device)) {
     return;
   }
   const controls = createDeviceControls(device, {
     confirm,
     id: row.id,
-    label: `${row.name}, ${device.name}`,
+    // Named after its row, and its instrument when the row has a name of its own.
+    label: row.name === device.name ? row.name : `${row.name}, ${device.name}`,
     state: instrument.state,
   }) as unknown as DeviceControls<AnyState>;
   const pan = createParameter(
@@ -543,6 +552,396 @@ export function panelOf({ controls, pan }: RowControls) {
   }));
 }
 
+/** A name folded for a match: its accents and its case set aside. */
+const ACCENTS = /\p{Diacritic}/gu;
+const fold = (text: string) =>
+  text.normalize("NFD").replace(ACCENTS, "").trim().toLowerCase();
+
+/** What a row plays, as a menu and the agent name it: a Drum Synth's voice, or an instrument the kit knows. */
+export interface RowSound {
+  /** The device at the head of the row's chain. */
+  device: string;
+  /** The name a new row takes: the voice's, or the instrument's. */
+  label: string;
+  /** For a Drum Synth: the voice it plays. */
+  voice?: DrumSynthVoice;
+}
+
+/** The sounds a row of a kit that knows `devices` can play: the Drum Synth's voices, then the other instruments. */
+export function rowSoundsOf(devices: KitDevices): RowSound[] {
+  return [
+    ...(devices.has(drumSynthDevice.id)
+      ? DRUM_SYNTH_VOICES.map(({ label, value }) => ({
+          device: drumSynthDevice.id,
+          label,
+          voice: value,
+        }))
+      : []),
+    ...[...devices.values()]
+      .filter(
+        (device) =>
+          device.kind === "instrument" && device.id !== drumSynthDevice.id
+      )
+      .map((device) => ({ device: device.id, label: device.name })),
+  ];
+}
+
+/** The sound a pad's chain starts with, until its instrument comes in the same step. */
+const UNTIL_ITS_INSTRUMENT: DrumSound = {
+  decay: DRUM_DECAYS.kick,
+  kind: "synth",
+  tune: 0,
+  voice: "kick",
+};
+
+/** The rows as a person's menus and the agent edit them, by name: each change one step of the kit's history. */
+export interface Rows extends Model {
+  /** Adds a row playing `sound` (a Drum Synth's voice, or an instrument the kit knows), named `name` or after its sound, on the first note from C2 no row answers. */
+  add: (
+    sound?: unknown,
+    name?: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Copies a row right after it, on the next note no row answers. */
+  duplicate: (row: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Sets a row's mix: its `gain` (0 to 2, 1 at unity), `pan` (-1 to 1), `muted` and `soloed`. */
+  mix: (row: unknown, mix: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Moves a row to the place `to` from 0, or `"up"` or `"down"` a place. */
+  move: (row: unknown, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Takes a row away with its steps; the last row stays. */
+  remove: (row: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Names a row: a name no other row has. */
+  rename: (
+    row: unknown,
+    name: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Gives a row another sound: a Drum Synth's voice, its other settings kept, or another instrument, in place of the one it had. */
+  sound: (
+    row: unknown,
+    sound: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** The sounds a row can play. */
+  sounds: () => readonly RowSound[];
+}
+
+/** What a row plays, as the agent reads it. */
+function soundNameOf(row: RackChain, devices: KitDevices) {
+  const instrument = row.devices.find((device) => device.instrument);
+  if (instrument?.device === drumSynthDevice.id) {
+    const voice = DRUM_SYNTH_VOICES.find(
+      (each) => each.value === instrument.state.voice
+    );
+    return `${drumSynthDevice.name}, ${voice?.label ?? String(instrument.state.voice)}`;
+  }
+  if (instrument) {
+    return devices.get(instrument.device)?.name ?? instrument.device;
+  }
+  return row.pad?.sound?.kind === "sample" ? "A recording" : "Nothing";
+}
+
+/**
+ * The rows of a kit as one model, by row name: what the block's menus and the
+ * agent add, copy, move, name, mix and sound, each one step of `history`,
+ * written to the chains of the kit's rack. A row is named by its name, its id
+ * or the note it answers.
+ */
+function createRows({
+  chains,
+  devices,
+  history,
+  rows,
+  tracks,
+}: {
+  chains: DeviceChains;
+  devices: KitDevices;
+  history: ModelHistory;
+  rows: () => readonly RackChain[];
+  tracks: Tracks;
+}): Rows {
+  const refuse = (error: string): ModelCallResult => ({ error, ok: false });
+  const sounds = () => rowSoundsOf(devices);
+  const rowOf = (asked: unknown) => {
+    if (typeof asked === "number") {
+      return rows().find((row) => row.pad?.note === asked);
+    }
+    if (typeof asked !== "string") {
+      return;
+    }
+    const wanted = fold(asked);
+    return rows().find((row) => row.id === asked || fold(row.name) === wanted);
+  };
+  const noRow = (asked: unknown) =>
+    refuse(
+      `No row is ${JSON.stringify(asked)}. The rows are ${rows()
+        .map((row) => row.name)
+        .join(", ")}.`
+    );
+  const soundOf = (asked: unknown) => {
+    if (typeof asked !== "string") {
+      return;
+    }
+    const wanted = fold(asked);
+    return sounds().find(
+      (each) =>
+        fold(each.label) === wanted ||
+        each.voice === wanted ||
+        (each.voice === undefined && fold(each.device) === wanted)
+    );
+  };
+  const noSound = (asked: unknown) =>
+    refuse(
+      `A row plays one of ${sounds()
+        .map((each) => each.label)
+        .join(", ")}. ${JSON.stringify(asked)} is none of them.`
+    );
+  /** `base`, or "Base 2", "Base 3"... when a row has it. */
+  const freeName = (base: string) => {
+    const names = new Set(rows().map((row) => fold(row.name)));
+    let name = base;
+    for (let count = 2; names.has(fold(name)); count += 1) {
+      name = `${base} ${count}`;
+    }
+    return name;
+  };
+  /** The first note from C2 (36) that no row answers, round past 127 to 0; none once every note has a row. */
+  const freeNote = (): number | undefined => {
+    const used = new Set(
+      rows().flatMap((row) => (row.pad ? [row.pad.note] : []))
+    );
+    for (let step = 0; step < 128; step += 1) {
+      const note = (36 + step) % 128;
+      if (!used.has(note)) {
+        return note;
+      }
+    }
+  };
+  /** Puts `sound`'s device at the head of the row `id`, a Drum Synth on its voice. */
+  const play = (id: string, wanted: RowSound, origin: ChangeOrigin) => {
+    const added = chains.add(
+      KIT_TRACK,
+      wanted.device,
+      { chain: id, rack: KIT_RACK },
+      origin
+    );
+    if (!(added.ok && wanted.voice)) {
+      return added;
+    }
+    return chains.set(
+      KIT_TRACK,
+      String(added.id),
+      drumSynthPreset(wanted.voice),
+      origin
+    );
+  };
+  const told = (origin: ChangeOrigin, reason: string) => ({
+    ...origin,
+    reason: origin.reason ?? reason,
+  });
+
+  const add: Rows["add"] = (asked, name, origin = {}) => {
+    const sound = soundOf(asked);
+    if (!sound) {
+      return noSound(asked);
+    }
+    const note = freeNote();
+    if (note === undefined) {
+      return refuse("Every note has a row already.");
+    }
+    const label = freeName(
+      typeof name === "string" && name.trim() ? name.trim() : sound.label
+    );
+    const by = told(origin, "add row");
+    return history.batch(() => {
+      const made = chains.pad(
+        KIT_TRACK,
+        KIT_RACK,
+        note,
+        UNTIL_ITS_INSTRUMENT,
+        label,
+        by
+      );
+      const row = rows().find((each) => each.pad?.note === note);
+      if (!(made.ok && row)) {
+        return made.ok ? refuse("The row could not be made.") : made;
+      }
+      const played = play(row.id, sound, by);
+      return played.ok ? { name: label, note, ok: true, row: row.id } : played;
+    });
+  };
+
+  const remove: Rows["remove"] = (asked, origin = {}) => {
+    const row = rowOf(asked);
+    if (!row) {
+      return noRow(asked);
+    }
+    if (rows().length === 1) {
+      return refuse(`${row.name} is the kit's last row: it stays.`);
+    }
+    return chains.removeChain(
+      KIT_TRACK,
+      KIT_RACK,
+      row.id,
+      told(origin, "remove row")
+    );
+  };
+
+  const rename: Rows["rename"] = (asked, name, origin = {}) => {
+    const row = rowOf(asked);
+    if (!row) {
+      return noRow(asked);
+    }
+    const wanted = typeof name === "string" ? name.trim() : "";
+    if (!wanted) {
+      return refuse("A row's name is some text.");
+    }
+    const other = rows().find(
+      (each) => each.id !== row.id && fold(each.name) === fold(wanted)
+    );
+    if (other) {
+      return refuse(`Another row is named ${other.name}.`);
+    }
+    return chains.setChain(
+      KIT_TRACK,
+      KIT_RACK,
+      row.id,
+      { name: wanted },
+      told(origin, "rename row")
+    );
+  };
+
+  const duplicate: Rows["duplicate"] = (asked, origin = {}) => {
+    const row = rowOf(asked);
+    return row
+      ? chains.duplicateChain(
+          KIT_TRACK,
+          KIT_RACK,
+          row.id,
+          told(origin, "duplicate row")
+        )
+      : noRow(asked);
+  };
+
+  const move: Rows["move"] = (asked, to, origin = {}) => {
+    const row = rowOf(asked);
+    if (!row) {
+      return noRow(asked);
+    }
+    const at = rows().indexOf(row);
+    const steps: Record<string, number> = { down: at + 1, up: at - 1 };
+    const place = typeof to === "string" ? steps[to] : to;
+    if (typeof place !== "number" || !Number.isFinite(place)) {
+      return refuse(
+        `A row moves to a place from 0, or "up" or "down". ${JSON.stringify(to)} is not.`
+      );
+    }
+    return chains.moveChain(
+      KIT_TRACK,
+      KIT_RACK,
+      row.id,
+      place,
+      told(origin, "move row")
+    );
+  };
+
+  const mix: Rows["mix"] = (asked, wanted, origin = {}) => {
+    const row = rowOf(asked);
+    if (!row) {
+      return noRow(asked);
+    }
+    const { gain, muted, pan, soloed } = (wanted ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const held = (value: number, low: number, high: number) =>
+      Math.min(high, Math.max(low, value));
+    return chains.setChain(
+      KIT_TRACK,
+      KIT_RACK,
+      row.id,
+      {
+        mix: {
+          ...(typeof gain === "number" ? { gain: held(gain, 0, 2) } : {}),
+          ...(typeof pan === "number" ? { pan: held(pan, -1, 1) } : {}),
+          ...(typeof muted === "boolean" ? { muted } : {}),
+          ...(typeof soloed === "boolean" ? { soloed } : {}),
+        },
+      },
+      told(origin, "mix row")
+    );
+  };
+
+  const sound: Rows["sound"] = (asked, wanted, origin = {}) => {
+    const row = rowOf(asked);
+    if (!row) {
+      return noRow(asked);
+    }
+    const next = soundOf(wanted);
+    if (!next) {
+      return noSound(wanted);
+    }
+    const by = told(origin, "row sound");
+    const instrument = row.devices.find((device) => device.instrument);
+    // Another voice of the same Drum Synth: its other settings stay.
+    if (instrument?.device === next.device && next.voice) {
+      return chains.set(KIT_TRACK, instrument.id, { voice: next.voice }, by);
+    }
+    return history.batch(() => {
+      if (instrument) {
+        const removed = chains.remove(KIT_TRACK, instrument.id, by);
+        if (!removed.ok) {
+          return removed;
+        }
+      }
+      return play(row.id, next, by);
+    });
+  };
+
+  const actions: Record<
+    string,
+    (args: unknown[], origin: ChangeOrigin) => ModelCallResult
+  > = {
+    add: ([what, name], origin) => add(what, name, origin),
+    duplicate: ([row], origin) => duplicate(row, origin),
+    mix: ([row, wanted], origin) => mix(row, wanted, origin),
+    move: ([row, to], origin) => move(row, to, origin),
+    remove: ([row], origin) => remove(row, origin),
+    rename: ([row, name], origin) => rename(row, name, origin),
+    sound: ([row, wanted], origin) => sound(row, wanted, origin),
+  };
+
+  return {
+    add,
+    agent: {
+      actions: Object.keys(actions),
+      call: (action, args, origin) =>
+        actions[action]?.(args, origin) ??
+        refuse(`The rows have no ${action}.`),
+      component: "rows",
+      read: () => ({
+        rows: rows().map((row) => ({
+          name: row.name,
+          note: row.pad?.note,
+          sound: soundNameOf(row, devices),
+          ...(row.mix ? { mix: row.mix } : {}),
+        })),
+        sounds: sounds().map((each) => each.label),
+      }),
+    },
+    duplicate,
+    id: "rows",
+    label: "Rows",
+    mix,
+    move,
+    remove,
+    rename,
+    sound,
+    sounds,
+    subscribe: (listener) => tracks.subscribe(listener),
+  };
+}
+
 /** What is struck and what plays: the rows, a Drum Rack's chains on the kit's track, struck as pads, the velocity of the computer's keys, the pattern, its length and its swing, the row chosen and its controls, the transport and the recording of the pads into the pattern, each the agent's too, the level of the row chosen, the kit's history, and the bars the pattern and the transport count in. */
 export interface Kit {
   /** The beat chosen to start from. */
@@ -568,6 +967,8 @@ export interface Kit {
   recording: NoteRecording;
   /** The rows, the rack's chains, in their order. */
   rows: () => readonly RackChain[];
+  /** The rows as a person's menus and the agent edit them, by name: added, copied, moved, named, mixed, sounded and taken away. */
+  rowsEditor: Rows;
   swing: Parameter;
   /** The kit's track, which holds the rack: what the history keeps of the rows. */
   tracks: Tracks;
@@ -780,7 +1181,13 @@ const keyOf = (rows: readonly RackChain[], notes: boolean) =>
  */
 export function createKit(
   confirm?: string,
-  start: { beat?: string; kit?: string } = {}
+  start: { beat?: string; kit?: string } = {},
+  {
+    devices = KIT_DEVICES,
+  }: {
+    /** The devices its rows may hold: the registry's kit's, a Drum Synth and a reverb, by default; the library's for any instrument as a row. */
+    devices?: KitDevices;
+  } = {}
 ): Kit {
   const beat = beatNamed(start.beat);
   const kit = start.kit ?? KIT_PRESET.default;
@@ -831,9 +1238,9 @@ export function createKit(
   });
   const chains = createDeviceChains({
     confirm,
-    describe: describeKitDevice,
-    id: "kit-rows",
-    label: "Rows",
+    describe: describeIn(devices),
+    id: "kit-chains",
+    label: "Kit chains",
     tracks,
   });
   const rack = (): Rack =>
@@ -872,7 +1279,7 @@ export function createKit(
       return held;
     }
     held?.stop();
-    const made = rowControls(chains, row, confirm);
+    const made = rowControls(chains, row, { confirm, devices });
     if (made) {
       kept.set(id, made);
     } else {
@@ -961,6 +1368,7 @@ export function createKit(
       transport,
     }),
     rows,
+    rowsEditor: createRows({ chains, devices, history, rows, tracks }),
     swing,
     tracks,
     transport,

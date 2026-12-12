@@ -977,6 +977,7 @@
       "arrangement-player",
       "block-device-browser",
       "block-device-chain",
+      "block-drum-machine",
       "block-mixer",
       "track-chain"
     ]
@@ -1168,6 +1169,16 @@
         "summary": "The beat chosen to start from, loaded as it is chosen."
       },
       {
+        "kind": "type",
+        "name": "KitDevices",
+        "summary": "The devices a kit knows, by id: the ones its rows may hold."
+      },
+      {
+        "kind": "const",
+        "name": "KIT_DEVICES",
+        "summary": "The devices the registry's kit holds, by id: its Drum Synths and its rooms; a kit given the library's knows every device."
+      },
+      {
         "kind": "const",
         "name": "PAN",
         "summary": "Where a pad sits between the speakers, from -1 (left) to 1 (right), written `L30`, `C`, `R15`."
@@ -1186,6 +1197,21 @@
         "kind": "function",
         "name": "panelOf",
         "summary": "A row's panel, group by group as its instrument has them, a Drum Synth's voice and tune, its decay, tone and snap, then its pan and its volume."
+      },
+      {
+        "kind": "interface",
+        "name": "RowSound",
+        "summary": "What a row plays, as a menu and the agent name it: a Drum Synth's voice, or an instrument the kit knows."
+      },
+      {
+        "kind": "function",
+        "name": "rowSoundsOf",
+        "summary": "The sounds a row of a kit that knows `devices` can play: the Drum Synth's voices, then the other instruments."
+      },
+      {
+        "kind": "interface",
+        "name": "Rows",
+        "summary": "The rows as a person's menus and the agent edit them, by name: each change one step of the kit's history."
       },
       {
         "kind": "interface",

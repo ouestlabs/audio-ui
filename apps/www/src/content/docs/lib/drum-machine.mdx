@@ -21,7 +21,10 @@ import {
 
 const kit = createKit(); // the first kit and beat, with nothing to undo
 
-kit.chains.duplicateChain(KIT_TRACK, KIT_RACK, "kit-snare"); // "Snare 2", on the next free note, a lane and a pad of its own
+kit.rowsEditor.add("clap"); // "Clap 2", a Drum Synth on the first note from C2 no row answers
+kit.rowsEditor.rename("Clap 2", "Hand clap");
+kit.rowsEditor.move("Hand clap", "up");
+kit.chains.duplicateChain(KIT_TRACK, KIT_RACK, "kit-snare"); // the same through the chains: "Snare 2", on the next free note
 kit.rows(); // the rows now, the rack's chains in their order
 kit.rack(); // their rack, what the kit's sound plays
 
@@ -34,6 +37,8 @@ const groups = row ? panelOf(row) : []; // the chosen row's panel, group by grou
 const playhead = playheadOf(kit.transport); // the step playing, -1 while stopped
 ```
 
+- `rowsEditor` edits the rows by name, as a person's menus and the agent do ("Rows"): `add` a row playing a Drum Synth's voice or an instrument the kit knows, on the first note from C2 no row answers, `duplicate`, `move` (to a place, or `"up"` and `"down"`), `rename` (a name no other row has), `mix` (its gain, pan, mute and solo), `sound` (another voice keeps its other settings) and `remove` (the last row stays). Each is one step of undo. `rowSoundsOf(devices)` lists what a row can play.
+- A kit knows the devices its rows may hold: the registry kit's (`KIT_DEVICES`, a Drum Synth and a reverb) by default, or the library's, `createKit(confirm, start, { devices })`, for any instrument as a row.
 - The rows are the only place a row's sound is kept. `controlsOf(id)` gives a row's instrument's controls and its pan as parameters a knob and the agent set: each change is written to the chain, a turn of a knob one step of undo, and they follow the chain as an undo, a kit or the agent changes it.
 - A row taken away takes its steps in the same step of undo, which brings both back. When the row chosen goes, the first row is chosen.
 - A kit chosen loads every Drum Synth row's sound, and a beat its steps on the rows it names and its length, in the same step of undo as the choice; undo and redo load nothing.

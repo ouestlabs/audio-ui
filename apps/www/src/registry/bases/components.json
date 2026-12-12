@@ -13,7 +13,7 @@
   },
   {
     "categories": ["sequencer", "pad", "instrument"],
-    "description": "A drum machine: nine pads, each a Drum Synth, struck by a pointer, the computer's keys, a MIDI device and an agent, the panel of the pad chosen under them, and beside them its pattern of 16 or 32 steps a pad, played in a loop by the transport with its swing and recorded from the pads; a kit and a beat chosen by name, each change one step of its undo.",
+    "description": "A drum machine whose rows play anything, nine Drum Synths to start: rows added, named, copied, moved, mixed and sounded, struck as pads by a pointer, the computer's keys, a MIDI device and an agent, the panel of the row chosen under them, and beside them its pattern of 16 or 32 steps a row, played in a loop by the transport with its swing and recorded from the pads; a kit and a beat chosen by name, each change one step of its undo.",
     "name": "block-drum-machine",
     "title": "Block drum machine"
   },

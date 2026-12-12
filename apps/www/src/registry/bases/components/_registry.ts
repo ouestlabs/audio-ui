@@ -59,7 +59,7 @@ export const components: RegistryItem[] = [
   {
     categories: ["sequencer", "pad", "instrument"],
     description:
-      "A drum machine: nine pads, each a Drum Synth, struck by a pointer, the computer's keys, a MIDI device and an agent, the panel of the pad chosen under them, and beside them its pattern of 16 or 32 steps a pad, played in a loop by the transport with its swing and recorded from the pads; a kit and a beat chosen by name, each change one step of its undo.",
+      "A drum machine whose rows play anything, nine Drum Synths to start: rows added, named, copied, moved, mixed and sounded, struck as pads by a pointer, the computer's keys, a MIDI device and an agent, the panel of the row chosen under them, and beside them its pattern of 16 or 32 steps a row, played in a loop by the transport with its swing and recorded from the pads; a kit and a beat chosen by name, each change one step of its undo.",
     files: [
       {
         path: "components/sequencer/react/block-drum-machine.tsx",
@@ -79,6 +79,13 @@ export const components: RegistryItem[] = [
       "@audio-ui/drum-machine",
       "@audio-ui/drum-machine-sound",
       "@audio-ui/web-audio",
+      "@audio-ui/knob",
+      "@audio-ui/rack-panel",
+      "@audio-ui/device-library",
+      "@shadcn/button",
+      "@shadcn/dropdown-menu",
+      "@shadcn/input",
+      "@shadcn/toggle",
       "@shadcn/toggle-group",
     ],
     type: "registry:block",
