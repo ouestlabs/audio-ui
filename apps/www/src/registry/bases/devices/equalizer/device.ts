@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { eq } from "@audio-ui/icons/glyphs";
 import { type BiquadType, type EqBand, eqResponse } from "@/engine/analysis";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
@@ -78,7 +78,7 @@ const width = <const Id extends string>(id: Id, label: string, at = 1) =>
 export const equalizerDevice = defineDevice({
   description:
     "Shapes the tone: four filters in series, each with a type (low cut, low shelf, bell, notch, high shelf or high cut), a frequency, a gain where the type has one and a width, then an output trim.",
-  glyph: glyphs.eq,
+  glyph: eq,
   id: "audioui.equalizer",
   name: "Equalizer",
   parameters: [

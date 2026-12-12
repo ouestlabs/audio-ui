@@ -1,4 +1,25 @@
-import { type Glyph, glyphs } from "@audio-ui/icons";
+import type { Glyph } from "@audio-ui/icons";
+import {
+  beat,
+  chance,
+  clock,
+  duplicate,
+  insertTime,
+  invert,
+  join,
+  legato,
+  note as noteGlyph,
+  power,
+  quantize,
+  reverse,
+  scale,
+  select,
+  sparkles,
+  split,
+  stretch,
+  trash,
+  velocity,
+} from "@audio-ui/icons/glyphs";
 import {
   glyphOf,
   ITEM_CLASS,
@@ -77,28 +98,28 @@ const keyed = (name: KeyedNoteCommand, glyph: Glyph, label: string): Entry => ({
 
 /** The menu's items, in their order: `null` is a line between two groups. */
 const MENU: readonly (Entry | Sub | null)[] = [
-  keyed("quantize", glyphs.quantize, "Quantize"),
-  keyed("duplicate", glyphs.duplicate, "Duplicate"),
-  keyed("split", glyphs.split, "Split at the playhead"),
-  keyed("join", glyphs.join, "Join"),
+  keyed("quantize", quantize, "Quantize"),
+  keyed("duplicate", duplicate, "Duplicate"),
+  keyed("split", split, "Split at the playhead"),
+  keyed("join", join, "Join"),
   {
     entries: [2, 3, 4].map((parts) => ({
-      glyph: glyphs.beat,
+      glyph: beat,
       label: `In ${parts}`,
       run: (commands, origin) => commands.chop(parts, undefined, origin),
     })),
-    glyph: glyphs.beat,
+    glyph: beat,
     label: "Chop",
   },
   null,
   {
-    glyph: glyphs.legato,
+    glyph: legato,
     label: "Legato",
     run: (commands, origin) => commands.legato(undefined, origin),
   },
-  keyed("reverse", glyphs.reverse, "Reverse"),
+  keyed("reverse", reverse, "Reverse"),
   {
-    glyph: glyphs.invert,
+    glyph: invert,
     label: "Invert",
     run: (commands, origin) => commands.invert(undefined, origin),
   },
@@ -107,48 +128,48 @@ const MENU: readonly (Entry | Sub | null)[] = [
       { factor: 2, label: "Twice as long" },
       { factor: 0.5, label: "Half as long" },
     ].map(({ factor, label }) => ({
-      glyph: glyphs.stretch,
+      glyph: stretch,
       label,
       run: (commands, origin) => commands.stretch(factor, undefined, origin),
     })),
-    glyph: glyphs.stretch,
+    glyph: stretch,
     label: "Stretch",
   },
   {
-    glyph: glyphs.scale,
+    glyph: scale,
     label: "Fit to scale",
     run: (commands, origin) => commands.fit(undefined, origin),
   },
   null,
   {
-    glyph: glyphs.sparkles,
+    glyph: sparkles,
     label: "Humanize",
     run: (commands, origin) => commands.humanize(undefined, undefined, origin),
   },
   {
-    glyph: glyphs.velocity,
+    glyph: velocity,
     label: "Ramp velocities",
     run: (commands, origin) =>
       commands.ramp(undefined, undefined, undefined, origin),
   },
   {
     entries: [1, 0.75, 0.5, 0.25].map((value) => ({
-      glyph: glyphs.chance,
+      glyph: chance,
       label: `${value * 100}%`,
       run: (commands, origin) => commands.chance(value, undefined, origin),
     })),
-    glyph: glyphs.chance,
+    glyph: chance,
     label: "Chance",
   },
-  keyed("activate", glyphs.power, "Deactivate"),
+  keyed("activate", power, "Deactivate"),
   null,
   {
     entries: [
-      keyed("insertTime", glyphs.insertTime, "Insert time"),
-      keyed("duplicateTime", glyphs.duplicate, "Duplicate time"),
-      keyed("deleteTime", glyphs.trash, "Delete time"),
+      keyed("insertTime", insertTime, "Insert time"),
+      keyed("duplicateTime", duplicate, "Duplicate time"),
+      keyed("deleteTime", trash, "Delete time"),
     ],
-    glyph: glyphs.clock,
+    glyph: clock,
     label: "Time",
     selected: true,
   },
@@ -210,7 +231,7 @@ export function noteCommandItems(commands: NoteCommands, notes: Sequence) {
 
   // Select: the notes of the pitches selected, those out of the scale, those deactivated.
   const sameItem = itemOf(
-    { glyph: glyphs.note, label: "Same pitches" },
+    { glyph: noteGlyph, label: "Same pitches" },
     "",
     "select-pitch",
     () => {
@@ -222,13 +243,13 @@ export function noteCommandItems(commands: NoteCommands, notes: Sequence) {
     }
   );
   const outItem = itemOf(
-    { glyph: glyphs.scale, label: "Out of the scale" },
+    { glyph: scale, label: "Out of the scale" },
     "",
     "select-out",
     () => commands.find({ scale: "out" }, PICKED)
   );
   const offItem = itemOf(
-    { glyph: glyphs.power, label: "Deactivated" },
+    { glyph: power, label: "Deactivated" },
     "",
     "select-off",
     () => commands.find({ active: false }, PICKED)
@@ -236,7 +257,7 @@ export function noteCommandItems(commands: NoteCommands, notes: Sequence) {
   every.push(sameItem, outItem, offItem);
   needSelection.push(sameItem);
   items.push(
-    subFor({ entries: [], glyph: glyphs.select, label: "Select" }, [
+    subFor({ entries: [], glyph: select, label: "Select" }, [
       sameItem,
       outItem,
       offItem,

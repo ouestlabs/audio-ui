@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { waveShaper } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { oversamplingSeconds } from "@/registry/lib/devices/oversampling";
 
@@ -18,7 +18,7 @@ const DEGREES = Math.PI / 180;
 export const waveShaperDevice = defineDevice({
   description:
     "A monophonic synth: two detuned oscillators of a chosen waveform, a distortion mixed in with the clean sound, a low-pass filter with a tone and a resonance, played by pitch and resonance, at a level.",
-  glyph: glyphs.waveShaper,
+  glyph: waveShaper,
   id: "audioui.wave-shaper",
   // The shaper oversamples 4x and the dry path waits as long: the delay is the same on or off.
   latency: (_state, sampleRate) => oversamplingSeconds("4x", sampleRate),

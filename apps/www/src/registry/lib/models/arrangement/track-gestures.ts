@@ -1,4 +1,23 @@
-import { type Glyph, glyphs } from "@audio-ui/icons";
+import type { Glyph } from "@audio-ui/icons";
+import {
+  addAudioTrack,
+  addAutomation,
+  addLane,
+  addMidiTrack,
+  arm,
+  arrowDown,
+  arrowUp,
+  automation as automationGlyph,
+  chevronRight,
+  duplicate,
+  fit,
+  mute,
+  pencil,
+  plus,
+  solo,
+  takes as takesGlyph,
+  trash,
+} from "@audio-ui/icons/glyphs";
 import {
   announce,
   ariaKeyshortcuts,
@@ -128,7 +147,7 @@ export const headerSwitches = (track: Track) =>
       : [
           {
             action: "arm",
-            glyph: glyphs.arm,
+            glyph: arm,
             label: `Arm ${track.name}`,
             pressed: track.armed === true,
             tone: "[--icon-record:currentColor] data-pressed:text-destructive",
@@ -189,12 +208,12 @@ export const clipColorOn = (
 ): ClipColor | OwnColor | undefined => clip.color ?? track.color;
 
 const INSERT_AUDIO = {
-  glyph: glyphs.addAudioTrack,
+  glyph: addAudioTrack,
   label: "Insert audio track",
   name: "add",
 } as const;
 const INSERT_MIDI = {
-  glyph: glyphs.addMidiTrack,
+  glyph: addMidiTrack,
   label: "Insert MIDI track",
   name: "addMidi",
 } as const;
@@ -203,7 +222,7 @@ const INSERT_MIDI = {
 export const trackKindLabel = (track: Pick<Track, "kind">) =>
   track.kind === "midi" ? "MIDI track" : "Audio track";
 const FIT = {
-  glyph: glyphs.fit,
+  glyph: fit,
   label: "Fit all tracks",
   name: "fit",
 } as const;
@@ -213,45 +232,45 @@ const ITEMS: readonly ({
   name: Command;
 } | null)[] = [
   {
-    glyph: glyphs.pencil,
+    glyph: pencil,
     label: "Rename",
     name: "rename",
   },
   null,
-  { glyph: glyphs.chevronRight, label: "Fold", name: "fold" },
+  { glyph: chevronRight, label: "Fold", name: "fold" },
   FIT,
   {
-    glyph: glyphs.mute,
+    glyph: mute,
     label: "Mute",
     name: "mute",
   },
   {
-    glyph: glyphs.solo,
+    glyph: solo,
     label: "Solo",
     name: "solo",
   },
-  { glyph: glyphs.arm, label: "Arm", name: "arm" },
+  { glyph: arm, label: "Arm", name: "arm" },
   null,
-  { glyph: glyphs.takes, label: "Show take lanes", name: "takes" },
+  { glyph: takesGlyph, label: "Show take lanes", name: "takes" },
   {
-    glyph: glyphs.addLane,
+    glyph: addLane,
     label: "Insert take lane",
     name: "insertTake",
   },
-  { glyph: glyphs.automation, label: "Show automation", name: "automation" },
+  { glyph: automationGlyph, label: "Show automation", name: "automation" },
   {
-    glyph: glyphs.addAutomation,
+    glyph: addAutomation,
     label: "Add automation lane",
     name: "addAutomation",
   },
   null,
-  { glyph: glyphs.arrowUp, label: "Move up", name: "up" },
-  { glyph: glyphs.arrowDown, label: "Move down", name: "down" },
+  { glyph: arrowUp, label: "Move up", name: "up" },
+  { glyph: arrowDown, label: "Move down", name: "down" },
   null,
   INSERT_AUDIO,
   INSERT_MIDI,
-  { glyph: glyphs.duplicate, label: "Duplicate", name: "duplicate" },
-  { glyph: glyphs.trash, label: "Delete", name: "remove" },
+  { glyph: duplicate, label: "Duplicate", name: "duplicate" },
+  { glyph: trash, label: "Delete", name: "remove" },
 ];
 
 /** The tracks' menu: it opens on a right-click on a header, or its menu key, over the tracks selected. */
@@ -599,7 +618,7 @@ export function bindTracks(
   const adding = make(
     "button",
     "flex grow items-center gap-1.5 ps-4.5 pe-3 text-muted-foreground text-xs outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:bg-muted aria-expanded:text-foreground",
-    [glyphOf(glyphs.plus), "Add track"]
+    [glyphOf(plus), "Add track"]
   );
   adding.setAttribute("type", "button");
   /** Whether the menu was opened from the keys: the track made takes them. */
@@ -608,17 +627,11 @@ export function bindTracks(
     keyed = event.detail === 0;
   });
   const kinds = make("ui-menu-content", POPUP_CLASS, [
-    itemOf(
-      { glyph: glyphs.addAudioTrack, label: "Audio track" },
-      "",
-      "add",
-      () => later(() => atEnd("add", keyed ? "keyboard" : "mouse"))
+    itemOf({ glyph: addAudioTrack, label: "Audio track" }, "", "add", () =>
+      later(() => atEnd("add", keyed ? "keyboard" : "mouse"))
     ),
-    itemOf(
-      { glyph: glyphs.addMidiTrack, label: "MIDI track" },
-      "",
-      "add-midi",
-      () => later(() => atEnd("addMidi", keyed ? "keyboard" : "mouse"))
+    itemOf({ glyph: addMidiTrack, label: "MIDI track" }, "", "add-midi", () =>
+      later(() => atEnd("addMidi", keyed ? "keyboard" : "mouse"))
     ),
   ]);
   kinds.setAttribute("aria-label", "Add track");

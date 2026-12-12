@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { plus, x } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import { type ReactNode, useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -319,7 +319,7 @@ function RackChainRow({
         size="icon-sm"
         variant="ghost"
       >
-        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.x} />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={x} />
       </Button>
     </li>
   );
@@ -705,11 +705,7 @@ function RackPanel({
           size="sm"
           variant="ghost"
         >
-          <GlyphIcon
-            aria-hidden="true"
-            className="size-4"
-            glyph={glyphs.plus}
-          />
+          <GlyphIcon aria-hidden="true" className="size-4" glyph={plus} />
           Add a chain
         </Button>
       </div>

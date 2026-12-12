@@ -1,4 +1,4 @@
-import { catalog, categories } from "@audio-ui/icons";
+import { catalog, categories } from "@audio-ui/icons/catalog";
 import { Link, useLocation } from "@tanstack/react-router";
 import * as React from "react";
 import { GroupLabel } from "@/components/docs/page/sidebar";

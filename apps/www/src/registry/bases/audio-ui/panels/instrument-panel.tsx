@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { power } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import { useMemo } from "react";
 import { Toggle } from "@/components/ui/toggle";
@@ -125,7 +125,7 @@ function ToggleControl({
         {shortLabel(parameter.label, group)}
       </span>
       <Toggle {...toggle} className="my-2" size="sm" variant="outline">
-        <GlyphIcon glyph={glyphs.power} />
+        <GlyphIcon glyph={power} />
       </Toggle>
     </div>
   );

@@ -1,4 +1,21 @@
-import { type Glyph, glyphs } from "@audio-ui/icons";
+import type { Glyph } from "@audio-ui/icons";
+import {
+  clipboard,
+  clock,
+  copy,
+  duplicate,
+  fade,
+  insertTime,
+  join,
+  loop as loopGlyph,
+  noFades,
+  pencil,
+  power,
+  reverse,
+  scissors,
+  split,
+  trash,
+} from "@audio-ui/icons/glyphs";
 import { matchesShortcut } from "@ui-sdk/core";
 import type { Clips } from "../clips";
 import type { Selection } from "../selection";
@@ -80,42 +97,42 @@ const ITEMS: readonly ({
   label: string;
   name: Command;
 } | null)[] = [
-  { glyph: glyphs.scissors, label: "Cut", name: "cut" },
-  { glyph: glyphs.copy, label: "Copy", name: "copy" },
-  { glyph: glyphs.clipboard, label: "Paste", name: "paste" },
+  { glyph: scissors, label: "Cut", name: "cut" },
+  { glyph: copy, label: "Copy", name: "copy" },
+  { glyph: clipboard, label: "Paste", name: "paste" },
   null,
   {
-    glyph: glyphs.split,
+    glyph: split,
     label: "Split",
     name: "split",
   },
   {
-    glyph: glyphs.duplicate,
+    glyph: duplicate,
     label: "Duplicate",
     name: "duplicate",
   },
   {
-    glyph: glyphs.join,
+    glyph: join,
     label: "Join",
     name: "consolidate",
   },
   null,
-  { glyph: glyphs.fade, label: "Fade", name: "fade" },
-  { glyph: glyphs.noFades, label: "Remove fades", name: "unfade" },
+  { glyph: fade, label: "Fade", name: "fade" },
+  { glyph: noFades, label: "Remove fades", name: "unfade" },
   null,
-  { glyph: glyphs.reverse, label: "Reverse", name: "reverse" },
+  { glyph: reverse, label: "Reverse", name: "reverse" },
   {
-    glyph: glyphs.power,
+    glyph: power,
     label: "Deactivate",
     name: "activate",
   },
   {
-    glyph: glyphs.pencil,
+    glyph: pencil,
     label: "Rename",
     name: "rename",
   },
   null,
-  { glyph: glyphs.trash, label: "Delete", name: "remove" },
+  { glyph: trash, label: "Delete", name: "remove" },
 ];
 /** The time commands, in the menu's Time. */
 const TIME_ITEMS: readonly {
@@ -124,15 +141,15 @@ const TIME_ITEMS: readonly {
   name: TimeCommand;
 }[] = [
   {
-    glyph: glyphs.insertTime,
+    glyph: insertTime,
     label: "Insert silence",
     name: "insert",
   },
-  { glyph: glyphs.scissors, label: "Cut time", name: "cut" },
-  { glyph: glyphs.copy, label: "Copy time", name: "copy" },
-  { glyph: glyphs.clipboard, label: "Paste time", name: "paste" },
-  { glyph: glyphs.duplicate, label: "Duplicate time", name: "duplicate" },
-  { glyph: glyphs.trash, label: "Delete time", name: "remove" },
+  { glyph: scissors, label: "Cut time", name: "cut" },
+  { glyph: copy, label: "Copy time", name: "copy" },
+  { glyph: clipboard, label: "Paste time", name: "paste" },
+  { glyph: duplicate, label: "Duplicate time", name: "duplicate" },
+  { glyph: trash, label: "Delete time", name: "remove" },
 ];
 /** The clips' menu: it opens on a right-click or the menu key, at the pointer, over whatever is selected. */
 function clipMenu(
@@ -159,7 +176,7 @@ function clipMenu(
   const timeItems = new Map<TimeCommand, HTMLElement>();
   const time = make("ui-menu-sub", "");
   time.appendChild(
-    make("ui-menu-sub-trigger", ITEM_CLASS, [glyphOf(glyphs.clock), "Time"])
+    make("ui-menu-sub-trigger", ITEM_CLASS, [glyphOf(clock), "Time"])
   );
   time.appendChild(
     make(
@@ -182,7 +199,7 @@ function clipMenu(
   items.get("rename")?.insertAdjacentElement("afterend", colors.item);
   // Loop, a switch after Reverse: checked while every clip meant loops.
   const looping = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
-    glyphOf(glyphs.loop),
+    glyphOf(loopGlyph),
     "Loop",
     indicator(),
   ]);

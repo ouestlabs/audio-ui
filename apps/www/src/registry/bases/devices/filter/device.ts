@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { filter } from "@audio-ui/icons/glyphs";
 import { SAMPLE_RATE } from "@/engine/analysis";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { diodeLadder, korg35, moogLadder, oberheim } from "@/engine/dsp";
@@ -18,7 +18,7 @@ const MAX_Q = 18;
 export const filterDevice = defineDevice({
   description:
     "Takes part of the spectrum out: a low-pass, high-pass, band-pass or notch filter at a cutoff frequency, with a resonance that makes it ring or narrow it, through a circuit modeled on an analog one, a drive bending the ladders, the diode and the Korg35.",
-  glyph: glyphs.filter,
+  glyph: filter,
   id: "audioui.filter",
   name: "Filter",
   parameters: [

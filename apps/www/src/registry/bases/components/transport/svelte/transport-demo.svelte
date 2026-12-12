@@ -1,6 +1,6 @@
 <script lang="ts">
-import { glyphs } from "@audio-ui/icons";
 import { iconElement } from "@audio-ui/icons/dom";
+import { loop, metronome, pause, play, skipBack } from "@audio-ui/icons/glyphs";
 import { onDestroy } from "svelte";
 import { createSilentPlayer } from "@/primitives/transport";
 import { Transport } from "@/registry/primitives/transport/svelte";
@@ -32,10 +32,13 @@ onDestroy(() => {
   cancelAnimationFrame(frame);
 });
 
+/** The glyphs the demo draws, by name. */
+const GLYPHS = { loop, metronome, pause, play, skipBack };
+
 /** Draws a glyph of the package in `node`, and draws another when it changes. */
-function glyph(node: HTMLElement, name: keyof typeof glyphs) {
-  const draw = (next: keyof typeof glyphs) =>
-    node.replaceChildren(iconElement(glyphs[next], { parts: NEEDLE }));
+function glyph(node: HTMLElement, name: keyof typeof GLYPHS) {
+  const draw = (next: keyof typeof GLYPHS) =>
+    node.replaceChildren(iconElement(GLYPHS[next], { parts: NEEDLE }));
   draw(name);
   return { update: draw };
 }

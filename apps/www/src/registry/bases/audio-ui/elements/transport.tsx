@@ -1,4 +1,18 @@
-import { glyphs } from "@audio-ui/icons";
+import {
+  automationArm as automationArmGlyph,
+  chevronDown,
+  countIn as countInGlyph,
+  ellipsis,
+  faders,
+  loop as loopGlyph,
+  metronome as metronomeGlyph,
+  pause,
+  play,
+  punchIn as punchInGlyph,
+  punchOut as punchOutGlyph,
+  record,
+  skipBack,
+} from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ComponentProps,
@@ -120,18 +134,18 @@ const MORE_CLASS = cn(
 
 /** The glyphs of the transport's buttons, by the name of the part they draw. */
 const ICONS = {
-  "automation-arm": glyphs.automationArm,
-  controls: glyphs.faders,
-  "count-in": glyphs.countIn,
-  loop: glyphs.loop,
-  metronome: glyphs.metronome,
-  more: glyphs.ellipsis,
-  pause: glyphs.pause,
-  play: glyphs.play,
-  "punch-in": glyphs.punchIn,
-  "punch-out": glyphs.punchOut,
-  record: glyphs.record,
-  rewind: glyphs.skipBack,
+  "automation-arm": automationArmGlyph,
+  controls: faders,
+  "count-in": countInGlyph,
+  loop: loopGlyph,
+  metronome: metronomeGlyph,
+  more: ellipsis,
+  pause,
+  play,
+  "punch-in": punchInGlyph,
+  "punch-out": punchOutGlyph,
+  record,
+  rewind: skipBack,
 };
 
 const NEEDLE = {
@@ -767,11 +781,7 @@ export function TransportRhythm({
         render={<button type="button" />}
       >
         {rhythmName(rhythm, tempo)}
-        <GlyphIcon
-          aria-hidden="true"
-          className="size-4"
-          glyph={glyphs.chevronDown}
-        />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={chevronDown} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-40">
         <DropdownMenuGroup>

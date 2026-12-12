@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { xyPad } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 
 const MIN_FREQUENCY = 30;
@@ -17,7 +17,7 @@ const MAX_CUTOFF = 8000;
 export const pocketSynthDevice = defineDevice({
   description:
     "A monophonic synth: one oscillator of a chosen waveform through a resonant filter, played by pitch and filter cutoff, at a level.",
-  glyph: glyphs.xyPad,
+  glyph: xyPad,
   id: "audioui.pocket-synth",
   kind: "instrument",
   name: "Pocket Synth",

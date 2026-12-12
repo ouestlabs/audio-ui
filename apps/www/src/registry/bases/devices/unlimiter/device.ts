@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { unlimiter } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { unlimit, unlimitDeficitGain, unlimitGain } from "@/engine/dsp";
 import { UNLIMITER_KERNELS } from "@/engine/kernels";
@@ -13,7 +13,7 @@ import { manifestWorklet } from "@/registry/lib/devices/manifest-worklet";
 export const unlimiterDevice = defineDevice({
   description:
     "Gives back the attacks a limiter flattened. It tells an attack by how far a fast follower of the level rises over a slow one, and lifts it by up to the amount. Adaptive, it lifts each attack by what it is missing to reach the crest, so a healthy attack is left alone; otherwise it lifts every attack in proportion to its size, the drive dB for each dB. The ceiling, when on, keeps the lifted peaks under it.",
-  glyph: glyphs.unlimiter,
+  glyph: unlimiter,
   id: "audioui.unlimiter",
   name: "Unlimiter",
   parameters: [

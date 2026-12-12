@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { monoSynth } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 
 /*
@@ -77,7 +77,7 @@ const control = <const Id extends string>(
 export const monoSynthDevice = defineDevice({
   description:
     "A monophonic analog synth: a saw, square or triangle oscillator, a sub oscillator and noise into a resonant low-pass filter that an envelope opens, with a glide and a vibrato. Basses, leads and acid lines, one note at a time.",
-  glyph: glyphs.monoSynth,
+  glyph: monoSynth,
   groups: [
     {
       label: "Oscillators",

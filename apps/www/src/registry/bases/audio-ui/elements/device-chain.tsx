@@ -1,4 +1,5 @@
-import { type Glyph, glyphs } from "@audio-ui/icons";
+import type { Glyph } from "@audio-ui/icons";
+import { chevronRight } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ComponentProps,
@@ -527,7 +528,7 @@ function SlotFold() {
         "rotate-180 transition-transform",
         folded && "size-3.5 rotate-0"
       )}
-      glyph={glyphs.chevronRight}
+      glyph={chevronRight}
     />
   );
   // Folded, the whole strip is what is pressed: this only says so, and is how the keyboard unfolds it.

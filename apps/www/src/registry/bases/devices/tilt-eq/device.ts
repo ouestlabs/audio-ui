@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { tiltEq } from "@audio-ui/icons/glyphs";
 import { SAMPLE_RATE } from "@/engine/analysis";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { highshelf, lowshelf, magnitude } from "@/engine/dsp";
@@ -16,7 +16,7 @@ const SHELF_Q = 0.5;
 export const tiltEqDevice = defineDevice({
   description:
     "Tilts the tone around a pivot with one knob: turned up, the highs rise and the lows fall by as much, turned down the other way round, then an output level.",
-  glyph: glyphs.tiltEq,
+  glyph: tiltEq,
   id: "audioui.tilt-eq",
   name: "Tilt EQ",
   parameters: [

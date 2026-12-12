@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { utility } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 
 /**
@@ -8,7 +8,7 @@ import { type DeviceState, defineDevice } from "@/engine/device";
 export const utilityDevice = defineDevice({
   description:
     "Sets the level and the stereo image: a gain, a pan, a width from mono to twice as wide, a mono switch and a phase invert.",
-  glyph: glyphs.utility,
+  glyph: utility,
   id: "audioui.utility",
   name: "Utility",
   parameters: [

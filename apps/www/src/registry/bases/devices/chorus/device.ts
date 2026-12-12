@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { chorus as chorusGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { CHORUS_KERNELS } from "@/engine/kernels";
 import { DEFAULT_TEMPO, type Tempo } from "@/engine/time";
@@ -15,7 +15,7 @@ import {
 export const chorusDevice = defineDevice({
   description:
     "Thickens the sound: a short delay whose time is swept up and down by a slow oscillator (the rate and the depth), or up to eight voices swept in turn, mixed with the dry sound so they drift apart.",
-  glyph: glyphs.chorus,
+  glyph: chorusGlyph,
   id: "audioui.chorus",
   name: "Chorus",
   parameters: [

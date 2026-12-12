@@ -145,15 +145,16 @@ export default function BlockPlayerWidget() {
 Registry items draw the glyphs of `@audio-ui/icons`, the set's single-stroke style on a 24 grid, whatever icon library a project picked: only shadcn's own ui components keep that library.
 
 ```tsx
-import { glyphs } from "@audio-ui/icons";
+import { chevronRight } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 
-<GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.chevronRight} />
+<GlyphIcon aria-hidden="true" className="size-4" glyph={chevronRight} />
 ```
 
+- Import each glyph by its name from `@audio-ui/icons/glyphs`, so a bundler keeps only the glyphs a file draws; a name the file already uses takes an alias (`loop as loopGlyph`). Never read one from the `glyphs` object of `@audio-ui/icons`: that ships the whole set.
 - List `@audio-ui/icons` in the item's `dependencies`: `bun test test/install-paths.test.ts` fails on an import it does not declare.
 - Never use a numeric `size` prop, size with Tailwind classes (`size-3` · `size-3.5` · `size-4`, most common). A chevron is turned with a class (`rotate-90` points down).
-- A glyph the set lacks is drawn in `packages/icons/src/core/glyphs.ts`, listed in its catalog and its React provider, with a changeset: `bun test` there checks it against the set's style spec.
+- A glyph the set lacks is drawn in `packages/icons/scripts/glyphs` (`bun scripts/glyphs/build.ts` writes `src/core/glyphs.ts`), listed in its catalog and its React provider, with a changeset: `bun test` there checks it against the set's style spec.
 
 ### `aria-hidden` and `aria-label`
 

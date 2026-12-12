@@ -74,6 +74,7 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 - `style-props-before-classname` - Registry components: `size`, `marks`, `orientation` before classes
 - `style-semantic-tokens` - Theme tokens, never raw palette colors
 - `style-never-edit-package` - Edit your copy of the adapter or the component, never the package
+- `style-glyphs-by-name` - Import each glyph by its name from `@audio-ui/icons/glyphs`, never through `glyphs`
 
 ### 4. AI Control (MEDIUM)
 

@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { expander as expanderGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { expander, expanderGain, upwardExpanderGain } from "@/engine/dsp";
 import { EXPANDER_KERNELS } from "@/engine/kernels";
@@ -14,7 +14,7 @@ import { manifestWorklet } from "@/registry/lib/devices/manifest-worklet";
 export const expanderDevice = defineDevice({
   description:
     "Widens the dynamics. Downward, it turns down what falls under the threshold, by the ratio for every decibel under it, never by more than the range: softer than a gate. Upward, it lifts what rises over the threshold the same way, never by more than the range, giving back the peaks a limiter flattened. The knee softens the turn at the threshold, and the attack and the release say how fast it follows the level.",
-  glyph: glyphs.expander,
+  glyph: expanderGlyph,
   id: "audioui.expander",
   name: "Expander",
   parameters: [

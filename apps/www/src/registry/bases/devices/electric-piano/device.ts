@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { electricPiano } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 
 /*
@@ -57,7 +57,7 @@ const control = <const Id extends string>(
 export const electricPianoDevice = defineDevice({
   description:
     "A tine electric piano: a body that barks when struck hard and a bell that pings, rung down by itself, through a pickup that can be driven and a tremolo. Warm, bell, bark and mellow.",
-  glyph: glyphs.electricPiano,
+  glyph: electricPiano,
   groups: [
     { label: "Tone", parameters: ["bark", "bell", "decay"] },
     { label: "Pickup", parameters: ["drive"] },

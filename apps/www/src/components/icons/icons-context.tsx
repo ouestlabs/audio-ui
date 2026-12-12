@@ -1,4 +1,4 @@
-import { catalog, type IconEntry } from "@audio-ui/icons";
+import { catalog, type IconEntry } from "@audio-ui/icons/catalog";
 import { createContext, use, useCallback, useMemo } from "react";
 import { useMounted } from "@/hooks/use-mounted";
 import { searchText, useSearchParams } from "@/lib/site/search";

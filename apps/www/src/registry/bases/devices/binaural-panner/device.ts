@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { headphones } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { BINAURAL_PANNER_KERNELS } from "@/engine/kernels";
 
@@ -13,7 +13,7 @@ export const LARGEST_HEAD_M = 0.12;
 export const binauralPannerDevice = defineDevice({
   description:
     "Places a sound around the head, for headphones: the far ear hears it later and darker, shadowed by the head, as from a direction all around, and quieter the farther it is.",
-  glyph: glyphs.headphones,
+  glyph: headphones,
   id: "audioui.binaural-panner",
   name: "Binaural Panner",
   parameters: [

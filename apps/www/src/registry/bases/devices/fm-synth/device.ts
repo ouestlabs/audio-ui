@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { fmSynth } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 
 /*
@@ -177,7 +177,7 @@ const operator = <const N extends FmOperator>(
 export const fmSynthDevice = defineDevice({
   description:
     "A four-operator FM synth: four sines at ratios of the pitch, each with its level and its envelope, wired by eight algorithms, with feedback and a vibrato. Electric pianos, bells, basses, brass, marimbas and clavs.",
-  glyph: glyphs.fmSynth,
+  glyph: fmSynth,
   groups: [
     {
       label: "Global",

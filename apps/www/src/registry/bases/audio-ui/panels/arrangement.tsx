@@ -1,4 +1,20 @@
-import { glyphs } from "@audio-ui/icons";
+import {
+  automation as automationGlyph,
+  chevronRight,
+  clipboard,
+  copy,
+  fit,
+  headphones,
+  loop as loopGlyph,
+  midiNotes,
+  rotateCcw,
+  scissors,
+  spectrogram,
+  stereo,
+  takes as takesGlyph,
+  trash,
+  waveform,
+} from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import { createController, formatShortcut } from "@ui-sdk/core";
 import {
@@ -368,7 +384,7 @@ function TrackRow({
           data-track-action="fold"
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevronRight} />
+          <GlyphIcon className="size-4 shrink-0" glyph={chevronRight} />
         </button>
         <button
           aria-description={trackKindLabel(own)}
@@ -390,7 +406,7 @@ function TrackRow({
             data-take-action="toggle"
             type="button"
           >
-            <GlyphIcon className="size-4 shrink-0" glyph={glyphs.takes} />
+            <GlyphIcon className="size-4 shrink-0" glyph={takesGlyph} />
           </button>
         ) : null}
         <button
@@ -404,7 +420,7 @@ function TrackRow({
           data-slot="toggle"
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.automation} />
+          <GlyphIcon className="size-4 shrink-0" glyph={automationGlyph} />
         </button>
         {headerSwitches(own).map((each) => (
           <button
@@ -565,7 +581,7 @@ function TakeRow({
           data-take-action="audition"
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.headphones} />
+          <GlyphIcon className="size-4 shrink-0" glyph={headphones} />
         </button>
       </TimelineTrackHeader>
       <TimelineLane
@@ -638,7 +654,7 @@ function AutomationRow({
           data-automation-reenable=""
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.rotateCcw} />
+          <GlyphIcon className="size-4 shrink-0" glyph={rotateCcw} />
         </button>
       </TimelineTrackHeader>
       <TimelineLane className="h-auto flex-1 border-b-0" gridStep={grid}>
@@ -766,31 +782,31 @@ type SoundCommands = ReturnType<typeof createController<WaveformApi>>;
 /** The edits of the selection an audio clip's right-click holds, each the waveform's own, by its key too. */
 const SOUND_TOOLS = [
   {
-    glyph: glyphs.scissors,
+    glyph: scissors,
     keys: waveformShortcuts.cut,
     label: "Cut",
     run: (commands: SoundCommands) => commands.cutSelection(),
   },
   {
-    glyph: glyphs.copy,
+    glyph: copy,
     keys: waveformShortcuts.copy,
     label: "Copy",
     run: (commands: SoundCommands) => commands.copySelection(),
   },
   {
-    glyph: glyphs.clipboard,
+    glyph: clipboard,
     keys: waveformShortcuts.paste,
     label: "Paste",
     run: (commands: SoundCommands) => commands.paste(),
   },
   {
-    glyph: glyphs.trash,
+    glyph: trash,
     keys: waveformShortcuts.remove,
     label: "Delete",
     run: (commands: SoundCommands) => commands.removeSelection(),
   },
   {
-    glyph: glyphs.fit,
+    glyph: fit,
     keys: waveformShortcuts.crop,
     label: "Crop",
     run: (commands: SoundCommands) => commands.cropSelection(),
@@ -912,9 +928,9 @@ function ClipNumber({
 
 /** The ways the clip's sound is drawn, as the waveform names them. */
 const SOUND_VIEWS = [
-  { glyph: glyphs.waveform, label: "Wave", value: "wave" },
-  { glyph: glyphs.spectrogram, label: "Spectrogram", value: "spectrogram" },
-  { glyph: glyphs.midiNotes, label: "Notes", value: "notes" },
+  { glyph: waveform, label: "Wave", value: "wave" },
+  { glyph: spectrogram, label: "Spectrogram", value: "spectrogram" },
+  { glyph: midiNotes, label: "Notes", value: "notes" },
 ] as const;
 
 /** The view of the clip's sound, as a menu in its bar: the one shown named on its button. */
@@ -1003,7 +1019,7 @@ function SoundTools({
         onClick={turn}
         type="button"
       >
-        <GlyphIcon className="size-4 shrink-0" glyph={glyphs.stereo} />
+        <GlyphIcon className="size-4 shrink-0" glyph={stereo} />
         Split channels
       </button>
     </div>
@@ -1257,7 +1273,7 @@ function ClipPanel({
           data-clip-view-action="toggle"
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevronRight} />
+          <GlyphIcon className="size-4 shrink-0" glyph={chevronRight} />
           <span className={CLIP_TITLE_CLASS}>{said.title}</span>
           <span className={CLIP_DETAIL_CLASS}>{said.detail}</span>
         </button>
@@ -1295,7 +1311,7 @@ function ClipPanel({
           onClick={loopShown}
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.loop} />
+          <GlyphIcon className="size-4 shrink-0" glyph={loopGlyph} />
           Loop
         </button>
       </div>

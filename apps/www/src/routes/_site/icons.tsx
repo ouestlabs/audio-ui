@@ -1,4 +1,4 @@
-import { catalog, categories } from "@audio-ui/icons";
+import { catalog, categories } from "@audio-ui/icons/catalog";
 import { BookOpenIcon } from "@audio-ui/icons/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { IconGrid } from "@/components/icons/icon-grid";
