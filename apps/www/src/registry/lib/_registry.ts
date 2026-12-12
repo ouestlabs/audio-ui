@@ -93,6 +93,11 @@ const items: RegistryItem[] = [
       "What an audio editor is heard through: its sound, or a mix of tracks, made by audio.js from the script the edits write and played on the page's context where it is as they change; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, and the cues, pauses and notes found in what it made",
     registryDependencies: ["@audio-ui/audio-editor"],
   }),
+  libItem("script-document", {
+    categories: ["lib", "audio", "audio-editor"],
+    description:
+      "A script of audio.js as an editor's document: its text is all there is of a sound's edits. It reads the text with the engine's reader, which runs nothing, and every change rewrites it: a call added at the end of the chain edited, an argument set in place, a step taken away, turned off and on (its call commented out where it stands), moved or grouped under a name. Each is a step of its history, named by what it did, with what was selected on the page around it; typing until it pauses is one step, a gesture's changes one step, and an agent makes each change by its action",
+  }),
   libItem("clip-editor", {
     categories: ["lib", "audio", "audio-editor", "waveform", "timeline"],
     description:

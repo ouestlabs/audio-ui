@@ -2019,6 +2019,11 @@
         "summary": "Reads a script of audio.js as its editor writes it: `audio('take.wav')` and a chain of calls, `.gain(-3, { at: 1, d: 2 })`, each taking numbers, texts, lists, objects and other sounds; or several sounds, a `const` each, heard together."
       },
       {
+        "kind": "class",
+        "name": "ScriptError",
+        "summary": "Why a script does not read, and where it stops: `at`, the place in its text."
+      },
+      {
         "kind": "interface",
         "name": "ScriptPlace",
         "summary": "Where something stands in a script's text: from its first character to the one after its last."
@@ -2108,7 +2113,8 @@
     "package": "@audio-ui/engine-sound",
     "usedBy": [
       "audio-editor-sound",
-      "clip-editor"
+      "clip-editor",
+      "script-document"
     ]
   },
   {
@@ -3088,7 +3094,8 @@
       "arrangement-session",
       "audio-editor",
       "drum-machine",
-      "instrument-controls"
+      "instrument-controls",
+      "script-document"
     ]
   },
   {
@@ -3188,7 +3195,8 @@
       "arrangement-player",
       "audio-editor",
       "clip-editor",
-      "drum-machine"
+      "drum-machine",
+      "script-document"
     ]
   },
   {
@@ -3325,7 +3333,8 @@
       "audio-editor",
       "drum-machine",
       "drum-machine-sound",
-      "instrument-controls"
+      "instrument-controls",
+      "script-document"
     ]
   },
   {

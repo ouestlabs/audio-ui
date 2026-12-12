@@ -84,6 +84,17 @@ export interface SoundScript {
   readonly sounds: readonly SoundStatement[];
 }
 
+/** Why a script does not read, and where it stops: `at`, the place in its text. */
+export class ScriptError extends SyntaxError {
+  readonly at: number;
+
+  constructor(what: string, at: number) {
+    super(`${what} at ${at} of the script`);
+    this.at = at;
+    this.name = "ScriptError";
+  }
+}
+
 /** The chains read, told apart from an object a call takes. */
 const chains = new WeakSet<object>();
 
@@ -178,7 +189,7 @@ function reader(text: string, start = 0, end = text.length) {
   let at = start;
   const comments: Comment[] = [];
   const fail = (what: string): never => {
-    throw new SyntaxError(`${what} at ${at} of the script`);
+    throw new ScriptError(what, at);
   };
   /** Passes over the comment at `at`, a line's or a block's, kept with where it stands; whether there was one. */
   const passComment = () => {
@@ -326,6 +337,8 @@ function reader(text: string, start = 0, end = text.length) {
     if (word in WORDS) {
       return [WORDS[word] ?? null, { from, to: at }];
     }
+    // Where the word begins: what stops the script.
+    at = from;
     return fail(`Unknown ${word}`);
   };
   /** A step's call, past its dot at `from`, which runs where `on`, or is turned off in the comment `held`. */

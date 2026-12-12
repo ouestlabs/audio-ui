@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isChain, readScript } from "./script";
+import { isChain, readScript, ScriptError } from "./script";
 
 describe("readScript", () => {
   test("reads a chain of calls with numbers, texts, lists and objects", () => {
@@ -139,5 +139,15 @@ describe("readScript's places", () => {
     expect(() => readScript("audio('a.wav') /* .gain(1)")).toThrow(
       "Unclosed comment at 15"
     );
+  });
+
+  test("says where a script stops, as its error's place", () => {
+    try {
+      readScript("audio('a.wav').gain(x)");
+      throw new Error("read");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ScriptError);
+      expect((error as ScriptError).at).toBe(20);
+    }
   });
 });

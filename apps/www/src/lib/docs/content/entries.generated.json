@@ -2064,6 +2064,65 @@
   },
   {
     "dependencies": [],
+    "description": "A script of audio.js as an editor's document: its text is all there is of a sound's edits. It reads the text with the engine's reader, which runs nothing, and every change rewrites it: a call added at the end of the chain edited, an argument set in place, a step taken away, turned off and on (its call commented out where it stands), moved or grouped under a name. Each is a step of its history, named by what it did, with what was selected on the page around it; typing until it pauses is one step, a gesture's changes one step, and an agent makes each change by its action",
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "TextChange",
+        "summary": "A change of a script's text: what stands from `from` to `to` replaced by `insert`."
+      },
+      {
+        "kind": "interface",
+        "name": "ScriptState",
+        "summary": "The script as its document holds it: its text, what the step that made it did, and what was selected when that step was taken."
+      },
+      {
+        "kind": "type",
+        "name": "ScriptReading",
+        "summary": "The script as read: its sounds and their steps; or why it does not read, and where it stops."
+      },
+      {
+        "kind": "interface",
+        "name": "StepOrigin",
+        "summary": "Who asks for a step and why, and what the step is called."
+      },
+      {
+        "kind": "interface",
+        "name": "PageSelection",
+        "summary": "What is selected on the page: a document keeps it with each step, and undo and redo give it back."
+      },
+      {
+        "kind": "interface",
+        "name": "ScriptDocument",
+        "summary": "A script of audio.js as an editor's document: its text, what it reads into, and the changes that rewrite it, each a step of its history."
+      },
+      {
+        "kind": "const",
+        "name": "changed",
+        "summary": "The text with `changes` made, the last first, so each place holds for those before it."
+      },
+      {
+        "kind": "function",
+        "name": "writeValue",
+        "summary": "A value as a script writes it: texts in single quotes, an object's keys bare where they can be."
+      },
+      {
+        "kind": "function",
+        "name": "createScriptDocument",
+        "summary": "A script of audio.js as an editor's document: the text is all there is of the sound's edits."
+      }
+    ],
+    "files": [
+      "lib/script-document.ts"
+    ],
+    "from": "@/lib/script-document",
+    "kind": "lib",
+    "name": "script-document",
+    "registryDependencies": [],
+    "usedBy": []
+  },
+  {
+    "dependencies": [],
     "description": "Levels that move on their own, with a peak that holds and falls, in the shape a Meter paints from, as a live source for any framework",
     "exports": [
       {

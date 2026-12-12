@@ -1401,6 +1401,9 @@
   "scale-menu": [
     "components/audio-ui/scale-menu.tsx"
   ],
+  "script-document": [
+    "lib/script-document.ts"
+  ],
   "scrubber-demo": [
     "components/examples/scrubber-demo.tsx"
   ],

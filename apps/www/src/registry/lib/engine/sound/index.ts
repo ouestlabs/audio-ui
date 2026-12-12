@@ -1,6 +1,7 @@
 export {
   isChain,
   readScript,
+  ScriptError,
   type ScriptPlace,
   type SoundCall,
   type SoundChain,
