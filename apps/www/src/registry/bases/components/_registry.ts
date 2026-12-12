@@ -59,14 +59,14 @@ export const components: RegistryItem[] = [
   {
     categories: ["sequencer", "pad", "instrument"],
     description:
-      "A drum machine whose rows play anything, nine Drum Synths to start, an instrument or a recording dropped on a row: rows added, named, copied, moved, mixed and sounded, struck as pads by a pointer, the computer's keys, a MIDI device and an agent, the panel of the row chosen under them, and beside them its patterns of 1 to 64 steps, added, copied, cleared and named, one shown and played at a time, each row looping at a length of its own if it has one, played in a loop by the transport with its swing and recorded from the pads; a kit and a beat chosen by name, each change one step of its undo.",
+      "A step sequencer whose rows play anything, nine Drum Synths to start, an instrument or a recording dropped on a row: rows added, named, copied, moved, mixed and sounded, struck as pads by a pointer, the computer's keys, a MIDI device and an agent, the panel of the row chosen under them, and beside them its patterns of 1 to 64 steps, added, copied, cleared and named, one shown and played at a time, each row looping at a length of its own if it has one, played in a loop by the transport with its swing and recorded from the pads; a kit and a beat chosen by name, each change one step of its undo.",
     files: [
       {
-        path: "components/sequencer/react/block-drum-machine.tsx",
+        path: "components/sequencer/react/block-step-sequencer.tsx",
         type: "registry:block",
       },
     ],
-    name: "block-drum-machine",
+    name: "block-step-sequencer",
     registryDependencies: [
       "@audio-ui/choice-menu",
       "@audio-ui/history-buttons",

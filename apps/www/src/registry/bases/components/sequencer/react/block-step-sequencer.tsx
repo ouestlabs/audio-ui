@@ -1263,7 +1263,7 @@ function Grid({
 }
 
 /**
- * A drum machine: its rows are the chains of a drum rack, nine to start, each
+ * A step sequencer: its rows are the chains of a drum rack, nine to start, each
  * a Drum Synth, struck as pads by a pointer, the computer's keys (three rows
  * of three from Q, by their place), a MIDI device (by the General MIDI notes)
  * and an agent, the hats cutting each other short; the panel of the row
@@ -1278,7 +1278,7 @@ function Grid({
  * edits the pattern, adds, copies, moves and sets the rows through the chains,
  * and runs the transport through the page's agent.
  */
-export default function BlockDrumMachine() {
+export default function BlockStepSequencer() {
   const kit = useMemo(
     () => createKit(undefined, {}, { devices: LIBRARY_DEVICES }),
     []
