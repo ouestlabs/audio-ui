@@ -4,3 +4,5 @@ description: "A trigger of notes: pitches pressed and released by the pointer, t
 ---
 
 <Module from="@/lib/models/trigger" />
+
+A trigger of pads takes other pads as what they play changes (`setPads`): a drum machine's pads follow its rows, and a pad held that goes is let go, so what plays it stops. The change is told to the views, never committed, so no step of undo.

@@ -1,9 +1,30 @@
-import type { ChoiceParameter, NumberParameter } from "@/engine/device";
+import type {
+  ChoiceParameter,
+  Device,
+  NumberParameter,
+  ParameterDescriptor,
+  ParameterValue,
+} from "@/engine/device";
 import { formatPan } from "@/engine/format";
+import {
+  type ChainDeviceDescription,
+  createDeviceChains,
+  type DeviceChains,
+} from "@/models/chain";
+import {
+  DRUM_RACK_DEVICE,
+  type Rack,
+  type RackChain,
+} from "@/models/chain/rack";
 import { createDeviceControls, type DeviceControls } from "@/models/device";
 import { createModelHistory, type ModelHistory } from "@/models/history";
 import { createMeter, type Meter } from "@/models/meter";
-import { createParameter, type Parameter } from "@/models/parameter";
+import type { ModelChange } from "@/models/model";
+import {
+  type ChangeOrigin,
+  createParameter,
+  type Parameter,
+} from "@/models/parameter";
 import {
   createNoteRecording,
   type NoteInput,
@@ -18,6 +39,7 @@ import {
   type SequenceSpec,
 } from "@/models/sequence";
 import { createLevels, type Levels } from "@/models/signal/levels";
+import { createTracks, type Tracks } from "@/models/tracks";
 import {
   createTransport,
   stepSourceOf,
@@ -28,36 +50,42 @@ import {
   type PadTriggerSpec,
   type Trigger,
 } from "@/models/trigger";
-import { padKeysOf } from "@/models/trigger/computer-keys";
 import {
   type DrumSynthState,
+  type DrumSynthVoice,
   drumSynthDevice,
+  drumSynthPreset,
 } from "@/registry/bases/devices/drum-synth/device";
+import { reverbDevice } from "@/registry/bases/devices/reverb/device";
 import { drumKit } from "@/registry/lib/drums/drum-kit";
 
-/** The kit the drum machine plays: the registry's, a Drum Synth per pad, the snare and the clap in a small room, the hats in a choke group. */
+/** The kit the drum machine starts from: the registry's, a Drum Synth per pad, the snare and the clap in a small room, the hats in a choke group. */
 export const KIT = drumKit("kit");
+
+/** The kit's track, a MIDI track of its own, as a kit is on one in an arrangement: it holds the rack whose chains are the rows. */
+export const KIT_TRACK = "kit";
+
+/** The drum rack on the kit's track: its chains are the rows, each a pad. */
+export const KIT_RACK = "kit-rack";
 
 /** How many pads a row holds, as the pads and the computer's keys lay them out. */
 export const PAD_COLUMNS = 3;
 
-/** The kit's pads, struck by their id, their name or the General MIDI note each answers. */
+/** The pads of `rows`, a pad a row that answers a note: struck by its id, its name or its note. */
+export const padsOfRows = (
+  rows: readonly RackChain[]
+): PadTriggerSpec["pads"] =>
+  rows.flatMap((row) =>
+    row.pad ? [{ id: row.id, label: row.name, note: row.pad.note }] : []
+  );
+
+/** The pads the kit starts with, the registry's kit's, struck by their id, their name or the General MIDI note each answers. */
 export const PADS: PadTriggerSpec = {
   id: "pads",
   kind: "pads",
   label: "Pads",
-  pads: KIT.chains.map((chain) => ({
-    id: chain.id,
-    label: chain.name,
-    ...(chain.pad ? { note: chain.pad.note } : {}),
-  })),
+  pads: padsOfRows(KIT.chains),
 };
-
-/** The pad each computer's key strikes, by its place: three rows of three from Q. */
-export const PAD_KEYS = padKeysOf(
-  PADS.pads.map((pad) => pad.id),
-  PAD_COLUMNS
-);
 
 /** How hard the computer's keys strike, of 127, as a MIDI velocity reads. */
 export const VELOCITY: NumberParameter = {
@@ -283,13 +311,57 @@ const padStateIn = (value: unknown, state: DrumSynthState) => ({
   ...(KITS.find((each) => each.value === value)?.patch(state) ?? {}),
 });
 
-/** The pad chosen: the one whose velocities the grid draws under its row. */
-export const CHOSEN: ChoiceParameter = {
-  default: PADS.pads[0]?.id ?? "",
-  id: "chosen",
-  kind: "choice",
-  label: "Chosen pad",
-  options: PADS.pads.map((pad) => ({ label: pad.label, value: pad.id })),
+/** A device's state as the chains keep it. */
+type AnyState = Readonly<Record<string, ParameterValue>>;
+
+/** The devices the kit's rows hold, by id: its Drum Synths and its rooms. */
+const KIT_DEVICES: ReadonlyMap<
+  string,
+  Device<readonly ParameterDescriptor[]>
+> = new Map(
+  [drumSynthDevice, reverbDevice].map((device) => [
+    device.id,
+    device as unknown as Device<readonly ParameterDescriptor[]>,
+  ])
+);
+
+/** A device of the kit's rows, as the chains describe it: its name, whether it plays notes, its state at rest and the state it keeps of one asked for. */
+function describeKitDevice(id: string): ChainDeviceDescription | undefined {
+  const device = KIT_DEVICES.get(id);
+  return (
+    device && {
+      defaults: () => device.defaults() as AnyState,
+      instrument: device.kind === "instrument",
+      name: device.name,
+      sanitize: (state) => device.sanitize(state as never) as AnyState,
+    }
+  );
+}
+
+/** The registry's kit in the sound of the kit `value`: each pad's Drum Synth moved as that kit moves it. */
+const rackIn = (value: unknown): Rack => ({
+  ...KIT,
+  chains: KIT.chains.map((chain) => ({
+    ...chain,
+    devices: chain.devices.map((device) =>
+      device.device === drumSynthDevice.id
+        ? {
+            ...device,
+            state: padStateIn(value, device.state as DrumSynthState),
+          }
+        : device
+    ),
+  })),
+});
+
+/** The Drum Synth's state a kit to start from moves, for the row `id`: the registry's kit's for a row of it, else the preset of its voice. */
+const baseOf = (id: string, state: AnyState): DrumSynthState => {
+  const own = KIT.chains
+    .find((chain) => chain.id === id)
+    ?.devices.find((device) => device.device === drumSynthDevice.id);
+  return own
+    ? (own.state as DrumSynthState)
+    : drumSynthPreset(state.voice as DrumSynthVoice);
 };
 
 /** Where a pad sits between the speakers, from -1 (left) to 1 (right), written `L30`, `C`, `R15`. */
@@ -304,33 +376,141 @@ export const PAN: NumberParameter = {
   step: 0.01,
 };
 
-/** A pad's sound as controls: its Drum Synth's, the panel the agent reads them in, and its pan. */
-export interface PadSound {
-  controls: DeviceControls<DrumSynthState>;
+/** A row's controls, which its chain holds: its instrument's, a knob each as a person turns it and the agent sets it, and its pan. Each change is a step of the kit's history, on the chain. */
+export interface RowControls {
+  controls: DeviceControls<AnyState>;
   pan: Parameter;
 }
 
-/** Each pad's sound, by its id, starting where the kit has it: its Drum Synth's state and its pan. */
-function padSoundsOf(confirm: string | undefined, kit: string) {
-  return new Map(
-    KIT.chains.flatMap((chain): [string, PadSound][] => {
-      const synth = chain.devices.find((device) => device.instrument);
-      if (!synth) {
-        return [];
-      }
-      const controls = createDeviceControls(drumSynthDevice, {
-        confirm,
-        id: chain.id,
-        label: `${chain.name}, ${drumSynthDevice.name}`,
-        state: padStateIn(kit, synth.state as DrumSynthState),
-      });
-      const pan = createParameter(
-        { ...PAN, id: `${chain.id}.${PAN.id}` },
-        { confirm, value: chain.mix?.pan ?? 0 }
-      );
-      return [[chain.id, { controls, pan }]];
-    })
+/** A row's controls kept on its chain, and what keeps them there. */
+interface KeptControls extends RowControls {
+  /** The instrument they are the controls of, by its id on the chain. */
+  instrument: string;
+  /** Loads what the chain holds now, unless a change of theirs made it. */
+  load: (row: RackChain) => void;
+  /** The row's name when they were made: their panel is named after it. */
+  name: string;
+  stop: () => void;
+}
+
+/**
+ * The controls of `row`'s instrument and its pan, kept on its chain: made
+ * from what the chain holds, each change written to the chain through
+ * `chains`, a gesture one write at its end, so one step of the kit's history,
+ * and loaded again when the chain changes otherwise, by an undo, a kit chosen
+ * or the agent through the chains. None for a row with no instrument the kit
+ * knows.
+ */
+function rowControls(
+  chains: DeviceChains,
+  row: RackChain,
+  confirm: string | undefined
+): KeptControls | undefined {
+  const instrument = row.devices.find((each) => each.instrument);
+  const device = instrument ? KIT_DEVICES.get(instrument.device) : undefined;
+  if (!(instrument && device)) {
+    return;
+  }
+  const controls = createDeviceControls(device, {
+    confirm,
+    id: row.id,
+    label: `${row.name}, ${device.name}`,
+    state: instrument.state,
+  }) as unknown as DeviceControls<AnyState>;
+  const pan = createParameter(
+    { ...PAN, id: `${row.id}.${PAN.id}` },
+    { confirm, value: row.mix?.pan ?? 0 }
   );
+  let loading = false;
+  let writing = false;
+  let open = false;
+  // A change goes to the chain: a gesture opens one of the chains', which its commit ends, so it is one step.
+  const forward =
+    (write: (origin: ChangeOrigin) => void) => (change: ModelChange) => {
+      if (loading) {
+        return;
+      }
+      const origin = { reason: change.reason, source: change.source };
+      if (change.type === "commit") {
+        if (open) {
+          open = false;
+          chains.end();
+        }
+        return;
+      }
+      if (change.gesture && !open) {
+        open = chains.begin(origin);
+      }
+      writing = true;
+      try {
+        write(origin);
+      } finally {
+        writing = false;
+      }
+      // A gesture given up puts the value back and commits nothing: the chains' gesture ends with it.
+      if (change.reason === "cancel" && open) {
+        open = false;
+        chains.end();
+      }
+    };
+  const stops = [
+    ...device.parameters.map((descriptor) => {
+      const parameter = controls.parameter(descriptor.id);
+      return parameter.subscribe(
+        forward((origin) =>
+          chains.set(
+            KIT_TRACK,
+            instrument.id,
+            { [descriptor.id]: parameter.get() },
+            origin
+          )
+        )
+      );
+    }),
+    pan.subscribe(
+      forward((origin) =>
+        chains.setChain(
+          KIT_TRACK,
+          KIT_RACK,
+          row.id,
+          { mix: { pan: Number(pan.get()) } },
+          origin
+        )
+      )
+    ),
+  ];
+  return {
+    controls,
+    instrument: instrument.id,
+    load: (now) => {
+      if (writing) {
+        return;
+      }
+      const held = now.devices.find((each) => each.id === instrument.id);
+      const place = now.mix?.pan ?? 0;
+      loading = true;
+      try {
+        if (held && !controls.matches(held.state)) {
+          controls.load(held.state, {
+            reason: "chain",
+            source: "programmatic",
+          });
+        }
+        if (Number(pan.get()) !== place) {
+          pan.set(place, { reason: "chain", source: "programmatic" });
+        }
+      } finally {
+        loading = false;
+      }
+    },
+    name: row.name,
+    pan,
+    stop: () => {
+      for (const stop of stops) {
+        stop();
+      }
+    },
+  };
 }
 
 /** A control of a pad's panel: a number on a knob, a choice on a knob by its detents, or the volume, the pad's meter beside it. */
@@ -342,8 +522,8 @@ export interface PadControl {
 /** The group of the panel the pan joins, before the volume. */
 const OUTPUT_GROUP = "Output";
 
-/** A pad's panel, group by group as its Drum Synth has them: its voice and tune, its decay, tone and snap, then its pan and its volume. */
-export function panelOf({ controls, pan }: PadSound) {
+/** A row's panel, group by group as its instrument has them, a Drum Synth's voice and tune, its decay, tone and snap, then its pan and its volume. */
+export function panelOf({ controls, pan }: RowControls) {
   const volume = controls.parameter("volume");
   const controlOf = (parameter: Parameter): PadControl => {
     if (parameter === volume) {
@@ -363,35 +543,52 @@ export function panelOf({ controls, pan }: PadSound) {
   }));
 }
 
-/** What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, its length and its swing, the pad chosen, each pad's sound, the transport and the recording of the pads into the pattern, each the agent's too, the level of the pad chosen, the kit's history, and the bars the pattern and the transport count in. */
+/** What is struck and what plays: the rows, a Drum Rack's chains on the kit's track, struck as pads, the velocity of the computer's keys, the pattern, its length and its swing, the row chosen and its controls, the transport and the recording of the pads into the pattern, each the agent's too, the level of the row chosen, the kit's history, and the bars the pattern and the transport count in. */
 export interface Kit {
   /** The beat chosen to start from. */
   beatPreset: Parameter;
+  /** What edits the rows, the chains of the rack on the kit's track: each change a step of the kit's history. */
+  chains: DeviceChains;
+  /** The row chosen, by its id, among the rows there are: the one whose velocities the grid draws, and whose controls the panel shows. */
   chosen: Parameter;
+  /** The controls of the row `id`, kept on its chain; none for a row with no instrument the kit knows. */
+  controlsOf: (id: string) => RowControls | undefined;
   history: ModelHistory;
   /** The kit chosen to start from. */
   kitPreset: Parameter;
   length: Parameter;
   levels: Levels;
   meter: Meter;
+  /** The rows struck as pads, a pad a row, following the rows. */
   pads: Trigger;
+  /** The steps, a lane a row, following the rows. */
   pattern: Sequence;
+  /** The rack of the rows, as it is now: what the kit's sound plays. */
+  rack: () => Rack;
   recording: NoteRecording;
-  sounds: ReadonlyMap<string, PadSound>;
+  /** The rows, the rack's chains, in their order. */
+  rows: () => readonly RackChain[];
   swing: Parameter;
+  /** The kit's track, which holds the rack: what the history keeps of the rows. */
+  tracks: Tracks;
   transport: Transport;
   velocity: Parameter;
 }
 
-/** The pads struck, as a recording hears them: each by its General MIDI note, from a pointer, the computer's keys, a MIDI device or the agent; what the pattern plays is not heard. */
-export const padInputOf = (pads: Pick<Trigger, "onNote">): NoteInput => ({
+/** The pads struck, as a recording hears them: each by the note its row answers, from a pointer, the computer's keys, a MIDI device or the agent; what the pattern plays is not heard. */
+export const padInputOf = (
+  pads: Pick<Trigger, "onNote" | "spec">
+): NoteInput => ({
   start: () => {
     let stop: (() => void) | undefined;
     return Promise.resolve({
       listen: (heard) => {
         stop?.();
         stop = pads.onNote((event) => {
-          const pitch = PADS.pads.find((pad) => pad.id === event.target)?.note;
+          const pitch =
+            pads.spec.kind === "pads"
+              ? pads.spec.pads.find((pad) => pad.id === event.target)?.note
+              : undefined;
           if (pitch !== undefined) {
             heard({ on: event.type === "on", pitch, velocity: event.velocity });
           }
@@ -402,19 +599,29 @@ export const padInputOf = (pads: Pick<Trigger, "onNote">): NoteInput => ({
   },
 });
 
+/** The pads a trigger has now. */
+const padsNow = (pads: Pick<Trigger, "spec">) =>
+  pads.spec.kind === "pads" ? pads.spec.pads : [];
+
 /**
  * The edits a pass recorded on the pads makes in `pattern`: each hit on the
- * step nearest it, in its pad's row, at its velocity, one rounding up to the
- * pattern's end coming round to its start; on a step already on, its
- * velocity; two hits on one step, the last.
+ * step nearest it, in the row whose note it is, at its velocity, one rounding
+ * up to the pattern's end coming round to its start; on a step already on,
+ * its velocity; two hits on one step, the last.
  */
 export const stepsRecorded =
-  (pattern: Pick<Sequence, "get" | "length">) =>
+  ({
+    pads,
+    pattern,
+  }: {
+    pads: Pick<Trigger, "spec">;
+    pattern: Pick<Sequence, "get" | "length">;
+  }) =>
   ({ notes }: NotePass): Edit[] => {
     const length = pattern.length();
     const hits = new Map<string, Omit<Item, "id">>();
     for (const note of notes) {
-      const pad = PADS.pads.find((each) => each.note === note.pitch);
+      const pad = padsNow(pads).find((each) => each.note === note.pitch);
       if (!pad) {
         continue;
       }
@@ -482,20 +689,28 @@ function followLength({
 
 /**
  * Loads the kit and the beat as a person or the agent chooses them, in the
- * same step of undo as the choice: the kit's sound on each pad, its pan the
- * registry's; the beat's steps and its length. Undo and redo put the sounds
- * and the steps back with the choice, and load nothing.
+ * same step of undo as the choice: the kit's sound on each row's Drum Synth,
+ * its pan the registry's on a row of its kit; the beat's steps on the rows it
+ * names, and its length. Undo and redo put the sounds and the steps back with
+ * the choice, and load nothing.
  */
 function followPresets({
   beatPreset,
+  chains,
   history,
   kitPreset,
   length,
   pattern,
-  sounds,
+  rows,
 }: Pick<
   Kit,
-  "beatPreset" | "history" | "kitPreset" | "length" | "pattern" | "sounds"
+  | "beatPreset"
+  | "chains"
+  | "history"
+  | "kitPreset"
+  | "length"
+  | "pattern"
+  | "rows"
 >) {
   kitPreset.subscribe((change) => {
     if (change.type !== "commit" || RESTORED.has(change.reason)) {
@@ -503,15 +718,28 @@ function followPresets({
     }
     const origin = { reason: "kit", source: change.source };
     history.join(() => {
-      for (const chain of KIT.chains) {
-        const synth = chain.devices.find((device) => device.instrument);
-        const sound = sounds.get(chain.id);
-        if (synth && sound) {
-          sound.controls.load(
-            padStateIn(kitPreset.get(), synth.state as DrumSynthState),
+      for (const row of rows()) {
+        const synth = row.devices.find(
+          (device) => device.device === drumSynthDevice.id
+        );
+        if (!synth) {
+          continue;
+        }
+        chains.set(
+          KIT_TRACK,
+          synth.id,
+          padStateIn(kitPreset.get(), baseOf(row.id, synth.state)),
+          origin
+        );
+        const own = KIT.chains.find((chain) => chain.id === row.id);
+        if (own) {
+          chains.setChain(
+            KIT_TRACK,
+            KIT_RACK,
+            row.id,
+            { mix: { pan: own.mix?.pan ?? 0 } },
             origin
           );
-          sound.pan.set(chain.mix?.pan ?? 0, origin);
         }
       }
       return { ok: true };
@@ -523,14 +751,33 @@ function followPresets({
     }
     const origin = { reason: "beat", source: change.source };
     const beat = beatNamed(beatPreset.get());
+    const lanes = new Set(rows().map((row) => row.id));
     history.join(() => {
       length.set(beat.length, origin);
-      return pattern.set(beat.items, origin);
+      return pattern.set(
+        beat.items.filter((item) => lanes.has(item.lane)),
+        origin
+      );
     });
   });
 }
 
-/** The pads, the bar's velocity, the pattern at the beat, the pad chosen, each pad's sound and the transport looping the pattern's bars, each the agent's too, starting from the kit and the beat of `start`, with nothing to undo; a change of the pattern or of a pad's sound is a step of the kit's history, and so is a kit or a beat chosen, with what it loads. */
+/** What tells two lists of rows apart for what follows them: their ids and names, and their notes. */
+const keyOf = (rows: readonly RackChain[], notes: boolean) =>
+  rows
+    .map((row) => [row.id, row.name, notes ? row.pad?.note : ""].join("\u0000"))
+    .join("\u0001");
+
+/**
+ * The rows, the pads, the pattern, the row chosen, each row's controls and
+ * the transport looping the pattern's bars, each the agent's too, starting
+ * from the kit and the beat of `start`, with nothing to undo. The rows are
+ * the chains of a drum rack on the kit's track, edited through `chains`: the
+ * pattern's lanes, the pads and the row chosen follow them, and a row taken
+ * away takes its steps in the same step of undo. A change of the rows, of a
+ * row's sound or of the pattern is a step of the kit's history, and so is a
+ * kit or a beat chosen, with what it loads.
+ */
 export function createKit(
   confirm?: string,
   start: { beat?: string; kit?: string } = {}
@@ -553,24 +800,147 @@ export function createKit(
     confirm,
     value: beat.value,
   });
-  const sounds = padSoundsOf(confirm, kit);
   const history = createModelHistory();
-  for (const model of [pattern, length, swing, kitPreset, beatPreset]) {
+  // The kit's track, whose rack's chains are the rows, in the sound of the kit chosen.
+  const tracks = createTracks({
+    batch: history.batch,
+    confirm,
+    initial: [
+      {
+        devices: [
+          {
+            device: DRUM_RACK_DEVICE,
+            id: KIT_RACK,
+            instrument: true,
+            rack: rackIn(kit),
+            state: {},
+          },
+        ],
+        id: KIT_TRACK,
+        kind: "midi",
+      },
+    ],
+    sequence: createSequence({
+      id: "kit-clips",
+      kind: "clips",
+      label: "Kit clips",
+      lanes: [{ id: KIT_TRACK, label: "Kit" }],
+      length: beats,
+      step: PATTERN.step,
+    }),
+  });
+  const chains = createDeviceChains({
+    confirm,
+    describe: describeKitDevice,
+    id: "kit-rows",
+    label: "Rows",
+    tracks,
+  });
+  const rack = (): Rack =>
+    chains.devices(KIT_TRACK).find((device) => device.id === KIT_RACK)
+      ?.rack ?? { chains: [], macros: [] };
+  const rows = () => rack().chains;
+  for (const model of [pattern, length, swing, kitPreset, beatPreset, tracks]) {
     history.track(model);
-  }
-  for (const { controls, pan } of sounds.values()) {
-    for (const parameter of [...controls.parameters, pan]) {
-      history.track(parameter);
-    }
   }
   const transport = createTransport({ confirm, meter });
   transport.loop(0, beats);
+  // The row chosen is one of the rows there are: its options follow them.
+  const chosenSpec: ChoiceParameter = {
+    default: KIT.chains[0]?.id ?? "",
+    id: "chosen",
+    kind: "choice",
+    label: "Chosen row",
+    get options() {
+      return rows().map((row) => ({ label: row.name, value: row.id }));
+    },
+  };
+  const chosen = createParameter(chosenSpec, { confirm });
+  const pads = createTrigger(
+    { ...PADS, pads: padsOfRows(rows()) },
+    { confirm }
+  );
+  const kept = new Map<string, KeptControls>();
+  const controlsOf = (id: string): RowControls | undefined => {
+    const row = rows().find((each) => each.id === id);
+    if (!row) {
+      return;
+    }
+    const held = kept.get(id);
+    const instrument = row.devices.find((device) => device.instrument)?.id;
+    if (held && held.instrument === instrument && held.name === row.name) {
+      return held;
+    }
+    held?.stop();
+    const made = rowControls(chains, row, confirm);
+    if (made) {
+      kept.set(id, made);
+    } else {
+      kept.delete(id);
+    }
+    return made;
+  };
+  let lanesSeen = keyOf(rows(), false);
+  let padsSeen = keyOf(rows(), true);
+  tracks.subscribe((change) => {
+    const now = rows();
+    const told = { reason: "rows", source: change.source };
+    const lanes = keyOf(now, false);
+    if (lanes !== lanesSeen) {
+      lanesSeen = lanes;
+      pattern.setLanes(
+        now.map((row) => ({ id: row.id, label: row.name })),
+        told
+      );
+    }
+    const struck = keyOf(now, true);
+    if (struck !== padsSeen) {
+      padsSeen = struck;
+      pads.setPads(padsOfRows(now), told);
+    }
+    const [first] = now;
+    if (first && !now.some((row) => row.id === chosen.get())) {
+      chosen.set(first.id, told);
+    }
+    for (const [id, held] of kept) {
+      const row = now.find((each) => each.id === id);
+      if (row) {
+        held.load(row);
+      } else {
+        held.stop();
+        kept.delete(id);
+      }
+    }
+    // A row taken away takes its steps in the same step of undo; undo and redo put them back with it.
+    if (change.type !== "commit" || RESTORED.has(change.reason)) {
+      return;
+    }
+    const ids = new Set(now.map((row) => row.id));
+    const orphans = pattern.get().filter((item) => !ids.has(item.lane));
+    if (orphans.length > 0) {
+      history.join(() =>
+        pattern.edit(
+          orphans.map((item) => ({ id: item.id, type: "remove" as const })),
+          told
+        )
+      );
+    }
+  });
   followLength({ history, length, meter, pattern, transport });
-  followPresets({ beatPreset, history, kitPreset, length, pattern, sounds });
-  const pads = createTrigger(PADS, { confirm });
+  followPresets({
+    beatPreset,
+    chains,
+    history,
+    kitPreset,
+    length,
+    pattern,
+    rows,
+  });
   return {
     beatPreset,
-    chosen: createParameter(CHOSEN, { confirm }),
+    chains,
+    chosen,
+    controlsOf,
     history,
     kitPreset,
     length,
@@ -578,10 +948,11 @@ export function createKit(
     meter,
     pads,
     pattern,
+    rack,
     // The pads struck while it plays, each pass round the loop written to the pattern as one step of undo.
     recording: createNoteRecording({
       confirm,
-      editsOf: stepsRecorded(pattern),
+      editsOf: stepsRecorded({ pads, pattern }),
       hits: true,
       id: "pattern-recording",
       input: padInputOf(pads),
@@ -589,8 +960,9 @@ export function createKit(
       sequence: pattern,
       transport,
     }),
-    sounds,
+    rows,
     swing,
+    tracks,
     transport,
     velocity: createParameter(VELOCITY, { confirm }),
   };
@@ -637,13 +1009,16 @@ export function choosePadsStruck({
   });
 }
 
-/** The row of the pattern the pad `id` is. */
-export const rowOf = (id: unknown) =>
-  PADS.pads.findIndex((pad) => pad.id === id);
-
-/** How the grid marks the steps being recorded: a note's row is its pad's, a step a sixteenth, as long as the pattern. */
-export const recordedStepsOf = (pattern: Pick<Sequence, "length">) => ({
+/** How the grid marks the steps being recorded: a note's row is the one whose pad answers it, a step a sixteenth, as long as the pattern. */
+export const recordedStepsOf = ({
+  pads,
+  pattern,
+}: {
+  pads: Pick<Trigger, "spec">;
+  pattern: Pick<Sequence, "length">;
+}) => ({
   length: pattern.length,
-  rowOf: (pitch: number) => PADS.pads.find((pad) => pad.note === pitch)?.label,
+  rowOf: (pitch: number) =>
+    padsNow(pads).find((pad) => pad.note === pitch)?.label,
   step: PATTERN.step,
 });

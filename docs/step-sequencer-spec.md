@@ -57,6 +57,9 @@ As for the arrangement and the piano roll:
 - The Trigger's pads follow the rows, a pad per chain by its note, and so do the computer's keys.
 - Tested: the two new chain verbs, the lanes following, an undo that brings back a removed row with its steps.
 - Done (2026-12-12): `duplicateChain` and `moveChain`, and the step grid's rows read from `lanes()`.
+- Done (2026-12-12). The kit's track holds a drum rack whose chains are the rows, edited through `chains` and kept by the kit's history. The pattern's lanes, the pads (`trigger.setPads`, new) and the row chosen (a choice whose options are the rows) follow them, and a row taken away takes its steps in the same step of undo. `controlsOf(id)` gives a row's instrument and pan as parameters kept on its chain: a knob's turn is one write at its end, so one step, and an undo moves the knob back. The kit's sound follows the rack (`followRows`, `setRack`), and the agent reaches the rows through the chains ("Rows").
+- Checked in the browser on the Pad page: a row copied by the agent gets its pad, its lane and its panel, a pattern of that row alone is heard, and a tune set through the chains shows on the knob and goes back with Undo. Left for phase 3: the computer's keys strike the first nine pads only, and a fourth row of pads leaves the panel little room.
+- Found on the way, and fixed apart (#946): since the site builds with the React Compiler, `useSequence` kept the grid it first computed, so a step added played and its cell stayed off. The block reads the rows through snapshots it subscribes to (`useSyncExternalStore`), never by calling a model while it renders.
 
 ### 3. Rows edited
 

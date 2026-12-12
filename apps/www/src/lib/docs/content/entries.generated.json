@@ -1090,12 +1090,22 @@
   },
   {
     "dependencies": [],
-    "description": "A drum machine as a screen plays and sets it: the kit's nine pads, the velocity of the computer's keys, a pattern of sixteen or thirty-two steps with its swing, the pad chosen and each pad's sound, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
+    "description": "A drum machine as a screen plays and sets it: its rows, the chains of a drum rack on a track of its own, nine to start, struck as pads, the velocity of the computer's keys, a pattern of sixteen or thirty-two steps with its swing, the row chosen and its controls, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo",
     "exports": [
       {
         "kind": "const",
         "name": "KIT",
-        "summary": "The kit the drum machine plays: the registry's, a Drum Synth per pad, the snare and the clap in a small room, the hats in a choke group."
+        "summary": "The kit the drum machine starts from: the registry's, a Drum Synth per pad, the snare and the clap in a small room, the hats in a choke group."
+      },
+      {
+        "kind": "const",
+        "name": "KIT_TRACK",
+        "summary": "The kit's track, a MIDI track of its own, as a kit is on one in an arrangement: it holds the rack whose chains are the rows."
+      },
+      {
+        "kind": "const",
+        "name": "KIT_RACK",
+        "summary": "The drum rack on the kit's track: its chains are the rows, each a pad."
       },
       {
         "kind": "const",
@@ -1104,13 +1114,13 @@
       },
       {
         "kind": "const",
-        "name": "PADS",
-        "summary": "The kit's pads, struck by their id, their name or the General MIDI note each answers."
+        "name": "padsOfRows",
+        "summary": "The pads of `rows`, a pad a row that answers a note: struck by its id, its name or its note."
       },
       {
         "kind": "const",
-        "name": "PAD_KEYS",
-        "summary": "The pad each computer's key strikes, by its place: three rows of three from Q."
+        "name": "PADS",
+        "summary": "The pads the kit starts with, the registry's kit's, struck by their id, their name or the General MIDI note each answers."
       },
       {
         "kind": "const",
@@ -1159,18 +1169,13 @@
       },
       {
         "kind": "const",
-        "name": "CHOSEN",
-        "summary": "The pad chosen: the one whose velocities the grid draws under its row."
-      },
-      {
-        "kind": "const",
         "name": "PAN",
         "summary": "Where a pad sits between the speakers, from -1 (left) to 1 (right), written `L30`, `C`, `R15`."
       },
       {
         "kind": "interface",
-        "name": "PadSound",
-        "summary": "A pad's sound as controls: its Drum Synth's, the panel the agent reads them in, and its pan."
+        "name": "RowControls",
+        "summary": "A row's controls, which its chain holds: its instrument's, a knob each as a person turns it and the agent sets it, and its pan."
       },
       {
         "kind": "interface",
@@ -1180,27 +1185,27 @@
       {
         "kind": "function",
         "name": "panelOf",
-        "summary": "A pad's panel, group by group as its Drum Synth has them: its voice and tune, its decay, tone and snap, then its pan and its volume."
+        "summary": "A row's panel, group by group as its instrument has them, a Drum Synth's voice and tune, its decay, tone and snap, then its pan and its volume."
       },
       {
         "kind": "interface",
         "name": "Kit",
-        "summary": "What is struck and what plays: the kit's pads, the velocity of the computer's keys, the pattern, its length and its swing, the pad chosen, each pad's sound, the transport and the recording of the pads into the pattern, each the agent's too, the level of the pad chosen, the kit's history, and the bars the pattern and the transport count in."
+        "summary": "What is struck and what plays: the rows, a Drum Rack's chains on the kit's track, struck as pads, the velocity of the computer's keys, the pattern, its length and its swing, the row chosen and its controls, the transport and the recording of the pads into the pattern, each the agent's too, the level of the row chosen, the kit's history, and the bars the pattern and the transport count in."
       },
       {
         "kind": "const",
         "name": "padInputOf",
-        "summary": "The pads struck, as a recording hears them: each by its General MIDI note, from a pointer, the computer's keys, a MIDI device or the agent; what the pattern plays is not heard."
+        "summary": "The pads struck, as a recording hears them: each by the note its row answers, from a pointer, the computer's keys, a MIDI device or the agent; what the pattern plays is not heard."
       },
       {
         "kind": "const",
         "name": "stepsRecorded",
-        "summary": "The edits a pass recorded on the pads makes in `pattern`: each hit on the step nearest it, in its pad's row, at its velocity, one rounding up to the pattern's end coming round to its start; on a step already on, its velocity; two hits on one step, the last."
+        "summary": "The edits a pass recorded on the pads makes in `pattern`: each hit on the step nearest it, in the row whose note it is, at its velocity, one rounding up to the pattern's end coming round to its start; on a step already on, its velocity; two hits on one step, the last."
       },
       {
         "kind": "function",
         "name": "createKit",
-        "summary": "The pads, the bar's velocity, the pattern at the beat, the pad chosen, each pad's sound and the transport looping the pattern's bars, each the agent's too, starting from the kit and the beat of `start`, with nothing to undo; a change of the pattern or of a pad's sound is a step of the kit's history, and so is a kit or a beat chosen, with what it loads."
+        "summary": "The rows, the pads, the pattern, the row chosen, each row's controls and the transport looping the pattern's bars, each the agent's too, starting from the kit and the beat of `start`, with nothing to undo."
       },
       {
         "kind": "function",
@@ -1224,13 +1229,8 @@
       },
       {
         "kind": "const",
-        "name": "rowOf",
-        "summary": "The row of the pattern the pad `id` is."
-      },
-      {
-        "kind": "const",
         "name": "recordedStepsOf",
-        "summary": "How the grid marks the steps being recorded: a note's row is its pad's, a step a sixteenth, as long as the pattern."
+        "summary": "How the grid marks the steps being recorded: a note's row is the one whose pad answers it, a step a sixteenth, as long as the pattern."
       }
     ],
     "files": [
@@ -1241,7 +1241,8 @@
     "name": "drum-machine",
     "registryDependencies": [
       "drum-kit",
-      "drum-synth-device"
+      "drum-synth-device",
+      "reverb-device"
     ],
     "usedBy": [
       "block-drum-machine",
@@ -1267,8 +1268,8 @@
       },
       {
         "kind": "function",
-        "name": "followPadSounds",
-        "summary": "Keeps the kit's sound on `sounds`: each pad's Drum Synth on its controls, where they start and heard from its next hit as they move, its volume at once, and its place between the speakers on its pan, as a person, the agent, a kit loaded or an undo moves them."
+        "name": "followRows",
+        "summary": "Keeps the kit's sound on the kit's rows: it plays their rack as it is now, a row added, taken away or moved, and a row's sound, mix or pan, as a person, the agent, a kit loaded or an undo changes them."
       },
       {
         "kind": "function",

@@ -2871,6 +2871,7 @@
       "arrangement-player",
       "device-library",
       "drum-kit",
+      "drum-machine",
       "drum-machine-sound",
       "drum-rack",
       "instrument-rack",
@@ -3161,7 +3162,8 @@
     "usedBy": [
       "arrangement-player",
       "audio-editor",
-      "clip-editor"
+      "clip-editor",
+      "drum-machine"
     ]
   },
   {
@@ -4163,6 +4165,7 @@
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
+      "drum-machine",
       "note-input"
     ]
   },

@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import { pageAgent } from "@/models/agent";
 import { useSequence, useTransport } from "@/models/react";
 import { Sequencer } from "@/registry/bases/audio-ui/elements/sequencer";
-import { createKit, KIT, playheadOf } from "@/registry/lib/drums/drum-machine";
+import { createKit, playheadOf } from "@/registry/lib/drums/drum-machine";
 import {
   createKitSound,
+  followRows,
   playPattern,
 } from "@/registry/lib/drums/drum-machine-sound";
 import { webAudio } from "@/registry/lib/web-audio";
@@ -19,12 +20,14 @@ import { webAudio } from "@/registry/lib/web-audio";
  * the page's agent.
  */
 export default function SequencerDemo() {
-  const { pattern, swing, transport } = useMemo(() => createKit(), []);
+  const kit = useMemo(() => createKit(), []);
+  const { pattern, swing, transport } = kit;
   const sound = useMemo(
-    () => createKitSound(KIT, { context: () => webAudio.getContext() }),
-    []
+    () => createKitSound(kit.rack(), { context: () => webAudio.getContext() }),
+    [kit]
   );
   useEffect(() => () => sound.dispose(), [sound]);
+  useEffect(() => followRows(sound, kit), [kit, sound]);
   useEffect(
     () => playPattern(sound, { pattern, swing, transport }),
     [pattern, sound, swing, transport]
