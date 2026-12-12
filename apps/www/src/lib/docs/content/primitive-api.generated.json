@@ -1037,6 +1037,12 @@
         "name": "value",
         "optional": true,
         "type": "readonly Note[]"
+      },
+      {
+        "description": "The timeline's zoom held outside, which the roll follows with no render, as a timeline's element gives it. Over `zoom`.",
+        "name": "zoomSource",
+        "optional": true,
+        "type": "ZoomSource"
       }
     ],
     "parts": [

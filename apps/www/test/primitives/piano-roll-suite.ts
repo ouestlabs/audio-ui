@@ -419,6 +419,17 @@ export function pianoRollSuite(framework: string, mount: MountPianoRoll) {
       p.unmount();
     });
 
+    test("a zoom held outside sets the grid's unit, and its changes need no render", async () => {
+      const zoom = createSource<number | null>(20);
+      const p = await render(mount, { zoomSource: zoom });
+      expect(styleOf(p.grid)).toContain("--timeline-unit: 20px");
+      await p.act(() => zoom.set(40));
+      expect(styleOf(p.grid)).toContain("--timeline-unit: 40px");
+      await p.act(() => zoom.set(null));
+      expect(styleOf(p.grid)).toContain("--timeline-unit: calc(100% / 100)");
+      p.unmount();
+    });
+
     test("the velocity lane starts at its default height, under a named handle that takes the focus", async () => {
       const p = await render(mount);
       const handle = p.one("velocityResizeHandle");

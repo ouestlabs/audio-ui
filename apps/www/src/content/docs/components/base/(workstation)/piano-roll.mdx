@@ -554,7 +554,7 @@ In the web adapter the rows, the notes (with a handle for each edge, with the `h
 The roll reads a timeline's length, grid, zoom and playback position. The UI SDK has no provider to read them from, so you give them to the Root, as the values you give the [Timeline](/docs/components/base/arrangement#installation):
 
 - `duration`, `snapStep`, `snapOffset` and `snapPoints`: the length, the grid every gesture lands on unless Cmd/Ctrl is held, and what pulls a note onto it.
-- `zoom`: px per unit, or unset while the roll fits its width. Control it, and give the same value to the Timeline, so the roll and the ruler stay aligned.
+- `zoom`: px per unit, or unset while the roll fits its width. Control it, and give the same value to the Timeline, so the roll and the ruler stay aligned. Or give the zoom as a `zoomSource`, in the shape of an external store, `null` while it fits: the roll follows it with no render of its rows and notes. The registry's `PianoRoll` takes its Timeline's this way.
 - `source` or `position`: the playback position, which Enter and the shortcuts that add at the playhead read. A `source` is a live value in the shape of an external store.
 
 The Grid and the VelocityLane are lanes the Timeline's viewport finds in its DOM, so a roll inside a Timeline's Viewport scrolls and zooms with the ruler.
@@ -632,7 +632,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter, the ar
 | `getNoteLabel` | `(note) => string` | pitch name and span | Names a note for assistive technology. |
 | `createNoteId` | `() => NoteId` | `"note-<n>"` | Makes the id of a note drawn, added or duplicated. |
 | `disabled` | `boolean` | `false` | Takes no gesture. |
-| `duration`, `snapStep`, `snapOffset`, `snapPoints`, `zoom`, `source`, `position`, `step` | | | The timeline's values, above. |
+| `duration`, `snapStep`, `snapOffset`, `snapPoints`, `zoom`, `zoomSource`, `source`, `position`, `step` | | | The timeline's values, above. |
 | `lanes`, `defaultLanes` | `Record<string, ResizeBox>` | `56` px each | The heights of the velocity and chance lanes, by level (`height` is what counts). Controlled, or the starting ones. |
 | `onValueChange`, `onValueCommit` | `(notes, details) => void` | | The notes changed, and a gesture that changed them ended. |
 | `onLanesChange` | `(lanes, details) => void` | | A lane's handle asked for a height. |

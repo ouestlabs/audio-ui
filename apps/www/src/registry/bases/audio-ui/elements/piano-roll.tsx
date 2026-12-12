@@ -13,7 +13,7 @@ import {
   pianoRollParts,
   STRETCH_HANDLE,
 } from "@/registry/bases/audio-ui/elements/piano-roll-parts";
-import { useTimelineValues } from "@/registry/bases/audio-ui/elements/timeline";
+import { useTimelineOptions } from "@/registry/bases/audio-ui/elements/timeline";
 import { cn } from "@/registry/lib/utils";
 import { Piano as PianoPrimitive } from "@/registry/primitives/piano/react";
 import { PianoRoll as PianoRollPrimitive } from "@/registry/primitives/piano-roll/react";
@@ -53,8 +53,8 @@ type PianoRollProps = Omit<
  * what is left. Sits inside a `Timeline`.
  */
 function PianoRoll({ className, style, ...props }: PianoRollProps) {
-  // The duration, the grid, the zoom and the position of the timeline it sits in, which it was given both.
-  const timeline = useTimelineValues();
+  // The duration, the grid and the position of the timeline it sits in, which it was given both, and its zoom as the source that holds it: a zoom renders no row.
+  const timeline = useTimelineOptions();
   return (
     <PianoRollPrimitive.Root
       className={cn(pianoRollParts["piano-roll"], className)}
