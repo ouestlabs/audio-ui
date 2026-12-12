@@ -1,37 +1,42 @@
 ---
 title: drum-machine
-description: "A drum machine as a screen plays and sets it: the kit's nine pads, the velocity of the computer's keys, a pattern of sixteen or thirty-two steps with its swing, the pad chosen and each pad's sound, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo"
+description: "A drum machine as a screen plays and sets it: its rows, the chains of a drum rack on a track of its own, nine to start, struck as pads, the velocity of the computer's keys, a pattern of sixteen or thirty-two steps with its swing, the row chosen and its controls, the kits and the beats to start from, a transport looping the pattern and a recording of the pads into it, each change a step of its undo"
 ---
 
 <Entry name="drum-machine" />
 
 ## Usage
 
-`createKit` makes every model of the drum machine, each one the page's agent can reach: the pads (`pads`), the velocity of the computer's keys, the pattern and its `length` and `swing`, the pad `chosen`, each pad's sound (`sounds`), the kit and the beat to start from (`kitPreset`, `beatPreset`), the `transport` and the `recording`, with one `history` for all of them.
+`createKit` makes every model of the drum machine, each one the page's agent can reach. Its rows are the chains of a drum rack on a track of its own (`tracks`), nine to start, edited through `chains` as a track's chain is: added, taken away, copied (`duplicateChain`), moved (`moveChain`), named and mixed. The pads (`pads`), the pattern's lanes and the row `chosen` follow them. Beside them: the velocity of the computer's keys, the pattern and its `length` and `swing`, the kit and the beat to start from (`kitPreset`, `beatPreset`), the `transport` and the `recording`, with one `history` for all of them.
 
 ```ts
 import {
   choosePadsStruck,
   createKit,
+  KIT_RACK,
+  KIT_TRACK,
   panelOf,
   playheadOf,
-  rowOf,
 } from "@/lib/drum-machine";
 
 const kit = createKit(); // the first kit and beat, with nothing to undo
 
+kit.chains.duplicateChain(KIT_TRACK, KIT_RACK, "kit-snare"); // "Snare 2", on the next free note, a lane and a pad of its own
+kit.rows(); // the rows now, the rack's chains in their order
+kit.rack(); // their rack, what the kit's sound plays
+
 // The pad a person strikes on the pads is the one chosen.
 const stop = choosePadsStruck({ chosen: kit.chosen, pads: kit.pads });
 
-const sound = kit.sounds.get(String(kit.chosen.get()));
-const groups = sound ? panelOf(sound) : []; // the chosen pad's panel, group by group
+const row = kit.controlsOf(String(kit.chosen.get())); // the row's instrument and pan, kept on its chain
+const groups = row ? panelOf(row) : []; // the chosen row's panel, group by group
 
 const playhead = playheadOf(kit.transport); // the step playing, -1 while stopped
-const velocityRow = rowOf(kit.chosen.get()); // the grid's row of the pad chosen
 ```
 
-- A pad's sound is its Drum Synth's `controls` and its `pan`: a gesture on either is one step of undo.
-- A kit chosen loads every pad's sound, and a beat its steps and its length, in the same step of undo as the choice; undo and redo load nothing.
+- The rows are the only place a row's sound is kept. `controlsOf(id)` gives a row's instrument's controls and its pan as parameters a knob and the agent set: each change is written to the chain, a turn of a knob one step of undo, and they follow the chain as an undo, a kit or the agent changes it.
+- A row taken away takes its steps in the same step of undo, which brings both back. When the row chosen goes, the first row is chosen.
+- A kit chosen loads every Drum Synth row's sound, and a beat its steps on the rows it names and its length, in the same step of undo as the choice; undo and redo load nothing.
 - The length is the meter's: the pattern and the transport's loop follow it, and a pattern shortened loses the steps past its end in the same step of undo.
-- The recording writes the pads struck while the transport plays to the step nearest each hit, at its velocity, one pass round the loop a step of undo; `recordedStepsOf(pattern)` tells the grid which steps it marks as they come.
-- `PAD_KEYS` are the computer's keys of the pads, three rows of three from Q, by their place on the keyboard.
+- The recording writes the pads struck while the transport plays to the step nearest each hit, in the row whose note it is, at its velocity, one pass round the loop a step of undo; `recordedStepsOf({ pads, pattern })` tells the grid which steps it marks as they come.
+- The computer's keys strike the first nine pads, three rows of three from Q, by their place on the keyboard: `padKeysOf(ids, PAD_COLUMNS)` of the trigger's computer keys lays them out.

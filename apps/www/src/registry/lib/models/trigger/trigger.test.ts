@@ -122,6 +122,38 @@ describe("Trigger, its pads", () => {
   });
 });
 
+describe("Trigger, its pads changing", () => {
+  it("takes the pads it is given, and lets go of a pad held that goes", () => {
+    const trigger = createTrigger({
+      id: "kit",
+      kind: "pads",
+      label: "Kit",
+      pads: [
+        { id: "kick", label: "Kick", note: 36 },
+        { id: "snare", label: "Snare", note: 38 },
+      ],
+    });
+    const heard: string[] = [];
+    trigger.onNote((event) => heard.push(`${event.type} ${event.target}`));
+    let told = 0;
+    trigger.subscribe(() => {
+      told += 1;
+    });
+    trigger.press("Snare");
+    trigger.setPads([
+      { id: "kick", label: "Kick", note: 36 },
+      { id: "clap", label: "Clap", note: 39 },
+    ]);
+    expect(heard).toStrictEqual(["on snare", "off snare"]);
+    expect(trigger.held()).toStrictEqual([]);
+    expect(trigger.resolve("Clap")).toBe("clap");
+    expect(trigger.resolve(39)).toBe("clap");
+    expect(trigger.resolve("Snare")).toBeUndefined();
+    expect(trigger.spec.kind === "pads" && trigger.spec.pads).toHaveLength(2);
+    expect(told).toBeGreaterThan(2);
+  });
+});
+
 describe("Trigger, as an agent sees it", () => {
   it("lists its range, what is held, and plays a note", async () => {
     const agent = createModelAgent();

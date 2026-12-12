@@ -11,22 +11,22 @@ description: "What a drum machine's kit is heard through: a drum rack's engine o
 
 ```ts
 import { followChoice } from "@/lib/models/parameter";
-import { createKit, KIT } from "@/lib/drum-machine";
+import { createKit } from "@/lib/drum-machine";
 import {
   createKitSound,
-  followPadSounds,
+  followRows,
   playPattern,
 } from "@/lib/drum-machine-sound";
 import { webAudio } from "@/lib/web-audio";
 
 const kit = createKit();
-const sound = createKitSound(KIT, {
+const sound = createKitSound(kit.rack(), {
   context: () => webAudio.getContext(),
   levels: kit.levels,
 });
 
 kit.pads.onNote(sound.play); // a pad struck is heard
-followPadSounds(sound, kit.sounds); // each pad's controls and pan heard as they move
+followRows(sound, kit); // the rows' rack heard as it changes: a row added, moved, tuned or panned
 followChoice(kit.chosen, (id) => sound.meter(id)); // the pad chosen metered
 const stop = playPattern(sound, kit); // the pattern played as the transport goes, with its swing
 

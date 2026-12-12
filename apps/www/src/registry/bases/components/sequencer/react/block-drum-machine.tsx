@@ -22,7 +22,11 @@ import {
   useTrigger,
 } from "@/models/react";
 import { bindRecordingSteps } from "@/models/sequence/recording-steps";
-import { bindPadKeys, padKeyLetters } from "@/models/trigger/computer-keys";
+import {
+  bindPadKeys,
+  padKeyLetters,
+  padKeysOf,
+} from "@/models/trigger/computer-keys";
 import { bindMidiKeys } from "@/models/trigger/midi-keys";
 import { sayNotes } from "@/models/trigger/said";
 import { Pad, PadItem } from "@/registry/bases/audio-ui/elements/pad";
@@ -40,20 +44,16 @@ import { TransportBar } from "@/registry/bases/audio-ui/panels/transport-bar";
 import {
   choosePadsStruck,
   createKit,
-  KIT,
   type Kit,
   PAD_COLUMNS,
-  PAD_KEYS,
-  PADS,
-  type PadSound,
   panelOf,
   playheadOf,
+  type RowControls,
   recordedStepsOf,
-  rowOf,
 } from "@/registry/lib/drums/drum-machine";
 import {
   createKitSound,
-  followPadSounds,
+  followRows,
   playPattern,
 } from "@/registry/lib/drums/drum-machine-sound";
 import { webAudio } from "@/registry/lib/web-audio";
@@ -61,6 +61,33 @@ import { webAudio } from "@/registry/lib/web-audio";
 /** The pad chosen, as a view follows it. */
 function useChosen(chosen: Parameter) {
   return useSyncExternalStore(chosen.subscribe, chosen.get, chosen.get);
+}
+
+/** The rows, the rack's chains, as a view follows them. */
+function useRows({ rows, tracks }: Pick<Kit, "rows" | "tracks">) {
+  return useSyncExternalStore(tracks.subscribe, rows, rows);
+}
+
+/** The pads as they are now, one a row, as a view follows them. */
+function usePads(pads: Kit["pads"]) {
+  const spec = useSyncExternalStore(
+    pads.subscribe,
+    () => pads.spec,
+    () => pads.spec
+  );
+  return spec.kind === "pads" ? spec.pads : [];
+}
+
+/** The controls of the row `id`, kept on its chain, as a view follows them: made again when its instrument or its name changes. */
+function useRowControls(
+  { controlsOf, tracks }: Pick<Kit, "controlsOf" | "tracks">,
+  id: string
+) {
+  return useSyncExternalStore(
+    tracks.subscribe,
+    () => controlsOf(id),
+    () => controlsOf(id)
+  );
 }
 
 /** The kit by name as a menu of the kits, and whether the MIDI devices strike the pads, over the pads. */
@@ -98,23 +125,35 @@ function Pads({
   const area = useRef<HTMLDivElement>(null);
   const { pads: bound } = useTrigger(pads);
   const picked = useChosen(chosen);
-  const letters = useMemo(() => padKeyLetters(PAD_KEYS, layout), [layout]);
+  const list = usePads(pads);
+  const keys = useMemo(
+    () =>
+      padKeysOf(
+        list.map((pad) => pad.id),
+        PAD_COLUMNS
+      ),
+    [list]
+  );
+  const letters = useMemo(() => padKeyLetters(keys, layout), [keys, layout]);
   useEffect(() => {
     const element = area.current;
     return element
-      ? bindPadKeys(element, { keys: PAD_KEYS, trigger: pads, velocity })
+      ? bindPadKeys(element, { keys, trigger: pads, velocity })
       : undefined;
-  }, [pads, velocity]);
+  }, [keys, pads, velocity]);
   return (
     <div className="h-full" ref={area}>
       {/* Laid out as the computer's keys that strike them, right to left too. */}
       <Pad
         {...bound}
-        className="h-full grid-rows-3"
+        className="h-full"
         columns={PAD_COLUMNS}
         dir="ltr"
+        style={{
+          gridTemplateRows: `repeat(${Math.max(1, Math.ceil(list.length / PAD_COLUMNS))}, minmax(0, 1fr))`,
+        }}
       >
-        {PADS.pads.map((pad) => (
+        {list.map((pad) => (
           <PadItem
             aria-keyshortcuts={letters.get(pad.id)}
             className="relative aspect-auto after:pointer-events-none after:absolute after:end-2 after:top-2 after:font-mono after:text-[0.625rem] after:opacity-70 after:content-[attr(data-computer-key)] data-chosen:not-data-[selected]:border-foreground/50"
@@ -131,11 +170,11 @@ function Pads({
   );
 }
 
-/** A pad's panel: its Drum Synth's controls by its groups, a knob each, its voice by a detent per drum, then its pan and its volume, the pad's meter beside the volume's dial. */
+/** A row's panel: its instrument's controls by its groups, a knob each, a Drum Synth's voice by a detent per drum, then its pan and its volume, the row's meter beside the volume's dial. */
 function PadControls({
   levels,
   sound,
-}: Pick<Kit, "levels"> & { sound: PadSound }) {
+}: Pick<Kit, "levels"> & { sound: RowControls }) {
   const groups = useMemo(() => panelOf(sound), [sound]);
   return (
     <div
@@ -171,16 +210,17 @@ function PadControls({
   );
 }
 
-/** The panel of the pad chosen, under the pads. */
+/** The panel of the row chosen, under the pads: its controls, kept on its chain. */
 function PadPanel({
   chosen,
+  controlsOf,
   levels,
-  sounds,
-}: Pick<Kit, "chosen" | "levels" | "sounds">) {
+  tracks,
+}: Pick<Kit, "chosen" | "controlsOf" | "levels" | "tracks">) {
   const picked = String(useChosen(chosen));
-  const sound = sounds.get(picked);
+  const sound = useRowControls({ controlsOf, tracks }, picked);
   return sound ? (
-    <PadControls key={picked} levels={levels} sound={sound} />
+    <PadControls key={sound.controls.panel.id} levels={levels} sound={sound} />
   ) : null;
 }
 
@@ -237,10 +277,13 @@ function PatternHead({
 function Grid({
   chosen,
   pattern,
+  rows,
+  tracks,
   transport,
-}: Pick<Kit, "chosen" | "pattern" | "transport">) {
+}: Pick<Kit, "chosen" | "pattern" | "rows" | "tracks" | "transport">) {
   const { sequencer } = useSequence(pattern);
   const picked = useChosen(chosen);
+  const row = useRows({ rows, tracks }).findIndex((each) => each.id === picked);
   const playhead = useMemo(() => playheadOf(transport), [transport]);
   return (
     // Its time runs left to right, right to left too.
@@ -252,23 +295,24 @@ function Grid({
       shadeByVelocity
       size="sm"
       source={playhead}
-      velocityRow={rowOf(picked)}
+      velocityRow={row}
     />
   );
 }
 
 /**
- * A drum machine: a kit of nine pads, each a Drum Synth, struck by a pointer,
- * the computer's keys (three rows of three from Q, by their place), a MIDI
- * device (by the General MIDI notes) and an agent, the hats cutting each other
- * short; the panel of the pad chosen under them; beside them the pattern, a
- * row of 16 or 32 steps per pad, a step on or off by a press, a stroke, a key
- * or the agent, the velocities of the pad chosen under its row, played in a
- * loop by the transport with its swing, and recorded from the pads struck
- * while it plays. A kit or a beat chosen by name loads it; every change is a
- * step of undo. Space plays and stops, L switches the loop, F9 records. An
- * agent strikes the pads, edits the pattern, sets each pad's sound and runs
- * the transport through the page's agent.
+ * A drum machine: its rows are the chains of a drum rack, nine to start, each
+ * a Drum Synth, struck as pads by a pointer, the computer's keys (three rows
+ * of three from Q, by their place), a MIDI device (by the General MIDI notes)
+ * and an agent, the hats cutting each other short; the panel of the row
+ * chosen under them; beside them the pattern, a row of 16 or 32 steps per
+ * row, a step on or off by a press, a stroke, a key or the agent, the
+ * velocities of the row chosen under it, played in a loop by the transport
+ * with its swing, and recorded from the pads struck while it plays. A kit or
+ * a beat chosen by name loads it; every change is a step of undo. Space plays
+ * and stops, L switches the loop, F9 records. An agent strikes the pads,
+ * edits the pattern, adds, copies, moves and sets the rows through the chains,
+ * and runs the transport through the page's agent.
  */
 export default function BlockDrumMachine() {
   const kit = useMemo(() => createKit(), []);
@@ -283,23 +327,27 @@ export default function BlockDrumMachine() {
     pads,
     pattern,
     recording,
-    sounds,
     swing,
     transport,
     velocity,
   } = kit;
   const layout = useKeyboardLayout();
+  // The rack the rows start as: the sound follows it from there.
   const sound = useMemo(
-    () => createKitSound(KIT, { context: () => webAudio.getContext(), levels }),
-    [levels]
+    () =>
+      createKitSound(kit.rack(), {
+        context: () => webAudio.getContext(),
+        levels,
+      }),
+    [kit, levels]
   );
   useEffect(() => () => sound.dispose(), [sound]);
   useEffect(() => () => recording.destroy(), [recording]);
-  // Heard as it is struck, as the transport plays the pattern, and as each pad's controls set it; the pad chosen metered.
+  // Heard as it is struck, as the transport plays the pattern, and as the rows change; the row chosen metered.
   useEffect(() => pads.onNote(sound.play), [pads, sound]);
   // What the agent strikes said to a screen reader, the pads struck together at once.
   useEffect(() => sayNotes(pads), [pads]);
-  useEffect(() => followPadSounds(sound, sounds), [sound, sounds]);
+  useEffect(() => followRows(sound, kit), [kit, sound]);
   useEffect(
     () =>
       followChoice(chosen, (id) => {
@@ -333,14 +381,18 @@ export default function BlockDrumMachine() {
     }
     const stops = [
       bindTransportKeys(element, { meter, recording, transport }),
-      bindRecordingSteps(element, recording, recordedStepsOf(pattern)),
+      bindRecordingSteps(
+        element,
+        recording,
+        recordedStepsOf({ pads, pattern })
+      ),
     ];
     return () => {
       for (const stop of stops) {
         stop();
       }
     };
-  }, [meter, pattern, recording, transport]);
+  }, [meter, pads, pattern, recording, transport]);
   useEffect(() => {
     const agent = pageAgent();
     const stops = [
@@ -355,13 +407,15 @@ export default function BlockDrumMachine() {
       agent.register(transport),
       agent.register(recording),
       agent.register(levels),
-      // The panel and the controls of the pad chosen, as it is chosen: the next step of the same call reaches them.
+      // The rows, which the agent adds, copies, moves and sets as it does a track's chain.
+      agent.register(kit.chains),
+      // The panel and the controls of the row chosen, as it is chosen: the next step of the same call reaches them.
       followChoice(chosen, (id) => {
-        const padSound = sounds.get(id);
-        if (!padSound) {
+        const rowControls = kit.controlsOf(id);
+        if (!rowControls) {
           return;
         }
-        const { controls, pan } = padSound;
+        const { controls, pan } = rowControls;
         const registered = [controls.panel, ...controls.parameters, pan].map(
           (model) => agent.register(model)
         );
@@ -381,13 +435,13 @@ export default function BlockDrumMachine() {
   }, [
     beatPreset,
     chosen,
+    kit,
     kitPreset,
     length,
     levels,
     pads,
     pattern,
     recording,
-    sounds,
     swing,
     transport,
     velocity,
@@ -427,7 +481,12 @@ export default function BlockDrumMachine() {
                 velocity={velocity}
               />
             </div>
-            <PadPanel chosen={chosen} levels={levels} sounds={sounds} />
+            <PadPanel
+              chosen={chosen}
+              controlsOf={kit.controlsOf}
+              levels={levels}
+              tracks={kit.tracks}
+            />
           </div>
           <div className="flex min-w-0 flex-1 flex-col overflow-auto p-3 @max-xl/views:flex-none">
             <PatternHead
@@ -436,7 +495,13 @@ export default function BlockDrumMachine() {
               swing={swing}
               velocity={velocity}
             />
-            <Grid chosen={chosen} pattern={pattern} transport={transport} />
+            <Grid
+              chosen={chosen}
+              pattern={pattern}
+              rows={kit.rows}
+              tracks={kit.tracks}
+              transport={transport}
+            />
           </div>
         </div>
       </div>

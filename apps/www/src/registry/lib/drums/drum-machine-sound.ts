@@ -1,4 +1,3 @@
-import { withChain } from "@/models/chain";
 import type { Rack } from "@/models/chain/rack";
 import type { Parameter } from "@/models/parameter";
 import { createStepPlayer } from "@/models/player/steps";
@@ -6,10 +5,7 @@ import type { Sequence } from "@/models/sequence";
 import type { Levels } from "@/models/signal/levels";
 import type { Transport } from "@/models/transport";
 import type { TriggerEvent } from "@/models/trigger";
-import {
-  type DrumSynthState,
-  drumSynthDevice,
-} from "@/registry/bases/devices/drum-synth/device";
+import { drumSynthDevice } from "@/registry/bases/devices/drum-synth/device";
 import { createDrumSynthEngine } from "@/registry/bases/devices/drum-synth/engine";
 import { reverbDevice } from "@/registry/bases/devices/reverb/device";
 import { createReverbEngine } from "@/registry/bases/devices/reverb/engine";
@@ -18,7 +14,7 @@ import {
   type MasterBus,
 } from "@/registry/lib/devices/master-bus";
 import { type FindDevice, playableDevice } from "@/registry/lib/devices/rack";
-import { type PadSound, swungStart } from "@/registry/lib/drums/drum-machine";
+import { type Kit, swungStart } from "@/registry/lib/drums/drum-machine";
 import {
   createDrumRackEngine,
   type DrumRackEngine,
@@ -39,9 +35,6 @@ const KIT_DEVICES = new Map([
 /** Finds a device the registry's kit plays. */
 const kitDevice: FindDevice = (id) => KIT_DEVICES.get(id);
 
-/** A pad's mix at unity, for one that has none. */
-const UNITY = { gain: 1, muted: false, pan: 0, soloed: false };
-
 /** The kit as the page hears it: a pad struck now or at a time of its clock, the hits to come taken back, each pad's sound and pan as its controls set them, the pad metered, and how to stop. */
 export interface KitSound {
   /** The kit's audio clock, asked for at the first call, which a gesture makes; none where there is no context. */
@@ -51,10 +44,10 @@ export interface KitSound {
   hush: () => void;
   /** Measures the pad `target`'s output into the levels, after its devices and its mix: the pad chosen. */
   meter: (target: string) => void;
-  /** Sets the pad `target` between the speakers, from -1 (left) to 1 (right), what rings now moving with it. */
-  pan: (target: string, value: number) => void;
   /** Sounds a pad struck, and lets it go: a drum rings for its decay, so a pad let go changes nothing, while an instrument stops. */
   play: (event: TriggerEvent) => void;
+  /** Plays the rack `rack` from now on: its rows, their instruments, effects and mixes, a change heard from its next hit, a volume or a pan at once. */
+  setRack: (rack: Rack) => void;
   /** Sounds the pad `target` at `velocity` (0 to 1), at `at` on the kit's clock or now, and lets it go `length` seconds later when given. */
   strike: (
     target: string,
@@ -62,8 +55,6 @@ export interface KitSound {
     at?: number,
     length?: number
   ) => void;
-  /** Sets the instrument at the head of the pad `target`'s chain to `state`, heard from its next hit, its volume at once. */
-  update: (target: string, state: DrumSynthState) => void;
 }
 
 /**
@@ -76,9 +67,9 @@ export interface KitSound {
  * own pad's chain, and the others are built one an idle moment after, so a
  * first hit builds no room it does not play through. Its pads play the
  * devices `find` finds: the kit's own by default, a Drum Synth and a reverb,
- * or `libraryDevice` for any device of the library. Each pad's sound and pan
- * start where the rack has them and follow what `update` and `pan` set, before
- * the audio is made too; the pad `meter` names is measured into `levels`.
+ * or `libraryDevice` for any device of the library. It plays `rack`, then the
+ * rack `setRack` gives it, before the audio is made too; the pad `meter`
+ * names is measured into `levels`.
  * Where there is no context, as in a test, it stays silent; disposed, it
  * leaves the context running for the rest of the page.
  */
@@ -130,6 +121,9 @@ export function createKitSound(
   const noteOf = (target: string) =>
     current.chains.find((chain) => chain.id === target)?.pad?.note;
   const setRack = (next: Rack) => {
+    if (next === current) {
+      return;
+    }
     current = next;
     made?.engine.update(next);
   };
@@ -166,13 +160,6 @@ export function createKitSound(
       metered = target;
       listen();
     },
-    pan: (target, value) =>
-      setRack(
-        withChain(current, target, (chain) => ({
-          ...chain,
-          mix: { ...UNITY, ...chain.mix, pan: value },
-        }))
-      ),
     play: ({ target, type, velocity }) => {
       const note = noteOf(String(target));
       if (type === "on") {
@@ -185,46 +172,22 @@ export function createKitSound(
         made.engine.noteOff(made.ctx.currentTime, `pad-${target}`);
       }
     },
+    setRack,
     strike,
-    update: (target, state) =>
-      setRack(
-        withChain(current, target, (chain) => ({
-          ...chain,
-          devices: chain.devices.map((device) =>
-            device.instrument ? { ...device, state } : device
-          ),
-        }))
-      ),
   };
 }
 
 /**
- * Keeps the kit's sound on `sounds`: each pad's Drum Synth on its controls,
- * where they start and heard from its next hit as they move, its volume at
- * once, and its place between the speakers on its pan, as a person, the
- * agent, a kit loaded or an undo moves them. Returns how to stop.
+ * Keeps the kit's sound on the kit's rows: it plays their rack as it is now,
+ * a row added, taken away or moved, and a row's sound, mix or pan, as a
+ * person, the agent, a kit loaded or an undo changes them. Returns how to stop.
  */
-export function followPadSounds(
-  sound: Pick<KitSound, "pan" | "update">,
-  sounds: ReadonlyMap<string, PadSound>
+export function followRows(
+  sound: Pick<KitSound, "setRack">,
+  { rack, tracks }: Pick<Kit, "rack" | "tracks">
 ) {
-  for (const [id, { controls, pan }] of sounds) {
-    sound.update(id, controls.state());
-    sound.pan(id, Number(pan.get()));
-  }
-  const stops = [...sounds].flatMap(([id, { controls, pan }]) => [
-    controls.subscribe((state) => sound.update(id, state)),
-    pan.subscribe((change) => {
-      if (change.type === "change") {
-        sound.pan(id, Number(pan.get()));
-      }
-    }),
-  ]);
-  return () => {
-    for (const stop of stops) {
-      stop();
-    }
-  };
+  sound.setRack(rack());
+  return tracks.subscribe(() => sound.setRack(rack()));
 }
 
 /** The level a step plays at when it has none of its own, as the grid draws it. */
