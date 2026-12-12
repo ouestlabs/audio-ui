@@ -36,22 +36,24 @@ As for the arrangement and the piano roll:
 
 ## Phases
 
-### 1. Rows are a Drum Rack's chains
+### 1. Heard through the Drum Rack
+
+- The block plays the kit's rack with `createDrumRackEngine` into the master bus: each chain's instrument, sample or synth voice, its effects, its mix and its choke group. Until the rows are the rack's (phase 2), the rack is made from the kit's pads and their sounds as they are set. `createKitSound` goes, from the Pad page's and the Sequencer page's previews too.
+- The first hit is heard at once: the engine builds a chain the first time it plays, and the others an idle moment later, as the kit's sound does since #924. The arrangement's drum racks gain it too.
+- A step plays its row's note at its velocity. An instrument row is let go a step later, and a stop or a jump takes back what is told (`release`).
+- The chosen pad is metered after its mix, as it is now.
+- The install grows with the device library, every device's engine: measured before and after (`block-drum-machine` copies 212 files today). A host can give the engine fewer devices through its `find`.
+- Tested: a chain's instrument and its sample played on a stand-in context; the first hit measured on the page.
+
+### 2. Rows are a Drum Rack's chains
 
 - The kit keeps its rows as a Drum Rack (the registry's kit, `drumKit`) on a track of its own (`createTracks` over an empty clip sequence), edited through `createDeviceChains`. The rows a person sees are the rack's chains, in its order.
 - `createDeviceChains` gains `duplicateChain(track, rack, chain)` (the copy right after it, on the next free note, its devices with ids of their own) and `moveChain(track, rack, chain, to)`, each one step of undo and an agent action.
 - The pattern's lanes follow the chains (`setLanes`): a row renamed keeps its steps, and a row removed takes its steps away in the same step of undo. `stepGridOf`, `stepEdits` and the names the agent reads come from `lanes()`.
-- The chosen row's controls are its chain's: its Drum Synth's state and its mix, set through the chains, and the kit's sound follows the rack (in place of `followPadSounds`). The agent reaches them as it reaches the arrangement's chains.
+- The chosen row's controls are its chain's: its instrument's state and its mix, set through the chains, and the engine follows the rack. The agent reaches them as it reaches the arrangement's chains.
 - The Trigger's pads follow the rows, a pad per chain by its note, and so do the computer's keys.
 - Tested: the two new chain verbs, the lanes following, an undo that brings back a removed row with its steps.
-
-### 2. Heard through the Drum Rack
-
-- The block plays the rack with `createDrumRackEngine` into the master bus: each chain's instrument, sample or synth voice, its effects, its mix and its choke group. `createKitSound` goes.
-- The first hit is heard at once: the engine builds a chain the first time it plays, and the others an idle moment later, as the kit's sound does since #924. The arrangement's drum racks gain it too.
-- A step plays its row's note at its velocity. An instrument row is let go a step later, and a stop or a jump takes back what is told (`release`).
-- The install grows with the device library, every device's engine: measured before and after (`block-drum-machine` copies 212 files today). A host can give the engine fewer devices through its `find`.
-- Tested: a chain's instrument and its sample played on a stand-in context; the first hit measured on the page.
+- Done (2026-12-12): `duplicateChain` and `moveChain`, and the step grid's rows read from `lanes()`.
 
 ### 3. Rows edited
 
