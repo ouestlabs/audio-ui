@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Sequence } from "@/models/sequence";
+import { DEVICE_LIBRARY } from "@/registry/lib/devices/device-library";
 import {
   choosePadsStruck,
   createKit,
@@ -155,6 +156,99 @@ describe("the rows", () => {
     expect(kit.pattern.get().some((item) => item.lane === "kit-clap")).toBe(
       true
     );
+  });
+});
+
+describe("the rows, as menus and the agent edit them", () => {
+  const names = (kit: Pick<Kit, "rows">) => kit.rows().map((row) => row.name);
+
+  test("adds a row of a Drum Synth's voice, on the first note no row answers, named apart, one step of undo", () => {
+    const kit = createKit();
+    const done = kit.rowsEditor.add("clap");
+    expect(done).toMatchObject({ name: "Clap 2", note: 40, ok: true });
+    const row = kit.rows().at(-1);
+    expect(row?.devices[0]?.state.voice).toBe("clap");
+    expect(kit.pads.resolve("Clap 2")).toBe(row?.id ?? "");
+    kit.history.undo();
+    expect(names(kit)).not.toContain("Clap 2");
+  });
+
+  test("adds an instrument of the library as a row, in a kit that knows it", () => {
+    const kit = createKit(
+      undefined,
+      {},
+      {
+        devices: new Map(
+          DEVICE_LIBRARY.map((entry) => [entry.device.id, entry.device])
+        ),
+      }
+    );
+    expect(kit.rowsEditor.sounds().map((each) => each.label)).toContain(
+      "Poly Synth"
+    );
+    expect(kit.rowsEditor.add("Poly Synth").ok).toBe(true);
+    expect(kit.rows().at(-1)?.devices[0]?.device).toBe("audioui.poly-synth");
+    expect(createKit().rowsEditor.add("Poly Synth").ok).toBe(false);
+  });
+
+  test("renames a row to a name no other has, copies, moves and mixes it", () => {
+    const kit = createKit();
+    expect(kit.rowsEditor.rename("Rim", "Snare").ok).toBe(false);
+    expect(kit.rowsEditor.rename("Rim", "Stick").ok).toBe(true);
+    expect(kit.rowsEditor.duplicate("Stick")).toMatchObject({
+      name: "Stick 2",
+      ok: true,
+    });
+    kit.rowsEditor.move("Stick 2", 0);
+    expect(names(kit).slice(0, 3)).toStrictEqual(["Stick 2", "Kick", "Stick"]);
+    kit.rowsEditor.move("Kick", "up");
+    expect(names(kit)[0]).toBe("Kick");
+    kit.rowsEditor.mix("Kick", { gain: 3, muted: true, pan: -0.25 });
+    expect(kit.rows()[0]?.mix).toStrictEqual({
+      gain: 2,
+      muted: true,
+      pan: -0.25,
+      soloed: false,
+    });
+  });
+
+  test("gives a row another voice, its other settings kept, and keeps the last row", () => {
+    const kit = createKit();
+    const snare = () => kit.rows().find((row) => row.name === "Snare");
+    kit
+      .controlsOf(snare()?.id ?? "")
+      ?.controls.parameter("tune")
+      .set(4);
+    expect(kit.rowsEditor.sound("Snare", "Clap").ok).toBe(true);
+    expect(snare()?.devices[0]?.state).toMatchObject({
+      tune: 4,
+      voice: "clap",
+    });
+    for (const name of names(kit).slice(1)) {
+      kit.rowsEditor.remove(name);
+    }
+    expect(names(kit)).toStrictEqual(["Kick"]);
+    expect(kit.rowsEditor.remove("Kick").ok).toBe(false);
+  });
+
+  test("are read by the agent, each with its note, its sound and its mix", () => {
+    const kit = createKit();
+    const read = kit.rowsEditor.agent.read() as {
+      rows: { name: string; note: number; sound: string }[];
+      sounds: string[];
+    };
+    expect(read.rows[0]).toMatchObject({
+      name: "Kick",
+      note: 36,
+      sound: "Drum Synth, Kick",
+    });
+    expect(read.sounds).toContain("Closed hat");
+    expect(
+      kit.rowsEditor.agent.call("add", ["Rim", "Side stick"], {
+        reason: "agent",
+        source: "agent",
+      })
+    ).toMatchObject({ name: "Side stick", ok: true });
   });
 });
 

@@ -1,4 +1,8 @@
+import { ellipsis, plus } from "@audio-ui/icons/glyphs";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
+  type FocusEvent,
+  type KeyboardEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -6,6 +10,21 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { createMidiInput, type MidiInput } from "@/engine/midi";
 import { pageAgent } from "@/models/agent";
@@ -13,6 +32,7 @@ import {
   bindTransportKeys,
   transportSwitchKeys,
 } from "@/models/arrangement/transport-keys";
+import type { RackChain } from "@/models/chain/rack";
 import { followChoice, type Parameter } from "@/models/parameter";
 import {
   useChoice,
@@ -29,6 +49,7 @@ import {
 } from "@/models/trigger/computer-keys";
 import { bindMidiKeys } from "@/models/trigger/midi-keys";
 import { sayNotes } from "@/models/trigger/said";
+import { Knob } from "@/registry/bases/audio-ui/elements/knob";
 import { Pad, PadItem } from "@/registry/bases/audio-ui/elements/pad";
 import { ParameterField } from "@/registry/bases/audio-ui/elements/parameter-field";
 import { Sequencer } from "@/registry/bases/audio-ui/elements/sequencer";
@@ -40,7 +61,15 @@ import {
   NumberControl,
   VolumeControl,
 } from "@/registry/bases/audio-ui/panels/panel-controls";
+import {
+  decibels,
+  formatPan,
+} from "@/registry/bases/audio-ui/panels/rack-panel";
 import { TransportBar } from "@/registry/bases/audio-ui/panels/transport-bar";
+import {
+  DEVICE_LIBRARY,
+  libraryDevice,
+} from "@/registry/lib/devices/device-library";
 import {
   choosePadsStruck,
   createKit,
@@ -49,6 +78,8 @@ import {
   panelOf,
   playheadOf,
   type RowControls,
+  type RowSound,
+  type Rows,
   recordedStepsOf,
 } from "@/registry/lib/drums/drum-machine";
 import {
@@ -57,6 +88,14 @@ import {
   playPattern,
 } from "@/registry/lib/drums/drum-machine-sound";
 import { webAudio } from "@/registry/lib/web-audio";
+
+/** Every device of the library, by id: what a row may play, a sample's chain's effects too. */
+const LIBRARY_DEVICES = new Map(
+  DEVICE_LIBRARY.map((entry) => [entry.device.id, entry.device])
+);
+
+/** How many pads a row of pads holds: three while nine fit, then four, as the computer's keys run from Q to R. */
+const padColumnsOf = (pads: number) => (pads > 9 ? 4 : PAD_COLUMNS);
 
 /** The pad chosen, as a view follows it. */
 function useChosen(chosen: Parameter) {
@@ -126,13 +165,14 @@ function Pads({
   const { pads: bound } = useTrigger(pads);
   const picked = useChosen(chosen);
   const list = usePads(pads);
+  const columns = padColumnsOf(list.length);
   const keys = useMemo(
     () =>
       padKeysOf(
         list.map((pad) => pad.id),
-        PAD_COLUMNS
+        columns
       ),
-    [list]
+    [columns, list]
   );
   const letters = useMemo(() => padKeyLetters(keys, layout), [keys, layout]);
   useEffect(() => {
@@ -147,10 +187,10 @@ function Pads({
       <Pad
         {...bound}
         className="h-full"
-        columns={PAD_COLUMNS}
+        columns={columns}
         dir="ltr"
         style={{
-          gridTemplateRows: `repeat(${Math.max(1, Math.ceil(list.length / PAD_COLUMNS))}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${Math.max(1, Math.ceil(list.length / columns))}, minmax(0, 1fr))`,
         }}
       >
         {list.map((pad) => (
@@ -224,13 +264,395 @@ function PadPanel({
   ) : null;
 }
 
+/** The sounds a row can play, as items of a menu: the Drum Synth's voices, then the instruments. */
+function SoundItems({
+  onPick,
+  sounds,
+}: {
+  onPick: (sound: RowSound) => void;
+  sounds: readonly RowSound[];
+}) {
+  const voices = sounds.filter((sound) => sound.voice);
+  const instruments = sounds.filter((sound) => !sound.voice);
+  return (
+    <>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>Drum Synth</DropdownMenuLabel>
+        {voices.map((sound) => (
+          <SoundItem key={sound.label} onPick={onPick} sound={sound} />
+        ))}
+      </DropdownMenuGroup>
+      {instruments.length > 0 ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Instruments</DropdownMenuLabel>
+            {instruments.map((sound) => (
+              <SoundItem key={sound.label} onPick={onPick} sound={sound} />
+            ))}
+          </DropdownMenuGroup>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function SoundItem({
+  onPick,
+  sound,
+}: {
+  onPick: (sound: RowSound) => void;
+  sound: RowSound;
+}) {
+  const pick = useCallback(() => onPick(sound), [onPick, sound]);
+  return <DropdownMenuItem onSelect={pick}>{sound.label}</DropdownMenuItem>;
+}
+
+/** A row's name being typed: Enter or leaving keeps it, Escape takes it back. */
+function RowName({
+  name,
+  onDone,
+  onRename,
+}: {
+  name: string;
+  onDone: () => void;
+  onRename: (name: string) => void;
+}) {
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+  const keep = useCallback(
+    (event: FocusEvent<HTMLInputElement>) => {
+      const next = event.currentTarget.value.trim();
+      if (next && next !== name) {
+        onRename(next);
+      }
+      onDone();
+    },
+    [name, onDone, onRename]
+  );
+  const key = useCallback(
+    (event: KeyboardEvent<HTMLInputElement>) => {
+      if (event.key === "Escape") {
+        event.currentTarget.value = name;
+      }
+      if (event.key === "Enter" || event.key === "Escape") {
+        event.preventDefault();
+        event.currentTarget.blur();
+      }
+    },
+    [name]
+  );
+  return (
+    <Input
+      aria-label={`Name of ${name}`}
+      className="h-7 w-24 min-w-0 px-1.5 text-xs"
+      defaultValue={name}
+      onBlur={keep}
+      onKeyDown={key}
+      ref={field}
+    />
+  );
+}
+
+/** A row's menu: renamed, copied, moved, its sound changed, taken away. */
+function RowMenu({
+  editor,
+  first,
+  last,
+  only,
+  onRename,
+  row,
+  sounds,
+}: {
+  editor: Rows;
+  first: boolean;
+  last: boolean;
+  only: boolean;
+  onRename: () => void;
+  row: RackChain;
+  sounds: readonly RowSound[];
+}) {
+  const by = useMemo(() => ({ reason: "menu", source: "pointer" }), []);
+  const duplicate = useCallback(
+    () => editor.duplicate(row.id, by),
+    [by, editor, row.id]
+  );
+  const up = useCallback(
+    () => editor.move(row.id, "up", by),
+    [by, editor, row.id]
+  );
+  const down = useCallback(
+    () => editor.move(row.id, "down", by),
+    [by, editor, row.id]
+  );
+  const remove = useCallback(
+    () => editor.remove(row.id, by),
+    [by, editor, row.id]
+  );
+  const sound = useCallback(
+    (next: RowSound) => editor.sound(row.id, next.label, by),
+    [by, editor, row.id]
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`${row.name} menu`}
+        render={<Button size="icon-sm" variant="ghost" />}
+      >
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={ellipsis} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-48">
+        <DropdownMenuGroup>
+          <DropdownMenuItem onSelect={onRename}>Rename</DropdownMenuItem>
+          <DropdownMenuItem onSelect={duplicate}>Duplicate</DropdownMenuItem>
+          <DropdownMenuItem disabled={first} onSelect={up}>
+            Move up
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={last} onSelect={down}>
+            Move down
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>Sound</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="max-h-(--available-height) w-48 overflow-y-auto">
+              <SoundItems onPick={sound} sounds={sounds} />
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem
+            disabled={only}
+            onSelect={remove}
+            variant="destructive"
+          >
+            Remove
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * A row's strip beside its steps: mute and solo, its volume and pan, its
+ * name, which chooses it, and its menu. A double press or F2 on its name
+ * names it in place; Alt and the arrows up or down move it. A knob's turn is
+ * one step of undo.
+ */
+function RowStrip({
+  chains,
+  chosen,
+  editor,
+  first,
+  last,
+  only,
+  picked,
+  row,
+  sounds,
+}: Pick<Kit, "chains" | "chosen"> & {
+  editor: Rows;
+  first: boolean;
+  last: boolean;
+  only: boolean;
+  picked: boolean;
+  row: RackChain;
+  sounds: readonly RowSound[];
+}) {
+  const [naming, setNaming] = useState(false);
+  const mix = { gain: 1, muted: false, pan: 0, soloed: false, ...row.mix };
+  const by = useMemo(() => ({ reason: "strip", source: "pointer" }), []);
+  const choose = useCallback(
+    () => chosen.set(row.id, { reason: "row", source: "pointer" }),
+    [chosen, row.id]
+  );
+  const name = useCallback(() => setNaming(true), []);
+  const named = useCallback(() => setNaming(false), []);
+  const rename = useCallback(
+    (next: string) => editor.rename(row.id, next, by),
+    [by, editor, row.id]
+  );
+  const keys = useCallback(
+    (event: KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === "F2") {
+        event.preventDefault();
+        setNaming(true);
+        return;
+      }
+      if (
+        event.altKey &&
+        (event.key === "ArrowUp" || event.key === "ArrowDown")
+      ) {
+        event.preventDefault();
+        editor.move(row.id, event.key === "ArrowUp" ? "up" : "down", {
+          reason: "keyboard",
+          source: "keyboard",
+        });
+      }
+    },
+    [editor, row.id]
+  );
+  const mute = useCallback(
+    (pressed: boolean) => editor.mix(row.id, { muted: pressed }, by),
+    [by, editor, row.id]
+  );
+  const solo = useCallback(
+    (pressed: boolean) => editor.mix(row.id, { soloed: pressed }, by),
+    [by, editor, row.id]
+  );
+  // A knob's turn is one step: the chains' gesture opens at its first change and closes at its commit.
+  const turning = useRef<{ open: boolean }>({ open: false });
+  const turn = useCallback(
+    (patch: { gain?: number; pan?: number }) => {
+      const gesture = turning.current;
+      if (!gesture.open) {
+        gesture.open = chains.begin({ reason: "drag", source: "pointer" });
+      }
+      editor.mix(row.id, patch, by);
+    },
+    [by, chains, editor, row.id]
+  );
+  const turned = useCallback(() => {
+    const gesture = turning.current;
+    if (gesture.open) {
+      gesture.open = false;
+      chains.end();
+    }
+  }, [chains]);
+  const gain = useCallback((value: number) => turn({ gain: value }), [turn]);
+  const pan = useCallback((value: number) => turn({ pan: value }), [turn]);
+  return (
+    <div
+      className="flex min-w-0 items-center gap-1 pe-1"
+      data-chosen={picked ? "" : undefined}
+      data-slot="drum-row-strip"
+    >
+      <Toggle
+        aria-label={`Mute ${row.name}`}
+        className="h-7 min-w-7 px-0 text-xs"
+        onPressedChange={mute}
+        pressed={mix.muted}
+        size="sm"
+        variant="outline"
+      >
+        M
+      </Toggle>
+      <Toggle
+        aria-label={`Solo ${row.name}`}
+        className="h-7 min-w-7 px-0 text-xs"
+        onPressedChange={solo}
+        pressed={mix.soloed}
+        size="sm"
+        variant="outline"
+      >
+        S
+      </Toggle>
+      <div className="contents @max-3xl/views:hidden">
+        <Knob
+          aria-label={`${row.name} volume`}
+          formatValue={decibels}
+          max={2}
+          min={0}
+          onValueChange={gain}
+          onValueCommit={turned}
+          size="xs"
+          step={0.01}
+          value={mix.gain}
+          valueLabel="hidden"
+        />
+        <Knob
+          anchor={0}
+          aria-label={`${row.name} pan`}
+          formatValue={formatPan}
+          max={1}
+          min={-1}
+          onValueChange={pan}
+          onValueCommit={turned}
+          size="xs"
+          step={0.01}
+          value={mix.pan}
+          valueLabel="hidden"
+        />
+      </div>
+      {naming ? (
+        <RowName name={row.name} onDone={named} onRename={rename} />
+      ) : (
+        <button
+          aria-pressed={picked}
+          className="h-7 w-24 min-w-0 truncate rounded-md px-1.5 text-start text-muted-foreground text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted aria-pressed:text-foreground"
+          onClick={choose}
+          onDoubleClick={name}
+          onKeyDown={keys}
+          type="button"
+        >
+          {row.name}
+        </button>
+      )}
+      <RowMenu
+        editor={editor}
+        first={first}
+        last={last}
+        only={only}
+        onRename={name}
+        row={row}
+        sounds={sounds}
+      />
+    </div>
+  );
+}
+
+/** Adds a row playing the sound picked, and chooses it. */
+function AddRow({ chosen, editor }: Pick<Kit, "chosen"> & { editor: Rows }) {
+  const sounds = useMemo(() => editor.sounds(), [editor]);
+  const add = useCallback(
+    (sound: RowSound) => {
+      const done = editor.add(sound.label, undefined, {
+        reason: "menu",
+        source: "pointer",
+      }) as { ok: boolean; row?: string };
+      if (done.ok && done.row) {
+        chosen.set(done.row, { reason: "row", source: "pointer" });
+      }
+    },
+    [chosen, editor]
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        data-agent-hidden=""
+        render={<Button size="default" variant="outline" />}
+      >
+        <GlyphIcon
+          aria-hidden="true"
+          className="size-4"
+          data-icon="inline-start"
+          glyph={plus}
+        />
+        Add row
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-h-(--available-height) w-48 overflow-y-auto">
+        <SoundItems onPick={add} sounds={sounds} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** The pattern's head over the grid: the beat by name as a menu of the beats, the pattern's length, 16 or 32 steps, its swing, and the velocity the computer's keys strike at. */
 function PatternHead({
   beatPreset,
+  chosen,
+  editor,
   length,
   swing,
   velocity,
-}: Pick<Kit, "beatPreset" | "length" | "swing" | "velocity">) {
+}: Pick<Kit, "beatPreset" | "chosen" | "length" | "swing" | "velocity"> & {
+  editor: Rows;
+}) {
   const { options, segmented } = useChoice(length);
   const { field: swingField } = useParameter(swing);
   const { field: velocityField } = useParameter(velocity);
@@ -245,6 +667,7 @@ function PatternHead({
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 pb-3">
       <ChoiceMenu parameter={beatPreset} />
+      <AddRow chosen={chosen} editor={editor} />
       <ToggleGroup
         aria-label={segmented["aria-label"]}
         data-agent-hidden=""
@@ -275,16 +698,42 @@ function PatternHead({
 
 /** The pattern's grid, filling the room under its head: a row of steps per pad, the rows sharing its height, each step fainter the softer it plays, the velocities of the pad chosen under its row, the step the transport plays marked. */
 function Grid({
+  chains,
   chosen,
+  editor,
   pattern,
   rows,
   tracks,
   transport,
-}: Pick<Kit, "chosen" | "pattern" | "rows" | "tracks" | "transport">) {
+}: Pick<
+  Kit,
+  "chains" | "chosen" | "pattern" | "rows" | "tracks" | "transport"
+> & { editor: Rows }) {
   const { sequencer } = useSequence(pattern);
   const picked = useChosen(chosen);
-  const row = useRows({ rows, tracks }).findIndex((each) => each.id === picked);
+  const list = useRows({ rows, tracks });
+  const row = list.findIndex((each) => each.id === picked);
   const playhead = useMemo(() => playheadOf(transport), [transport]);
+  const sounds = useMemo(() => editor.sounds(), [editor]);
+  const strip = useCallback(
+    (index: number) => {
+      const each = list[index];
+      return each ? (
+        <RowStrip
+          chains={chains}
+          chosen={chosen}
+          editor={editor}
+          first={index === 0}
+          last={index === list.length - 1}
+          only={list.length === 1}
+          picked={each.id === picked}
+          row={each}
+          sounds={sounds}
+        />
+      ) : null;
+    },
+    [chains, chosen, editor, list, picked, sounds]
+  );
   return (
     // Its time runs left to right, right to left too.
     <Sequencer
@@ -292,6 +741,7 @@ function Grid({
       {...sequencer}
       beatEvery={4}
       className="flex-1 [&_[data-recorded]]:bg-destructive/70! [&_[data-slot=sequencer-cell]]:h-auto [&_[data-slot=sequencer-cell]]:min-h-6 [&_[data-slot=sequencer-cells]]:auto-cols-[minmax(0.625rem,1fr)] [&_[data-slot=sequencer-cells]:first-child]:flex-1 [&_[data-slot=sequencer-steps]]:self-stretch [&_[data-slot=sequencer-velocity]]:h-6"
+      renderRowLabel={strip}
       shadeByVelocity
       size="sm"
       source={playhead}
@@ -315,7 +765,10 @@ function Grid({
  * and runs the transport through the page's agent.
  */
 export default function BlockDrumMachine() {
-  const kit = useMemo(() => createKit(), []);
+  const kit = useMemo(
+    () => createKit(undefined, {}, { devices: LIBRARY_DEVICES }),
+    []
+  );
   const {
     beatPreset,
     chosen,
@@ -337,6 +790,7 @@ export default function BlockDrumMachine() {
     () =>
       createKitSound(kit.rack(), {
         context: () => webAudio.getContext(),
+        find: libraryDevice,
         levels,
       }),
     [kit, levels]
@@ -407,8 +861,8 @@ export default function BlockDrumMachine() {
       agent.register(transport),
       agent.register(recording),
       agent.register(levels),
-      // The rows, which the agent adds, copies, moves and sets as it does a track's chain.
-      agent.register(kit.chains),
+      // The rows, which the agent adds, copies, moves, names, mixes and sounds by name.
+      agent.register(kit.rowsEditor),
       // The panel and the controls of the row chosen, as it is chosen: the next step of the same call reaches them.
       followChoice(chosen, (id) => {
         const rowControls = kit.controlsOf(id);
@@ -491,12 +945,16 @@ export default function BlockDrumMachine() {
           <div className="flex min-w-0 flex-1 flex-col overflow-auto p-3 @max-xl/views:flex-none">
             <PatternHead
               beatPreset={beatPreset}
+              chosen={chosen}
+              editor={kit.rowsEditor}
               length={length}
               swing={swing}
               velocity={velocity}
             />
             <Grid
+              chains={kit.chains}
               chosen={chosen}
+              editor={kit.rowsEditor}
               pattern={pattern}
               rows={kit.rows}
               tracks={kit.tracks}

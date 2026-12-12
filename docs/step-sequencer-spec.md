@@ -69,6 +69,9 @@ As for the arrangement and the piano roll:
 - A beat to start from fills the rows it names, by name, and leaves out the rest. A kit to start from puts the registry's rows back in its sound, the steps kept on the rows whose names stay.
 - The agent: a Rows model ("Rows") over the chains, by row name: `add`, `remove`, `rename`, `duplicate`, `move`, `mix`, `sound`. It reads each row's name, note, sound and mix.
 
+- Done (2026-12-12). `rowsEditor` ("Rows") edits the rows by name, each change one step of undo: `add` (a Drum Synth's voice or an instrument of the library, on the first note from C2 no row answers, named apart), `duplicate`, `move`, `rename`, `mix`, `sound` and `remove`. Each row's strip shows mute, solo, its volume and pan (folded where the block is narrow), its name, which chooses it (a double press or F2 names it in place, Alt with the arrows moves it), and a menu: rename, duplicate, move up and down, sound, remove. "Add row" picks a sound. The block knows the library's devices, so a row plays any instrument through its own panel; the pads go four to a row past nine, the computer's keys from Q to R, A to F and Z to V.
+- Left for later: a row moved by a drag, a row's effects drawn with their own faces, and a kit chosen putting the registry's rows back (it sounds the Drum Synth rows there are).
+
 ### 4. Samples
 
 - A sample dropped on a row's name or its pad, or picked with the row's Sample button, plays on that row, decoded by the engine's files module (`@/engine/files`). The recordings go with the kit, by id.
