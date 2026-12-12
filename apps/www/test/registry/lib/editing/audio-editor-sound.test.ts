@@ -100,17 +100,22 @@ const struck = () => {
   return { channels: [channel, channel.slice()], sampleRate: RATE };
 };
 
-function soundOf(several = false) {
+function soundOf(script = "audio('a.wav')") {
   return createSound({
-    alone: "audio('a.wav')",
     context: () => null,
-    several,
+    script,
     sources: () => ({ "a.wav": struck(), "b.wav": struck() }),
-    tracks: { A: "audio('a.wav')", B: "audio('b.wav').crop({ at: 0, d: 1 })" },
   });
 }
 
-describe("a sound to edit, as audio.js makes it", () => {
+const deleted: WaveformEdit = {
+  range: [0, 1],
+  ranges: [[0, 1]],
+  track: null,
+  type: "remove",
+};
+
+describe("a sound to edit, as audio.js makes it from its script", () => {
   it("is made from its script, with where its sounds start, and plays as a player", async () => {
     const sound = soundOf();
     const audio = await sound.ready;
@@ -120,48 +125,158 @@ describe("a sound to edit, as audio.js makes it", () => {
     sound.dispose();
   });
 
-  it("makes an edit asked as a step of its script, marked over it when an agent asked", async () => {
+  it("writes an edit asked into its script as one step, named by what it did, and marked over it when an agent asked", async () => {
     const sound = soundOf();
     await sound.ready;
     sound.guides.by("agent");
-    sound.ask(
-      { range: [0, 1], ranges: [[0, 1]], track: null, type: "remove" },
-      "agent"
+    sound.ask(deleted, "agent");
+    expect(sound.document.text()).toBe(
+      "audio('a.wav')\n  .remove({ at: 0, d: 1, xfade: 0.01 })"
     );
+    expect(sound.document.get().name).toBe("Deleted 0:01.00");
     expect(sound.guides.get().length).toBeGreaterThan(0);
-    const audio = await sound.edit(sound.edits.get());
-    expect(audio?.duration).toBeCloseTo(1, 2);
-    sound.edits.undo();
-    expect((await sound.edit(sound.edits.get()))?.duration).toBe(2);
+    expect((await sound.run())?.duration).toBeCloseTo(1, 2);
+    sound.document.history.undo();
+    expect(sound.document.text()).toBe("audio('a.wav')");
+    expect((await sound.run())?.duration).toBe(2);
     sound.dispose();
   });
 
-  it("plays the sound before its edits at the loudness after them, until the next edit", async () => {
+  it("writes the list's calls as a group under the name they were asked by", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    sound.ask(
+      {
+        calls: ["highpass(80)", "normalize(-14, 'lufs')"],
+        label: "Clean up",
+        range: [0, 2],
+        track: null,
+        type: "calls",
+      },
+      "pointer"
+    );
+    expect(sound.document.text()).toBe(
+      "audio('a.wav')\n  // Clean up\n    .highpass(80)\n    .normalize(-14, 'lufs')"
+    );
+    expect(sound.document.read()).toMatchObject({
+      script: { sounds: [{ chain: { groups: [{ name: "Clean up" }] } }] },
+    });
+    sound.dispose();
+  });
+
+  it("carries the markers along in the step of the edit that moves them, and puts cues by hand, a step each", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    sound.mark([{ id: "m", time: 1.5 }], { reason: "add", source: "pointer" });
+    sound.ask(deleted, "pointer");
+    expect(sound.marks.markers()).toStrictEqual([{ id: "m", time: 0.5 }]);
+    sound.ask(
+      { on: true, range: [0.2, 0.2], time: 0.2, track: null, type: "cue" },
+      "pointer"
+    );
+    expect(sound.marks.cues()).toHaveLength(1);
+    // A cue changes no sound.
+    expect(sound.document.text()).toContain(".remove(");
+    sound.document.history.undo();
+    expect(sound.marks.cues()).toHaveLength(0);
+    sound.document.history.undo();
+    expect([sound.document.text(), sound.marks.markers()]).toStrictEqual([
+      "audio('a.wav')",
+      [{ id: "m", time: 1.5 }],
+    ]);
+    sound.dispose();
+  });
+
+  it("draws a gain line in place of the line the last step is, and takes it away with no point left", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    const line = (...points: [number, number][]): WaveformEdit => ({
+      points,
+      range: [0, 2],
+      track: null,
+      type: "gain-line",
+    });
+    sound.ask(line([0.5, 0]), "pointer");
+    sound.ask(line([0.5, 0], [1.25, -6]), "pointer");
+    expect(sound.document.text()).toBe(
+      "audio('a.wav')\n  .gain({ t: [0.5, 1.25], v: [0, -6] })"
+    );
+    expect((await sound.run())?.gainLine).toEqual([
+      [0.5, 0],
+      [1.25, -6],
+    ]);
+    sound.ask(line(), "pointer");
+    expect(sound.document.text()).toBe("audio('a.wav')");
+    sound.dispose();
+  });
+
+  it("plays the sound before its edits at the loudness after them, until it is made again", async () => {
     const sound = soundOf();
     await sound.ready;
     expect(await sound.compare()).toBeNull();
     sound.ask({ db: -6, range: [0, 2], track: null, type: "gain" }, "pointer");
-    await sound.edit(sound.edits.get());
+    await sound.run();
     const before = await sound.compare();
     expect(before?.gain).toBeCloseTo(-6, 0);
     expect(before?.audio.duration).toBe(2);
-    expect(sound.edits.get()).toHaveLength(1);
-    sound.ask(
-      { range: [0, 1], ranges: [[0, 1]], track: null, type: "remove" },
-      "pointer"
+    // The script stays as it is.
+    expect(sound.document.text()).toBe(
+      "audio('a.wav')\n  .gain(-6, { at: 0, d: 2 })"
     );
-    expect((await sound.edit(sound.edits.get()))?.duration).toBeCloseTo(1, 2);
+    sound.ask(deleted, "pointer");
+    expect((await sound.run())?.duration).toBeCloseTo(1, 2);
     sound.dispose();
   });
 
-  it("makes several sounds a row each, each as long as its own", async () => {
-    const sound = soundOf(true);
+  it("makes several sounds, a const each, a row each as long as its own, and writes an edit into the one edited", async () => {
+    const sound = soundOf(
+      "const a = audio('a.wav')\nconst b = audio('b.wav').crop({ at: 0, d: 1 })"
+    );
     const audio = await sound.ready;
-    expect(audio?.tracks?.map(({ name }) => name)).toEqual(["A", "B"]);
+    expect(audio?.tracks?.map(({ name }) => name)).toEqual(["a", "b"]);
     expect(audio?.tracks?.map(({ channels }) => channels[0]?.length)).toEqual([
       2 * RATE,
       RATE,
     ]);
+    sound.ask({ db: -3, range: [0, 1], track: "a", type: "gain" }, "pointer");
+    expect(sound.document.text()).toBe(
+      "const a = audio('a.wav')\n  .gain(-3, { at: 0, d: 1 })\nconst b = audio('b.wav').crop({ at: 0, d: 1 })"
+    );
+    sound.dispose();
+  });
+
+  it("marks what the step pointed at sets over the sound, and takes the marks off with none", async () => {
+    const sound = soundOf("audio('a.wav')\n  .gain(-3, { at: 0.5, d: 1 })");
+    await sound.ready;
+    expect(sound.point(0)).toBe(true);
+    expect(sound.guides.get()).toStrictEqual([
+      { label: "Gain", range: [0.5, 1.5], type: "range" },
+    ]);
+    expect(sound.point(3)).toBe(false);
+    expect(sound.guides.get()).toStrictEqual([]);
+    sound.dispose();
+  });
+
+  it("gives back what was selected when a step was taken at its undo, and what was selected then at its redo", async () => {
+    let selected: unknown = [0, 1];
+    const sound = createSound({
+      context: () => null,
+      script: "audio('a.wav')",
+      selection: {
+        get: () => selected,
+        set: (next) => {
+          selected = next;
+        },
+      },
+      sources: () => ({ "a.wav": struck() }),
+    });
+    await sound.ready;
+    sound.ask(deleted, "pointer");
+    selected = null;
+    sound.document.history.undo();
+    expect(selected).toEqual([0, 1]);
+    sound.document.history.redo();
+    expect(selected).toBeNull();
     sound.dispose();
   });
 });

@@ -96,7 +96,7 @@
   },
   {
     "dependencies": [],
-    "description": "An audio editor's model, with no sound: each edit a waveform asks written as a step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), the markers and cues it carries along, each a step of a history that takes back an agent's edits alone; the marks over the sound of what an edit did, the script's steps for a person and an agent to point at, the loop, and its settings as parameters; and audio.js's list of edits, by kind with the values each is pressed with and where a drag puts them along their range, its recipes, and the model an agent makes them through",
+    "description": "An audio editor's model, with no sound: each edit a waveform asks as its step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), named by what it did; the markers and cues it carries along, a model the script's history tracks beside it; the marks over the sound of what an edit or a step does, the steps read back (their stretch, the gain line they draw, the cues a warp moved, the channels they flip), the loop, and its settings as parameters; and audio.js's list of edits, by kind with the values each is pressed with and where a drag puts them along their range, its recipes, and the model an agent makes them through",
     "exports": [
       {
         "kind": "interface",
@@ -190,13 +190,53 @@
       },
       {
         "kind": "function",
-        "name": "createEdits",
-        "summary": "The edits made to the sound and the markers put over it, a model a history tracks: each edit, and each change of the markers, is one step of undo, with who made it, so what an agent did can be taken back alone."
+        "name": "createMarks",
+        "summary": "The markers put over a sound and the cues put and taken off by hand, a model a history tracks beside the script: each change one step, and an edit that moves the sound carries them along in its own step."
       },
       {
         "kind": "type",
-        "name": "Edits",
+        "name": "Marks",
         "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "rangeOfStep",
+        "summary": "A step's stretch of the sound, as its call says it, `{ at, d }` among its arguments; else all of a sound `duration` long."
+      },
+      {
+        "kind": "const",
+        "name": "wordsOfStep",
+        "summary": "What a step does, in words: its name in the list of edits, else its call's."
+      },
+      {
+        "kind": "const",
+        "name": "stepEditOf",
+        "summary": "A step as an edit of the list, to mark over the sound: its call as written in `text`, its words, and the stretch it is over."
+      },
+      {
+        "kind": "function",
+        "name": "linePointsOf",
+        "summary": "The points of a gain written as a line, `.gain({ t, v })`; none for any other step."
+      },
+      {
+        "kind": "function",
+        "name": "gainLineIn",
+        "summary": "The gain line the steps draw: the points of the last step that runs, while it is a gain written as a line; a line has all its points, and the next edit made over it takes it in."
+      },
+      {
+        "kind": "function",
+        "name": "cuesWarped",
+        "summary": "The cues found in a sound, each one moved where a warp of the steps put it: a stretched sound may not be found there again."
+      },
+      {
+        "kind": "const",
+        "name": "flippedIn",
+        "summary": "Whether a channel's polarity is flipped by the steps that run: an odd count of flips, `.phase(180, { channel })`."
+      },
+      {
+        "kind": "const",
+        "name": "wordsOfEdit",
+        "summary": "What an edit asked of the editor says it did, its lengths in seconds as the ruler writes them: what its step of the script is called."
       },
       {
         "kind": "const",
@@ -217,21 +257,6 @@
         "kind": "type",
         "name": "Guides",
         "summary": ""
-      },
-      {
-        "kind": "interface",
-        "name": "ScriptStep",
-        "summary": "A step of the script: the call audio.js makes, and what it does in words."
-      },
-      {
-        "kind": "const",
-        "name": "stepsOf",
-        "summary": "The steps of the script, in the order they were made."
-      },
-      {
-        "kind": "function",
-        "name": "createScriptModel",
-        "summary": "The script of the edits as an agent reads it, beside the waveform: its steps, and the one pointed at, whose marks are over the sound as a person pointing at it sees them."
       },
       {
         "kind": "interface",
@@ -469,7 +494,7 @@
   },
   {
     "dependencies": [],
-    "description": "What an audio editor is heard through: its sound, or a mix of tracks, made by audio.js from the script the edits write and played on the page's context where it is as they change; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, and the cues, pauses and notes found in what it made",
+    "description": "What an audio editor is heard through: its script, a document each edit asked is written into as one step of its history, made by audio.js and played on the page's context as it changes, one sound or several, a const each, a row each; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, the sound before its edits at their loudness, and the cues, pauses and notes found in what it made",
     "exports": [
       {
         "kind": "type",
@@ -529,7 +554,7 @@
       {
         "kind": "function",
         "name": "createSound",
-        "summary": "A sound to edit, as audio.js makes it from a script: `alone`, or with `several` the mix of `tracks`, a row each, the files they open taken from `sources` (made when the sound is first made)."
+        "summary": "A sound to edit, as audio.js makes it from a script: the script it is opened from, `audio('chime.wav')`, or several sounds, a `const` each, heard together, a row each."
       }
     ],
     "files": [
@@ -539,7 +564,8 @@
     "kind": "lib",
     "name": "audio-editor-sound",
     "registryDependencies": [
-      "audio-editor"
+      "audio-editor",
+      "script-document"
     ],
     "usedBy": [
       "block-audio-editor",
@@ -2107,6 +2133,11 @@
         "summary": "A value as a script writes it: texts in single quotes, an object's keys bare where they can be."
       },
       {
+        "kind": "const",
+        "name": "writeChain",
+        "summary": "A sound and the calls that run on it, as a script writes it: no comment, no step turned off."
+      },
+      {
         "kind": "function",
         "name": "createScriptDocument",
         "summary": "A script of audio.js as an editor's document: the text is all there is of the sound's edits."
@@ -2119,7 +2150,9 @@
     "kind": "lib",
     "name": "script-document",
     "registryDependencies": [],
-    "usedBy": []
+    "usedBy": [
+      "audio-editor-sound"
+    ]
   },
   {
     "dependencies": [],

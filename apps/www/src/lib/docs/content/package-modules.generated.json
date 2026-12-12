@@ -2112,6 +2112,7 @@
     "from": "@/lib/engine/sound",
     "package": "@audio-ui/engine-sound",
     "usedBy": [
+      "audio-editor",
       "audio-editor-sound",
       "clip-editor",
       "script-document"
@@ -3092,7 +3093,6 @@
     "package": "@audio-ui/models-history",
     "usedBy": [
       "arrangement-session",
-      "audio-editor",
       "drum-machine",
       "instrument-controls",
       "script-document"
@@ -3194,6 +3194,7 @@
     "usedBy": [
       "arrangement-player",
       "audio-editor",
+      "audio-editor-sound",
       "clip-editor",
       "drum-machine",
       "script-document"

@@ -5,7 +5,7 @@ import {
   AUTO_EDIT,
   type CallEdit,
   createEditListModel,
-  createEdits,
+  createMarks,
   dragsValue,
   EDIT_KINDS,
   EDIT_RECIPES,
@@ -21,9 +21,10 @@ import {
   recipeCalls,
   recipeEditOf,
   silenceAt,
-  stepsOf,
+  stepOf,
   valueAt,
   valuesText,
+  wordsOfEdit,
 } from "@/registry/lib/editing/audio-editor";
 import { readScript } from "@/registry/lib/engine/sound";
 
@@ -112,17 +113,18 @@ describe("the list of edits", () => {
     });
   });
 
-  it("writes its edits into the script, each a step that keeps the markers where they are", () => {
-    const edits = createEdits();
+  it("writes its edits into the script, each a step named as the list names it, which keeps the markers where they are", () => {
+    const marks = createMarks();
     const marker = { id: "m", label: "Here", time: 3 };
-    edits.mark([marker]);
+    marks.mark([marker], "pointer");
     const made = listedEditOf(edit("highpass"), [80], whole);
-    edits.add(made, 8);
-    expect(edited("audio('a.wav')", edits.get(), null)).toBe(
+    marks.carry(made, 8, "pointer");
+    expect(stepOf(made)).toBe(".highpass(80)");
+    expect(edited("audio('a.wav')", [made], null)).toBe(
       "audio('a.wav').highpass(80)"
     );
-    expect(edits.markers()).toEqual([marker]);
-    expect(stepsOf({ edits })[0]?.words).toBe("Highpass 80Hz");
+    expect(marks.markers()).toEqual([marker]);
+    expect(wordsOfEdit(made)).toBe("Highpass 80Hz");
   });
 
   it("reads a call an agent writes, and nothing else", () => {

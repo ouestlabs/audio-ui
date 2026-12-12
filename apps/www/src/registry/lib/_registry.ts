@@ -85,13 +85,16 @@ const items: RegistryItem[] = [
   libItem("audio-editor", {
     categories: ["lib", "audio", "audio-editor", "waveform"],
     description:
-      "An audio editor's model, with no sound: each edit a waveform asks written as a step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), the markers and cues it carries along, each a step of a history that takes back an agent's edits alone; the marks over the sound of what an edit did, the script's steps for a person and an agent to point at, the loop, and its settings as parameters; and audio.js's list of edits, by kind with the values each is pressed with and where a drag puts them along their range, its recipes, and the model an agent makes them through",
+      "An audio editor's model, with no sound: each edit a waveform asks as its step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), named by what it did; the markers and cues it carries along, a model the script's history tracks beside it; the marks over the sound of what an edit or a step does, the steps read back (their stretch, the gain line they draw, the cues a warp moved, the channels they flip), the loop, and its settings as parameters; and audio.js's list of edits, by kind with the values each is pressed with and where a drag puts them along their range, its recipes, and the model an agent makes them through",
   }),
   libItem("audio-editor-sound", {
     categories: ["lib", "audio", "audio-editor", "waveform"],
     description:
-      "What an audio editor is heard through: its sound, or a mix of tracks, made by audio.js from the script the edits write and played on the page's context where it is as they change; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, and the cues, pauses and notes found in what it made",
-    registryDependencies: ["@audio-ui/audio-editor"],
+      "What an audio editor is heard through: its script, a document each edit asked is written into as one step of its history, made by audio.js and played on the page's context as it changes, one sound or several, a const each, a row each; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, the sound before its edits at their loudness, and the cues, pauses and notes found in what it made",
+    registryDependencies: [
+      "@audio-ui/audio-editor",
+      "@audio-ui/script-document",
+    ],
   }),
   libItem("script-document", {
     categories: ["lib", "audio", "audio-editor"],

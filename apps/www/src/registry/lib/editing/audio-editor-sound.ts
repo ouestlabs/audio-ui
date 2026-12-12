@@ -7,23 +7,39 @@ import {
   stereoCorrelation,
 } from "@/engine/analysis";
 import { createScrub, type ScrubMethod } from "@/engine/scrub";
-import { renderScript, ScriptSound, type SoundSamples } from "@/engine/sound";
+import {
+  readScript,
+  renderScript,
+  ScriptSound,
+  type SoundSamples,
+  type SoundStatement,
+} from "@/engine/sound";
 import { loadWorklet } from "@/engine/worklet";
+import type { ModelCallResult, Source } from "@/models/model";
 import { type Player, playerOf } from "@/models/player";
 import {
   type AskedEdit,
   type Audio,
   clipOf,
-  createEdits,
   createGuides,
-  cuesWith,
-  type Edits,
-  edited,
+  createMarks,
+  cuesWarped,
   type Guides,
-  gainLineOf,
+  gainLineIn,
+  linePointsOf,
   type MadeEdit,
-  tracksIn,
+  type Marks,
+  stepEditOf,
+  stepOf,
+  wordsOfEdit,
 } from "@/registry/lib/editing/audio-editor";
+import {
+  createScriptDocument,
+  type PageSelection,
+  type ScriptDocument,
+  type StepOrigin,
+  writeChain,
+} from "@/registry/lib/editing/script-document";
 import type {
   ScrubDetails,
   WaveformAudition,
@@ -271,9 +287,6 @@ export function createRecorder({
 
 export type Recorder = ReturnType<typeof createRecorder>;
 
-/** What is not a letter or a digit of a name, which a script's names leave out. */
-const NOT_A_NAME = /[^a-z0-9]/g;
-
 /** What is set of the tracks, as the page has it: `muted` is told when what is heard changes. */
 function createTrackSettings(
   muted: () => void,
@@ -453,7 +466,7 @@ export function notesIn(audio: Audio, view: WaveformViewKind) {
 }
 
 export interface Sound {
-  /** Takes an edit made by `source`, an agent or a hand, the waveform's or a process of a stretch: it is made, and marked over the sound. */
+  /** Writes an edit asked by `source`, an agent or a hand, the waveform's or a process of a stretch, into the script, one step: the markers carried along in it, and the edit marked over the sound. */
   ask: (edit: AskedEdit, source: string) => void;
   /** Plays an edit as it is being made, until `null`: of the track edited alone. What played waits, and goes on after. */
   audition: (heard: WaveformAudition | null) => void;
@@ -461,21 +474,19 @@ export interface Sound {
   auditionBy: (on: boolean) => void;
   /**
    * Plays the sound before its edits, at the loudness of the sound after
-   * them (BS.1770), as audio.js's Before does: what plays and what is drawn
-   * until the next `edit`, which hears them again. Gives it with the gain it
-   * took, in dB; `null` with no edit, for a mix of tracks, or when another
-   * edit was asked meanwhile.
+   * them (BS.1770), as audio.js's Before does: the script it was opened from,
+   * in what plays and what is drawn until the next `run`, which hears the
+   * script again. Gives it with the gain it took, in dB; `null` with no edit,
+   * for a mix of tracks, or when the script changed meanwhile.
    */
   compare: () => Promise<{ audio: Audio; gain: number } | null>;
   /** Keeps what was copied as it sounds now, for the pastes to come. */
   copied: (clip: WaveformClip | null) => void;
   /** Lets go of what it plays through; the context stays the page's. */
   dispose: () => void;
-  /** Makes the edits given, all of them from the sound as it was: what plays is that from then on. `null` when others were asked since. */
-  edit: (edits: readonly MadeEdit[]) => Promise<Audio | null>;
-  /** The edits asked of it, which `edit` makes. */
-  edits: Edits;
-  /** The track the waveform edits, which a take goes into. */
+  /** The script, all there is of the sound's edits: each edit asked is written into it, and the sound is what it makes. */
+  document: ScriptDocument;
+  /** The track the waveform edits, which a take goes into and the script writes. */
   editTrack: (name: string) => void;
   /** The marks over the sound. */
   guides: Guides;
@@ -484,16 +495,22 @@ export interface Sound {
     markers: readonly WaveformMarker[],
     details: { reason: string; source?: string }
   ) => void;
+  /** The markers over the sound and the cues put by hand, each change a step of the script's history. */
+  marks: Marks;
+  /** The script the sound was opened from: what Before plays. */
+  opened: string;
   /** What plays: audio.js's sound of the script, as a player. */
   player: Player;
-  /** Marks what the step at `index` of the edits sets, over the sound as it is; `null`, or a step not there, takes the marks off. */
+  /** Marks what the step at `index` of the script sets, over the sound as it is; `null`, or a step not there, takes the marks off. */
   point: (index: number | null) => boolean;
   /** The sound's samples, once audio.js has made it: what the waveform draws. */
   ready: Promise<Audio | null>;
-  /** Records a take from the microphone at the playhead, into the track edited, the others playing; again, stops it and makes it an edit. */
+  /** Records a take from the microphone at the playhead, into the track edited, the others playing; again, stops it and writes it into the script. */
   record: () => Promise<void>;
   /** The take being recorded, for the waveform to draw. */
   recorder: Recorder;
+  /** Makes the script as it is now: what plays is that from then on. `null` while it does not read, or when it changed again meanwhile. */
+  run: () => Promise<Audio | null>;
   /** Plays the moment at `time` for as long as it is held, until `null`: of the track named alone, its band alone. What played waits, and goes on after. */
   scrub: (time: number | null, heard: ScrubDetails) => void;
   /** How a moment is heard; `null` for not at all. */
@@ -502,69 +519,100 @@ export interface Sound {
   settings: ReturnType<typeof createTrackSettings>;
 }
 
+/** A sound of a script as the waveform's tracks name it: its own name, else its place. */
+const nameOf = (sound: SoundStatement, index: number) =>
+  sound.name ?? `sound${index + 1}`;
+
+/** A script as audio.js runs it, its first sound's steps that run: what is played before the edits, a call added after them. */
+function runnable(script: string) {
+  try {
+    const [first] = readScript(script).sounds;
+    return first ? writeChain(first.chain) : script;
+  } catch {
+    return script;
+  }
+}
+
 /**
- * A sound to edit, as audio.js makes it from a script: `alone`, or with
- * `several` the mix of `tracks`, a row each, the files they open taken from
- * `sources` (made when the sound is first made). Each edit asked rewrites the
- * script and audio.js makes it again; it plays on the page's context, which
- * it never closes, with what a held caret plays, an edit heard as it is made,
- * and takes from the microphone.
+ * A sound to edit, as audio.js makes it from a script: the script it is
+ * opened from, `audio('chime.wav')`, or several sounds, a `const` each,
+ * heard together, a row each. The script is a document, all there is of its
+ * edits: each edit asked is written into it as audio.js's call, one step of
+ * its history, and audio.js makes the sound again from it, the files it
+ * opens taken from `sources` (made when the sound is first made). It plays on
+ * the page's context, which it never closes, with what a held caret plays,
+ * an edit heard as it is made, and takes from the microphone.
  */
 export function createSound({
-  alone,
   context,
-  several = false,
+  script,
+  selection,
   sources: sourcesOf,
-  tracks: given = {},
 }: {
-  /** The sound's script with no tracks: `audio('chime.wav')`. */
-  alone: string;
   /** The page's context, which it plays, scrubs and records on. */
   context: () => AudioContext | null;
-  /** Whether it is the mix of `tracks`, a row each. */
-  several?: boolean;
-  /** The files its scripts open by name, made once the sound is first made. */
+  /** The script it is opened from: one sound, or several, a `const` each, heard together. */
+  script: string;
+  /** What is selected on the page, which each step of the script keeps, and undo and redo give back. */
+  selection?: PageSelection;
+  /** The files its script opens by name, made once the sound is first made. */
   sources: () => Record<string, SoundSamples>;
-  /** The sounds of the mix, by name, and the script of each; none for a sound alone. */
-  tracks?: Readonly<Record<string, string>>;
 }): Sound {
-  const edits = createEdits();
-  const guides = createGuides(edits);
+  const document = createScriptDocument({ selection, text: script });
+  const marks = createMarks();
+  document.history.track(marks);
+  const guides = createGuides(document);
   const mark: Sound["mark"] = (markers, { reason, source }) => {
     if (reason !== "edit") {
-      edits.mark(markers, source);
+      marks.mark(markers, source ?? "programmatic");
     }
   };
-  /** The files the scripts open: the given ones, then each take. */
+  /** The files the script opens: the given ones, then each take. */
   const sources: Record<string, SoundSamples> = {};
-  /** The script of a track with its edits made, or of the sound alone. */
-  const scriptOf = (made: readonly MadeEdit[], track: string | null) =>
-    edited(tracksIn(given, made)[track ?? ""] ?? alone, made, track);
-  /** A script of audio.js that plays each of the tracks beside the others, but for those muted. */
-  const mixOf = (made: readonly MadeEdit[], set: WaveformTracksSettings) =>
-    Object.entries(tracksIn(given, made))
-      .map(
-        ([name, code]) =>
-          `const ${name.toLowerCase().replace(NOT_A_NAME, "")} = ${edited(code, made, name)}${set[name]?.muted ? ".gain(-200)" : ""}`
-      )
+  /** The sounds of the script as it reads now: none while it does not read. */
+  const soundsNow = () => {
+    const reading = document.read();
+    return reading.ok ? reading.script.sounds : [];
+  };
+  /** The script of the track `track` alone, its steps that run; of the sound edited with none. */
+  const scriptOf = (track: string | null) => {
+    const sounds = soundsNow();
+    const found =
+      (track === null
+        ? undefined
+        : sounds.find((each, index) => nameOf(each, index) === track)) ??
+      sounds[document.edited()];
+    return found ? writeChain(found.chain) : runnable(script);
+  };
+  /** A script of audio.js that plays each of its sounds beside the others, but for those muted. */
+  const mixOf = (
+    sounds: readonly SoundStatement[],
+    set: WaveformTracksSettings
+  ) =>
+    sounds
+      .map((each, index) => {
+        const name = nameOf(each, index);
+        return `const ${name} = ${writeChain(each.chain)}${set[name]?.muted ? ".gain(-200)" : ""}`;
+      })
       .join("\n");
   const sound = new ScriptSound({ context, sources });
   const player = playerOf(sound);
   const known = new Map<string, WaveformTrack>();
   /** Each sound of the mix as a track: made alone, since the mix gives one sound; one whose script is in `known` is not made again. */
-  const tracksOf = async (made: readonly MadeEdit[]) => {
+  const tracksOf = async (sounds: readonly SoundStatement[]) => {
     const rows: WaveformTrack[] = [];
-    for (const [name, code] of Object.entries(tracksIn(given, made))) {
-      const script = edited(code, made, name);
-      const same = known.get(script);
-      const gainLine = gainLineOf(made, name);
+    for (const [index, each] of sounds.entries()) {
+      const name = nameOf(each, index);
+      const alone = writeChain(each.chain);
+      const gainLine = gainLineIn(each.chain.steps);
+      const same = known.get(alone);
       if (same) {
-        rows.push({ ...same, gainLine });
+        rows.push({ ...same, gainLine, name });
         continue;
       }
       // One at a time: each is a whole render.
       // biome-ignore lint/performance/noAwaitInLoops: see above
-      const output = await renderScript(script, sources).catch(() => null);
+      const output = await renderScript(alone, sources).catch(() => null);
       let audio: Omit<Audio, "duration"> | null = null;
       if (output?.length) {
         audio = listened(output.channels, output.sampleRate, output.length);
@@ -572,38 +620,52 @@ export function createSound({
         audio = EMPTY;
       }
       if (audio) {
-        const cues = cuesWith(audio.cues, made, name);
-        const track = { ...audio, cues, name };
-        known.set(script, track);
+        const track = {
+          ...audio,
+          cues: cuesWarped(audio.cues, each.chain.steps),
+          name,
+        };
+        known.set(alone, track);
         rows.push({ ...track, gainLine });
       }
     }
     return rows;
   };
-  let asked: readonly MadeEdit[] = [];
+  /** The text last asked to be made. */
+  let asked = "";
   /** The sound as it was last made: what a moment is heard of. */
   let now: Audio | null = null;
   const settings = createTrackSettings(
     () => {
-      sound.script = mixOf(asked, settings.get());
+      const sounds = soundsNow();
+      if (sounds.length > 1) {
+        sound.script = mixOf(sounds, settings.get());
+      }
     },
-    () => Object.keys(tracksIn(given, asked))
+    () => soundsNow().map(nameOf)
   );
-  const edit = async (all: readonly MadeEdit[]) => {
-    asked = all;
-    sound.script = several ? mixOf(all, settings.get()) : scriptOf(all, null);
+  const run = async () => {
+    const text = document.text();
+    asked = text;
+    const sounds = soundsNow();
+    if (sounds.length === 0) {
+      return null;
+    }
+    const several = sounds.length > 1;
+    sound.script = several ? mixOf(sounds, settings.get()) : text;
     const output = await sound.run();
     const audio =
       output && listened(output.channels, output.sampleRate, output.length);
+    const steps = sounds[0]?.chain.steps ?? [];
     const made =
       audio && several
-        ? { ...audio, tracks: await tracksOf(all) }
+        ? { ...audio, tracks: await tracksOf(sounds) }
         : audio && {
             ...audio,
-            cues: cuesWith(audio.cues, all, null),
-            gainLine: gainLineOf(all, null),
+            cues: cuesWarped(audio.cues, steps),
+            gainLine: gainLineIn(steps),
           };
-    if (asked === all) {
+    if (asked === text) {
       now = made;
       return made;
     }
@@ -644,8 +706,9 @@ export function createSound({
       .catch(() => undefined);
   };
   const drafted = new ScriptSound({ context, sources });
-  const draft = createAudition(drafted, (next, track) =>
-    scriptOf(next ? [...asked, next] : asked, track)
+  const draft = createAudition(
+    drafted,
+    (next, track) => `${scriptOf(track)}${next ? stepOf(next) : ""}`
   );
   let auditions = true;
   /** Where a track ends, in seconds. */
@@ -667,53 +730,75 @@ export function createSound({
         )
       : 0;
   };
-  /** A stretch carried into another track, or a new one under the last, with what it takes of the sound as it is now. */
-  const carriedOf = (
-    next: Extract<WaveformEdit, { type: "move" }>
-  ): MadeEdit => {
-    const all = edits.get();
-    const name =
-      next.into ?? `Track ${Object.keys(tracksIn(given, all)).length + 1}`;
-    const length = next.range[1] - next.range[0];
-    const made = next.into === null;
-    return {
-      ...next,
-      into: name,
-      made,
-      silence: made ? 0 : silenceTo(next.to, name),
-      sound: clipOf(
-        { ranges: [next.range], track: next.track },
-        scriptOf(all, next.track)
-      ),
-      under: made ? 0 : Math.max(0, Math.min(length, endOf(name) - next.to)),
-    };
+  /** Writes into the sound named `name`, a track of the waveform, from now on. */
+  const editSound = (name: string) => {
+    const sounds = soundsNow();
+    const index = sounds.findIndex((each, at) => nameOf(each, at) === name);
+    const found = sounds[index];
+    if (found) {
+      document.edit(found.name ?? index);
+    }
+  };
+  /** `made` as a step of the chain edited: a gain line in place of the line the last step is, none taking it away; the list's calls as a group under its name. */
+  const writeStep = (made: MadeEdit, origin: StepOrigin): ModelCallResult => {
+    const steps = document.steps();
+    const last = steps.at(-1);
+    if (made.type === "gain-line" && last?.on && linePointsOf(last)) {
+      return made.points.length
+        ? document.setArgument(
+            steps.length - 1,
+            0,
+            {
+              t: made.points.map(([at]) => Number(at.toFixed(6))),
+              v: made.points.map(([, level]) => level),
+            },
+            origin
+          )
+        : document.remove(steps.length - 1, origin);
+    }
+    if (made.type === "calls" && made.calls.length > 1) {
+      return document.addGroup(made.label, made.calls, origin);
+    }
+    const text = stepOf(made);
+    return text ? document.add(text, origin) : { ok: true };
+  };
+  /** Writes `made`, asked as `edit` by `source`, into the script: one step, which carries the markers along. Whether it was written. */
+  const write = (edit: AskedEdit, made: MadeEdit, source: Source) => {
+    const duration = now?.duration ?? 0;
+    if (edit.track !== null) {
+      editSound(edit.track);
+    }
+    return document.history.batch(() => {
+      const done = writeStep(made, { name: wordsOfEdit(edit), source });
+      if (done.ok) {
+        marks.carry(made, duration, source);
+      }
+      return done;
+    }).ok;
   };
   const recorder = createRecorder({ context });
   let takes = 0;
-  /** A take stopped, as an edit: a file of its own the script opens, over what was there, and past the end of a shorter track or sound. */
+  /** A take stopped, as a step of the script: a file of its own the script opens, over what was there, and past the end of a shorter track or sound. */
   const recorded = ({ at, channels, rate, track }: Take) => {
     const length = (channels[0]?.length ?? 0) / rate;
     const end = track === null ? (now?.duration ?? 0) : endOf(track);
     takes += 1;
     const file = `take-${takes}.wav`;
     sources[file] = { channels, sampleRate: rate };
-    edits.add(
-      {
-        range: [at, at + length],
-        silence: Math.max(0, at - end),
-        sound: `audio('${file}')`,
-        track,
-        type: "record",
-        under: Math.max(0, Math.min(length, end - at)),
-      },
-      now?.duration
-    );
+    const take: MadeEdit = {
+      range: [at, at + length],
+      silence: Math.max(0, at - end),
+      sound: `audio('${file}')`,
+      track,
+      type: "record",
+      under: Math.max(0, Math.min(length, end - at)),
+    };
+    write(take, take, "programmatic");
   };
   let editedTrack: string | null = null;
   const record = async () => {
-    const track = several
-      ? (editedTrack ?? Object.keys(given)[0] ?? null)
-      : null;
+    const [first, second] = soundsNow();
+    const track = first && second ? (editedTrack ?? nameOf(first, 0)) : null;
     if (recorder.get()) {
       player.pause();
       const take = recorder.stop();
@@ -740,25 +825,29 @@ export function createSound({
     // The page paints first: making the files and the sound takes a moment.
     await new Promise((resolve) => setTimeout(resolve, 0));
     Object.assign(sources, sourcesOf());
-    return await edit(asked);
+    return await run();
   })();
   return {
     ask: (next, source) => {
       const before = now;
-      const carried = next.type === "move" && next.into !== undefined;
-      const pasted =
-        next.type === "paste"
-          ? {
-              ...next,
-              silence: silenceTo(next.range[1], next.track),
-              sound: clip,
-            }
-          : next;
-      edits.add(
-        carried && next.type === "move" ? carriedOf(next) : pasted,
-        before?.duration,
-        source
-      );
+      if (next.type === "cue") {
+        marks.cue(next, source);
+      } else if (next.type === "move" && next.into !== undefined) {
+        // A stretch carried into another track waits for the script's tracks.
+        return;
+      } else {
+        const made: MadeEdit =
+          next.type === "paste"
+            ? {
+                ...next,
+                silence: silenceTo(next.range[1], next.track),
+                sound: clip,
+              }
+            : next;
+        if (!write(next, made, source)) {
+          return;
+        }
+      }
       guides.mark(next, source, before);
     },
     audition,
@@ -766,15 +855,13 @@ export function createSound({
       auditions = on;
     },
     compare: async () => {
-      const all = asked;
+      const text = document.text();
       const after = now;
-      if (several || !after?.duration || all.length === 0) {
+      if (soundsNow().length > 1 || !after?.duration || text === script) {
         return null;
       }
-      const output = await renderScript(scriptOf([], null), sources).catch(
-        () => null
-      );
-      if (!output?.length || asked !== all) {
+      const output = await renderScript(script, sources).catch(() => null);
+      if (!output?.length || document.text() !== text) {
         return null;
       }
       const rate = (after.channels[0]?.length ?? 0) / after.duration;
@@ -784,14 +871,20 @@ export function createSound({
         Number.isFinite(heard) && Number.isFinite(was)
           ? Math.round((heard - was) * 10) / 10
           : 0;
-      const range = [0, output.length / output.sampleRate] as const;
-      const audio = await edit(
-        gain ? [{ db: gain, range, track: null, type: "gain" }] : []
-      );
-      return audio && { audio, gain };
+      const base = runnable(script);
+      asked = "";
+      sound.script = gain ? `${base}.gain(${gain})` : base;
+      const played = await sound.run();
+      const audio =
+        played && listened(played.channels, played.sampleRate, played.length);
+      if (!audio || document.text() !== text) {
+        return null;
+      }
+      now = audio;
+      return { audio, gain };
     },
     copied: (next) => {
-      clip = next ? clipOf(next, scriptOf(edits.get(), next.track)) : "";
+      clip = next ? clipOf(next, scriptOf(next.track)) : "";
     },
     dispose: () => {
       voice.remove();
@@ -800,26 +893,29 @@ export function createSound({
       drafted.dispose();
       sound.dispose();
     },
-    edit,
-    edits,
+    document,
     editTrack: (name) => {
       editedTrack = name;
+      editSound(name);
     },
     guides,
     mark,
+    marks,
+    opened: script,
     player,
     point: (index) => {
-      const step = index === null ? undefined : edits.get()[index];
+      const step = index === null ? undefined : document.steps()[index];
       if (!step) {
         guides.clear();
         return false;
       }
-      guides.show(step, now);
+      guides.show(stepEditOf(step, document.text(), now?.duration ?? 0), now);
       return true;
     },
     ready,
     record,
     recorder,
+    run,
     scrub,
     scrubBy: (next) => {
       method = next;

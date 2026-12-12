@@ -227,7 +227,7 @@ import {
   EDIT_RECIPES,
   type EditedSound,
   type EditKind,
-  edited,
+  flippedIn,
   formatValue,
   type Guided,
   LISTED_EDITS,
@@ -235,7 +235,6 @@ import {
   type LoopStore,
   listedEdit,
   listedEditOf,
-  type MadeEdit,
   placeOf,
   pressedValues,
   readListedCall,
@@ -554,26 +553,31 @@ const SQUARE_CLASS = "@max-2xl/bar:size-8 @max-2xl/bar:px-0";
 /** A gain in dB as a level says it, with its sign. */
 const dbOf = (gain: number) => `${gain > 0 ? "+" : ""}${gain.toFixed(1)} dB`;
 
+/** Whether the script is another than the one the sound was opened from: whether there is a sound before its edits to hear. */
+function useEdited({ document, opened }: Sound) {
+  return useSyncExternalStore(
+    document.subscribe,
+    () => document.text() !== opened,
+    () => false
+  );
+}
+
 /**
  * Before, as audio.js's: pressed, the sound before its edits, heard and
  * drawn at their loudness, the gain that took said by its hint; again, or
  * at the next edit, after them. There once an edit is.
  */
 function BeforeToggle({
-  edits,
   gain,
   onToggle,
+  sound,
 }: {
-  edits: Sound["edits"];
   /** The gain the sound before its edits is heard at, while it is; `null` after them. */
   gain: number | null;
   onToggle: () => void;
+  sound: Sound;
 }) {
-  const some = useSyncExternalStore(
-    edits.subscribe,
-    () => edits.get().length > 0,
-    () => false
-  );
+  const some = useEdited(sound);
   if (!(some || gain !== null)) {
     return null;
   }
@@ -609,34 +613,11 @@ function BeforeToggle({
   );
 }
 
-/** A script as audio.js shows its code: each call of its chain on a line of its own, those inside a call's arguments where they are. */
-function linesOf(script: string) {
-  let depth = 0;
-  let quote = "";
-  let lines = "";
-  for (const [index, char] of [...script].entries()) {
-    if (quote) {
-      quote = char === quote ? "" : quote;
-    } else if (char === "'" || char === '"') {
-      quote = char;
-    } else if ("([{".includes(char)) {
-      depth += 1;
-    } else if (")]}".includes(char)) {
-      depth -= 1;
-    } else if (char === "." && depth === 0 && script[index - 1] === ")") {
-      lines += "\n  ";
-    }
-    lines += char;
-  }
-  return lines;
-}
-
 /** The code of the sound as it stands, the script audio.js makes it from, highlighted, to read, select and copy. */
 function CodeButton({
   anchor,
   container,
-  edits,
-  from,
+  document,
   onOpenChange,
   open,
 }: {
@@ -644,14 +625,16 @@ function CodeButton({
   anchor?: HTMLElement;
   /** Where it is put in place of beside its button, hidden then: the editor. */
   container?: HTMLElement;
-  edits: Sound["edits"];
-  /** The script the sound was opened from. */
-  from: string;
+  /** The script, each edit a step of it. */
+  document: Sound["document"];
   onOpenChange: (open: boolean) => void;
   open: boolean;
 }) {
-  const made = useSyncExternalStore(edits.subscribe, edits.get, edits.get);
-  const code = linesOf(edited(from, made, null));
+  const code = useSyncExternalStore(
+    document.subscribe,
+    document.text,
+    document.text
+  );
   const highlighted = useTanStackHighlightedCode(code, "js");
   // Each line keyed by where it starts in the code.
   const rows = useMemo(() => {
@@ -788,30 +771,26 @@ function SaveMenu({
  */
 function FoldedItems({
   before,
-  edits,
   format,
   onBefore,
   onCode,
   onSave,
   saveable,
+  sound,
 }: {
   /** Whether Before is pressed. */
   before: boolean;
-  edits: Sound["edits"];
   format: AudioFileFormat;
   onBefore: () => void;
   onCode: () => void;
   onSave: (format: AudioFileFormat) => void;
   saveable: boolean;
+  sound: Sound;
 }) {
-  const some = useSyncExternalStore(
-    edits.subscribe,
-    () => edits.get().length > 0,
-    () => false
-  );
+  const some = useEdited(sound);
   return (
     <>
-      <HistoryMenuItems history={edits.history} revertable={false} />
+      <HistoryMenuItems history={sound.document.history} revertable={false} />
       <DropdownMenuGroup>
         <DropdownMenuCheckboxItem
           checked={before}
@@ -2224,17 +2203,6 @@ function FlipItem({
   );
 }
 
-/** Whether a channel's polarity is flipped by the edits: an odd count of flips. */
-const flippedIn = (made: readonly MadeEdit[], channel: number) =>
-  made.filter(
-    (edit) =>
-      edit.type === "whole" &&
-      edit.change.type === "phase" &&
-      edit.change.channel === channel
-  ).length %
-    2 ===
-  1;
-
 /** What alike reads as, in words. */
 const alikeOf = (correlation: number) => {
   if (correlation > 0.9) {
@@ -2248,17 +2216,22 @@ const alikeOf = (correlation: number) => {
 
 /** The channels, as audio.js's: how they sound together pointed at; pressed, what they mix to. */
 function ChannelsFact({
-  edits,
+  document,
   onChange,
   readings,
   tips,
 }: {
-  edits: Sound["edits"];
+  /** The script, whose steps say which channels are flipped. */
+  document: Sound["document"];
   onChange: (change: SoundChange, label: string) => void;
   readings: SoundReadings;
   tips: FactTips;
 }) {
-  const made = useSyncExternalStore(edits.subscribe, edits.get, edits.get);
+  const steps = useSyncExternalStore(
+    document.subscribe,
+    document.steps,
+    document.steps
+  );
   const count = readings.levels.length;
   const layout = LAYOUTS[count];
   const facts: FactRow[] = [
@@ -2337,12 +2310,12 @@ function ChannelsFact({
                 />
                 <FlipItem
                   channel={0}
-                  flipped={flippedIn(made, 0)}
+                  flipped={flippedIn(steps, 0)}
                   onChange={onChange}
                 />
                 <FlipItem
                   channel={1}
-                  flipped={flippedIn(made, 1)}
+                  flipped={flippedIn(steps, 1)}
                   onChange={onChange}
                 />
               </DropdownMenuGroup>
@@ -2436,7 +2409,7 @@ function StatusBar({
       ) : null}
       {readings && sound ? (
         <ChannelsFact
-          edits={sound.edits}
+          document={sound.document}
           onChange={change}
           readings={readings}
           tips={tips}
@@ -2637,10 +2610,10 @@ function Picture({
     ask,
     audition,
     copied,
-    edits,
     editTrack,
     guides,
     mark,
+    marks: kept,
     player,
     recorder,
     scrub,
@@ -2657,11 +2630,11 @@ function Picture({
     recorder.get
   );
   const places = useSyncExternalStore(
-    edits.subscribe,
-    edits.markers,
-    edits.markers
+    kept.subscribe,
+    kept.markers,
+    kept.markers
   );
-  const hand = useSyncExternalStore(edits.subscribe, edits.cues, edits.cues);
+  const hand = useSyncExternalStore(kept.subscribe, kept.cues, kept.cues);
   const audio = useMemo(() => withCues(made, hand), [made, hand]);
   const found = notesIn(audio, view);
   const marks = useSyncExternalStore(guides.subscribe, guides.get, guides.get);
@@ -2960,13 +2933,31 @@ export default function BlockAudioEditor() {
     },
     [open]
   );
-  // One sound, made again when another is opened: the page's context plays it.
+  // The list of edits, over what is selected on the waveform, through its commands as their keys.
+  const commands = useMemo(() => createController<WaveformApi>(), []);
+  const [selection, setSelection] = useState<readonly [number, number] | null>(
+    null
+  );
+  const selected = useRef(selection);
+  useEffect(() => {
+    selected.current = selection;
+  }, [selection]);
+  // One sound, made again when another is opened: the page's context plays it, and each step of its script keeps what was selected, which undo gives back.
   useEffect(() => {
     let gone = false;
     const { file, script } = opened;
     const made = createSound({
-      alone: script,
       context: () => webAudio.getContext(),
+      script,
+      selection: {
+        get: () => selected.current,
+        set: (range) => {
+          commands.select(
+            (range as readonly [number, number] | null) ?? null,
+            "history"
+          );
+        },
+      },
       sources: file
         ? () => ({ ...sourcesOf(), [file.name]: file.samples })
         : sourcesOf,
@@ -2986,30 +2977,31 @@ export default function BlockAudioEditor() {
       setAudio(null);
       setBefore(null);
     };
-  }, [opened]);
-  // Each edit made again by audio.js, from the sound as it was, after the edits again where Before was pressed; markers change no sound.
+  }, [commands, opened]);
+  // The script made again by audio.js at each change of its text, after the edits again where Before was pressed; markers change no sound.
   useEffect(() => {
     if (!sound) {
       return;
     }
     let gone = false;
+    const { document } = sound;
     const make = async () => {
       setBefore(null);
-      const all = sound.edits.get();
-      const samples = await sound.edit(all);
+      const text = document.text();
+      const samples = await sound.run();
       if (gone) {
         return;
       }
       if (samples) {
         setAudio(samples);
-      } else if (sound.edits.get() === all) {
+      } else if (document.text() === text) {
         setNotice("audio.js could not make the last edit: undo it");
       }
     };
-    let last = sound.edits.get();
-    const stop = sound.edits.subscribe(() => {
-      if (sound.edits.get() !== last) {
-        last = sound.edits.get();
+    let last = document.text();
+    const stop = document.subscribe(() => {
+      if (document.text() !== last) {
+        last = document.text();
         make().catch(() => undefined);
       }
     });
@@ -3084,7 +3076,7 @@ export default function BlockAudioEditor() {
     }
     if (before !== null) {
       setBefore(null);
-      const samples = await sound.edit(sound.edits.get());
+      const samples = await sound.run();
       if (samples) {
         setAudio(samples);
       }
@@ -3125,11 +3117,6 @@ export default function BlockAudioEditor() {
       [EDIT_KEY]: () => setListing(true),
     });
   }, [loop, record, sound, toggleBefore]);
-  // The list of edits, over what is selected on the waveform, through its commands as their keys.
-  const commands = useMemo(() => createController<WaveformApi>(), []);
-  const [selection, setSelection] = useState<readonly [number, number] | null>(
-    null
-  );
   const [listing, setListing] = useState(false);
   const now = useMemo<EditedSound | null>(
     () =>
@@ -3164,16 +3151,25 @@ export default function BlockAudioEditor() {
     if (!sound) {
       return;
     }
-    return pageAgent().register(
-      createEditListModel({
-        ask: (edit, source) => sound.ask(edit, source),
-        sound: () =>
-          nowRef.current && {
-            ...nowRef.current,
-            caret: sound.player.time,
-          },
-      })
-    );
+    const agent = pageAgent();
+    const stops = [
+      agent.register(
+        createEditListModel({
+          ask: (edit, source) => sound.ask(edit, source),
+          sound: () =>
+            nowRef.current && {
+              ...nowRef.current,
+              caret: sound.player.time,
+            },
+        })
+      ),
+      agent.register(sound.document),
+    ];
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
   }, [sound]);
   // The bar in one row: where it has no room for the history, Before, Save and the code, they go into the transport's ⋯, and the code opens under it, put in the editor.
   const bar = useRef<HTMLDivElement>(null);
@@ -3224,12 +3220,12 @@ export default function BlockAudioEditor() {
               folded ? (
                 <FoldedItems
                   before={before !== null}
-                  edits={sound.edits}
                   format={format}
                   onBefore={toggleBefore}
                   onCode={showCode}
                   onSave={saveAs}
                   saveable={audio !== null}
+                  sound={sound}
                 />
               ) : null
             }
@@ -3259,22 +3255,20 @@ export default function BlockAudioEditor() {
           )}
         >
           {sound ? (
-            <HistoryButtons history={sound.edits.history} revertable={false} />
+            <HistoryButtons
+              history={sound.document.history}
+              revertable={false}
+            />
           ) : null}
           {sound ? (
-            <BeforeToggle
-              edits={sound.edits}
-              gain={before}
-              onToggle={toggleBefore}
-            />
+            <BeforeToggle gain={before} onToggle={toggleBefore} sound={sound} />
           ) : null}
           <SaveMenu disabled={!audio} format={format} onSave={saveAs} />
           {sound ? (
             <CodeButton
               anchor={folded ? code.anchor : undefined}
               container={folded ? code.container : undefined}
-              edits={sound.edits}
-              from={opened.script}
+              document={sound.document}
               onOpenChange={turnCode}
               open={code.open}
             />

@@ -122,6 +122,9 @@ const TYPING_PAUSE = 600;
 
 const refuse = (error: string) => ({ error, ok: false as const });
 
+/** The steps of a script that does not read: the same list each time, for a page that compares what it read. */
+const NO_STEPS: readonly SoundStep[] = [];
+
 /** A line's end, which no group's name holds. */
 const LINE_BREAK = /[\n\r]/;
 /** The space a comment's marks leave after them, and before them. */
@@ -227,8 +230,8 @@ export function writeValue(value: SoundValue): string {
   return String(value);
 }
 
-/** A sound and the calls that run on it, as a script writes it. */
-const writeChain = ({ calls, source }: SoundChain): string =>
+/** A sound and the calls that run on it, as a script writes it: no comment, no step turned off. */
+export const writeChain = ({ calls, source }: SoundChain): string =>
   `audio(${source === undefined ? "" : writeValue(source)})${calls
     .map(({ args, name }) => `.${name}(${args.map(writeValue).join(", ")})`)
     .join("")}`;
@@ -974,7 +977,7 @@ export function createScriptDocument({
     setArgument,
     steps: () => {
       const found = editing();
-      return found.ok ? found.sound.chain.steps : [];
+      return found.ok ? found.sound.chain.steps : NO_STEPS;
     },
     subscribe: (listener) => {
       listeners.add(listener);
