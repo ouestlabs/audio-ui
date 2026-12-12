@@ -65,6 +65,10 @@ The agent sees only the bench. Mark anything else on the page with `data-agent-h
 
 The lab's agent (`lab/agent/bridge.ts`) is `createModelAgent` over ui-sdk's bridge: a bench registers its models with `getAgent().register(model)`, and a step that names one runs on it, shown or not; every other step goes to the page.
 
+## Frame rate
+
+The header shows the page's frame rate, read every half second off its animation frames (`lab/lib/frame-rate.ts`): green while every frame is drawn, amber as frames drop, red under half of them. Its popover gives the slowest frame, the frames dropped and the screen's rate, and the agent reads the same under Studio (`frameRate`). It counts only while the header follows it, and writes its figures straight into the page, so it renders nothing. The header shows its badges while it has room: the frame rate first, then WebMCP.
+
 ## Shortcuts
 
 `mod` is ⌘ on Apple platforms and Ctrl elsewhere. A key without `mod` does nothing while someone types in a field, or in an open list or menu.

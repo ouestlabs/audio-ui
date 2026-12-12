@@ -129,7 +129,7 @@ export function colorMenu(pick: (wanted: string) => void) {
     pick(String((event as CustomEvent<{ value: unknown }>).detail.value));
   });
   const trigger = make("ui-menu-sub-trigger", ITEM_CLASS, [
-    glyphOf(glyphs.drop),
+    glyphOf(glyphs.droplet),
     "Colour",
   ]);
   sub.append(trigger, make("ui-menu-sub-content", POPUP_CLASS, [choices]));

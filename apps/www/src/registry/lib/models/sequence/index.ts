@@ -1019,9 +1019,10 @@ export interface StepGrid {
   velocities: number[][];
 }
 
-/** Each lane's step at `index`, from the items: the grid a Sequencer shows. */
+/** Each lane's step at `index`, from the items: the grid a Sequencer shows, a row per lane there is now. */
 export function stepGridOf(sequence: Sequence): StepGrid {
-  const { lanes = [], step } = sequence.spec;
+  const lanes = sequence.lanes();
+  const { step } = sequence.spec;
   const steps = Math.round(sequence.length() / step);
   const pattern = lanes.map(() => new Array<boolean>(steps).fill(false));
   const velocities = lanes.map(() => new Array<number>(steps).fill(0.8));
@@ -1036,13 +1037,14 @@ export function stepGridOf(sequence: Sequence): StepGrid {
   return { pattern, rows: lanes.map((lane) => lane.label), velocities };
 }
 
-/** The edits that take the sequence to `pattern`: a step on is an item, a step off none. */
+/** The edits that take the sequence to `pattern`, a row per lane there is now: a step on is an item, a step off none. */
 export function stepEdits(
   sequence: Sequence,
   pattern: readonly (readonly boolean[])[],
   velocities?: readonly (readonly number[])[]
 ): Edit[] {
-  const { lanes = [], step } = sequence.spec;
+  const lanes = sequence.lanes();
+  const { step } = sequence.spec;
   const edits: Edit[] = [];
   const items = sequence.get();
   lanes.forEach((lane, row) => {

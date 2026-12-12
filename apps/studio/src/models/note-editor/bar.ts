@@ -276,7 +276,7 @@ export function bindNoteTools(
   gridHost.setAttribute(GRID_HOST, "");
   const noted = noteCommandItems(commands, notes);
   const notesMenu = menuOf(
-    toolOf(TOOL, glyphs.midinotes, "Notes"),
+    toolOf(TOOL, glyphs.midiNotes, "Notes"),
     "Notes",
     noted.items
   );
@@ -310,7 +310,7 @@ export function bindNoteTools(
   const lanesSaid = make("span", SAID);
   const gridSaid = make("span", SAID);
   const notesSaid = make("span", SAID);
-  const moreButton = toolOf(TOOL, glyphs.more);
+  const moreButton = toolOf(TOOL, glyphs.ellipsis);
   moreButton.setAttribute("aria-label", "More note tools");
   const more = menuOf(moreButton, "Note tools", [
     drawItem,

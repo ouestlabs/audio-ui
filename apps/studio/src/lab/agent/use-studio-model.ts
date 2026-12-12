@@ -4,6 +4,7 @@ import { getAgent } from "@/lab/agent/bridge";
 import { createStudioModel } from "@/lab/agent/studio";
 import { useLab } from "@/lab/context";
 import { experiments } from "@/lab/experiments";
+import { frameRate } from "@/lab/lib/frame-rate";
 import { colorScheme } from "@/lib/site/color-scheme";
 
 const PAGES = experiments.map(({ id }) => id);
@@ -33,6 +34,7 @@ export function useStudioModel() {
   useEffect(() => {
     const model = createStudioModel(
       {
+        frameRate: frameRate.getSnapshot,
         open: (page) => {
           now.current.navigate({
             params: { component: page },

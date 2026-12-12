@@ -297,7 +297,7 @@ export function mountClipPanel(models: Models) {
   bar.setAttribute("data-agent-hidden", "");
   bar.setAttribute("data-clip-view-action", "toggle");
   bar.setAttribute("type", "button");
-  bar.append(glyphOf(glyphs.chevron), title, detail);
+  bar.append(glyphOf(glyphs.chevronRight), title, detail);
   const loop = document.createElement("button");
   loop.className = CLIP_LOOP_CLASS;
   loop.setAttribute("aria-label", "Loop clip");

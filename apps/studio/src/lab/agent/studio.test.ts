@@ -11,6 +11,12 @@ function make() {
   };
   let theme: "dark" | "light" | "system" = "system";
   const host: StudioHost = {
+    frameRate: () => ({
+      droppedFrames: 2,
+      fps: 56,
+      screenHz: 60,
+      slowestFrameMs: 50,
+    }),
     open: (page) => {
       now.page = page;
     },
@@ -45,10 +51,11 @@ function make() {
   return { act, entry };
 }
 
-it("reads the studio's page, framework, theme and panel, and changes them as the header does", async () => {
+it("reads the studio's page, framework, theme, panel and frame rate, and changes them as the header does", async () => {
   const { act, entry } = make();
   expect(entry()).toMatchObject({
     component: "studio",
+    frameRate: { droppedFrames: 2, fps: 56, screenHz: 60, slowestFrameMs: 50 },
     framework: "react",
     page: "knob",
     pages: ["knob", "transport"],

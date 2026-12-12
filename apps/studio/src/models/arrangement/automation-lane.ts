@@ -67,9 +67,9 @@ const STRETCH_ITEMS: readonly {
   label: string;
   name: StretchCommand;
 }[] = [
-  { glyph: glyphs.cut, label: "Cut", name: "cut" },
+  { glyph: glyphs.scissors, label: "Cut", name: "cut" },
   { glyph: glyphs.copy, label: "Copy", name: "copy" },
-  { glyph: glyphs.paste, label: "Paste", name: "paste" },
+  { glyph: glyphs.clipboard, label: "Paste", name: "paste" },
   { glyph: glyphs.duplicate, label: "Duplicate", name: "duplicate" },
   { glyph: glyphs.trash, label: "Delete", name: "erase" },
 ];
@@ -79,12 +79,12 @@ const SHAPE_ITEMS: readonly {
   label: string;
   name: AutomationShape;
 }[] = [
-  { glyph: glyphs.sine, label: "Sine", name: "sine" },
-  { glyph: glyphs.triangle, label: "Triangle", name: "triangle" },
-  { glyph: glyphs.square, label: "Square", name: "square" },
-  { glyph: glyphs.sawtooth, label: "Sawtooth", name: "sawtooth" },
-  { glyph: glyphs.arrowup, label: "Ramp up", name: "rampUp" },
-  { glyph: glyphs.arrowdown, label: "Ramp down", name: "rampDown" },
+  { glyph: glyphs.waveSine, label: "Sine", name: "sine" },
+  { glyph: glyphs.waveTriangle, label: "Triangle", name: "triangle" },
+  { glyph: glyphs.waveSquare, label: "Square", name: "square" },
+  { glyph: glyphs.waveSawtooth, label: "Sawtooth", name: "sawtooth" },
+  { glyph: glyphs.arrowUp, label: "Ramp up", name: "rampUp" },
+  { glyph: glyphs.arrowDown, label: "Ramp down", name: "rampDown" },
 ];
 /** Where a lane's line is drawn: an element the view leaves empty, the lane's id in it. */
 const DRAWN = "[data-automation-lane]";
@@ -629,7 +629,7 @@ export function bindAutomation(
   });
   const items = {
     add: itemOf(
-      { glyph: glyphs.addautomation, label: "Add automation lane" },
+      { glyph: glyphs.addAutomation, label: "Add automation lane" },
       "",
       "automation-add",
       () => later(() => opened && run("add", opened, "mouse"))
@@ -647,7 +647,7 @@ export function bindAutomation(
       () => later(() => opened && run("hide", opened, "mouse"))
     ),
     reenable: itemOf(
-      { glyph: glyphs.restore, label: "Re-enable automation" },
+      { glyph: glyphs.rotateCcw, label: "Re-enable automation" },
       "",
       "automation-reenable",
       () => later(() => opened && run("reenable", opened, "mouse"))

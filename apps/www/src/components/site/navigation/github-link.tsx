@@ -5,7 +5,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useGithubStars } from "@/hooks/use-github";
 import { siteConfig } from "@/lib/config";
 
+const shorten = (stars: number) =>
+  stars >= 1000 ? `${(stars / 1000).toFixed(1)}k` : String(stars);
+
+/** The repository, with its stars when GitHub says how many. */
 export function GitHubLink() {
+  const { isLoading, stars } = useGithubStars("ouestlabs", "audio-ui");
   return (
     <ButtonGroup>
       <Button
@@ -18,28 +23,17 @@ export function GitHubLink() {
       >
         <Icons.gitHub />
       </Button>
-      <ButtonGroupText className="p-1">
-        <StarsCount />
-      </ButtonGroupText>
+      {isLoading || stars !== undefined ? (
+        <ButtonGroupText className="p-1">
+          {stars === undefined ? (
+            <Skeleton className="h-5 w-6 rounded-sm border" />
+          ) : (
+            <span className="w-6 text-center text-site-muted-foreground text-xs tabular-nums">
+              {shorten(stars)}
+            </span>
+          )}
+        </ButtonGroupText>
+      ) : null}
     </ButtonGroup>
-  );
-}
-
-function StarsCount() {
-  const { stargazersCount, isLoading } = useGithubStars(
-    "ouestlabs",
-    "audio-ui"
-  );
-
-  if (isLoading) {
-    return <Skeleton className="w-6 h-5 border rounded-sm" />;
-  }
-
-  return (
-    <span className="w-6 text-site-muted-foreground text-center text-xs tabular-nums">
-      {stargazersCount >= 1000
-        ? `${(stargazersCount / 1000).toFixed(1)}k`
-        : String(stargazersCount)}
-    </span>
   );
 }

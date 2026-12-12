@@ -3688,12 +3688,12 @@
       {
         "kind": "function",
         "name": "stepGridOf",
-        "summary": "Each lane's step at `index`, from the items: the grid a Sequencer shows."
+        "summary": "Each lane's step at `index`, from the items: the grid a Sequencer shows, a row per lane there is now."
       },
       {
         "kind": "function",
         "name": "stepEdits",
-        "summary": "The edits that take the sequence to `pattern`: a step on is an item, a step off none."
+        "summary": "The edits that take the sequence to `pattern`, a row per lane there is now: a step on is an item, a step off none."
       },
       {
         "kind": "function",

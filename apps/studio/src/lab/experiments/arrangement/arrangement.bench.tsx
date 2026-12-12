@@ -416,7 +416,7 @@ function TrackRow({
           data-track-action="fold"
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevron} />
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevronRight} />
         </button>
         <button
           aria-description={trackKindLabel(own)}
@@ -678,7 +678,7 @@ function AutomationRow({
           data-automation-reenable=""
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.restore} />
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.rotateCcw} />
         </button>
       </TimelineTrackHeader>
       <TimelineLane className="h-auto flex-1 border-b-0" gridStep={grid}>
@@ -1025,7 +1025,7 @@ function ClipPanel({
           data-clip-view-action="toggle"
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevron} />
+          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevronRight} />
           <span className={CLIP_TITLE_CLASS}>{said.title}</span>
           <span className={CLIP_DETAIL_CLASS}>{said.detail}</span>
         </button>

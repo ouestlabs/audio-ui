@@ -119,7 +119,7 @@ function instrumentMenu(choose: (id: string) => void) {
   const name = document.createTextNode("");
   const opener = tag("button", INSTRUMENT_TRIGGER_CLASS, [
     name,
-    iconElement(glyphs.chevron, { className: INSTRUMENT_CARET_CLASS }),
+    iconElement(glyphs.chevronRight, { className: INSTRUMENT_CARET_CLASS }),
   ]);
   opener.setAttribute("type", "button");
   const group = tag(
@@ -229,7 +229,7 @@ export function mountInstrumentBarElements(
   const opener = tag(
     "button",
     buttonVariants({ size: "icon", variant: "outline" }),
-    [iconElement(glyphs.more)]
+    [iconElement(glyphs.ellipsis)]
   );
   opener.setAttribute("type", "button");
   opener.setAttribute("aria-label", MORE_LABEL);

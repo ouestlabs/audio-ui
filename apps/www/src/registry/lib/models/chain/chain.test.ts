@@ -293,6 +293,76 @@ describe("inside a rack", () => {
     ).toBe(false);
   });
 
+  it("duplicates a pad right after it, on the next free note, its devices with ids of their own, one step of undo", () => {
+    const { chains, history } = setup();
+    chains.add("keys", DRUM_RACK_DEVICE);
+    const rackId = chains.devices("keys")[0]?.id ?? "";
+    const pads = () => chains.devices("keys")[0]?.rack?.chains ?? [];
+    const kick = pads()[0]?.id ?? "";
+    chains.add("keys", "audioui.compressor", { chain: kick, rack: rackId });
+    const done = chains.duplicateChain("keys", rackId, kick);
+    expect(done).toMatchObject({ name: "Kick 2", ok: true });
+    expect(pads().map((chain) => [chain.name, chain.pad?.note])).toEqual([
+      ["Kick", 36],
+      ["Kick 2", 37],
+      ["Snare", 38],
+      ["Hat", 42],
+    ]);
+    const [original, copy] = pads();
+    expect(copy?.id).toBe((done as { chain?: string }).chain ?? "");
+    expect(copy?.id).not.toBe(original?.id ?? "");
+    expect(copy?.devices[0]?.device).toBe("audioui.compressor");
+    expect(copy?.devices[0]?.id).not.toBe(original?.devices[0]?.id ?? "");
+    history.undo();
+    expect(pads()).toHaveLength(3);
+    expect(chains.duplicateChain("keys", rackId, "nowhere").ok).toBe(false);
+  });
+
+  it("moves a rack's chain, and makes no step when it stays where it is", () => {
+    const { chains, history } = setup();
+    chains.add("keys", DRUM_RACK_DEVICE);
+    const rackId = chains.devices("keys")[0]?.id ?? "";
+    const names = () =>
+      (chains.devices("keys")[0]?.rack?.chains ?? []).map(
+        (chain) => chain.name
+      );
+    const hat = chains.devices("keys")[0]?.rack?.chains[2]?.id ?? "";
+    chains.moveChain("keys", rackId, hat, 0);
+    expect(names()).toEqual(["Hat", "Kick", "Snare"]);
+    const steps = history.entries().length;
+    chains.moveChain("keys", rackId, hat, 0);
+    expect(history.entries()).toHaveLength(steps);
+    chains.moveChain("keys", rackId, hat, 99);
+    expect(names()).toEqual(["Kick", "Snare", "Hat"]);
+    expect(chains.moveChain("keys", rackId, hat, "first").ok).toBe(false);
+    history.undo();
+    expect(names()).toEqual(["Hat", "Kick", "Snare"]);
+  });
+
+  it("are duplicated and moved by an agent", () => {
+    const { chains } = setup();
+    chains.add("keys", DRUM_RACK_DEVICE);
+    const rackId = chains.devices("keys")[0]?.id ?? "";
+    const snare = chains.devices("keys")[0]?.rack?.chains[1]?.id ?? "";
+    expect(
+      chains.agent.call("duplicateChain", ["Keys", rackId, snare], AGENT)
+    ).toMatchObject({ name: "Snare 2", ok: true });
+    expect(
+      chains.agent.call("moveChain", ["Keys", rackId, snare, 0], AGENT).ok
+    ).toBe(true);
+    expect(
+      (chains.devices("keys")[0]?.rack?.chains ?? []).map((chain) => [
+        chain.name,
+        chain.pad?.note,
+      ])
+    ).toEqual([
+      ["Snare", 38],
+      ["Kick", 36],
+      ["Snare 2", 39],
+      ["Hat", 42],
+    ]);
+  });
+
   it("changes a drum pad's sound, its tune and its decay held to their ranges", () => {
     const { chains } = setup();
     chains.add("keys", DRUM_RACK_DEVICE);
