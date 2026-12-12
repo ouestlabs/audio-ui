@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { stringMachine } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 
 /*
@@ -61,7 +61,7 @@ const control = <const Id extends string>(
 export const stringMachineDevice = defineDevice({
   description:
     "A string machine: a violin, a viola, a cello and a bass register into a brightness filter, bowed in and out slowly, through an ensemble. Strings, violins, cellos, swells, pizzicato and choirs.",
-  glyph: glyphs.stringMachine,
+  glyph: stringMachine,
   groups: [
     { label: "Registers", parameters: ["violin", "viola", "cello", "bass"] },
     { label: "Tone", parameters: ["bright", "ensemble"] },

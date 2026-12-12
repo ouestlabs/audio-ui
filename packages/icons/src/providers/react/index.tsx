@@ -7,7 +7,299 @@ import {
 } from "react";
 import { type DrawnNode, draw } from "../../core/draw.ts";
 import { type CurveOptions, curveGlyph, type Glyph } from "../../core/glyph.ts";
-import * as glyphs from "../../core/glyphs.ts";
+import {
+  addAudioTrack,
+  addAutomation,
+  addLane,
+  addMidiTrack,
+  addRack,
+  amp,
+  arm,
+  arpeggiator,
+  arrowDown,
+  arrowLeft,
+  arrowRight,
+  arrowUp,
+  assert,
+  audioBuffer,
+  audioGraph,
+  audioToMidi,
+  audioType,
+  auditory,
+  automation,
+  automationArm,
+  autoPan,
+  aWeighting,
+  bandpass,
+  bassEnhancer,
+  beat,
+  bitcrusher,
+  bookOpen,
+  bot,
+  bounce,
+  bpm,
+  braces,
+  bus,
+  cassetteTape,
+  chain,
+  chance,
+  channelEq,
+  check,
+  chevronDown,
+  chevronLeft,
+  chevronRight,
+  chevronsUpDown,
+  chevronUp,
+  chord,
+  chorus,
+  clip,
+  clipboard,
+  clock,
+  code,
+  compander,
+  compare,
+  component,
+  compressor,
+  contrast,
+  convert,
+  copy,
+  copyToTrack,
+  cornerDownLeft,
+  countIn,
+  cpu,
+  crate,
+  crop,
+  decode,
+  deEsser,
+  defeedback,
+  delay,
+  denoise,
+  desilence,
+  dewow,
+  dial,
+  digitalFilter,
+  distortion,
+  download,
+  droplet,
+  drumMachine,
+  duplicate,
+  effect,
+  electricPiano,
+  ellipsis,
+  encode,
+  envelope,
+  eq,
+  exciter,
+  expander,
+  exportAudio,
+  externalLink,
+  extractAudio,
+  fade,
+  fader,
+  faders,
+  fastForward,
+  filePlus,
+  fileText,
+  filter,
+  finerGrid,
+  fit,
+  flanger,
+  flaskConical,
+  fmSynth,
+  fold,
+  folderOpen,
+  fourierTransform,
+  freeze,
+  gate,
+  gauge,
+  graphicEq,
+  group,
+  guitar,
+  headphones,
+  highpass,
+  highshelf,
+  importAudio,
+  info,
+  insert,
+  insertTime,
+  invert,
+  jack,
+  join,
+  keyboard,
+  knob,
+  latency,
+  layoutGrid,
+  legato,
+  lfo,
+  limiter,
+  linefont,
+  locator,
+  lock,
+  lockOpen,
+  loop,
+  losslessCheck,
+  loudness,
+  lowpass,
+  lowshelf,
+  magnet,
+  master,
+  maximize,
+  measure,
+  menu,
+  meter,
+  metronome,
+  mic,
+  micOff,
+  micOn,
+  midi,
+  midiNotes,
+  midiToAudio,
+  midSide,
+  minimize,
+  minus,
+  mir,
+  modWheel,
+  monitor,
+  mono,
+  monoSynth,
+  moon,
+  multiband,
+  musicalKey,
+  mute,
+  neural,
+  nextMarker,
+  noFades,
+  normalize,
+  notch,
+  note,
+  noteKeys,
+  organ,
+  package as packageGlyph,
+  pad,
+  pan,
+  panelLeft,
+  patchbay,
+  pause,
+  pcmConvert,
+  peaking,
+  pencil,
+  periodicFunction,
+  phase,
+  phaser,
+  piano,
+  pianoRoll,
+  pin,
+  pitch,
+  pitchBend,
+  pitchTempo,
+  play,
+  playhead,
+  plot,
+  plugin,
+  plus,
+  power,
+  previousMarker,
+  process,
+  prosody,
+  punchIn,
+  punchOut,
+  quantize,
+  rack,
+  record,
+  redo,
+  resample,
+  reverb,
+  reverse,
+  roomMeasure,
+  rotary,
+  rotateCcw,
+  rss,
+  sampler,
+  saturate,
+  save,
+  saveAs,
+  scale,
+  scissors,
+  scope,
+  scrub,
+  search,
+  select,
+  send,
+  sequencer,
+  shapes,
+  shift,
+  sidechain,
+  simplify,
+  sinusoidal,
+  skipBack,
+  skipForward,
+  slidersHorizontal,
+  solo,
+  sparkles,
+  spatial,
+  speaker,
+  spectral,
+  spectrogram,
+  spectrum,
+  split,
+  stems,
+  stereo,
+  stft,
+  stop,
+  stretch,
+  stringMachine,
+  stutter,
+  sun,
+  sustain,
+  synth,
+  takes,
+  test,
+  tiltEq,
+  timeSignature,
+  tone,
+  tracks,
+  transcribe,
+  transient,
+  trash,
+  tremolo,
+  triangleAlert,
+  triplets,
+  tune,
+  tuner,
+  tuningFork,
+  undo,
+  unlimiter,
+  upload,
+  utility,
+  velocity,
+  vibe,
+  videoAudio,
+  vinylRecord,
+  vocalRemover,
+  vocals,
+  vocoder,
+  voice,
+  volume,
+  wah,
+  waterfall,
+  wavearea,
+  wavefont,
+  waveform,
+  waveSawtooth,
+  waveShaper,
+  waveSine,
+  waveSquare,
+  waveTriangle,
+  weighting,
+  widerGrid,
+  width,
+  windowFunction,
+  window as windowGlyph,
+  x,
+  xyPad,
+  zoomIn,
+  zoomOut,
+} from "../../core/glyphs.ts";
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "ref"> {
   /** Props of the shapes the glyph names with `data-part`, as the metronome's `needle`. */
@@ -104,420 +396,690 @@ export function CurveIcon({
   return <GlyphIcon glyph={glyph} {...props} />;
 }
 
-export const KnobIcon = createIcon(glyphs.knob, "KnobIcon");
-export const TracksIcon = createIcon(glyphs.tracks, "TracksIcon");
-export const RackIcon = createIcon(glyphs.rack, "RackIcon");
-export const FadersIcon = createIcon(glyphs.faders, "FadersIcon");
-export const WaveformIcon = createIcon(glyphs.waveform, "WaveformIcon");
-export const EnvelopeIcon = createIcon(glyphs.envelope, "EnvelopeIcon");
-export const XyPadIcon = createIcon(glyphs.xyPad, "XyPadIcon");
-export const PadIcon = createIcon(glyphs.pad, "PadIcon");
-export const PianoIcon = createIcon(glyphs.piano, "PianoIcon");
-export const MeterIcon = createIcon(glyphs.meter, "MeterIcon");
-export const GaugeIcon = createIcon(glyphs.gauge, "GaugeIcon");
-export const SpectrumIcon = createIcon(glyphs.spectrum, "SpectrumIcon");
-export const ScopeIcon = createIcon(glyphs.scope, "ScopeIcon");
-export const PlotIcon = createIcon(glyphs.plot, "PlotIcon");
-export const PlayIcon = createIcon(glyphs.play, "PlayIcon");
-export const PauseIcon = createIcon(glyphs.pause, "PauseIcon");
-export const StopIcon = createIcon(glyphs.stop, "StopIcon");
-export const RecordIcon = createIcon(glyphs.record, "RecordIcon");
-export const LoopIcon = createIcon(glyphs.loop, "LoopIcon");
-export const MicIcon = createIcon(glyphs.mic, "MicIcon");
-export const SpeakerIcon = createIcon(glyphs.speaker, "SpeakerIcon");
-export const HeadphonesIcon = createIcon(glyphs.headphones, "HeadphonesIcon");
-export const SequencerIcon = createIcon(glyphs.sequencer, "SequencerIcon");
-export const PianoRollIcon = createIcon(glyphs.pianoRoll, "PianoRollIcon");
-export const CompressorIcon = createIcon(glyphs.compressor, "CompressorIcon");
-export const DelayIcon = createIcon(glyphs.delay, "DelayIcon");
-export const ReverbIcon = createIcon(glyphs.reverb, "ReverbIcon");
-export const DistortionIcon = createIcon(glyphs.distortion, "DistortionIcon");
-export const StereoIcon = createIcon(glyphs.stereo, "StereoIcon");
-export const MonoIcon = createIcon(glyphs.mono, "MonoIcon");
-export const CassetteTapeIcon = createIcon(
-  glyphs.cassetteTape,
+export const KnobIcon = /* @__PURE__ */ createIcon(knob, "KnobIcon");
+export const TracksIcon = /* @__PURE__ */ createIcon(tracks, "TracksIcon");
+export const RackIcon = /* @__PURE__ */ createIcon(rack, "RackIcon");
+export const FadersIcon = /* @__PURE__ */ createIcon(faders, "FadersIcon");
+export const WaveformIcon = /* @__PURE__ */ createIcon(
+  waveform,
+  "WaveformIcon"
+);
+export const EnvelopeIcon = /* @__PURE__ */ createIcon(
+  envelope,
+  "EnvelopeIcon"
+);
+export const XyPadIcon = /* @__PURE__ */ createIcon(xyPad, "XyPadIcon");
+export const PadIcon = /* @__PURE__ */ createIcon(pad, "PadIcon");
+export const PianoIcon = /* @__PURE__ */ createIcon(piano, "PianoIcon");
+export const MeterIcon = /* @__PURE__ */ createIcon(meter, "MeterIcon");
+export const GaugeIcon = /* @__PURE__ */ createIcon(gauge, "GaugeIcon");
+export const SpectrumIcon = /* @__PURE__ */ createIcon(
+  spectrum,
+  "SpectrumIcon"
+);
+export const ScopeIcon = /* @__PURE__ */ createIcon(scope, "ScopeIcon");
+export const PlotIcon = /* @__PURE__ */ createIcon(plot, "PlotIcon");
+export const PlayIcon = /* @__PURE__ */ createIcon(play, "PlayIcon");
+export const PauseIcon = /* @__PURE__ */ createIcon(pause, "PauseIcon");
+export const StopIcon = /* @__PURE__ */ createIcon(stop, "StopIcon");
+export const RecordIcon = /* @__PURE__ */ createIcon(record, "RecordIcon");
+export const LoopIcon = /* @__PURE__ */ createIcon(loop, "LoopIcon");
+export const MicIcon = /* @__PURE__ */ createIcon(mic, "MicIcon");
+export const SpeakerIcon = /* @__PURE__ */ createIcon(speaker, "SpeakerIcon");
+export const HeadphonesIcon = /* @__PURE__ */ createIcon(
+  headphones,
+  "HeadphonesIcon"
+);
+export const SequencerIcon = /* @__PURE__ */ createIcon(
+  sequencer,
+  "SequencerIcon"
+);
+export const PianoRollIcon = /* @__PURE__ */ createIcon(
+  pianoRoll,
+  "PianoRollIcon"
+);
+export const CompressorIcon = /* @__PURE__ */ createIcon(
+  compressor,
+  "CompressorIcon"
+);
+export const DelayIcon = /* @__PURE__ */ createIcon(delay, "DelayIcon");
+export const ReverbIcon = /* @__PURE__ */ createIcon(reverb, "ReverbIcon");
+export const DistortionIcon = /* @__PURE__ */ createIcon(
+  distortion,
+  "DistortionIcon"
+);
+export const StereoIcon = /* @__PURE__ */ createIcon(stereo, "StereoIcon");
+export const MonoIcon = /* @__PURE__ */ createIcon(mono, "MonoIcon");
+export const CassetteTapeIcon = /* @__PURE__ */ createIcon(
+  cassetteTape,
   "CassetteTapeIcon"
 );
-export const VinylRecordIcon = createIcon(
-  glyphs.vinylRecord,
+export const VinylRecordIcon = /* @__PURE__ */ createIcon(
+  vinylRecord,
   "VinylRecordIcon"
 );
-export const ClipIcon = createIcon(glyphs.clip, "ClipIcon");
-export const AutomationIcon = createIcon(glyphs.automation, "AutomationIcon");
-export const MagnetIcon = createIcon(glyphs.magnet, "MagnetIcon");
-export const WaveSineIcon = createIcon(glyphs.waveSine, "WaveSineIcon");
-export const WaveSquareIcon = createIcon(glyphs.waveSquare, "WaveSquareIcon");
-export const WaveSawtoothIcon = createIcon(
-  glyphs.waveSawtooth,
+export const ClipIcon = /* @__PURE__ */ createIcon(clip, "ClipIcon");
+export const AutomationIcon = /* @__PURE__ */ createIcon(
+  automation,
+  "AutomationIcon"
+);
+export const MagnetIcon = /* @__PURE__ */ createIcon(magnet, "MagnetIcon");
+export const WaveSineIcon = /* @__PURE__ */ createIcon(
+  waveSine,
+  "WaveSineIcon"
+);
+export const WaveSquareIcon = /* @__PURE__ */ createIcon(
+  waveSquare,
+  "WaveSquareIcon"
+);
+export const WaveSawtoothIcon = /* @__PURE__ */ createIcon(
+  waveSawtooth,
   "WaveSawtoothIcon"
 );
-export const WaveTriangleIcon = createIcon(
-  glyphs.waveTriangle,
+export const WaveTriangleIcon = /* @__PURE__ */ createIcon(
+  waveTriangle,
   "WaveTriangleIcon"
 );
-export const LowpassIcon = createIcon(glyphs.lowpass, "LowpassIcon");
-export const HighpassIcon = createIcon(glyphs.highpass, "HighpassIcon");
-export const BandpassIcon = createIcon(glyphs.bandpass, "BandpassIcon");
-export const NotchIcon = createIcon(glyphs.notch, "NotchIcon");
-export const LowshelfIcon = createIcon(glyphs.lowshelf, "LowshelfIcon");
-export const HighshelfIcon = createIcon(glyphs.highshelf, "HighshelfIcon");
-export const PeakingIcon = createIcon(glyphs.peaking, "PeakingIcon");
-export const ChannelEqIcon = createIcon(glyphs.channelEq, "ChannelEqIcon");
-export const GraphicEqIcon = createIcon(glyphs.graphicEq, "GraphicEqIcon");
-export const TiltEqIcon = createIcon(glyphs.tiltEq, "TiltEqIcon");
-export const MetronomeIcon = createIcon(glyphs.metronome, "MetronomeIcon");
-export const JackIcon = createIcon(glyphs.jack, "JackIcon");
-export const PatchbayIcon = createIcon(glyphs.patchbay, "PatchbayIcon");
-export const FaderIcon = createIcon(glyphs.fader, "FaderIcon");
-export const PlayheadIcon = createIcon(glyphs.playhead, "PlayheadIcon");
-export const SparklesIcon = createIcon(glyphs.sparkles, "SparklesIcon");
-export const BotIcon = createIcon(glyphs.bot, "BotIcon");
-export const SkipBackIcon = createIcon(glyphs.skipBack, "SkipBackIcon");
-export const PunchInIcon = createIcon(glyphs.punchIn, "PunchInIcon");
-export const PunchOutIcon = createIcon(glyphs.punchOut, "PunchOutIcon");
-export const CountInIcon = createIcon(glyphs.countIn, "CountInIcon");
-export const AutomationArmIcon = createIcon(
-  glyphs.automationArm,
+export const LowpassIcon = /* @__PURE__ */ createIcon(lowpass, "LowpassIcon");
+export const HighpassIcon = /* @__PURE__ */ createIcon(
+  highpass,
+  "HighpassIcon"
+);
+export const BandpassIcon = /* @__PURE__ */ createIcon(
+  bandpass,
+  "BandpassIcon"
+);
+export const NotchIcon = /* @__PURE__ */ createIcon(notch, "NotchIcon");
+export const LowshelfIcon = /* @__PURE__ */ createIcon(
+  lowshelf,
+  "LowshelfIcon"
+);
+export const HighshelfIcon = /* @__PURE__ */ createIcon(
+  highshelf,
+  "HighshelfIcon"
+);
+export const PeakingIcon = /* @__PURE__ */ createIcon(peaking, "PeakingIcon");
+export const ChannelEqIcon = /* @__PURE__ */ createIcon(
+  channelEq,
+  "ChannelEqIcon"
+);
+export const GraphicEqIcon = /* @__PURE__ */ createIcon(
+  graphicEq,
+  "GraphicEqIcon"
+);
+export const TiltEqIcon = /* @__PURE__ */ createIcon(tiltEq, "TiltEqIcon");
+export const MetronomeIcon = /* @__PURE__ */ createIcon(
+  metronome,
+  "MetronomeIcon"
+);
+export const JackIcon = /* @__PURE__ */ createIcon(jack, "JackIcon");
+export const PatchbayIcon = /* @__PURE__ */ createIcon(
+  patchbay,
+  "PatchbayIcon"
+);
+export const FaderIcon = /* @__PURE__ */ createIcon(fader, "FaderIcon");
+export const PlayheadIcon = /* @__PURE__ */ createIcon(
+  playhead,
+  "PlayheadIcon"
+);
+export const SparklesIcon = /* @__PURE__ */ createIcon(
+  sparkles,
+  "SparklesIcon"
+);
+export const BotIcon = /* @__PURE__ */ createIcon(bot, "BotIcon");
+export const SkipBackIcon = /* @__PURE__ */ createIcon(
+  skipBack,
+  "SkipBackIcon"
+);
+export const PunchInIcon = /* @__PURE__ */ createIcon(punchIn, "PunchInIcon");
+export const PunchOutIcon = /* @__PURE__ */ createIcon(
+  punchOut,
+  "PunchOutIcon"
+);
+export const CountInIcon = /* @__PURE__ */ createIcon(countIn, "CountInIcon");
+export const AutomationArmIcon = /* @__PURE__ */ createIcon(
+  automationArm,
   "AutomationArmIcon"
 );
-export const FastForwardIcon = createIcon(
-  glyphs.fastForward,
+export const FastForwardIcon = /* @__PURE__ */ createIcon(
+  fastForward,
   "FastForwardIcon"
 );
-export const SkipForwardIcon = createIcon(
-  glyphs.skipForward,
+export const SkipForwardIcon = /* @__PURE__ */ createIcon(
+  skipForward,
   "SkipForwardIcon"
 );
-export const PreviousMarkerIcon = createIcon(
-  glyphs.previousMarker,
+export const PreviousMarkerIcon = /* @__PURE__ */ createIcon(
+  previousMarker,
   "PreviousMarkerIcon"
 );
-export const NextMarkerIcon = createIcon(glyphs.nextMarker, "NextMarkerIcon");
-export const DialIcon = createIcon(glyphs.dial, "DialIcon");
-export const SplitIcon = createIcon(glyphs.split, "SplitIcon");
-export const JoinIcon = createIcon(glyphs.join, "JoinIcon");
-export const FadeIcon = createIcon(glyphs.fade, "FadeIcon");
-export const NoFadesIcon = createIcon(glyphs.noFades, "NoFadesIcon");
-export const InsertTimeIcon = createIcon(glyphs.insertTime, "InsertTimeIcon");
-export const TakesIcon = createIcon(glyphs.takes, "TakesIcon");
-export const AddLaneIcon = createIcon(glyphs.addLane, "AddLaneIcon");
-export const AddAutomationIcon = createIcon(
-  glyphs.addAutomation,
+export const NextMarkerIcon = /* @__PURE__ */ createIcon(
+  nextMarker,
+  "NextMarkerIcon"
+);
+export const DialIcon = /* @__PURE__ */ createIcon(dial, "DialIcon");
+export const SplitIcon = /* @__PURE__ */ createIcon(split, "SplitIcon");
+export const JoinIcon = /* @__PURE__ */ createIcon(join, "JoinIcon");
+export const FadeIcon = /* @__PURE__ */ createIcon(fade, "FadeIcon");
+export const NoFadesIcon = /* @__PURE__ */ createIcon(noFades, "NoFadesIcon");
+export const InsertTimeIcon = /* @__PURE__ */ createIcon(
+  insertTime,
+  "InsertTimeIcon"
+);
+export const TakesIcon = /* @__PURE__ */ createIcon(takes, "TakesIcon");
+export const AddLaneIcon = /* @__PURE__ */ createIcon(addLane, "AddLaneIcon");
+export const AddAutomationIcon = /* @__PURE__ */ createIcon(
+  addAutomation,
   "AddAutomationIcon"
 );
-export const AddAudioTrackIcon = createIcon(
-  glyphs.addAudioTrack,
+export const AddAudioTrackIcon = /* @__PURE__ */ createIcon(
+  addAudioTrack,
   "AddAudioTrackIcon"
 );
-export const AddMidiTrackIcon = createIcon(
-  glyphs.addMidiTrack,
+export const AddMidiTrackIcon = /* @__PURE__ */ createIcon(
+  addMidiTrack,
   "AddMidiTrackIcon"
 );
-export const CopyToTrackIcon = createIcon(
-  glyphs.copyToTrack,
+export const CopyToTrackIcon = /* @__PURE__ */ createIcon(
+  copyToTrack,
   "CopyToTrackIcon"
 );
-export const TripletsIcon = createIcon(glyphs.triplets, "TripletsIcon");
-export const FinerGridIcon = createIcon(glyphs.finerGrid, "FinerGridIcon");
-export const WiderGridIcon = createIcon(glyphs.widerGrid, "WiderGridIcon");
-export const FitIcon = createIcon(glyphs.fit, "FitIcon");
-export const CheckIcon = createIcon(glyphs.check, "CheckIcon");
-export const ScissorsIcon = createIcon(glyphs.scissors, "ScissorsIcon");
-export const CopyIcon = createIcon(glyphs.copy, "CopyIcon");
-export const ClipboardIcon = createIcon(glyphs.clipboard, "ClipboardIcon");
-export const DuplicateIcon = createIcon(glyphs.duplicate, "DuplicateIcon");
-export const TrashIcon = createIcon(glyphs.trash, "TrashIcon");
-export const DropletIcon = createIcon(glyphs.droplet, "DropletIcon");
-export const PencilIcon = createIcon(glyphs.pencil, "PencilIcon");
-export const LockIcon = createIcon(glyphs.lock, "LockIcon");
-export const LockOpenIcon = createIcon(glyphs.lockOpen, "LockOpenIcon");
-export const PowerIcon = createIcon(glyphs.power, "PowerIcon");
-export const ClockIcon = createIcon(glyphs.clock, "ClockIcon");
-export const PlusIcon = createIcon(glyphs.plus, "PlusIcon");
-export const MinusIcon = createIcon(glyphs.minus, "MinusIcon");
-export const EllipsisIcon = createIcon(glyphs.ellipsis, "EllipsisIcon");
-export const MenuIcon = createIcon(glyphs.menu, "MenuIcon");
-export const FilePlusIcon = createIcon(glyphs.filePlus, "FilePlusIcon");
-export const FolderOpenIcon = createIcon(glyphs.folderOpen, "FolderOpenIcon");
-export const FileTextIcon = createIcon(glyphs.fileText, "FileTextIcon");
-export const PackageIcon = createIcon(glyphs.package, "PackageIcon");
-export const SaveIcon = createIcon(glyphs.save, "SaveIcon");
-export const SaveAsIcon = createIcon(glyphs.saveAs, "SaveAsIcon");
-export const DownloadIcon = createIcon(glyphs.download, "DownloadIcon");
-export const UploadIcon = createIcon(glyphs.upload, "UploadIcon");
-export const SlidersHorizontalIcon = createIcon(
-  glyphs.slidersHorizontal,
+export const TripletsIcon = /* @__PURE__ */ createIcon(
+  triplets,
+  "TripletsIcon"
+);
+export const FinerGridIcon = /* @__PURE__ */ createIcon(
+  finerGrid,
+  "FinerGridIcon"
+);
+export const WiderGridIcon = /* @__PURE__ */ createIcon(
+  widerGrid,
+  "WiderGridIcon"
+);
+export const FitIcon = /* @__PURE__ */ createIcon(fit, "FitIcon");
+export const CheckIcon = /* @__PURE__ */ createIcon(check, "CheckIcon");
+export const ScissorsIcon = /* @__PURE__ */ createIcon(
+  scissors,
+  "ScissorsIcon"
+);
+export const CopyIcon = /* @__PURE__ */ createIcon(copy, "CopyIcon");
+export const ClipboardIcon = /* @__PURE__ */ createIcon(
+  clipboard,
+  "ClipboardIcon"
+);
+export const DuplicateIcon = /* @__PURE__ */ createIcon(
+  duplicate,
+  "DuplicateIcon"
+);
+export const TrashIcon = /* @__PURE__ */ createIcon(trash, "TrashIcon");
+export const DropletIcon = /* @__PURE__ */ createIcon(droplet, "DropletIcon");
+export const PencilIcon = /* @__PURE__ */ createIcon(pencil, "PencilIcon");
+export const LockIcon = /* @__PURE__ */ createIcon(lock, "LockIcon");
+export const LockOpenIcon = /* @__PURE__ */ createIcon(
+  lockOpen,
+  "LockOpenIcon"
+);
+export const PowerIcon = /* @__PURE__ */ createIcon(power, "PowerIcon");
+export const ClockIcon = /* @__PURE__ */ createIcon(clock, "ClockIcon");
+export const PlusIcon = /* @__PURE__ */ createIcon(plus, "PlusIcon");
+export const MinusIcon = /* @__PURE__ */ createIcon(minus, "MinusIcon");
+export const EllipsisIcon = /* @__PURE__ */ createIcon(
+  ellipsis,
+  "EllipsisIcon"
+);
+export const MenuIcon = /* @__PURE__ */ createIcon(menu, "MenuIcon");
+export const FilePlusIcon = /* @__PURE__ */ createIcon(
+  filePlus,
+  "FilePlusIcon"
+);
+export const FolderOpenIcon = /* @__PURE__ */ createIcon(
+  folderOpen,
+  "FolderOpenIcon"
+);
+export const FileTextIcon = /* @__PURE__ */ createIcon(
+  fileText,
+  "FileTextIcon"
+);
+export const PackageIcon = /* @__PURE__ */ createIcon(
+  packageGlyph,
+  "PackageIcon"
+);
+export const SaveIcon = /* @__PURE__ */ createIcon(save, "SaveIcon");
+export const SaveAsIcon = /* @__PURE__ */ createIcon(saveAs, "SaveAsIcon");
+export const DownloadIcon = /* @__PURE__ */ createIcon(
+  download,
+  "DownloadIcon"
+);
+export const UploadIcon = /* @__PURE__ */ createIcon(upload, "UploadIcon");
+export const SlidersHorizontalIcon = /* @__PURE__ */ createIcon(
+  slidersHorizontal,
   "SlidersHorizontalIcon"
 );
-export const UndoIcon = createIcon(glyphs.undo, "UndoIcon");
-export const RedoIcon = createIcon(glyphs.redo, "RedoIcon");
-export const KeyboardIcon = createIcon(glyphs.keyboard, "KeyboardIcon");
-export const PanelLeftIcon = createIcon(glyphs.panelLeft, "PanelLeftIcon");
-export const MaximizeIcon = createIcon(glyphs.maximize, "MaximizeIcon");
-export const MinimizeIcon = createIcon(glyphs.minimize, "MinimizeIcon");
-export const PinIcon = createIcon(glyphs.pin, "PinIcon");
-export const XIcon = createIcon(glyphs.x, "XIcon");
-export const SearchIcon = createIcon(glyphs.search, "SearchIcon");
-export const CropIcon = createIcon(glyphs.crop, "CropIcon");
-export const CodeIcon = createIcon(glyphs.code, "CodeIcon");
-export const InfoIcon = createIcon(glyphs.info, "InfoIcon");
-export const TriangleAlertIcon = createIcon(
-  glyphs.triangleAlert,
+export const UndoIcon = /* @__PURE__ */ createIcon(undo, "UndoIcon");
+export const RedoIcon = /* @__PURE__ */ createIcon(redo, "RedoIcon");
+export const KeyboardIcon = /* @__PURE__ */ createIcon(
+  keyboard,
+  "KeyboardIcon"
+);
+export const PanelLeftIcon = /* @__PURE__ */ createIcon(
+  panelLeft,
+  "PanelLeftIcon"
+);
+export const MaximizeIcon = /* @__PURE__ */ createIcon(
+  maximize,
+  "MaximizeIcon"
+);
+export const MinimizeIcon = /* @__PURE__ */ createIcon(
+  minimize,
+  "MinimizeIcon"
+);
+export const PinIcon = /* @__PURE__ */ createIcon(pin, "PinIcon");
+export const XIcon = /* @__PURE__ */ createIcon(x, "XIcon");
+export const SearchIcon = /* @__PURE__ */ createIcon(search, "SearchIcon");
+export const CropIcon = /* @__PURE__ */ createIcon(crop, "CropIcon");
+export const CodeIcon = /* @__PURE__ */ createIcon(code, "CodeIcon");
+export const InfoIcon = /* @__PURE__ */ createIcon(info, "InfoIcon");
+export const TriangleAlertIcon = /* @__PURE__ */ createIcon(
+  triangleAlert,
   "TriangleAlertIcon"
 );
-export const ExternalLinkIcon = createIcon(
-  glyphs.externalLink,
+export const ExternalLinkIcon = /* @__PURE__ */ createIcon(
+  externalLink,
   "ExternalLinkIcon"
 );
-export const CornerDownLeftIcon = createIcon(
-  glyphs.cornerDownLeft,
+export const CornerDownLeftIcon = /* @__PURE__ */ createIcon(
+  cornerDownLeft,
   "CornerDownLeftIcon"
 );
-export const BookOpenIcon = createIcon(glyphs.bookOpen, "BookOpenIcon");
-export const RssIcon = createIcon(glyphs.rss, "RssIcon");
-export const ArrowUpIcon = createIcon(glyphs.arrowUp, "ArrowUpIcon");
-export const ArrowDownIcon = createIcon(glyphs.arrowDown, "ArrowDownIcon");
-export const ArrowLeftIcon = createIcon(glyphs.arrowLeft, "ArrowLeftIcon");
-export const ArrowRightIcon = createIcon(glyphs.arrowRight, "ArrowRightIcon");
-export const ChevronRightIcon = createIcon(
-  glyphs.chevronRight,
+export const BookOpenIcon = /* @__PURE__ */ createIcon(
+  bookOpen,
+  "BookOpenIcon"
+);
+export const RssIcon = /* @__PURE__ */ createIcon(rss, "RssIcon");
+export const ArrowUpIcon = /* @__PURE__ */ createIcon(arrowUp, "ArrowUpIcon");
+export const ArrowDownIcon = /* @__PURE__ */ createIcon(
+  arrowDown,
+  "ArrowDownIcon"
+);
+export const ArrowLeftIcon = /* @__PURE__ */ createIcon(
+  arrowLeft,
+  "ArrowLeftIcon"
+);
+export const ArrowRightIcon = /* @__PURE__ */ createIcon(
+  arrowRight,
+  "ArrowRightIcon"
+);
+export const ChevronRightIcon = /* @__PURE__ */ createIcon(
+  chevronRight,
   "ChevronRightIcon"
 );
-export const ChevronLeftIcon = createIcon(
-  glyphs.chevronLeft,
+export const ChevronLeftIcon = /* @__PURE__ */ createIcon(
+  chevronLeft,
   "ChevronLeftIcon"
 );
-export const ChevronUpIcon = createIcon(glyphs.chevronUp, "ChevronUpIcon");
-export const ChevronDownIcon = createIcon(
-  glyphs.chevronDown,
+export const ChevronUpIcon = /* @__PURE__ */ createIcon(
+  chevronUp,
+  "ChevronUpIcon"
+);
+export const ChevronDownIcon = /* @__PURE__ */ createIcon(
+  chevronDown,
   "ChevronDownIcon"
 );
-export const ChevronsUpDownIcon = createIcon(
-  glyphs.chevronsUpDown,
+export const ChevronsUpDownIcon = /* @__PURE__ */ createIcon(
+  chevronsUpDown,
   "ChevronsUpDownIcon"
 );
-export const RotateCcwIcon = createIcon(glyphs.rotateCcw, "RotateCcwIcon");
-export const ShapesIcon = createIcon(glyphs.shapes, "ShapesIcon");
-export const ComponentIcon = createIcon(glyphs.component, "ComponentIcon");
-export const BracesIcon = createIcon(glyphs.braces, "BracesIcon");
-export const LayoutGridIcon = createIcon(glyphs.layoutGrid, "LayoutGridIcon");
-export const ContrastIcon = createIcon(glyphs.contrast, "ContrastIcon");
-export const SunIcon = createIcon(glyphs.sun, "SunIcon");
-export const MoonIcon = createIcon(glyphs.moon, "MoonIcon");
-export const CpuIcon = createIcon(glyphs.cpu, "CpuIcon");
-export const FlaskConicalIcon = createIcon(
-  glyphs.flaskConical,
+export const RotateCcwIcon = /* @__PURE__ */ createIcon(
+  rotateCcw,
+  "RotateCcwIcon"
+);
+export const ShapesIcon = /* @__PURE__ */ createIcon(shapes, "ShapesIcon");
+export const ComponentIcon = /* @__PURE__ */ createIcon(
+  component,
+  "ComponentIcon"
+);
+export const BracesIcon = /* @__PURE__ */ createIcon(braces, "BracesIcon");
+export const LayoutGridIcon = /* @__PURE__ */ createIcon(
+  layoutGrid,
+  "LayoutGridIcon"
+);
+export const ContrastIcon = /* @__PURE__ */ createIcon(
+  contrast,
+  "ContrastIcon"
+);
+export const SunIcon = /* @__PURE__ */ createIcon(sun, "SunIcon");
+export const MoonIcon = /* @__PURE__ */ createIcon(moon, "MoonIcon");
+export const CpuIcon = /* @__PURE__ */ createIcon(cpu, "CpuIcon");
+export const FlaskConicalIcon = /* @__PURE__ */ createIcon(
+  flaskConical,
   "FlaskConicalIcon"
 );
-export const DecodeIcon = createIcon(glyphs.decode, "DecodeIcon");
-export const EncodeIcon = createIcon(glyphs.encode, "EncodeIcon");
-export const MidiNotesIcon = createIcon(glyphs.midiNotes, "MidiNotesIcon");
-export const AudioTypeIcon = createIcon(glyphs.audioType, "AudioTypeIcon");
-export const PcmConvertIcon = createIcon(glyphs.pcmConvert, "PcmConvertIcon");
-export const LoudnessIcon = createIcon(glyphs.loudness, "LoudnessIcon");
-export const MeasureIcon = createIcon(glyphs.measure, "MeasureIcon");
-export const SpectralIcon = createIcon(glyphs.spectral, "SpectralIcon");
-export const PitchIcon = createIcon(glyphs.pitch, "PitchIcon");
-export const BeatIcon = createIcon(glyphs.beat, "BeatIcon");
-export const MirIcon = createIcon(glyphs.mir, "MirIcon");
-export const AuditoryIcon = createIcon(glyphs.auditory, "AuditoryIcon");
-export const WeightingIcon = createIcon(glyphs.weighting, "WeightingIcon");
-export const FilterIcon = createIcon(glyphs.filter, "FilterIcon");
-export const EqIcon = createIcon(glyphs.eq, "EqIcon");
-export const EffectIcon = createIcon(glyphs.effect, "EffectIcon");
-export const SaturateIcon = createIcon(glyphs.saturate, "SaturateIcon");
-export const AmpIcon = createIcon(glyphs.amp, "AmpIcon");
-export const SpatialIcon = createIcon(glyphs.spatial, "SpatialIcon");
-export const DenoiseIcon = createIcon(glyphs.denoise, "DenoiseIcon");
-export const DefeedbackIcon = createIcon(glyphs.defeedback, "DefeedbackIcon");
-export const VocalsIcon = createIcon(glyphs.vocals, "VocalsIcon");
-export const ChainIcon = createIcon(glyphs.chain, "ChainIcon");
-export const StretchIcon = createIcon(glyphs.stretch, "StretchIcon");
-export const ShiftIcon = createIcon(glyphs.shift, "ShiftIcon");
-export const TuneIcon = createIcon(glyphs.tune, "TuneIcon");
-export const ScrubIcon = createIcon(glyphs.scrub, "ScrubIcon");
-export const SinusoidalIcon = createIcon(glyphs.sinusoidal, "SinusoidalIcon");
-export const SynthIcon = createIcon(glyphs.synth, "SynthIcon");
-export const VoiceIcon = createIcon(glyphs.voice, "VoiceIcon");
-export const NeuralIcon = createIcon(glyphs.neural, "NeuralIcon");
-export const WaveareaIcon = createIcon(glyphs.wavearea, "WaveareaIcon");
-export const LocatorIcon = createIcon(glyphs.locator, "LocatorIcon");
-export const TimeSignatureIcon = createIcon(
-  glyphs.timeSignature,
+export const DecodeIcon = /* @__PURE__ */ createIcon(decode, "DecodeIcon");
+export const EncodeIcon = /* @__PURE__ */ createIcon(encode, "EncodeIcon");
+export const MidiNotesIcon = /* @__PURE__ */ createIcon(
+  midiNotes,
+  "MidiNotesIcon"
+);
+export const AudioTypeIcon = /* @__PURE__ */ createIcon(
+  audioType,
+  "AudioTypeIcon"
+);
+export const PcmConvertIcon = /* @__PURE__ */ createIcon(
+  pcmConvert,
+  "PcmConvertIcon"
+);
+export const LoudnessIcon = /* @__PURE__ */ createIcon(
+  loudness,
+  "LoudnessIcon"
+);
+export const MeasureIcon = /* @__PURE__ */ createIcon(measure, "MeasureIcon");
+export const SpectralIcon = /* @__PURE__ */ createIcon(
+  spectral,
+  "SpectralIcon"
+);
+export const PitchIcon = /* @__PURE__ */ createIcon(pitch, "PitchIcon");
+export const BeatIcon = /* @__PURE__ */ createIcon(beat, "BeatIcon");
+export const MirIcon = /* @__PURE__ */ createIcon(mir, "MirIcon");
+export const AuditoryIcon = /* @__PURE__ */ createIcon(
+  auditory,
+  "AuditoryIcon"
+);
+export const WeightingIcon = /* @__PURE__ */ createIcon(
+  weighting,
+  "WeightingIcon"
+);
+export const FilterIcon = /* @__PURE__ */ createIcon(filter, "FilterIcon");
+export const EqIcon = /* @__PURE__ */ createIcon(eq, "EqIcon");
+export const EffectIcon = /* @__PURE__ */ createIcon(effect, "EffectIcon");
+export const SaturateIcon = /* @__PURE__ */ createIcon(
+  saturate,
+  "SaturateIcon"
+);
+export const AmpIcon = /* @__PURE__ */ createIcon(amp, "AmpIcon");
+export const SpatialIcon = /* @__PURE__ */ createIcon(spatial, "SpatialIcon");
+export const DenoiseIcon = /* @__PURE__ */ createIcon(denoise, "DenoiseIcon");
+export const DefeedbackIcon = /* @__PURE__ */ createIcon(
+  defeedback,
+  "DefeedbackIcon"
+);
+export const VocalsIcon = /* @__PURE__ */ createIcon(vocals, "VocalsIcon");
+export const ChainIcon = /* @__PURE__ */ createIcon(chain, "ChainIcon");
+export const StretchIcon = /* @__PURE__ */ createIcon(stretch, "StretchIcon");
+export const ShiftIcon = /* @__PURE__ */ createIcon(shift, "ShiftIcon");
+export const TuneIcon = /* @__PURE__ */ createIcon(tune, "TuneIcon");
+export const ScrubIcon = /* @__PURE__ */ createIcon(scrub, "ScrubIcon");
+export const SinusoidalIcon = /* @__PURE__ */ createIcon(
+  sinusoidal,
+  "SinusoidalIcon"
+);
+export const SynthIcon = /* @__PURE__ */ createIcon(synth, "SynthIcon");
+export const VoiceIcon = /* @__PURE__ */ createIcon(voice, "VoiceIcon");
+export const NeuralIcon = /* @__PURE__ */ createIcon(neural, "NeuralIcon");
+export const WaveareaIcon = /* @__PURE__ */ createIcon(
+  wavearea,
+  "WaveareaIcon"
+);
+export const LocatorIcon = /* @__PURE__ */ createIcon(locator, "LocatorIcon");
+export const TimeSignatureIcon = /* @__PURE__ */ createIcon(
+  timeSignature,
   "TimeSignatureIcon"
 );
-export const CompareIcon = createIcon(glyphs.compare, "CompareIcon");
-export const ProcessIcon = createIcon(glyphs.process, "ProcessIcon");
-export const ZoomInIcon = createIcon(glyphs.zoomIn, "ZoomInIcon");
-export const ZoomOutIcon = createIcon(glyphs.zoomOut, "ZoomOutIcon");
-export const ReverseIcon = createIcon(glyphs.reverse, "ReverseIcon");
-export const SimplifyIcon = createIcon(glyphs.simplify, "SimplifyIcon");
-export const FoldIcon = createIcon(glyphs.fold, "FoldIcon");
-export const SelectIcon = createIcon(glyphs.select, "SelectIcon");
-export const WaterfallIcon = createIcon(glyphs.waterfall, "WaterfallIcon");
-export const WavefontIcon = createIcon(glyphs.wavefont, "WavefontIcon");
-export const LinefontIcon = createIcon(glyphs.linefont, "LinefontIcon");
-export const AudioGraphIcon = createIcon(glyphs.audioGraph, "AudioGraphIcon");
-export const AudioBufferIcon = createIcon(
-  glyphs.audioBuffer,
+export const CompareIcon = /* @__PURE__ */ createIcon(compare, "CompareIcon");
+export const ProcessIcon = /* @__PURE__ */ createIcon(process, "ProcessIcon");
+export const ZoomInIcon = /* @__PURE__ */ createIcon(zoomIn, "ZoomInIcon");
+export const ZoomOutIcon = /* @__PURE__ */ createIcon(zoomOut, "ZoomOutIcon");
+export const ReverseIcon = /* @__PURE__ */ createIcon(reverse, "ReverseIcon");
+export const SimplifyIcon = /* @__PURE__ */ createIcon(
+  simplify,
+  "SimplifyIcon"
+);
+export const FoldIcon = /* @__PURE__ */ createIcon(fold, "FoldIcon");
+export const SelectIcon = /* @__PURE__ */ createIcon(select, "SelectIcon");
+export const WaterfallIcon = /* @__PURE__ */ createIcon(
+  waterfall,
+  "WaterfallIcon"
+);
+export const WavefontIcon = /* @__PURE__ */ createIcon(
+  wavefont,
+  "WavefontIcon"
+);
+export const LinefontIcon = /* @__PURE__ */ createIcon(
+  linefont,
+  "LinefontIcon"
+);
+export const AudioGraphIcon = /* @__PURE__ */ createIcon(
+  audioGraph,
+  "AudioGraphIcon"
+);
+export const AudioBufferIcon = /* @__PURE__ */ createIcon(
+  audioBuffer,
   "AudioBufferIcon"
 );
-export const MicOnIcon = createIcon(glyphs.micOn, "MicOnIcon");
-export const MicOffIcon = createIcon(glyphs.micOff, "MicOffIcon");
-export const PluginIcon = createIcon(glyphs.plugin, "PluginIcon");
-export const DigitalFilterIcon = createIcon(
-  glyphs.digitalFilter,
+export const MicOnIcon = /* @__PURE__ */ createIcon(micOn, "MicOnIcon");
+export const MicOffIcon = /* @__PURE__ */ createIcon(micOff, "MicOffIcon");
+export const PluginIcon = /* @__PURE__ */ createIcon(plugin, "PluginIcon");
+export const DigitalFilterIcon = /* @__PURE__ */ createIcon(
+  digitalFilter,
   "DigitalFilterIcon"
 );
-export const FourierTransformIcon = createIcon(
-  glyphs.fourierTransform,
+export const FourierTransformIcon = /* @__PURE__ */ createIcon(
+  fourierTransform,
   "FourierTransformIcon"
 );
-export const WindowFunctionIcon = createIcon(
-  glyphs.windowFunction,
+export const WindowFunctionIcon = /* @__PURE__ */ createIcon(
+  windowFunction,
   "WindowFunctionIcon"
 );
-export const PeriodicFunctionIcon = createIcon(
-  glyphs.periodicFunction,
+export const PeriodicFunctionIcon = /* @__PURE__ */ createIcon(
+  periodicFunction,
   "PeriodicFunctionIcon"
 );
-export const AWeightingIcon = createIcon(glyphs.aWeighting, "AWeightingIcon");
-export const StftIcon = createIcon(glyphs.stft, "StftIcon");
-export const WindowIcon = createIcon(glyphs.window, "WindowIcon");
-export const ResampleIcon = createIcon(glyphs.resample, "ResampleIcon");
-export const NoteKeysIcon = createIcon(glyphs.noteKeys, "NoteKeysIcon");
-export const ExtractAudioIcon = createIcon(
-  glyphs.extractAudio,
+export const AWeightingIcon = /* @__PURE__ */ createIcon(
+  aWeighting,
+  "AWeightingIcon"
+);
+export const StftIcon = /* @__PURE__ */ createIcon(stft, "StftIcon");
+export const WindowIcon = /* @__PURE__ */ createIcon(windowGlyph, "WindowIcon");
+export const ResampleIcon = /* @__PURE__ */ createIcon(
+  resample,
+  "ResampleIcon"
+);
+export const NoteKeysIcon = /* @__PURE__ */ createIcon(
+  noteKeys,
+  "NoteKeysIcon"
+);
+export const ExtractAudioIcon = /* @__PURE__ */ createIcon(
+  extractAudio,
   "ExtractAudioIcon"
 );
-export const VideoAudioIcon = createIcon(glyphs.videoAudio, "VideoAudioIcon");
-export const ConvertIcon = createIcon(glyphs.convert, "ConvertIcon");
-export const NormalizeIcon = createIcon(glyphs.normalize, "NormalizeIcon");
-export const MusicalKeyIcon = createIcon(glyphs.musicalKey, "MusicalKeyIcon");
-export const BpmIcon = createIcon(glyphs.bpm, "BpmIcon");
-export const VocalRemoverIcon = createIcon(
-  glyphs.vocalRemover,
+export const VideoAudioIcon = /* @__PURE__ */ createIcon(
+  videoAudio,
+  "VideoAudioIcon"
+);
+export const ConvertIcon = /* @__PURE__ */ createIcon(convert, "ConvertIcon");
+export const NormalizeIcon = /* @__PURE__ */ createIcon(
+  normalize,
+  "NormalizeIcon"
+);
+export const MusicalKeyIcon = /* @__PURE__ */ createIcon(
+  musicalKey,
+  "MusicalKeyIcon"
+);
+export const BpmIcon = /* @__PURE__ */ createIcon(bpm, "BpmIcon");
+export const VocalRemoverIcon = /* @__PURE__ */ createIcon(
+  vocalRemover,
   "VocalRemoverIcon"
 );
-export const PitchTempoIcon = createIcon(glyphs.pitchTempo, "PitchTempoIcon");
-export const AddRackIcon = createIcon(glyphs.addRack, "AddRackIcon");
-export const LimiterIcon = createIcon(glyphs.limiter, "LimiterIcon");
-export const GateIcon = createIcon(glyphs.gate, "GateIcon");
-export const DeEsserIcon = createIcon(glyphs.deEsser, "DeEsserIcon");
-export const ChorusIcon = createIcon(glyphs.chorus, "ChorusIcon");
-export const FlangerIcon = createIcon(glyphs.flanger, "FlangerIcon");
-export const PhaserIcon = createIcon(glyphs.phaser, "PhaserIcon");
-export const TremoloIcon = createIcon(glyphs.tremolo, "TremoloIcon");
-export const BitcrusherIcon = createIcon(glyphs.bitcrusher, "BitcrusherIcon");
-export const VocoderIcon = createIcon(glyphs.vocoder, "VocoderIcon");
-export const LfoIcon = createIcon(glyphs.lfo, "LfoIcon");
-export const SidechainIcon = createIcon(glyphs.sidechain, "SidechainIcon");
-export const ExpanderIcon = createIcon(glyphs.expander, "ExpanderIcon");
-export const CompanderIcon = createIcon(glyphs.compander, "CompanderIcon");
-export const UnlimiterIcon = createIcon(glyphs.unlimiter, "UnlimiterIcon");
-export const MultibandIcon = createIcon(glyphs.multiband, "MultibandIcon");
-export const TransientIcon = createIcon(glyphs.transient, "TransientIcon");
-export const ExciterIcon = createIcon(glyphs.exciter, "ExciterIcon");
-export const BassEnhancerIcon = createIcon(
-  glyphs.bassEnhancer,
+export const PitchTempoIcon = /* @__PURE__ */ createIcon(
+  pitchTempo,
+  "PitchTempoIcon"
+);
+export const AddRackIcon = /* @__PURE__ */ createIcon(addRack, "AddRackIcon");
+export const LimiterIcon = /* @__PURE__ */ createIcon(limiter, "LimiterIcon");
+export const GateIcon = /* @__PURE__ */ createIcon(gate, "GateIcon");
+export const DeEsserIcon = /* @__PURE__ */ createIcon(deEsser, "DeEsserIcon");
+export const ChorusIcon = /* @__PURE__ */ createIcon(chorus, "ChorusIcon");
+export const FlangerIcon = /* @__PURE__ */ createIcon(flanger, "FlangerIcon");
+export const PhaserIcon = /* @__PURE__ */ createIcon(phaser, "PhaserIcon");
+export const TremoloIcon = /* @__PURE__ */ createIcon(tremolo, "TremoloIcon");
+export const BitcrusherIcon = /* @__PURE__ */ createIcon(
+  bitcrusher,
+  "BitcrusherIcon"
+);
+export const VocoderIcon = /* @__PURE__ */ createIcon(vocoder, "VocoderIcon");
+export const LfoIcon = /* @__PURE__ */ createIcon(lfo, "LfoIcon");
+export const SidechainIcon = /* @__PURE__ */ createIcon(
+  sidechain,
+  "SidechainIcon"
+);
+export const ExpanderIcon = /* @__PURE__ */ createIcon(
+  expander,
+  "ExpanderIcon"
+);
+export const CompanderIcon = /* @__PURE__ */ createIcon(
+  compander,
+  "CompanderIcon"
+);
+export const UnlimiterIcon = /* @__PURE__ */ createIcon(
+  unlimiter,
+  "UnlimiterIcon"
+);
+export const MultibandIcon = /* @__PURE__ */ createIcon(
+  multiband,
+  "MultibandIcon"
+);
+export const TransientIcon = /* @__PURE__ */ createIcon(
+  transient,
+  "TransientIcon"
+);
+export const ExciterIcon = /* @__PURE__ */ createIcon(exciter, "ExciterIcon");
+export const BassEnhancerIcon = /* @__PURE__ */ createIcon(
+  bassEnhancer,
   "BassEnhancerIcon"
 );
-export const AutoPanIcon = createIcon(glyphs.autoPan, "AutoPanIcon");
-export const VibeIcon = createIcon(glyphs.vibe, "VibeIcon");
-export const WahIcon = createIcon(glyphs.wah, "WahIcon");
-export const RotaryIcon = createIcon(glyphs.rotary, "RotaryIcon");
-export const StutterIcon = createIcon(glyphs.stutter, "StutterIcon");
-export const InsertIcon = createIcon(glyphs.insert, "InsertIcon");
-export const TunerIcon = createIcon(glyphs.tuner, "TunerIcon");
-export const SpectrogramIcon = createIcon(
-  glyphs.spectrogram,
+export const AutoPanIcon = /* @__PURE__ */ createIcon(autoPan, "AutoPanIcon");
+export const VibeIcon = /* @__PURE__ */ createIcon(vibe, "VibeIcon");
+export const WahIcon = /* @__PURE__ */ createIcon(wah, "WahIcon");
+export const RotaryIcon = /* @__PURE__ */ createIcon(rotary, "RotaryIcon");
+export const StutterIcon = /* @__PURE__ */ createIcon(stutter, "StutterIcon");
+export const InsertIcon = /* @__PURE__ */ createIcon(insert, "InsertIcon");
+export const TunerIcon = /* @__PURE__ */ createIcon(tuner, "TunerIcon");
+export const SpectrogramIcon = /* @__PURE__ */ createIcon(
+  spectrogram,
   "SpectrogramIcon"
 );
-export const RoomMeasureIcon = createIcon(
-  glyphs.roomMeasure,
+export const RoomMeasureIcon = /* @__PURE__ */ createIcon(
+  roomMeasure,
   "RoomMeasureIcon"
 );
-export const AudioToMidiIcon = createIcon(
-  glyphs.audioToMidi,
+export const AudioToMidiIcon = /* @__PURE__ */ createIcon(
+  audioToMidi,
   "AudioToMidiIcon"
 );
-export const MidiToAudioIcon = createIcon(
-  glyphs.midiToAudio,
+export const MidiToAudioIcon = /* @__PURE__ */ createIcon(
+  midiToAudio,
   "MidiToAudioIcon"
 );
-export const ImportAudioIcon = createIcon(
-  glyphs.importAudio,
+export const ImportAudioIcon = /* @__PURE__ */ createIcon(
+  importAudio,
   "ImportAudioIcon"
 );
-export const ExportAudioIcon = createIcon(
-  glyphs.exportAudio,
+export const ExportAudioIcon = /* @__PURE__ */ createIcon(
+  exportAudio,
   "ExportAudioIcon"
 );
-export const CrateIcon = createIcon(glyphs.crate, "CrateIcon");
-export const DesilenceIcon = createIcon(glyphs.desilence, "DesilenceIcon");
-export const DewowIcon = createIcon(glyphs.dewow, "DewowIcon");
-export const LatencyIcon = createIcon(glyphs.latency, "LatencyIcon");
-export const LosslessCheckIcon = createIcon(
-  glyphs.losslessCheck,
+export const CrateIcon = /* @__PURE__ */ createIcon(crate, "CrateIcon");
+export const DesilenceIcon = /* @__PURE__ */ createIcon(
+  desilence,
+  "DesilenceIcon"
+);
+export const DewowIcon = /* @__PURE__ */ createIcon(dewow, "DewowIcon");
+export const LatencyIcon = /* @__PURE__ */ createIcon(latency, "LatencyIcon");
+export const LosslessCheckIcon = /* @__PURE__ */ createIcon(
+  losslessCheck,
   "LosslessCheckIcon"
 );
-export const ProsodyIcon = createIcon(glyphs.prosody, "ProsodyIcon");
-export const StemsIcon = createIcon(glyphs.stems, "StemsIcon");
-export const ToneIcon = createIcon(glyphs.tone, "ToneIcon");
-export const SamplerIcon = createIcon(glyphs.sampler, "SamplerIcon");
-export const DrumMachineIcon = createIcon(
-  glyphs.drumMachine,
+export const ProsodyIcon = /* @__PURE__ */ createIcon(prosody, "ProsodyIcon");
+export const StemsIcon = /* @__PURE__ */ createIcon(stems, "StemsIcon");
+export const ToneIcon = /* @__PURE__ */ createIcon(tone, "ToneIcon");
+export const SamplerIcon = /* @__PURE__ */ createIcon(sampler, "SamplerIcon");
+export const DrumMachineIcon = /* @__PURE__ */ createIcon(
+  drumMachine,
   "DrumMachineIcon"
 );
-export const MonoSynthIcon = createIcon(glyphs.monoSynth, "MonoSynthIcon");
-export const ElectricPianoIcon = createIcon(
-  glyphs.electricPiano,
+export const MonoSynthIcon = /* @__PURE__ */ createIcon(
+  monoSynth,
+  "MonoSynthIcon"
+);
+export const ElectricPianoIcon = /* @__PURE__ */ createIcon(
+  electricPiano,
   "ElectricPianoIcon"
 );
-export const OrganIcon = createIcon(glyphs.organ, "OrganIcon");
-export const StringMachineIcon = createIcon(
-  glyphs.stringMachine,
+export const OrganIcon = /* @__PURE__ */ createIcon(organ, "OrganIcon");
+export const StringMachineIcon = /* @__PURE__ */ createIcon(
+  stringMachine,
   "StringMachineIcon"
 );
-export const GuitarIcon = createIcon(glyphs.guitar, "GuitarIcon");
-export const FmSynthIcon = createIcon(glyphs.fmSynth, "FmSynthIcon");
-export const WaveShaperIcon = createIcon(glyphs.waveShaper, "WaveShaperIcon");
-export const TranscribeIcon = createIcon(glyphs.transcribe, "TranscribeIcon");
-export const TuningForkIcon = createIcon(glyphs.tuningFork, "TuningForkIcon");
-export const AssertIcon = createIcon(glyphs.assert, "AssertIcon");
-export const TestIcon = createIcon(glyphs.test, "TestIcon");
-export const SoloIcon = createIcon(glyphs.solo, "SoloIcon");
-export const ArmIcon = createIcon(glyphs.arm, "ArmIcon");
-export const MonitorIcon = createIcon(glyphs.monitor, "MonitorIcon");
-export const PanIcon = createIcon(glyphs.pan, "PanIcon");
-export const SendIcon = createIcon(glyphs.send, "SendIcon");
-export const BusIcon = createIcon(glyphs.bus, "BusIcon");
-export const GroupIcon = createIcon(glyphs.group, "GroupIcon");
-export const MasterIcon = createIcon(glyphs.master, "MasterIcon");
-export const PhaseIcon = createIcon(glyphs.phase, "PhaseIcon");
-export const WidthIcon = createIcon(glyphs.width, "WidthIcon");
-export const UtilityIcon = createIcon(glyphs.utility, "UtilityIcon");
-export const MidSideIcon = createIcon(glyphs.midSide, "MidSideIcon");
-export const FreezeIcon = createIcon(glyphs.freeze, "FreezeIcon");
-export const BounceIcon = createIcon(glyphs.bounce, "BounceIcon");
-export const MuteIcon = createIcon(glyphs.mute, "MuteIcon");
-export const VolumeIcon = createIcon(glyphs.volume, "VolumeIcon");
-export const MidiIcon = createIcon(glyphs.midi, "MidiIcon");
-export const VelocityIcon = createIcon(glyphs.velocity, "VelocityIcon");
-export const QuantizeIcon = createIcon(glyphs.quantize, "QuantizeIcon");
-export const LegatoIcon = createIcon(glyphs.legato, "LegatoIcon");
-export const InvertIcon = createIcon(glyphs.invert, "InvertIcon");
-export const ChanceIcon = createIcon(glyphs.chance, "ChanceIcon");
-export const ChordIcon = createIcon(glyphs.chord, "ChordIcon");
-export const ScaleIcon = createIcon(glyphs.scale, "ScaleIcon");
-export const ArpeggiatorIcon = createIcon(
-  glyphs.arpeggiator,
+export const GuitarIcon = /* @__PURE__ */ createIcon(guitar, "GuitarIcon");
+export const FmSynthIcon = /* @__PURE__ */ createIcon(fmSynth, "FmSynthIcon");
+export const WaveShaperIcon = /* @__PURE__ */ createIcon(
+  waveShaper,
+  "WaveShaperIcon"
+);
+export const TranscribeIcon = /* @__PURE__ */ createIcon(
+  transcribe,
+  "TranscribeIcon"
+);
+export const TuningForkIcon = /* @__PURE__ */ createIcon(
+  tuningFork,
+  "TuningForkIcon"
+);
+export const AssertIcon = /* @__PURE__ */ createIcon(assert, "AssertIcon");
+export const TestIcon = /* @__PURE__ */ createIcon(test, "TestIcon");
+export const SoloIcon = /* @__PURE__ */ createIcon(solo, "SoloIcon");
+export const ArmIcon = /* @__PURE__ */ createIcon(arm, "ArmIcon");
+export const MonitorIcon = /* @__PURE__ */ createIcon(monitor, "MonitorIcon");
+export const PanIcon = /* @__PURE__ */ createIcon(pan, "PanIcon");
+export const SendIcon = /* @__PURE__ */ createIcon(send, "SendIcon");
+export const BusIcon = /* @__PURE__ */ createIcon(bus, "BusIcon");
+export const GroupIcon = /* @__PURE__ */ createIcon(group, "GroupIcon");
+export const MasterIcon = /* @__PURE__ */ createIcon(master, "MasterIcon");
+export const PhaseIcon = /* @__PURE__ */ createIcon(phase, "PhaseIcon");
+export const WidthIcon = /* @__PURE__ */ createIcon(width, "WidthIcon");
+export const UtilityIcon = /* @__PURE__ */ createIcon(utility, "UtilityIcon");
+export const MidSideIcon = /* @__PURE__ */ createIcon(midSide, "MidSideIcon");
+export const FreezeIcon = /* @__PURE__ */ createIcon(freeze, "FreezeIcon");
+export const BounceIcon = /* @__PURE__ */ createIcon(bounce, "BounceIcon");
+export const MuteIcon = /* @__PURE__ */ createIcon(mute, "MuteIcon");
+export const VolumeIcon = /* @__PURE__ */ createIcon(volume, "VolumeIcon");
+export const MidiIcon = /* @__PURE__ */ createIcon(midi, "MidiIcon");
+export const VelocityIcon = /* @__PURE__ */ createIcon(
+  velocity,
+  "VelocityIcon"
+);
+export const QuantizeIcon = /* @__PURE__ */ createIcon(
+  quantize,
+  "QuantizeIcon"
+);
+export const LegatoIcon = /* @__PURE__ */ createIcon(legato, "LegatoIcon");
+export const InvertIcon = /* @__PURE__ */ createIcon(invert, "InvertIcon");
+export const ChanceIcon = /* @__PURE__ */ createIcon(chance, "ChanceIcon");
+export const ChordIcon = /* @__PURE__ */ createIcon(chord, "ChordIcon");
+export const ScaleIcon = /* @__PURE__ */ createIcon(scale, "ScaleIcon");
+export const ArpeggiatorIcon = /* @__PURE__ */ createIcon(
+  arpeggiator,
   "ArpeggiatorIcon"
 );
-export const PitchBendIcon = createIcon(glyphs.pitchBend, "PitchBendIcon");
-export const ModWheelIcon = createIcon(glyphs.modWheel, "ModWheelIcon");
-export const SustainIcon = createIcon(glyphs.sustain, "SustainIcon");
-export const NoteIcon = createIcon(glyphs.note, "NoteIcon");
+export const PitchBendIcon = /* @__PURE__ */ createIcon(
+  pitchBend,
+  "PitchBendIcon"
+);
+export const ModWheelIcon = /* @__PURE__ */ createIcon(
+  modWheel,
+  "ModWheelIcon"
+);
+export const SustainIcon = /* @__PURE__ */ createIcon(sustain, "SustainIcon");
+export const NoteIcon = /* @__PURE__ */ createIcon(note, "NoteIcon");
 
 /** Every icon, by the name its catalog entry carries. */
 export const icons = {

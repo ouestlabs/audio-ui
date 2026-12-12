@@ -1,4 +1,15 @@
-import { type Glyph, glyphs } from "@audio-ui/icons";
+import type { Glyph } from "@audio-ui/icons";
+import {
+  addLane,
+  arrowDown,
+  arrowUp,
+  copyToTrack,
+  duplicate,
+  headphones,
+  pencil,
+  takes as takesGlyph,
+  trash,
+} from "@audio-ui/icons/glyphs";
 import {
   announce,
   ariaKeyshortcuts,
@@ -151,30 +162,30 @@ const ITEMS: readonly ({
   name: Command;
 } | null)[] = [
   {
-    glyph: glyphs.copyToTrack,
+    glyph: copyToTrack,
     label: "Copy to track",
     name: "comp",
   },
-  { glyph: glyphs.headphones, label: "Audition", name: "audition" },
+  { glyph: headphones, label: "Audition", name: "audition" },
   null,
   {
-    glyph: glyphs.pencil,
+    glyph: pencil,
     label: "Rename",
     name: "rename",
   },
-  { glyph: glyphs.duplicate, label: "Duplicate", name: "duplicate" },
-  { glyph: glyphs.arrowUp, label: "Move up", name: "up" },
-  { glyph: glyphs.arrowDown, label: "Move down", name: "down" },
-  { glyph: glyphs.trash, label: "Delete", name: "remove" },
+  { glyph: duplicate, label: "Duplicate", name: "duplicate" },
+  { glyph: arrowUp, label: "Move up", name: "up" },
+  { glyph: arrowDown, label: "Move down", name: "down" },
+  { glyph: trash, label: "Delete", name: "remove" },
   null,
-  { glyph: glyphs.addLane, label: "Insert take lane", name: "insert" },
-  { glyph: glyphs.takes, label: "Hide take lanes", name: "hide" },
+  { glyph: addLane, label: "Insert take lane", name: "insert" },
+  { glyph: takesGlyph, label: "Hide take lanes", name: "hide" },
   {
-    glyph: glyphs.trash,
+    glyph: trash,
     label: "Delete unused take lanes",
     name: "removeUnused",
   },
-  { glyph: glyphs.trash, label: "Delete all take lanes", name: "removeAll" },
+  { glyph: trash, label: "Delete all take lanes", name: "removeAll" },
 ];
 
 /** The keys an item of the menu says. */

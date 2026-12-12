@@ -239,7 +239,7 @@ const ADAPTED: Record<string, (shapes: Raw[]) => Raw[]> = {
   ],
 };
 
-const codeOf = (spec: Spec) => {
+const callOf = (spec: Spec) => {
   const options = [
     spec.part ? `attrs: { "data-part": ${JSON.stringify(spec.part)} }` : "",
     spec.cut ? "cut: true" : "",
@@ -257,6 +257,12 @@ const codeOf = (spec: Spec) => {
   }
   return `rect(${g.x}, ${g.y}, ${g.width}, ${g.height}, ${"rx" in g ? g.rx : 0}${tail})`;
 };
+
+/**
+ * A shape's call, marked pure: a bundler then keeps only the glyphs a project imports, where a call it cannot
+ * prove free of side effects would keep every glyph of the module.
+ */
+const codeOf = (spec: Spec) => `/* @__PURE__ */ ${callOf(spec)}`;
 
 /**
  * Names a glyph is not declared under, so it is declared under another and exported under its own (`glyphs.package`):

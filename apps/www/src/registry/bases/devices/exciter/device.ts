@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { exciter as exciterGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
 import { EXCITER_KERNELS } from "@/engine/kernels";
@@ -13,7 +13,7 @@ const DAMPING = 0.5;
 export const exciterDevice = defineDevice({
   description:
     "Adds presence and air: the highs above a frequency go through a soft saturation that makes new harmonics above them, added to the sound as an amount.",
-  glyph: glyphs.exciter,
+  glyph: exciterGlyph,
   id: "audioui.exciter",
   name: "Exciter",
   parameters: [

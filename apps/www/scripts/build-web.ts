@@ -11,8 +11,8 @@
  * to a version keeps what it was written against. An adapter that changes
  * ships under a new version: raise it there, and commit the folder this writes.
  */
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeIfChanged } from "./write-if-changed.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const PRIMITIVES = join(ROOT, "src/registry/primitives");
@@ -26,31 +26,28 @@ const SCRIPT_ORIGIN = "https://www.audio-ui.dev";
 /** A script of any version, as a docs page writes its address. */
 const SCRIPT_ADDRESS = /https:\/\/www\.audio-ui\.dev\/web\/\d+\.\d+\.\d+\//g;
 
-const names = readdirSync(PRIMITIVES, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name)
-  .filter((name) => Bun.file(join(PRIMITIVES, name, "web/index.ts")).size > 0)
+const names = (
+  await Array.fromAsync(new Bun.Glob("*/web/index.ts").scan(PRIMITIVES))
+)
+  .map((path) => path.split("/")[0] as string)
   .sort();
 
 // An entry for each primitive named as its file will be: `knob.ts` writes `knob.js`.
-rmSync(ENTRIES, { force: true, recursive: true });
-mkdirSync(ENTRIES, { recursive: true });
-for (const name of names) {
-  writeFileSync(
-    join(ENTRIES, `${name}.ts`),
-    `import ${JSON.stringify(join(PRIMITIVES, name, "web/index.ts"))};\n`
-  );
-}
+await Promise.all(
+  names.map((name) =>
+    writeIfChanged(
+      join(ENTRIES, `${name}.ts`),
+      `import ${JSON.stringify(join(PRIMITIVES, name, "web/index.ts"))};\n`
+    )
+  )
+);
 
-// The folder of this version is written whole, so a primitive that is gone leaves no file behind.
-rmSync(OUT, { force: true, recursive: true });
-
+// Built in memory, then each file written only if it changed.
 const result = await Bun.build({
   entrypoints: names.map((name) => join(ENTRIES, `${name}.ts`)),
   format: "esm",
   minify: true,
   naming: { chunk: "chunks/[hash].js", entry: "[name].js" },
-  outdir: OUT,
   root: ENTRIES,
   splitting: true,
   target: "browser",
@@ -63,8 +60,26 @@ if (!result.success) {
   process.exit(1);
 }
 
+const outputs = result.outputs.map((output) => join(OUT, output.path));
+const changed = (
+  await Promise.all(
+    result.outputs.map(async (output, index) =>
+      writeIfChanged(
+        outputs[index] as string,
+        new Uint8Array(await output.arrayBuffer())
+      )
+    )
+  )
+).filter(Boolean).length;
+// A primitive or a chunk that is gone leaves no file behind in this version's folder.
+const kept = new Set(outputs);
+const stale = (
+  await Array.fromAsync(new Bun.Glob("**/*").scan({ absolute: true, cwd: OUT }))
+).filter((path) => !kept.has(path));
+await Promise.all(stale.map((path) => Bun.file(path).delete()));
+
 console.log(
-  `  web ${version}: ${names.length} primitives, ${result.outputs.length} files`
+  `  web ${version}: ${names.length} primitives, ${result.outputs.length} files, ${changed} changed, ${stale.length} removed`
 );
 
 // The docs show the scripts at the version just written: a page never names another, so raising the version is the one edit.

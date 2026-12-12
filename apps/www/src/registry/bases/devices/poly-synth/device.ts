@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { synth } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 
 /*
@@ -66,7 +66,7 @@ const control = <const Id extends string>(
 export const polySynthDevice = defineDevice({
   description:
     "An eighties polyphonic synth: a saw, a pulse, a sub oscillator and noise into a resonant low-pass filter that an envelope opens, with a vibrato and a stereo chorus. Brass, strings, pads, plucks and basses.",
-  glyph: glyphs.synth,
+  glyph: synth,
   groups: [
     {
       label: "Oscillators",

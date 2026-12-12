@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { midi as midiGlyph } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import { type ComponentProps, useSyncExternalStore } from "react";
 import { Toggle } from "@/components/ui/toggle";
@@ -46,7 +46,7 @@ export function MidiToggle({
       variant="outline"
       {...props}
     >
-      <GlyphIcon glyph={glyphs.midi} />
+      <GlyphIcon glyph={midiGlyph} />
       MIDI
     </Toggle>
   );

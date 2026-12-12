@@ -1,4 +1,10 @@
-import { glyphs } from "@audio-ui/icons";
+import {
+  chevronLeft,
+  chevronRight,
+  code as codeGlyph,
+  crop,
+  save as saveGlyph,
+} from "@audio-ui/icons/glyphs";
 import {
   AmpIcon,
   BandpassIcon,
@@ -663,7 +669,7 @@ function CodeButton({
         data-agent-hidden=""
         render={<Button size="icon" variant="outline" />}
       >
-        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.code} />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={codeGlyph} />
       </PopoverTrigger>
       <PopoverContent
         align="end"
@@ -747,7 +753,7 @@ function SaveMenu({
           aria-hidden="true"
           className="size-4"
           data-icon="inline-start"
-          glyph={glyphs.save}
+          glyph={saveGlyph}
         />
         <span className="@max-2xl/bar:sr-only">Save</span>
         <span className="contents @max-2xl/bar:hidden">
@@ -822,7 +828,7 @@ function FoldedItems({
             <GlyphIcon
               aria-hidden="true"
               className="size-4"
-              glyph={glyphs.save}
+              glyph={saveGlyph}
             />
             Save
           </DropdownMenuSubTrigger>
@@ -840,11 +846,7 @@ function FoldedItems({
           </DropdownMenuSubContent>
         </DropdownMenuSub>
         <DropdownMenuItem onSelect={onCode}>
-          <GlyphIcon
-            aria-hidden="true"
-            className="size-4"
-            glyph={glyphs.code}
-          />
+          <GlyphIcon aria-hidden="true" className="size-4" glyph={codeGlyph} />
           Code
         </DropdownMenuItem>
       </DropdownMenuGroup>
@@ -954,9 +956,7 @@ const RECIPE_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
 
 /** Crop's glyph, as the right-click's menu has it. */
 function CropGlyph({ className }: IconProps) {
-  return (
-    <GlyphIcon aria-hidden="true" className={className} glyph={glyphs.crop} />
-  );
+  return <GlyphIcon aria-hidden="true" className={className} glyph={crop} />;
 }
 
 /** What Suggested offers, as audio.js's own editor suggests them for its sound: the silence at its ends cut, its peak at −1 dB, faded in and out, a little longer. */
@@ -1366,7 +1366,7 @@ function EditRow({
           <GlyphIcon
             aria-hidden="true"
             className="size-3.5"
-            glyph={glyphs.chevronRight}
+            glyph={chevronRight}
           />
         ) : null}
       </span>
@@ -1631,7 +1631,7 @@ function EditList({
                 aria-hidden="true"
                 className="size-4"
                 data-icon="inline-start"
-                glyph={glyphs.chevronLeft}
+                glyph={chevronLeft}
               />
               {page === "Recipes" ? "Recipes" : "Edits"}
             </Button>
@@ -2570,7 +2570,7 @@ function EditItems({
         <ContextMenuShortcut>{formatShortcut("Backspace")}</ContextMenuShortcut>
       </ContextMenuItem>
       <ContextMenuItem onSelect={run(() => commands.cropSelection())}>
-        <GlyphIcon className="size-4" glyph={glyphs.crop} />
+        <GlyphIcon className="size-4" glyph={crop} />
         Crop
         <ContextMenuShortcut>
           {formatShortcut(waveformShortcuts.crop)}

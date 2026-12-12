@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { ellipsis, sustain } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   useCallback,
@@ -183,7 +183,7 @@ function Bar({
       variant="outline"
       {...{ [FOLD_ITEM]: fields.length }}
     >
-      <GlyphIcon glyph={glyphs.sustain} />
+      <GlyphIcon glyph={sustain} />
       Hold
     </Toggle>,
     <MidiToggle
@@ -211,11 +211,7 @@ function Bar({
             data-agent-hidden=""
             render={<Button size="icon" variant="outline" />}
           >
-            <GlyphIcon
-              aria-hidden="true"
-              className="size-4"
-              glyph={glyphs.ellipsis}
-            />
+            <GlyphIcon aria-hidden="true" className="size-4" glyph={ellipsis} />
           </PopoverTrigger>
           <PopoverContent
             align="end"

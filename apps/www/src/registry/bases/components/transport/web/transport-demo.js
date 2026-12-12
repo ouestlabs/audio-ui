@@ -1,6 +1,12 @@
 import "@/registry/primitives/transport/web";
-import { glyphs } from "@audio-ui/icons";
 import { iconElement } from "@audio-ui/icons/dom";
+import {
+  loop,
+  metronome,
+  pause,
+  play as playGlyph,
+  skipBack,
+} from "@audio-ui/icons/glyphs";
 import { createSilentPlayer } from "@/primitives/transport";
 
 /** Eight bars at 120 BPM, in seconds. */
@@ -8,8 +14,11 @@ const LENGTH = 16;
 /** The metronome's needle, a part its sheet swings on the beat. */
 const NEEDLE = { needle: { "data-slot": "transport-needle" } };
 
+/** The glyphs the demo draws, by name. */
+const GLYPHS = { loop, metronome, pause, play: playGlyph, skipBack };
+
 const drawGlyph = (button, name) =>
-  button.replaceChildren(iconElement(glyphs[name], { parts: NEEDLE }));
+  button.replaceChildren(iconElement(GLYPHS[name], { parts: NEEDLE }));
 
 /** Draws the transport into `element` over a player on the page's clock, and returns what takes it away. */
 export default function transportWebDemo(element) {

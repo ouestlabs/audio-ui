@@ -1,4 +1,4 @@
-import { catalog, categories } from "@audio-ui/icons";
+import { catalog, categories } from "@audio-ui/icons/catalog";
 import { ArrowRightIcon, icons } from "@audio-ui/icons/react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";

@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { gate } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { GATE_KERNELS } from "@/engine/kernels";
 import { manifestWorklet } from "@/registry/lib/devices/manifest-worklet";
@@ -19,7 +19,7 @@ export const MAX_LOOKAHEAD_MS = 10;
 export const gateDevice = defineDevice({
   description:
     "Cleans up between sounds: above the threshold the signal passes, below it the signal is turned down to the floor. The attack and the release say how fast it opens and closes, the hold how long it stays open after the level drops, and the look-ahead delays the signal so the gate is open before a transient arrives. Once open it closes only when the level falls the hysteresis under the threshold, so a level around the threshold does not make it chatter. A key connected to the sidechain opens and closes it in place of the signal, a kick opening a bass; with no key, it follows the signal itself.",
-  glyph: glyphs.gate,
+  glyph: gate,
   id: "audioui.gate",
   // The look-ahead delays the signal, and so the device; off, the signal goes straight through.
   latency: (state) => (state.enabled ? state.lookaheadMs / 1000 : 0),

@@ -1,4 +1,4 @@
-import { catalog } from "@audio-ui/icons";
+import { catalog } from "@audio-ui/icons/catalog";
 
 const CATALOG_TAG = /<IconCatalog\s*\/>/g;
 

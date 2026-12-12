@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { multiband } from "@audio-ui/icons/glyphs";
 import { biquadResponse } from "@/engine/analysis";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
@@ -22,7 +22,7 @@ export type Band = (typeof BANDS)[number];
 export const multibandDevice = defineDevice({
   description:
     "Compresses three bands apart: the signal is split at two frequencies into low, mid and high, each with its own threshold and ratio, with an attack and a release shared by the three and an output gain. A loud bass does not pump the highs.",
-  glyph: glyphs.multiband,
+  glyph: multiband,
   groups: [
     { label: "Low", parameters: ["lowThresholdDb", "lowRatio"] },
     { label: "Mid", parameters: ["midThresholdDb", "midRatio"] },

@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { reverb } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { dattorro, fdn, freeverb, schroeder, spring } from "@/engine/dsp";
 import { formatFrequency } from "@/engine/format";
@@ -16,7 +16,7 @@ const NATURAL_LOG_OF_1000 = Math.log(1000);
 export const reverbDevice = defineDevice({
   description:
     "Puts the sound in a room of a type, a room, a plate, a hall, a spring, a Freeverb or a Schroeder: a tail that dies away over the decay time, starting after a pre-delay, darker as the damping closes, mixed with the dry sound.",
-  glyph: glyphs.reverb,
+  glyph: reverb,
   id: "audioui.reverb",
   name: "Reverb",
   parameters: [

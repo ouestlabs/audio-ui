@@ -1,4 +1,4 @@
-import { catalog } from "@audio-ui/icons";
+import { catalog } from "@audio-ui/icons/catalog";
 import { SearchIcon, XIcon } from "@audio-ui/icons/react";
 import * as React from "react";
 import { useIcons } from "@/components/icons/icons-context";

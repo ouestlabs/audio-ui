@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { chevronDown } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +21,7 @@ export function MenuCaret() {
       aria-hidden="true"
       className="size-3 text-muted-foreground"
       data-icon="inline-end"
-      glyph={glyphs.chevronDown}
+      glyph={chevronDown}
     />
   );
 }

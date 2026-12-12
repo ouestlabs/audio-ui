@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { chevronDown } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ComponentProps,
@@ -91,7 +91,7 @@ function NoteEditMenuTrigger({
       }
     >
       {children}
-      <GlyphIcon glyph={glyphs.chevronDown} />
+      <GlyphIcon glyph={chevronDown} />
     </DropdownMenuTrigger>
   );
 }

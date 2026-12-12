@@ -1,4 +1,18 @@
-import { type Glyph, glyphs } from "@audio-ui/icons";
+import type { Glyph } from "@audio-ui/icons";
+import {
+  beat,
+  cassetteTape,
+  envelope as envelopeGlyph,
+  faders as fadersGlyph,
+  lfo,
+  lowpass,
+  magnet,
+  speaker,
+  stems,
+  tone,
+  tremolo,
+  waveSine,
+} from "@audio-ui/icons/glyphs";
 import { biquadResponse } from "@/engine/analysis";
 import type {
   ChoiceParameter,
@@ -292,19 +306,19 @@ export interface Section {
 
 /** The glyphs of the sections' titles, by the instruments' groups: a wave for the oscillators, the filter's response, the envelope's shape, the vibrato's LFO, a speaker for the output, and so on, by what each holds. */
 const SECTION_GLYPHS: Readonly<Record<string, Glyph>> = {
-  Bow: glyphs.envelope,
-  Drawbars: glyphs.faders,
-  Envelope: glyphs.envelope,
-  Filter: glyphs.lowpass,
-  Oscillators: glyphs.waveSine,
-  Output: glyphs.speaker,
-  Percussion: glyphs.beat,
-  Pickup: glyphs.magnet,
-  Registers: glyphs.stems,
-  Tape: glyphs.cassetteTape,
-  Tone: glyphs.tone,
-  Tremolo: glyphs.tremolo,
-  Vibrato: glyphs.lfo,
+  Bow: envelopeGlyph,
+  Drawbars: fadersGlyph,
+  Envelope: envelopeGlyph,
+  Filter: lowpass,
+  Oscillators: waveSine,
+  Output: speaker,
+  Percussion: beat,
+  Pickup: magnet,
+  Registers: stems,
+  Tape: cassetteTape,
+  Tone: tone,
+  Tremolo: tremolo,
+  Vibrato: lfo,
 };
 
 /** What an instrument's panel draws in its own way beyond its groups: controls in no group on faders in a section of their own before them, or at the head of a group. Any other control in no group goes at the head of the output, as the poly synth's chorus and the organ's rotary. */

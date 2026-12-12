@@ -1,4 +1,5 @@
-import { glyphs, type IconEntry, toSvg } from "@audio-ui/icons";
+import { glyphs, toSvg } from "@audio-ui/icons";
+import type { IconEntry } from "@audio-ui/icons/catalog";
 import { ChevronDownIcon, icons } from "@audio-ui/icons/react";
 import * as React from "react";
 import {
@@ -21,23 +22,32 @@ import { cn } from "@/lib/utils";
 
 const COPIED_MS = 1500;
 
+/** Glyphs whose name a file cannot declare as it is: a reserved word, or the page's `window`. */
+const RESERVED = new Set(["package", "window"]);
+
+/** The name a file gives a glyph it imports: its own, or `<name>Glyph` where that one is taken. */
+const localOf = (entry: IconEntry) =>
+  RESERVED.has(entry.glyph) ? `${entry.glyph}Glyph` : entry.glyph;
+
 /** The lines that bring an icon into a file of each framework, as the usage page writes them. */
 function importOf(entry: IconEntry, framework: FrameworkId) {
   if (framework === "react") {
     return `import { ${entry.component} } from "@audio-ui/icons/react";`;
   }
+  const local = localOf(entry);
+  const glyph = `import { ${local === entry.glyph ? local : `${entry.glyph} as ${local}`} } from "@audio-ui/icons/glyphs";`;
   if (framework === "vue") {
-    return 'import { glyphs } from "@audio-ui/icons";\nimport { iconVNode } from "@audio-ui/icons/vue";';
+    return `${glyph}\nimport { iconVNode } from "@audio-ui/icons/vue";`;
   }
   if (framework === "svelte") {
-    return 'import { glyphs, toSvg } from "@audio-ui/icons";';
+    return `import { toSvg } from "@audio-ui/icons";\n${glyph}`;
   }
-  return 'import { glyphs } from "@audio-ui/icons";\nimport { iconElement } from "@audio-ui/icons/dom";';
+  return `${glyph}\nimport { iconElement } from "@audio-ui/icons/dom";`;
 }
 
 /** The code that draws an icon in each framework at a size, its import above it. */
 function usageOf(entry: IconEntry, framework: FrameworkId, size: IconSize) {
-  const glyph = `glyphs.${entry.glyph}`;
+  const glyph = localOf(entry);
   if (framework === "react") {
     return `${importOf(entry, framework)}\n\n<${entry.component} size={${size}} />`;
   }
@@ -45,7 +55,7 @@ function usageOf(entry: IconEntry, framework: FrameworkId, size: IconSize) {
     return `${importOf(entry, framework)}\n\nconst ${entry.component} = () => iconVNode(${glyph}, { size: ${size} });`;
   }
   if (framework === "svelte") {
-    return `<script>\n  ${importOf(entry, framework)}\n</script>\n\n{@html toSvg(${glyph}, { size: ${size} })}`;
+    return `<script>\n  ${importOf(entry, framework).replaceAll("\n", "\n  ")}\n</script>\n\n{@html toSvg(${glyph}, { size: ${size} })}`;
   }
   return `${importOf(entry, framework)}\n\nelement.append(iconElement(${glyph}, { size: ${size} }));`;
 }
@@ -190,8 +200,7 @@ function IconDetails({ entry }: { entry: IconEntry }) {
 
   const Icon = icons[entry.name as keyof typeof icons];
   const svg = toSvg(glyphs[entry.glyph], { size });
-  const name =
-    framework === "react" ? entry.component : `glyphs.${entry.glyph}`;
+  const name = framework === "react" ? entry.component : entry.glyph;
   const copySvg = React.useCallback(() => copy(svg, "SVG copied"), [copy, svg]);
   const codeCopied = ["Usage copied", "Import copied", "Name copied"].includes(
     copied

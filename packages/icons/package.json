@@ -30,30 +30,42 @@
   "exports": {
     ".": {
       "types": "./dist/core/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/core/index.js"
+    },
+    "./glyphs": {
+      "types": "./dist/core/glyphs.d.ts",
+      "import": "./dist/core/glyphs.js"
+    },
+    "./audiojs": {
+      "types": "./dist/core/audiojs.d.ts",
+      "import": "./dist/core/audiojs.js"
+    },
+    "./catalog": {
+      "types": "./dist/core/catalog.d.ts",
+      "import": "./dist/core/catalog.js"
     },
     "./react": {
       "types": "./dist/providers/react/index.d.ts",
-      "import": "./dist/react.js"
+      "import": "./dist/providers/react/index.js"
     },
     "./vue": {
       "types": "./dist/providers/vue/index.d.ts",
-      "import": "./dist/vue.js"
+      "import": "./dist/providers/vue/index.js"
     },
     "./dom": {
       "types": "./dist/providers/dom/index.d.ts",
-      "import": "./dist/dom.js"
+      "import": "./dist/providers/dom/index.js"
     }
   },
-  "module": "dist/index.js",
+  "module": "dist/core/index.js",
   "types": "dist/core/index.d.ts",
   "files": [
     "dist"
   ],
   "scripts": {
-    "build:pkg": "bunx --bun tsup && tsc -p tsconfig.build.json",
+    "build:pkg": "rm -rf dist && tsc -p tsconfig.build.json",
     "clean": "rm -rf dist node_modules .turbo",
-    "dev": "bunx --bun tsup --watch",
+    "dev": "tsc -p tsconfig.build.json --watch",
     "lint": "biome check --write .",
     "lint:fix": "biome check --write --unsafe .",
     "test": "bun test"
@@ -62,10 +74,10 @@
     "@types/bun": "1.4.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "esbuild": "^0.28.2",
     "happy-dom": "21.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "tsup": "^8.5.0",
     "typescript": "^7.0.2",
     "vue": "^3.5.45"
   },

@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { midSide } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
 import { MID_SIDE_KERNELS } from "@/engine/kernels";
@@ -16,7 +16,7 @@ const PASS_HZ = 10;
 export const midSideDevice = defineDevice({
   description:
     "Sets the centre and the sides of a stereo signal apart: the mid is what both channels share and the side is what sets them apart, each with its own level in dB. Widen makes sides first, even from a mono sound: Haas delays the right channel a few milliseconds, Detune shifts the left up and the right down a few cents. Bass mono takes the lows out of the side, so everything under that frequency sits in the centre.",
-  glyph: glyphs.midSide,
+  glyph: midSide,
   id: "audioui.mid-side",
   name: "Mid/side",
   parameters: [

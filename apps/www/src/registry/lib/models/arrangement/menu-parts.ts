@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { check, droplet } from "@audio-ui/icons/glyphs";
 import "@ui-sdk/web/color-picker";
 import "@ui-sdk/web/menu";
 import "@ui-sdk/web/popover";
@@ -81,7 +81,7 @@ export const indicator = () =>
   make(
     "ui-menu-item-indicator",
     "absolute inset-e-2 flex size-4 items-center justify-center",
-    [glyphOf(glyphs.check)]
+    [glyphOf(check)]
   );
 
 /** A line between two groups of a menu's items. */
@@ -147,14 +147,9 @@ export function colorChoice(menu: HTMLElement, pick: (wanted: string) => void) {
   /** The colour of what the menu is open on, and the one its item was chosen for. */
   let now: string | null = null;
   let asked: string | null | undefined;
-  const item = itemOf(
-    { glyph: glyphs.droplet, label: "Colour…" },
-    "",
-    "color",
-    () => {
-      asked = now;
-    }
-  );
+  const item = itemOf({ glyph: droplet, label: "Colour…" }, "", "color", () => {
+    asked = now;
+  });
   const input = make(
     "input",
     "h-7 w-full min-w-0 rounded-md style-lyra:rounded-none border border-input bg-transparent px-2 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"

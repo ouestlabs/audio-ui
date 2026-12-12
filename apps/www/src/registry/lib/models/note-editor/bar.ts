@@ -1,4 +1,13 @@
-import { type Glyph, glyphs } from "@audio-ui/icons";
+import type { Glyph } from "@audio-ui/icons";
+import {
+  ellipsis,
+  fold as foldGlyph,
+  headphones,
+  midiNotes,
+  pencil,
+  scale as scaleGlyph,
+  velocity,
+} from "@audio-ui/icons/glyphs";
 import {
   ariaKeyshortcuts,
   formatShortcut,
@@ -233,7 +242,7 @@ export function bindNoteTools(
     reason: "press",
     source: (event as MouseEvent).detail === 0 ? "keyboard" : "mouse",
   });
-  const draw = toolOf(SWITCH, glyphs.pencil, "Draw");
+  const draw = toolOf(SWITCH, pencil, "Draw");
   draw.setAttribute("aria-label", "Draw mode");
   draw.setAttribute("aria-keyshortcuts", ariaKeyshortcuts(drawShortcuts.draw));
   draw.addEventListener("click", (event) => tools.mode(undefined, by(event)));
@@ -247,18 +256,18 @@ export function bindNoteTools(
   ]);
   drawHinted.setAttribute("shortcut", drawShortcuts.draw);
 
-  const fold = toolOf(SWITCH, glyphs.fold, "Fold");
+  const fold = toolOf(SWITCH, foldGlyph, "Fold");
   fold.setAttribute("aria-label", "Fold rows");
   fold.addEventListener("click", (event) => tools.fold(undefined, by(event)));
 
-  const preview = toolOf(SWITCH, glyphs.headphones, "Preview");
+  const preview = toolOf(SWITCH, headphones, "Preview");
   preview.setAttribute("aria-label", "Preview notes");
   preview.addEventListener("click", (event) =>
     tools.preview(undefined, by(event))
   );
 
   const scaleSaid = make("span", "");
-  const scaleButton = toolOf(SWITCH, glyphs.scale, scaleSaid);
+  const scaleButton = toolOf(SWITCH, scaleGlyph, scaleSaid);
   const scaled = scaleItems(tools);
   const [lit, ...scaleSubs] = scaled.items;
   const scaleMenu = menuOf(scaleButton, "Scale", [
@@ -268,7 +277,7 @@ export function bindNoteTools(
   ]);
   const laned = laneItems(tools);
   const lanesMenu = menuOf(
-    toolOf(TOOL, glyphs.velocity, "Lanes"),
+    toolOf(TOOL, velocity, "Lanes"),
     "Lanes",
     laned.items
   );
@@ -276,7 +285,7 @@ export function bindNoteTools(
   gridHost.setAttribute(GRID_HOST, "");
   const noted = noteCommandItems(commands, notes);
   const notesMenu = menuOf(
-    toolOf(TOOL, glyphs.midiNotes, "Notes"),
+    toolOf(TOOL, midiNotes, "Notes"),
     "Notes",
     noted.items
   );
@@ -310,7 +319,7 @@ export function bindNoteTools(
   const lanesSaid = make("span", SAID);
   const gridSaid = make("span", SAID);
   const notesSaid = make("span", SAID);
-  const moreButton = toolOf(TOOL, glyphs.ellipsis);
+  const moreButton = toolOf(TOOL, ellipsis);
   moreButton.setAttribute("aria-label", "More note tools");
   const more = menuOf(moreButton, "Note tools", [
     drawItem,

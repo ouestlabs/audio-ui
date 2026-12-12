@@ -33,9 +33,10 @@ How to pick, install and wire audio/ui components in React, for AI agents and LL
    - 2.4 [Focus and hit areas](#24-focus-and-hit-areas)
 3. [Styling](#3-styling): **MEDIUM**
    - 3.1 [Headless primitives: style by state](#31-headless-primitives-style-by-state)
-   - 3.2 [Registry components: props before className](#32-registry-components-props-before-classname)
-   - 3.3 [Semantic tokens only](#33-semantic-tokens-only)
-   - 3.4 [Edit your copy, never the package](#34-edit-your-copy-never-the-package)
+   - 3.2 [Import a glyph by its name](#32-import-a-glyph-by-its-name)
+   - 3.3 [Registry components: props before className](#33-registry-components-props-before-classname)
+   - 3.4 [Semantic tokens only](#34-semantic-tokens-only)
+   - 3.5 [Edit your copy, never the package](#35-edit-your-copy-never-the-package)
 4. [AI Control](#4-ai-control): **MEDIUM**
    - 4.1 [Keep the person in charge](#41-keep-the-person-in-charge)
    - 4.2 [Schemas come from the instance](#42-schemas-come-from-the-instance)
@@ -467,7 +468,34 @@ import { Knob } from "@/components/audio-ui/knob/react"; // installed with `npx 
 </Knob.Root>
 ```
 
-### 3.2 Registry components: props before className
+### 3.2 Import a glyph by its name
+
+**Impact: MEDIUM (a page ships the icons it draws, not the whole set)**
+
+`@audio-ui/icons/glyphs` exports each glyph under its own name, and a bundler keeps only those a file imports. The `glyphs` object of `@audio-ui/icons` holds the whole set: one glyph read from it ships all of them, about 130 KB minified for a play button.
+
+**Incorrect:**
+
+```tsx
+import { glyphs } from "@audio-ui/icons";
+import { GlyphIcon } from "@audio-ui/icons/react";
+
+<GlyphIcon className="size-4" glyph={glyphs.loop} />
+```
+
+**Correct:**
+
+```tsx
+import { loop } from "@audio-ui/icons/glyphs";
+import { GlyphIcon, PlayIcon } from "@audio-ui/icons/react";
+
+<GlyphIcon className="size-4" glyph={loop} />
+<PlayIcon className="size-4" /> {/* a named icon imports its glyph alone */}
+```
+
+A name the file already uses takes an alias: `import { loop as loopGlyph } from "@audio-ui/icons/glyphs"`.
+
+### 3.3 Registry components: props before className
 
 **Impact: MEDIUM (keeps proportions and theme)**
 
@@ -492,7 +520,7 @@ import { Knob } from "@/components/audio-ui/knob";
 
 `className` is for layout around the component (grid placement, margins). If a look needs a change the props don't offer, edit the copied file: it belongs to the project.
 
-### 3.3 Semantic tokens only
+### 3.4 Semantic tokens only
 
 **Impact: MEDIUM (themes and dark mode keep working)**
 
@@ -512,7 +540,7 @@ import { Knob } from "@/components/audio-ui/knob";
 </div>
 ```
 
-### 3.4 Edit your copy, never the package
+### 3.5 Edit your copy, never the package
 
 **Impact: LOW (upgrades keep working)**
 

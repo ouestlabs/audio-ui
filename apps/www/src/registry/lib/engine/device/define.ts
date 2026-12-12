@@ -100,7 +100,7 @@ export interface DeviceDefinition<
 > {
   /** What it does, in a line: what a catalog or an agent shows. */
   description: string;
-  /** The glyph that stands for it where it is listed and on its panel: one of `glyphs` from `@audio-ui/icons`, or one drawn the same way. */
+  /** The glyph that stands for it where it is listed and on its panel: one of `@audio-ui/icons/glyphs`, imported by its name, or one drawn the same way. */
   glyph?: Glyph;
   /** How a panel gathers the parameters, in the order drawn. A parameter in no group follows them. @default [] */
   groups?: readonly DeviceGroup<NoInfer<Parameters>[number]["id"]>[];

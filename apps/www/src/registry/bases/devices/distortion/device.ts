@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { distortion as distortionGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { distortion } from "@/engine/dsp";
 import { formatFrequency } from "@/engine/format";
@@ -20,7 +20,7 @@ export const TABLE_DOMAIN = 100;
 export const distortionDevice = defineDevice({
   description:
     "Bends the sound: the drive pushes the signal into a curve (a tanh or a cubic soft clip, a hard clip or a wavefold), the tone closes the highs after it, mixed with the clean sound at an output level.",
-  glyph: glyphs.distortion,
+  glyph: distortionGlyph,
   id: "audioui.distortion",
   // The shaper oversamples 4x and the dry path waits as long: the delay is the same on or off.
   latency: (_state, sampleRate) => oversamplingSeconds("4x", sampleRate),

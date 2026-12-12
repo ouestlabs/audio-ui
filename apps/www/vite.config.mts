@@ -36,6 +36,9 @@ const PRIMITIVE_IMPORT = /^@\/primitives\/([a-z-]+)$/;
 // Each entry of the icons, as its source in packages/icons: the deploy builds no dist of the package.
 const ICON_SOURCES = {
   "@audio-ui/icons": "core/index.ts",
+  "@audio-ui/icons/audiojs": "core/audiojs.ts",
+  "@audio-ui/icons/catalog": "core/catalog.ts",
+  "@audio-ui/icons/glyphs": "core/glyphs.ts",
   "@audio-ui/icons/dom": "providers/dom/index.ts",
   "@audio-ui/icons/react": "providers/react/index.tsx",
   "@audio-ui/icons/vue": "providers/vue/index.ts",

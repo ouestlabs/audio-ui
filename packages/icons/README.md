@@ -6,9 +6,16 @@ Icons for audio interfaces: a knob, a fader, a rack unit, a piano, the shape of 
 npm install @audio-ui/icons
 ```
 
-`@audio-ui/icons` is data and works with any framework, or none: the glyphs, the catalog, `toSvg` and `draw`. A provider turns the core's drawing into the elements of one framework, and lives in `src/providers/<name>`:
+The package is data and works with any framework, or none. Each entry is its own module, so a bundler keeps what a file imports and nothing else:
 
-- `@audio-ui/icons/react`: the React 19 components
+- `@audio-ui/icons/glyphs`: every glyph, each a named export (`import { knob } from "@audio-ui/icons/glyphs"`)
+- `@audio-ui/icons`: `toSvg`, `draw`, `curveGlyph` and the types
+- `@audio-ui/icons/catalog`: every icon's name, category and search words, for a picker
+- `@audio-ui/icons/audiojs`: the glyphs of audio.js's modules alone
+
+`@audio-ui/icons` still exports `glyphs`, every glyph in one object, and the catalog: a glyph read from that object ships the whole set. A provider turns the core's drawing into the elements of one framework, and lives in `src/providers/<name>`:
+
+- `@audio-ui/icons/react`: the React 19 components, each of which imports its own glyph alone
 - `@audio-ui/icons/vue`: `iconVNode(glyph, options)`, a Vue node for a render function
 - `@audio-ui/icons/dom`: `iconElement(glyph, options)`, an `<svg>` element, for a custom element or any code that writes the DOM
 
@@ -19,13 +26,13 @@ import { KnobIcon } from "@audio-ui/icons/react";
 ```
 
 ```ts
-import { glyphs } from "@audio-ui/icons";
+import { loop } from "@audio-ui/icons/glyphs";
 import { iconElement } from "@audio-ui/icons/dom";
 
-button.append(iconElement(glyphs.loop, { className: "size-4" }));
+button.append(iconElement(loop, { className: "size-4" }));
 ```
 
-An icon takes the color of its text (`currentColor`), is `1em` wide unless `size` says otherwise, and is named for what it draws: `KnobIcon`, `TracksIcon`, `WaveSineIcon`, `LowpassIcon`. An icon's name is in kebab-case, as the common icon sets name the same picture (`chevron-right`, `x`, `fast-forward`), and audio.js's for its modules (`pcm-convert`): its glyph is the name in camelCase (`glyphs.fastForward`), its component the name in PascalCase with `Icon` after (`FastForwardIcon`). `GlyphIcon` draws a glyph given as data, one of `glyphs` picked by name or one of an app's own: `<GlyphIcon glyph={glyphs.loop} />`. React and Vue are optional peer dependencies: without them, only the data is used.
+An icon takes the color of its text (`currentColor`), is `1em` wide unless `size` says otherwise, and is named for what it draws: `KnobIcon`, `TracksIcon`, `WaveSineIcon`, `LowpassIcon`. An icon's name is in kebab-case, as the common icon sets name the same picture (`chevron-right`, `x`, `fast-forward`), and audio.js's for its modules (`pcm-convert`): its glyph is the name in camelCase (`fastForward`), its component the name in PascalCase with `Icon` after (`FastForwardIcon`). `GlyphIcon` draws a glyph given as data, one of the set imported by its name or one of an app's own: `<GlyphIcon glyph={loop} />`. React and Vue are optional peer dependencies: without them, only the data is used.
 
 A glyph can name a shape with `data-part`, as the metronome names its `needle`. Every provider takes `parts`, the attributes of those shapes, so an app can animate one:
 
@@ -54,11 +61,13 @@ Every glyph is drawn in one style: a 1.5 line, square ends where it draws a soun
 ## Without React
 
 ```ts
-import { catalog, draw, glyphs, toSvg } from "@audio-ui/icons";
+import { draw, toSvg } from "@audio-ui/icons";
+import { catalog } from "@audio-ui/icons/catalog";
+import { knob } from "@audio-ui/icons/glyphs";
 
-toSvg(glyphs.knob, { size: 24 }); // the text of an SVG file
+toSvg(knob, { size: 24 }); // the text of an SVG file
 catalog; // every icon, with its category and the words to find it by
-draw(glyphs.knob, "knob"); // the same drawing as plain nodes, for Vue, Svelte or a custom element to render
+draw(knob, "knob"); // the same drawing as plain nodes, for Vue, Svelte or a custom element to render
 ```
 
 `draw` returns `{ nodes, strokeWidth }`: each node is `{ tag, attrs, children? }`, and the SVG's own attributes (`viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, round caps and joins) are the same for every icon. The second argument names the masks of a glyph that hides part of itself, so give each icon of a page its own.
@@ -67,7 +76,7 @@ The [Icons page](https://www.audio-ui.dev/icons) lets you search the catalog, pi
 
 ## Adding a glyph
 
-A glyph is computed from what it draws: a filter from its transfer function, a sound from its peaks, an oscillator from one period of its wave. Write its picture in `scripts/glyphs/` (`controls.ts`, `editors.ts`, `chrome.ts`, `mixing.ts`, `sound.ts`), under its name in camelCase, in the field 2 to 22 of the 24 grid, with the helpers of `kit.ts`, then run `bun scripts/glyphs/build.ts` and the formatter: it writes `src/core/glyphs.ts` and `src/core/audiojs.ts`, which are never edited by hand. Add the glyph's entry to `src/core/catalog.ts`, under its name in kebab-case, and its icon to the React provider (`src/providers/react/index.tsx`).
+A glyph is computed from what it draws: a filter from its transfer function, a sound from its peaks, an oscillator from one period of its wave. Write its picture in `scripts/glyphs/` (`controls.ts`, `editors.ts`, `chrome.ts`, `mixing.ts`, `sound.ts`), under its name in camelCase, in the field 2 to 22 of the 24 grid, with the helpers of `kit.ts`, then run `bun scripts/glyphs/build.ts` and the formatter: it writes `src/core/glyphs.ts` and `src/core/audiojs.ts`, which are never edited by hand. Every shape of a written glyph is a call marked `/* @__PURE__ */`, so a bundler drops the glyphs a project does not import. Add the glyph's entry to `src/core/catalog.ts`, under its name in kebab-case, and its icon to the React provider (`src/providers/react/index.tsx`): its glyph imported by name, its icon `/* @__PURE__ */ createIcon(glyph, "NameIcon")`. `src/size.test.ts` bundles one icon with esbuild, from `dist` after `build:pkg`, and fails past 2 KB gzipped.
 
 A shape is written with classes: `hl` a line, `br` a bar with square ends (`rn` keeps them round), `fl` a filled body, `ds` a dashed bound; `sf` the soft ink, `cy` the accent, `rd` red; `dk` a ground laid over the shapes before it, which hides what passes behind (`ground` leaves a gap along a curve); `ha` a point a line runs through, the ground cut around it so the line stops short of it; `part:<name>` names it for `parts`. In the core, a shape is `{ tag, attrs, ink?, kind?, cut? }`, built with `path`, `circle` and `rect`.
 

@@ -1,4 +1,9 @@
-import { type Glyph, glyphs } from "@audio-ui/icons";
+import type { Glyph } from "@audio-ui/icons";
+import {
+  chevronLeft,
+  chevronRight,
+  search as searchGlyph,
+} from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ChangeEvent,
@@ -206,7 +211,7 @@ function DeviceBrowser({
         onClick={unfold}
         type="button"
       >
-        <GlyphIcon aria-hidden="true" glyph={glyphs.chevronRight} />
+        <GlyphIcon aria-hidden="true" glyph={chevronRight} />
         <span className="rotate-180 font-medium text-xs [writing-mode:vertical-rl]">
           Library
         </span>
@@ -237,14 +242,14 @@ function DeviceBrowser({
             onClick={fold}
             type="button"
           >
-            <GlyphIcon aria-hidden="true" glyph={glyphs.chevronLeft} />
+            <GlyphIcon aria-hidden="true" glyph={chevronLeft} />
           </button>
         ) : null}
       </div>
       <div className="shrink-0 border-b p-1.5">
         <InputGroup className="h-7">
           <InputGroupAddon>
-            <GlyphIcon aria-hidden="true" glyph={glyphs.search} />
+            <GlyphIcon aria-hidden="true" glyph={searchGlyph} />
           </InputGroupAddon>
           <InputGroupInput
             aria-controls={listId}

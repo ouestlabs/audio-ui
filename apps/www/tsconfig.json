@@ -38,6 +38,9 @@
         "./src/registry/lib/models/*.ts"
       ],
       "@audio-ui/icons": ["../../packages/icons/src/core/index.ts"],
+      "@audio-ui/icons/audiojs": ["../../packages/icons/src/core/audiojs.ts"],
+      "@audio-ui/icons/catalog": ["../../packages/icons/src/core/catalog.ts"],
+      "@audio-ui/icons/glyphs": ["../../packages/icons/src/core/glyphs.ts"],
       "@audio-ui/icons/react": [
         "../../packages/icons/src/providers/react/index.tsx"
       ],

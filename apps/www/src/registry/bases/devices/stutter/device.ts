@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { stutter as stutterGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { STUTTER_KERNELS } from "@/engine/kernels";
 import {
@@ -16,7 +16,7 @@ import {
 export const stutterDevice = defineDevice({
   description:
     "Repeats the sound: at the start of every interval it catches a slice and plays it again and again until the interval ends, each repeat quieter by the decay, the lengths in note values of the tempo. Turning it on catches a slice at once.",
-  glyph: glyphs.stutter,
+  glyph: stutterGlyph,
   id: "audioui.stutter",
   name: "Stutter",
   parameters: [

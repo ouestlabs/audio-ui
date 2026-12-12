@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { glyphs } from "@audio-ui/icons";
+import { loop, metronome, pause, play, skipBack } from "@audio-ui/icons/glyphs";
 import { iconVNode } from "@audio-ui/icons/vue";
 import { type FunctionalComponent, onUnmounted } from "vue";
 import { createSilentPlayer } from "@/primitives/transport";
@@ -32,9 +32,12 @@ onUnmounted(() => {
   cancelAnimationFrame(frame);
 });
 
+/** The glyphs the demo draws, by name. */
+const GLYPHS = { loop, metronome, pause, play, skipBack };
+
 /** A glyph of the package. */
-const Glyph: FunctionalComponent<{ name: keyof typeof glyphs }> = ({ name }) =>
-  iconVNode(glyphs[name], { parts: NEEDLE });
+const Glyph: FunctionalComponent<{ name: keyof typeof GLYPHS }> = ({ name }) =>
+  iconVNode(GLYPHS[name], { parts: NEEDLE });
 Glyph.props = ["name"];
 </script>
 

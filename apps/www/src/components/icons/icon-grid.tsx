@@ -1,4 +1,4 @@
-import { categories, type IconEntry } from "@audio-ui/icons";
+import { categories, type IconEntry } from "@audio-ui/icons/catalog";
 import { icons } from "@audio-ui/icons/react";
 import { createParts } from "@ui-sdk/react/primitive";
 import * as React from "react";
