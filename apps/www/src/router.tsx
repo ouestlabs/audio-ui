@@ -18,5 +18,7 @@ export function getRouter() {
     scrollRestoration: true,
     // The page scrolls in the frame's panel, not the window (framed-layout.tsx).
     scrollToTopSelectors: ['[data-scroll-restoration-id="page"]'],
+    // The same empty nonce the browser reads from the page's `csp-nonce` meta (__root.tsx), so server and client render the same tags.
+    ssr: { nonce: "" },
   });
 }

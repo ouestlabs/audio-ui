@@ -235,6 +235,8 @@ export const Route = createRootRoute({
     ],
     meta: [
       { charSet: "utf-8" },
+      // Without a nonce, ui-sdk writes its styles as adopted sheets rather than a `<style>` in the head, which React would hydrate in place of the page's own.
+      { property: "csp-nonce" },
       { content: "width=device-width, initial-scale=1", name: "viewport" },
       // The colors of both themes go with it, for the script that picks one before the first paint (COLOR_SCHEME_CLASS_SCRIPT).
       {
