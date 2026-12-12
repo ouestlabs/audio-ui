@@ -95,15 +95,18 @@ export interface TimelineValues {
   zoom: number | null;
 }
 
-/** The zoom as the timeline last reported it: held outside React, so a zoom does not render the timeline, only what reads it. */
+/** The zoom as the timeline last reported it, or the source that holds it: outside React, so a zoom does not render the timeline, only what reads it. */
 interface ZoomStore {
-  get: () => number | null;
+  getSnapshot: () => number | null;
   subscribe: (listener: () => void) => () => void;
 }
 const TimelineValuesContext = createContext<
   (Omit<TimelineValues, "zoom"> & { zoom: ZoomStore }) | null
 >(null);
-const neverZoomed: ZoomStore = { get: () => null, subscribe: () => noop };
+const neverZoomed: ZoomStore = {
+  getSnapshot: () => null,
+  subscribe: () => noop,
+};
 function noop() {
   /* nothing to stop */
 }
@@ -113,7 +116,7 @@ export function useTimelineValues(): TimelineValues | null {
   const context = use(TimelineValuesContext);
   const zoom = useSyncExternalStore(
     (context?.zoom ?? neverZoomed).subscribe,
-    (context?.zoom ?? neverZoomed).get,
+    (context?.zoom ?? neverZoomed).getSnapshot,
     () => null
   );
   return context ? { ...context, zoom } : null;
@@ -162,12 +165,12 @@ function Timeline({
     rulers: new Set(),
     tracks: new Map(),
   });
-  // The zoom is reported to whoever reads it (a piano roll over this timeline) through a store: it is not a state, so a zoom does not render the timeline.
+  // The zoom is reported to whoever reads it (a piano roll over this timeline) through a store, or the source that holds it: it is not a state, so a zoom does not render the timeline.
   const zoomed = useRef<number | null>(zoom ?? defaultZoom ?? null);
   const listeners = useRef(new Set<() => void>());
   const zoomStore = useMemo<ZoomStore>(
     () => ({
-      get: () => zoomed.current,
+      getSnapshot: () => zoomed.current,
       subscribe: (listener) => {
         listeners.current.add(listener);
         return () => {
@@ -203,6 +206,7 @@ function Timeline({
     snapStep,
     source,
     step,
+    zoomSource,
   } = props;
   const values = useMemo(
     () => ({
@@ -213,7 +217,7 @@ function Timeline({
       snapStep,
       source,
       step,
-      zoom: zoomStore,
+      zoom: zoomSource ?? zoomStore,
     }),
     [
       duration,
@@ -223,6 +227,7 @@ function Timeline({
       snapStep,
       source,
       step,
+      zoomSource,
       zoomStore,
     ]
   );

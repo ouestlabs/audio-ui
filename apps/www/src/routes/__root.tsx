@@ -59,13 +59,29 @@ import fontsCss from "@/styles/fonts.css?url";
 import globalsCss from "@/styles/globals.css?url";
 
 const posthogKey = import.meta.env.VITE_PUBLIC_POSTHOG_KEY;
+/**
+ * The live demos: every preview's panel, and the home's editor. They change
+ * the page at every frame and are hit to be played: recorded and
+ * autocaptured, their changes and clicks cost the main thread as much as
+ * React does during a zoom of the arrangement. A session shows them as a box.
+ */
+const DEMOS = '[data-slot="preview"], [data-demo]';
 /** PostHog reads through the site's own address (/ingest), so blockers leave it be; it is off in development and without a key. */
 const POSTHOG_OPTIONS: Partial<PostHogConfig> = {
   api_host: "/ingest",
+  // A custom list replaces PostHog's own, which it keeps here.
+  autocapture: {
+    css_selector_ignorelist: [
+      ".ph-no-autocapture",
+      "[data-ph-no-autocapture]",
+      DEMOS,
+    ],
+  },
   capture_exceptions: true,
   defaults: "2026-01-30",
   // A drum pad is there to be hit fast: that is playing, not a rage click.
-  rageclick: { css_selector_ignorelist: [".cn-pad-item"] },
+  rageclick: { css_selector_ignorelist: [DEMOS] },
+  session_recording: { blockSelector: DEMOS },
   ui_host: "https://us.posthog.com",
 };
 

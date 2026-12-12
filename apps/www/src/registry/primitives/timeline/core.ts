@@ -163,6 +163,9 @@ export type DescribePosition = (value: number, duration: number) => string;
 /** A live position, in the timeline's units. */
 export type PositionSource = Source<number>;
 
+/** A zoom held outside the timeline, such as a time axis several views read: px per unit, or `null` while it fits. */
+export type ZoomSource = Source<number | null>;
+
 /** How the viewport is scrolled and zoomed, as last laid out. */
 export interface ViewportMetrics {
   /** Where value 0 sits in the scrolled content, in px. */
@@ -243,6 +246,12 @@ export interface TimelinePrimitiveOptions {
   /** Quarter notes a minute from the start, which the ruler's time is read at. @default 120 */
   tempo?: number;
   zoom?: number | null;
+  /**
+   * The zoom held outside, which the timeline follows with no render: a zoom
+   * step goes to `onZoomChange`, and the timeline zooms once the source says
+   * so. Over `zoom` and `defaultZoom`.
+   */
+  zoomSource?: ZoomSource;
 }
 
 export interface MarkChangeDetails extends ChangeDetails {
@@ -464,7 +473,7 @@ function viewOf(options: TimelinePrimitiveOptions): TimelineSnapshot {
   return createTimelineController({
     ...adjustOptions(options),
     position: options.position,
-    zoom: options.zoom,
+    zoom: options.zoomSource ? options.zoomSource.getSnapshot() : options.zoom,
   }).getSnapshot();
 }
 
@@ -561,11 +570,13 @@ export const timeline: TimelinePrimitive = definePrimitive({
             reason: details.reason,
           });
         },
-        onZoomChange: (zoom, details) =>
-          change("zoom", zoom, {
-            event: details.event,
-            reason: details.reason,
-          }),
+        onZoomChange: (zoom, details) => {
+          const reported = { event: details.event, reason: details.reason };
+          // A zoom held outside changes when its owner sets the source, which the store then follows.
+          return options().zoomSource
+            ? !dispatch(context, "onZoomChange", zoom, reported)
+            : change("zoom", zoom, reported);
+        },
         position: held.position,
         zoom: held.zoom,
       });
@@ -573,6 +584,32 @@ export const timeline: TimelinePrimitive = definePrimitive({
     };
     configure();
     context.onOptions(configure);
+    // A zoom held outside: the store takes it whenever it changes, and the parts follow the store with no render.
+    let zoomFollowed: ZoomSource | undefined;
+    let unfollowZoom: () => void = noop;
+    const followZoom = () => {
+      const source = options().zoomSource;
+      if (source === zoomFollowed) {
+        return;
+      }
+      unfollowZoom();
+      zoomFollowed = source;
+      if (!source) {
+        unfollowZoom = noop;
+        return;
+      }
+      const take = () => {
+        const zoom = source.getSnapshot();
+        if (context.store.get().zoom !== zoom) {
+          context.store.set({ zoom });
+        }
+      };
+      unfollowZoom = source.subscribe(take);
+      take();
+    };
+    followZoom();
+    context.onOptions(followZoom);
+    context.onDestroy(() => unfollowZoom());
     // A zoom that was given and is not any more goes back to where the timeline began: to the fit, or its default.
     let zoomGiven = options().zoom !== undefined;
     context.onOptions(() => {
@@ -1068,6 +1105,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     tempo: "number",
     tempi: "value",
     zoom: "value",
+    zoomSource: "value",
   },
   slots: (slot) => {
     const trackView = (api: TimelineApi, props: object) =>

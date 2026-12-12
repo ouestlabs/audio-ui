@@ -251,6 +251,19 @@ export function timelineSuite(framework: string, mount: MountTimeline) {
       zoomed.unmount();
     });
 
+    test("a zoom held outside sets the unit, and its changes need no render", async () => {
+      const zoom = createSource<number | null>(20);
+      const p = await render(mount, {}, { zoomSource: zoom });
+      expect(styleOf(p.ruler)).toContain("--timeline-unit: 20px");
+      await p.act(() => zoom.set(40));
+      expect(styleOf(p.ruler)).toContain("--timeline-unit: 40px");
+      expect(p.root.hasAttribute("data-fitted")).toBe(false);
+      await p.act(() => zoom.set(null));
+      expect(styleOf(p.ruler)).toContain("--timeline-unit: calc(100% / 100)");
+      expect(p.root.hasAttribute("data-fitted")).toBe(true);
+      p.unmount();
+    });
+
     test("a press on the ruler seeks, a drag scrubs, and the end commits", async () => {
       const p = await render(mount);
       await p.act(() => {

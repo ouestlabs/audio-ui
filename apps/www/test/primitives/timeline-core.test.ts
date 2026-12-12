@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { checkServer, mount } from "@ui-sdk/core/testing";
+import { createSource } from "@/registry/primitives/primitive";
 import {
   type PositionSource,
   timeline,
@@ -241,6 +242,45 @@ describe("the timeline's zoom", () => {
     } finally {
       view.unmount();
     }
+  });
+
+  it("asks the owner of a zoom held outside, and zooms when it changes", () => {
+    const held = createSource<number | null>(50);
+    const { view, zooms } = make({ zoomSource: held });
+    try {
+      const details = {
+        cancel: () => undefined,
+        event: new Event("x"),
+        reason: "keyboard",
+      } as never;
+      expect(view.api.controller.zoomTo(100, details)).toBe(true);
+      expect(zooms).toStrictEqual([{ reason: "keyboard", value: 100 }]);
+      expect(view.api.zoom.get()).toBe(50);
+      held.set(100);
+      expect(view.api.zoom.get()).toBe(100);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("stops following a zoom held outside when the timeline goes", () => {
+    const held = createSource<number | null>(50);
+    let watchers = 0;
+    const counted = {
+      getSnapshot: held.getSnapshot,
+      subscribe: (listener: () => void) => {
+        watchers += 1;
+        const stop = held.subscribe(listener);
+        return () => {
+          watchers -= 1;
+          stop();
+        };
+      },
+    };
+    const { view } = make({ zoomSource: counted });
+    expect(watchers).toBe(1);
+    view.unmount();
+    expect(watchers).toBe(0);
   });
 });
 

@@ -81,6 +81,7 @@ function IndexPage() {
             "flex min-h-0 flex-col contain-size [&_.cn-audio-panel]:flex-1 [&_.cn-audio-panel]:rounded-none [&_.cn-audio-panel]:border-0 [&_.cn-audio-panel]:bg-transparent [&_[data-slot=waveform-control]]:shadow-none",
             expanded ? "flex-1" : "border-t"
           )}
+          data-demo=""
         >
           <h2 className="sr-only" id="home-editor">
             Audio editor

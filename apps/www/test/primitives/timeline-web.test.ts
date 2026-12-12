@@ -63,9 +63,13 @@ timelineSuite("custom elements", async (tree: TimelineTree) => {
   container.innerHTML = `<audio-ui-timeline ${attributes(tree.options)}>${tree.scrollbar ? `<audio-ui-timeline-scrollbar ${tree.scrollbar.label ? `aria-label='${tree.scrollbar.label}'` : ""}><audio-ui-timeline-scroll-thumb></audio-ui-timeline-scroll-thumb></audio-ui-timeline-scrollbar>` : ""}<audio-ui-timeline-viewport>${ruler}${lane}${track}</audio-ui-timeline-viewport></audio-ui-timeline>`;
   const root = container.querySelector("audio-ui-timeline") as HTMLElement & {
     source?: unknown;
+    zoomSource?: unknown;
   };
   if (tree.options.source) {
     root.source = tree.options.source;
+  }
+  if (tree.options.zoomSource) {
+    root.zoomSource = tree.options.zoomSource;
   }
   const listen = (
     type: string,

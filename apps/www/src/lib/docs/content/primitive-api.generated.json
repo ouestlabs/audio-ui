@@ -1782,6 +1782,12 @@
         "name": "zoom",
         "optional": true,
         "type": "number | null"
+      },
+      {
+        "description": "The zoom held outside, which the timeline follows with no render: a zoom step goes to `onZoomChange`, and the timeline zooms once the source says so. Over `zoom` and `defaultZoom`.",
+        "name": "zoomSource",
+        "optional": true,
+        "type": "ZoomSource"
       }
     ],
     "parts": [
