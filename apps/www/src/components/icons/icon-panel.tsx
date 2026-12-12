@@ -55,7 +55,7 @@ function usageOf(entry: IconEntry, framework: FrameworkId, size: IconSize) {
     return `${importOf(entry, framework)}\n\nconst ${entry.component} = () => iconVNode(${glyph}, { size: ${size} });`;
   }
   if (framework === "svelte") {
-    return `<script>\n  ${importOf(entry, framework).replace("\n", "\n  ")}\n</script>\n\n{@html toSvg(${glyph}, { size: ${size} })}`;
+    return `<script>\n  ${importOf(entry, framework).replaceAll("\n", "\n  ")}\n</script>\n\n{@html toSvg(${glyph}, { size: ${size} })}`;
   }
   return `${importOf(entry, framework)}\n\nelement.append(iconElement(${glyph}, { size: ${size} }));`;
 }
