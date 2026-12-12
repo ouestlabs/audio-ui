@@ -121,7 +121,7 @@ const MENU: readonly (Entry | Sub | null)[] = [
   },
   null,
   {
-    glyph: glyphs.sparkle,
+    glyph: glyphs.sparkles,
     label: "Humanize",
     run: (commands, origin) => commands.humanize(undefined, undefined, origin),
   },
@@ -144,7 +144,7 @@ const MENU: readonly (Entry | Sub | null)[] = [
   null,
   {
     entries: [
-      keyed("insertTime", glyphs.inserttime, "Insert time"),
+      keyed("insertTime", glyphs.insertTime, "Insert time"),
       keyed("duplicateTime", glyphs.duplicate, "Duplicate time"),
       keyed("deleteTime", glyphs.trash, "Delete time"),
     ],

@@ -212,7 +212,7 @@ export function mountInstrumentBarVue(
                   {
                     default: () => [
                       name,
-                      iconVNode(glyphs.chevron, {
+                      iconVNode(glyphs.chevronRight, {
                         class: INSTRUMENT_CARET_CLASS,
                       }),
                     ],
@@ -289,7 +289,7 @@ export function mountInstrumentBarVue(
                         }),
                         "data-agent-hidden": "",
                       },
-                      { default: () => iconVNode(glyphs.more) }
+                      { default: () => iconVNode(glyphs.ellipsis) }
                     ),
                     h(
                       PopoverContent,

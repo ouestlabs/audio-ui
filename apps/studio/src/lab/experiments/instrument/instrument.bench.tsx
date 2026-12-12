@@ -190,7 +190,7 @@ function InstrumentName({
           {name}
           <GlyphIcon
             className={INSTRUMENT_CARET_CLASS}
-            glyph={glyphs.chevron}
+            glyph={glyphs.chevronRight}
           />
         </MenuTrigger>
         <MenuContent aria-label={instrument.label} data-agent-hidden="">
@@ -275,7 +275,7 @@ function Bar({
             data-agent-hidden=""
             render={<Button size="icon" variant="outline" />}
           >
-            <GlyphIcon glyph={glyphs.more} />
+            <GlyphIcon glyph={glyphs.ellipsis} />
           </PopoverTrigger>
           <PopoverContent
             align="end"

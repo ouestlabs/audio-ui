@@ -80,9 +80,9 @@ const ITEMS: readonly ({
   label: string;
   name: Command;
 } | null)[] = [
-  { glyph: glyphs.cut, label: "Cut", name: "cut" },
+  { glyph: glyphs.scissors, label: "Cut", name: "cut" },
   { glyph: glyphs.copy, label: "Copy", name: "copy" },
-  { glyph: glyphs.paste, label: "Paste", name: "paste" },
+  { glyph: glyphs.clipboard, label: "Paste", name: "paste" },
   null,
   {
     glyph: glyphs.split,
@@ -101,7 +101,7 @@ const ITEMS: readonly ({
   },
   null,
   { glyph: glyphs.fade, label: "Fade", name: "fade" },
-  { glyph: glyphs.nofades, label: "Remove fades", name: "unfade" },
+  { glyph: glyphs.noFades, label: "Remove fades", name: "unfade" },
   null,
   { glyph: glyphs.reverse, label: "Reverse", name: "reverse" },
   {
@@ -124,13 +124,13 @@ const TIME_ITEMS: readonly {
   name: TimeCommand;
 }[] = [
   {
-    glyph: glyphs.inserttime,
+    glyph: glyphs.insertTime,
     label: "Insert silence",
     name: "insert",
   },
-  { glyph: glyphs.cut, label: "Cut time", name: "cut" },
+  { glyph: glyphs.scissors, label: "Cut time", name: "cut" },
   { glyph: glyphs.copy, label: "Copy time", name: "copy" },
-  { glyph: glyphs.paste, label: "Paste time", name: "paste" },
+  { glyph: glyphs.clipboard, label: "Paste time", name: "paste" },
   { glyph: glyphs.duplicate, label: "Duplicate time", name: "duplicate" },
   { glyph: glyphs.trash, label: "Delete time", name: "remove" },
 ];

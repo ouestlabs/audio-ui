@@ -359,7 +359,7 @@ export function mountArrangementElements(
         "data-track-action": "fold",
         type: "button",
       },
-      [glyphOf(glyphs.chevron)]
+      [glyphOf(glyphs.chevronRight)]
     );
     const label = tag("button", {
       class: TRACK_NAME_CLASS,
@@ -517,7 +517,7 @@ export function mountArrangementElements(
             "data-automation-reenable": "",
             type: "button",
           },
-          [glyphOf(glyphs.restore)]
+          [glyphOf(glyphs.rotateCcw)]
         ),
       ]
     );

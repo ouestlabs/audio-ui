@@ -340,7 +340,7 @@ export function useClipPanel(models: Models) {
               type: "button",
             },
             [
-              iconVNode(glyphs.chevron, { class: "size-4 shrink-0" }),
+              iconVNode(glyphs.chevronRight, { class: "size-4 shrink-0" }),
               h("span", { class: CLIP_TITLE_CLASS }, said.title),
               h("span", { class: CLIP_DETAIL_CLASS }, said.detail),
             ]

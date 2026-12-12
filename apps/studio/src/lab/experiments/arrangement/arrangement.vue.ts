@@ -449,7 +449,7 @@ export function mountArrangementVue(
             "data-track-action": "fold",
             type: "button",
           },
-          [glyph(glyphs.chevron)]
+          [glyph(glyphs.chevronRight)]
         ),
         h(
           "button",
@@ -778,7 +778,7 @@ export function mountArrangementVue(
                         "data-automation-reenable": "",
                         type: "button",
                       },
-                      [glyph(glyphs.restore)]
+                      [glyph(glyphs.rotateCcw)]
                     ),
                   ],
                 }

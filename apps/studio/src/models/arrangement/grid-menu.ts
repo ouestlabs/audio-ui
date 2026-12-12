@@ -41,10 +41,10 @@ export const drawShortcuts = { draw: "B" } as const;
 export const lockShortcuts = { lock: "Mod+Shift+L" } as const;
 
 const GLYPHS: Record<Command, Glyph> = {
-  narrower: glyphs.finergrid,
+  narrower: glyphs.finerGrid,
   snap: glyphs.magnet,
   triplets: glyphs.triplets,
-  wider: glyphs.widergrid,
+  wider: glyphs.widerGrid,
 };
 
 const shortcutOf = (name: Command) =>
@@ -218,7 +218,7 @@ export function bindGrid(
     const locked = automation?.locked() ?? false;
     if (padlock.getAttribute("aria-pressed") !== String(locked)) {
       padlock.setAttribute("aria-pressed", String(locked));
-      padlock.replaceChildren(glyphOf(locked ? glyphs.lock : glyphs.unlock));
+      padlock.replaceChildren(glyphOf(locked ? glyphs.lock : glyphs.lockOpen));
       lockHint.textContent = locked
         ? "Unlock automation: points move with their clips"
         : "Lock automation: points stay as clips move";
