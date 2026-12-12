@@ -6,6 +6,7 @@ import {
   rmsDb,
   stereoCorrelation,
 } from "@/engine/analysis";
+import { decodeAudioChannels } from "@/engine/files";
 import { createScrub, type ScrubMethod } from "@/engine/scrub";
 import {
   readScript,
@@ -16,7 +17,7 @@ import {
   type SoundStep,
 } from "@/engine/sound";
 import { loadWorklet } from "@/engine/worklet";
-import type { ModelCallResult, Source } from "@/models/model";
+import type { ModelCallResult, ModelChange, Source } from "@/models/model";
 import { type Player, playerOf } from "@/models/player";
 import {
   type AskedEdit,
@@ -32,6 +33,7 @@ import {
   type MadeEdit,
   markedBy,
   markersOf,
+  soundSource,
   stepEditOf,
   stepOf,
   wordsOfEdit,
@@ -507,8 +509,16 @@ export interface Sound {
     get: () => readonly WaveformMarker[];
     subscribe: (listener: () => void) => () => void;
   };
-  /** The script the sound was opened from: what Before plays. */
-  opened: string;
+  /** Opens another sound, one step of the script's history, `source`'s: a file by its samples, kept by name for the session, or a script (an empty sound, a generator). Undo brings back the sound before, its edits and its cues. */
+  open: (
+    sound: { file?: OpenedFile; name: string; script?: string },
+    source?: Source
+  ) => void;
+  /** The sound opened: its name, shown and saved under, and the script it was opened from, which Before plays. A step of the history. */
+  opened: {
+    get: () => OpenedSound;
+    subscribe: (listener: () => void) => () => void;
+  };
   /** What plays: audio.js's sound of the script, as a player. */
   player: Player;
   /** Marks what the step at `index` of the script sets, over the sound as it is; `null`, or a step not there, takes the marks off. */
@@ -528,6 +538,53 @@ export interface Sound {
   /** What is set of each track: its height, its colour, whether it is heard. */
   settings: ReturnType<typeof createTrackSettings>;
 }
+
+/** A sound an editor opened: its name, shown and saved under, and the script it was opened from. */
+export interface OpenedSound {
+  name: string;
+  script: string;
+}
+
+/** A file opened: its name and its samples, which the editor keeps for the session. */
+export interface OpenedFile {
+  name: string;
+  samples: SoundSamples;
+}
+
+/** The sound opened, a model the script's history tracks beside it: undo brings back the one before. */
+function createOpened(first: OpenedSound) {
+  let value = first;
+  const listeners = new Set<(change: ModelChange) => void>();
+  return {
+    get: () => value,
+    id: "opened",
+    label: "Sound",
+    set: (next: unknown, origin: { reason: string; source: Source }) => {
+      const previous = value;
+      value = next as OpenedSound;
+      for (const listener of listeners) {
+        listener({
+          ...origin,
+          gesture: false,
+          previous,
+          type: "change",
+          value,
+        });
+        listener({ ...origin, previous, type: "commit", value });
+      }
+      return { ok: true };
+    },
+    subscribe: (listener: (change: ModelChange) => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+/** A file's extension, which a name kept beside another keeps. */
+const EXTENSION = /\.[^./]*$/;
 
 /** A sound of a script as the waveform's tracks name it: its own name, else its place. */
 const nameOf = (sound: SoundStatement, index: number) =>
@@ -643,12 +700,15 @@ function remarked(
  */
 export function createSound({
   context,
+  name: title = "Untitled",
   script,
   selection,
   sources: sourcesOf,
 }: {
-  /** The page's context, which it plays, scrubs and records on. */
+  /** The page's context, which it plays, scrubs and records on, and decodes a file pasted on. */
   context: () => AudioContext | null;
+  /** Its name, shown and saved under. */
+  name?: string;
   /** The script it is opened from: one sound, or several, a `const` each, heard together. */
   script: string;
   /** What is selected on the page, which each step of the script keeps, and undo and redo give back. */
@@ -659,6 +719,8 @@ export function createSound({
   const document = createScriptDocument({ selection, text: script });
   const cues = createCues();
   document.history.track(cues);
+  const opened = createOpened({ name: title, script });
+  document.history.track(opened);
   const guides = createGuides(document);
   let shown: readonly WaveformMarker[] = [];
   const shownListeners = new Set<() => void>();
@@ -668,8 +730,19 @@ export function createSound({
       listener();
     }
   };
-  /** The files the script opens: the given ones, then each take. */
+  /** The files the script opens, kept for the session: the given ones, then each opened, recorded or pasted. */
   const sources: Record<string, SoundSamples> = {};
+  /** Keeps `samples` for the session under `wanted`, or the next name like it no file holds: the name the script opens them by. */
+  const keep = (wanted: string, samples: SoundSamples) => {
+    const extension = EXTENSION.exec(wanted)?.[0] ?? "";
+    const base = wanted.slice(0, wanted.length - extension.length) || "sound";
+    let kept = `${base}${extension}`;
+    for (let count = 2; kept in sources; count += 1) {
+      kept = `${base}-${count}${extension}`;
+    }
+    sources[kept] = samples;
+    return kept;
+  };
   /** The sounds of the script as it reads now: none while it does not read. */
   const soundsNow = () => {
     const reading = document.read();
@@ -683,7 +756,7 @@ export function createSound({
         ? undefined
         : sounds.find((each, index) => nameOf(each, index) === track)) ??
       sounds[document.edited()];
-    return found ? writeChain(found.chain) : runnable(script);
+    return found ? writeChain(found.chain) : runnable(opened.get().script);
   };
   /** A script of audio.js that plays each of its sounds beside the others, but for those muted. */
   const mixOf = (
@@ -964,22 +1037,39 @@ export function createSound({
   };
   const recorder = createRecorder({ context });
   let takes = 0;
-  /** A take stopped, as a step of the script: a file of its own the script opens, over what was there, and past the end of a shorter track or sound. */
+  /** A take stopped, as a step of the script: a file of its own the script opens, kept for the session, over what was there, and past the end of a shorter track or sound. */
   const recorded = ({ at, channels, rate, track }: Take) => {
     const length = (channels[0]?.length ?? 0) / rate;
     const end = track === null ? (now?.duration ?? 0) : endOf(track);
     takes += 1;
-    const file = `take-${takes}.wav`;
-    sources[file] = { channels, sampleRate: rate };
+    const file = keep(`take-${takes}.wav`, { channels, sampleRate: rate });
     const take: MadeEdit = {
       range: [at, at + length],
       silence: Math.max(0, at - end),
-      sound: `audio('${file}')`,
+      sound: `audio(${writeValue(file)})`,
       track,
       type: "record",
       under: Math.max(0, Math.min(length, end - at)),
     };
     write(take, take, "programmatic");
+  };
+  /** A file from outside put in at its place, kept by name for the session: decoded on the page's context, the script opens it by its name. */
+  const insertFile = async (
+    next: Extract<WaveformEdit, { type: "insert" }>,
+    source: Source
+  ) => {
+    const page = context();
+    const address = soundSource(next.source);
+    if (!(page && address)) {
+      return;
+    }
+    const bytes = await (await fetch(address)).arrayBuffer();
+    const channels = await decodeAudioChannels(page, bytes);
+    const file = keep(next.name, { channels, sampleRate: page.sampleRate });
+    const before = now;
+    if (write(next, { ...next, sound: `audio(${writeValue(file)})` }, source)) {
+      guides.mark(next, source, before);
+    }
   };
   let editedTrack: string | null = null;
   const record = async () => {
@@ -1018,6 +1108,9 @@ export function createSound({
       const before = now;
       if (next.type === "cue") {
         cues.cue(next, source);
+      } else if (next.type === "insert") {
+        insertFile(next, source).catch(() => undefined);
+        return;
       } else if (next.type === "move" && next.into !== undefined) {
         // A stretch carried into another track waits for the script's tracks.
         return;
@@ -1043,10 +1136,11 @@ export function createSound({
     compare: async () => {
       const text = document.text();
       const after = now;
-      if (soundsNow().length > 1 || !after?.duration || text === script) {
+      const { script: first } = opened.get();
+      if (soundsNow().length > 1 || !after?.duration || text === first) {
         return null;
       }
-      const output = await renderScript(script, sources).catch(() => null);
+      const output = await renderScript(first, sources).catch(() => null);
       if (!output?.length || document.text() !== text) {
         return null;
       }
@@ -1057,7 +1151,7 @@ export function createSound({
         Number.isFinite(heard) && Number.isFinite(was)
           ? Math.round((heard - was) * 10) / 10
           : 0;
-      const base = runnable(script);
+      const base = runnable(first);
       asked = "";
       sound.script = gain ? `${base}.gain(${gain})` : base;
       const played = await sound.run();
@@ -1096,7 +1190,21 @@ export function createSound({
         };
       },
     },
-    opened: script,
+    open: ({ file, name: called, script: given }, source = "programmatic") => {
+      const next = file
+        ? `audio(${writeValue(keep(file.name, file.samples))})`
+        : (given ?? "audio(0)");
+      const origin = { reason: "open", source };
+      document.history.batch(() => {
+        opened.set({ name: called, script: next }, origin);
+        cues.set([], origin);
+        return document.write(next, { name: `Open ${called}`, source });
+      });
+    },
+    opened: {
+      get: opened.get,
+      subscribe: (listener) => opened.subscribe(listener),
+    },
     player,
     point: (index) => {
       const step = index === null ? undefined : document.steps()[index];

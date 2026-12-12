@@ -250,6 +250,10 @@ function soundCallOf(
     return "";
   }
   if (edit.type === "insert") {
+    // A file kept by name, or the address it is read from.
+    if (edit.sound) {
+      return `.insert(${edit.sound}, { at: ${at} })`;
+    }
     const source = soundSource(edit.source);
     return source
       ? `.insert(audio(${JSON.stringify(source)}), { at: ${at} })`

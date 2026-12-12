@@ -1195,6 +1195,7 @@
     "from": "@/lib/engine/files",
     "package": "@audio-ui/engine-files",
     "usedBy": [
+      "audio-editor-sound",
       "audio-export"
     ]
   },

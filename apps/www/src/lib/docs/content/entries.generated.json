@@ -509,7 +509,7 @@
   },
   {
     "dependencies": [],
-    "description": "What an audio editor is heard through: its script, a document each edit asked and each marker put is written into as one step of its history, made by audio.js and played on the page's context as it changes, one sound or several, a const each, a row each; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, the sound before its edits at their loudness, and the cues, pauses and notes found in what it made",
+    "description": "What an audio editor is heard through: its script, a document each edit asked, each marker put and each sound opened is written into as one step of its history, made by audio.js and played on the page's context as it changes, one sound or several, a const each, a row each, every file opened, recorded or pasted kept by name for the session; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, the sound before its edits at their loudness, and the cues, pauses and notes found in what it made",
     "exports": [
       {
         "kind": "type",
@@ -565,6 +565,16 @@
         "kind": "interface",
         "name": "Sound",
         "summary": ""
+      },
+      {
+        "kind": "interface",
+        "name": "OpenedSound",
+        "summary": "A sound an editor opened: its name, shown and saved under, and the script it was opened from."
+      },
+      {
+        "kind": "interface",
+        "name": "OpenedFile",
+        "summary": "A file opened: its name and its samples, which the editor keeps for the session."
       },
       {
         "kind": "function",

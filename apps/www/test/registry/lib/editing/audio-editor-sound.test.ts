@@ -328,6 +328,108 @@ describe("a sound to edit, as audio.js makes it from its script", () => {
   });
 });
 
+/** Waits a few ticks at most for `done`. */
+const until = async (done: () => boolean, turns = 50): Promise<void> => {
+  if (!done() && turns > 0) {
+    await tick();
+    await until(done, turns - 1);
+  }
+};
+
+describe("the sounds an editor opens and the files it keeps", () => {
+  it("opens another sound as one step, undo bringing back the sound before, its edits and its cues", async () => {
+    const sound = createSound({
+      context: () => null,
+      name: "a.wav",
+      script: "audio('a.wav')",
+      sources: () => ({ "a.wav": struck() }),
+    });
+    await sound.ready;
+    sound.ask(deleted, "pointer");
+    sound.ask(
+      { on: true, range: [0.2, 0.2], time: 0.2, track: null, type: "cue" },
+      "pointer"
+    );
+    const tone = "audio(1).osc({ freq: 440 })";
+    sound.open({ name: "Tone", script: tone });
+    expect(sound.document.text()).toBe(tone);
+    expect(sound.document.get().name).toBe("Open Tone");
+    expect(sound.opened.get()).toStrictEqual({ name: "Tone", script: tone });
+    expect(sound.cues.get()).toStrictEqual([]);
+    expect((await sound.run())?.duration).toBe(1);
+    sound.document.history.undo();
+    expect(sound.document.text()).toBe(
+      "audio('a.wav')\n  .remove({ at: 0, d: 1, xfade: 0.01 })"
+    );
+    expect(sound.opened.get().name).toBe("a.wav");
+    expect(sound.cues.get()).toHaveLength(1);
+    sound.dispose();
+  });
+
+  it("keeps a file opened by name for the session, beside one of the same name", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    const second = Float32Array.from({ length: RATE }, () => 0.25);
+    sound.open({
+      file: {
+        name: "a.wav",
+        samples: { channels: [second], sampleRate: RATE },
+      },
+      name: "a.wav",
+    });
+    expect(sound.document.text()).toBe("audio('a-2.wav')");
+    expect((await sound.run())?.duration).toBe(1);
+    sound.open({ name: "Untitled", script: "audio(0)" });
+    sound.document.history.undo();
+    // Opened again by undo, the file is still there.
+    expect((await sound.run())?.duration).toBe(1);
+    sound.dispose();
+  });
+
+  it("puts a file pasted from outside in at its place, decoded on the page's context and kept by name", async () => {
+    const pasted = struck();
+    const page = {
+      decodeAudioData: () =>
+        Promise.resolve({
+          getChannelData: (channel: number) => pasted.channels[channel],
+          numberOfChannels: 2,
+        }),
+      sampleRate: RATE,
+    } as unknown as AudioContext;
+    const fetched = globalThis.fetch;
+    globalThis.fetch = (() =>
+      Promise.resolve(
+        new Response(new Uint8Array(4))
+      )) as unknown as typeof fetch;
+    try {
+      const sound = createSound({
+        context: () => page,
+        script: "audio('a.wav')",
+        sources: () => ({ "a.wav": struck() }),
+      });
+      await sound.ready;
+      sound.ask(
+        {
+          name: "kick.wav",
+          range: [1, 1],
+          source: "blob:x",
+          track: null,
+          type: "insert",
+        },
+        "pointer"
+      );
+      await until(() => sound.document.text() !== "audio('a.wav')");
+      expect(sound.document.text()).toBe(
+        "audio('a.wav')\n  .insert(audio('kick.wav'), { at: 1 })"
+      );
+      expect((await sound.run())?.duration).toBe(4);
+      sound.dispose();
+    } finally {
+      globalThis.fetch = fetched;
+    }
+  });
+});
+
 describe("readingsOf", () => {
   const sine = (level: number) =>
     Float32Array.from(

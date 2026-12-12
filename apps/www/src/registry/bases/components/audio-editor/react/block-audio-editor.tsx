@@ -185,7 +185,6 @@ import {
   decodeAudioChannels,
   downloadFile,
 } from "@/engine/files";
-import type { SoundSamples } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
 import {
   bindPageKeys,
@@ -256,6 +255,7 @@ import {
 import {
   createSound,
   notesIn,
+  type OpenedSound,
   readingsOf,
   type Sound,
   type SoundReadings,
@@ -284,25 +284,23 @@ const sourcesOf = () => ({ [DEMO_SAMPLE_FILES.chime]: demoSample("chime") });
 
 const EXTENSION = /\.[^.]*$/;
 
-const NOT_IN_A_NAME = /[^\w.-]+/g;
+/** The sound the editor opens first: audio.js's chime. */
+const DEMO_OPENED: OpenedSound = {
+  name: DEMO_SAMPLE_FILES.chime,
+  script: DEMO,
+};
 
-/** A file's name as the script opens it: its letters, digits, dots and dashes, never a name the demo or a take holds. */
-function scriptNameOf(name: string) {
-  const plain = name.replace(NOT_IN_A_NAME, "-") || "file";
-  const taken =
-    Object.values(DEMO_SAMPLE_FILES).includes(plain) ||
-    plain.startsWith("take-");
-  return taken ? `my-${plain}` : plain;
+/** Nothing to listen to, for a sound not made yet. */
+const NO_CHANGE = () => () => undefined;
+
+/** The sound opened: its name and the script it was opened from, the demo's till the sound is made. */
+function useOpened(sound: Sound | null) {
+  return useSyncExternalStore(
+    sound?.opened.subscribe ?? NO_CHANGE,
+    () => sound?.opened.get() ?? DEMO_OPENED,
+    () => DEMO_OPENED
+  );
 }
-
-/** The sound the editor opened: its name, shown and saved under, the script it starts from, and a file's samples by the name the script opens. */
-interface Opened {
-  file?: { name: string; samples: SoundSamples };
-  name: string;
-  script: string;
-}
-
-const DEMO_OPENED: Opened = { name: DEMO_SAMPLE_FILES.chime, script: DEMO };
 
 /** An empty sound, for New. */
 const EMPTY = "audio(0)";
@@ -385,7 +383,7 @@ function GeneratorItem({
   onOpen,
 }: {
   generator: (typeof GENERATORS)[number];
-  onOpen: (opened: Opened) => void;
+  onOpen: (opened: OpenedSound) => void;
 }) {
   const { Icon, hint, label, script } = generator;
   const open = useCallback(
@@ -414,7 +412,7 @@ function SoundMenu({
   name: string;
   /** File… is pressed: a file is chosen. */
   onChoose: () => void;
-  onOpen: (opened: Opened) => void;
+  onOpen: (opened: OpenedSound) => void;
 }) {
   const empty = useCallback(
     () => onOpen({ name: "Untitled", script: EMPTY }),
@@ -555,9 +553,20 @@ const dbOf = (gain: number) => `${gain > 0 ? "+" : ""}${gain.toFixed(1)} dB`;
 
 /** Whether the script is another than the one the sound was opened from: whether there is a sound before its edits to hear. */
 function useEdited({ document, opened }: Sound) {
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const stops = [document.subscribe(listener), opened.subscribe(listener)];
+      return () => {
+        for (const stop of stops) {
+          stop();
+        }
+      };
+    },
+    [document, opened]
+  );
   return useSyncExternalStore(
-    document.subscribe,
-    () => document.text() !== opened,
+    subscribe,
+    () => document.text() !== opened.get().script,
     () => false
   );
 }
@@ -2867,32 +2876,36 @@ export default function BlockAudioEditor() {
     () => (audio && !lined ? withoutLine(audio) : audio),
     [audio, lined]
   );
-  // The sound opened: the demo's, a file of the person's own decoded on the page's context, a generator's or an empty one.
-  const [opened, setOpened] = useState<Opened>(DEMO_OPENED);
+  // The sound opened: the demo's, a file of the person's own decoded on the page's context, a generator's or an empty one. Opening another is a step of the script's history.
+  const opened = useOpened(sound);
   const [notice, setNotice] = useState<string | null>(null);
   // The gain the sound before its edits is heard at, while Before is pressed: audio.js's level match.
   const [before, setBefore] = useState<number | null>(null);
-  const open = useCallback(async (file: File) => {
-    const context = webAudio.getContext();
-    if (!context) {
-      return;
-    }
-    try {
-      const channels = await decodeAudioChannels(
-        context,
-        await file.arrayBuffer()
-      );
-      const name = scriptNameOf(file.name);
-      setNotice(null);
-      setOpened({
-        file: { name, samples: { channels, sampleRate: context.sampleRate } },
-        name: file.name,
-        script: `audio('${name}')`,
-      });
-    } catch {
-      setNotice(`${file.name} is no sound to open`);
-    }
-  }, []);
+  const open = useCallback(
+    async (file: File) => {
+      const context = webAudio.getContext();
+      if (!(context && sound)) {
+        return;
+      }
+      try {
+        const channels = await decodeAudioChannels(
+          context,
+          await file.arrayBuffer()
+        );
+        setNotice(null);
+        sound.open({
+          file: {
+            name: file.name,
+            samples: { channels, sampleRate: context.sampleRate },
+          },
+          name: file.name,
+        });
+      } catch {
+        setNotice(`${file.name} is no sound to open`);
+      }
+    },
+    [sound]
+  );
   const input = useRef<HTMLInputElement>(null);
   const choose = useCallback(() => input.current?.click(), []);
   const picked = useCallback(
@@ -2939,13 +2952,13 @@ export default function BlockAudioEditor() {
   useEffect(() => {
     selected.current = selection;
   }, [selection]);
-  // One sound, made again when another is opened: the page's context plays it, and each step of its script keeps what was selected, which undo gives back.
+  // One sound for the editor's session, on the page's context: each step of its script keeps what was selected, which undo gives back.
   useEffect(() => {
     let gone = false;
-    const { file, script } = opened;
     const made = createSound({
       context: () => webAudio.getContext(),
-      script,
+      name: DEMO_OPENED.name,
+      script: DEMO_OPENED.script,
       selection: {
         get: () => selected.current,
         set: (range) => {
@@ -2955,9 +2968,7 @@ export default function BlockAudioEditor() {
           );
         },
       },
-      sources: file
-        ? () => ({ ...sourcesOf(), [file.name]: file.samples })
-        : sourcesOf,
+      sources: sourcesOf,
     });
     setSound(made);
     made.ready
@@ -2974,7 +2985,7 @@ export default function BlockAudioEditor() {
       setAudio(null);
       setBefore(null);
     };
-  }, [commands, opened]);
+  }, [commands]);
   // The script made again by audio.js at each change of its text, after the edits again where Before was pressed; markers change no sound.
   useEffect(() => {
     if (!sound) {
@@ -3071,10 +3082,13 @@ export default function BlockAudioEditor() {
     setNotice(null);
     sound?.record().catch(() => setNotice("No microphone"));
   }, [sound]);
-  const openOther = useCallback((next: Opened) => {
-    setNotice(null);
-    setOpened(next);
-  }, []);
+  const openOther = useCallback(
+    (next: OpenedSound) => {
+      setNotice(null);
+      sound?.open(next);
+    },
+    [sound]
+  );
   // Before: the sound before its edits at their loudness, in what plays and what is drawn; again, after them.
   const compare = useCallback(async () => {
     if (!sound) {
