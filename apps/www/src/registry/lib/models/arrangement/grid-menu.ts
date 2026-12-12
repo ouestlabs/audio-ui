@@ -148,6 +148,8 @@ export function bindGrid(
   );
   button.setAttribute("type", "button");
   const name = make("span", "");
+  // The step's name is this one text node, rewritten: a node replaced at each step a zoom crosses would make the page check its `:has()` rules again.
+  const named = name.appendChild(root.ownerDocument.createTextNode(""));
   button.appendChild(glyphOf(GLYPHS.wider));
   button.appendChild(name);
   const trigger = make("ui-menu-trigger", "flex grow", [button]);
@@ -208,7 +210,9 @@ export function bindGrid(
   const show = () => {
     const now = grid.get();
     const said = grid.stepName();
-    name.textContent = said;
+    if (named.data !== said) {
+      named.data = said;
+    }
     name.className = now.snap ? "" : "text-muted-foreground line-through";
     button.setAttribute(
       "aria-label",
