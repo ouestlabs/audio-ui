@@ -252,6 +252,49 @@ describe("the rows, as menus and the agent edit them", () => {
   });
 });
 
+describe("the rows' recordings", () => {
+  const recording = (name: string) => ({
+    channels: [new Float32Array(480).fill(0.5)],
+    name,
+    sampleRate: 48_000,
+  });
+
+  test("a row plays a recording in place of its instrument, named after it, one step of undo", () => {
+    const kit = createKit();
+    kit.recordings.add(recording("Shaker"));
+    expect(kit.rowsEditor.sample("Rim", "Shaker").ok).toBe(true);
+    const [, row] = kit.rows();
+    expect(row?.name).toBe("Shaker");
+    expect(row?.devices.some((device) => device.instrument)).toBe(false);
+    expect(row?.pad?.sound).toMatchObject({ kind: "sample", tune: 0 });
+    expect(kit.rowsEditor.agent.read()).toMatchObject({
+      recordings: ["Shaker"],
+    });
+    kit.history.undo();
+    expect(kit.rows()[1]?.name).toBe("Rim");
+    expect(kit.rows()[1]?.devices[0]?.device).toBe("audioui.drum-synth");
+  });
+
+  test("tunes a row's recording and sets its decay, held to their ranges, and refuses a row that plays none", () => {
+    const kit = createKit();
+    kit.recordings.add(recording("Shaker"));
+    kit.rowsEditor.sample("Rim", "Shaker");
+    kit.rowsEditor.setSample("Shaker", { decay: 40, tune: -3 });
+    expect(kit.rows()[1]?.pad?.sound).toMatchObject({ decay: 10, tune: -3 });
+    expect(kit.rowsEditor.setSample("Kick", { tune: 2 }).ok).toBe(false);
+  });
+
+  test("adds a row playing a recording by its name, and turns one back into an instrument", () => {
+    const kit = createKit();
+    kit.recordings.add(recording("Shaker"));
+    const done = kit.rowsEditor.add("Shaker");
+    expect(done).toMatchObject({ name: "Shaker", ok: true });
+    expect(kit.rowsEditor.sound("Shaker", "Kick").ok).toBe(true);
+    expect(kit.rows().at(-1)?.devices[0]?.state.voice).toBe("kick");
+    expect(kit.rowsEditor.sample("Kick", "Nothing").ok).toBe(false);
+  });
+});
+
 describe("choosePadsStruck", () => {
   test("chooses the pad a person presses, not one the agent strikes", () => {
     const { chosen, pads } = createKit();

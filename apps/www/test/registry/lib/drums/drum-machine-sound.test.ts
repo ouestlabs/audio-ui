@@ -124,6 +124,48 @@ describe("the kit's sound", () => {
     expect(count("createChannelSplitter")).toBe(1);
   });
 
+  test("a pad that plays a recording plays it, once its recordings are given", () => {
+    const { count, ctx } = fakeContext();
+    const sound = createKitSound(
+      {
+        ...KIT,
+        chains: KIT.chains.map((chain) =>
+          chain.id === "kit-rim"
+            ? {
+                ...chain,
+                devices: [],
+                pad: {
+                  note: 37,
+                  sound: {
+                    decay: 1,
+                    kind: "sample",
+                    recording: "shaker",
+                    tune: 0,
+                  },
+                },
+              }
+            : chain
+        ),
+      },
+      { context: () => ctx }
+    );
+    sound.setRecordings(
+      new Map([
+        [
+          "shaker",
+          {
+            channels: [new Float32Array(480)],
+            name: "Shaker",
+            sampleRate: 48_000,
+          },
+        ],
+      ])
+    );
+    sound.strike("kit-rim", 1);
+    expect(count("createBufferSource")).toBe(1);
+    sound.dispose();
+  });
+
   test("a stop silences the hits told after it as they come, and the next hit opens its pad again", () => {
     const { ctx, set } = fakeContext();
     const sound = createKitSound(KIT, { context: () => ctx });

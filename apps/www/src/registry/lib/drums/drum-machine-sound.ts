@@ -14,7 +14,11 @@ import {
   type MasterBus,
 } from "@/registry/lib/devices/master-bus";
 import { type FindDevice, playableDevice } from "@/registry/lib/devices/rack";
-import { type Kit, swungStart } from "@/registry/lib/drums/drum-machine";
+import {
+  type Kit,
+  type KitRecording,
+  swungStart,
+} from "@/registry/lib/drums/drum-machine";
 import {
   createDrumRackEngine,
   type DrumRackEngine,
@@ -48,6 +52,8 @@ export interface KitSound {
   play: (event: TriggerEvent) => void;
   /** Plays the rack `rack` from now on: its rows, their instruments, effects and mixes, a change heard from its next hit, a volume or a pan at once. */
   setRack: (rack: Rack) => void;
+  /** The recordings the rack's pads name, by id: what a pad that plays one plays. */
+  setRecordings: (recordings: ReadonlyMap<string, KitRecording>) => void;
   /** Sounds the pad `target` at `velocity` (0 to 1), at `at` on the kit's clock or now, and lets it go `length` seconds later when given. */
   strike: (
     target: string,
@@ -88,6 +94,7 @@ export function createKitSound(
 ): KitSound {
   /** The rack as the pads' sounds and pans are set: what the engine plays. */
   let current = rack;
+  let held: ReadonlyMap<string, KitRecording> = new Map();
   let made: {
     bus: MasterBus;
     ctx: AudioContext;
@@ -111,7 +118,7 @@ export function createKitSound(
       const bus = createMasterBus(ctx, LEVEL);
       const engine = createDrumRackEngine(ctx, find);
       engine.output.connect(bus.input);
-      engine.update(current);
+      engine.update(current, undefined, held);
       made = { bus, ctx, engine };
       listen();
     }
@@ -125,7 +132,7 @@ export function createKitSound(
       return;
     }
     current = next;
-    made?.engine.update(next);
+    made?.engine.update(next, undefined, held);
   };
   const strike: KitSound["strike"] = (target, velocity, when, length) => {
     const note = noteOf(target);
@@ -173,6 +180,13 @@ export function createKitSound(
       }
     },
     setRack,
+    setRecordings: (recordings) => {
+      if (recordings === held) {
+        return;
+      }
+      held = recordings;
+      made?.engine.update(current, undefined, held);
+    },
     strike,
   };
 }
@@ -180,14 +194,24 @@ export function createKitSound(
 /**
  * Keeps the kit's sound on the kit's rows: it plays their rack as it is now,
  * a row added, taken away or moved, and a row's sound, mix or pan, as a
- * person, the agent, a kit loaded or an undo changes them. Returns how to stop.
+ * person, the agent, a kit loaded or an undo changes them, and the
+ * recordings the rows play as they are loaded. Returns how to stop.
  */
 export function followRows(
-  sound: Pick<KitSound, "setRack">,
-  { rack, tracks }: Pick<Kit, "rack" | "tracks">
+  sound: Pick<KitSound, "setRack" | "setRecordings">,
+  { rack, recordings, tracks }: Pick<Kit, "rack" | "recordings" | "tracks">
 ) {
+  sound.setRecordings(recordings.get());
   sound.setRack(rack());
-  return tracks.subscribe(() => sound.setRack(rack()));
+  const stops = [
+    tracks.subscribe(() => sound.setRack(rack())),
+    recordings.subscribe(() => sound.setRecordings(recordings.get())),
+  ];
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+  };
 }
 
 /** The level a step plays at when it has none of its own, as the grid draws it. */

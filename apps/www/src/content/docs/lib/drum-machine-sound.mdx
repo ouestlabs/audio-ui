@@ -26,7 +26,7 @@ const sound = createKitSound(kit.rack(), {
 });
 
 kit.pads.onNote(sound.play); // a pad struck is heard
-followRows(sound, kit); // the rows' rack heard as it changes: a row added, moved, tuned or panned
+followRows(sound, kit); // the rows' rack heard as it changes, and the recordings they play as they are loaded
 followChoice(kit.chosen, (id) => sound.meter(id)); // the pad chosen metered
 const stop = playPattern(sound, kit); // the pattern played as the transport goes, with its swing
 

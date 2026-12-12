@@ -17,6 +17,7 @@ import {
   type DrumSound,
   type Rack,
   type RackChain,
+  SAMPLE_DECAY,
 } from "@/models/chain/rack";
 import { createDeviceControls, type DeviceControls } from "@/models/device";
 import { createModelHistory, type ModelHistory } from "@/models/history";
@@ -557,6 +558,46 @@ const ACCENTS = /\p{Diacritic}/gu;
 const fold = (text: string) =>
   text.normalize("NFD").replace(ACCENTS, "").trim().toLowerCase();
 
+/** A recording a row plays: its name, its channels and its rate. */
+export interface KitRecording {
+  channels: readonly Float32Array[];
+  name: string;
+  sampleRate: number;
+}
+
+/** The recordings a kit holds, by id, for its rows to play: added as they are loaded, kept for as long as the kit, as a row's sound names one. */
+export interface KitRecordings {
+  /** Keeps `recording`, and gives its id. */
+  add: (recording: KitRecording) => string;
+  get: () => ReadonlyMap<string, KitRecording>;
+  subscribe: (listener: () => void) => () => void;
+}
+
+/** A kit's recordings: none to start. */
+function createRecordings(): KitRecordings {
+  let held: ReadonlyMap<string, KitRecording> = new Map();
+  const listeners = new Set<() => void>();
+  let made = 0;
+  return {
+    add: (recording) => {
+      made += 1;
+      const id = `recording-${made}`;
+      held = new Map([...held, [id, recording]]);
+      for (const listener of listeners) {
+        listener();
+      }
+      return id;
+    },
+    get: () => held,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
 /** What a row plays, as a menu and the agent name it: a Drum Synth's voice, or an instrument the kit knows. */
 export interface RowSound {
   /** The device at the head of the row's chain. */
@@ -596,7 +637,7 @@ const UNTIL_ITS_INSTRUMENT: DrumSound = {
 
 /** The rows as a person's menus and the agent edit them, by name: each change one step of the kit's history. */
 export interface Rows extends Model {
-  /** Adds a row playing `sound` (a Drum Synth's voice, or an instrument the kit knows), named `name` or after its sound, on the first note from C2 no row answers. */
+  /** Adds a row playing `sound` (a Drum Synth's voice, an instrument the kit knows, or a recording it holds, by name), named `name` or after its sound, on the first note from C2 no row answers. */
   add: (
     sound?: unknown,
     name?: unknown,
@@ -616,7 +657,19 @@ export interface Rows extends Model {
     name: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
-  /** Gives a row another sound: a Drum Synth's voice, its other settings kept, or another instrument, in place of the one it had. */
+  /** Has a row play a recording the kit holds, by its name or its id, in place of its instrument, and names the row after it unless another row has the name. */
+  sample: (
+    row: unknown,
+    recording: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Sets how a row's recording plays: `tune` in semitones (-48 to 48) and `decay` in seconds (0.01 to 10). */
+  setSample: (
+    row: unknown,
+    shape: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Gives a row another sound: a Drum Synth's voice, its other settings kept, or another instrument, in place of the one it had or of its recording. */
   sound: (
     row: unknown,
     sound: unknown,
@@ -627,7 +680,11 @@ export interface Rows extends Model {
 }
 
 /** What a row plays, as the agent reads it. */
-function soundNameOf(row: RackChain, devices: KitDevices) {
+function soundNameOf(
+  row: RackChain,
+  devices: KitDevices,
+  recordings: KitRecordings
+) {
   const instrument = row.devices.find((device) => device.instrument);
   if (instrument?.device === drumSynthDevice.id) {
     const voice = DRUM_SYNTH_VOICES.find(
@@ -638,7 +695,10 @@ function soundNameOf(row: RackChain, devices: KitDevices) {
   if (instrument) {
     return devices.get(instrument.device)?.name ?? instrument.device;
   }
-  return row.pad?.sound?.kind === "sample" ? "A recording" : "Nothing";
+  const sound = row.pad?.sound;
+  return sound?.kind === "sample"
+    ? `A recording, ${recordings.get().get(sound.recording)?.name ?? sound.recording}`
+    : "Nothing";
 }
 
 /**
@@ -651,12 +711,14 @@ function createRows({
   chains,
   devices,
   history,
+  recordings,
   rows,
   tracks,
 }: {
   chains: DeviceChains;
   devices: KitDevices;
   history: ModelHistory;
+  recordings: KitRecordings;
   rows: () => readonly RackChain[];
   tracks: Tracks;
 }): Rows {
@@ -690,6 +752,23 @@ function createRows({
         (each.voice === undefined && fold(each.device) === wanted)
     );
   };
+  /** A recording the kit holds, by its id or its name, with its id. */
+  const recordingOf = (asked: unknown) => {
+    if (typeof asked !== "string") {
+      return;
+    }
+    const wanted = fold(asked);
+    return [...recordings.get()]
+      .map(([id, recording]) => ({ id, ...recording }))
+      .find((each) => each.id === asked || fold(each.name) === wanted);
+  };
+  /** The sound of a pad that plays the recording `id`, as long as it lasts up to its decay. */
+  const sampleSound = (id: string): DrumSound => ({
+    decay: SAMPLE_DECAY,
+    kind: "sample",
+    recording: id,
+    tune: 0,
+  });
   const noSound = (asked: unknown) =>
     refuse(
       `A row plays one of ${sounds()
@@ -740,14 +819,43 @@ function createRows({
     reason: origin.reason ?? reason,
   });
 
+  /** A row playing a recording, on `note`, named `name` or after it. */
+  const addRecording = (
+    recording: { id: string; name: string },
+    name: unknown,
+    note: number,
+    origin: ChangeOrigin
+  ): ModelCallResult => {
+    const label = freeName(
+      typeof name === "string" && name.trim() ? name.trim() : recording.name
+    );
+    const made = chains.pad(
+      KIT_TRACK,
+      KIT_RACK,
+      note,
+      sampleSound(recording.id),
+      label,
+      told(origin, "add row")
+    );
+    const row = rows().find((each) => each.pad?.note === note);
+    return made.ok && row ? { name: label, note, ok: true, row: row.id } : made;
+  };
+
   const add: Rows["add"] = (asked, name, origin = {}) => {
     const sound = soundOf(asked);
-    if (!sound) {
+    const recording = sound ? undefined : recordingOf(asked);
+    if (!(sound || recording)) {
       return noSound(asked);
     }
     const note = freeNote();
     if (note === undefined) {
       return refuse("Every note has a row already.");
+    }
+    if (recording) {
+      return addRecording(recording, name, note, origin);
+    }
+    if (!sound) {
+      return noSound(asked);
     }
     const label = freeName(
       typeof name === "string" && name.trim() ? name.trim() : sound.label
@@ -898,6 +1006,54 @@ function createRows({
     });
   };
 
+  const sample: Rows["sample"] = (asked, wanted, origin = {}) => {
+    const row = rowOf(asked);
+    if (!row?.pad) {
+      return noRow(asked);
+    }
+    const recording = recordingOf(wanted);
+    if (!recording) {
+      return refuse(
+        `The kit holds the recordings ${
+          [...recordings.get().values()].map((each) => each.name).join(", ") ||
+          "none yet"
+        }. ${JSON.stringify(wanted)} is none of them.`
+      );
+    }
+    const named = rows().some(
+      (each) => each.id !== row.id && fold(each.name) === fold(recording.name)
+    );
+    // The pad's sound, its instrument giving way, its name the recording's: one step.
+    return chains.pad(
+      KIT_TRACK,
+      KIT_RACK,
+      row.pad.note,
+      sampleSound(recording.id),
+      named ? row.name : recording.name,
+      told(origin, "row sample")
+    );
+  };
+
+  const setSample: Rows["setSample"] = (asked, shape, origin = {}) => {
+    const row = rowOf(asked);
+    if (!row) {
+      return noRow(asked);
+    }
+    if (
+      row.pad?.sound?.kind !== "sample" ||
+      row.devices.some((each) => each.instrument)
+    ) {
+      return refuse(`${row.name} plays no recording.`);
+    }
+    return chains.changePad(
+      KIT_TRACK,
+      KIT_RACK,
+      row.id,
+      shape,
+      told(origin, "row sample")
+    );
+  };
+
   const actions: Record<
     string,
     (args: unknown[], origin: ChangeOrigin) => ModelCallResult
@@ -908,6 +1064,8 @@ function createRows({
     move: ([row, to], origin) => move(row, to, origin),
     remove: ([row], origin) => remove(row, origin),
     rename: ([row, name], origin) => rename(row, name, origin),
+    sample: ([row, recording], origin) => sample(row, recording, origin),
+    setSample: ([row, shape], origin) => setSample(row, shape, origin),
     sound: ([row, wanted], origin) => sound(row, wanted, origin),
   };
 
@@ -923,9 +1081,10 @@ function createRows({
         rows: rows().map((row) => ({
           name: row.name,
           note: row.pad?.note,
-          sound: soundNameOf(row, devices),
+          sound: soundNameOf(row, devices, recordings),
           ...(row.mix ? { mix: row.mix } : {}),
         })),
+        recordings: [...recordings.get().values()].map((each) => each.name),
         sounds: sounds().map((each) => each.label),
       }),
     },
@@ -936,6 +1095,8 @@ function createRows({
     move,
     remove,
     rename,
+    sample,
+    setSample,
     sound,
     sounds,
     subscribe: (listener) => tracks.subscribe(listener),
@@ -965,9 +1126,12 @@ export interface Kit {
   /** The rack of the rows, as it is now: what the kit's sound plays. */
   rack: () => Rack;
   recording: NoteRecording;
+  /** The rows as a person's menus and the agent edit them, by name: added, copied, moved, named, mixed, sounded and taken away. */
+  /** The recordings the rows may play, added as they are loaded. */
+  recordings: KitRecordings;
   /** The rows, the rack's chains, in their order. */
   rows: () => readonly RackChain[];
-  /** The rows as a person's menus and the agent edit them, by name: added, copied, moved, named, mixed, sounded and taken away. */
+  /** The rows as a person's menus and the agent edit them, by name: added, copied, moved, named, mixed, sounded, given a recording and taken away. */
   rowsEditor: Rows;
   swing: Parameter;
   /** The kit's track, which holds the rack: what the history keeps of the rows. */
@@ -1267,6 +1431,7 @@ export function createKit(
     { ...PADS, pads: padsOfRows(rows()) },
     { confirm }
   );
+  const recordings = createRecordings();
   const kept = new Map<string, KeptControls>();
   const controlsOf = (id: string): RowControls | undefined => {
     const row = rows().find((each) => each.id === id);
@@ -1368,7 +1533,15 @@ export function createKit(
       transport,
     }),
     rows,
-    rowsEditor: createRows({ chains, devices, history, rows, tracks }),
+    recordings,
+    rowsEditor: createRows({
+      chains,
+      devices,
+      history,
+      recordings,
+      rows,
+      tracks,
+    }),
     swing,
     tracks,
     transport,
