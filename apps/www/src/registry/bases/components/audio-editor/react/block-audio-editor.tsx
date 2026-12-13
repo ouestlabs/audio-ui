@@ -124,6 +124,7 @@ import {
 } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
 import {
   CodeBlock,
   CodeBlockActions,
@@ -682,6 +683,7 @@ function SettingControl({
 /** What a step is set to, its settings each to set, then Bypass and Remove: what its pill opens. */
 function StepSettings({
   face,
+  group,
   heardTo,
   onBypass,
   onHear,
@@ -692,6 +694,8 @@ function StepSettings({
   text,
 }: {
   face: StepFace;
+  /** The name of the group it is in, said over its own. */
+  group: string | null;
   /** Whether the sound is heard up to it, the marker of the steps heard right after it; `null` for the last step, which all of it is heard up to. */
   heardTo: boolean | null;
   onBypass: () => void;
@@ -727,6 +731,11 @@ function StepSettings({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
+        {group ? (
+          <span className="truncate text-muted-foreground text-xs">
+            {group}
+          </span>
+        ) : null}
         <span className="font-medium text-sm">{face.label}</span>
         {edit ? (
           <span className="text-muted-foreground text-xs">{edit.about}</span>
@@ -882,6 +891,7 @@ function StepPill({
       >
         <StepSettings
           face={face}
+          group={pill.group}
           heardTo={heardTo}
           onBypass={onBypass}
           onHear={onHear}
@@ -974,12 +984,44 @@ const HEARD_KEYS: Readonly<
 
 /** Where the marker at `gap` stands along the row's content: in the middle of the space after the sound's name, or after the pill it follows. */
 function gapLeft(row: HTMLElement, gap: number) {
+  const pills = row.querySelectorAll<HTMLElement>('[data-part="chain-step"]');
   const after =
     gap <= 0
       ? row.querySelector<HTMLElement>('[data-part="chain-source"]')
-      : row.querySelectorAll<HTMLElement>('[data-part="chain-step"]')[gap - 1];
+      : pills[gap - 1];
+  if (!after) {
+    return 0;
+  }
+  const end = after.offsetLeft + after.offsetWidth;
+  // Between it and the next pill: the joint of two pills of a group.
+  const next = pills[Math.max(0, gap)];
+  if (next) {
+    return (end + next.offsetLeft) / 2;
+  }
   const space = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
-  return after ? after.offsetLeft + after.offsetWidth + space / 2 : 0;
+  return end + space / 2;
+}
+
+/** Fades the edges a row of steps runs past, as it is scrolled: an edge with more beyond it. */
+function fadeEdges(row: HTMLElement) {
+  const start = row.scrollLeft > 1;
+  const end = row.scrollLeft + row.clientWidth < row.scrollWidth - 1;
+  row.style.setProperty("--fade-start", start ? "1.5rem" : "0px");
+  row.style.setProperty("--fade-end", end ? "1.5rem" : "0px");
+}
+
+/** The pills of a row as runs: the steps of a group together, each other step alone. */
+function runsOf(pills: readonly Pill[]) {
+  const runs: { group: string | null; places: number[] }[] = [];
+  for (const [place, pill] of pills.entries()) {
+    const last = runs.at(-1);
+    if (pill.group !== null && last?.group === pill.group) {
+      last.places.push(place);
+    } else {
+      runs.push({ group: pill.group, places: [place] });
+    }
+  }
+  return runs;
 }
 
 /**
@@ -1394,6 +1436,44 @@ function ChainRow({ sound }: { sound: Sound }) {
     () => ({ bypass, drag, hear, key, openAt, point, remove, set, setting }),
     [bypass, drag, hear, key, openAt, point, remove, set, setting]
   );
+  // The row scrolls across with no bar: a wheel turned up or down scrolls it too, and an edge it runs past fades.
+  const some = pills.length > 0;
+  useEffect(() => {
+    const element = row.current;
+    if (!(some && element)) {
+      return;
+    }
+    const edges = () => fadeEdges(element);
+    const wheel = (event: WheelEvent) => {
+      if (
+        Math.abs(event.deltaY) <= Math.abs(event.deltaX) ||
+        element.scrollWidth <= element.clientWidth
+      ) {
+        return;
+      }
+      const was = element.scrollLeft;
+      element.scrollLeft += event.deltaY;
+      // Past its end, the page scrolls on.
+      if (element.scrollLeft !== was) {
+        event.preventDefault();
+      }
+    };
+    element.addEventListener("scroll", edges, { passive: true });
+    element.addEventListener("wheel", wheel, { passive: false });
+    const observer = new ResizeObserver(edges);
+    observer.observe(element);
+    return () => {
+      element.removeEventListener("scroll", edges);
+      element.removeEventListener("wheel", wheel);
+      observer.disconnect();
+    };
+  }, [some]);
+  // Its edges again as its steps change.
+  useLayoutEffect(() => {
+    if (row.current) {
+      fadeEdges(row.current);
+    }
+  });
   if (pills.length === 0) {
     return null;
   }
@@ -1401,63 +1481,77 @@ function ChainRow({ sound }: { sound: Sound }) {
   const gap = gapOf(pills, shown);
   const seen = preview ?? gap;
   return (
-    <div
-      aria-label="Steps"
-      className="relative flex shrink-0 items-center gap-2 overflow-x-auto border-b px-3 py-1.5"
-      ref={row}
-      role="toolbar"
-    >
-      <span
-        className="shrink-0 pe-1 font-mono text-muted-foreground text-xs"
-        data-part="chain-source"
+    <div className="shrink-0 border-b">
+      <div
+        aria-label="Steps"
+        className="relative flex items-center gap-2 overflow-x-auto px-3 py-1.5 [mask-image:linear-gradient(to_right,transparent,black_var(--fade-start,0px),black_calc(100%_-_var(--fade-end,0px)),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        ref={row}
+        role="toolbar"
       >
-        {sourceText(source)}
-      </span>
-      {pills.map((pill, place) => (
-        <Fragment key={pill.index}>
-          {pill.group && pill.group !== pills[place - 1]?.group ? (
-            <span className="shrink-0 ps-1 text-muted-foreground text-xs">
-              {pill.group}
-            </span>
-          ) : null}
-          <StepPill
-            actions={actions}
-            focusable={place === reached}
-            heard={place < seen}
-            heardTo={place === pills.length - 1 ? null : gap === place + 1}
-            open={open === pill.index}
-            pill={pill}
-            place={place}
-            text={text}
-          />
-        </Fragment>
-      ))}
-      <HeardMarker
-        gap={gap}
-        onGap={hearTo}
-        onPreview={setPreview}
-        pills={pills}
-        row={row}
-      />
-      <span className="sr-only" role="status">
-        {said}
-      </span>
-      {lifted
-        ? createPortal(
-            <div
-              aria-hidden="true"
-              className={cn(
-                buttonVariants({ size: "sm", variant: "outline" }),
-                "pointer-events-none fixed z-50 max-w-48 font-normal text-xs shadow-lg"
-              )}
-              ref={ghost}
-              style={{ left: lifted.left, top: lifted.top }}
+        <span
+          className="shrink-0 pe-1 font-mono text-muted-foreground text-xs"
+          data-part="chain-source"
+        >
+          {sourceText(source)}
+        </span>
+        {runsOf(pills).map(({ group, places }) => {
+          const items = places.map((place) => {
+            const pill = pills[place] as Pill;
+            return (
+              <StepPill
+                actions={actions}
+                focusable={place === reached}
+                heard={place < seen}
+                heardTo={place === pills.length - 1 ? null : gap === place + 1}
+                key={pill.index}
+                open={open === pill.index}
+                pill={pill}
+                place={place}
+                text={text}
+              />
+            );
+          });
+          // A group's steps joined, its name theirs; the name is said in their settings.
+          return group === null ? (
+            items
+          ) : (
+            <ButtonGroup
+              aria-label={group}
+              className="shrink-0"
+              key={`group ${places[0]}`}
             >
-              <span className="truncate">{lifted.label}</span>
-            </div>,
-            globalThis.document.body
-          )
-        : null}
+              {items}
+            </ButtonGroup>
+          );
+        })}
+        <HeardMarker
+          gap={gap}
+          onGap={hearTo}
+          onPreview={setPreview}
+          pills={pills}
+          row={row}
+        />
+        <span className="sr-only" role="status">
+          {said}
+        </span>
+        {lifted
+          ? createPortal(
+              <div
+                aria-hidden="true"
+                className={cn(
+                  buttonVariants({ size: "sm", variant: "outline" }),
+                  // The pointer's, as it moves: none of the button's transition, which would trail it.
+                  "pointer-events-none fixed z-50 max-w-48 font-normal text-xs shadow-lg transition-none will-change-transform"
+                )}
+                ref={ghost}
+                style={{ left: lifted.left, top: lifted.top }}
+              >
+                <span className="truncate">{lifted.label}</span>
+              </div>,
+              globalThis.document.body
+            )
+          : null}
+      </div>
     </div>
   );
 }
