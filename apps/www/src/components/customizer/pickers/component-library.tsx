@@ -1,4 +1,5 @@
 import { Icons } from "@/components/site/icons";
+import { Badge } from "@/components/ui/badge";
 
 /**
  * The component library the registry is built on, shown, not chosen: UI SDK,
@@ -14,9 +15,7 @@ export function ComponentLibrary() {
         </div>
         <div className="font-medium text-site-foreground text-sm">
           <span className="sr-only">UI SDK</span>
-          <span className="site-rounded-sm border border-site-border px-1.5 py-0.5 font-medium text-[10px] text-site-muted-foreground leading-none">
-            Beta
-          </span>
+          <Badge variant="outline">Beta</Badge>
         </div>
       </div>
       <div className="-translate-y-1/2 pointer-events-none absolute top-1/2 right-4 flex h-5 items-center text-site-foreground">

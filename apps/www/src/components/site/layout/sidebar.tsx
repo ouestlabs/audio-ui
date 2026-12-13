@@ -6,6 +6,7 @@ import {
   renderElement,
 } from "@ui-sdk/react/primitive";
 import { useShortcut } from "@ui-sdk/react/shortcuts";
+import { cva, type VariantProps } from "class-variance-authority";
 import {
   type ComponentProps,
   createContext,
@@ -272,11 +273,24 @@ export function SidebarInset({ children }: { children: ReactNode }) {
   return <div className="min-w-0 flex-1 overflow-hidden">{children}</div>;
 }
 
+// The parts below are shadcn's sidebar parts, their `cn-*` classes resolved by the sheet of the style the customizer picks.
+
+/** The top of a sidebar: the logo, the menus and the search. */
+export function SidebarHeader({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      className={cn("cn-sidebar-header flex flex-col", className)}
+      data-slot="sidebar-header"
+      {...props}
+    />
+  );
+}
+
 export function SidebarContent({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "no-scrollbar flex min-h-0 flex-1 flex-col gap-0 overflow-auto",
+        "cn-sidebar-content flex min-h-0 flex-1 flex-col overflow-auto",
         className
       )}
       data-slot="sidebar-content"
@@ -288,7 +302,10 @@ export function SidebarContent({ className, ...props }: ComponentProps<"div">) {
 export function SidebarGroup({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
-      className={cn("relative flex w-full min-w-0 flex-col p-2", className)}
+      className={cn(
+        "cn-sidebar-group relative flex w-full min-w-0 flex-col",
+        className
+      )}
       data-slot="sidebar-group"
       {...props}
     />
@@ -306,7 +323,7 @@ export function SidebarGroupLabel({
       { "data-slot": "sidebar-group-label" },
       {
         className: cn(
-          "flex h-8 shrink-0 items-center rounded-md px-2 font-medium text-sidebar-foreground/70 text-xs outline-hidden ring-sidebar-ring focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+          "cn-sidebar-group-label flex shrink-0 items-center outline-hidden [&>svg]:shrink-0",
           className
         ),
       },
@@ -322,7 +339,7 @@ export function SidebarGroupContent({
 }: ComponentProps<"div">) {
   return (
     <div
-      className={cn("w-full text-sm", className)}
+      className={cn("cn-sidebar-group-content w-full", className)}
       data-slot="sidebar-group-content"
       {...props}
     />
@@ -332,7 +349,7 @@ export function SidebarGroupContent({
 export function SidebarMenu({ className, ...props }: ComponentProps<"ul">) {
   return (
     <ul
-      className={cn("flex w-full min-w-0 flex-col gap-0", className)}
+      className={cn("cn-sidebar-menu flex w-full min-w-0 flex-col", className)}
       data-slot="sidebar-menu"
       {...props}
     />
@@ -349,24 +366,45 @@ export function SidebarMenuItem({ className, ...props }: ComponentProps<"li">) {
   );
 }
 
+const sidebarMenuButtonVariants = cva(
+  "cn-sidebar-menu-button peer/menu-button group/menu-button flex w-full items-center overflow-hidden outline-hidden disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&_svg]:size-4 [&_svg]:shrink-0",
+  {
+    defaultVariants: { size: "default", variant: "default" },
+    variants: {
+      size: {
+        default: "cn-sidebar-menu-button-size-default",
+        lg: "cn-sidebar-menu-button-size-lg",
+        sm: "cn-sidebar-menu-button-size-sm",
+      },
+      variant: {
+        default: "cn-sidebar-menu-button-variant-default",
+        outline: "cn-sidebar-menu-button-variant-outline",
+      },
+    },
+  }
+);
+
 export function SidebarMenuButton({
   className,
   isActive = false,
   render,
+  size = "default",
+  variant = "default",
   ...props
-}: ComponentProps<"button"> & { isActive?: boolean; render?: RenderProp }) {
+}: ComponentProps<"button"> & {
+  isActive?: boolean;
+  render?: RenderProp;
+} & VariantProps<typeof sidebarMenuButtonVariants>) {
   return renderElement(
     "button",
     mergeProps(
       {
         "data-active": isActive ? "" : undefined,
+        "data-size": size,
         "data-slot": "sidebar-menu-button",
       },
       {
-        className: cn(
-          "peer/menu-button group/menu-button flex h-8 w-full items-center gap-2 overflow-hidden rounded-md p-2 text-start text-sm outline-hidden ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&>span:last-child]:truncate [&_svg]:size-4 [&_svg]:shrink-0",
-          className
-        ),
+        className: cn(sidebarMenuButtonVariants({ size, variant }), className),
       },
       props
     ),

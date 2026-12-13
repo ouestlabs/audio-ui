@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { badgeVariants } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 /** How long a reading lasts, in ms: short enough to follow a gesture, long enough to read. */
 const WINDOW_MS = 500;
@@ -67,7 +69,10 @@ export function FpsIndicator() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed bottom-2 left-2 z-50 h-6 w-32 rounded-md border bg-popover px-2 font-mono text-popover-foreground text-xs tabular-nums leading-[1.375rem] shadow-xs contain-strict data-slow:text-destructive"
+      className={cn(
+        badgeVariants({ variant: "outline" }),
+        "pointer-events-none fixed bottom-2 left-2 z-50 h-5 w-32 justify-start bg-popover px-2 font-mono text-popover-foreground tabular-nums shadow-xs contain-strict data-slow:text-destructive"
+      )}
       data-fps-indicator=""
       ref={box}
     />

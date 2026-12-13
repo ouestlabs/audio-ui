@@ -42,7 +42,7 @@ export default function SliderFieldDemo() {
         min={0}
       />
       <SliderField
-        defaultValue={-20}
+        defaultValue={25}
         format={pan}
         label="Pan"
         max={50}

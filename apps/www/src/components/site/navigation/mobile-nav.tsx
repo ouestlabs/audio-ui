@@ -244,7 +244,7 @@ export function MobileNav({
             ? groups.map((group) => (
                 <div
                   className="flex shrink-0 flex-col gap-0.5"
-                  key={group.title}
+                  key={group.title ?? "overview"}
                 >
                   {group.titled ? (
                     <GroupLabel
