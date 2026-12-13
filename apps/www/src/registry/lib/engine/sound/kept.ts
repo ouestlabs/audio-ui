@@ -75,6 +75,8 @@ const RECENT = 2 ** 28;
 const COSTLY = 2 ** 27;
 /** How long a sound renders before the page takes a turn, in milliseconds: a frame drawn, a key typed. */
 const SLICE = 8;
+/** The frames of a file measured between two looks at the clock. */
+const PART = 2 ** 16;
 
 /** A turn of the page's loop, a message posted to itself: a timer would wait 4 ms once nested. */
 const turn = () =>
@@ -233,6 +235,11 @@ export interface Kept {
   ) => Promise<Made | null>;
   /** Names a sound chains start from, as what is kept knows it: by the same name, the same samples, a name of its own where none is given. A sound with no name keeps nothing of its steps. */
   readonly name: (sound: AudioInstance, name?: string) => void;
+  /** A sound over a file's `channels`, measured a part at a time, the page taking its turns: what the chains that open the file start from. */
+  readonly open: (
+    channels: Float32Array[],
+    sampleRate: number
+  ) => Promise<AudioInstance>;
 }
 
 /**
@@ -393,11 +400,32 @@ export function createKept({
     }
   };
 
+  const open: Kept["open"] = async (channels, sampleRate) => {
+    const measured = measuring(sampleRate);
+    const pace = pacing(() => true);
+    const length = channels[0]?.length ?? 0;
+    const measureFrom = async (at: number): Promise<void> => {
+      if (at < length) {
+        measured.page(
+          channels.map((channel) => channel.subarray(at, at + PART))
+        );
+        await pace.go();
+        await measureFrom(at + PART);
+      }
+    };
+    if (length === 0) {
+      measured.page(channels);
+    }
+    await measureFrom(0);
+    return soundOver(channels, sampleRate, measured.done());
+  };
+
   return {
     make,
     name: (sound, name) => {
       named += 1;
       names.set(sound, name ?? `sound ${named}`);
     },
+    open,
   };
 }

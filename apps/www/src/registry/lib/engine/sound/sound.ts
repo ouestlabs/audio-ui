@@ -268,7 +268,17 @@ async function valueOf(
 }
 
 /** Each file's samples as a sound of audio.js, made once: what every chain that opens it starts from, so what its steps made is kept by the file. */
-const opened = new WeakMap<SoundSamples, AudioInstance>();
+const opened = new WeakMap<SoundSamples, Promise<AudioInstance>>();
+
+/** A file's samples as a sound of audio.js, measured a part at a time, so that a long file never blocks the page as it opens, and named for what is kept of its steps. */
+async function rootOf(
+  { kept }: Engine,
+  { channels, sampleRate }: SoundSamples
+) {
+  const root = await kept.open([...channels], sampleRate);
+  kept.name(root);
+  return root;
+}
 
 /**
  * The sound a chain starts from: a file's samples by its name, seconds of
@@ -276,20 +286,20 @@ const opened = new WeakMap<SoundSamples, AudioInstance>();
  * are named for what is kept of the steps made on them; an address, which
  * may change there, is not.
  */
-function sourceOf(
-  { audio, kept }: Engine,
+async function sourceOf(
+  engine: Engine,
   source: SoundValue | undefined,
   sources: SoundSources
-): AudioInstance {
+): Promise<AudioInstance> {
+  const { audio, kept } = engine;
   const named = typeof source === "string" ? sources[source] : undefined;
   if (named) {
     let root = opened.get(named);
     if (!root) {
-      root = audio.from([...named.channels], { sampleRate: named.sampleRate });
-      kept.name(root);
+      root = rootOf(engine, named);
       opened.set(named, root);
     }
-    return audio.from(root);
+    return audio.from(await root);
   }
   if (typeof source === "number") {
     const silence = audio.from(source);
@@ -306,7 +316,7 @@ async function chainOf(
   sources: SoundSources,
   marks?: ChainMark[]
 ): Promise<AudioInstance> {
-  let sound = sourceOf(engine, source, sources);
+  let sound = await sourceOf(engine, source, sources);
   // The sounds the calls take are made first, all at once; the calls are made in turn.
   const taken = await Promise.all(
     calls.map(({ args }) =>
