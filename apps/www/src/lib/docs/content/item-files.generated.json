@@ -9,7 +9,8 @@
     "components/audio-ui/arrangement.tsx"
   ],
   "audio-editor-sound": [
-    "lib/audio-editor-sound.ts"
+    "lib/audio-editor-sound.ts",
+    "lib/audio-editor-tabs.ts"
   ],
   "audio-editor": [
     "lib/audio-editor.ts"

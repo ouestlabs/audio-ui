@@ -2479,6 +2479,7 @@ export const components: RegistryItem[] = [
       "@shadcn/input-group",
       "@shadcn/kbd",
       "@shadcn/popover",
+      "@shadcn/tabs",
       "@shadcn/toggle",
       "@shadcn/tooltip",
     ],

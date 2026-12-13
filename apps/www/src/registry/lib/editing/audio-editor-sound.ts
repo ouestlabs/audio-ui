@@ -854,6 +854,30 @@ const visitFiles = new Map<
   Promise<ReturnType<Awaited<ReturnType<typeof loadAudio>>["store"]>>
 >();
 
+/** The files a visit keeps under `name`, in audio.js's store of sounds: one store a name, opened once. */
+function filesOf(name: string) {
+  let files = visitFiles.get(name);
+  if (!files) {
+    files = loadAudio().then((audio) => audio.store(`${VISITS}-${name}`));
+    visitFiles.set(name, files);
+  }
+  return files;
+}
+
+/** Lets go of what a sound kept between visits under `name` (`keepAs`): its script, and its files. */
+export async function forgetKept(name: string) {
+  try {
+    localStorage.removeItem(`${VISITS}:${name}`);
+  } catch {
+    // A page that keeps nothing has nothing to let go.
+  }
+  const store = await filesOf(name);
+  await Promise.all((await store.keys()).map((file) => store.delete(file)));
+}
+
+/** Where the tabs of an editor kept under `name` keep their list between visits. */
+export const keptTabsKey = (name: string) => `${VISITS}:${name}:tabs`;
+
 /** The visit kept under `key` in the page's storage, where there is one that reads. */
 function lastVisit(key: string): Visit | null {
   try {
@@ -887,12 +911,7 @@ function visitOf(name: string) {
       // A page that keeps nothing keeps the sound for the visit alone.
     }
   };
-  let files = visitFiles.get(name);
-  if (!files) {
-    files = loadAudio().then((audio) => audio.store(`${VISITS}-${name}`));
-    visitFiles.set(name, files);
-  }
-  const store = files;
+  const store = filesOf(name);
   return {
     /** Keeps the script, and the sound it was opened from. */
     keep: (opened: OpenedSound, script: string) => {
@@ -1151,7 +1170,37 @@ function peakOf(channels: readonly Float32Array[]) {
   return peak;
 }
 
+/** What was copied, as a script, with the files it opens by name: what a paste into another sound needs. */
+export interface SoundClip {
+  readonly files: Readonly<Record<string, SoundSamples>>;
+  readonly script: string;
+}
+
+/** Where what was copied is kept: one a page's sounds share, so a stretch copied from one is pasted into another. */
+export interface SoundClipboard {
+  get: () => SoundClip | null;
+  set: (clip: SoundClip | null) => void;
+}
+
+/** Whether two files are the same samples: the same channels, at the same rate. */
+const sameSamples = (a: SoundSamples, b: SoundSamples) =>
+  a.sampleRate === b.sampleRate &&
+  a.channels.length === b.channels.length &&
+  a.channels.every((channel, index) => channel === b.channels[index]);
+
+/** A clipboard of copied sounds, for the sounds that share it (`createSound({ clipboard })`). */
+export function createSoundClipboard(): SoundClipboard {
+  let clip: SoundClip | null = null;
+  return {
+    get: () => clip,
+    set: (next) => {
+      clip = next;
+    },
+  };
+}
+
 export function createSound({
+  clipboard = createSoundClipboard(),
   context,
   keepAs,
   name: title = "Untitled",
@@ -1159,6 +1208,8 @@ export function createSound({
   selection,
   sources: sourcesOf,
 }: {
+  /** Where what is copied is kept: share one between sounds to paste from one into another, the files a copy opens going with it. Left out, its own. */
+  clipboard?: SoundClipboard;
   /** The page's context, which it plays, scrubs and records on, and decodes a file pasted on. */
   context: () => AudioContext | null;
   /** The name it is kept under between visits: its script, the sound it was opened from and the files it opens, opened again as they were left. Give each editor of a page its own. Left out, a visit leaves nothing behind. */
@@ -1806,8 +1857,25 @@ export function createSound({
     await recorder.start(player.time, track);
     player.play();
   };
-  /** What was copied, as a script. */
-  let clip = "";
+  /** What was copied, as this sound's script opens it: the files it opens kept here by name, under another where this sound's file of that name is not the same. */
+  const pasted = () => {
+    const copied = clipboard.get();
+    if (!copied) {
+      return "";
+    }
+    let clip = copied.script;
+    for (const [file, samples] of Object.entries(copied.files)) {
+      const own = sources[file];
+      if (!(own && sameSamples(own, samples))) {
+        const same = Object.entries(sources).find(([, each]) =>
+          sameSamples(each, samples)
+        )?.[0];
+        const kept = same ?? keep(file, samples);
+        clip = clip.replaceAll(writeValue(file), writeValue(kept));
+      }
+    }
+    return clip;
+  };
   const audition = (next: WaveformAudition | null) => {
     if (!next) {
       draft.stop();
@@ -1850,7 +1918,7 @@ export function createSound({
             ? {
                 ...next,
                 silence: silenceTo(next.range[1], next.track),
-                sound: clip,
+                sound: pasted(),
               }
             : next;
         if (!write(next, made, source)) {
@@ -1894,7 +1962,14 @@ export function createSound({
       return { audio, gain };
     },
     copied: (next) => {
-      clip = next ? clipOf(next, scriptOf(next.track)) : "";
+      const copy = next ? clipOf(next, scriptOf(next.track)) : "";
+      // The files it opens go with it, for a paste into another sound.
+      const files = Object.fromEntries(
+        Object.entries(sources).filter(([file]) =>
+          copy.includes(writeValue(file))
+        )
+      );
+      clipboard.set(copy ? { files, script: copy } : null);
     },
     difference: async (index) => {
       const text = document.text();
