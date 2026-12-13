@@ -32,4 +32,5 @@ editor.destroy();
 - Cmd or Ctrl and Z undoes the document's last step, Cmd or Ctrl and Shift and Z (or Y) redoes it; Escape calls `onEscape`, for the keys to go back where they were. Tab leaves the code, as anywhere on the page.
 - After a dot, `calls` are offered, each in its `section` and those of none last, with its settings and what it does; one chosen is put in with its parentheses, the caret between them. Inside `audio('…')`, the names `files` gives are offered.
 - `problems` gives what is wrong, where it stands; [`problemsOf(document, error)`](/docs/lib/script-document) gives where the script stops reading, else the steps an engine's error names. They are marked a moment after typing stops, and again at `refresh()`.
+- `callCompletions(calls)` and `fileCompletions(files)` are its completions, for a CodeMirror of your own; `changeBetween(text, next)` is the one change that turns a text into the next, as a change made elsewhere is written in place.
 - It is drawn with the classes TanStack Highlight's text has (`th-keyword`, `th-string`), with no font, padding or frame of its own: put it where that text was, inside the same block, and nothing moves.

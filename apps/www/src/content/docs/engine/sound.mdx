@@ -53,6 +53,15 @@ audio.js makes most of its processors (`compressor()`, `declip()`, `freeverb()`,
 
 A source a script names is taken from `sources` when it is there, its samples as they are; any other name is an address audio.js opens itself (`blob:`, `https:`). A call that does not edit (`play`, `save`, `read`) is refused, and so is one audio.js does not have.
 
+`soundCalls()` lists the calls a script may make, as audio.js offers them: each op it has, built in or a plugin's loaded the first time it is called, by the name a script writes it with, and its parameters' names where audio.js says them, none of its readings (`spectrum`, `loudness`), which give a value and no sound, nor what plays or saves. It loads audio.js, as making a sound does. It is what a code editor offers after a dot ([script-editor](/docs/lib/script-editor)).
+
+```ts
+import { soundCalls } from "@/lib/engine/sound";
+
+const calls = await soundCalls();
+calls.find(({ name }) => name === "normalize"); // { name: "normalize", params: ["target", "mode"] }
+```
+
 `ScriptSound` is one sound as `<audio-sound>` is, with no element and nothing to serve: it runs its script, plays it on the context `context` gives, and is a player as a media element is (`play`, `pause`, `time`, `playing`, `duration`, their events), so [`playerOf`](/docs/models/player) makes a transport's player of it. Once it has run, a new script runs again, and what plays gives way to the new sound where it is.
 
 ```ts

@@ -30,5 +30,6 @@ document.history.undo(); // the text before the last step
 - Each change is one step of `history`, named by what it did (`get().name`: "Add gain", "Turn off reverse"). Given a `selection` (what is selected on the page), each step keeps what was selected when it was taken, which undo gives back, and what was selected when it was undone, which redo gives back. The selection stays out of the script.
 - `type` is the text as typed in a code editor: keys join one step until typing pauses. Between `begin` and `end`, as a slider is dragged, its changes are one step; `cancel` gives the gesture up and leaves none.
 - `write` puts a whole text, and refuses one that does not read; `change` makes text changes (`{ from, to, insert }`) as one step.
+- `problemsOf(document, error)` says what is wrong, where it stands: where the script stops reading, else the steps an engine's error names. `writeChain(chain)` writes a chain read back, its steps that run, as a script of its own.
 
 The agent reaches it as `Script`: read, it gives the text, the sound edited and each sound's steps, each its call as written, whether it is on, and its group. Its actions are `write`, `add`, `set` (a step, the path to an argument, a value), `remove`, `turnOff`, `turnOn`, `move`, `group`, `ungroup`, `rename` (a group) and `edit` (a sound), each one step of undo.

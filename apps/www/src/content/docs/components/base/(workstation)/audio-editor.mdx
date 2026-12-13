@@ -7,7 +7,7 @@ base: base
 
 <ComponentPreview styleName="ui-sdk-nova" name="block-audio-editor" />
 
-One sound, made by audio.js from a script. Each edit made on the [waveform](/docs/components/base/waveform) is a line of that script: audio.js makes the sound again from it, and the transport plays what it made. The sound is a sample of audio.js ([demo-samples](/docs/lib/demo-samples)) to start, then a file of your own, opened or dropped on the editor, and takes from the microphone.
+One sound, made by audio.js from a script, and the script is all there is of its edits. Each edit, made on the [waveform](/docs/components/base/waveform), from Edit…, the status bar or the steps under the bar, by an agent or typed in the code, rewrites the script, one step of undo: audio.js makes the sound again from the first step that changed, and the transport plays what it made. The sound is a sample of audio.js ([demo-samples](/docs/lib/demo-samples)) to start, then a file of your own, opened or dropped on the editor, and takes from the microphone.
 
 ## Installation
 
@@ -16,6 +16,31 @@ npx shadcn@latest add @audio-ui/block-audio-editor
 ```
 
 It installs the block to `components/examples/block-audio-editor.tsx`, with every item it is made of.
+
+## The script
+
+The script is audio.js's chain, as audio.js's own editor writes it: the sound it opens, then a step a line. Nothing in it runs as JavaScript: the engine reads it into audio.js's calls and makes them ([sound](/docs/engine/sound)).
+
+```js
+const voice = audio('voice.wav')
+  .highpass(80)
+  // Level
+    .compressor(-20, 3)
+    .normalize(-16, 'lufs')
+  // .reverb(0.3)
+  .write(audio('take-1.wav'), { at: 4 })
+  .mark(12.5, 'Chorus')
+const bed = audio('bed.wav')
+  .gain(-12)
+```
+
+- **A step** is a call. Turned off, it stays where it stands, commented out (`// .reverb(0.3)`). A recipe is a group: its name a comment over its calls, set in under it.
+- **A track** is a statement, a sound each, heard together, each a row of the waveform. An edit made in a row is written into its statement; a stretch carried into another row is written into both, one step.
+- **A marker** is a `mark()` step. Where it stands is where audio.js placed it once the steps after it were made, so a marker put before a stretch moves with it.
+- **A take** is a `write()` of its recording at its place. The takes of one place stand side by side, the last heard, the others turned off.
+- **Each file** opened, recorded or pasted is kept by name while the editor is open, so undo and redo find each. The cues put by hand stay beside the script, in its history: they change no sound and save into no file.
+
+Every part of the editor writes the script: an edit on the waveform, a press in Edit…, a change from the status bar's menus, a step's settings or its Bypass, a marker put or moved, a take recorded, a sound opened, an agent's action, the keys in the code. Each is one step of undo, named by what it did; typing until a pause is one step, and so is a drag of a slider. Undo and redo step through the script's states, and give back what was selected before and after each. What each step made is kept, so audio.js makes a change from the first step it changes: a value typed after a stretch renders the steps after it alone.
 
 ## What it is made of
 
@@ -75,7 +100,13 @@ The waveform's own keys and gestures are on [its page](/docs/components/base/wav
 | ← or Backspace, in an empty search | Back from a kind's edits or More recipes |
 | → | Open the kind or More recipes lit |
 | Drag a row's value across | Set it: let go, a press on the row makes the edit with it; Escape puts it back |
-| Cmd or Ctrl + Z, Shift + Cmd or Ctrl + Z | Undo, redo |
+| Cmd or Ctrl + Z, Shift + Cmd or Ctrl + Z | Undo, redo, in the code too |
+| ← or →, Home or End, in the steps | The step before or after, the first or the last |
+| Alt + ← or →, on a step | Move it along the chain |
+| B, on a step | Turn it off or on |
+| Delete or Backspace, on a step | Take it away |
+| . in the code | audio.js's calls, by kind, to choose from |
+| Escape, in the code | The keys back to the sound |
 | Drop an audio file | Open it as the sound |
 | The sound's name | Open a file, an empty sound or one of audio.js's generators |
 
@@ -84,3 +115,17 @@ The waveform's own keys and gestures are on [its page](/docs/components/base/wav
 The page's agent reaches the waveform (`Song`), the transport and the settings (`view`, `scrub`, `audition`, `guides`, `channels`, `markers`, `gainLine`), which keep their defaults on the screen: what a held caret plays, the edit heard as it is made, the agent's edits marked over the sound once made, the markers' strip. Each of its edits is a step of undo.
 
 The list of edits is its own model, `Edit list` (`createEditListModel`): read, it gives each kind's edits with the call and the values each is made with, the recipes that fit the sound and what is selected; `edit` makes one call (`highpass(80)`, `insert(1)`), over the selection when there is one, and `recipe` makes a recipe by its name. It refuses a call that is in no kind, and the noise learned with nothing selected.
+
+The script is `Script` ([script-document](/docs/lib/script-document)): read, it gives the text, the sound edited, and each sound's steps, each its call as written, whether it is on, and its group; or, where the text does not read, why and where it stops. It acts by `write` (a whole text, refused where it does not read), `add` (a call at the end of the chain edited), `set` (a step, the path to an argument, a value), `remove`, `turnOff`, `turnOn`, `move` (a step, where to), `group` (the first and last step, a name), `ungroup`, `rename` (a group) and `edit` (another sound, by its name), each one step of undo, which the editor makes again as any other.
+
+```ts
+import { pageAgent } from "@/lib/models/agent";
+
+const agent = pageAgent();
+await agent.act({ steps: [{ action: "add", args: ["highpass(80)"], ref: "Script" }] });
+await agent.act({ steps: [{ action: "set", args: [0, 0, 120], ref: "Script" }] }); // .highpass(120)
+await agent.act({ steps: [{ action: "turnOff", args: [0], ref: "Script" }] }); // commented out where it stands
+agent.snapshot(); // the script, its steps, and every other model the page registered
+```
+
+`registerModelTools` offers the same to the browser's agent as WebMCP tools ([agent](/docs/models/agent)).

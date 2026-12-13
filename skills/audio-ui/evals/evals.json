@@ -68,6 +68,18 @@
         "Gives the tool's `summary` back to the model, and lets the device bring a pitch outside the instrument's range into range instead of passing it on",
         "Does not rebuild the synth: the engine's `noteOn` and `noteOff` are used as the registry gives them"
       ]
+    },
+    {
+      "id": 13,
+      "prompt": "The audio editor block is on my page. My chat assistant should edit its sound when I say 'cut the lows, then make it quieter', and Cmd+Z should take back what it did.",
+      "expected_output": "The assistant edits the editor's script through the page's agent: the script document, registered as `Script`, takes its calls as steps, each one step of the script's undo, and nothing of its edits is kept beside the script.",
+      "files": [],
+      "expectations": [
+        "Uses the editor's script (`sound.document`, the `Script` model the block registers with `pageAgent()`), instead of keeping a list of the assistant's edits of its own",
+        "Makes the edits as steps of the script through `agent.act` (`add` with `highpass(80)` and `gain(-6)`, or `set` on a step's argument), not by dispatching pointer or key events on the waveform",
+        "Gives the assistant the script as it stands before it edits (`agent.snapshot()`, or the `Script` model's text and steps)",
+        "Leaves undo to the script's history: each action is one step, and `undoSource(\"agent\")` takes back what the agent did alone"
+      ]
     }
   ]
 }
