@@ -1296,7 +1296,21 @@ const TYPING_RUN = 300;
 /** What the status bar says when an edit cannot be made. */
 const UNMADE = "audio.js could not make the last edit: undo it";
 
-/** Where a press on the highlighted code lands in its text: in the line pressed, which says where it starts (`data-from`); `null` off a line. */
+/** Where a press off the code's lines goes, as CodeMirror puts it: the start or the end of the line level with it, the end of the last line under them all. */
+function besideLines(content: HTMLElement, x: number, y: number) {
+  let at = 0;
+  for (const line of content.querySelectorAll<HTMLElement>("[data-from]")) {
+    const from = Number(line.dataset.from);
+    const { bottom, left } = line.getBoundingClientRect();
+    at = from + (line.textContent?.length ?? 0);
+    if (y < bottom) {
+      return x < left ? from : at;
+    }
+  }
+  return at;
+}
+
+/** Where a press on the highlighted code lands in its text: in the line pressed, which says where it starts (`data-from`); off the lines, beside them or under them. */
 function offsetAt({
   clientX,
   clientY,
@@ -1310,7 +1324,7 @@ function offsetAt({
     node instanceof Element ? node : node?.parentElement
   )?.closest<HTMLElement>("[data-from]");
   if (!(node && line)) {
-    return null;
+    return besideLines(currentTarget, clientX, clientY);
   }
   let at = Number(line.dataset.from);
   if (node.nodeType !== Node.TEXT_NODE) {
@@ -1434,14 +1448,24 @@ function CodePanel({
   }, [reach]);
   const press = useCallback(
     (event: PointerEvent<HTMLPreElement>) => {
-      if (typing) {
+      const view = editor.current?.view;
+      if (view) {
+        // CodeMirror takes a press on its lines; one anywhere else in the box puts the caret at the nearest place, as CodeMirror would.
+        if (
+          !(event.target instanceof Node && view.dom.contains(event.target))
+        ) {
+          event.preventDefault();
+          editor.current?.focus(
+            view.posAtCoords({ x: event.clientX, y: event.clientY }, false)
+          );
+        }
         return;
       }
       pressed.current = true;
       event.preventDefault();
-      reach(offsetAt(event) ?? undefined, true).catch(() => undefined);
+      reach(offsetAt(event), true).catch(() => undefined);
     },
-    [reach, typing]
+    [reach]
   );
   const keys = useCallback(
     (event: FocusEvent<HTMLPreElement>) => {
@@ -1470,7 +1494,7 @@ function CodePanel({
       </CodeBlockHeader>
       <CodeBlockContent
         aria-label={typing ? undefined : "Script"}
-        className="flex-1"
+        className="flex-1 cursor-text"
         onFocus={keys}
         onPointerDown={press}
         onPointerEnter={near}
