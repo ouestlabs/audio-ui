@@ -1,8 +1,10 @@
 import {
   chevronLeft,
   chevronRight,
+  x as closeGlyph,
   code as codeGlyph,
   crop,
+  rotateCcw,
   save as saveGlyph,
   upload as shareGlyph,
 } from "@audio-ui/icons/glyphs";
@@ -182,6 +184,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toggle } from "@/components/ui/toggle";
 import {
   Tooltip,
@@ -274,6 +277,7 @@ import {
 } from "@/registry/lib/editing/audio-editor";
 import {
   createSound,
+  createSoundClipboard,
   notesIn,
   type OpenedSound,
   readingsFromLevels,
@@ -281,6 +285,12 @@ import {
   type Sound,
   type SoundReadings,
 } from "@/registry/lib/editing/audio-editor-sound";
+import {
+  createSoundTabs,
+  type SoundTab,
+  type SoundTabs,
+  type TabOpening,
+} from "@/registry/lib/editing/audio-editor-tabs";
 import {
   DEFAULT_EXPORT_SETTINGS,
   exportSound,
@@ -463,18 +473,134 @@ function RecordingItem({
   );
 }
 
+/** A tab: its sound's name, pressed to show it, and its × to close it; Delete or Backspace on it closes it too. */
+function SoundTabItem({ tab, tabs }: { tab: SoundTab; tabs: SoundTabs }) {
+  const close = useCallback(() => {
+    tabs.close(tab.id);
+  }, [tab.id, tabs]);
+  const onKey = useCallback(
+    (event: KeyEvent<HTMLButtonElement>) => {
+      if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault();
+        tabs.close(tab.id);
+      }
+    },
+    [tab.id, tabs]
+  );
+  return (
+    <div className="relative flex shrink-0 items-center">
+      <TabsTrigger
+        className="max-w-48 pe-7 font-mono text-xs"
+        onKeyDown={onKey}
+        value={tab.id}
+      >
+        <span className="truncate">{tab.name}</span>
+      </TabsTrigger>
+      <Button
+        aria-label={`Close ${tab.name}`}
+        className="absolute end-1"
+        onClick={close}
+        size="icon-xs"
+        tabIndex={-1}
+        variant="ghost"
+      >
+        <GlyphIcon aria-hidden="true" className="size-3" glyph={closeGlyph} />
+      </Button>
+    </div>
+  );
+}
+
 /**
- * The sound's name, which opens what the editor can open in its place: a
- * file, an empty sound, audio.js's chime, a recording audio.js serves, or
- * one of audio.js's generators. The transport records.
+ * The sounds open in the editor, a tab each, as a code editor holds files:
+ * pressed, a tab's sound is shown, its script, history and files its own;
+ * its ×, or Delete on it, closes it, and Reopen brings back the last closed
+ * where it was; + opens an empty sound in a new tab.
+ */
+function SoundTabsStrip({ tabs }: { tabs: SoundTabs }) {
+  const list = useSyncExternalStore(tabs.subscribe, tabs.tabs, tabs.tabs);
+  const shown = useSyncExternalStore(tabs.subscribe, tabs.shown, tabs.shown);
+  const closed = useSyncExternalStore(tabs.subscribe, tabs.closed, tabs.closed);
+  const show = useCallback(
+    (value: unknown) => {
+      tabs.show(String(value));
+    },
+    [tabs]
+  );
+  const add = useCallback(() => {
+    tabs.open();
+  }, [tabs]);
+  const reopen = useCallback(() => {
+    tabs.reopen();
+  }, [tabs]);
+  return (
+    <div className="flex shrink-0 items-center gap-1 border-b px-1.5">
+      <Tabs className="min-w-0 flex-1" onValueChange={show} value={shown}>
+        <TabsList
+          aria-label="Sounds"
+          className="w-full justify-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          variant="line"
+        >
+          {list.map((tab) => (
+            <SoundTabItem key={tab.id} tab={tab} tabs={tabs} />
+          ))}
+        </TabsList>
+      </Tabs>
+      {closed > 0 ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                aria-label="Reopen the tab closed"
+                onClick={reopen}
+                size="icon-sm"
+                variant="ghost"
+              />
+            }
+          >
+            <GlyphIcon
+              aria-hidden="true"
+              className="size-4"
+              glyph={rotateCcw}
+            />
+          </TooltipTrigger>
+          <TooltipContent>Reopen the tab closed</TooltipContent>
+        </Tooltip>
+      ) : null}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              aria-label="New tab"
+              onClick={add}
+              size="icon-sm"
+              variant="ghost"
+            />
+          }
+        >
+          <PlusIcon className="size-4" />
+        </TooltipTrigger>
+        <TooltipContent>An empty sound in a new tab</TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}
+
+/** Where a file dropped on the picture opens: in the tab shown, or in a new one, by the half of the picture it is let go over. */
+const DROP_PLACES = [
+  { label: "Open here", where: "here" },
+  { label: "Open in a new tab", where: "new" },
+] as const;
+
+/**
+ * Open: what the editor can open in place of the sound shown: a file, an
+ * empty sound, audio.js's chime, a recording audio.js serves, or one of
+ * audio.js's generators. Its name is its tab's. The transport records.
  */
 function SoundMenu({
-  name,
   onChoose,
   onFetch,
   onOpen,
 }: {
-  name: string;
   /** File… is pressed: a file is chosen. */
   onChoose: () => void;
   /** A recording is chosen, to fetch and open. */
@@ -489,17 +615,12 @@ function SoundMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Sound: ${name}`}
+        aria-label="Open a sound"
         data-agent-hidden=""
-        render={
-          <Button
-            className="min-w-0 max-w-48 shrink font-mono font-normal text-muted-foreground text-sm normal-case tracking-normal hover:text-foreground aria-expanded:text-foreground @max-sm/bar:px-1"
-            size="sm"
-            variant="ghost"
-          />
-        }
+        render={<Button className="shrink-0" size="sm" variant="ghost" />}
       >
-        <span className="truncate">{name}</span>
+        <ImportAudioIcon className="size-4" />
+        <span className="@max-2xl/bar:sr-only">Open</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
@@ -4349,6 +4470,274 @@ function Picture({
   );
 }
 
+/** The tab shown's sound, made the first time it is shown; `null` before the tabs are. */
+function useShownSound(tabs: SoundTabs | null) {
+  const shown = useSyncExternalStore(
+    tabs?.subscribe ?? NO_CHANGE,
+    () => tabs?.shown() ?? "",
+    () => ""
+  );
+  const [sound, setSound] = useState<Sound | null>(null);
+  useEffect(() => {
+    setSound(tabs?.sound(shown) ?? null);
+  }, [shown, tabs]);
+  return sound;
+}
+
+/** Over the picture while a file is dragged over the editor: the two places it opens, the one it is over lit. */
+function DropPlaces({ dropping }: { dropping: "here" | "new" }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-10 grid grid-cols-2 gap-2 bg-background/80 p-2 font-medium text-sm"
+    >
+      {DROP_PLACES.map(({ label, where }) => (
+        <div
+          className={cn(
+            "flex items-center justify-center border-2 border-dashed",
+            dropping === where
+              ? "border-primary text-foreground"
+              : "text-muted-foreground"
+          )}
+          key={where}
+        >
+          {label}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Opens a file of the person's own, decoded on the page's context: in place of the sound shown, a step of its history, or in a new tab. What could not be decoded is said to `onNotice`. */
+function useFileOpening(
+  sound: Sound | null,
+  tabs: SoundTabs | null,
+  onNotice: (notice: string | null) => void
+) {
+  return useCallback(
+    async (file: File, where: "here" | "new" = "here") => {
+      const context = webAudio.getContext();
+      if (!(context && sound && tabs)) {
+        return;
+      }
+      try {
+        const channels = await decodeAudioChannels(
+          context,
+          await file.arrayBuffer()
+        );
+        onNotice(null);
+        const opening = {
+          file: {
+            name: file.name,
+            samples: { channels, sampleRate: context.sampleRate },
+          },
+          name: file.name,
+        };
+        if (where === "new") {
+          tabs.open(opening);
+        } else {
+          sound.open(opening);
+        }
+      } catch {
+        onNotice(`${file.name} is no sound to open`);
+      }
+    },
+    [onNotice, sound, tabs]
+  );
+}
+
+/**
+ * A file dragged over the editor, and where it opens, by the half of the
+ * picture it is over: in the tab shown, or in a new one. Let go, its first
+ * sound is given to `open`.
+ */
+function useFileDrop(
+  picture: RefObject<HTMLDivElement | null>,
+  open: (file: File, where: "here" | "new") => Promise<void>
+) {
+  const [dropping, setDropping] = useState<"here" | "new" | null>(null);
+  const over = useCallback(
+    (event: DragEvent) => {
+      if (event.dataTransfer.types.includes("Files")) {
+        event.preventDefault();
+        const box = picture.current?.getBoundingClientRect();
+        setDropping(
+          box && event.clientX > box.left + box.width / 2 ? "new" : "here"
+        );
+      }
+    },
+    [picture]
+  );
+  const left = useCallback((event: DragEvent) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setDropping(null);
+    }
+  }, []);
+  const dropped = useCallback(
+    (event: DragEvent) => {
+      event.preventDefault();
+      setDropping(null);
+      const files = [...event.dataTransfer.files];
+      const file =
+        files.find(({ type }) => type.startsWith("audio/")) ?? files[0];
+      if (file) {
+        open(file, dropping ?? "here").catch(() => undefined);
+      }
+    },
+    [dropping, open]
+  );
+  return { dropped, dropping, left, over };
+}
+
+/**
+ * A tab's sound, as its tab is shown: `onShown` is given it as it was last
+ * made (`made`), at once, or `null`, then `onMade` once it is first made; a
+ * file it could not keep for the next visit is given to `onUnkept`.
+ */
+function useTabSound(
+  sound: Sound | null,
+  made: RefObject<WeakMap<Sound, Audio>>,
+  {
+    onMade,
+    onShown,
+    onUnkept,
+  }: {
+    onMade: (audio: Audio) => void;
+    onShown: (last: Audio | null) => void;
+    onUnkept: (file: string) => void;
+  }
+) {
+  useEffect(() => {
+    if (!sound) {
+      return;
+    }
+    let gone = false;
+    const last = made.current.get(sound) ?? null;
+    onShown(last);
+    if (!last) {
+      sound.ready
+        .then((samples) => {
+          if (!gone && samples) {
+            made.current.set(sound, samples);
+            onMade(samples);
+          }
+        })
+        .catch(() => undefined);
+    }
+    const stop = sound.unkept.subscribe(() => {
+      const file = sound.unkept.get().at(-1);
+      if (file) {
+        onUnkept(file);
+      }
+    });
+    return () => {
+      gone = true;
+      stop();
+    };
+  }, [made, onMade, onShown, onUnkept, sound]);
+}
+
+/**
+ * Opens a link that carries a script in the tab shown, as the page loads or
+ * when one is pasted in, one step undo takes back; the address keeps none of
+ * it then, so a visit again opens what was made since. `onOpened` is given
+ * the files it opens that the page has not.
+ */
+function useLinkOpening(
+  tabs: SoundTabs | null,
+  onOpened: (missing: readonly string[]) => void
+) {
+  useEffect(() => {
+    if (!tabs) {
+      return;
+    }
+    let gone = false;
+    const openFromAddress = () => {
+      tabs
+        .sound(tabs.shown())
+        ?.openLink(window.location.hash)
+        .then((missing) => {
+          if (missing === null || gone) {
+            return;
+          }
+          const { pathname, search } = window.location;
+          window.history.replaceState(
+            window.history.state,
+            "",
+            `${pathname}${search}`
+          );
+          onOpened(missing);
+        })
+        .catch(() => undefined);
+    };
+    openFromAddress();
+    window.addEventListener("hashchange", openFromAddress);
+    return () => {
+      gone = true;
+      window.removeEventListener("hashchange", openFromAddress);
+    };
+  }, [onOpened, tabs]);
+}
+
+/** The script a tab's sound opens with: what it was given; an empty sound, for a file to open over; the chime, for the first tab. */
+function scriptOfOpening(opening: TabOpening | undefined) {
+  if (!opening) {
+    return DEMO_OPENED.script;
+  }
+  return "script" in opening ? opening.script : EMPTY;
+}
+
+/**
+ * The editor's tabs, made once: each tab's sound on the page's context, kept
+ * between visits, every step of its script keeping what was selected, which
+ * undo gives back; one clipboard for all of them, so a stretch copied in one
+ * tab is pasted into another. The page's agent reaches them.
+ */
+function useSoundTabs(
+  commands: ReturnType<typeof createController<WaveformApi>>,
+  selected: RefObject<readonly [number, number] | null>
+) {
+  const [tabs, setTabs] = useState<SoundTabs | null>(null);
+  useEffect(() => {
+    const clipboard = createSoundClipboard();
+    const made = createSoundTabs({
+      create: ({ keepAs, opening }) => {
+        const fresh = createSound({
+          clipboard,
+          context: () => webAudio.getContext(),
+          // Its script and the files it opens, opened again at the next visit: leave it out where a visit should leave nothing behind.
+          keepAs,
+          name: opening?.name ?? DEMO_OPENED.name,
+          script: scriptOfOpening(opening),
+          selection: {
+            get: () => selected.current,
+            set: (range) => {
+              commands.select(
+                (range as readonly [number, number] | null) ?? null,
+                "history"
+              );
+            },
+          },
+          sources: sourcesOf,
+        });
+        if (opening && "file" in opening) {
+          fresh.open(opening);
+        }
+        return fresh;
+      },
+      keepAs: "audio-editor",
+    });
+    setTabs(made);
+    const stop = pageAgent().register(made);
+    return () => {
+      stop();
+      made.dispose();
+      setTabs(null);
+    };
+  }, [commands, selected]);
+  return tabs;
+}
+
 /**
  * An audio editor over one sound: audio.js opens it from a script, the chime
  * of its samples until another is opened from the sound's name (a file, a
@@ -4370,8 +4759,19 @@ function Picture({
 export default function BlockAudioEditor() {
   const settings = useMemo(() => createAudioEditorSettings(), []);
   const loop = useMemo(() => createLoopStore(), []);
-  const [sound, setSound] = useState<Sound | null>(null);
   const [audio, setAudio] = useState<Audio | null>(null);
+  // The list of edits, over what is selected on the waveform, through its commands as their keys.
+  const commands = useMemo(() => createController<WaveformApi>(), []);
+  const [selection, setSelection] = useState<readonly [number, number] | null>(
+    null
+  );
+  const selected = useRef(selection);
+  useEffect(() => {
+    selected.current = selection;
+  }, [selection]);
+  const tabs = useSoundTabs(commands, selected);
+  // The tab shown: its sound is the one edited, played and drawn.
+  const sound = useShownSound(tabs);
   const lined = useValue(settings.gainLine) === true;
   const view = useValue(settings.view) as WaveformViewKind;
   const markers = useValue(settings.markers) === true;
@@ -4420,31 +4820,7 @@ export default function BlockAudioEditor() {
   // How many times the script was made, and what was wrong the last time: the code says it and marks it again after each.
   const [runs, setRuns] = useState(0);
   const [problem, setProblem] = useState("");
-  const open = useCallback(
-    async (file: File) => {
-      const context = webAudio.getContext();
-      if (!(context && sound)) {
-        return;
-      }
-      try {
-        const channels = await decodeAudioChannels(
-          context,
-          await file.arrayBuffer()
-        );
-        setNotice(null);
-        sound.open({
-          file: {
-            name: file.name,
-            samples: { channels, sampleRate: context.sampleRate },
-          },
-          name: file.name,
-        });
-      } catch {
-        setNotice(`${file.name} is no sound to open`);
-      }
-    },
-    [sound]
-  );
+  const open = useFileOpening(sound, tabs, setNotice);
   // A recording audio.js serves, fetched from its site and opened as a file of the person's own is.
   const fetchRecording = useCallback(
     async ({ file, name, url }: Recording) => {
@@ -4479,105 +4855,34 @@ export default function BlockAudioEditor() {
     },
     [open]
   );
-  const [dropping, setDropping] = useState(false);
-  const over = useCallback((event: DragEvent) => {
-    if (event.dataTransfer.types.includes("Files")) {
-      event.preventDefault();
-      setDropping(true);
+  // A file dragged over the editor opens where it is let go: in the tab shown, or in a new one.
+  const picture = useRef<HTMLDivElement>(null);
+  const { dropped, dropping, left, over } = useFileDrop(picture, open);
+  // Each tab's sound as it was last made, shown at once when its tab is shown again; what was asked of the tab before let go.
+  const made = useRef(new WeakMap<Sound, Audio>());
+  const tabShown = useCallback((last: Audio | null) => {
+    setBefore(null);
+    setDifference(null);
+    setNotice(null);
+    setSelection(null);
+    setAudio(last);
+  }, []);
+  const unkept = useCallback((file: string) => {
+    setNotice(`${file} could not be kept for the next visit`);
+  }, []);
+  useTabSound(sound, made, {
+    onMade: setAudio,
+    onShown: tabShown,
+    onUnkept: unkept,
+  });
+  // A link that carries a script opens it in the tab shown; what it opens that the page has not is said.
+  const linked = useCallback((missing: readonly string[]) => {
+    lacking.current = missing;
+    if (missing.length > 0) {
+      setNotice(lackingFrom(missing));
     }
   }, []);
-  const left = useCallback((event: DragEvent) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-      setDropping(false);
-    }
-  }, []);
-  const dropped = useCallback(
-    (event: DragEvent) => {
-      event.preventDefault();
-      setDropping(false);
-      const files = [...event.dataTransfer.files];
-      const file =
-        files.find(({ type }) => type.startsWith("audio/")) ?? files[0];
-      if (file) {
-        open(file).catch(() => undefined);
-      }
-    },
-    [open]
-  );
-  // The list of edits, over what is selected on the waveform, through its commands as their keys.
-  const commands = useMemo(() => createController<WaveformApi>(), []);
-  const [selection, setSelection] = useState<readonly [number, number] | null>(
-    null
-  );
-  const selected = useRef(selection);
-  useEffect(() => {
-    selected.current = selection;
-  }, [selection]);
-  // One sound for the editor, on the page's context, kept between visits: each step of its script keeps what was selected, which undo gives back.
-  useEffect(() => {
-    let gone = false;
-    const made = createSound({
-      context: () => webAudio.getContext(),
-      // Its script and the files it opens, opened again at the next visit: leave it out where a visit should leave nothing behind.
-      keepAs: "audio-editor",
-      name: DEMO_OPENED.name,
-      script: DEMO_OPENED.script,
-      selection: {
-        get: () => selected.current,
-        set: (range) => {
-          commands.select(
-            (range as readonly [number, number] | null) ?? null,
-            "history"
-          );
-        },
-      },
-      sources: sourcesOf,
-    });
-    setSound(made);
-    made.ready
-      .then((samples) => {
-        if (!gone) {
-          setAudio(samples);
-        }
-      })
-      .catch(() => undefined);
-    // A link that carries a script opens it, as the page loads or when it is pasted in, one step undo takes back; the address keeps none of it then, so a visit again opens what was made since.
-    const openFromAddress = () => {
-      made
-        .openLink(window.location.hash)
-        .then((missing) => {
-          if (missing === null || gone) {
-            return;
-          }
-          const { pathname, search } = window.location;
-          window.history.replaceState(
-            window.history.state,
-            "",
-            `${pathname}${search}`
-          );
-          lacking.current = missing;
-          if (missing.length > 0) {
-            setNotice(lackingFrom(missing));
-          }
-        })
-        .catch(() => undefined);
-    };
-    openFromAddress();
-    window.addEventListener("hashchange", openFromAddress);
-    const stopUnkept = made.unkept.subscribe(() => {
-      const file = made.unkept.get().at(-1);
-      setNotice(`${file} could not be kept for the next visit`);
-    });
-    return () => {
-      gone = true;
-      window.removeEventListener("hashchange", openFromAddress);
-      stopUnkept();
-      made.dispose();
-      setSound(null);
-      setAudio(null);
-      setBefore(null);
-    };
-  }, [commands]);
+  useLinkOpening(tabs, linked);
   // The script made again by audio.js at each change of its text, after the edits again where Before was pressed; markers change no sound.
   useEffect(() => {
     if (!sound) {
@@ -4601,6 +4906,7 @@ export default function BlockAudioEditor() {
           : ""
       );
       if (samples) {
+        made.current.set(sound, samples);
         setAudio(samples);
         lacking.current = [];
         setNotice((said) => (said === UNMADE ? null : said));
@@ -4871,6 +5177,7 @@ export default function BlockAudioEditor() {
         tabIndex={-1}
         type="file"
       />
+      {tabs ? <SoundTabsStrip tabs={tabs} /> : null}
       <div
         className="@container/bar flex shrink-0 items-center gap-2 border-b px-3 py-2"
         ref={bar}
@@ -4896,12 +5203,7 @@ export default function BlockAudioEditor() {
             onRecord={record}
             sound={sound}
           >
-            <SoundMenu
-              name={opened.name}
-              onChoose={choose}
-              onFetch={fetchIt}
-              onOpen={openOther}
-            />
+            <SoundMenu onChoose={choose} onFetch={fetchIt} onOpen={openOther} />
           </Bar>
         ) : null}
         {/* Edit…, beside the transport: there folded too, as the bar's main tool. */}
@@ -4940,7 +5242,11 @@ export default function BlockAudioEditor() {
         />
       ) : null}
       <div className="flex min-h-0 flex-1 flex-col @3xl/editor:flex-row">
-        <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
+        <div
+          className="relative min-h-0 flex-1"
+          onPointerDownCapture={seen}
+          ref={picture}
+        >
           {sound ? <MakingLine sound={sound} /> : null}
           {sound && drawn ? (
             <Picture
@@ -4959,14 +5265,7 @@ export default function BlockAudioEditor() {
             />
           ) : null}
           {/* Over the sound, while a file is dragged over the editor: it opens where it lands. */}
-          {dropping ? (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center border-2 border-primary border-dashed bg-background/80 font-medium text-sm"
-            >
-              Drop to open it
-            </div>
-          ) : null}
+          {dropping ? <DropPlaces dropping={dropping} /> : null}
         </div>
         {sound && code ? (
           <CodePanel

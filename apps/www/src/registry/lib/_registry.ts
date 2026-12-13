@@ -90,7 +90,11 @@ const items: RegistryItem[] = [
   libItem("audio-editor-sound", {
     categories: ["lib", "audio", "audio-editor", "waveform"],
     description:
-      "What an audio editor is heard through: its script, a document each edit asked, each marker put and each sound opened is written into as one step of its history, made by audio.js and played on the page's context as it changes, one sound or several, a const each, a row each (a stretch carried into another or a new one, an edit through several written into each), every file opened, recorded or pasted kept by name for the session, takes of one place side by side, the last heard; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, the sound before its edits at their loudness, the cues, pauses and notes found in what it made, and how it reads, at once from what audio.js measured as it made it",
+      "What an audio editor is heard through: its script, a document each edit asked, each marker put and each sound opened is written into as one step of its history, made by audio.js and played on the page's context as it changes, one sound or several, a const each, a row each (a stretch carried into another or a new one, an edit through several written into each), every file opened, recorded or pasted kept by name for the session, takes of one place side by side, the last heard; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, the sound before its edits at their loudness, the cues, pauses and notes found in what it made, and how it reads, at once from what audio.js measured as it made it; several sounds, a tab each, as a code editor holds files, kept between visits, a stretch copied in one pasted into another, closed tabs opened again",
+    files: [
+      "lib/editing/audio-editor-sound.ts",
+      "lib/editing/audio-editor-tabs.ts",
+    ],
     registryDependencies: [
       "@audio-ui/audio-editor",
       "@audio-ui/script-document",
