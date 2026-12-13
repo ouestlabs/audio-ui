@@ -279,6 +279,23 @@ describe("ScriptSound", () => {
     sound.dispose();
   });
 
+  test("tells how much of its script is made as a run makes it, and follows nothing while it does not play", async () => {
+    const sound = new ScriptSound({
+      script: "audio('tone.wav').highpass(80).gain(-3)",
+      sources: { "tone.wav": tone(2) },
+    });
+    const told: (number | null)[] = [];
+    sound.addEventListener("making", () => told.push(sound.making));
+    await sound.run();
+    expect(told[0]).toBe(0);
+    expect(told.at(-1)).toBeNull();
+    expect(told.slice(0, -1).every((part) => part !== null && part <= 1)).toBe(
+      true
+    );
+    expect(await sound.follow("audio('tone.wav').highpass(200)")).toBe(false);
+    sound.dispose();
+  });
+
   test("gives the last run alone, and says what went wrong", async () => {
     const sound = new ScriptSound({ sources: { "tone.wav": tone() } });
     sound.script = "audio('tone.wav')";
@@ -307,6 +324,77 @@ describe("ScriptSound", () => {
     // Run again, the same script makes its own sound.
     expect(await sound.run()).toMatchObject({ length: RATE });
     sound.dispose();
+  });
+});
+
+describe("Kept.live", () => {
+  /** A chain's sounds, opened and kept, as `renderScript` keeps them. */
+  const keeping = async (seconds: number) => {
+    const module = await import("audio");
+    const kept = createKept(module);
+    const root = await kept.open([...tone(seconds).channels], RATE);
+    kept.name(root);
+    return { from: () => module.default.from(root), kept };
+  };
+  const always = () => true;
+  /** The loudest difference between `live` and `made` over a second from `at`. */
+  const apart = async (
+    live: { read: (range: object) => Promise<Float32Array[]> },
+    made: readonly Float32Array[],
+    at: number
+  ) => {
+    const [read = new Float32Array()] = await live.read({ at, duration: 1 });
+    const [whole = new Float32Array()] = made;
+    const part = whole.subarray(at * RATE, (at + 1) * RATE);
+    return Math.max(
+      ...read.map((sample, index) => Math.abs(sample - (part[index] ?? 0)))
+    );
+  };
+
+  test("plays a step changed from what was kept before it, as it is made", async () => {
+    const { from, kept } = await keeping(4);
+    const chain = (hz: number) =>
+      from().highpass(40).gain(-6).highpass(hz).gain(3);
+    await kept.make(chain(80), [], always);
+    const live = await kept.live(chain(200), []);
+    // The steps after the first that changed, the ones before it kept.
+    expect(live?.edits.map(([type]) => type)).toEqual(["highpass", "gain"]);
+    const made = await kept.make(chain(200), [], always);
+    expect(await apart(live as never, made?.channels ?? [], 2)).toBeLessThan(
+      1e-3
+    );
+    // Once made, it plays as it was kept, with nothing left to render.
+    const whole = await kept.live(chain(200), []);
+    expect(whole?.edits).toHaveLength(0);
+  });
+
+  test("plays a normalize after a step changed as it last came to, its peaks held", async () => {
+    const { from, kept } = await keeping(4);
+    const chain = (hz: number) => from().highpass(hz).normalize(-20, "lufs");
+    expect(await kept.live(chain(80), [])).toBeNull();
+    await kept.make(chain(80), [], always);
+    const live = await kept.live(chain(100), []);
+    expect(live?.edits.map(([type]) => type)).toEqual([
+      "highpass",
+      "gain",
+      "ceiling",
+    ]);
+    const made = await kept.make(chain(100), [], always);
+    expect(await apart(live as never, made?.channels ?? [], 2)).toBeLessThan(
+      0.01
+    );
+  });
+
+  test("plays none of a chain where a step after the change reads the whole sound", async () => {
+    const { from, kept } = await keeping(2);
+    const dehumLast = (hz: number) => from().highpass(hz).run(["dehum", {}]);
+    await kept.make(dehumLast(80), [], always);
+    expect(await kept.live(dehumLast(100), [])).toBeNull();
+    const dehumFirst = (hz: number) => from().run(["dehum", {}]).highpass(hz);
+    await kept.make(dehumFirst(80), [], always);
+    expect(
+      (await kept.live(dehumFirst(100), []))?.edits.map(([type]) => type)
+    ).toEqual(["highpass"]);
   });
 });
 

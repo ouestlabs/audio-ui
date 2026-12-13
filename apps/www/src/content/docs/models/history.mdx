@@ -18,4 +18,6 @@ history.undo(); // the last commit of either, a gesture as one step
 history.redo();
 ```
 
+`peek("undo")` and `peek("redo")` give each model's value as that step would put it back, by the model's id, nothing changed, or `undefined` where there is no step that way: what a picture shows of it while a button is pointed at.
+
 `replace(id, from, to)` puts a model's value `to` in place of `from` in every step that holds it, no step of its own: what a model keeps beside its value, such as the step a script's sound is heard up to, then goes back and forth with it through undo and redo.

@@ -92,6 +92,8 @@ export interface ScriptDocument extends Model {
   ) => ModelCallResult;
   /** The script as it is heard: the chain edited cut after the step shown, a closing `save()` or `play()` kept; the whole text where all of it is heard. */
   heard: () => string;
+  /** The script as it is heard in `state`, one of its states its history holds: up to its step shown; `null` for what is no state of it, or does not read. */
+  heardIn: (state: unknown) => string | null;
   readonly history: ModelHistory;
   /** Moves a step of the chain edited to the place `to` among its steps. */
   move: (step: unknown, to: unknown, origin?: StepOrigin) => ModelCallResult;
@@ -397,19 +399,21 @@ export function createScriptDocument({
   const listeners = new Set<(change: ModelChange) => void>();
   let cache: { reading: ScriptReading; text: string } | undefined;
 
+  const readText = (text: string): ScriptReading => {
+    try {
+      return { ok: true, script: readScript(text) };
+    } catch (error) {
+      return {
+        at: error instanceof ScriptError ? error.at : 0,
+        error: (error as Error).message,
+        ok: false,
+      };
+    }
+  };
+
   const read = (): ScriptReading => {
     if (cache?.text !== state.text) {
-      let reading: ScriptReading;
-      try {
-        reading = { ok: true, script: readScript(state.text) };
-      } catch (error) {
-        reading = {
-          at: error instanceof ScriptError ? error.at : 0,
-          error: (error as Error).message,
-          ok: false,
-        };
-      }
-      cache = { reading, text: state.text };
+      cache = { reading: readText(state.text), text: state.text };
     }
     return cache.reading;
   };
@@ -498,9 +502,9 @@ export function createScriptDocument({
     return to < heard ? heard + 1 : heard;
   };
 
-  /** The script as read, and the chain edited, or why a change cannot be made. */
-  const editing = () => {
-    const reading = read();
+  /** The script as read, of `of` or as it is, and the chain edited, or why a change cannot be made. */
+  const editing = (of: ScriptState = state) => {
+    const reading = of === state ? read() : readText(of.text);
     if (!reading.ok) {
       return refuse(`The script does not read: ${reading.error}.`);
     }
@@ -508,7 +512,7 @@ export function createScriptDocument({
     if (!sound) {
       return refuse("The script has no sound to edit: audio(…).");
     }
-    return { ok: true as const, sound, text: state.text };
+    return { ok: true as const, sound, text: of.text };
   };
 
   /** The step shown as a state keeps it: left out where all of it is heard, so steps added after the last stay heard; as it was while the script does not read. */
@@ -520,14 +524,14 @@ export function createScriptDocument({
   };
 
   /** Where what is not heard stands: after the step shown, to the end of the chain edited or before its closing step. */
-  const cutOf = (): ScriptPlace | null => {
-    const found = editing();
+  const cutOf = (of: ScriptState = state): ScriptPlace | null => {
+    const found = editing(of);
     if (!found.ok) {
       return null;
     }
     const { sound, text } = found;
     const { steps } = sound.chain;
-    const shown = shownIn(state, steps);
+    const shown = shownIn(of, steps);
     const next = shown === null ? undefined : steps[shown + 1];
     if (shown === null || !next) {
       return null;
@@ -537,6 +541,12 @@ export function createScriptDocument({
     const from = after ? blockOf(text, after).to : blockOf(text, next).from;
     const to = closing ? blockOf(text, closing).from : sound.chain.place.to;
     return from < to ? { from, to } : null;
+  };
+
+  /** The script of `of`, a state of it, as it is heard: up to its step shown. */
+  const heardOf = (of: ScriptState) => {
+    const cut = cutOf(of);
+    return cut ? of.text.slice(0, cut.from) + of.text.slice(cut.to) : of.text;
   };
 
   /** A step of the chain edited, by its place among its steps. */
@@ -1138,12 +1148,8 @@ export function createScriptDocument({
     endTyping,
     get: () => state,
     group,
-    heard: () => {
-      const cut = cutOf();
-      return cut
-        ? state.text.slice(0, cut.from) + state.text.slice(cut.to)
-        : state.text;
-    },
+    heard: () => heardOf(state),
+    heardIn: (of) => (isState(of) && editing(of).ok ? heardOf(of) : null),
     history: createModelHistory(),
     id,
     label,

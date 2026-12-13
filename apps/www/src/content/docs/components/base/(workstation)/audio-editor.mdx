@@ -40,7 +40,7 @@ const bed = audio('bed.wav')
 - **A take** is a `write()` of its recording at its place. The takes of one place stand side by side, the last heard, the others turned off.
 - **Each file** opened, recorded or pasted is kept by name while the editor is open, so undo and redo find each. The cues put by hand stay beside the script, in its history: they change no sound and save into no file.
 
-Every part of the editor writes the script: an edit on the waveform, a press in Edit…, a change from the status bar's menus, a step's settings or its Bypass, a marker put or moved, a take recorded, a sound opened, an agent's action, the keys in the code. Each is one step of undo, named by what it did; typing until a pause is one step, and so is a drag of a slider. Undo and redo step through the script's states, and give back what was selected before and after each. What each step made is kept, so audio.js makes a change from the first step it changes: a value typed after a stretch renders the steps after it alone.
+Every part of the editor writes the script: an edit on the waveform, a press in Edit…, a change from the status bar's menus, a step's settings or its Bypass, a marker put or moved, a take recorded, a sound opened, an agent's action, the keys in the code. Each is one step of undo, named by what it did; typing until a pause is one step, and so is a drag of a slider. Undo and redo step through the script's states, and give back what was selected before and after each. What each step made is kept, so audio.js makes a change from the first step it changes: a value typed after a stretch renders the steps after it alone. While the sound plays, a change is heard at once, a setting dragged as it moves, as audio.js renders it just ahead of what plays; the sound made whole then takes its place, with its picture and its levels, a line over the picture while a long one is made.
 
 ## What it is made of
 
@@ -54,6 +54,7 @@ Every part of the editor writes the script: an edit on the waveform, a press in 
   Typed in, every edit and recipe holding the words. Pressed, an edit is made over what is selected, or all of the sound, one step of the script and of undo (`.highpass(80)`, `.reverse({ at, d })`).
 
   A value of a row that is a number of a range is dragged across to set it: it follows the pointer over its range, 320 px the whole of it, by ratio for a frequency, a line at the row's foot as far along. Let go, it stays and nothing is made: a press on the row makes the edit with it. Escape puts it back mid-drag; the list shut, every value goes back to its own. The edits that need a model to download, a second sound or a stretch of their own are not in it. The list, the values and the recipes come from [audio-editor](/docs/lib/audio-editor) (`LISTED_EDITS`, `EDIT_RECIPES`).
+- **The last change.** Made by a person or an agent, undone or redone, a change that keeps the sound as long as it was leaves its outline over the wave, the sound as it was, where the two differ, what it took away filled in lightly ([drawChange](/docs/lib/audio-editor)), until the next change or a press on the sound. Undo, Redo or Before pointed at, or focused by the keys, outlines what it would give back, nothing changed.
 - **Status bar.** Under the sound, as audio.js's, each value a popup: pointed at, a table of its facts; pressed, a menu of what changes it, each change a step of the script ([readingsFromLevels](/docs/lib/audio-editor-sound) reads it, from what the engine measured as it made the sound, the true peak a moment later).
   - The level (`−16.0LUFS`), or in its place what was done or went wrong. Pointed at: the peak and where it is, the true peak, the RMS, the crest and the loudness (BS.1770). Pressed: whether it reads the peak, the RMS or the loudness.
   - The sample rate (`44.1kHz`). Pointed at: the highest frequency it holds and its size in memory. Pressed: Resample to, the common rates with what each is for, and Another rate…, a rate written in Hz (`.resample(48000)`).
@@ -103,6 +104,7 @@ The waveform's own keys and gestures are on [its page](/docs/components/base/wav
 | → | Open the kind or More recipes lit |
 | Drag a row's value across | Set it: let go, a press on the row makes the edit with it; Escape puts it back |
 | Cmd or Ctrl + Z, Shift + Cmd or Ctrl + Z | Undo, redo, in the code too |
+| Point at Undo, Redo or Before | Outline over the wave the sound it would give back, where the two differ |
 | ← or →, Home or End, in the chain | The step before or after, the first or the last |
 | Alt + ← or →, on a step | Move it along the chain |
 | B, on a step | Turn it off or on |
@@ -120,7 +122,7 @@ The waveform's own keys and gestures are on [its page](/docs/components/base/wav
 
 ## Driving it from an agent
 
-The page's agent reaches the waveform (`Song`), the transport and the settings (`view`, `scrub`, `audition`, `guides`, `channels`, `markers`, `gainLine`), which keep their defaults on the screen: what a held caret plays, the edit heard as it is made, the agent's edits marked over the sound once made, the markers' strip. Each of its edits is a step of undo.
+The page's agent reaches the waveform (`Song`), the transport and the settings (`view`, `scrub`, `audition`, `changes`, `guides`, `channels`, `markers`, `gainLine`), which keep their defaults on the screen: what a held caret plays, the edit heard as it is made, the last change outlined over the wave, the agent's edits marked over the sound once made, the markers' strip. Each of its edits is a step of undo.
 
 The list of edits is its own model, `Edit list` (`createEditListModel`): read, it gives each kind's edits with the call and the values each is made with, the recipes that fit the sound and what is selected; `edit` makes one call (`highpass(80)`, `insert(1)`), over the selection when there is one, and `recipe` makes a recipe by its name. It refuses a call that is in no kind, and the noise learned with nothing selected.
 

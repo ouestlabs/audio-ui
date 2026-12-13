@@ -594,10 +594,17 @@ export interface Sound {
   error: () => string;
   /** The names of the files the script may open, those given and each kept since. */
   files: () => readonly string[];
+  /** Plays the script as it is now where it plays, at once, as audio.js renders it just ahead of it, before it is made: a setting dragged is heard as it moves, a little after each change and always its last (`ScriptSound.follow`). Nothing for several sounds, or where a step ahead needs the whole sound: that is heard once it is made. */
+  follow: () => void;
   /** The marks over the sound. */
   guides: Guides;
   /** A link that opens the script as it is now: its `hash`, for the end of the page's address, and the files of the person's own the script opens, which a link does not carry. */
   link: () => Promise<{ hash: string; leftOut: readonly string[] }>;
+  /** How much of the script is made, from 0 to 1, while `run` makes it: `null` while none does. */
+  making: {
+    get: () => number | null;
+    subscribe: (listener: () => void) => () => void;
+  };
   /** Takes the markers as the waveform gives them, a step of the script: one put is a `mark()` step at the end, one taken away its step gone, one moved or named its step written again, or at the end where an edit comes after it. Those an edit took along are audio.js's already. */
   mark: (
     markers: readonly WaveformMarker[],
@@ -648,6 +655,8 @@ export interface Sound {
     get: () => readonly string[];
     subscribe: (listener: () => void) => () => void;
   };
+  /** The samples of the sound as it was before its edits (`"edits"`), or as undo or redo would give it back, from what was kept of it, nothing changed and nothing played: what a picture outlines over the sound (`drawChange`). `null` where there is none, where it is the sound as it is, or for several sounds. */
+  was: (which: "edits" | "redo" | "undo") => Promise<SoundSamples | null>;
 }
 
 /** A sound an editor opened: its name, shown and saved under, and the script it was opened from. */
@@ -1093,6 +1102,9 @@ function remarked(
  * the page's context, which it never closes, with what a held caret plays,
  * an edit heard as it is made, and takes from the microphone.
  */
+/** The least time between two changes of a setting heard as it is dragged, in milliseconds. */
+const FOLLOW_EVERY = 100;
+
 /** Why a step has no difference to play, before anything is made: a mix of tracks, no such step, one bypassed, one that moves the sound in time or pitch; `""` where it may have one. */
 function noDifference(
   sounds: readonly SoundStatement[],
@@ -1248,6 +1260,21 @@ export function createSound({
       .join("\n");
   const sound = new ScriptSound({ context, sources });
   const player = playerOf(sound);
+  let followedAt = Number.NEGATIVE_INFINITY;
+  let following: ReturnType<typeof setTimeout> | undefined;
+  const follow = () => {
+    following ??= setTimeout(
+      () => {
+        following = undefined;
+        followedAt = performance.now();
+        const heard = document.heard();
+        if (heardSounds(heard).length === 1) {
+          sound.follow(heard).catch(() => undefined);
+        }
+      },
+      Math.max(0, followedAt + FOLLOW_EVERY - performance.now())
+    );
+  };
   const known = new Map<
     string,
     { markers: WaveformMarker[]; track: WaveformTrack }
@@ -1840,7 +1867,16 @@ export function createSound({
       return { audio, gain, level };
     },
     cues,
+    follow,
+    making: {
+      get: () => sound.making,
+      subscribe: (listener) => {
+        sound.addEventListener("making", listener);
+        return () => sound.removeEventListener("making", listener);
+      },
+    },
     dispose: () => {
+      clearTimeout(following);
       for (const stop of keeping) {
         stop();
       }
@@ -1922,6 +1958,19 @@ export function createSound({
     },
     settings,
     take,
+    was: async (which) => {
+      const text =
+        which === "edits"
+          ? opened.get().script
+          : document.heardIn(document.history.peek(which)?.[document.id]);
+      if (!text || text === document.heard() || soundsNow().length !== 1) {
+        return null;
+      }
+      const output = await renderScript(text, sources).catch(() => null);
+      return output?.length
+        ? { channels: output.channels, sampleRate: output.sampleRate }
+        : null;
+    },
     unkept: {
       get: () => unkept,
       subscribe: (listener) => {

@@ -165,6 +165,26 @@ describe("createScriptDocument", () => {
     expect(document.heard()).toBe(document.text());
   });
 
+  test("says what undo and redo would give back, and how it is heard, going nowhere", () => {
+    const document = createScriptDocument({
+      text: "audio('a.wav')\n  .gain(-3)\n  .reverse()",
+    });
+    expect(document.history.peek("undo")).toBeUndefined();
+    document.setArgument(0, [0], -6);
+    document.show(0);
+    document.add("fade(1)");
+    const before = document.history.peek("undo")?.[document.id];
+    expect(document.heardIn(before)).toBe("audio('a.wav')\n  .gain(-6)");
+    expect(document.history.peek("redo")).toBeUndefined();
+    expect(document.text()).toContain(".fade(1)");
+    document.history.undo();
+    expect(
+      document.heardIn(document.history.peek("redo")?.[document.id])
+    ).toContain(".fade(1)");
+    expect(document.heardIn({ name: "?", text: "audio(" })).toBeNull();
+    expect(document.heardIn("no state")).toBeNull();
+  });
+
   test("adds after the step shown, which moves past what was added; undo gives the step shown back with the text", () => {
     const document = createScriptDocument({
       text: "audio('a.wav')\n  .gain(-3)\n  .fade(1)\n  .save('a.mp3')",

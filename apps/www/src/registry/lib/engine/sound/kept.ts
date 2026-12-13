@@ -2,6 +2,26 @@ import type { AudioInstance, AudioStats, EditOp } from "audio";
 
 type AudioModule = typeof import("audio");
 
+/** What audio.js says of an op a live sound may go through: whether it reads the whole sound, prepares for it, or measures it before it renders. */
+interface LiveOp {
+  readonly prepare?: unknown;
+  readonly resolve?: unknown;
+  readonly whole?: unknown;
+}
+
+/** The ops as audio.js holds them, and how it loads a plugin's by its name. */
+interface Ops {
+  readonly op: (name: string) => LiveOp | undefined;
+  readonly plugins?: Readonly<Record<string, unknown>>;
+  readonly use: (name: string) => Promise<unknown>;
+}
+
+/** What a step that measures the sound it takes last came to, in dB: how much louder it left it, and its loudest sample then. */
+interface Measured {
+  readonly gain: number;
+  readonly peak: number;
+}
+
 /** What measures a sound's block stats as its blocks pass, as audio.js's own stores measure what they write (`audio.statSession`). */
 interface StatSession {
   done: () => AudioStats;
@@ -66,6 +86,10 @@ interface Making {
   readonly marks: readonly ChainMark[];
   most: number;
   next: number;
+  /** Says how much of it is made, from 0 to 1. */
+  readonly progress: (part: number) => void;
+  /** What each stage left is taken to take, a share of them all. */
+  readonly shares: readonly number[];
   readonly sound: AudioInstance;
 }
 
@@ -75,6 +99,10 @@ const RECENT = 2 ** 28;
 const COSTLY = 2 ** 27;
 /** How long a sound renders before the page takes a turn, in milliseconds: a frame drawn, a key typed. */
 const SLICE = 8;
+/** The most work a sound played as it renders may take, in milliseconds a second of it: a quarter of the time it plays, so it never runs dry. */
+const LIVE_WORK = 250;
+/** What a step is taken to take to render before it has, in milliseconds a second of sound: the progress's share. */
+const GUESS = 10;
 /** The frames of a file measured between two looks at the clock. */
 const PART = 2 ** 16;
 
@@ -127,7 +155,8 @@ const roomy = (
 async function samplesOf(
   sound: AudioInstance,
   going: () => boolean,
-  measured?: StatSession
+  measured?: StatSession,
+  progress?: (part: number) => void
 ) {
   const pace = pacing(going);
   let channels: Float32Array[] = [];
@@ -148,6 +177,7 @@ async function samplesOf(
     }
     measured?.page(block);
     length += size;
+    progress?.(Math.min(1, length / Math.max(1, sound.length)));
     if (!(await pace.go())) {
       return null;
     }
@@ -223,15 +253,27 @@ const marksOn = (sound: AudioInstance) => ({
 /** What each step made, kept, as `createKept` gives it. */
 export interface Kept {
   /**
+   * `sound` to play as it renders, before it is made: from what was kept
+   * of the longest start it shares with a chain made before, each step after
+   * it as it is written, a step that measures the sound it takes (a
+   * normalize) by what it last came to; null where a step ahead reads the
+   * whole sound, or where it would render too slowly to play.
+   */
+  readonly live: (
+    sound: AudioInstance,
+    marks: readonly ChainMark[]
+  ) => Promise<AudioInstance | null>;
+  /**
    * What `sound` comes to, its `marks` made where they stand among its
    * edits: from what was kept of the longest start it shares with a chain
-   * made before, each step after it rendered in turn and kept; null once
-   * `going()` says to stop.
+   * made before, each step after it rendered in turn and kept, `progress`
+   * told how much is made, from 0 to 1; null once `going()` says to stop.
    */
   readonly make: (
     sound: AudioInstance,
     marks: readonly ChainMark[],
-    going: () => boolean
+    going: () => boolean,
+    progress?: (part: number) => void
   ) => Promise<Made | null>;
   /** Names a sound chains start from, as what is kept knows it: by the same name, the same samples, a name of its own where none is given. A sound with no name keeps nothing of its steps. */
   readonly name: (sound: AudioInstance, name?: string) => void;
@@ -263,6 +305,11 @@ export function createKept({
   const costly = audio.store({ max: COSTLY });
   const names = new WeakMap<AudioInstance, string>();
   let named = 0;
+  const ops = audio as unknown as Ops;
+  /** How long each op took to render a second of sound, in milliseconds, the last time it did. */
+  const speeds = new Map<string, number>();
+  /** What each step that measures the sound it takes last came to, by the step as written. */
+  const lasts = new Map<string, Measured>();
   const nameOf = (root: AudioInstance) => names.get(root) ?? null;
   /** What measures a step's output as it renders: its block stats, which audio.js reads with it then. */
   const measuring = (sampleRate: number) =>
@@ -314,13 +361,70 @@ export function createKept({
       : startOf(keys, ends, marks, index - 1);
   };
 
+  /** The `index`-th edit of a chain as it is written, from its keys: none where it cannot be said. */
+  const writtenAt = (keys: readonly string[], index: number) =>
+    keys[index + 1]?.slice(keys[index]?.length);
+
+  /** What each of the stages `ends` takes, a share of them all: each op as long as it last took, else a guess. */
+  const sharesOf = (
+    edits: readonly EditOp[],
+    from: number,
+    ends: readonly number[]
+  ) => {
+    const work = ends.map((end, index) =>
+      edits
+        .slice(ends[index - 1] ?? from, end)
+        .reduce((sum, [type]) => sum + (speeds.get(type) ?? GUESS), 0)
+    );
+    const all = work.reduce((sum, each) => sum + each, 0) || 1;
+    return work.map((each) => each / all);
+  };
+
+  /** Keeps how long the ops of a stage took, and what its one edit came to where it measures the sound it takes, of the same length: a normalize, which a live sound plays so. */
+  const note = async (
+    making: Making,
+    from: number,
+    end: number,
+    busy: number,
+    made: AudioInstance
+  ) => {
+    const edits = making.sound.edits.slice(from, end);
+    const seconds = made.length / made.sampleRate;
+    if (seconds > 0) {
+      for (const [type] of edits) {
+        speeds.set(type, busy / seconds);
+      }
+    }
+    const input = making.kept?.sound;
+    const written = writtenAt(making.keys, from);
+    const [type] = edits[0] ?? [];
+    if (
+      edits.length !== 1 ||
+      !(type && input && written && ops.op(type)?.resolve) ||
+      input.length !== made.length
+    ) {
+      return;
+    }
+    const [before, after, peak] = (await Promise.all([
+      input.stat("loudness"),
+      made.stat("loudness"),
+      made.stat("db"),
+    ])) as number[];
+    const gain = (after ?? Number.NaN) - (before ?? Number.NaN);
+    if (Number.isFinite(gain) && peak !== undefined) {
+      lasts.set(written, { gain, peak });
+    }
+  };
+
   /** Renders the stages of `making` from its `index`-th, each kept: false once it is told to stop. */
   const stages = async (making: Making, index: number): Promise<boolean> => {
     const end = making.ends[index];
     if (end === undefined) {
       return true;
     }
-    const { current, marks, sound } = making;
+    const { current, marks, shares, sound } = making;
+    const from = making.next;
+    const before = shares.slice(0, index).reduce((sum, each) => sum + each, 0);
     for (; making.next < end; making.next += 1) {
       mark(current, marks, making.next);
       const [type, options] = sound.edits[making.next] ?? [];
@@ -331,7 +435,8 @@ export function createKept({
     const rendered = await samplesOf(
       current,
       making.going,
-      measuring(current.sampleRate)
+      measuring(current.sampleRate),
+      (part) => making.progress(before + (shares[index] ?? 0) * part)
     );
     if (!rendered) {
       return false;
@@ -346,6 +451,7 @@ export function createKept({
       meta,
       sound: soundOver(rendered.channels, current.sampleRate, rendered.stats),
     };
+    await note(making, from, end, rendered.busy, kept.sound);
     const key = making.keys[end];
     if (key !== undefined) {
       names.set(kept.sound, key);
@@ -361,20 +467,81 @@ export function createKept({
     return stages(making, index + 1);
   };
 
-  const make: Kept["make"] = async (sound, marks, going) => {
+  /** What a live sound plays after its start: each step as it is written, one that measures what it takes by what it last came to, but the first, whose measures its start has; null where one reads the whole sound, or where they take too long to render to play. */
+  const played = (
+    edits: readonly EditOp[],
+    keys: readonly string[],
+    from: number
+  ): EditOp[] | null => {
+    const made: EditOp[] = [];
+    let work = 0;
+    for (const [left, [type, options]] of edits.entries()) {
+      const op = ops.op(type);
+      work += speeds.get(type) ?? 0;
+      if (!op || op.whole || op.prepare || work > LIVE_WORK) {
+        return null;
+      }
+      if (left === 0 || !op.resolve) {
+        made.push([type, options ? { ...options } : {}]);
+        continue;
+      }
+      const last = lasts.get(writtenAt(keys, from + left) ?? "");
+      if (!last) {
+        return null;
+      }
+      made.push(
+        ["gain", { value: last.gain }],
+        ["ceiling", { limit: last.peak }]
+      );
+    }
+    return made;
+  };
+
+  const live: Kept["live"] = async (sound, marks) => {
     const keys = keysOf(sound, nameOf);
     const ends = stagesOf(sound.edits);
     const start = await startOf(keys, ends, marks, ends.length - 1);
     const from = start?.end ?? 0;
+    const edits = sound.edits.slice(from);
+    // What an op reads is known once its family has loaded.
+    await Promise.all(
+      [...new Set(edits.map(([type]) => type))]
+        .filter((type) => !ops.op(type) && ops.plugins?.[type])
+        .map((type) => ops.use(type))
+    );
+    const steps = played(edits, keys, from);
+    if (!steps) {
+      return null;
+    }
+    const current = start ? onto(start.kept, []) : prefix(sound, 0);
+    for (const step of steps) {
+      current.run(step);
+    }
+    return current;
+  };
+
+  const make: Kept["make"] = async (
+    sound,
+    marks,
+    going,
+    progress = () => undefined
+  ) => {
+    const keys = keysOf(sound, nameOf);
+    const ends = stagesOf(sound.edits);
+    const start = await startOf(keys, ends, marks, ends.length - 1);
+    const from = start?.end ?? 0;
+    const left = ends.filter((end) => end > from);
     const making: Making = {
       current: start ? onto(start.kept, []) : prefix(sound, 0),
-      ends: ends.filter((end) => end > from),
+      ends: left,
       going,
       keys,
       kept: start?.kept ?? null,
       marks,
       most: start?.kept.meta.most ?? 0,
       next: from,
+      progress,
+      shares: sharesOf(sound.edits, from, left),
       sound,
     };
     try {
@@ -421,6 +588,7 @@ export function createKept({
   };
 
   return {
+    live,
     make,
     name: (sound, name) => {
       named += 1;
