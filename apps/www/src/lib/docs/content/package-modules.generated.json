@@ -2176,7 +2176,8 @@
       "audio-editor",
       "audio-editor-sound",
       "clip-editor",
-      "script-document"
+      "script-document",
+      "script-editor"
     ]
   },
   {

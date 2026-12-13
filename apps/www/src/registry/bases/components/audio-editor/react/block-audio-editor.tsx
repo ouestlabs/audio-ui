@@ -116,6 +116,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -201,6 +202,7 @@ import { useChoice } from "@/models/react";
 import { ChoiceField } from "@/registry/bases/audio-ui/elements/choice-field";
 import { SelectField } from "@/registry/bases/audio-ui/elements/select-field";
 import { SliderField } from "@/registry/bases/audio-ui/elements/slider-field";
+import { SwitchField } from "@/registry/bases/audio-ui/elements/switch-field";
 import {
   Transport,
   useFolded,
@@ -680,7 +682,9 @@ function SettingControl({
 /** What a step is set to, its settings each to set, then Bypass and Remove: what its pill opens. */
 function StepSettings({
   face,
+  heardTo,
   onBypass,
+  onHear,
   onRemove,
   onSet,
   onSetting,
@@ -688,7 +692,11 @@ function StepSettings({
   text,
 }: {
   face: StepFace;
+  /** Whether the sound is heard up to it, the marker of the steps heard right after it; `null` for the last step, which all of it is heard up to. */
+  heardTo: boolean | null;
   onBypass: () => void;
+  /** Hears the sound up to it, or all of it again where it is. */
+  onHear: () => void;
   onRemove: () => void;
   /** A setting moves, as a slider is dragged. */
   onSet: (values: readonly (number | string)[]) => void;
@@ -737,6 +745,13 @@ function StepSettings({
           value={values[index] ?? setting.default}
         />
       ))}
+      {heardTo === null ? null : (
+        <SwitchField
+          checked={heardTo}
+          label="Heard up to here"
+          onCheckedChange={onHear}
+        />
+      )}
       <div className="flex items-center justify-between gap-2">
         <Toggle
           onPressedChange={onBypass}
@@ -767,6 +782,8 @@ interface Pill {
 interface PillActions {
   bypass: (place: number) => void;
   drag: (place: number, event: PointerEvent<HTMLButtonElement>) => void;
+  /** Hears the sound up to the pill, or all of it again where it is heard up to it. */
+  hear: (place: number) => void;
   key: (place: number, event: KeyEvent<HTMLButtonElement>) => void;
   openAt: (index: number | null) => void;
   point: (index: number | null, place?: number) => void;
@@ -779,6 +796,8 @@ interface PillActions {
 function StepPill({
   actions,
   focusable,
+  heard,
+  heardTo,
   open,
   pill,
   place,
@@ -787,13 +806,18 @@ function StepPill({
   actions: PillActions;
   /** Whether the keys reach the row by it. */
   focusable: boolean;
+  /** Whether it is heard: before the marker of the steps heard. */
+  heard: boolean;
+  /** Whether the sound is heard up to it, the marker right after it; `null` for the last. */
+  heardTo: boolean | null;
   open: boolean;
   pill: Pill;
   place: number;
   text: string;
 }) {
   const { face, index, step } = pill;
-  const { bypass, drag, key, openAt, point, remove, set, setting } = actions;
+  const { bypass, drag, hear, key, openAt, point, remove, set, setting } =
+    actions;
   const onKey = useCallback(
     (event: KeyEvent<HTMLButtonElement>) => key(place, event),
     [key, place]
@@ -810,6 +834,7 @@ function StepPill({
     [index, openAt]
   );
   const onBypass = useCallback(() => bypass(place), [bypass, place]);
+  const onHear = useCallback(() => hear(place), [hear, place]);
   const onRemove = useCallback(() => remove(place, false), [place, remove]);
   const onSet = useCallback(
     (values: readonly (number | string)[]) => set(place, values),
@@ -822,7 +847,7 @@ function StepPill({
   return (
     <Popover onOpenChange={onOpen} open={open}>
       <PopoverTrigger
-        aria-label={`${face.label} ${face.said}${step.on ? "" : ", bypassed"}`}
+        aria-label={`${face.label} ${face.said}${step.on ? "" : ", bypassed"}${heard ? "" : ", not heard"}`}
         data-part="chain-step"
         onBlur={onAway}
         onFocus={onFocus}
@@ -834,7 +859,7 @@ function StepPill({
           <Button
             className={cn(
               "shrink-0 gap-1.5 font-normal text-xs",
-              !step.on && "opacity-50"
+              !(step.on && heard) && "opacity-50"
             )}
             size="sm"
             tabIndex={focusable ? 0 : -1}
@@ -857,7 +882,9 @@ function StepPill({
       >
         <StepSettings
           face={face}
+          heardTo={heardTo}
           onBypass={onBypass}
+          onHear={onHear}
           onRemove={onRemove}
           onSet={onSet}
           onSetting={onSetting}
@@ -908,6 +935,199 @@ function pillKey(event: KeyEvent<HTMLButtonElement>) {
 const samePlace = (a: number | null, b: number | null) =>
   a !== null && b !== null && Math.abs(a - b) < 1e-6;
 
+/** Where the marker of the steps heard stands along the pills: 0 before the first, `k` after the k-th, the number of pills after the last, all of them heard. */
+const gapOf = (pills: readonly Pill[], shown: number | null) =>
+  shown === null
+    ? pills.length
+    : pills.findLastIndex((pill) => pill.index <= shown) + 1;
+
+/** The step the sound is heard up to with the marker at `gap`: -1 before the first pill, the step of the pill before it, `null` after the last. */
+const shownAtGap = (pills: readonly Pill[], gap: number) => {
+  if (gap >= pills.length) {
+    return null;
+  }
+  return gap <= 0 ? -1 : (pills[gap - 1]?.index ?? null);
+};
+
+/** What the marker at `gap` says is heard. */
+const heardText = (pills: readonly Pill[], gap: number) => {
+  if (gap >= pills.length) {
+    return "All of it";
+  }
+  return gap <= 0
+    ? "The sound alone"
+    : `Up to ${pills[gap - 1]?.face.label ?? ""}`;
+};
+
+/** The keys that move the marker of the steps heard, by what they do to its place. */
+const HEARD_KEYS: Readonly<
+  Record<string, (gap: number, last: number) => number>
+> = {
+  ArrowDown: (gap) => gap - 1,
+  ArrowLeft: (gap) => gap - 1,
+  ArrowRight: (gap) => gap + 1,
+  ArrowUp: (gap) => gap + 1,
+  End: (_, last) => last,
+  Escape: (_, last) => last,
+  Home: () => 0,
+};
+
+/** Where the marker at `gap` stands along the row's content: in the middle of the space after the sound's name, or after the pill it follows. */
+function gapLeft(row: HTMLElement, gap: number) {
+  const after =
+    gap <= 0
+      ? row.querySelector<HTMLElement>('[data-part="chain-source"]')
+      : row.querySelectorAll<HTMLElement>('[data-part="chain-step"]')[gap - 1];
+  const space = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
+  return after ? after.offsetLeft + after.offsetWidth + space / 2 : 0;
+}
+
+/**
+ * The marker of the steps heard, over the row in the space between two
+ * pills: the sound is drawn, its levels read and it plays up to it, the
+ * steps after it dimmed, and an edit made is written at it. Dragged, it
+ * follows the pointer, the pills it passes dimmed or not as it goes, and the
+ * sound is made where it is let go, where it settles; nothing moves as it
+ * does. The arrows, Home and End move it a place; Escape takes it back after
+ * the last, all of the sound heard.
+ */
+function HeardMarker({
+  gap,
+  onGap,
+  onPreview,
+  pills,
+  row,
+}: {
+  /** Its place along the pills: 0 before the first, the number of pills after the last. */
+  gap: number;
+  onGap: (gap: number, source: "keyboard" | "pointer") => void;
+  /** The place it is dragged over, for the pills to show heard or not: `null` once it is let go. */
+  onPreview: (gap: number | null) => void;
+  pills: readonly Pill[];
+  row: RefObject<HTMLDivElement | null>;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const all = gap >= pills.length;
+  /** Puts it where it stands, as the row is laid out: not while it is dragged, as it follows the pointer. */
+  const place = useCallback(() => {
+    const parent = row.current;
+    const element = box.current;
+    if (parent && element && !element.hasAttribute("data-dragging")) {
+      element.style.left = `${gapLeft(parent, gap)}px`;
+    }
+  }, [gap, row]);
+  // After each render of the row, its pills as they are laid out now.
+  useLayoutEffect(place);
+  // And again as the row changes size.
+  useEffect(() => {
+    const parent = row.current;
+    if (!parent) {
+      return;
+    }
+    const observer = new ResizeObserver(place);
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, [place, row]);
+  const onKey = useCallback(
+    (event: KeyEvent<HTMLDivElement>) => {
+      const to = HEARD_KEYS[event.key]?.(gap, pills.length);
+      // Escape with all of it heard is left to what holds the row.
+      if (to === undefined || (event.key === "Escape" && all)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      onGap(Math.max(0, Math.min(to, pills.length)), "keyboard");
+    },
+    [all, gap, onGap, pills.length]
+  );
+  const onPress = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const parent = row.current;
+      const element = box.current;
+      if (event.button !== 0 || !event.isPrimary || !parent || !element) {
+        return;
+      }
+      const target = event.currentTarget;
+      target.setPointerCapture(event.pointerId);
+      // Measured once: nothing in the row moves as the marker does.
+      const middles = [
+        ...parent.querySelectorAll<HTMLElement>('[data-part="chain-step"]'),
+      ].map((each) => each.offsetLeft + each.offsetWidth / 2);
+      const from = gapLeft(parent, gap);
+      const least = gapLeft(parent, 0);
+      const most = gapLeft(parent, middles.length);
+      const start = event.clientX;
+      let to = gap;
+      element.setAttribute("data-dragging", "");
+      const follow = (moved: globalThis.PointerEvent) => {
+        const at = Math.min(
+          most,
+          Math.max(least, from + moved.clientX - start)
+        );
+        element.style.left = `${at}px`;
+        const next = middles.filter((middle) => middle < at).length;
+        if (next !== to) {
+          to = next;
+          onPreview(next);
+        }
+      };
+      const stop = () => {
+        target.removeEventListener("pointermove", follow);
+        target.removeEventListener("pointerup", stop);
+        target.removeEventListener("pointercancel", stop);
+        // It settles where it was let go, gliding there, and the sound is made once.
+        element.removeAttribute("data-dragging");
+        element.style.left = `${gapLeft(parent, to)}px`;
+        onGap(to, "pointer");
+        onPreview(null);
+      };
+      target.addEventListener("pointermove", follow);
+      target.addEventListener("pointerup", stop);
+      target.addEventListener("pointercancel", stop);
+    },
+    [gap, onGap, onPreview, row]
+  );
+  return (
+    <div
+      className="absolute top-1/2 z-10 h-7 w-2 -translate-x-1/2 -translate-y-1/2 transition-[left] duration-150 ease-out data-dragging:transition-none motion-reduce:transition-none"
+      ref={box}
+    >
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <div
+              aria-label="Heard up to"
+              aria-orientation="horizontal"
+              aria-valuemax={pills.length}
+              aria-valuemin={0}
+              aria-valuenow={gap}
+              aria-valuetext={heardText(pills, gap)}
+              className="flex size-full cursor-ew-resize touch-none items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              data-part="chain-heard"
+              onKeyDown={onKey}
+              onPointerDown={onPress}
+              role="slider"
+              tabIndex={0}
+            />
+          }
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              "h-full w-0.5 rounded-full",
+              all ? "bg-muted-foreground/40" : "bg-primary"
+            )}
+          />
+        </TooltipTrigger>
+        <TooltipContent>
+          Heard up to here: drag it, or the arrows; Esc for all of it
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}
+
 /**
  * The steps of the sound's chain, under the bar, as audio.js's chain shows
  * them: the sound it starts from, then a pill a step by its name and what it
@@ -925,6 +1145,11 @@ function ChainRow({ sound }: { sound: Sound }) {
     script.steps
   );
   const text = useSyncExternalStore(script.subscribe, script.text, script.text);
+  const shown = useSyncExternalStore(
+    script.subscribe,
+    script.shown,
+    script.shown
+  );
   const { pills, source } = useMemo(() => {
     const reading = script.read();
     const chain = reading.ok
@@ -1057,8 +1282,29 @@ function ChainRow({ sound }: { sound: Sound }) {
     },
     [script, set]
   );
+  /** Where the marker is dragged over, the pills heard or not as it goes: `null` at rest. */
+  const [preview, setPreview] = useState<number | null>(null);
+  /** Hears the sound up to the marker at `gap`: one place along the row. */
+  const hearTo = useCallback(
+    (to: number, by: "keyboard" | "pointer") => {
+      const at = shownAtGap(pills, to);
+      if (at !== script.shown()) {
+        script.show(at, { source: by });
+      }
+    },
+    [pills, script]
+  );
   const key = useCallback(
     (place: number, event: KeyEvent<HTMLButtonElement>) => {
+      // Escape on a pill hears all of the sound again.
+      if (event.key === "Escape") {
+        if (script.shown() !== null) {
+          event.preventDefault();
+          event.stopPropagation();
+          script.show(null, { source: "keyboard" });
+        }
+        return;
+      }
       const asked = pillKey(event);
       if (!asked) {
         return;
@@ -1077,7 +1323,7 @@ function ChainRow({ sound }: { sound: Sound }) {
         bypass(place);
       }
     },
-    [bypass, focusAt, move, pills.length, remove]
+    [bypass, focusAt, move, pills.length, remove, script]
   );
   const drag = useCallback(
     (place: number, event: PointerEvent<HTMLButtonElement>) => {
@@ -1133,22 +1379,38 @@ function ChainRow({ sound }: { sound: Sound }) {
     },
     [sound]
   );
+  const hear = useCallback(
+    (place: number) => {
+      const pill = pills[place];
+      if (pill) {
+        script.show(pill.index === script.shown() ? null : pill.index, {
+          source: "pointer",
+        });
+      }
+    },
+    [pills, script]
+  );
   const actions = useMemo<PillActions>(
-    () => ({ bypass, drag, key, openAt, point, remove, set, setting }),
-    [bypass, drag, key, openAt, point, remove, set, setting]
+    () => ({ bypass, drag, hear, key, openAt, point, remove, set, setting }),
+    [bypass, drag, hear, key, openAt, point, remove, set, setting]
   );
   if (pills.length === 0) {
     return null;
   }
   const reached = Math.min(active, pills.length - 1);
+  const gap = gapOf(pills, shown);
+  const seen = preview ?? gap;
   return (
     <div
       aria-label="Steps"
-      className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 py-1.5"
+      className="relative flex shrink-0 items-center gap-2 overflow-x-auto border-b px-3 py-1.5"
       ref={row}
       role="toolbar"
     >
-      <span className="shrink-0 pe-1 font-mono text-muted-foreground text-xs">
+      <span
+        className="shrink-0 pe-1 font-mono text-muted-foreground text-xs"
+        data-part="chain-source"
+      >
         {sourceText(source)}
       </span>
       {pills.map((pill, place) => (
@@ -1161,6 +1423,8 @@ function ChainRow({ sound }: { sound: Sound }) {
           <StepPill
             actions={actions}
             focusable={place === reached}
+            heard={place < seen}
+            heardTo={place === pills.length - 1 ? null : gap === place + 1}
             open={open === pill.index}
             pill={pill}
             place={place}
@@ -1168,6 +1432,13 @@ function ChainRow({ sound }: { sound: Sound }) {
           />
         </Fragment>
       ))}
+      <HeardMarker
+        gap={gap}
+        onGap={hearTo}
+        onPreview={setPreview}
+        pills={pills}
+        row={row}
+      />
       <span className="sr-only" role="status">
         {said}
       </span>
@@ -1397,15 +1668,29 @@ function CodePanel({
   // Whether CodeMirror holds the code, in place of the highlighted text.
   const [typing, setTyping] = useState(false);
   const highlighted = useTanStackHighlightedCode(typing ? "" : code, "js");
-  // Each line by where it starts in the code.
+  const shown = useSyncExternalStore(
+    document.subscribe,
+    document.shown,
+    document.shown
+  );
+  // The steps not heard, after the step shown: their lines dimmed, as the editor dims them.
+  const unheard = useMemo(
+    () => (shown === null || !code ? null : document.unheard()),
+    [code, document, shown]
+  );
+  // Each line by where it starts in the code, and whether it is a step not heard.
   const rows = useMemo(() => {
     let from = 0;
     return code.split("\n").map((line, index) => {
-      const row = { from, line: highlighted[index] ?? line };
+      const row = {
+        dimmed: unheard !== null && from > unheard.from && from < unheard.to,
+        from,
+        line: highlighted[index] ?? line,
+      };
       from += line.length + 1;
       return row;
     });
-  }, [code, highlighted]);
+  }, [code, highlighted, unheard]);
   const reach = useCallback(
     async (at?: number, focus = false) => {
       if (focus) {
@@ -1556,8 +1841,13 @@ function CodePanel({
         <div className={typing ? undefined : "hidden"} ref={host} />
         {typing
           ? null
-          : rows.map(({ from, line }) => (
-              <CodeBlockLine data-from={from} key={from}>
+          : rows.map(({ dimmed, from, line }) => (
+              <CodeBlockLine
+                className={dimmed ? "opacity-45" : undefined}
+                data-from={from}
+                data-unheard={dimmed ? "" : undefined}
+                key={from}
+              >
                 {line}
               </CodeBlockLine>
             ))}
@@ -3962,13 +4252,14 @@ export default function BlockAudioEditor() {
         );
       }
     };
-    let last = document.text();
+    // What is heard: the script up to the step shown. A step shown elsewhere is made again, a change of a step not heard is not.
+    let last = document.heard();
     let queued = false;
     let typed: ReturnType<typeof setTimeout> | undefined;
     const settle = (typing: boolean) => {
       queued = false;
-      if (!gone && document.text() !== last) {
-        last = document.text();
+      if (!gone && document.heard() !== last) {
+        last = document.heard();
         make(typing).catch(() => undefined);
       }
     };

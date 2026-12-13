@@ -167,6 +167,17 @@ export function createModelHistory(options: { limit?: number } = {}) {
     entries: (): readonly HistoryEntry[] => log,
     redo: (source: Source = "programmatic") =>
       restore(stack.redo(), { reason: "redo", source }),
+    /**
+     * Puts `to` in place of `from` as the value of the model `id` in every
+     * step that holds it, a change of no step of its own: what a model keeps
+     * with its value, as the step a script's sound is heard up to, follows it
+     * back and forth through undo and redo.
+     */
+    replace: (id: string, from: unknown, to: unknown) => {
+      stack.map((state) =>
+        state[id] === from ? { ...state, [id]: to } : state
+      );
+    },
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
