@@ -264,3 +264,18 @@ describe("createScriptDocument", () => {
     expect(document.history.entries().at(-1)?.source).toBe("agent");
   });
 });
+
+test("tells its listeners when another sound is edited, a change of no step, for what reads the steps", () => {
+  const script = createScriptDocument({
+    text: "const a = audio('a.wav').gain(-3)\nconst b = audio('b.wav')",
+  });
+  const heard: string[] = [];
+  script.subscribe(({ reason, type }) => heard.push(`${type} ${reason}`));
+  expect(script.steps()).toHaveLength(0);
+  script.edit("a");
+  expect(script.steps()).toHaveLength(1);
+  // The same sound again tells nothing.
+  script.edit("a");
+  expect(heard).toStrictEqual(["change edit"]);
+  expect(script.history.canUndo()).toBe(false);
+});

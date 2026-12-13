@@ -1,6 +1,12 @@
 import type { ChoiceParameter, ToggleParameter } from "@/engine/device";
 import { SCRUB_METHODS, type ScrubMethod } from "@/engine/scrub";
-import type { SoundCallInfo, SoundStep, SoundValue } from "@/engine/sound";
+import {
+  isChain,
+  type SoundCallInfo,
+  type SoundChain,
+  type SoundStep,
+  type SoundValue,
+} from "@/engine/sound";
 import type { Model, ModelChange, Source } from "@/models/model";
 import { createParameter } from "@/models/parameter";
 import type { WaveformClip } from "@/registry/primitives/waveform/clip";
@@ -1477,6 +1483,123 @@ export const LISTED_EDITS: readonly ListedEdit[] = LISTED.map(
 /** A listed edit by its method's name. */
 export const listedEdit = (name: string) =>
   LISTED_EDITS.find((edit) => edit.name === name);
+
+/** The moment a `write()` step writes a file in at, `write(audio('take.wav'), { at })`: the place of a take; `null` for any other step. */
+export function takeAt({ call }: Pick<SoundStep, "call">) {
+  const [sound, options] = call.args;
+  return call.name === "write" &&
+    isChain(sound) &&
+    typeof sound.source === "string" &&
+    isOptions(options) &&
+    !isChain(options) &&
+    typeof options.at === "number"
+    ? options.at
+    : null;
+}
+
+/** The values a step sets its settings with: the numbers and texts its call takes first, before its options. */
+const valuesOf = ({ call }: Pick<SoundStep, "call">) => {
+  const values: (number | string)[] = [];
+  for (const arg of call.args) {
+    if (typeof arg !== "number" && typeof arg !== "string") {
+      break;
+    }
+    values.push(arg);
+  }
+  return values;
+};
+
+/** A take's number, in its file's name: `take-2.wav`, `2`. */
+const TAKE_NUMBER = /take-(\d+)/;
+
+/** A step as its pill says it: the list's edit it makes, with its settings and the values it sets them with; what it is called and what it is set to. */
+export interface StepFace {
+  /** The edit of the list it makes; none for another call of audio.js. */
+  edit: ListedEdit | null;
+  /** What it is called: the list's name for it, else its call's. */
+  label: string;
+  /** What it is set to, as the list writes it: `80Hz`, `−40dB`. */
+  said: string;
+  /** Whether it is a take, a file written in its place. */
+  take: boolean;
+  /** The values it sets its settings with, in order. */
+  values: readonly (number | string)[];
+}
+
+/** A step as its pill says it: a listed edit by its name and its values, a take by its number, a gain written as a line by its points, any other call by its name. */
+export function stepFace(step: Pick<SoundStep, "call">): StepFace {
+  const values = valuesOf(step);
+  if (takeAt(step) !== null) {
+    const [sound] = step.call.args;
+    const file =
+      isChain(sound) && typeof sound.source === "string" ? sound.source : "";
+    return {
+      edit: null,
+      label: "Take",
+      said: TAKE_NUMBER.exec(file)?.[1] ?? file,
+      take: true,
+      values,
+    };
+  }
+  const line = linePointsOf(step);
+  if (line) {
+    const points = `${line.length} point${line.length === 1 ? "" : "s"}`;
+    return {
+      edit: null,
+      label: "Gain line",
+      said: points,
+      take: false,
+      values,
+    };
+  }
+  const edit = listedEdit(step.call.name) ?? null;
+  return {
+    edit,
+    label: edit?.label ?? nameOf(step.call.name),
+    said: edit && values.length ? valuesText(edit, values) : "",
+    take: false,
+    values,
+  };
+}
+
+/** A step's call written again with `values` for its settings, in order, its other arguments as `text` writes them: a change of the text, in place, in its comment where it is turned off. */
+export function settingsChange(
+  step: Pick<SoundStep, "call" | "place" | "places">,
+  text: string,
+  values: readonly (number | string)[]
+) {
+  const kept = step.places
+    .slice(valuesOf(step).length)
+    .map(({ from, to }) => text.slice(from, to));
+  const args = [...values.map(literal), ...kept].join(", ");
+  return {
+    from: step.place.from + 1,
+    insert: `${step.call.name}(${args})`,
+    to: step.place.to,
+  };
+}
+
+/** The steps of a chain as its pills show them, its marks left to the markers' strip: each by its place among the chain's steps, with what its pill says, and the name of the group it is in. */
+export function pillsOf({
+  groups,
+  steps,
+}: Pick<SoundChain, "groups" | "steps">) {
+  return steps.flatMap((step, index) =>
+    step.call.name === "mark"
+      ? []
+      : [
+          {
+            face: stepFace(step),
+            group:
+              step.group === undefined
+                ? null
+                : (groups[step.group]?.name ?? null),
+            index,
+            step,
+          },
+        ]
+  );
+}
 
 /**
  * The calls a script's code offers after a dot: the list's edits first, kind

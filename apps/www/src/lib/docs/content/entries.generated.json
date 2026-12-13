@@ -395,6 +395,31 @@
       },
       {
         "kind": "function",
+        "name": "takeAt",
+        "summary": "The moment a `write()` step writes a file in at, `write(audio('take.wav'), { at })`: the place of a take; `null` for any other step."
+      },
+      {
+        "kind": "interface",
+        "name": "StepFace",
+        "summary": "A step as its pill says it: the list's edit it makes, with its settings and the values it sets them with; what it is called and what it is set to."
+      },
+      {
+        "kind": "function",
+        "name": "stepFace",
+        "summary": "A step as its pill says it: a listed edit by its name and its values, a take by its number, a gain written as a line by its points, any other call by its name."
+      },
+      {
+        "kind": "function",
+        "name": "settingsChange",
+        "summary": "A step's call written again with `values` for its settings, in order, its other arguments as `text` writes them: a change of the text, in place, in its comment where it is turned off."
+      },
+      {
+        "kind": "function",
+        "name": "pillsOf",
+        "summary": "The steps of a chain as its pills show them, its marks left to the markers' strip: each by its place among the chain's steps, with what its pill says, and the name of the group it is in."
+      },
+      {
+        "kind": "function",
         "name": "scriptCalls",
         "summary": "The calls a script's code offers after a dot: the list's edits first, kind by kind, each with what it does, its settings, and the values a press of it writes, then audio.js's other calls (`soundCalls()`), their parameters' names where audio.js says them."
       },
@@ -2302,6 +2327,7 @@
     "name": "sortable-drag",
     "registryDependencies": [],
     "usedBy": [
+      "block-audio-editor",
       "block-step-sequencer",
       "device-chain"
     ]

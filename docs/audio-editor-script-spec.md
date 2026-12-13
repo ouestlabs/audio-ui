@@ -114,6 +114,8 @@ What stays as it is: the waveform and its gestures, the transport, the list of e
 - A press opens a step's settings, a slider or a choice each, which rewrite its arguments in place, a drag one step. Its switch turns it off and on; its × takes it away. Dragged along the chain, or Alt and an arrow, it moves, one step.
 - Agent: the same through `Script`.
 
+- Done (2026-12-13). The steps show as pills in a row of their own under the bar, not in it: the bar folds by what overflows its parts, which a row that scrolls would always do, and at 632 px it leaves a pill or two. `pillsOf` (the model) gives each step but the marks with its face (`stepFace`: a listed edit's name and values as the list writes them, a gain line's points, a take's number) and its group, whose name the row writes before its steps; `settingsChange` writes a step's call again with new values, its other arguments as they were. A pill points at its step (`sound.point`), opens its settings (shadcn's slider, the choices as toggles, Bypass and Remove), moves by a drag (`startSortableDrag`) or Alt and an arrow, and takes B and Delete; the row is one tab stop, the arrows going along it. A take turned on turns the others of its place off. A slider's drag is one step (`begin`, `end`), heard when it pauses, as typing is. The document tells its listeners when another sound is edited, so the row follows the track the waveform edits.
+
 ### 7. Only what changed renders
 
 - The engine keeps what each step made at the last run, within a memory bound, so a change renders from the first step it changes; a run replaces one still waiting.

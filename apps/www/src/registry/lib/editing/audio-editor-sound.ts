@@ -9,7 +9,6 @@ import {
 import { decodeAudioChannels } from "@/engine/files";
 import { createScrub, type ScrubMethod } from "@/engine/scrub";
 import {
-  isChain,
   readScript,
   renderScript,
   ScriptSound,
@@ -38,6 +37,7 @@ import {
   soundSource,
   stepEditOf,
   stepOf,
+  takeAt,
   wordsOfEdit,
 } from "@/registry/lib/editing/audio-editor";
 import {
@@ -593,20 +593,6 @@ function createOpened(first: OpenedSound) {
 
 /** A time as the script writes it, to the microsecond. */
 const seconds = (time: number) => Number(time.toFixed(6));
-
-/** The moment a `write()` step writes a file in at, `write(audio('take.wav'), { at })`: the place of a take; `null` for any other step. */
-function takeAt({ call }: Pick<SoundStep, "call">) {
-  const [sound, options] = call.args;
-  return call.name === "write" &&
-    isChain(sound) &&
-    typeof sound.source === "string" &&
-    typeof options === "object" &&
-    options !== null &&
-    !(Array.isArray(options) || isChain(options)) &&
-    typeof options.at === "number"
-    ? options.at
-    : null;
-}
 
 /** Whether a take's place is the moment `at`. */
 const takesAt = (place: number | null, at: number) =>

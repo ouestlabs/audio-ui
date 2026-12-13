@@ -12,7 +12,9 @@ import {
   gainLineIn,
   gainLineOf,
   markersOf,
+  pillsOf,
   rangeOfStep,
+  settingsChange,
   stepEditOf,
   wordsOfEdit,
 } from "@/registry/lib/editing/audio-editor";
@@ -595,6 +597,54 @@ describe("the markers of the mark() steps", () => {
         "Drums"
       )
     ).toStrictEqual([{ id: "Drums/marker-1", time: 1, track: "Drums" }]);
+  });
+});
+
+/** The chain of a script's last sound, as the reader reads it. */
+const chainIn = (source: string) => {
+  const reading = createScriptDocument({ text: source }).read();
+  const sound = reading.ok ? reading.script.sounds.at(-1) : undefined;
+  if (!sound) {
+    throw new Error("The script has no sound");
+  }
+  return sound.chain;
+};
+
+describe("the pills of a chain", () => {
+  const text =
+    "audio('a.wav')\n  .highpass(80, { at: 1, d: 2 })\n  .gain(-6)\n  .mark(1, 'Here')\n  // Clean\n    .normalize(-1)\n  .gain({ t: [1, 2], v: [0, -6] })\n  // .write(audio('take-1.wav'), { at: 0.5 })\n  .write(audio('take-2.wav'), { at: 0.5 })\n  .remove({ at: 1, d: 1 })";
+
+  it("say each step but the marks: a listed edit by its name and values, a gain line by its points, a take by its number, with the group it is in", () => {
+    const pills = pillsOf(chainIn(text));
+    expect(
+      pills.map(({ face, group, index, step }) => [
+        index,
+        face.label,
+        face.said,
+        group,
+        step.on,
+      ])
+    ).toStrictEqual([
+      [0, "Highpass", "80Hz", null, true],
+      [1, "Gain", "−6dB", null, true],
+      [3, "Normalize", "−1dB", "Clean", true],
+      [4, "Gain line", "2 points", null, true],
+      [5, "Take", "1", null, false],
+      [6, "Take", "2", null, true],
+      [7, "Remove", "", null, true],
+    ]);
+  });
+
+  it("write a step's settings again in place, its other arguments as they were", () => {
+    const [first] = stepsIn(text);
+    if (!first) {
+      throw new Error("No step");
+    }
+    expect(settingsChange(first, text, [120, 4])).toStrictEqual({
+      from: 18,
+      insert: "highpass(120, 4, { at: 1, d: 2 })",
+      to: 47,
+    });
   });
 });
 

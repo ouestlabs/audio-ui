@@ -120,6 +120,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import {
   CodeBlock,
@@ -175,6 +176,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Slider } from "@/components/ui/slider";
 import { Toggle } from "@/components/ui/toggle";
 import {
   Tooltip,
@@ -186,7 +188,7 @@ import {
   decodeAudioChannels,
   downloadFile,
 } from "@/engine/files";
-import { soundCalls } from "@/engine/sound";
+import { type SoundStep, type SoundValue, soundCalls } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
 import {
   bindPageKeys,
@@ -228,6 +230,7 @@ import {
   EDIT_RECIPES,
   type EditedSound,
   type EditKind,
+  type EditSetting,
   flippedIn,
   formatValue,
   type Guided,
@@ -236,6 +239,7 @@ import {
   type LoopStore,
   listedEdit,
   listedEditOf,
+  pillsOf,
   placeOf,
   pressedValues,
   readListedCall,
@@ -244,12 +248,15 @@ import {
   recipeFits,
   type SoundChange,
   type SoundProcess,
+  type StepFace,
   scriptCalls,
   scrubMethodOf,
   secondsOf,
+  settingsChange,
   silenceAt,
   TEMPO,
   type TransportLoop,
+  takeAt,
   valueAt,
   valuesText,
   withCues,
@@ -269,6 +276,7 @@ import {
 } from "@/registry/lib/editing/audio-export";
 import { problemsOf } from "@/registry/lib/editing/script-document";
 import type { ScriptEditor } from "@/registry/lib/editing/script-editor";
+import { startSortableDrag } from "@/registry/lib/sortable-drag";
 import { cn } from "@/registry/lib/utils";
 import { webAudio } from "@/registry/lib/web-audio";
 import {
@@ -547,6 +555,630 @@ function Bar({
   );
 }
 
+/** Where a step's slider runs along its range: a thousand places, a frequency's by ratio. */
+const PLACES = 1000;
+
+/** A sound a chain starts from, as its first pill says it: the file it opens, so many seconds of silence, or none. */
+const sourceText = (source: SoundValue | undefined) => {
+  if (typeof source === "string") {
+    return source;
+  }
+  return typeof source === "number" ? `${source}s` : "audio()";
+};
+
+/** One of a setting's choices: pressed, the setting takes it. */
+function ChoiceToggle({
+  choice,
+  onChoose,
+  pressed,
+  setting,
+}: {
+  choice: number | string;
+  onChoose: (choice: number | string) => void;
+  pressed: boolean;
+  setting: EditSetting;
+}) {
+  const choose = useCallback(() => onChoose(choice), [choice, onChoose]);
+  return (
+    <Toggle
+      className="h-7 min-w-8 px-2 font-mono text-xs"
+      onPressedChange={choose}
+      pressed={pressed}
+      size="sm"
+      variant="outline"
+    >
+      {formatValue(choice, setting)}
+    </Toggle>
+  );
+}
+
+/** A setting of a step: its choices, one pressed, or a slider along its range, its value said beside it. */
+function SettingControl({
+  index,
+  onCommit,
+  onMove,
+  setting,
+  value,
+}: {
+  index: number;
+  /** The setting is set, one step of undo; with no value, the drag that moved it ends. */
+  onCommit: (index: number, value?: number | string) => void;
+  /** The setting moves, as its slider is dragged. */
+  onMove: (index: number, value: number | string) => void;
+  setting: EditSetting;
+  value: number | string;
+}) {
+  const { choices, max, min, name } = setting;
+  const choose = useCallback(
+    (choice: number | string) => onCommit(index, choice),
+    [index, onCommit]
+  );
+  const slide = useCallback(
+    (next: number | readonly number[]) => {
+      const place = Array.isArray(next) ? next[0] : next;
+      onMove(index, valueAt(setting, (place ?? 0) / PLACES));
+    },
+    [index, onMove, setting]
+  );
+  const settle = useCallback(() => onCommit(index), [index, onCommit]);
+  // What the slider says, as the setting's value reads: its place along it is no value.
+  const readout = useCallback(
+    (place: number) => formatValue(valueAt(setting, place / PLACES), setting),
+    [setting]
+  );
+  const ranged =
+    !choices &&
+    typeof value === "number" &&
+    min !== undefined &&
+    max !== undefined;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="text-muted-foreground">{name}</span>
+        <span className="font-mono tabular-nums">
+          {formatValue(value, setting)}
+        </span>
+      </div>
+      {choices ? (
+        <div aria-label={name} className="flex flex-wrap gap-1" role="group">
+          {choices.map((choice) => (
+            <ChoiceToggle
+              choice={choice}
+              key={choice}
+              onChoose={choose}
+              pressed={choice === value}
+              setting={setting}
+            />
+          ))}
+        </div>
+      ) : null}
+      {ranged ? (
+        <Slider
+          aria-label={name}
+          format={readout}
+          max={PLACES}
+          min={0}
+          onValueChange={slide}
+          onValueCommit={settle}
+          step={1}
+          value={[Math.round(placeOf(setting, Number(value)) * PLACES)]}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** What a step is set to, its settings each to set, then Bypass and Remove: what its pill opens. */
+function StepSettings({
+  face,
+  onBypass,
+  onRemove,
+  onSet,
+  onSetting,
+  step,
+  text,
+}: {
+  face: StepFace;
+  onBypass: () => void;
+  onRemove: () => void;
+  /** A setting moves, as a slider is dragged. */
+  onSet: (values: readonly (number | string)[]) => void;
+  /** A setting is set, at the end of a drag or by a press. */
+  onSetting: (values?: readonly (number | string)[]) => void;
+  step: SoundStep;
+  /** The script, whose text the step's call is read from. */
+  text: string;
+}) {
+  const { edit, values } = face;
+  const settings = edit?.settings;
+  const valuesWith = useCallback(
+    (index: number, value: number | string) =>
+      (settings ?? []).map((setting, at) =>
+        at === index ? value : (values[at] ?? setting.default)
+      ),
+    [settings, values]
+  );
+  const move = useCallback(
+    (index: number, value: number | string) => onSet(valuesWith(index, value)),
+    [onSet, valuesWith]
+  );
+  const commit = useCallback(
+    (index: number, value?: number | string) =>
+      onSetting(value === undefined ? undefined : valuesWith(index, value)),
+    [onSetting, valuesWith]
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <span className="font-medium text-sm">{face.label}</span>
+        {edit ? (
+          <span className="text-muted-foreground text-xs">{edit.about}</span>
+        ) : null}
+        <code className="truncate font-mono text-muted-foreground text-xs">
+          .{text.slice(step.place.from + 1, step.place.to)}
+        </code>
+      </div>
+      {settings?.map((setting, index) => (
+        <SettingControl
+          index={index}
+          key={setting.name}
+          onCommit={commit}
+          onMove={move}
+          setting={setting}
+          value={values[index] ?? setting.default}
+        />
+      ))}
+      <div className="flex items-center justify-between gap-2">
+        <Toggle
+          onPressedChange={onBypass}
+          pressed={!step.on}
+          size="sm"
+          variant="outline"
+        >
+          {face.take ? "Not heard" : "Bypass"}
+        </Toggle>
+        <Button onClick={onRemove} size="sm" variant="outline">
+          Remove
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** A step of the chain as its pill shows it. */
+interface Pill {
+  face: StepFace;
+  group: string | null;
+  /** Its place among the chain's steps, the script's. */
+  index: number;
+  step: SoundStep;
+}
+
+/** What a pill's row does with a pill, by its place along the row. */
+interface PillActions {
+  bypass: (place: number) => void;
+  drag: (place: number, event: PointerEvent<HTMLButtonElement>) => void;
+  key: (place: number, event: KeyEvent<HTMLButtonElement>) => void;
+  openAt: (index: number | null) => void;
+  point: (index: number | null, place?: number) => void;
+  remove: (place: number, keyed: boolean) => void;
+  set: (place: number, values: readonly (number | string)[]) => void;
+  setting: (place: number, values?: readonly (number | string)[]) => void;
+}
+
+/** A step's pill: its name and what it is set to, dimmed while it is turned off; pressed, its settings. */
+function StepPill({
+  actions,
+  focusable,
+  open,
+  pill,
+  place,
+  text,
+}: {
+  actions: PillActions;
+  /** Whether the keys reach the row by it. */
+  focusable: boolean;
+  open: boolean;
+  pill: Pill;
+  place: number;
+  text: string;
+}) {
+  const { face, index, step } = pill;
+  const { bypass, drag, key, openAt, point, remove, set, setting } = actions;
+  const onKey = useCallback(
+    (event: KeyEvent<HTMLButtonElement>) => key(place, event),
+    [key, place]
+  );
+  const onPress = useCallback(
+    (event: PointerEvent<HTMLButtonElement>) => drag(place, event),
+    [drag, place]
+  );
+  const onFocus = useCallback(() => point(index, place), [index, place, point]);
+  const onNear = useCallback(() => point(index), [index, point]);
+  const onAway = useCallback(() => point(null), [point]);
+  const onOpen = useCallback(
+    (next: boolean) => openAt(next ? index : null),
+    [index, openAt]
+  );
+  const onBypass = useCallback(() => bypass(place), [bypass, place]);
+  const onRemove = useCallback(() => remove(place, false), [place, remove]);
+  const onSet = useCallback(
+    (values: readonly (number | string)[]) => set(place, values),
+    [place, set]
+  );
+  const onSetting = useCallback(
+    (values?: readonly (number | string)[]) => setting(place, values),
+    [place, setting]
+  );
+  return (
+    <Popover onOpenChange={onOpen} open={open}>
+      <PopoverTrigger
+        aria-label={`${face.label} ${face.said}${step.on ? "" : ", bypassed"}`}
+        data-part="chain-step"
+        onBlur={onAway}
+        onFocus={onFocus}
+        onKeyDown={onKey}
+        onPointerDown={onPress}
+        onPointerEnter={onNear}
+        onPointerLeave={onAway}
+        render={
+          <Button
+            className={cn(
+              "h-7 shrink-0 gap-1.5 rounded-full px-2.5 font-normal text-xs",
+              !step.on && "opacity-50"
+            )}
+            size="sm"
+            tabIndex={focusable ? 0 : -1}
+            variant="outline"
+          />
+        }
+      >
+        <span>{face.label}</span>
+        {face.said ? (
+          <span className="font-mono text-muted-foreground tabular-nums">
+            {face.said}
+          </span>
+        ) : null}
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label={face.label}
+        className="w-72"
+        data-agent-hidden=""
+      >
+        <StepSettings
+          face={face}
+          onBypass={onBypass}
+          onRemove={onRemove}
+          onSet={onSet}
+          onSetting={onSetting}
+          step={step}
+          text={text}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** What a key on a pill does: moves it a place, goes to another, takes it away or turns it off and on; `null` for a key it leaves. */
+function pillKey(event: KeyEvent<HTMLButtonElement>) {
+  const bare = !(
+    event.altKey ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey
+  );
+  const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+  if (by !== undefined && event.altKey && !(event.metaKey || event.ctrlKey)) {
+    return { by, does: "move" as const };
+  }
+  if (!bare) {
+    return null;
+  }
+  if (by !== undefined) {
+    return { by, does: "go" as const };
+  }
+  if (event.key === "Home" || event.key === "End") {
+    return {
+      by:
+        event.key === "Home"
+          ? Number.NEGATIVE_INFINITY
+          : Number.POSITIVE_INFINITY,
+      does: "go" as const,
+    };
+  }
+  if (event.key === "Delete" || event.key === "Backspace") {
+    return { by: 0, does: "remove" as const };
+  }
+  return event.key === "b" || event.key === "B"
+    ? { by: 0, does: "bypass" as const }
+    : null;
+}
+
+/** Whether `a` and `b` are the same take's place. */
+const samePlace = (a: number | null, b: number | null) =>
+  a !== null && b !== null && Math.abs(a - b) < 1e-6;
+
+/**
+ * The steps of the sound's chain, under the bar, as audio.js's chain shows
+ * them: the sound it starts from, then a pill a step by its name and what it
+ * is set to, a step turned off dimmed, each group's name before its steps.
+ * Pointed at, what a step sets shows over the sound; pressed, its settings.
+ * Dragged along the row, or Alt and an arrow, a step moves; B turns it off
+ * and on, Delete takes it away; the arrows go from one to the next. Each is
+ * one step of undo, as every edit is.
+ */
+function ChainRow({ sound }: { sound: Sound }) {
+  const { document: script } = sound;
+  const steps = useSyncExternalStore(
+    script.subscribe,
+    script.steps,
+    script.steps
+  );
+  const text = useSyncExternalStore(script.subscribe, script.text, script.text);
+  const { pills, source } = useMemo(() => {
+    const reading = script.read();
+    const chain = reading.ok
+      ? reading.script.sounds[script.edited()]?.chain
+      : undefined;
+    return {
+      pills: pillsOf({ groups: chain?.groups ?? [], steps }),
+      source: chain?.source,
+    };
+  }, [script, steps]);
+  const row = useRef<HTMLDivElement>(null);
+  const ghost = useRef<HTMLDivElement>(null);
+  const dragged = useRef<boolean>(false);
+  const [open, setOpen] = useState<number | null>(null);
+  const [active, setActive] = useState(0);
+  const [said, setSaid] = useState("");
+  const [lifted, setLifted] = useState<{
+    label: string;
+    left: number;
+    top: number;
+  } | null>(null);
+  const pillsHere = useCallback(
+    () => [
+      ...(row.current?.querySelectorAll<HTMLElement>(
+        '[data-part="chain-step"]'
+      ) ?? []),
+    ],
+    []
+  );
+  const focusAt = useCallback(
+    (place: number) => {
+      requestAnimationFrame(() => {
+        const all = pillsHere();
+        all[Math.max(0, Math.min(place, all.length - 1))]?.focus();
+      });
+    },
+    [pillsHere]
+  );
+  const remove = useCallback(
+    (place: number, keyed: boolean) => {
+      const pill = pills[place];
+      if (!pill) {
+        return;
+      }
+      setOpen(null);
+      script.remove(pill.index, {
+        name: `Remove ${pill.face.label}`,
+        source: keyed ? "keyboard" : "pointer",
+      });
+      setSaid(`${pill.face.label} removed.`);
+      if (keyed) {
+        focusAt(place - 1);
+      }
+    },
+    [focusAt, pills, script]
+  );
+  const bypass = useCallback(
+    (place: number) => {
+      const pill = pills[place];
+      if (!pill) {
+        return;
+      }
+      const off = pill.step.on;
+      const origin = {
+        name: `${off ? "Bypass" : "Hear"} ${pill.face.label}`,
+        source: "pointer",
+      };
+      script.history.batch(() => {
+        if (off) {
+          return script.turnOff(pill.index, origin);
+        }
+        // A take heard is the one of its place: the others there are turned off.
+        const at = takeAt(pill.step);
+        for (const [index, other] of script.steps().entries()) {
+          if (
+            index !== pill.index &&
+            other.on &&
+            samePlace(takeAt(other), at)
+          ) {
+            script.turnOff(index, origin);
+          }
+        }
+        return script.turnOn(pill.index, origin);
+      });
+      setSaid(`${pill.face.label} ${off ? "bypassed" : "heard again"}.`);
+    },
+    [pills, script]
+  );
+  const move = useCallback(
+    (place: number, to: number, keyed: boolean) => {
+      const pill = pills[place];
+      const target = pills[to];
+      if (!(pill && target) || place === to) {
+        return;
+      }
+      setOpen(null);
+      script.move(pill.index, target.index, {
+        name: `Move ${pill.face.label}`,
+        source: keyed ? "keyboard" : "pointer",
+      });
+      setSaid(`${pill.face.label} moved to ${to + 1} of ${pills.length}.`);
+      if (keyed) {
+        setActive(to);
+        focusAt(to);
+      }
+    },
+    [focusAt, pills, script]
+  );
+  // A setting moved as a slider is dragged is one step, at its end.
+  const set = useCallback(
+    (place: number, values: readonly (number | string)[]) => {
+      const pill = pills[place];
+      const now = pill && script.steps()[pill.index];
+      if (!(pill && now)) {
+        return;
+      }
+      script.begin({ reason: "drag", source: "pointer" });
+      script.change([settingsChange(now, script.text(), values)], {
+        name: `Set ${pill.face.label}`,
+      });
+    },
+    [pills, script]
+  );
+  const setting = useCallback(
+    (place: number, values?: readonly (number | string)[]) => {
+      if (values) {
+        set(place, values);
+      }
+      script.end();
+    },
+    [script, set]
+  );
+  const key = useCallback(
+    (place: number, event: KeyEvent<HTMLButtonElement>) => {
+      const asked = pillKey(event);
+      if (!asked) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (asked.does === "move") {
+        move(place, place + asked.by, true);
+      } else if (asked.does === "go") {
+        const to = Math.max(0, Math.min(place + asked.by, pills.length - 1));
+        setActive(to);
+        focusAt(to);
+      } else if (asked.does === "remove") {
+        remove(place, true);
+      } else {
+        bypass(place);
+      }
+    },
+    [bypass, focusAt, move, pills.length, remove]
+  );
+  const drag = useCallback(
+    (place: number, event: PointerEvent<HTMLButtonElement>) => {
+      const pill = pills[place];
+      const items = pillsHere();
+      if (event.button !== 0 || !event.isPrimary || !pill || items.length < 2) {
+        return;
+      }
+      const { clientX, clientY } = event;
+      dragged.current = false;
+      startSortableDrag({
+        axis: "x",
+        event: event.nativeEvent,
+        free: true,
+        from: place,
+        ghost: () => ghost.current,
+        items,
+        // In the frame the pills settle, the new order is there: one without it would jump.
+        onEnd: (landed) =>
+          flushSync(() => {
+            setLifted(null);
+            if (landed !== null) {
+              move(place, landed, false);
+            }
+          }),
+        onLift: () => {
+          dragged.current = true;
+          setLifted({
+            label: pill.face.label,
+            left: clientX - 12,
+            top: clientY - 12,
+          });
+        },
+        scroller: row.current,
+      });
+    },
+    [move, pills, pillsHere]
+  );
+  const openAt = useCallback((index: number | null) => {
+    // A drag ends with no settings opened.
+    if (index !== null && dragged.current) {
+      dragged.current = false;
+      return;
+    }
+    setOpen(index);
+  }, []);
+  const point = useCallback(
+    (index: number | null, place?: number) => {
+      if (place !== undefined) {
+        setActive(place);
+      }
+      sound.point(index);
+    },
+    [sound]
+  );
+  const actions = useMemo<PillActions>(
+    () => ({ bypass, drag, key, openAt, point, remove, set, setting }),
+    [bypass, drag, key, openAt, point, remove, set, setting]
+  );
+  if (pills.length === 0) {
+    return null;
+  }
+  const reached = Math.min(active, pills.length - 1);
+  return (
+    <div
+      aria-label="Steps"
+      className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 py-1.5"
+      ref={row}
+      role="toolbar"
+    >
+      <span className="shrink-0 pe-1 font-mono text-muted-foreground text-xs">
+        {sourceText(source)}
+      </span>
+      {pills.map((pill, place) => (
+        <Fragment key={pill.index}>
+          {pill.group && pill.group !== pills[place - 1]?.group ? (
+            <span className="shrink-0 ps-1 text-muted-foreground text-xs">
+              {pill.group}
+            </span>
+          ) : null}
+          <StepPill
+            actions={actions}
+            focusable={place === reached}
+            open={open === pill.index}
+            pill={pill}
+            place={place}
+            text={text}
+          />
+        </Fragment>
+      ))}
+      <span className="sr-only" role="status">
+        {said}
+      </span>
+      {lifted
+        ? createPortal(
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed z-50 flex h-7 max-w-48 items-center rounded-full border bg-popover px-2.5 text-popover-foreground text-xs shadow-lg"
+              ref={ghost}
+              style={{ left: lifted.left, top: lifted.top }}
+            >
+              <span className="truncate">{lifted.label}</span>
+            </div>,
+            globalThis.document.body
+          )
+        : null}
+    </div>
+  );
+}
+
 /** The key that hears the sound before its edits, and after them again. */
 const BEFORE_KEY = "B";
 
@@ -569,7 +1201,7 @@ function useEdited({ document, opened }: Sound) {
     },
     [document, opened]
   );
-  return useSyncExternalStore(
+  return useSyncExternalStore<boolean>(
     subscribe,
     () => document.text() !== opened.get().script,
     () => false
@@ -3209,10 +3841,17 @@ export default function BlockAudioEditor() {
       }
     };
     // The changes of one gesture, a moved marker's step taken away and written again, are made once; the keys typed, a moment after typing stops.
-    const stop = document.subscribe(({ reason }) => {
+    const stop = document.subscribe((change) => {
       clearTimeout(typed);
-      if (reason === "typing") {
-        typed = setTimeout(() => settle(true), TYPING_RUN);
+      // Keys typed, and a setting dragged, are heard once they pause.
+      if (
+        change.reason === "typing" ||
+        (change.type === "change" && change.gesture)
+      ) {
+        typed = setTimeout(
+          () => settle(change.reason === "typing"),
+          TYPING_RUN
+        );
       } else if (!queued) {
         queued = true;
         queueMicrotask(() => settle(false));
@@ -3477,6 +4116,7 @@ export default function BlockAudioEditor() {
           {sound ? <CodeToggle onToggle={toggleCode} shown={code} /> : null}
         </div>
       </div>
+      {sound ? <ChainRow sound={sound} /> : null}
       <div className="flex min-h-0 flex-1 flex-col @3xl/editor:flex-row">
         <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
           {sound && shown ? (

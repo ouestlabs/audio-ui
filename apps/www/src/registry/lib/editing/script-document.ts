@@ -72,7 +72,7 @@ export interface ScriptDocument extends Model {
     changes: readonly TextChange[],
     origin?: StepOrigin
   ) => ModelCallResult;
-  /** Writes into the sound `sound` from now on: by its name or its place among the sounds. */
+  /** Writes into the sound `sound` from now on: by its name or its place among the sounds. Another sound than before tells the listeners, a change of no step, for what reads its steps. */
   edit: (sound: unknown) => ModelCallResult;
   /** The sound the changes write into, by its place among the sounds: the last, until another is edited. */
   edited: () => number;
@@ -846,7 +846,21 @@ export function createScriptDocument({
         `No sound is ${JSON.stringify(sound)}: name one, or give its place from 0 to ${sounds.length - 1}.`
       );
     }
+    const was = editedIn(sounds);
     chosen = typeof sound === "string" ? sound : found;
+    // What reads the steps of the sound edited follows; no step of the history.
+    if (found !== was) {
+      for (const listener of listeners) {
+        listener({
+          gesture: false,
+          previous: state,
+          reason: "edit",
+          source: "programmatic",
+          type: "change",
+          value: state,
+        });
+      }
+    }
     return { edited: found, ok: true };
   };
 
