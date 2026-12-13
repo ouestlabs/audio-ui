@@ -36,7 +36,7 @@ const bed = audio('bed.wav')
 
 - **A step** is a call. Turned off, it stays where it stands, commented out (`// .reverb(0.3)`). A recipe is a group: its name a comment over its calls, set in under it.
 - **A track** is a statement, a sound each, heard together, each a row of the waveform. An edit made in a row is written into its statement; a stretch carried into another row is written into both, one step.
-- **A marker** is a `mark()` step. Where it stands is where audio.js placed it once the steps after it were made, so a marker put before a stretch moves with it.
+- **A marker** is a `mark()` step. Where it stands is where audio.js placed it once the steps after it were made, so a marker put before a stretch moves with it. The markers' strip over the sound shows once there is one: M or the right-click puts the first.
 - **A take** is a `write()` of its recording at its place. The takes of one place stand side by side, the last heard, the others turned off.
 - **Each file** opened, recorded or pasted is kept by name while the editor is open, so undo and redo find each. The cues put by hand stay beside the script, in its history: they change no sound and save into no file.
 
