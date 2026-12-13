@@ -30,6 +30,11 @@
         "summary": "Where `channels` have their transients, in seconds: each frame where the level rises sharply above what it does around it, found to the sample where the slope first reaches half its height there."
       },
       {
+        "kind": "function",
+        "name": "detectTransientsPaced",
+        "summary": "`detectTransients`, its level read a part at a time, the page taking a turn every few milliseconds, so that a long sound never blocks it; `null` once `going()` says to stop."
+      },
+      {
         "kind": "interface",
         "name": "TempoEstimate",
         "summary": "A recording's tempo, as `@audio/beat-detect` reads it and the registry's `analyzeBeat` fits it to the transients."
@@ -272,12 +277,17 @@
       {
         "kind": "function",
         "name": "detectSilences",
-        "summary": "Where `channels` pause between their sounds, as `[from, to]` in seconds, in order: each stretch of at least `minDuration` where every sample of every channel stays under the threshold, found to a block of 1024 frames."
+        "summary": "Where `channels` pause between their sounds, as `[from, to]` in seconds, in order: each stretch of at least `minDuration` where every sample of every channel stays under the threshold, found to a block of 1024 frames, or of the `blocks` given."
+      },
+      {
+        "kind": "interface",
+        "name": "SilenceBlocks",
+        "summary": "The loudest sample of each block of a sound, across its channels, as audio.js's block stats give it (`min`, `max`)."
       },
       {
         "kind": "interface",
         "name": "SilenceOptions",
-        "summary": "What `detectSilences` takes, both optional."
+        "summary": "What `detectSilences` takes, all optional."
       },
       {
         "kind": "const",

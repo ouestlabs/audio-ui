@@ -76,6 +76,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "spectrum.ts",
       "stereo.ts",
       "tint.ts",
+      "turn.ts",
       "weighting.ts",
     ],
     modules: ["pitch", "time", "worklet"],

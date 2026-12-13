@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
-import { stagesOf } from "./kept";
+import { createKept, stagesOf } from "./kept";
 import {
   FAMILIES,
   loadAudio,
@@ -109,6 +109,39 @@ describe("renderScript", () => {
       { "tone.wav": tone() }
     );
     expect(output.length).toBeGreaterThanOrEqual(RATE);
+  });
+
+  test("keeps what a step made with the block stats measured as it rendered, the ones audio.js measures of its samples", async () => {
+    const module = await import("audio");
+    const { default: audio } = module;
+    const kept = createKept(module);
+    const root = audio.from(tone(3).channels, { sampleRate: RATE });
+    kept.name(root, "tone.wav");
+    const made = await kept.make(
+      audio.from(root).gain(-6).highpass(200),
+      [],
+      () => true
+    );
+    const measured = audio.from(made?.channels ?? [], { sampleRate: RATE });
+    expect(made?.sound.stats).toEqual(measured.stats);
+  });
+
+  test("says the loudest sample of each block, across the channels, as audio.js measured it", async () => {
+    const output = await renderScript("audio('tone.wav').gain(-6)", {
+      "tone.wav": tone(3),
+    });
+    const { peaks, size } = output.levels?.blocks ?? { peaks: [], size: 0 };
+    expect(size).toBe(1024);
+    expect(peaks.length).toBe(Math.ceil(output.length / size));
+    for (const [block, peak] of peaks.entries()) {
+      expect(peak).toBe(
+        Math.max(
+          ...output.channels.map((channel) =>
+            peakOf(channel, block * size, (block + 1) * size)
+          )
+        )
+      );
+    }
   });
 
   test("makes its generators and its processors from a bundle whose names are minified, as a page built for production has them", async () => {

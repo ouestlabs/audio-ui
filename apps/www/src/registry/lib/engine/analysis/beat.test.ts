@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { warpedTime } from "../time/warp";
-import { autoWarp, detectTransients } from "./beat";
+import { autoWarp, detectTransients, detectTransientsPaced } from "./beat";
 
 const RATE = 48_000;
 
@@ -46,6 +46,16 @@ describe("CLP-018: transients and tempo", () => {
     for (const [index, time] of times.entries()) {
       expect(Math.abs((found[index] as number) - time)).toBeLessThan(0.001);
     }
+  });
+
+  test("finds the same transients a part at a time, and stops when told", async () => {
+    // Long enough to take several turns of the page.
+    const sound = groove(132, 40);
+    const paced = await detectTransientsPaced(sound, RATE);
+    expect(paced).toEqual(detectTransients(sound, RATE));
+    expect((paced ?? []).length).toBeGreaterThan(100);
+    // Told to stop at its first look, after a turn or at the end, it gives nothing.
+    expect(await detectTransientsPaced(sound, RATE, () => false)).toBeNull();
   });
 
   test("the silence after a loud passage holds no transient", () => {
