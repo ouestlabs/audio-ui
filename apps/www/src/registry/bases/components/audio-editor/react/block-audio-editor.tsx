@@ -79,6 +79,7 @@ import {
   ScissorsIcon,
   SparklesIcon,
   SpatialIcon,
+  SpeakerIcon,
   SpectrogramIcon,
   StemsIcon,
   StereoIcon,
@@ -290,6 +291,7 @@ import {
   type SoundTab,
   type SoundTabs,
   type TabOpening,
+  type TabSounding,
 } from "@/registry/lib/editing/audio-editor-tabs";
 import {
   DEFAULT_EXPORT_SETTINGS,
@@ -473,11 +475,23 @@ function RecordingItem({
   );
 }
 
-/** A tab: its sound's name, pressed to show it, and its × to close it; Delete or Backspace on it closes it too. */
-function SoundTabItem({ tab, tabs }: { tab: SoundTab; tabs: SoundTabs }) {
+/** A tab: its speaker while it sounds, pressed to mute it or hear it again; its sound's name, pressed to show it; its × to close it, as Delete or Backspace on it does. */
+function SoundTabItem({
+  sounding,
+  tab,
+  tabs,
+}: {
+  /** How it sounds, playing or muted; `undefined` while it is silent. */
+  sounding: TabSounding | undefined;
+  tab: SoundTab;
+  tabs: SoundTabs;
+}) {
   const close = useCallback(() => {
     tabs.close(tab.id);
   }, [tab.id, tabs]);
+  const mute = useCallback(() => {
+    tabs.mute(tab.id, sounding !== "muted");
+  }, [sounding, tab.id, tabs]);
   const onKey = useCallback(
     (event: KeyEvent<HTMLButtonElement>) => {
       if (event.key === "Delete" || event.key === "Backspace") {
@@ -488,9 +502,25 @@ function SoundTabItem({ tab, tabs }: { tab: SoundTab; tabs: SoundTabs }) {
     [tab.id, tabs]
   );
   return (
-    <div className="relative flex shrink-0 items-center">
+    <div className="flex shrink-0 items-center">
+      {sounding ? (
+        <Button
+          aria-label={`${sounding === "muted" ? "Unmute" : "Mute"} ${tab.name}`}
+          aria-pressed={sounding === "muted"}
+          onClick={mute}
+          size="icon-xs"
+          tabIndex={-1}
+          variant="ghost"
+        >
+          {sounding === "muted" ? (
+            <MuteIcon aria-hidden="true" className="size-3" />
+          ) : (
+            <SpeakerIcon aria-hidden="true" className="size-3" />
+          )}
+        </Button>
+      ) : null}
       <TabsTrigger
-        className="max-w-48 pe-7 font-mono text-xs"
+        className="max-w-48 font-mono text-xs"
         onKeyDown={onKey}
         value={tab.id}
       >
@@ -498,7 +528,6 @@ function SoundTabItem({ tab, tabs }: { tab: SoundTab; tabs: SoundTabs }) {
       </TabsTrigger>
       <Button
         aria-label={`Close ${tab.name}`}
-        className="absolute end-1"
         onClick={close}
         size="icon-xs"
         tabIndex={-1}
@@ -518,6 +547,11 @@ function SoundTabItem({ tab, tabs }: { tab: SoundTab; tabs: SoundTabs }) {
  */
 function SoundTabsStrip({ tabs }: { tabs: SoundTabs }) {
   const list = useSyncExternalStore(tabs.subscribe, tabs.tabs, tabs.tabs);
+  const sounding = useSyncExternalStore(
+    tabs.subscribe,
+    tabs.sounding,
+    tabs.sounding
+  );
   const shown = useSyncExternalStore(tabs.subscribe, tabs.shown, tabs.shown);
   const closed = useSyncExternalStore(tabs.subscribe, tabs.closed, tabs.closed);
   const show = useCallback(
@@ -541,7 +575,12 @@ function SoundTabsStrip({ tabs }: { tabs: SoundTabs }) {
           variant="line"
         >
           {list.map((tab) => (
-            <SoundTabItem key={tab.id} tab={tab} tabs={tabs} />
+            <SoundTabItem
+              key={tab.id}
+              sounding={sounding[tab.id]}
+              tab={tab}
+              tabs={tabs}
+            />
           ))}
         </TabsList>
       </Tabs>

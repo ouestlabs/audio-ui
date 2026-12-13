@@ -25,6 +25,9 @@ interface KeptTabs {
   tabs: SoundTab[];
 }
 
+/** How a tab sounds: playing, or muted, its sound going on unheard; a tab not in it is silent. */
+export type TabSounding = "muted" | "playing";
+
 /** A tab closed, which can be opened again where it was: its sound, kept as it was. */
 interface Closed {
   at: number;
@@ -78,6 +81,8 @@ export interface SoundTabs extends Model {
   dispose: () => void;
   /** Moves a tab to the place `to` among them. */
   move: (id: string, to: number) => boolean;
+  /** Mutes a tab's sound, or lets it be heard again, its volume kept; whether it is there. */
+  mute: (id: string, on: boolean) => boolean;
   /** Opens a sound in a new tab after the one shown, and shows it: a script, a file, or an empty sound (`audio(0)`). Its id. */
   open: (opening?: TabOpening) => string;
   /** Opens the tab closed last again, where it was, and shows it. */
@@ -88,6 +93,8 @@ export interface SoundTabs extends Model {
   shown: () => string;
   /** A tab's sound, made the first time it is asked for: its script, its history, its files, kept between visits under a name of its own. */
   sound: (id: string) => Sound | null;
+  /** The tabs that sound, by their id: those playing, whether shown or not, as audio.js's editor plays a tab on behind another, and those muted. The same object till one changes. */
+  sounding: () => Readonly<Record<string, TabSounding>>;
   /** The tabs, in order. */
   tabs: () => readonly SoundTab[];
 }
@@ -95,7 +102,9 @@ export interface SoundTabs extends Model {
 /**
  * The tabs of an audio editor, as a code editor holds files: a sound each,
  * with its own script, history, selection and files, made the first time it
- * is shown, and one shown. A tab closed can be opened again where it was,
+ * is shown, and one shown. A tab plays on when another is shown, as audio.js's
+ * editor plays one behind another, and can be muted. A tab closed stops, and
+ * can be opened again where it was,
  * its sound as it was; closing the last opens an empty one. Kept between
  * visits under `keepAs`: the list, and each sound under a name of its own,
  * the first under `keepAs` itself. `create` makes a tab's sound, kept under
@@ -119,6 +128,7 @@ export function createSoundTabs({
   const openings = new Map<string, TabOpening>();
   const closed: Closed[] = [];
   const listeners = new Set<(change: ModelChange) => void>();
+  let sounding: Readonly<Record<string, TabSounding>> = {};
   /** The name a tab's sound is kept under: the first tab's the editor's own. */
   const keptAs = (id: string) => {
     if (keepAs === undefined) {
@@ -157,6 +167,23 @@ export function createSoundTabs({
       });
     }
   };
+  /** The tabs that sound now, told where they changed. */
+  const heard = () => {
+    const now: Record<string, TabSounding> = {};
+    for (const [id, made] of sounds) {
+      const { muted, playing } = made.player;
+      if (muted) {
+        now[id] = "muted";
+      } else if (playing) {
+        now[id] = "playing";
+      }
+    }
+    const was = sounding;
+    if (JSON.stringify(now) !== JSON.stringify(was)) {
+      sounding = now;
+      tell(state(), "sound");
+    }
+  };
   const rename = (id: string, name: string) => {
     const was = state();
     tabs = tabs.map((tab) => (tab.id === id ? { ...tab, name } : tab));
@@ -189,7 +216,12 @@ export function createSoundTabs({
       }
     };
     named();
-    stops.set(id, fresh.opened.subscribe(named));
+    const stopNaming = fresh.opened.subscribe(named);
+    const stopHearing = fresh.player.subscribe(heard);
+    stops.set(id, () => {
+      stopNaming();
+      stopHearing();
+    });
     return fresh;
   };
   const show = (id: string) => {
@@ -197,8 +229,7 @@ export function createSoundTabs({
       return false;
     }
     if (id !== shown) {
-      // One sound plays at a time: the one shown.
-      sounds.get(shown)?.player.pause();
+      // The tab shown before plays on, as audio.js's editor plays a tab behind another.
       const was = state();
       shown = id;
       tell(was, "show");
@@ -234,8 +265,10 @@ export function createSoundTabs({
     }
     const was = state();
     const made = sounds.get(id);
+    // A tab closed stops; its sound is kept to open again.
     made?.player.pause();
     sounds.delete(id);
+    heard();
     tabs = tabs.filter((each) => each.id !== id);
     closed.push({ at, sound: made, tab });
     for (const dropped of closed.splice(0, closed.length - REOPENED)) {
@@ -252,11 +285,21 @@ export function createSoundTabs({
     const was = state();
     if (last.sound) {
       sounds.set(last.tab.id, last.sound);
+      heard();
     }
     const at = Math.min(last.at, tabs.length);
     tabs = [...tabs.slice(0, at), last.tab, ...tabs.slice(at)];
     tell(was, "reopen");
     show(last.tab.id);
+    return true;
+  };
+  const mute = (id: string, on: boolean) => {
+    const player = sounds.get(id)?.player;
+    if (!player) {
+      return false;
+    }
+    player.muted = on;
+    heard();
     return true;
   };
   const move = (id: string, to: number) => {
@@ -285,6 +328,11 @@ export function createSoundTabs({
         `No tab is called ${String(named)}.`
       );
     },
+    mute: ([named, on]) =>
+      done(
+        mute(tabOf(named)?.id ?? "", on !== false),
+        `No tab is called ${String(named)}.`
+      ),
     move: ([named, to]) =>
       done(
         typeof to === "number" && move(tabOf(named)?.id ?? "", to),
@@ -326,7 +374,11 @@ export function createSoundTabs({
       read: () => ({
         closed: closed.length,
         shown,
-        tabs: tabs.map((tab) => ({ ...tab, shown: tab.id === shown })),
+        tabs: tabs.map((tab) => ({
+          ...tab,
+          shown: tab.id === shown,
+          ...(sounding[tab.id] ? { sounding: sounding[tab.id] } : {}),
+        })),
       }),
     },
     close,
@@ -346,10 +398,12 @@ export function createSoundTabs({
     id: "tabs",
     label: "Tabs",
     move,
+    mute,
     open,
     reopen,
     show,
     shown: () => shown,
+    sounding: () => sounding,
     sound,
     subscribe: (listener) => {
       listeners.add(listener);

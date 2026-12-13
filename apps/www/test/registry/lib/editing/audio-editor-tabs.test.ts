@@ -99,6 +99,36 @@ describe("an audio editor's tabs", () => {
     tabs.dispose();
   });
 
+  it("play a tab on behind another, as audio.js's editor does, and mute one, its volume kept", () => {
+    const { tabs } = tabsOf();
+    const first = tabs.sound("1");
+    if (!first) {
+      throw new Error("no sound");
+    }
+    let paused = 0;
+    first.player.pause = () => {
+      paused += 1;
+    };
+    const second = tabs.open();
+    tabs.sound(second);
+    expect(tabs.shown()).toBe(second);
+    // Shown another, the first plays on.
+    expect(paused).toBe(0);
+    expect(tabs.mute("1", true)).toBe(true);
+    expect(first.player.muted).toBe(true);
+    expect(tabs.sounding()).toEqual({ "1": "muted" });
+    expect(tabs.agent.read()).toMatchObject({
+      tabs: [{ id: "1", sounding: "muted" }, { id: second }],
+    });
+    tabs.mute("1", false);
+    expect(tabs.sounding()).toEqual({});
+    // Closed, it stops.
+    tabs.close("1");
+    expect(paused).toBe(1);
+    expect(tabs.mute("9", true)).toBe(false);
+    tabs.dispose();
+  });
+
   it("keep the tabs between visits, each sound under a name of its own, the first under the editor's", () => {
     const { tabs } = tabsOf("editor");
     tabs.sound("1");
