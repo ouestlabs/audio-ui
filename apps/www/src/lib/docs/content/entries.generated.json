@@ -544,7 +544,7 @@
   },
   {
     "dependencies": [],
-    "description": "What an audio editor is heard through: its script, a document each edit asked, each marker put and each sound opened is written into as one step of its history, made by audio.js and played on the page's context as it changes, one sound or several, a const each, a row each (a stretch carried into another or a new one, an edit through several written into each), every file opened, recorded or pasted kept by name for the session, takes of one place side by side, the last heard; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, the sound before its edits at their loudness, the cues, pauses and notes found in what it made, and how it reads, at once from what audio.js measured as it made it",
+    "description": "What an audio editor is heard through: its script, a document each edit asked, each marker put and each sound opened is written into as one step of its history, made by audio.js and played on the page's context as it changes, one sound or several, a const each, a row each (a stretch carried into another or a new one, an edit through several written into each), every file opened, recorded or pasted kept by name for the session, takes of one place side by side, the last heard; a held caret heard by a scrub voice, an edit heard as it is made, takes from the microphone, the sound before its edits at their loudness, the cues, pauses and notes found in what it made, and how it reads, at once from what audio.js measured as it made it; several sounds, a tab each, as a code editor holds files, kept between visits, a stretch copied in one pasted into another, closed tabs opened again",
     "exports": [
       {
         "kind": "type",
@@ -628,12 +628,38 @@
       },
       {
         "kind": "function",
+        "name": "forgetKept",
+        "summary": "Lets go of what a sound kept between visits under `name` (`keepAs`): its script, and its files."
+      },
+      {
+        "kind": "const",
+        "name": "keptTabsKey",
+        "summary": "Where the tabs of an editor kept under `name` keep their list between visits."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundClip",
+        "summary": "What was copied, as a script, with the files it opens by name: what a paste into another sound needs."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundClipboard",
+        "summary": "Where what was copied is kept: one a page's sounds share, so a stretch copied from one is pasted into another."
+      },
+      {
+        "kind": "function",
+        "name": "createSoundClipboard",
+        "summary": "A clipboard of copied sounds, for the sounds that share it (`createSound({ clipboard })`)."
+      },
+      {
+        "kind": "function",
         "name": "createSound",
         "summary": ""
       }
     ],
     "files": [
-      "lib/audio-editor-sound.ts"
+      "lib/audio-editor-sound.ts",
+      "lib/audio-editor-tabs.ts"
     ],
     "from": "@/lib/audio-editor-sound",
     "kind": "lib",
