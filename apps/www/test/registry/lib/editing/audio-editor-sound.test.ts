@@ -3,8 +3,10 @@ import { loadAudio, renderScript } from "@/engine/sound";
 import {
   createAudition,
   createSound,
+  linkOfScript,
   listened,
   readingsOf,
+  scriptOfLink,
   stretchOf,
 } from "@/registry/lib/editing/audio-editor-sound";
 import type { WaveformEdit } from "@/registry/primitives/waveform/core";
@@ -710,5 +712,54 @@ describe("kept between visits", () => {
     } finally {
       audio.store = store;
     }
+  });
+});
+
+describe("links", () => {
+  it("carries a script in a link's hash, compressed, and reads it back", async () => {
+    const script = `audio('chime.wav')${"\n  .gain(-1)".repeat(200)}`;
+    const hash = await linkOfScript(script);
+    expect(hash.startsWith("#script=")).toBe(true);
+    expect(hash.length).toBeLessThan(script.length / 10);
+    expect(await scriptOfLink(hash)).toBe(script);
+  });
+
+  it("opens no script from a hash that carries none, a broken one, one that does not read or too much of one", async () => {
+    expect(await scriptOfLink("#the-script")).toBeNull();
+    expect(await scriptOfLink("#script=not!base64")).toBeNull();
+    expect(
+      await scriptOfLink(await linkOfScript("audio('a.wav').gain("))
+    ).toBeNull();
+    // Over 64 KiB once inflated: someone else's link is read within it.
+    const long = `audio(1)${"\n  .gain(-1)".repeat(8000)}`;
+    expect(await scriptOfLink(await linkOfScript(long))).toBeNull();
+  });
+
+  it("makes a link of the script as it is, saying the files of one's own it leaves out", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    sound.open(
+      { file: { name: "voice.wav", samples: struck() }, name: "voice.wav" },
+      "agent"
+    );
+    const { hash, leftOut } = await sound.link();
+    expect(await scriptOfLink(hash)).toBe("audio('voice.wav')");
+    expect(leftOut).toEqual(["voice.wav"]);
+    sound.dispose();
+  });
+
+  it("opens a link's script as one step of the history, saying the files the page has not", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    const script = "audio('a.wav').mix(audio('kick.wav'))";
+    expect(await sound.openLink(await linkOfScript(script))).toEqual([
+      "kick.wav",
+    ]);
+    expect(sound.document.text()).toBe(script);
+    expect(sound.opened.get()).toEqual({ name: "a.wav", script });
+    sound.document.history.undo();
+    expect(sound.document.text()).toBe("audio('a.wav')");
+    expect(await sound.openLink("#elsewhere")).toBeNull();
+    sound.dispose();
   });
 });

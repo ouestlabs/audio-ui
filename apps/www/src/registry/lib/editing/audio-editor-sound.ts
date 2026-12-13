@@ -10,6 +10,7 @@ import {
 import { decodeAudioChannels } from "@/engine/files";
 import { createScrub, type ScrubMethod } from "@/engine/scrub";
 import {
+  isChain,
   loadAudio,
   readScript,
   renderScript,
@@ -581,6 +582,8 @@ export interface Sound {
   files: () => readonly string[];
   /** The marks over the sound. */
   guides: Guides;
+  /** A link that opens the script as it is now: its `hash`, for the end of the page's address, and the files of the person's own the script opens, which a link does not carry. */
+  link: () => Promise<{ hash: string; leftOut: readonly string[] }>;
   /** Takes the markers as the waveform gives them, a step of the script: one put is a `mark()` step at the end, one taken away its step gone, one moved or named its step written again, or at the end where an edit comes after it. Those an edit took along are audio.js's already. */
   mark: (
     markers: readonly WaveformMarker[],
@@ -601,6 +604,11 @@ export interface Sound {
     get: () => OpenedSound;
     subscribe: (listener: () => void) => () => void;
   };
+  /** Opens the script a link's `hash` carries (`link`), one step of the history, as `open` opens one: the files it opens that the page has not, or `null` where the hash carries no script that reads. */
+  openLink: (
+    hash: string,
+    source?: Source
+  ) => Promise<readonly string[] | null>;
   /** What plays: audio.js's sound of the script, as a player. */
   player: Player;
   /** Marks what the step at `index` of the script sets, over the sound as it is; `null`, or a step not there, takes the marks off. */
@@ -670,6 +678,123 @@ function createOpened(first: OpenedSound) {
       };
     },
   };
+}
+
+/** What a link's hash starts with, before the script it carries. */
+const LINK = "#script=";
+/** The most a link's script holds, in bytes: someone else's link is read within it. */
+const LINK_MOST = 2 ** 16;
+/** The characters of base64 an address writes otherwise, and those it writes them as. */
+const BASE64_ONLY = /[+/=]/g;
+const BASE64URL_ONLY = /[-_]/g;
+
+/** `bytes` in base64url, as an address carries them. */
+function base64urlOf(bytes: Uint8Array) {
+  let binary = "";
+  for (let at = 0; at < bytes.length; at += 2 ** 15) {
+    binary += String.fromCharCode(...bytes.subarray(at, at + 2 ** 15));
+  }
+  return btoa(binary).replace(BASE64_ONLY, (character) => {
+    if (character === "+") {
+      return "-";
+    }
+    return character === "/" ? "_" : "";
+  });
+}
+
+/** The bytes base64url `text` carries. */
+const bytesOfBase64url = (text: string) =>
+  Uint8Array.from(
+    atob(
+      text.replace(BASE64URL_ONLY, (character) =>
+        character === "-" ? "+" : "/"
+      )
+    ),
+    (character) => character.charCodeAt(0)
+  );
+
+/** `bytes` through `stream`, read to its end: `null` past `most` bytes, the rest let go. */
+async function through(
+  bytes: Uint8Array<ArrayBuffer>,
+  stream: CompressionStream | DecompressionStream,
+  most = Number.POSITIVE_INFINITY
+) {
+  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  const readOn = async (): Promise<Uint8Array | null> => {
+    const { done, value } = await reader.read();
+    if (done) {
+      const whole = new Uint8Array(size);
+      let at = 0;
+      for (const part of parts) {
+        whole.set(part, at);
+        at += part.length;
+      }
+      return whole;
+    }
+    size += value.length;
+    if (size > most) {
+      await reader.cancel();
+      return null;
+    }
+    parts.push(value);
+    return readOn();
+  };
+  return await readOn();
+}
+
+/** The hash of a link that carries `script`, for the end of a page's address: the script compressed (deflate), in base64url, as `scriptOfLink` reads it back. */
+export async function linkOfScript(script: string) {
+  const packed = await through(
+    new TextEncoder().encode(script),
+    new CompressionStream("deflate-raw")
+  );
+  return `${LINK}${base64urlOf(packed ?? new Uint8Array())}`;
+}
+
+/**
+ * The script a link's `hash` carries, as `linkOfScript` writes it: `null`
+ * where it carries none, more than 64 KiB of one, or one that does not
+ * read. It is read, never run: what it opens and calls goes through the
+ * script's reader, as what is typed does.
+ */
+export async function scriptOfLink(hash: string) {
+  if (!hash.startsWith(LINK)) {
+    return null;
+  }
+  try {
+    const bytes = await through(
+      bytesOfBase64url(hash.slice(LINK.length)),
+      new DecompressionStream("deflate-raw"),
+      LINK_MOST
+    );
+    if (!bytes) {
+      return null;
+    }
+    const script = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    readScript(script);
+    return script;
+  } catch {
+    return null;
+  }
+}
+
+/** The names of the files `value` opens: a chain's, and those of the chains its calls take. */
+function namesIn(value: unknown, into = new Set<string>()): Set<string> {
+  if (isChain(value)) {
+    if (typeof value.source === "string") {
+      into.add(value.source);
+    }
+    for (const { args } of value.calls) {
+      namesIn(args, into);
+    }
+  } else if (typeof value === "object" && value !== null) {
+    for (const each of Object.values(value)) {
+      namesIn(each, into);
+    }
+  }
+  return into;
 }
 
 /** Where sounds are kept between visits: the page's storage holds each one's script, audio.js's store of sounds its files. */
@@ -1026,6 +1151,19 @@ export function createSound({
       .catch(() => undefined);
     return kept;
   };
+  /** The names of the files the page gives, which a link carries by their name. */
+  let pageFiles: ReadonlySet<string> = new Set();
+  /** The files there are, once there: those the last visit kept, then the page's. */
+  const filled = (async () => {
+    // The page paints first: making the files and the sound takes a moment.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const restored = await visit
+      ?.restore([document.text(), opened.get().script])
+      .catch(() => ({}));
+    const fromPage = sourcesOf();
+    pageFiles = new Set(Object.keys(fromPage));
+    Object.assign(sources, restored, fromPage);
+  })();
   /** The sounds of the script as it reads now: none while it does not read. */
   const soundsNow = () => {
     const reading = document.read();
@@ -1135,6 +1273,8 @@ export function createSound({
     return now;
   };
   const run = async () => {
+    // A script is made once the files it opens are there.
+    await filled;
     const text = document.text();
     asked = text;
     const sounds = soundsNow();
@@ -1505,15 +1645,21 @@ export function createSound({
       draft.play(next);
     }
   };
-  const ready = (async () => {
-    // The page paints first: making the files and the sound takes a moment.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    const restored = await visit
-      ?.restore([document.text(), opened.get().script])
-      .catch(() => ({}));
-    Object.assign(sources, restored, sourcesOf());
-    return await run();
-  })();
+  const ready = filled.then(run);
+  const openSound: Sound["open"] = (
+    { file, name: called, script: given },
+    source = "programmatic"
+  ) => {
+    const next = file
+      ? `audio(${writeValue(keep(file.name, file.samples))})`
+      : (given ?? "audio(0)");
+    const origin = { reason: "open", source };
+    document.history.batch(() => {
+      opened.set({ name: called, script: next }, origin);
+      cues.set([], origin);
+      return document.write(next, { name: `Open ${called}`, source });
+    });
+  };
   return {
     ask: (next, source) => {
       const before = now;
@@ -1607,16 +1753,35 @@ export function createSound({
         };
       },
     },
-    open: ({ file, name: called, script: given }, source = "programmatic") => {
-      const next = file
-        ? `audio(${writeValue(keep(file.name, file.samples))})`
-        : (given ?? "audio(0)");
-      const origin = { reason: "open", source };
-      document.history.batch(() => {
-        opened.set({ name: called, script: next }, origin);
-        cues.set([], origin);
-        return document.write(next, { name: `Open ${called}`, source });
-      });
+    link: async () => {
+      await filled;
+      const text = document.text();
+      return {
+        hash: await linkOfScript(text),
+        leftOut: Object.keys(sources)
+          .filter(
+            (name) => !pageFiles.has(name) && text.includes(writeValue(name))
+          )
+          .sort(),
+      };
+    },
+    open: openSound,
+    openLink: async (hash, source = "programmatic") => {
+      const carried = await scriptOfLink(hash);
+      if (carried === null) {
+        return null;
+      }
+      const { sounds } = readScript(carried);
+      const name = sounds[0]?.chain.source;
+      openSound(
+        { name: typeof name === "string" ? name : "Untitled", script: carried },
+        source
+      );
+      // What the page has is known once its files are there.
+      await filled;
+      return [...namesIn(sounds)]
+        .filter((each) => !(each in sources || URL.canParse(each)))
+        .sort();
     },
     opened: {
       get: opened.get,
