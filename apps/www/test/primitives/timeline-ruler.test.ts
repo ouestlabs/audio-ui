@@ -110,3 +110,11 @@ describe("the ruler through signature and tempo changes", () => {
     ]);
   });
 });
+
+describe("a time written over a window of no length", () => {
+  it("has no decimals for a step of none, and six at most, never throwing", () => {
+    expect(formatTime(1.5, 0)).toBe("0:02");
+    expect(formatTime(1.5, Number.NaN)).toBe("0:02");
+    expect(formatTime(1.5, 1e-200)).toBe("0:01.500000");
+  });
+});

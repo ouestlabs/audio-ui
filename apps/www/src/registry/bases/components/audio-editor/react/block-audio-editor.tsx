@@ -4422,7 +4422,13 @@ function Picture({
   return (
     <ContextMenu>
       <ContextMenuTrigger
-        className="h-full [--waveform-channel-1:var(--foreground)] [--waveform-channel-2:var(--muted-foreground)] [&_.cn-waveform-thumb]:hidden *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto] *:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]"
+        className={cn(
+          "h-full [--waveform-channel-1:var(--foreground)] [--waveform-channel-2:var(--muted-foreground)] [&_.cn-waveform-thumb]:hidden *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto]",
+          // The markers' strip shows once there is one: M or the right-click puts the first.
+          places.length > 0
+            ? "*:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]"
+            : "[&_[data-slot=waveform-markers]]:hidden"
+        )}
         onContextMenu={point}
         onPointerLeave={away}
         onPointerMove={hover}
