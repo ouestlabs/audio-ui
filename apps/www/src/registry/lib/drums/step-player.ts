@@ -61,6 +61,3 @@ export function createPreviewClock({
     },
   };
 }
-
-/** @deprecated The preview clock, `createPreviewClock`: the step player is the models' (`createStepPlayer` of `@/models/player/steps`). */
-export const createStepPlayer = createPreviewClock;
