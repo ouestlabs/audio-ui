@@ -224,6 +224,12 @@
   "channel-eq-panel": [
     "components/audio-ui/devices/channel-eq/panel.tsx"
   ],
+  "choice-field-demo": [
+    "components/examples/choice-field-demo.tsx"
+  ],
+  "choice-field": [
+    "components/audio-ui/choice-field.tsx"
+  ],
   "choice-menu": [
     "components/audio-ui/choice-menu.tsx"
   ],
@@ -1462,6 +1468,12 @@
   ],
   "simulated-levels": [
     "lib/simulated-levels.ts"
+  ],
+  "slider-field-demo": [
+    "components/examples/slider-field-demo.tsx"
+  ],
+  "slider-field": [
+    "components/audio-ui/slider-field.tsx"
   ],
   "sortable-drag": [
     "lib/sortable-drag.ts"

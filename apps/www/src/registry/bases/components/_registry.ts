@@ -508,6 +508,34 @@ export const components: RegistryItem[] = [
     type: "registry:example",
   },
   {
+    categories: ["slider-field"],
+    description:
+      "Slider fields for a gain, a mix, a pan from the centre and a rate: each field its slider, its name and its value over the fill",
+    files: [
+      {
+        path: "components/slider-field/react/slider-field-demo.tsx",
+        type: "registry:example",
+      },
+    ],
+    name: "slider-field-demo",
+    registryDependencies: ["@audio-ui/slider-field"],
+    type: "registry:example",
+  },
+  {
+    categories: ["choice-field"],
+    description:
+      "Choice fields for a filter's slope, a detector and a curve, beside a slider field: one column of settings",
+    files: [
+      {
+        path: "components/choice-field/react/choice-field-demo.tsx",
+        type: "registry:example",
+      },
+    ],
+    name: "choice-field-demo",
+    registryDependencies: ["@audio-ui/choice-field", "@audio-ui/slider-field"],
+    type: "registry:example",
+  },
+  {
     categories: ["knob"],
     description: "Knob component example",
     files: [
@@ -2392,7 +2420,7 @@ export const components: RegistryItem[] = [
       },
     ],
     meta: {
-      hint: "Select a stretch of the sound: its corners fade it, its pill sets its level, a drag moves it, Alt and a drag on its end changes its length. Delete takes it out, K keeps it alone, Cmd/Ctrl + C, X and V copy, cut and paste, M puts a marker. Right-click the sound for its edits, Normalize and the clicks taken out; E or Edit… finds any of audio.js's edits, a recipe or a kind's edits, over the selection or all of the sound; drag a row's value across to set it before pressing the row. Hold the caret to hear a moment. Space plays and pauses, L loops, F9 records, Cmd/Ctrl + Z undoes. Press the sound's name for a file, an empty sound or one of audio.js's generators, or drop an audio file on the editor. B hears it before the edits, Save downloads it, the code button shows its script beside the sound: type in it, a dot offers the calls, Escape gives the keys back to the sound. Point at the level, the rate or the channels for their facts, press them to change them; the glyph at the end of the status bar switches the view.",
+      hint: "Select a stretch of the sound: its corners fade it, its pill sets its level, a drag moves it, Alt and a drag on its end changes its length. Delete takes it out, K keeps it alone, Cmd/Ctrl + C, X and V copy, cut and paste, M puts a marker. Right-click the sound for its edits, Normalize and the clicks taken out; E or Edit… finds any of audio.js's edits, a recipe or a kind's edits, over the selection or all of the sound; drag a row's value across to set it before pressing the row. Hold the caret to hear a moment. Space plays and pauses, L loops, F9 records, Cmd/Ctrl + Z undoes. Press the sound's name for a file, an empty sound, audio.js's chime or one of audio.js's generators, or drop an audio file on the editor; its script and files are there again at the next visit. B hears it before the edits, Save downloads it, the code button shows its script beside the sound: type in it, a dot offers the calls, Escape gives the keys back to the sound; the share button over it copies a link that opens the script. Point at the level, the rate or the channels for their facts, press them to change them; the glyph at the end of the status bar switches the view.",
     },
     name: "block-audio-editor",
     dependencies: ["@audio-ui/icons", `@ui-sdk/core@${UI_SDK}`],
@@ -2408,6 +2436,8 @@ export const components: RegistryItem[] = [
       "@audio-ui/demo-samples",
       "@audio-ui/script-document",
       "@audio-ui/script-editor",
+      "@audio-ui/choice-field",
+      "@audio-ui/slider-field",
       "@audio-ui/sortable-drag",
       "@audio-ui/web-audio",
       "@shadcn/button",
@@ -2418,7 +2448,6 @@ export const components: RegistryItem[] = [
       "@shadcn/input-group",
       "@shadcn/kbd",
       "@shadcn/popover",
-      "@shadcn/slider",
       "@shadcn/toggle",
       "@shadcn/tooltip",
     ],

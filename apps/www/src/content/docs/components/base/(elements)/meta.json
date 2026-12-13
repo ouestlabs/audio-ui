@@ -7,6 +7,8 @@
     "xypad",
     "envelope",
     "parameter-field",
+    "slider-field",
+    "choice-field",
     "rocker-switch",
     "---Keyboards and pads---",
     "piano",

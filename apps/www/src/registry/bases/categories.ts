@@ -91,6 +91,18 @@ export const categories: CategoryDef[] = [
   },
   {
     description:
+      "Settings drawn as fields that are their sliders: a name and a value over a fill, dragged sideways or stepped with the arrows.",
+    label: "Slider field",
+    name: "slider-field",
+  },
+  {
+    description:
+      "Settings with a few values drawn as fields: a name and its values, the one chosen pressed in, by a press or the arrows.",
+    label: "Choice field",
+    name: "choice-field",
+  },
+  {
+    description:
       "Decibel meter components for monitoring stereo and multi-channel audio levels.",
     label: "Meter",
     name: "meter",
@@ -262,6 +274,8 @@ export const categoryGroups: { label: string; names: string[] }[] = [
       "xypad",
       "envelope",
       "parameter-field",
+      "slider-field",
+      "choice-field",
       "hardware",
       "piano",
       "pad",

@@ -61,6 +61,8 @@ const CANONICAL_COMPONENT_DOC_SLUGS = [
   "rack",
   "needle-meter",
   "parameter-field",
+  "slider-field",
+  "choice-field",
   "led",
   "lcd",
   "value-display",

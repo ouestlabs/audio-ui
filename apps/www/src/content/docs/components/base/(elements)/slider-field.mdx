@@ -1,0 +1,92 @@
+---
+title: Slider Field
+description: A setting drawn as a field that is its slider, its name and its value over a fill to the value, set by a press, dragged sideways or stepped with the keys.
+component: true
+base: base
+---
+
+<ComponentPreview styleName="ui-sdk-nova" name="slider-field-demo" />
+
+A setting of a panel as one field: its name at the start, its value at the end, both over a fill to the value, edge to edge. The whole field is the slider, so a panel of many settings stays one column of fields, each as wide as the panel, beside [choice fields](/docs/components/base/choice-field). Shaped as the style's input: its height, its corners and its focus ring.
+
+## Overview
+
+- **Pointer:** a press anywhere in the field sets the value there, a drag sideways moves it. The fill's end is the value, the fill a little stronger while it is dragged.
+- **Origin:** the fill starts at `min`, or at `origin` and goes either way from it: a pan's at 0 leaves the centre, which a mark shows.
+- **Keys:** the arrows step by `step`, Shift with an arrow and the Page keys by `largeStep`, Home and End go to `min` and `max`. Focus shows on the field.
+- **Value:** `format` writes the value, at the end of the field and as the slider's value text for a screen reader: a unit, a sign, a pan's side.
+- **Changes:** `onValueChange` streams every change of a drag, `onValueCommit` fires once when it ends, for one step of undo.
+
+## Installation
+
+<Install name="slider-field" packages="@ui-sdk/core@0.1.0-beta.25 @ui-sdk/react@0.1.0-beta.25 class-variance-authority" />
+
+## Usage
+
+```tsx
+import { SliderField } from "@/components/audio-ui/slider-field";
+```
+
+**Uncontrolled:** set only the initial value.
+
+```tsx
+<SliderField defaultValue={35} format={(value) => `${Math.round(value)}%`} label="Mix" max={100} min={0} />
+```
+
+**Controlled:** drive the value from state, and close an undo step when a drag ends.
+
+```tsx
+const [gain, setGain] = useState(-6);
+
+<SliderField
+  format={(value) => `${value.toFixed(1)} dB`}
+  label="Gain"
+  largeStep={6}
+  max={24}
+  min={-36}
+  onValueChange={setGain}
+  onValueCommit={commitGain}
+  step={0.5}
+  value={gain}
+/>
+```
+
+**A range of its own:** a frequency moves by octaves rather than hertz. Give the field places along the range and write the value they stand for, as the audio editor's settings do.
+
+```tsx
+const PLACES = 1000;
+const hertzAt = (place: number) => 20 * 1000 ** (place / PLACES);
+
+<SliderField
+  format={(place) => `${Math.round(hertzAt(place))} Hz`}
+  label="Cutoff"
+  max={PLACES}
+  min={0}
+  onValueChange={(place) => setCutoff(hertzAt(place))}
+  value={placeOf(cutoff)}
+/>
+```
+
+**From the centre:** `origin` for a value either side of a middle, such as a pan.
+
+```tsx
+<SliderField defaultValue={0} format={formatPan} label="Pan" max={50} min={-50} origin={0} />
+```
+
+**Dense:** `size="sm"` for a panel of many.
+
+## API reference
+
+<TypeTable>
+<TypeRow name={"label"} type={"string"}>Names the field, shown at its start: the slider's accessible name too.</TypeRow>
+<TypeRow name={"value, onValueChange"} type={"number, (value, details) => void"}>The value, when it is held outside, and every change, as a drag or a key goes. `details.reason` says what moved it.</TypeRow>
+<TypeRow name={"defaultValue"} type={"number"}>The value it starts at, when it keeps its own value.</TypeRow>
+<TypeRow name={"onValueCommit"} type={"(value, details) => void"}>A gesture that changed the value ended: a drag let go, a key.</TypeRow>
+<TypeRow name={"min, max"} type={"number"} default={"0, 100"}>The range of the value.</TypeRow>
+<TypeRow name={"step"} type={"number"} default={"1"}>The step of the arrow keys, and the grain of a drag.</TypeRow>
+<TypeRow name={"largeStep"} type={"number"} default={"10"}>The step of Shift with an arrow, and of the Page keys.</TypeRow>
+<TypeRow name={"origin"} type={"number"} default={"min"}>Where the fill starts, as a value: at 0 for a pan, the fill goes left or right from the centre, marked.</TypeRow>
+<TypeRow name={"format"} type={"Intl.NumberFormatOptions | (value) => string"}>How the value is written, at the end of the field and for a screen reader.</TypeRow>
+<TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>
+<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Takes no input, dimmed.</TypeRow>
+</TypeTable>

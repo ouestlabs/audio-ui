@@ -644,6 +644,61 @@
     @apply text-muted-foreground;
   }
 
+  /* MARK: Setting field (a setting's row, shaped as the input: its name at the start, its control at the end) */
+  .cn-setting-field {
+    @apply relative flex w-full min-w-0 items-center justify-between gap-3 overflow-hidden text-xs h-9 rounded-md px-2.5 bg-foreground/5 inset-ring inset-ring-foreground/5 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-disabled:opacity-50;
+  }
+
+  .cn-setting-field-size-sm {
+    @apply h-7 px-2;
+  }
+
+  .cn-setting-field-label {
+    @apply pointer-events-none relative z-1 min-w-0 truncate font-medium text-foreground/70;
+  }
+
+  /* MARK: Slider field (the row is the slider, edge to edge: its name and its value over a fill from its origin to the value, the fill's end the value, stronger while it is dragged) */
+  .cn-slider-field {
+    @apply touch-none select-none;
+  }
+
+  .cn-slider-field-value {
+    @apply pointer-events-none relative z-1 shrink-0 font-mono text-foreground tabular-nums;
+  }
+
+  .cn-slider-field-control {
+    @apply absolute inset-0 cursor-ew-resize;
+  }
+
+  .cn-slider-field-track {
+    @apply relative h-full;
+  }
+
+  .cn-slider-field-indicator {
+    @apply h-full bg-foreground/10 transition-[background-color] duration-100 in-data-dragging:bg-foreground/16 motion-reduce:transition-none;
+  }
+
+  .cn-slider-field-span {
+    @apply absolute inset-y-0 start-(--slider-field-from) w-(--slider-field-size);
+  }
+
+  .cn-slider-field-origin {
+    @apply absolute top-1/2 h-3 w-px -translate-x-1/2 -translate-y-1/2 bg-foreground/25 rtl:translate-x-1/2;
+  }
+
+  .cn-slider-field-thumb {
+    @apply h-full w-px opacity-0 outline-none;
+  }
+
+  /* MARK: Choice field (the row's values at its end, the one it has pressed in) */
+  .cn-choice-field-options {
+    @apply relative z-1 -me-1 flex shrink-0 items-center gap-0.5;
+  }
+
+  .cn-choice-field-option {
+    @apply min-w-6 px-1.5 font-mono text-muted-foreground outline-none transition-[color,background-color,box-shadow] duration-100 disabled:pointer-events-none motion-reduce:transition-none h-7 rounded-sm in-data-[size=sm]:h-5 aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-sm;
+  }
+
   /* MARK: LED (lit, it glows in its tone; off, a dim dot) */
   .cn-led {
     @apply rounded-full bg-muted-foreground/25 shadow-inner transition-[background-color,box-shadow] duration-100 data-on:bg-current data-on:shadow-[0_0_0.375rem_currentColor] data-blink:data-on:animate-pulse motion-reduce:transition-none motion-reduce:data-blink:data-on:animate-none;
