@@ -15,6 +15,7 @@ import {
   EditorView,
   keymap,
   MatchDecorator,
+  tooltips,
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
@@ -26,6 +27,8 @@ import type {
 
 /** A call the code offers after a dot: the name a script writes it by, its settings, what it does, and the section it is listed in. */
 export interface ScriptCall {
+  /** What is put in between its parentheses, selected for the keys to write over: the values it cannot do without. */
+  args?: string;
   /** What it does, in a sentence. */
   info?: string;
   /** The name a script writes it by: `highpass`. */
@@ -148,20 +151,17 @@ const IN_AUDIO = /audio\(\s*['"][^'"]*$/;
 /** The rest of a name inside quotes, for which the files offered still hold. */
 const IN_QUOTES = /^[^'"]*$/;
 
-/** A call's name put in with its parentheses, the caret between them. */
-const withParentheses = (
-  view: EditorView,
-  completion: Completion,
-  from: number,
-  to: number
-) => {
-  const text = `${completion.label}()`;
-  view.dispatch({
-    changes: { from, insert: text, to },
-    selection: { anchor: from + text.length - 1 },
-    userEvent: "input.complete",
-  });
-};
+/** A call's name put in with its parentheses and `args` between them, selected; with none, the caret between them. */
+const withParentheses =
+  (args = "") =>
+  (view: EditorView, completion: Completion, from: number, to: number) => {
+    const open = from + completion.label.length + 1;
+    view.dispatch({
+      changes: { from, insert: `${completion.label}(${args})`, to },
+      selection: { anchor: open, head: open + args.length },
+      userEvent: "input.complete",
+    });
+  };
 
 /** What a word after a dot completes to: `calls`, each in its section, the sections in the order they first come, those of none last. */
 export function callCompletions(
@@ -179,8 +179,8 @@ export function callCompletions(
     return {
       from: typed.from + 1,
       options: listed.map(
-        ({ info, name, params, section }): Completion => ({
-          apply: withParentheses,
+        ({ args, info, name, params, section }): Completion => ({
+          apply: withParentheses(args),
           detail: params ? `(${params})` : "()",
           info,
           label: name,
@@ -279,6 +279,8 @@ export function createScriptEditor({
         infinity,
         look,
         EditorView.contentAttributes.of({ "aria-label": label }),
+        // Over the page, where a frame that clips would cut them.
+        tooltips({ parent: parent.ownerDocument.body }),
         autocompletion({
           icons: false,
           override: [callCompletions(calls), fileCompletions(files)],

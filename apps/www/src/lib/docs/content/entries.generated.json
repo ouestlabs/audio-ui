@@ -396,7 +396,7 @@
       {
         "kind": "function",
         "name": "scriptCalls",
-        "summary": "The calls a script's code offers after a dot: the list's edits first, kind by kind, each with what it does and its settings, then audio.js's other calls (`soundCalls()`), their parameters' names where audio.js says them."
+        "summary": "The calls a script's code offers after a dot: the list's edits first, kind by kind, each with what it does, its settings, and the values a press of it writes, then audio.js's other calls (`soundCalls()`), their parameters' names where audio.js says them."
       },
       {
         "kind": "function",
@@ -2187,6 +2187,7 @@
     "registryDependencies": [],
     "usedBy": [
       "audio-editor-sound",
+      "block-audio-editor",
       "script-editor"
     ]
   },
@@ -2243,7 +2244,9 @@
     "registryDependencies": [
       "script-document"
     ],
-    "usedBy": []
+    "usedBy": [
+      "block-audio-editor"
+    ]
   },
   {
     "dependencies": [],

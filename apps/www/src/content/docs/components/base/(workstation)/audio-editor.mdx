@@ -1,6 +1,6 @@
 ---
 title: Audio editor
-description: "An audio editor over a script of audio.js, for a sound of your own opened or dropped on it: each edit made on the waveform a line of the script, made again and heard, audio.js's list of edits and recipes, a transport that plays, loops and records, Before, Save in five formats and the code, and a status bar with its loudness, rate, channels and view."
+description: "An audio editor over a script of audio.js, for a sound of your own opened or dropped on it: each edit made on the waveform a line of the script, made again and heard, audio.js's list of edits and recipes, a transport that plays, loops and records, Before, Save in five formats, the code to type in beside the sound, and a status bar with its loudness, rate, channels and view."
 component: true
 base: base
 ---
@@ -19,7 +19,7 @@ It installs the block to `components/examples/block-audio-editor.tsx`, with ever
 
 ## What it is made of
 
-- **Bar.** One row: the [transport](/docs/components/base/transport) over the sound's player (back to the start, play or pause, record, the loop and the position, at 120 BPM), the sound's name at its end, before its ⋯, then Edit…, undo and redo over the edits' [history](/docs/models/history), Before, Save and the code. Narrower, the buttons show their glyph alone; where the row has no room for them, they go into the transport's ⋯ menu (its `menu`) as items, Save with its formats, and the code opens under the ⋯. Edit… stays.
+- **Bar.** One row: the [transport](/docs/components/base/transport) over the sound's player (back to the start, play or pause, record, the loop and the position, at 120 BPM), the sound's name at its end, before its ⋯, then Edit…, undo and redo over the edits' [history](/docs/models/history), Before, Save and the code. Narrower, the buttons show their glyph alone; where the row has no room for them, they go into the transport's ⋯ menu (its `menu`) as items, Save with its formats, the code shown and hidden from its item. Edit… stays.
 - **Edit….** audio.js's list of edits, pressed or E: a search over every edit audio.js makes of a sound on the page, each row with its glyph, its name and the values it is made with (`−40dB`, `8kHz`, `1.25×`), what it does said under the list while it is lit. With nothing typed:
   - **Suggested**: trim the silence, normalize, fade, stretch. Over a selection, **For the selection** in its place: crossfade across it, delete, silence it, crop to it, fade it in or out, reverse it, and in a pause, learn the noise from it.
   - **Recipes**: Repair and level this sound (audio.js's automatic edit, `.auto('music')`), then a goal's whole chain each (a damaged recording, an audiobook chapter, a vinyl record), More recipes opening the rest (mastering, a vocal, a mix bus, a telephone, a loop…). A recipe made for a stereo sound is left out of a mono one.
@@ -40,8 +40,12 @@ It installs the block to `components/examples/block-audio-editor.tsx`, with ever
 - **Your own sound.** An audio file opened with File…, or dropped anywhere on the editor, is decoded on the page's audio context and becomes the sound alone, its edits starting over; the editor shows where it lands while it is dragged over. A file that is no sound is said in the status bar.
 - **Before.** There once an edit is: pressed, the sound before its edits, heard and drawn, at the loudness of the sound after them (BS.1770), the gain it took said by its hint; again, or at the next edit, after them. B does it from anywhere on the page.
 - **Save.** A menu of the formats: WAV (uncompressed), FLAC (lossless, smaller), MP3 (compressed), OGG (compressed, Vorbis) and AIFF (uncompressed, Apple), the one saved in last checked. A format picked, by the pointer or the keys, encodes the sound as audio.js made it, every edit in it, through [audio-export](/docs/lib/audio-export) (24 bits, an MP3 at 320 kbps), and downloads it as `<name>-edited.<format>`, under the sound's name.
-- **Code.** The script of the sound as it stands, a call of its chain a line, highlighted, to read, select and copy: shadcn's code block, its lines from [useTanStackHighlightedCode](/docs/hooks/use-tanstack-highlighted-code). For Shiki, shadcn's `useHighlightedCode` takes its place by the same call.
-- **Recording.** Record asks for the microphone and records a take at the playhead into the track edited, the others playing; Record again stops it and makes it an edit, one step of undo.
+- **Code.** The script of the sound, all there is of its edits ([script-document](/docs/lib/script-document)), beside the sound, under it where the editor is narrow, shown and hidden by the code button. It is the highlighted text (shadcn's code block, its lines from [useTanStackHighlightedCode](/docs/hooks/use-tanstack-highlighted-code)) until it is reached for, the pointer over it, a press or the keys; then CodeMirror takes its place ([script-editor](/docs/lib/script-editor)), drawn alike so nothing moves, the caret where it was pressed.
+  - Typed in, each key is a change of the script, one step of undo until typing pauses; the sound follows 300 ms after typing stops, the last one made heard meanwhile. An edit made elsewhere, on the waveform, from Edit… or by an agent, writes the text again in place.
+  - After a dot, audio.js's calls by kind, those of the list first, each with what it does and its settings; one chosen is put in with the values a press of it writes, selected (`.highpass(80)`). Inside `audio('…')`, the files the editor holds.
+  - What is wrong is marked where it stands and said under the code: where the script stops reading, or the step audio.js refused.
+  - Cmd/Ctrl + Z steps through the same history as every edit; Escape gives the keys back to the sound; Tab leaves it.
+- **Recording.** Record asks for the microphone and records a take at the playhead into the track edited, the others playing; Record again stops it and writes it into the script, `.write(audio('take-1.wav'), { at })`, one step of undo. Takes of one place stand side by side, the last heard, the others turned off.
 
 The sound is made by [audio-editor-sound](/docs/lib/audio-editor-sound), the edits, the script and the settings kept by [audio-editor](/docs/lib/audio-editor). audio.js renders on the main thread: a long sound stretched or pitched takes a moment to make again.
 

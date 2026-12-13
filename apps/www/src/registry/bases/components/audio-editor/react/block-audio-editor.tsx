@@ -105,6 +105,7 @@ import {
   type ComponentProps,
   type ComponentType,
   type DragEvent,
+  type FocusEvent,
   type FormEvent,
   Fragment,
   type KeyboardEvent as KeyEvent,
@@ -185,6 +186,7 @@ import {
   decodeAudioChannels,
   downloadFile,
 } from "@/engine/files";
+import { soundCalls } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
 import {
   bindPageKeys,
@@ -242,6 +244,7 @@ import {
   recipeFits,
   type SoundChange,
   type SoundProcess,
+  scriptCalls,
   scrubMethodOf,
   secondsOf,
   silenceAt,
@@ -264,6 +267,8 @@ import {
   DEFAULT_EXPORT_SETTINGS,
   exportSound,
 } from "@/registry/lib/editing/audio-export";
+import { problemsOf } from "@/registry/lib/editing/script-document";
+import type { ScriptEditor } from "@/registry/lib/editing/script-editor";
 import { cn } from "@/registry/lib/utils";
 import { webAudio } from "@/registry/lib/web-audio";
 import {
@@ -622,71 +627,239 @@ function BeforeToggle({
   );
 }
 
-/** The code of the sound as it stands, the script audio.js makes it from, highlighted, to read, select and copy. */
-function CodeButton({
-  anchor,
-  container,
-  document,
-  onOpenChange,
-  open,
+/** The code's button: pressed, the script shows beside the sound. */
+function CodeToggle({
+  onToggle,
+  shown,
 }: {
-  /** What it opens under in place of its button: the ⋯, where the bar folds the button into it. */
-  anchor?: HTMLElement;
-  /** Where it is put in place of beside its button, hidden then: the editor. */
-  container?: HTMLElement;
-  /** The script, each edit a step of it. */
-  document: Sound["document"];
-  onOpenChange: (open: boolean) => void;
-  open: boolean;
+  onToggle: () => void;
+  shown: boolean;
 }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Toggle
+            aria-label="Code"
+            className="aspect-square px-0"
+            data-agent-hidden=""
+            onPressedChange={onToggle}
+            pressed={shown}
+            variant="outline"
+          />
+        }
+      >
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={codeGlyph} />
+      </TooltipTrigger>
+      <TooltipContent>
+        {shown ? "Hide the code" : "The code of this sound"}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** How long typing pauses before the sound follows it, in milliseconds. */
+const TYPING_RUN = 300;
+
+/** What the status bar says when an edit cannot be made. */
+const UNMADE = "audio.js could not make the last edit: undo it";
+
+/** Where a press on the highlighted code lands in its text: in the line pressed, which says where it starts (`data-from`); `null` off a line. */
+function offsetAt({
+  clientX,
+  clientY,
+  currentTarget,
+}: PointerEvent<HTMLElement>) {
+  const page = currentTarget.ownerDocument;
+  const caret = page.caretPositionFromPoint?.(clientX, clientY);
+  const range = caret ? null : page.caretRangeFromPoint?.(clientX, clientY);
+  const node = caret?.offsetNode ?? range?.startContainer;
+  const line = (
+    node instanceof Element ? node : node?.parentElement
+  )?.closest<HTMLElement>("[data-from]");
+  if (!(node && line)) {
+    return null;
+  }
+  let at = Number(line.dataset.from);
+  if (node.nodeType !== Node.TEXT_NODE) {
+    return at;
+  }
+  const texts = page.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  for (
+    let text = texts.nextNode();
+    text && text !== node;
+    text = texts.nextNode()
+  ) {
+    at += text.textContent?.length ?? 0;
+  }
+  return at + (caret?.offset ?? range?.startOffset ?? 0);
+}
+
+/**
+ * The script beside the sound, under it where the editor is narrow: its code
+ * highlighted, which CodeMirror takes the place of once it is reached for
+ * (the pointer over it, a press, the keys), drawn alike so nothing moves,
+ * the caret where it was pressed. What is wrong is marked where it stands
+ * and said under the code; the sound follows a moment after typing stops,
+ * the last one that was made heard meanwhile.
+ */
+function CodePanel({
+  onEscape,
+  problem,
+  runs,
+  sound,
+}: {
+  /** Escape was pressed in the code: the keys go back to the sound. */
+  onEscape: () => void;
+  /** What was wrong the last time the script was made, in words: `""` for nothing. */
+  problem: string;
+  /** How many times the script was made: what is wrong is marked again after each. */
+  runs: number;
+  sound: Sound;
+}) {
+  const { document } = sound;
   const code = useSyncExternalStore(
     document.subscribe,
     document.text,
     document.text
   );
-  const highlighted = useTanStackHighlightedCode(code, "js");
-  // Each line keyed by where it starts in the code.
+  const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<ScriptEditor | null>(null);
+  const loading = useRef<boolean>(false);
+  const pressed = useRef<boolean>(false);
+  // Where the keys go once it is there: a press while it loads is kept for it.
+  const wanted = useRef<{ at?: number; focus: boolean }>({ focus: false });
+  // Whether CodeMirror holds the code, in place of the highlighted text.
+  const [typing, setTyping] = useState(false);
+  const highlighted = useTanStackHighlightedCode(typing ? "" : code, "js");
+  // Each line by where it starts in the code.
   const rows = useMemo(() => {
-    let start = 0;
+    let from = 0;
     return code.split("\n").map((line, index) => {
-      const row = { key: start, line: highlighted[index] ?? line };
-      start += line.length + 1;
+      const row = { from, line: highlighted[index] ?? line };
+      from += line.length + 1;
       return row;
     });
   }, [code, highlighted]);
+  const reach = useCallback(
+    async (at?: number, focus = false) => {
+      if (focus) {
+        wanted.current = { at, focus };
+      }
+      if (editor.current) {
+        if (focus) {
+          editor.current.focus(at);
+        }
+        return;
+      }
+      if (loading.current || !host.current) {
+        return;
+      }
+      loading.current = true;
+      const [{ createScriptEditor }, calls] = await Promise.all([
+        import("@/registry/lib/editing/script-editor"),
+        soundCalls(),
+      ]);
+      const parent = host.current;
+      if (!parent) {
+        return;
+      }
+      const listed = scriptCalls(calls);
+      editor.current = createScriptEditor({
+        at: wanted.current.at,
+        calls: () => listed,
+        document,
+        files: sound.files,
+        onEscape,
+        parent,
+        problems: () => problemsOf(document, sound.error()),
+      });
+      setTyping(true);
+    },
+    [document, onEscape, sound]
+  );
+  useEffect(
+    () => () => {
+      editor.current?.destroy();
+      editor.current = null;
+    },
+    []
+  );
+  useEffect(() => {
+    if (runs) {
+      editor.current?.refresh();
+    }
+  }, [runs]);
+  // Shown, it takes the keys a press or a key asked for while it loaded.
+  useEffect(() => {
+    if (typing && wanted.current.focus) {
+      editor.current?.focus(wanted.current.at);
+      wanted.current = { focus: false };
+    }
+  }, [typing]);
+  const near = useCallback(() => {
+    reach().catch(() => undefined);
+  }, [reach]);
+  const press = useCallback(
+    (event: PointerEvent<HTMLPreElement>) => {
+      if (typing) {
+        return;
+      }
+      pressed.current = true;
+      event.preventDefault();
+      reach(offsetAt(event) ?? undefined, true).catch(() => undefined);
+    },
+    [reach, typing]
+  );
+  const keys = useCallback(
+    (event: FocusEvent<HTMLPreElement>) => {
+      if (typing || event.target !== event.currentTarget) {
+        return;
+      }
+      if (pressed.current) {
+        pressed.current = false;
+        return;
+      }
+      reach(0, true).catch(() => undefined);
+    },
+    [reach, typing]
+  );
   return (
-    <Popover onOpenChange={onOpenChange} open={open}>
-      <PopoverTrigger
-        aria-label="Code"
-        data-agent-hidden=""
-        render={<Button size="icon" variant="outline" />}
+    <CodeBlock
+      className="h-48 shrink-0 rounded-none border-0 border-t @3xl/editor:h-auto @3xl/editor:w-96 @3xl/editor:border-t-0 @3xl/editor:border-l dark:bg-transparent"
+      data-agent-hidden=""
+      data-part="code-panel"
+    >
+      <CodeBlockHeader>
+        <CodeBlockTitle>audio.js</CodeBlockTitle>
+        <CodeBlockActions>
+          <CodeBlockCopyButton value={code} />
+        </CodeBlockActions>
+      </CodeBlockHeader>
+      <CodeBlockContent
+        aria-label={typing ? undefined : "Script"}
+        className="flex-1"
+        onFocus={keys}
+        onPointerDown={press}
+        onPointerEnter={near}
+        tabIndex={typing ? -1 : 0}
       >
-        <GlyphIcon aria-hidden="true" className="size-4" glyph={codeGlyph} />
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        anchor={anchor}
-        aria-label="The code for this sound"
-        className="w-[min(35rem,calc(100vw-1rem))] gap-0 overflow-hidden p-0"
-        container={container}
-        data-agent-hidden=""
-      >
-        {/* The code block is the popover itself: its frame is the popover's. */}
-        <CodeBlock className="rounded-none border-0 dark:bg-transparent">
-          <CodeBlockHeader>
-            <CodeBlockTitle>audio.js</CodeBlockTitle>
-            <CodeBlockActions>
-              <CodeBlockCopyButton value={code} />
-            </CodeBlockActions>
-          </CodeBlockHeader>
-          <CodeBlockContent className="max-h-80">
-            {rows.map(({ key, line }) => (
-              <CodeBlockLine key={key}>{line}</CodeBlockLine>
+        <div className={typing ? undefined : "hidden"} ref={host} />
+        {typing
+          ? null
+          : rows.map(({ from, line }) => (
+              <CodeBlockLine data-from={from} key={from}>
+                {line}
+              </CodeBlockLine>
             ))}
-          </CodeBlockContent>
-        </CodeBlock>
-      </PopoverContent>
-    </Popover>
+      </CodeBlockContent>
+      <p
+        className="min-h-lh shrink-0 truncate px-3 pb-2 font-mono text-destructive text-xs"
+        role="status"
+      >
+        {problem}
+      </p>
+    </CodeBlock>
   );
 }
 
@@ -780,6 +953,7 @@ function SaveMenu({
  */
 function FoldedItems({
   before,
+  code,
   format,
   onBefore,
   onCode,
@@ -789,6 +963,8 @@ function FoldedItems({
 }: {
   /** Whether Before is pressed. */
   before: boolean;
+  /** Whether the code shows beside the sound. */
+  code: boolean;
   format: AudioFileFormat;
   onBefore: () => void;
   onCode: () => void;
@@ -833,10 +1009,14 @@ function FoldedItems({
             </DropdownMenuGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        <DropdownMenuItem onSelect={onCode}>
+        <DropdownMenuCheckboxItem
+          checked={code}
+          closeOnSelect
+          onCheckedChange={onCode}
+        >
           <GlyphIcon aria-hidden="true" className="size-4" glyph={codeGlyph} />
           Code
-        </DropdownMenuItem>
+        </DropdownMenuCheckboxItem>
       </DropdownMenuGroup>
     </>
   );
@@ -2881,6 +3061,9 @@ export default function BlockAudioEditor() {
   const [notice, setNotice] = useState<string | null>(null);
   // The gain the sound before its edits is heard at, while Before is pressed: audio.js's level match.
   const [before, setBefore] = useState<number | null>(null);
+  // How many times the script was made, and what was wrong the last time: the code says it and marks it again after each.
+  const [runs, setRuns] = useState(0);
+  const [problem, setProblem] = useState("");
   const open = useCallback(
     async (file: File) => {
       const context = webAudio.getContext();
@@ -2993,37 +3176,51 @@ export default function BlockAudioEditor() {
     }
     let gone = false;
     const { document } = sound;
-    const make = async () => {
+    const make = async (byKeys: boolean) => {
       setBefore(null);
       const text = document.text();
       const samples = await sound.run();
       if (gone) {
         return;
       }
+      setRuns((count) => count + 1);
+      const [wrong] = problemsOf(document, sound.error());
+      setProblem(
+        wrong
+          ? `Line ${text.slice(0, wrong.from).split("\n").length}: ${wrong.message}`
+          : ""
+      );
       if (samples) {
         setAudio(samples);
-      } else if (document.text() === text) {
-        setNotice("audio.js could not make the last edit: undo it");
+        setNotice((said) => (said === UNMADE ? null : said));
+      } else if (!byKeys && document.text() === text && document.read().ok) {
+        // What was typed is said under the code; the sound made before it is heard meanwhile.
+        setNotice(UNMADE);
       }
     };
     let last = document.text();
     let queued = false;
-    // The changes of one gesture, a moved marker's step taken away and written again, are made once.
-    const stop = document.subscribe(() => {
-      if (queued) {
-        return;
+    let typed: ReturnType<typeof setTimeout> | undefined;
+    const settle = (typing: boolean) => {
+      queued = false;
+      if (!gone && document.text() !== last) {
+        last = document.text();
+        make(typing).catch(() => undefined);
       }
-      queued = true;
-      queueMicrotask(() => {
-        queued = false;
-        if (!gone && document.text() !== last) {
-          last = document.text();
-          make().catch(() => undefined);
-        }
-      });
+    };
+    // The changes of one gesture, a moved marker's step taken away and written again, are made once; the keys typed, a moment after typing stops.
+    const stop = document.subscribe(({ reason }) => {
+      clearTimeout(typed);
+      if (reason === "typing") {
+        typed = setTimeout(() => settle(true), TYPING_RUN);
+      } else if (!queued) {
+        queued = true;
+        queueMicrotask(() => settle(false));
+      }
     });
     return () => {
       gone = true;
+      clearTimeout(typed);
       stop();
     };
   }, [sound]);
@@ -3191,30 +3388,22 @@ export default function BlockAudioEditor() {
       }
     };
   }, [sound]);
-  // The bar in one row: where it has no room for the history, Before, Save and the code, they go into the transport's ⋯, and the code opens under it, put in the editor.
+  // The bar in one row: where it has no room for the history, Before, Save and the code, they go into the transport's ⋯.
   const bar = useRef<HTMLDivElement>(null);
   const folded = useFolded(bar);
-  const [code, setCode] = useState<{
-    anchor?: HTMLElement;
-    container?: HTMLElement;
-    open: boolean;
-  }>({ open: false });
-  const turnCode = useCallback((next: boolean) => setCode({ open: next }), []);
-  const showCode = useCallback(() => {
-    const anchor =
-      bar.current?.querySelector<HTMLElement>('[data-part="transport-more"]') ??
-      undefined;
-    const container = root.current ?? undefined;
-    // Once the menu has closed and given the focus back.
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => setCode({ anchor, container, open: true }))
-    );
+  // The code beside the sound, shown and hidden by the bar's button or the ⋯'s item; Escape in it gives the keys back to the sound.
+  const [code, setCode] = useState(false);
+  const toggleCode = useCallback(() => setCode((was) => !was), []);
+  const toSound = useCallback(() => {
+    root.current
+      ?.querySelector<HTMLElement>('[data-slot="waveform-input"]')
+      ?.focus();
   }, []);
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a file dropped anywhere on the editor opens; File… in the sound's menu opens one from the keys
     <div
-      className="cn-audio-panel flex h-full min-h-68 w-full min-w-0 flex-col overflow-hidden border bg-card"
+      className="cn-audio-panel @container/editor flex h-full min-h-68 w-full min-w-0 flex-col overflow-hidden border bg-card"
       onDragLeave={left}
       onDragOver={over}
       onDrop={dropped}
@@ -3240,9 +3429,10 @@ export default function BlockAudioEditor() {
               folded ? (
                 <FoldedItems
                   before={before !== null}
+                  code={code}
                   format={format}
                   onBefore={toggleBefore}
-                  onCode={showCode}
+                  onCode={toggleCode}
                   onSave={saveAs}
                   saveable={audio !== null}
                   sound={sound}
@@ -3284,42 +3474,44 @@ export default function BlockAudioEditor() {
             <BeforeToggle gain={before} onToggle={toggleBefore} sound={sound} />
           ) : null}
           <SaveMenu disabled={!audio} format={format} onSave={saveAs} />
-          {sound ? (
-            <CodeButton
-              anchor={folded ? code.anchor : undefined}
-              container={folded ? code.container : undefined}
-              document={sound.document}
-              onOpenChange={turnCode}
-              open={code.open}
-            />
-          ) : null}
+          {sound ? <CodeToggle onToggle={toggleCode} shown={code} /> : null}
         </div>
       </div>
-      <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
-        {sound && shown ? (
-          <Picture
-            apart={apart}
-            audio={shown}
-            commands={commands}
-            loop={loop}
-            markers={markers}
-            onApartChange={turnApart}
-            onNotice={setNotice}
-            onSelectionChange={setSelection}
-            onViewChange={turnView}
-            selection={selection}
+      <div className="flex min-h-0 flex-1 flex-col @3xl/editor:flex-row">
+        <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
+          {sound && shown ? (
+            <Picture
+              apart={apart}
+              audio={shown}
+              commands={commands}
+              loop={loop}
+              markers={markers}
+              onApartChange={turnApart}
+              onNotice={setNotice}
+              onSelectionChange={setSelection}
+              onViewChange={turnView}
+              selection={selection}
+              sound={sound}
+              view={view}
+            />
+          ) : null}
+          {/* Over the sound, while a file is dragged over the editor: it opens where it lands. */}
+          {dropping ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center border-2 border-primary border-dashed bg-background/80 font-medium text-sm"
+            >
+              Drop to open it
+            </div>
+          ) : null}
+        </div>
+        {sound && code ? (
+          <CodePanel
+            onEscape={toSound}
+            problem={problem}
+            runs={runs}
             sound={sound}
-            view={view}
           />
-        ) : null}
-        {/* Over the sound, while a file is dragged over the editor: it opens where it lands. */}
-        {dropping ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center border-2 border-primary border-dashed bg-background/80 font-medium text-sm"
-          >
-            Drop to open it
-          </div>
         ) : null}
       </div>
       <StatusBar

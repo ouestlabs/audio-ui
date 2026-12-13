@@ -159,6 +159,18 @@ describe("what the code offers", () => {
     }
     expect(script.text()).toBe("audio('a.wav').highpass()");
     expect(editor.view.state.selection.main.head).toBe(24);
+    // With the values it cannot do without, selected for the keys to write over.
+    script.type("audio('a.wav').hi");
+    const valued = callCompletions(() => [{ args: "80", name: "highpass" }])(
+      new CompletionContext(editor.view.state, 17, false)
+    );
+    const [withValues] = valued?.options ?? [];
+    if (withValues && typeof withValues.apply === "function") {
+      withValues.apply(editor.view, withValues, 15, 17);
+    }
+    expect(script.text()).toBe("audio('a.wav').highpass(80)");
+    const { from, to } = editor.view.state.selection.main;
+    expect([from, to]).toStrictEqual([24, 26]);
     // No dot, nothing.
     const plain = EditorState.create({ doc: "audio" });
     expect(

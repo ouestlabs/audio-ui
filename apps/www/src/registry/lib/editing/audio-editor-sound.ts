@@ -499,6 +499,10 @@ export interface Sound {
   document: ScriptDocument;
   /** The track the waveform edits, which a take goes into and the script writes. */
   editTrack: (name: string) => void;
+  /** What went wrong the last time the script was made, audio.js's error; `""` when it was made. */
+  error: () => string;
+  /** The names of the files the script may open, those given and each kept since. */
+  files: () => readonly string[];
   /** The marks over the sound. */
   guides: Guides;
   /** Takes the markers as the waveform gives them, a step of the script: one put is a `mark()` step at the end, one taken away its step gone, one moved or named its step written again, or at the end where an edit comes after it. Those an edit took along are audio.js's already. */
@@ -878,6 +882,8 @@ export function createSound({
   };
   /** The text last asked to be made. */
   let asked = "";
+  /** What went wrong the last time it was made. */
+  let refused = "";
   /** The sound as it was last made: what a moment is heard of. */
   let now: Audio | null = null;
   const settings = createTrackSettings(
@@ -899,6 +905,9 @@ export function createSound({
     const several = sounds.length > 1;
     sound.script = several ? mixOf(sounds, settings.get()) : text;
     const output = await sound.run();
+    if (asked === text) {
+      refused = output ? "" : sound.error;
+    }
     if (!output) {
       return null;
     }
@@ -1354,6 +1363,8 @@ export function createSound({
       editedTrack = name;
       editSound(name);
     },
+    error: () => refused,
+    files: () => Object.keys(sources).sort(),
     guides,
     mark,
     markers: {

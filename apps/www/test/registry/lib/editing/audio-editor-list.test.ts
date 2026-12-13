@@ -136,6 +136,8 @@ describe("the list of edits", () => {
       { name: "vocoder", params: [] },
     ]);
     expect(calls[0]).toMatchObject({
+      // What a press of it in the list writes.
+      args: "-40",
       info: "Cut silence from both ends",
       name: "trim",
       params: "threshold",

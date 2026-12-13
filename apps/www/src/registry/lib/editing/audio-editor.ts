@@ -1480,23 +1480,27 @@ export const listedEdit = (name: string) =>
 
 /**
  * The calls a script's code offers after a dot: the list's edits first, kind
- * by kind, each with what it does and its settings, then audio.js's other
- * calls (`soundCalls()`), their parameters' names where audio.js says them.
+ * by kind, each with what it does, its settings, and the values a press of it
+ * writes, then audio.js's other calls (`soundCalls()`), their parameters'
+ * names where audio.js says them.
  */
-export function scriptCalls(
-  calls: readonly SoundCallInfo[]
-): { info?: string; name: string; params: string; section?: string }[] {
+export function scriptCalls(calls: readonly SoundCallInfo[]): {
+  args?: string;
+  info?: string;
+  name: string;
+  params: string;
+  section?: string;
+}[] {
   const listed = new Set(LISTED_EDITS.map(({ name }) => name));
   return [
     ...EDIT_KINDS.flatMap((kind) =>
-      LISTED_EDITS.filter((edit) => edit.kind === kind).map(
-        ({ about, name, settings }) => ({
-          info: about,
-          name,
-          params: settings.map((each) => each.name).join(", "),
-          section: kind,
-        })
-      )
+      LISTED_EDITS.filter((edit) => edit.kind === kind).map((edit) => ({
+        args: pressedValues(edit).map(literal).join(", "),
+        info: edit.about,
+        name: edit.name,
+        params: edit.settings.map((each) => each.name).join(", "),
+        section: kind,
+      }))
     ),
     ...calls
       .filter(({ name }) => !listed.has(name))
