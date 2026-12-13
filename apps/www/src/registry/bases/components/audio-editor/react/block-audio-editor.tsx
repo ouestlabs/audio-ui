@@ -416,8 +416,8 @@ function GeneratorItem({
 
 /**
  * The sound's name, which opens what the editor can open in its place: a
- * file, an empty sound, or one of audio.js's generators. The transport
- * records.
+ * file, an empty sound, audio.js's chime, or one of audio.js's generators.
+ * The transport records.
  */
 function SoundMenu({
   name,
@@ -433,6 +433,7 @@ function SoundMenu({
     () => onOpen({ name: "Untitled", script: EMPTY }),
     [onOpen]
   );
+  const demo = useCallback(() => onOpen(DEMO_OPENED), [onOpen]);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -464,6 +465,11 @@ function SoundMenu({
             <PlusIcon className="size-4" />
             New
             <Hint>An empty sound</Hint>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={demo}>
+            <VinylRecordIcon className="size-4" />
+            Chime
+            <Hint>audio.js's sample</Hint>
           </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
@@ -3812,11 +3818,13 @@ export default function BlockAudioEditor() {
   useEffect(() => {
     selected.current = selection;
   }, [selection]);
-  // One sound for the editor's session, on the page's context: each step of its script keeps what was selected, which undo gives back.
+  // One sound for the editor, on the page's context, kept between visits: each step of its script keeps what was selected, which undo gives back.
   useEffect(() => {
     let gone = false;
     const made = createSound({
       context: () => webAudio.getContext(),
+      // Its script and the files it opens, opened again at the next visit: leave it out where a visit should leave nothing behind.
+      keepAs: "audio-editor",
       name: DEMO_OPENED.name,
       script: DEMO_OPENED.script,
       selection: {
@@ -3838,8 +3846,13 @@ export default function BlockAudioEditor() {
         }
       })
       .catch(() => undefined);
+    const stopUnkept = made.unkept.subscribe(() => {
+      const file = made.unkept.get().at(-1);
+      setNotice(`${file} could not be kept for the next visit`);
+    });
     return () => {
       gone = true;
+      stopUnkept();
       made.dispose();
       setSound(null);
       setAudio(null);

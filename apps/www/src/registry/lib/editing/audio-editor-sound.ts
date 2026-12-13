@@ -10,6 +10,7 @@ import {
 import { decodeAudioChannels } from "@/engine/files";
 import { createScrub, type ScrubMethod } from "@/engine/scrub";
 import {
+  loadAudio,
   readScript,
   renderScript,
   ScriptSound,
@@ -620,6 +621,11 @@ export interface Sound {
   settings: ReturnType<typeof createTrackSettings>;
   /** Writes a take into the script, one step: its file kept for the session, written over its place in its track (`write(audio('take-1.wav'), { at })`), the sound longer where it runs past its end. The takes of one place stand side by side, the last heard, the others turned off. */
   take: (take: Take) => void;
+  /** The files that could not be kept for the next visit, where it is kept between visits (`keepAs`): the browser's storage full, or refused. */
+  unkept: {
+    get: () => readonly string[];
+    subscribe: (listener: () => void) => () => void;
+  };
 }
 
 /** A sound an editor opened: its name, shown and saved under, and the script it was opened from. */
@@ -662,6 +668,127 @@ function createOpened(first: OpenedSound) {
       return () => {
         listeners.delete(listener);
       };
+    },
+  };
+}
+
+/** Where sounds are kept between visits: the page's storage holds each one's script, audio.js's store of sounds its files. */
+const VISITS = "audio-ui-audio-editor";
+
+/** What a sound kept between visits leaves for the next one. */
+interface Visit {
+  /** The files kept, by name, each with its sample rate. */
+  files: Record<string, number>;
+  /** The sound opened, which Before plays. */
+  opened: OpenedSound;
+  /** The script as the visit left it. */
+  script: string;
+}
+
+/** Each name's store of files, one for the page: the sounds kept under one name share it. */
+const visitFiles = new Map<
+  string,
+  Promise<ReturnType<Awaited<ReturnType<typeof loadAudio>>["store"]>>
+>();
+
+/** The visit kept under `key` in the page's storage, where there is one that reads. */
+function lastVisit(key: string): Visit | null {
+  try {
+    const kept = JSON.parse(
+      localStorage.getItem(key) ?? "null"
+    ) as Partial<Visit> | null;
+    return typeof kept?.script === "string" &&
+      typeof kept.opened?.name === "string" &&
+      typeof kept.opened.script === "string"
+      ? { files: kept.files ?? {}, opened: kept.opened, script: kept.script }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What a sound keeps of itself between visits under `name`: its script and
+ * the sound it was opened from in the page's storage, and the files it opens
+ * by name in audio.js's store of sounds, the browser's own files where there
+ * are any.
+ */
+function visitOf(name: string) {
+  const key = `${VISITS}:${name}`;
+  const last = lastVisit(key);
+  let visit: Visit | null = last;
+  const write = () => {
+    try {
+      localStorage.setItem(key, JSON.stringify(visit));
+    } catch {
+      // A page that keeps nothing keeps the sound for the visit alone.
+    }
+  };
+  let files = visitFiles.get(name);
+  if (!files) {
+    files = loadAudio().then((audio) => audio.store(`${VISITS}-${name}`));
+    visitFiles.set(name, files);
+  }
+  const store = files;
+  return {
+    /** Keeps the script, and the sound it was opened from. */
+    keep: (opened: OpenedSound, script: string) => {
+      visit = { files: visit?.files ?? {}, opened, script };
+      write();
+    },
+    /** Keeps a file by its name: `false` where the browser would not. */
+    keepFile: async (file: string, { channels, sampleRate }: SoundSamples) => {
+      try {
+        await (await store).set(file, [...channels]);
+      } catch {
+        return false;
+      }
+      if (visit) {
+        visit = { ...visit, files: { ...visit.files, [file]: sampleRate } };
+        write();
+      }
+      return true;
+    },
+    /** The last visit's script and sound opened, `null` at the first. */
+    last,
+    /** The files the last visit kept that `texts` open, by name, each read whole; the others are let go. */
+    restore: async (texts: readonly string[]) => {
+      const kept = await store;
+      const listed = Object.entries(last?.files ?? {});
+      const opens = (file: string) =>
+        texts.some((text) => text.includes(writeValue(file)));
+      const found = await Promise.all(
+        listed.map(async ([file, sampleRate]) => {
+          if (!opens(file)) {
+            await kept.delete(file);
+            return null;
+          }
+          const channels = await kept.get(file).catch(() => null);
+          return channels ? ([file, { channels, sampleRate }] as const) : null;
+        })
+      );
+      // A file the visit does not list, one it never finished writing, is let go too.
+      const named = new Set(listed.map(([file]) => file));
+      await Promise.all(
+        (await kept.keys())
+          .filter((file) => !named.has(file))
+          .map((file) => kept.delete(file))
+      );
+      const restored: Record<string, SoundSamples> = Object.fromEntries(
+        found.filter((each) => each !== null)
+      );
+      if (visit) {
+        visit = {
+          ...visit,
+          files: Object.fromEntries(
+            Object.entries(visit.files).filter(
+              ([file]) => !named.has(file) || file in restored
+            )
+          ),
+        };
+        write();
+      }
+      return restored;
     },
   };
 }
@@ -829,6 +956,7 @@ function remarked(
  */
 export function createSound({
   context,
+  keepAs,
   name: title = "Untitled",
   script,
   selection,
@@ -836,6 +964,8 @@ export function createSound({
 }: {
   /** The page's context, which it plays, scrubs and records on, and decodes a file pasted on. */
   context: () => AudioContext | null;
+  /** The name it is kept under between visits: its script, the sound it was opened from and the files it opens, opened again as they were left. Give each editor of a page its own. Left out, a visit leaves nothing behind. */
+  keepAs?: string;
   /** Its name, shown and saved under. */
   name?: string;
   /** The script it is opened from: one sound, or several, a `const` each, heard together. */
@@ -845,11 +975,24 @@ export function createSound({
   /** The files its script opens by name, made once the sound is first made. */
   sources: () => Record<string, SoundSamples>;
 }): Sound {
-  const document = createScriptDocument({ selection, text: script });
+  const visit = keepAs === undefined ? null : visitOf(keepAs);
+  const document = createScriptDocument({
+    selection,
+    text: visit?.last?.script ?? script,
+  });
   const cues = createCues();
   document.history.track(cues);
-  const opened = createOpened({ name: title, script });
+  const opened = createOpened(visit?.last?.opened ?? { name: title, script });
   document.history.track(opened);
+  /** Keeps what the visit has come to: the script, and the sound it was opened from. */
+  const keepVisit = () => visit?.keep(opened.get(), document.text());
+  keepVisit();
+  const keeping = visit
+    ? [document.subscribe(keepVisit), opened.subscribe(keepVisit)]
+    : [];
+  /** The files that could not be kept for the next visit. */
+  let unkept: readonly string[] = [];
+  const unkeptListeners = new Set<() => void>();
   const guides = createGuides(document);
   let shown: readonly WaveformMarker[] = [];
   const shownListeners = new Set<() => void>();
@@ -870,6 +1013,17 @@ export function createSound({
       kept = `${base}-${count}${extension}`;
     }
     sources[kept] = samples;
+    visit
+      ?.keepFile(kept, samples)
+      .then((done) => {
+        if (!done) {
+          unkept = [...unkept, kept];
+          for (const listener of unkeptListeners) {
+            listener();
+          }
+        }
+      })
+      .catch(() => undefined);
     return kept;
   };
   /** The sounds of the script as it reads now: none while it does not read. */
@@ -1262,6 +1416,10 @@ export function createSound({
   let takes = 0;
   const take: Sound["take"] = ({ at, channels, rate, track }) => {
     takes += 1;
+    // A take kept at a visit before keeps its name.
+    while (`take-${takes}.wav` in sources) {
+      takes += 1;
+    }
     const file = keep(`take-${takes}.wav`, { channels, sampleRate: rate });
     const length = (channels[0]?.length ?? 0) / rate;
     const origin = {
@@ -1350,7 +1508,10 @@ export function createSound({
   const ready = (async () => {
     // The page paints first: making the files and the sound takes a moment.
     await new Promise((resolve) => setTimeout(resolve, 0));
-    Object.assign(sources, sourcesOf());
+    const restored = await visit
+      ?.restore([document.text(), opened.get().script])
+      .catch(() => ({}));
+    Object.assign(sources, restored, sourcesOf());
     return await run();
   })();
   return {
@@ -1419,6 +1580,9 @@ export function createSound({
     },
     cues,
     dispose: () => {
+      for (const stop of keeping) {
+        stop();
+      }
       voice.remove();
       audition(null);
       recorder.stop();
@@ -1478,5 +1642,14 @@ export function createSound({
     },
     settings,
     take,
+    unkept: {
+      get: () => unkept,
+      subscribe: (listener) => {
+        unkeptListeners.add(listener);
+        return () => {
+          unkeptListeners.delete(listener);
+        };
+      },
+    },
   };
 }

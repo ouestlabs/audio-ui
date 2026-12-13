@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { renderScript } from "@/engine/sound";
+import { loadAudio, renderScript } from "@/engine/sound";
 import {
   createAudition,
   createSound,
@@ -614,5 +614,101 @@ describe("listened", () => {
     expect(fromBlocks.pauses).toEqual(fromSamples.pauses);
     expect(fromBlocks.cues).toEqual(fromSamples.cues);
     expect(fromBlocks.pauses.length).toBeGreaterThan(1);
+  });
+});
+
+describe("kept between visits", () => {
+  const visit = (keepAs: string) =>
+    createSound({
+      context: () => null,
+      keepAs,
+      name: "a.wav",
+      script: "audio('a.wav')",
+      sources: () => ({ "a.wav": struck() }),
+    });
+  /** A file kept is written a moment after it is opened. */
+  const written = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  it("opens as the last visit left it: its script, the sound opened and the files it opens, undo going no further back", async () => {
+    const first = visit("visits-left");
+    await first.ready;
+    first.open(
+      { file: { name: "voice.wav", samples: struck() }, name: "voice.wav" },
+      "agent"
+    );
+    first.document.write("audio('voice.wav')\n  .gain(-3)", {
+      name: "Gain",
+      source: "agent",
+    });
+    await written();
+    first.dispose();
+
+    const second = visit("visits-left");
+    expect(second.document.text()).toBe("audio('voice.wav')\n  .gain(-3)");
+    expect(second.opened.get()).toEqual({
+      name: "voice.wav",
+      script: "audio('voice.wav')",
+    });
+    expect(second.document.history.canUndo()).toBe(false);
+    const audio = await second.ready;
+    expect(second.files()).toContain("voice.wav");
+    expect(audio?.duration).toBe(2);
+    second.dispose();
+  });
+
+  it("lets go of a file the script and the sound opened no longer open", async () => {
+    const first = visit("visits-let-go");
+    await first.ready;
+    first.open(
+      { file: { name: "voice.wav", samples: struck() }, name: "voice.wav" },
+      "agent"
+    );
+    await written();
+    first.open({ name: "Silence", script: "audio(1)" }, "agent");
+    first.dispose();
+
+    const second = visit("visits-let-go");
+    await second.ready;
+    expect(second.files()).not.toContain("voice.wav");
+    second.dispose();
+    const audio = await loadAudio();
+    expect(
+      await audio.store("audio-ui-audio-editor-visits-let-go").keys()
+    ).toEqual([]);
+  });
+
+  it("keeps nothing where it is not asked to", async () => {
+    const before = localStorage.length;
+    const sound = soundOf();
+    await sound.ready;
+    sound.dispose();
+    expect(localStorage.length).toBe(before);
+  });
+
+  it("says a file it could not keep, and keeps the script all the same", async () => {
+    const audio = await loadAudio();
+    const { store } = audio;
+    audio.store = (() => ({
+      delete: () => Promise.resolve(),
+      get: () => Promise.resolve(null),
+      has: () => Promise.resolve(false),
+      keys: () => Promise.resolve([]),
+      open: () => Promise.resolve(null),
+      set: () => Promise.reject(new Error("The storage is full.")),
+    })) as typeof store;
+    try {
+      const sound = visit("visits-full");
+      await sound.ready;
+      sound.open(
+        { file: { name: "voice.wav", samples: struck() }, name: "voice.wav" },
+        "agent"
+      );
+      await written();
+      expect(sound.unkept.get()).toEqual(["voice.wav"]);
+      sound.dispose();
+      expect(visit("visits-full").document.text()).toBe("audio('voice.wav')");
+    } finally {
+      audio.store = store;
+    }
   });
 });
