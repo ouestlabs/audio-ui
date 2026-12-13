@@ -6,7 +6,7 @@ import {
   triggerKick,
   triggerSnare,
 } from "@/registry/lib/drums/drum-synthesis";
-import { createStepPlayer } from "@/registry/lib/drums/step-player";
+import { createPreviewClock } from "@/registry/lib/drums/step-player";
 import { webAudio } from "@/registry/lib/web-audio";
 
 const STEPS = 16;
@@ -47,22 +47,22 @@ function playStep(rows: boolean[][], levels: number[][], step: number) {
 const pattern = ref(BEAT);
 const velocities = ref(VELOCITIES);
 const playing = ref(false);
-const player = createStepPlayer({
+const clock = createPreviewClock({
   bpm: BPM,
   onStep: (step) => playStep(pattern.value, velocities.value, step),
   steps: STEPS,
 });
 
 function toggle() {
-  if (player.isPlaying()) {
-    player.stop();
+  if (clock.isPlaying()) {
+    clock.stop();
   } else {
-    player.start();
+    clock.start();
   }
-  playing.value = player.isPlaying();
+  playing.value = clock.isPlaying();
 }
 
-onBeforeUnmount(() => player.stop());
+onBeforeUnmount(() => clock.stop());
 </script>
 
 <template>
@@ -71,7 +71,7 @@ onBeforeUnmount(() => player.stop());
       aria-label="Drum pattern"
       show-velocity
       :row-labels="ROWS"
-      :source="player.source"
+      :source="clock.source"
       :value="pattern"
       :velocities="velocities"
       @value-change="(next) => { pattern = next; }"

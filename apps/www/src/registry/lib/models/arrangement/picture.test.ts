@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
+import { timeMapOf } from "../player/playback";
 import type { Item } from "../sequence";
 import type { AudioSource, ClipSource } from "../sources";
 import { arrangementPictureOf } from "./picture";
-import { timeMapOf } from "./playback";
 
 /** Thirty-two beats of sound at 120 BPM, a thousand samples a second: silent for eight seconds, then at half of full scale. */
 const SOUND: AudioSource = {

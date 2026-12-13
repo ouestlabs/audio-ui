@@ -387,10 +387,20 @@ describe("the Claude Code marketplace", () => {
   });
 });
 
-test("components.md names every registry item, but demos and retired items", async () => {
+test("components.md names every registry item, but demos, retired items and a module's pieces", async () => {
   const catalog = await Bun.file(`${HUB_DIR}/components.md`).text();
+  // A piece of a module (`engine-kernels-limiter`) comes with what imports it, and its module's row names it.
+  const pieces = new Set(
+    Object.entries(ENGINE_MODULES).flatMap(([module, spec]) =>
+      spec.pieces
+        ? spec.files.map(
+            (file) => `engine-${module}-${file.replace(".ts", "")}`
+          )
+        : []
+    )
+  );
   const items = [...audioUi, ...devices, ...hooks, ...lib].filter(
-    (item) => !RETIRED.test(item.description ?? "")
+    (item) => !(RETIRED.test(item.description ?? "") || pieces.has(item.name))
   );
   const missing = items
     .map((item) => item.name)

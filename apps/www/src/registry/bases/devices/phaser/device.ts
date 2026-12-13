@@ -1,7 +1,7 @@
 import { phaser as phaserGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
-import { PHASER_KERNELS } from "@/engine/kernels";
+import { PHASER_KERNELS } from "@/engine/kernels/phaser";
 import { DEFAULT_TEMPO, type Tempo } from "@/engine/time";
 import {
   lfoRate,

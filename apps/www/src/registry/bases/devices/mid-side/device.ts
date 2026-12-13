@@ -1,7 +1,7 @@
 import { midSide } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
-import { MID_SIDE_KERNELS } from "@/engine/kernels";
+import { MID_SIDE_KERNELS } from "@/engine/kernels/mid-side";
 
 /** The high-pass that stands for "no bass mono": under the range of hearing, so it passes the whole spectrum. */
 const PASS_HZ = 10;

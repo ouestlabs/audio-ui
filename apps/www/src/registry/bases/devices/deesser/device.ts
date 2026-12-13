@@ -3,7 +3,7 @@ import { biquadResponse } from "@/engine/analysis";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { deesser } from "@/engine/dsp";
 import { formatFrequency } from "@/engine/format";
-import { DEESSER_KERNELS } from "@/engine/kernels";
+import { DEESSER_KERNELS } from "@/engine/kernels/deesser";
 import {
   MANIFEST_HOST,
   manifestWorklet,

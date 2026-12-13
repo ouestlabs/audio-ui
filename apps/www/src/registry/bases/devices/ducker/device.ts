@@ -5,7 +5,7 @@ import {
   defineDevice,
 } from "@/engine/device";
 import { compressorGain } from "@/engine/dsp";
-import { DUCKER_KERNELS } from "@/engine/kernels";
+import { DUCKER_KERNELS } from "@/engine/kernels/ducker";
 import { manifestWorklet } from "@/registry/lib/devices/manifest-worklet";
 
 /**

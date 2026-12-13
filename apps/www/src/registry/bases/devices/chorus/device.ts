@@ -1,6 +1,6 @@
 import { chorus as chorusGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
-import { CHORUS_KERNELS } from "@/engine/kernels";
+import { CHORUS_KERNELS } from "@/engine/kernels/chorus";
 import { DEFAULT_TEMPO, type Tempo } from "@/engine/time";
 import {
   lfoRate,

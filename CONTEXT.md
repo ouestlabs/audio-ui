@@ -38,7 +38,7 @@ _Avoid_: styled component, wrapper
 
 **TransportClock**:
 The seam between musical time (tempo, steps, loop region, seek) and Web Audio scheduling. A drift-free look-ahead clock: it advances a stepping cursor against `AudioContext.currentTime` and emits `(step, audioTime)` boundaries so a caller schedules synthesis sample-accurately, and it exposes a continuous playhead position, but it knows nothing about *what* is played (drum hits, note-pairs). It owns start, stop and seek, plays inside the loop region it is given, and fires a reset on every re-anchor so the caller can flush its scheduled-ahead sound. Its pure, framework-agnostic core is in `@/lib/engine/time`; over the models, `createStepPlayer` of `@/lib/models/player` plays a sequence's steps this way as a Transport goes.
-_Avoid_: scheduler (bare: say the core or the clock), timer, metronome
+_Avoid_: scheduler (bare: say the core or the clock), timer, metronome; step player for the timer that counts a preview's steps, which is the preview clock (`createPreviewClock` of `lib/step-player`)
 
 **Voice**:
 One note an instrument sounds at a time. The engine of an instrument Device is one voice; a host plays chords by giving each note an engine of its own (`createPolyphony`), and a note past the last voice takes the one held longest.

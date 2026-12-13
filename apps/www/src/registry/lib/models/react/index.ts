@@ -23,8 +23,8 @@ import {
   travelStepOf,
   valueAtPosition,
 } from "@/engine/device";
-import { createClipHandlers } from "../arrangement/clip-drag";
 import type { AxisGrid, AxisState, TimeAxis } from "../axis";
+import { createClipHandlers } from "../clips/clip-drag";
 import type { DeviceEnvelope } from "../device/envelope";
 import { dragStep, viewStep } from "../gesture";
 import type { ModelHistory } from "../history";

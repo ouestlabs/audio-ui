@@ -2,7 +2,7 @@ import { vinylRecord } from "@audio-ui/icons/glyphs";
 import { SAMPLE_RATE } from "@/engine/analysis";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
-import { LOFI_KERNELS } from "@/engine/kernels";
+import { LOFI_KERNELS } from "@/engine/kernels/lofi";
 
 /**
  * A lo-fi as a device: how much the pitch drifts and wobbles, a hiss and the

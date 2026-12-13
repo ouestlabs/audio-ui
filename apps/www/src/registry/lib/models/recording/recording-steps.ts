@@ -1,4 +1,4 @@
-import type { Recording } from "../recording";
+import type { Recording } from ".";
 
 /** What marks a step being recorded. */
 const RECORDED = "data-recorded";

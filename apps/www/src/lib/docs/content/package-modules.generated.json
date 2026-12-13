@@ -429,6 +429,7 @@
       "device-signal",
       "instrument-controls",
       "models-arrangement",
+      "models-player",
       "models-signal",
       "use-audio-levels",
       "use-noise-through-eq",
@@ -776,12 +777,12 @@
       "instrument-controls",
       "instrument-rack",
       "keys-instrument",
-      "models-arrangement",
       "models-automation",
       "models-chain",
       "models-device",
       "models-parameter",
       "models-plane",
+      "models-player",
       "models-react",
       "models-sequence",
       "models-svelte",
@@ -1928,7 +1929,6 @@
     "usedBy": [
       "arrangement-player",
       "clip-player",
-      "models-arrangement",
       "models-player",
       "rack"
     ]
@@ -2522,6 +2522,7 @@
       "models-grid",
       "models-markers",
       "models-note-editor",
+      "models-player",
       "models-sequence",
       "models-sources",
       "models-time",
@@ -2755,7 +2756,6 @@
     "from": "@/lib/models/arrangement",
     "package": "@audio-ui/models-arrangement",
     "usedBy": [
-      "arrangement-player",
       "arrangement-session"
     ]
   },
@@ -3513,11 +3513,6 @@
     "audiojs": [],
     "exports": [
       {
-        "kind": "interface",
-        "name": "Player",
-        "summary": "What a transport reads of whatever plays, and asks of it: a subset of the web's own media element, so a native `<audio>`, audio.js's `<audio-sound>` or an engine of an app's own all fit it with no framework involved."
-      },
-      {
         "kind": "function",
         "name": "playerOf",
         "summary": "Makes a player of an element that plays: a native `<audio>` (`currentTime`, `paused`) or audio.js's `<audio-sound>` (`time`, `playing`)."
@@ -3531,11 +3526,18 @@
         "kind": "function",
         "name": "positionOf",
         "summary": "A live position of a player, in seconds, for what draws it every frame (a playhead): it tells its listeners at each frame while the player plays, and when the player changes, so it is read where it is needed and never pushed through a render."
+      },
+      {
+        "kind": "interface",
+        "name": "Player",
+        "summary": "What a transport reads of whatever plays, and asks of it: a subset of the web's own media element, so a native `<audio>`, audio.js's `<audio-sound>` or an engine of an app's own all fit it with no framework involved."
       }
     ],
     "from": "@/lib/models/player",
     "package": "@audio-ui/models-player",
     "usedBy": [
+      "arrangement-player",
+      "arrangement-session",
       "audio-editor-sound",
       "drum-machine-sound"
     ]
@@ -3894,6 +3896,11 @@
         "kind": "function",
         "name": "clipEdits",
         "summary": "The edit a clip's new place asks for: its start, its length and its offset."
+      },
+      {
+        "kind": "function",
+        "name": "selectionOf",
+        "summary": "What a sequence has selected, from the first selected item's start to the last one's end, or `null`."
       }
     ],
     "from": "@/lib/models/sequence",
@@ -4419,6 +4426,11 @@
         "kind": "function",
         "name": "stepSourceOf",
         "summary": "The step the transport plays, steps of `step` beats from the start, as a step grid's `source` reads it every frame: none (-1) while it is stopped."
+      },
+      {
+        "kind": "interface",
+        "name": "Player",
+        "summary": "What a transport reads of whatever plays, and asks of it: a subset of the web's own media element, so a native `<audio>`, audio.js's `<audio-sound>` or an engine of an app's own all fit it with no framework involved."
       },
       {
         "kind": "function",

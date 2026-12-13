@@ -1,7 +1,7 @@
 import { rotary as rotaryGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
-import { ROTARY_KERNELS } from "@/engine/kernels";
+import { ROTARY_KERNELS } from "@/engine/kernels/rotary";
 
 /**
  * How fast the horn and the drum turn at each speed, in turns a second: the

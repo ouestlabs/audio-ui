@@ -1,22 +1,6 @@
-/**
- * What a transport reads of whatever plays, and asks of it: a subset of the
- * web's own media element, so a native `<audio>`, audio.js's `<audio-sound>`
- * or an engine of an app's own all fit it with no framework involved.
- */
-export interface Player {
-  /** How long it is, in seconds; 0 until it has something to play. */
-  readonly duration: number;
-  /** Whether it is muted, its volume kept, as a media element's `muted`; left out where it cannot be. */
-  muted?: boolean;
-  pause: () => void;
-  play: () => void;
-  /** Whether it is playing now. */
-  readonly playing: boolean;
-  /** Tells `listener` when `playing`, `time`, `duration` or `muted` may have changed, until the returned function is called. */
-  subscribe: (listener: () => void) => () => void;
-  /** Where it is, in seconds. Set it to go elsewhere. */
-  time: number;
-}
+import type { Player } from "../transport";
+
+export type { Player } from "../transport";
 
 /** The events of an element that tell its state changed: the media element's own, and audio.js's `run` and `change`. */
 const EVENTS = [

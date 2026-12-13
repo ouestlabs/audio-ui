@@ -1368,3 +1368,19 @@ export function clipEdits(
     )
   );
 }
+
+/** What a sequence has selected, from the first selected item's start to the last one's end, or `null`. */
+export function selectionOf(
+  sequence: Pick<Sequence, "get" | "selection">
+): readonly [number, number] | null {
+  const chosen = new Set(sequence.selection());
+  let from = Number.POSITIVE_INFINITY;
+  let to = Number.NEGATIVE_INFINITY;
+  for (const item of sequence.get()) {
+    if (chosen.has(item.id)) {
+      from = Math.min(from, item.start);
+      to = Math.max(to, item.start + item.length);
+    }
+  }
+  return to > from ? [from, to] : null;
+}

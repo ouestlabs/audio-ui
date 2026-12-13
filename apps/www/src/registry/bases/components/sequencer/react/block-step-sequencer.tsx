@@ -49,7 +49,7 @@ import {
   useSequence,
   useTrigger,
 } from "@/models/react";
-import { bindRecordingSteps } from "@/models/sequence/recording-steps";
+import { bindRecordingSteps } from "@/models/recording/recording-steps";
 import {
   bindPadKeys,
   padKeyLetters,

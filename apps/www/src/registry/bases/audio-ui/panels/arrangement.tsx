@@ -69,7 +69,6 @@ import {
   CLIP_CONTENT_CLASS,
   CLIP_TURNS_CLASS,
 } from "@/models/arrangement/clip-content";
-import { snapPointsOf } from "@/models/arrangement/clip-drag";
 import { bindClips } from "@/models/arrangement/clip-gestures";
 import {
   CLIP_LOOK_CLASS,
@@ -114,6 +113,7 @@ import {
 import { bindGrid } from "@/models/arrangement/grid-menu";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/arrangement/note-bar";
 import { bindRecordingTake } from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
@@ -144,8 +144,8 @@ import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { AutomationLane } from "@/models/automation";
 import type { ClipView } from "@/models/clip-view";
 import { type Clips, GAIN_RANGE, TRANSPOSE_RANGE } from "@/models/clips";
+import { snapPointsOf } from "@/models/clips/clip-drag";
 import type { Marker, Markers } from "@/models/markers";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
 import {
   useSequence,
   useTimeAxis,

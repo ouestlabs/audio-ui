@@ -1,8 +1,8 @@
 import { sectionsOf } from "@/registry/primitives/timeline/meter";
 import type { Meter } from "../meter";
+import { clicksBefore } from "../player/playback";
 import { type Recording, waitsToBegin } from "../recording";
 import { playerOfTransport, type Transport } from "../transport";
-import { clicksBefore } from "./playback";
 
 type Details = { cancel: () => void; reason: string; source?: string };
 

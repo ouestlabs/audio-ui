@@ -1,7 +1,7 @@
 import { expander as expanderGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { expander, expanderGain, upwardExpanderGain } from "@/engine/dsp";
-import { EXPANDER_KERNELS } from "@/engine/kernels";
+import { EXPANDER_KERNELS } from "@/engine/kernels/expander";
 import { manifestWorklet } from "@/registry/lib/devices/manifest-worklet";
 
 /**

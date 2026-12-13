@@ -1,7 +1,7 @@
 import { bassEnhancer } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
-import { BASS_ENHANCER_KERNELS } from "@/engine/kernels";
+import { BASS_ENHANCER_KERNELS } from "@/engine/kernels/bass-enhancer";
 
 /** The kernel's two filters: the sub it takes, under the frequency, and the band its harmonics go to, 2.5 times above. */
 const SUB_DAMPING = 1.2;

@@ -244,28 +244,50 @@ export function movedItem(name: string, module: string): RegistryItem {
   };
 }
 
-/** The engine and the GPU drawing, one item per module, installed to `lib/<set>/<module>/`. */
+/** The engine and the GPU drawing, one item per module, installed to `lib/<set>/<module>/`; a module in pieces, one item per file besides. */
 export function libModuleItems(): RegistryItem[] {
   return Object.entries(MODULE_SETS).flatMap(([set, modules]) =>
-    Object.entries(modules).map(([module, spec]) => ({
-      // The kernel at the version the site is built with, as a primitive asks for it.
-      dependencies: spec.dependencies.map((name) =>
-        name.startsWith("@ui-sdk/") ? `${name}@${UI_SDK}` : name
-      ),
-      description: spec.description,
-      files: spec.files.map((file) =>
+    Object.entries(modules).flatMap(([module, spec]) => {
+      const name = `${set}-${module}`;
+      const fileItem = (file: string) =>
         fileOf(
           `lib/${set}/${module}/${file}`,
           "registry:lib",
           `lib/${set}/${module}/${file}`
-        )
-      ),
-      name: `${set}-${module}`,
-      registryDependencies: spec.modules.map(
-        (name) => `@audio-ui/${set}-${name}`
-      ),
-      type: "registry:lib" as const,
-    }))
+        );
+      const pieces = spec.pieces
+        ? spec.files.filter((file) => file !== "index.ts")
+        : [];
+      const pieceName = (file: string) => `${name}-${file.replace(".ts", "")}`;
+      return [
+        {
+          // The kernel at the version the site is built with, as a primitive asks for it.
+          dependencies: spec.dependencies.map((dependency) =>
+            dependency.startsWith("@ui-sdk/")
+              ? `${dependency}@${UI_SDK}`
+              : dependency
+          ),
+          description: spec.description,
+          files: spec.files
+            .filter((file) => !pieces.includes(file))
+            .map(fileItem),
+          name,
+          registryDependencies: [
+            ...spec.modules.map((other) => `@audio-ui/${set}-${other}`),
+            ...pieces.map((file) => `@audio-ui/${pieceName(file)}`),
+          ],
+          type: "registry:lib" as const,
+        },
+        ...pieces.map((file) => ({
+          dependencies: [],
+          description: `One file of ${name}: ${file}, installed alone by what imports it.`,
+          files: [fileItem(file)],
+          name: pieceName(file),
+          registryDependencies: [],
+          type: "registry:lib" as const,
+        })),
+      ];
+    })
   );
 }
 

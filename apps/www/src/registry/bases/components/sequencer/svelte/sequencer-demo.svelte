@@ -6,7 +6,7 @@ import {
   triggerKick,
   triggerSnare,
 } from "@/registry/lib/drums/drum-synthesis";
-import { createStepPlayer } from "@/registry/lib/drums/step-player";
+import { createPreviewClock } from "@/registry/lib/drums/step-player";
 import { webAudio } from "@/registry/lib/web-audio";
 
 const STEPS = 16;
@@ -47,26 +47,26 @@ function playStep(rows: boolean[][], levels: number[][], step: number) {
 let pattern = $state(BEAT);
 let velocities = $state(VELOCITIES);
 let playing = $state(false);
-const player = createStepPlayer({
+const clock = createPreviewClock({
   bpm: BPM,
   onStep: (step) => playStep(pattern, velocities, step),
   steps: STEPS,
 });
 
 function toggle() {
-  if (player.isPlaying()) {
-    player.stop();
+  if (clock.isPlaying()) {
+    clock.stop();
   } else {
-    player.start();
+    clock.start();
   }
-  playing = player.isPlaying();
+  playing = clock.isPlaying();
 }
 
 function clear() {
   pattern = EMPTY();
 }
 
-onDestroy(() => player.stop());
+onDestroy(() => clock.stop());
 </script>
 
 <div style="display: flex; flex-direction: column; gap: 0.75rem; width: 100%">
@@ -80,7 +80,7 @@ onDestroy(() => player.stop());
     }}
     rowLabels={ROWS}
     showVelocity
-    source={player.source}
+    source={clock.source}
     value={pattern}
     {velocities}
   />
