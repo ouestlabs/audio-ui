@@ -122,7 +122,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   CodeBlock,
   CodeBlockActions,
@@ -177,7 +177,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Slider } from "@/components/ui/slider";
 import { Toggle } from "@/components/ui/toggle";
 import {
   Tooltip,
@@ -199,6 +198,8 @@ import {
 import type { Parameter } from "@/models/parameter";
 import { positionOf } from "@/models/player";
 import { useChoice } from "@/models/react";
+import { ChoiceField } from "@/registry/bases/audio-ui/elements/choice-field";
+import { SliderField } from "@/registry/bases/audio-ui/elements/slider-field";
 import {
   Transport,
   useFolded,
@@ -575,33 +576,7 @@ const sourceText = (source: SoundValue | undefined) => {
   return typeof source === "number" ? `${source}s` : "audio()";
 };
 
-/** One of a setting's choices: pressed, the setting takes it. */
-function ChoiceToggle({
-  choice,
-  onChoose,
-  pressed,
-  setting,
-}: {
-  choice: number | string;
-  onChoose: (choice: number | string) => void;
-  pressed: boolean;
-  setting: EditSetting;
-}) {
-  const choose = useCallback(() => onChoose(choice), [choice, onChoose]);
-  return (
-    <Toggle
-      className="h-7 min-w-8 px-2 font-mono text-xs"
-      onPressedChange={choose}
-      pressed={pressed}
-      size="sm"
-      variant="outline"
-    >
-      {formatValue(choice, setting)}
-    </Toggle>
-  );
-}
-
-/** A setting of a step: its choices, one pressed, or a slider along its range, its value said beside it. */
+/** A setting of a step: a slider field along its range, or its name and its choices, one pressed. */
 function SettingControl({
   index,
   onCommit,
@@ -618,61 +593,71 @@ function SettingControl({
   value: number | string;
 }) {
   const { choices, max, min, name } = setting;
+  // A choice reads as the field writes it: the setting takes the value it stands for.
   const choose = useCallback(
-    (choice: number | string) => onCommit(index, choice),
-    [index, onCommit]
+    (picked: string) => {
+      const choice = choices?.find((each) => String(each) === picked);
+      if (choice !== undefined) {
+        onCommit(index, choice);
+      }
+    },
+    [choices, index, onCommit]
   );
   const slide = useCallback(
-    (next: number | readonly number[]) => {
-      const place = Array.isArray(next) ? next[0] : next;
-      onMove(index, valueAt(setting, (place ?? 0) / PLACES));
-    },
+    (place: number) => onMove(index, valueAt(setting, place / PLACES)),
     [index, onMove, setting]
   );
   const settle = useCallback(() => onCommit(index), [index, onCommit]);
-  // What the slider says, as the setting's value reads: its place along it is no value.
+  // What the field says, as the setting's value reads: its place along it is no value.
   const readout = useCallback(
     (place: number) => formatValue(valueAt(setting, place / PLACES), setting),
     [setting]
   );
-  const ranged =
+  if (
     !choices &&
     typeof value === "number" &&
     min !== undefined &&
-    max !== undefined;
+    max !== undefined
+  ) {
+    return (
+      <SliderField
+        format={readout}
+        label={name}
+        largeStep={PLACES / 10}
+        max={PLACES}
+        min={0}
+        onValueChange={slide}
+        onValueCommit={settle}
+        // A range across 0, a gain's or a shift's, fills from 0 either way.
+        origin={
+          min < 0 && max > 0
+            ? Math.round(placeOf(setting, 0) * PLACES)
+            : undefined
+        }
+        step={1}
+        value={Math.round(placeOf(setting, value) * PLACES)}
+      />
+    );
+  }
+  if (choices) {
+    return (
+      <ChoiceField
+        label={name}
+        onValueChange={choose}
+        options={choices.map((choice) => ({
+          label: formatValue(choice, setting),
+          value: String(choice),
+        }))}
+        value={String(value)}
+      />
+    );
+  }
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="text-muted-foreground">{name}</span>
-        <span className="font-mono tabular-nums">
-          {formatValue(value, setting)}
-        </span>
-      </div>
-      {choices ? (
-        <div aria-label={name} className="flex flex-wrap gap-1" role="group">
-          {choices.map((choice) => (
-            <ChoiceToggle
-              choice={choice}
-              key={choice}
-              onChoose={choose}
-              pressed={choice === value}
-              setting={setting}
-            />
-          ))}
-        </div>
-      ) : null}
-      {ranged ? (
-        <Slider
-          aria-label={name}
-          format={readout}
-          max={PLACES}
-          min={0}
-          onValueChange={slide}
-          onValueCommit={settle}
-          step={1}
-          value={[Math.round(placeOf(setting, Number(value)) * PLACES)]}
-        />
-      ) : null}
+    <div className="flex min-h-8 items-center justify-between gap-2 text-xs">
+      <span className="text-muted-foreground">{name}</span>
+      <span className="font-mono tabular-nums">
+        {formatValue(value, setting)}
+      </span>
     </div>
   );
 }
@@ -833,7 +818,7 @@ function StepPill({
         render={
           <Button
             className={cn(
-              "h-7 shrink-0 gap-1.5 rounded-full px-2.5 font-normal text-xs",
+              "shrink-0 gap-1.5 font-normal text-xs",
               !step.on && "opacity-50"
             )}
             size="sm"
@@ -1175,7 +1160,10 @@ function ChainRow({ sound }: { sound: Sound }) {
         ? createPortal(
             <div
               aria-hidden="true"
-              className="pointer-events-none fixed z-50 flex h-7 max-w-48 items-center rounded-full border bg-popover px-2.5 text-popover-foreground text-xs shadow-lg"
+              className={cn(
+                buttonVariants({ size: "sm", variant: "outline" }),
+                "pointer-events-none fixed z-50 max-w-48 font-normal text-xs shadow-lg"
+              )}
               ref={ghost}
               style={{ left: lifted.left, top: lifted.top }}
             >

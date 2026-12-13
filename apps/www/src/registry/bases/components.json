@@ -150,6 +150,18 @@
     "title": "Parameter field demo"
   },
   {
+    "categories": ["slider-field"],
+    "description": "Slider fields for a gain, a mix, a pan from the centre and a rate: each field its slider, its name and its value over the fill",
+    "name": "slider-field-demo",
+    "title": "Slider field demo"
+  },
+  {
+    "categories": ["choice-field"],
+    "description": "Choice fields for a filter's slope, a detector and a curve, beside a slider field: one column of settings",
+    "name": "choice-field-demo",
+    "title": "Choice field demo"
+  },
+  {
     "categories": ["knob"],
     "description": "Knob component example",
     "name": "knob-demo",

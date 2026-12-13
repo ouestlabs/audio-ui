@@ -1,0 +1,51 @@
+---
+title: Choice Field
+description: A setting with a few values drawn as a field, its name at the start and its values at the end, the one chosen pressed in.
+component: true
+base: base
+---
+
+<ComponentPreview styleName="ui-sdk-nova" name="choice-field-demo" />
+
+A setting with a few values as one field: its name at the start, its values at the end, the one it has pressed in. Shaped as the style's input, as a [slider field](/docs/components/base/slider-field) is, so that a panel of both is one column of fields: a filter's slope beside its cutoff, a detector beside a threshold.
+
+## Overview
+
+- **Choosing:** a press on a value chooses it; the field reports a value, never none.
+- **Keys:** the values are a radio group, one tab stop for them all: the arrows go from one to the next and choose it, Home and End to the first and the last. Focus shows on the field.
+- **Values:** each is a `value`, a string, and the `label` the field writes, short enough for a row (`12`, `peak`, `lin`). A few: past four or five, a menu fits better.
+
+## Installation
+
+<Install name="choice-field" packages="@ui-sdk/core@0.1.0-beta.25 @ui-sdk/react@0.1.0-beta.25 class-variance-authority" />
+
+## Usage
+
+```tsx
+import { ChoiceField } from "@/components/audio-ui/choice-field";
+```
+
+```tsx
+const SLOPES = [
+  { label: "12", value: "12" },
+  { label: "24", value: "24" },
+  { label: "48", value: "48" },
+];
+
+const [slope, setSlope] = useState("24");
+
+<ChoiceField label="Slope" onValueChange={setSlope} options={SLOPES} value={slope} />
+```
+
+**Uncontrolled:** `defaultValue` alone. **Dense:** `size="sm"`, as a slider field's.
+
+## API reference
+
+<TypeTable>
+<TypeRow name={"label"} type={"string"}>Names the field, shown at its start: the group's accessible name too.</TypeRow>
+<TypeRow name={"options"} type={"{ label: string; value: string }[]"}>Its values, in the order the field shows them.</TypeRow>
+<TypeRow name={"value, onValueChange"} type={"string, (value, details) => void"}>The value, when it is held outside, and each value chosen, by a press or the arrows.</TypeRow>
+<TypeRow name={"defaultValue"} type={"string"}>The value it starts at, when it keeps its own value.</TypeRow>
+<TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>
+<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Takes no input, dimmed.</TypeRow>
+</TypeTable>

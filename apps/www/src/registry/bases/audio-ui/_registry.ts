@@ -993,6 +993,32 @@ export const audioUi: RegistryItem[] = [
   {
     dependencies: [...SDK, "class-variance-authority"],
     description:
+      "A setting's field that is its slider: its name and its value over a fill from its origin to the value, a press setting it, a drag moving it and the arrows stepping it, shaped as the style's input.",
+    files: [
+      {
+        path: "audio-ui/elements/slider-field.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "slider-field",
+    type: "registry:ui",
+  },
+  {
+    dependencies: [...SDK, "class-variance-authority"],
+    description:
+      "A setting with a few values as a field: its name at the start, its values at the end, the one it has pressed in, chosen by a press or the arrows as a radio group, shaped as the style's input.",
+    files: [
+      {
+        path: "audio-ui/elements/choice-field.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "choice-field",
+    type: "registry:ui",
+  },
+  {
+    dependencies: [...SDK, "class-variance-authority"],
+    description:
       "A rocker switch, as on a mixer or a synth: two sides, the one pressed down sunk into the panel, upright or laid down, with a switch's role and keyboard.",
     files: [
       {

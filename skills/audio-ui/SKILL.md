@@ -92,6 +92,7 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 | Need | Use |
 | --- | --- |
 | One continuous parameter (level, cutoff, pan) | `knob` (rotary) or `fader` (linear) |
+| A panel of settings, each a row you drag or a few values to choose (an effect's settings, an inspector) | `slider-field`, `choice-field` |
 | Two parameters on one surface | `xypad` |
 | ADSR or any breakpoint shape | `envelope` |
 | Level in dB with peak hold | `meter` |

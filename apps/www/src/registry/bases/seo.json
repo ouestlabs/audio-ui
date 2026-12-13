@@ -41,6 +41,16 @@
     "intro": "Browse {{count}} parameter field components for audio/ui, built on top of shadcn/ui.",
     "title": "Parameter field"
   },
+  "slider-field": {
+    "description": "Settings drawn as fields that are their sliders: a name and a value over a fill, dragged sideways or stepped with the arrows. {{count}} components.",
+    "intro": "Browse {{count}} slider field components for audio/ui, built on top of shadcn/ui.",
+    "title": "Slider field"
+  },
+  "choice-field": {
+    "description": "Settings with a few values drawn as fields: a name and its values, the one chosen pressed in, by a press or the arrows. {{count}} components.",
+    "intro": "Browse {{count}} choice field components for audio/ui, built on top of shadcn/ui.",
+    "title": "Choice field"
+  },
   "meter": {
     "description": "Decibel meter components for monitoring stereo and multi-channel audio levels. {{count}} components.",
     "intro": "Browse {{count}} meter components for audio/ui, built on top of shadcn/ui.",
