@@ -288,6 +288,24 @@ describe("a sound to edit, as audio.js makes it from its script", () => {
     sound.dispose();
   });
 
+  it("says how much of the script is made while it is, and follows a setting dragged only where it plays", async () => {
+    const sound = soundOf("audio('a.wav')\n  .highpass(80)\n  .gain(-3)");
+    await sound.ready;
+    const told: (number | null)[] = [];
+    const stop = sound.making.subscribe(() => told.push(sound.making.get()));
+    expect(sound.document.setArgument(0, [0], 200).ok).toBe(true);
+    await sound.run();
+    stop();
+    expect(told.at(0)).toBe(0);
+    expect(told.at(-1)).toBeNull();
+    expect(sound.making.get()).toBeNull();
+    // Nothing plays: a setting dragged waits for its run, no sound takes over.
+    sound.follow();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(sound.player.playing).toBe(false);
+    sound.dispose();
+  });
+
   it("plays the sound before its edits at the loudness after them, until it is made again", async () => {
     const sound = soundOf();
     await sound.ready;

@@ -360,16 +360,25 @@ const lengthOf = ({ channels, sampleRate }: Made) =>
 async function madeOf(
   script: string | SoundScript,
   sources: SoundSources,
-  going: () => boolean
+  going: () => boolean,
+  progress: (part: number) => void = () => undefined
 ): Promise<Made | null> {
   const engine = await loadEngine();
   const { sounds } = typeof script === "string" ? readScript(script) : script;
+  // Each sound's part made, then the mix's.
+  const parts = sounds.map(() => 0);
+  const shares = sounds.length > 1 ? sounds.length + 1 : 1;
+  const tell = () =>
+    progress(parts.reduce((sum, part) => sum + part, 0) / shares);
   const settled = await Promise.allSettled(
-    sounds.map(async ({ chain }) => {
+    sounds.map(async ({ chain }, index) => {
       const marks: ChainMark[] = [];
       const sound = await chainOf(engine, chain, sources, marks);
       try {
-        return await engine.kept.make(sound, marks, going);
+        return await engine.kept.make(sound, marks, going, (part) => {
+          parts[index] = part;
+          tell();
+        });
       } finally {
         sound.dispose();
       }
@@ -413,6 +422,30 @@ async function madeOf(
     for (const each of made) {
       each.sound.dispose();
     }
+  }
+}
+
+/**
+ * The one sound `script` makes, to play as it renders, before it is made
+ * (`Kept.live`): null for several sounds, or where it must be made whole
+ * first.
+ */
+async function liveOf(
+  script: string,
+  sources: SoundSources
+): Promise<AudioInstance | null> {
+  const engine = await loadEngine();
+  const { sounds } = readScript(script);
+  const [only] = sounds;
+  if (!only || sounds.length > 1) {
+    return null;
+  }
+  const marks: ChainMark[] = [];
+  const sound = await chainOf(engine, only.chain, sources, marks);
+  try {
+    return await engine.kept.live(sound, marks);
+  } finally {
+    sound.dispose();
   }
 }
 
@@ -606,6 +639,9 @@ export async function differenceOf(
 /** How long a sound taken over plays on under the one taking over, in milliseconds: past audio.js's crossfade. */
 const HANDOVER = 250;
 
+/** How long a run takes, in milliseconds, before what plays goes on as its script makes it, as it renders. */
+const FOLLOW = 120;
+
 /** The events a sound passes on from what audio.js plays. */
 const PLAYED = ["ended", "pause", "play", "timeupdate"] as const;
 
@@ -614,15 +650,19 @@ const PLAYED = ["ended", "pause", "play", "timeupdate"] as const;
  * element and nothing to serve: the script run by audio.js on the page,
  * played on the context `context` gives, and its samples for a picture. Once
  * it has run, a change to its script runs it again, and what plays gives way
- * to the new sound where it is. It is a player as a media element is (`play`,
- * `pause`, `time`, `playing`, `duration`, and their events), so a transport
- * reads it through `playerOf`.
+ * to the new sound where it is: at once, as it renders (`follow`), where a
+ * run takes a moment, then as it was made. It is a player as a media element
+ * is (`play`, `pause`, `time`, `playing`, `duration`, and their events), so a
+ * transport reads it through `playerOf`; `making` is how much of a run is
+ * made, told by its event `making`.
  */
 export class ScriptSound extends EventTarget {
   readonly #context: (() => AudioContext | null) | undefined;
   readonly #sources: SoundSources;
   #disposed = false;
   #error = "";
+  #follows = 0;
+  #making: number | null = null;
   #output: SoundOutput | null = null;
   #pending: {
     run: Promise<SoundOutput | null>;
@@ -666,6 +706,11 @@ export class ScriptSound extends EventTarget {
     return this.#output;
   }
 
+  /** How much of the script is made, from 0 to 1, while a run makes it: `null` while none does. */
+  get making() {
+    return this.#making;
+  }
+
   /** Whether it is playing now: audio.js's sound keeps `playing` through a pause, which `paused` says. */
   get playing() {
     const sound = this.#sound;
@@ -705,6 +750,7 @@ export class ScriptSound extends EventTarget {
   dispose() {
     this.#disposed = true;
     this.#runs += 1;
+    this.#follows += 1;
     this.#hold(null);
   }
 
@@ -735,6 +781,30 @@ export class ScriptSound extends EventTarget {
     sound.play({ at: this.#time >= this.duration ? 0 : this.#time });
   }
 
+  /**
+   * Plays `script` where it plays, at once, as audio.js renders it just
+   * ahead of it: its steps from what was kept of those before the first that
+   * changed, a step that measures what it takes (a normalize) as it last
+   * came to, until a run makes it whole. Nothing where it does not play, for
+   * several sounds, or where a step ahead reads the whole sound: then it is
+   * heard once it is made. Whether it plays so.
+   */
+  async follow(script = this.#script): Promise<boolean> {
+    if (!this.playing) {
+      return false;
+    }
+    this.#follows += 1;
+    const turn = this.#follows;
+    const live = await liveOf(script, this.#sources).catch(() => null);
+    // A script followed after this one, or one made meanwhile, plays in its place.
+    if (!live || turn !== this.#follows || !this.playing) {
+      live?.dispose();
+      return false;
+    }
+    this.#hold(live);
+    return true;
+  }
+
   /** Runs the script as it is now: what it comes to, or `null` where it failed or another run took its place. */
   run(): Promise<SoundOutput | null> {
     const script = this.#script;
@@ -743,10 +813,21 @@ export class ScriptSound extends EventTarget {
     }
     this.#runs += 1;
     const turn = this.#runs;
+    // A run that takes a moment: what plays goes on as the script makes it meanwhile.
+    const following = setTimeout(() => {
+      if (turn === this.#runs) {
+        this.follow(script).catch(() => undefined);
+      }
+    }, FOLLOW);
+    this.#tellMaking(0);
     const run = (async () => {
       try {
         const going = () => turn === this.#runs && !this.#disposed;
-        const made = await madeOf(script, this.#sources, going);
+        const made = await madeOf(script, this.#sources, going, (part) => {
+          if (going()) {
+            this.#tellMaking(part);
+          }
+        });
         if (!(made && going())) {
           made?.sound.dispose();
           return null;
@@ -758,6 +839,7 @@ export class ScriptSound extends EventTarget {
         }
         this.#error = "";
         this.#output = output;
+        this.#follows += 1;
         this.#hold(made.sound);
         this.#tell("run");
         this.#tell("change");
@@ -769,8 +851,12 @@ export class ScriptSound extends EventTarget {
         }
         return null;
       } finally {
+        clearTimeout(following);
         if (this.#pending?.turn === turn) {
           this.#pending = null;
+        }
+        if (turn === this.#runs) {
+          this.#tellMaking(null);
         }
       }
     })();
@@ -811,6 +897,7 @@ export class ScriptSound extends EventTarget {
     }
     this.#error = "";
     this.#output = output;
+    this.#follows += 1;
     this.#hold(sound);
     this.#tell("run");
     this.#tell("change");
@@ -844,6 +931,19 @@ export class ScriptSound extends EventTarget {
     } else {
       previous?.dispose();
     }
+  }
+
+  /** How much is made, told as it grows by a hundredth, and as it is done. */
+  #tellMaking(part: number | null) {
+    const was = this.#making;
+    if (
+      part === was ||
+      (part !== null && was !== null && Math.abs(part - was) < 0.01)
+    ) {
+      return;
+    }
+    this.#making = part;
+    this.#tell("making");
   }
 
   #tell(type: string) {

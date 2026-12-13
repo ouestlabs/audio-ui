@@ -1756,6 +1756,57 @@ function CodeToggle({
   );
 }
 
+/** How long a run takes before its progress shows, in milliseconds: a quick one shows none. */
+const MAKING_SHOWN = 150;
+
+/** How much of the sound is made, a line over the top of the picture, while a run takes a moment: what plays goes on as the script makes it meanwhile. */
+function MakingLine({ sound }: { sound: Sound }) {
+  const line = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = line.current;
+    if (!element) {
+      return;
+    }
+    const { making } = sound;
+    let showing: ReturnType<typeof setTimeout> | undefined;
+    const draw = () => {
+      const part = making.get();
+      if (part === null) {
+        clearTimeout(showing);
+        showing = undefined;
+        element.hidden = true;
+        return;
+      }
+      if (element.hidden) {
+        showing ??= setTimeout(() => {
+          showing = undefined;
+          element.hidden = making.get() === null;
+        }, MAKING_SHOWN);
+      }
+      element.style.transform = `scaleX(${part})`;
+      element.setAttribute("aria-valuenow", String(Math.round(part * 100)));
+    };
+    draw();
+    const stop = making.subscribe(draw);
+    return () => {
+      clearTimeout(showing);
+      stop();
+    };
+  }, [sound]);
+  return (
+    <div
+      aria-label="Making the sound"
+      aria-valuemax={100}
+      aria-valuemin={0}
+      aria-valuenow={0}
+      className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 origin-left bg-primary transition-transform duration-100 ease-linear rtl:origin-right"
+      hidden
+      ref={line}
+      role="progressbar"
+    />
+  );
+}
+
 /** How long typing pauses before the sound follows it, in milliseconds. */
 const TYPING_RUN = 300;
 
@@ -4479,7 +4530,10 @@ export default function BlockAudioEditor() {
     // The changes of one gesture, a moved marker's step taken away and written again, are made once; the keys typed, a moment after typing stops.
     const stop = document.subscribe((change) => {
       clearTimeout(typed);
-      // Keys typed, and a setting dragged, are heard once they pause.
+      // A setting dragged is heard as it moves, then made once it pauses, as keys typed are.
+      if (change.type === "change" && change.gesture) {
+        sound.follow();
+      }
       if (
         change.reason === "typing" ||
         (change.type === "change" && change.gesture)
@@ -4791,6 +4845,7 @@ export default function BlockAudioEditor() {
       ) : null}
       <div className="flex min-h-0 flex-1 flex-col @3xl/editor:flex-row">
         <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
+          {sound ? <MakingLine sound={sound} /> : null}
           {sound && shown ? (
             <Picture
               apart={apart}
