@@ -17,10 +17,12 @@ export {
   outputOf,
   renderScript,
   ScriptSound,
+  type SoundCallInfo,
   type SoundMarker,
   type SoundOutput,
   type SoundRegion,
   type SoundSamples,
   type SoundSources,
+  soundCalls,
   soundOf,
 } from "./sound";

@@ -40,6 +40,13 @@ export interface StepOrigin extends ChangeOrigin {
   name?: string;
 }
 
+/** Something wrong with a script, where it stands in its text: where its reading stops, or a step the engine refused. */
+export interface ScriptProblem {
+  readonly from: number;
+  readonly message: string;
+  readonly to: number;
+}
+
 /** What is selected on the page: a document keeps it with each step, and undo and redo give it back. It stays out of the script. */
 export interface PageSelection {
   get: () => unknown;
@@ -1011,4 +1018,37 @@ export function createScriptDocument({
   };
   document.history.track(document);
   return document;
+}
+
+/**
+ * What is wrong with a document's script, where it stands: where its reading
+ * stops, and why; else each step of the chain edited that `refused`, the
+ * engine's error, names (`audio.js has no fadeout().`, `denoise: needs the
+ * noise…`), none where it names none.
+ */
+export function problemsOf(
+  document: ScriptDocument,
+  refused = ""
+): ScriptProblem[] {
+  const reading = document.read();
+  const { length } = document.text();
+  if (!reading.ok) {
+    const from = Math.max(0, Math.min(reading.at, length - 1));
+    return [{ from, message: reading.error, to: Math.min(length, from + 1) }];
+  }
+  return refused
+    ? document
+        .steps()
+        .filter(
+          ({ call, on }) =>
+            on &&
+            (refused.includes(`${call.name}(`) ||
+              refused.startsWith(`${call.name}:`))
+        )
+        .map(({ place }) => ({
+          from: place.from + 1,
+          message: refused,
+          to: place.to,
+        }))
+    : [];
 }

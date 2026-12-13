@@ -127,9 +127,55 @@ const NOT_EDITS: ReadonlySet<string> = new Set([
   "resume",
   "save",
   "seek",
+  "stat",
   "stop",
   "then",
 ]);
+
+/** A call a script may make on a sound, as audio.js offers it: its name, and its parameters' names where audio.js says them. */
+export interface SoundCallInfo {
+  readonly name: string;
+  readonly params: readonly string[];
+}
+
+/** A name a script writes a call by: a word, its later parts capitalized, as `pitchShift`. */
+const CALL_NAME = /^[a-z][A-Za-z\d]*$/;
+
+/**
+ * The calls a script may make on a sound, as audio.js offers them: each op it
+ * has, built in or a plugin's it loads when it is first called, by the name a
+ * script writes it with, and its parameters' names where audio.js says them,
+ * in the order of their names; none of its readings (`spectrum`, `loudness`),
+ * which give a value and no sound. Loads audio.js, as making a sound does.
+ */
+export async function soundCalls(): Promise<readonly SoundCallInfo[]> {
+  const audio = await loadAudio();
+  const ops = audio as unknown as {
+    fn: object;
+    op?: (
+      name: string
+    ) => { hidden?: boolean; params?: readonly string[] } | undefined;
+    stat?: (name: string) => unknown;
+  };
+  const calls: SoundCallInfo[] = [];
+  for (const [name, { value }] of Object.entries(
+    Object.getOwnPropertyDescriptors(ops.fn)
+  )) {
+    const made = ops.op?.(name);
+    if (
+      typeof value === "function" &&
+      (value as { op?: unknown }).op !== null &&
+      CALL_NAME.test(name) &&
+      !NOT_EDITS.has(name) &&
+      // A reading of the sound, which gives a value and no sound.
+      !ops.stat?.(name) &&
+      !made?.hidden
+    ) {
+      calls.push({ name, params: made?.params ?? [] });
+    }
+  }
+  return calls.toSorted((a, b) => a.name.localeCompare(b.name));
+}
 
 const isInstance = (value: unknown): value is AudioInstance =>
   typeof (value as AudioInstance | null)?.read === "function";

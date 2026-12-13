@@ -1404,6 +1404,9 @@
   "script-document": [
     "lib/script-document.ts"
   ],
+  "script-editor": [
+    "lib/script-editor.ts"
+  ],
   "scrubber-demo": [
     "components/examples/scrubber-demo.tsx"
   ],

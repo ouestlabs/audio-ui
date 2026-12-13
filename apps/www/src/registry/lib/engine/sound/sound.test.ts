@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { FAMILIES, loadAudio, renderScript, ScriptSound } from "./sound";
+import {
+  FAMILIES,
+  loadAudio,
+  renderScript,
+  ScriptSound,
+  soundCalls,
+} from "./sound";
+
+/** A name a script writes a call by. */
+const CALL_NAME = /^[a-z][A-Za-z\d]*$/;
 
 const RATE = 8000;
 /** A second of a steady tone at half scale, as two channels. */
@@ -140,5 +149,21 @@ describe("ScriptSound", () => {
     expect(await sound.run()).toBeNull();
     expect(sound.error).toContain("play() is not an edit");
     sound.dispose();
+  });
+});
+
+describe("soundCalls", () => {
+  test("lists the calls a script may make, with their parameters where audio.js says them, and none that plays, saves or listens", async () => {
+    const calls = await soundCalls();
+    const named = new Map(calls.map((call) => [call.name, call]));
+    expect(named.get("normalize")?.params).toStrictEqual(["target", "mode"]);
+    expect(named.get("highpass")?.params).toStrictEqual(["freq", "order"]);
+    // A plugin's, loaded when it is first called: its parameters unknown till then.
+    expect(named.has("compressor")).toBe(true);
+    expect(named.has("pluck")).toBe(true);
+    for (const name of ["play", "save", "on", "stat", "spectrum"]) {
+      expect(named.has(name)).toBe(false);
+    }
+    expect(calls.every((call) => CALL_NAME.test(call.name))).toBe(true);
   });
 });

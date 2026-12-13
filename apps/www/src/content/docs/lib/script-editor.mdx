@@ -1,0 +1,35 @@
+---
+title: script-editor
+description: "A script's code to type in, CodeMirror's, its text a script document's: keys typed are the document's steps, changes made elsewhere write the text again in place, undo and redo step through the document's history, a dot offers the calls by section, and what is wrong is marked where it stands"
+---
+
+<Entry name="script-editor" />
+
+## Usage
+
+`createScriptEditor` puts CodeMirror on a [script-document](/docs/lib/script-document): the text it shows is the document's, each key typed is a change of it (`type`, one step until typing pauses), and a change made elsewhere, by the waveform or an agent, writes the text again in place, the caret kept where its line is untouched. Load it when the code is reached for: CodeMirror weighs what a page that never types code need not load.
+
+```ts
+import { createScriptDocument, problemsOf } from "@/lib/script-document";
+
+const document = createScriptDocument({ text: "audio('take.wav')" });
+const { createScriptEditor } = await import("@/lib/script-editor");
+
+const editor = createScriptEditor({
+  calls: () => [{ info: "Takes the lows out", name: "highpass", params: "freq, order", section: "Filter" }],
+  document,
+  files: () => ["take.wav"],
+  label: "Script",
+  onEscape: () => waveform.focus(),
+  parent: element,
+  problems: () => problemsOf(document, lastError),
+});
+editor.focus(17); // the keys in the code, the caret after the source
+editor.refresh(); // the problems marked again, once the script was made
+editor.destroy();
+```
+
+- Cmd or Ctrl and Z undoes the document's last step, Cmd or Ctrl and Shift and Z (or Y) redoes it; Escape calls `onEscape`, for the keys to go back where they were. Tab leaves the code, as anywhere on the page.
+- After a dot, `calls` are offered, each in its `section` and those of none last, with its settings and what it does; one chosen is put in with its parentheses, the caret between them. Inside `audio('…')`, the names `files` gives are offered.
+- `problems` gives what is wrong, where it stands; [`problemsOf(document, error)`](/docs/lib/script-document) gives where the script stops reading, else the steps an engine's error names. They are marked a moment after typing stops, and again at `refresh()`.
+- It is drawn with the classes TanStack Highlight's text has (`th-keyword`, `th-string`), with no font, padding or frame of its own: put it where that text was, inside the same block, and nothing moves.

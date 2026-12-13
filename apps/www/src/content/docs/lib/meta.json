@@ -35,6 +35,7 @@
     "audio-editor",
     "audio-editor-sound",
     "script-document",
+    "script-editor",
     "clip-editor",
     "undo-history",
     "sortable-drag",

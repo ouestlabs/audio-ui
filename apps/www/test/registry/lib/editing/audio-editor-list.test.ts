@@ -20,6 +20,7 @@ import {
   readListedCall,
   recipeCalls,
   recipeEditOf,
+  scriptCalls,
   silenceAt,
   stepOf,
   valueAt,
@@ -127,6 +128,24 @@ describe("the list of edits", () => {
     );
     expect(cues.get().map(({ time }) => time)).toEqual([3]);
     expect(wordsOfEdit(made)).toBe("Highpass 80Hz");
+  });
+
+  it("offers the list's edits to the code first, kind by kind, then audio.js's other calls", () => {
+    const calls = scriptCalls([
+      { name: "highpass", params: ["freq", "order"] },
+      { name: "vocoder", params: [] },
+    ]);
+    expect(calls[0]).toMatchObject({
+      info: "Cut silence from both ends",
+      name: "trim",
+      params: "threshold",
+      section: "Silence",
+    });
+    expect(calls.filter(({ name }) => name === "highpass")).toHaveLength(1);
+    expect(calls.at(-1)).toStrictEqual({ name: "vocoder", params: "" });
+    expect([...new Set(calls.flatMap(({ section }) => section ?? []))]).toEqual(
+      [...EDIT_KINDS]
+    );
   });
 
   it("reads a call an agent writes, and nothing else", () => {

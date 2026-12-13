@@ -2111,6 +2111,11 @@
       },
       {
         "kind": "interface",
+        "name": "SoundCallInfo",
+        "summary": "A call a script may make on a sound, as audio.js offers it: its name, and its parameters' names where audio.js says them."
+      },
+      {
+        "kind": "interface",
         "name": "SoundMarker",
         "summary": "A moment a `mark(time, label)` step marks, where audio.js placed it once the steps after it were made: in seconds of the sound made."
       },
@@ -2133,6 +2138,11 @@
         "kind": "type",
         "name": "SoundSources",
         "summary": "The sounds a script opens by name (`audio('chime.wav')`); any other name is an address audio.js opens itself."
+      },
+      {
+        "kind": "function",
+        "name": "soundCalls",
+        "summary": "The calls a script may make on a sound, as audio.js offers them: each op it has, built in or a plugin's it loads when it is first called, by the name a script writes it with, and its parameters' names where audio.js says them, in the order of their names; none of its readings (`spectrum`, `loudness`), which give a value and no sound."
       },
       {
         "kind": "function",

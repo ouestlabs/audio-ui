@@ -1,6 +1,6 @@
 import type { ChoiceParameter, ToggleParameter } from "@/engine/device";
 import { SCRUB_METHODS, type ScrubMethod } from "@/engine/scrub";
-import type { SoundStep, SoundValue } from "@/engine/sound";
+import type { SoundCallInfo, SoundStep, SoundValue } from "@/engine/sound";
 import type { Model, ModelChange, Source } from "@/models/model";
 import { createParameter } from "@/models/parameter";
 import type { WaveformClip } from "@/registry/primitives/waveform/clip";
@@ -1477,6 +1477,32 @@ export const LISTED_EDITS: readonly ListedEdit[] = LISTED.map(
 /** A listed edit by its method's name. */
 export const listedEdit = (name: string) =>
   LISTED_EDITS.find((edit) => edit.name === name);
+
+/**
+ * The calls a script's code offers after a dot: the list's edits first, kind
+ * by kind, each with what it does and its settings, then audio.js's other
+ * calls (`soundCalls()`), their parameters' names where audio.js says them.
+ */
+export function scriptCalls(
+  calls: readonly SoundCallInfo[]
+): { info?: string; name: string; params: string; section?: string }[] {
+  const listed = new Set(LISTED_EDITS.map(({ name }) => name));
+  return [
+    ...EDIT_KINDS.flatMap((kind) =>
+      LISTED_EDITS.filter((edit) => edit.kind === kind).map(
+        ({ about, name, settings }) => ({
+          info: about,
+          name,
+          params: settings.map((each) => each.name).join(", "),
+          section: kind,
+        })
+      )
+    ),
+    ...calls
+      .filter(({ name }) => !listed.has(name))
+      .map(({ name, params }) => ({ name, params: params.join(", ") })),
+  ];
+}
 
 /** The values a press makes an edit with: what audio.js cannot do without, else its first setting; none for one that learns, or that takes none. */
 export function pressedValues(edit: ListedEdit): readonly (number | string)[] {

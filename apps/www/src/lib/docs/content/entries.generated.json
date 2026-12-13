@@ -395,6 +395,11 @@
       },
       {
         "kind": "function",
+        "name": "scriptCalls",
+        "summary": "The calls a script's code offers after a dot: the list's edits first, kind by kind, each with what it does and its settings, then audio.js's other calls (`soundCalls()`), their parameters' names where audio.js says them."
+      },
+      {
+        "kind": "function",
         "name": "pressedValues",
         "summary": "The values a press makes an edit with: what audio.js cannot do without, else its first setting; none for one that learns, or that takes none."
       },
@@ -2134,6 +2139,11 @@
       },
       {
         "kind": "interface",
+        "name": "ScriptProblem",
+        "summary": "Something wrong with a script, where it stands in its text: where its reading stops, or a step the engine refused."
+      },
+      {
+        "kind": "interface",
         "name": "PageSelection",
         "summary": "What is selected on the page: a document keeps it with each step, and undo and redo give it back."
       },
@@ -2161,6 +2171,11 @@
         "kind": "function",
         "name": "createScriptDocument",
         "summary": "A script of audio.js as an editor's document: the text is all there is of the sound's edits."
+      },
+      {
+        "kind": "function",
+        "name": "problemsOf",
+        "summary": "What is wrong with a document's script, where it stands: where its reading stops, and why; else each step of the chain edited that `refused`, the engine's error, names (`audio.js has no fadeout().`, `denoise: needs the noise…`), none where it names none."
       }
     ],
     "files": [
@@ -2171,8 +2186,64 @@
     "name": "script-document",
     "registryDependencies": [],
     "usedBy": [
-      "audio-editor-sound"
+      "audio-editor-sound",
+      "script-editor"
     ]
+  },
+  {
+    "dependencies": [
+      "@codemirror/autocomplete",
+      "@codemirror/commands",
+      "@codemirror/lang-javascript",
+      "@codemirror/language",
+      "@codemirror/lint",
+      "@codemirror/state",
+      "@codemirror/view",
+      "@lezer/highlight"
+    ],
+    "description": "A script's code to type in, CodeMirror's, its text a script document's: each key typed is the document's, one step until typing pauses, and a change made elsewhere writes the text again in place, the caret kept where its line is untouched. Undo and redo step through the document's history, Escape gives the keys back; a dot offers the calls by section, each put in with its parentheses, and audio('…') the files the editor holds; what is wrong is marked where it stands. Drawn with the classes of TanStack Highlight's text, with no font, padding or frame of its own, it takes that text's place without anything moving",
+    "exports": [
+      {
+        "kind": "interface",
+        "name": "ScriptCall",
+        "summary": "A call the code offers after a dot: the name a script writes it by, its settings, what it does, and the section it is listed in."
+      },
+      {
+        "kind": "function",
+        "name": "changeBetween",
+        "summary": "The one change that turns `from` into `to`: what stands between what they share at their start and at their end."
+      },
+      {
+        "kind": "function",
+        "name": "callCompletions",
+        "summary": "What a word after a dot completes to: `calls`, each in its section, the sections in the order they first come, those of none last."
+      },
+      {
+        "kind": "function",
+        "name": "fileCompletions",
+        "summary": "What the text inside `audio('…')` completes to: the names of the files the editor holds."
+      },
+      {
+        "kind": "interface",
+        "name": "ScriptEditor",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "createScriptEditor",
+        "summary": "A script's code to type in, CodeMirror's, its text a `ScriptDocument`'s: each key typed is the document's (`type`, one step until typing pauses), and a change made elsewhere rewrites the text in place, the caret kept where its line is untouched."
+      }
+    ],
+    "files": [
+      "lib/script-editor.ts"
+    ],
+    "from": "@/lib/script-editor",
+    "kind": "lib",
+    "name": "script-editor",
+    "registryDependencies": [
+      "script-document"
+    ],
+    "usedBy": []
   },
   {
     "dependencies": [],

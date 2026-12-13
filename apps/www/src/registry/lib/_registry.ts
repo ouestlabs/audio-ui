@@ -101,6 +101,22 @@ const items: RegistryItem[] = [
     description:
       "A script of audio.js as an editor's document: its text is all there is of a sound's edits. It reads the text with the engine's reader, which runs nothing, and every change rewrites it: a call added at the end of the chain edited, an argument set in place, a step taken away, turned off and on (its call commented out where it stands), moved or grouped under a name. Each is a step of its history, named by what it did, with what was selected on the page around it; typing until it pauses is one step, a gesture's changes one step, and an agent makes each change by its action",
   }),
+  libItem("script-editor", {
+    categories: ["lib", "audio", "audio-editor", "code"],
+    dependencies: [
+      "@codemirror/autocomplete",
+      "@codemirror/commands",
+      "@codemirror/lang-javascript",
+      "@codemirror/language",
+      "@codemirror/lint",
+      "@codemirror/state",
+      "@codemirror/view",
+      "@lezer/highlight",
+    ],
+    description:
+      "A script's code to type in, CodeMirror's, its text a script document's: each key typed is the document's, one step until typing pauses, and a change made elsewhere writes the text again in place, the caret kept where its line is untouched. Undo and redo step through the document's history, Escape gives the keys back; a dot offers the calls by section, each put in with its parentheses, and audio('…') the files the editor holds; what is wrong is marked where it stands. Drawn with the classes of TanStack Highlight's text, with no font, padding or frame of its own, it takes that text's place without anything moving",
+    registryDependencies: ["@audio-ui/script-document"],
+  }),
   libItem("clip-editor", {
     categories: ["lib", "audio", "audio-editor", "waveform", "timeline"],
     description:
