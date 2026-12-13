@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { tmpdir } from "node:os";
 import { stagesOf } from "./kept";
 import {
   FAMILIES,
@@ -108,6 +109,32 @@ describe("renderScript", () => {
       { "tone.wav": tone() }
     );
     expect(output.length).toBeGreaterThanOrEqual(RATE);
+  });
+
+  test("makes its generators and its processors from a bundle whose names are minified, as a page built for production has them", async () => {
+    // audio.js names a processor by its function's name, which a minifier shortens.
+    const [bundle] = (
+      await Bun.build({
+        entrypoints: [`${import.meta.dir}/index.ts`],
+        // What audio.js imports only where it is installed, as a page's bundler leaves it.
+        external: ["@audio/mir-chordino", "@audio/mir-nnls-chroma"],
+        minify: true,
+        target: "bun",
+      })
+    ).outputs;
+    const file = `${tmpdir()}/sound-${crypto.randomUUID()}.js`;
+    await Bun.write(file, bundle as Blob);
+    try {
+      const minified: { renderScript: typeof renderScript } = await import(
+        file
+      );
+      const output = await minified.renderScript(
+        "audio(0.25).pluck({ freq: 220 }).compressor().freeverb()"
+      );
+      expect(output.length).toBeGreaterThanOrEqual(0.25 * output.sampleRate);
+    } finally {
+      await Bun.file(file).delete();
+    }
   });
 
   test("renders a script changed from the first step it changes, what each step before it made kept", async () => {
