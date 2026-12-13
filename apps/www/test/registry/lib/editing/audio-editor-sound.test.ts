@@ -430,6 +430,121 @@ describe("the sounds an editor opens and the files it keeps", () => {
   });
 });
 
+describe("the tracks and the takes of a sound to edit", () => {
+  /** Half a second of one level, from `at`, into `track`. */
+  const pass = (at: number, level: number, track: string | null = null) => ({
+    at,
+    channels: [Float32Array.from({ length: RATE / 2 }, () => level)],
+    rate: RATE,
+    track,
+  });
+
+  it("writes a take over its place, and another of the same place beside it, heard, the first turned off", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    sound.take(pass(0.5, 0.1));
+    expect(sound.document.text()).toBe(
+      "audio('a.wav')\n  .write(audio('take-1.wav'), { at: 0.5 })"
+    );
+    expect(sound.document.get().name).toBe("Recorded 0:00.50");
+    const first = await sound.run();
+    expect(first?.duration).toBe(2);
+    expect(first?.channels[0]?.[Math.round(0.75 * RATE)]).toBeCloseTo(0.1, 5);
+    sound.ask({ db: -6, range: [0, 2], track: null, type: "gain" }, "pointer");
+    sound.take(pass(0.5, 0.2));
+    expect(sound.document.text()).toBe(
+      "audio('a.wav')\n  // .write(audio('take-1.wav'), { at: 0.5 })\n  .write(audio('take-2.wav'), { at: 0.5 })\n  .gain(-6, { at: 0, d: 2 })"
+    );
+    // A take past the end makes the sound longer.
+    sound.take(pass(2.5, 0.3));
+    expect((await sound.run())?.duration).toBe(3);
+    sound.document.history.undo();
+    sound.document.history.undo();
+    expect(sound.document.text()).toBe(
+      "audio('a.wav')\n  .write(audio('take-1.wav'), { at: 0.5 })\n  .gain(-6, { at: 0, d: 2 })"
+    );
+    sound.dispose();
+  });
+
+  it("carries a stretch into a new track under the last, the sound alone named first, silence left where it was", async () => {
+    const sound = createSound({
+      context: () => null,
+      name: "a.wav",
+      script: "audio('a.wav')",
+      sources: () => ({ "a.wav": struck() }),
+    });
+    await sound.ready;
+    sound.ask(
+      {
+        copy: false,
+        into: null,
+        over: true,
+        range: [0.5, 1],
+        to: 0.5,
+        track: null,
+        type: "move",
+      },
+      "pointer"
+    );
+    expect(sound.document.text()).toBe(
+      "const a = audio('a.wav')\n  .gain(-Infinity, { at: 0.5, d: 0.5 })\nconst track = audio('a.wav')\n  .crop({ at: 0.5, d: 0.5 })\n  .pad(0.5, 0)"
+    );
+    const audio = await sound.run();
+    expect(audio?.tracks?.map(({ name }) => name)).toEqual(["a", "track"]);
+    expect(audio?.tracks?.map(({ channels }) => channels[0]?.length)).toEqual([
+      2 * RATE,
+      RATE,
+    ]);
+    // A take goes into the track the stretch went to.
+    sound.take(pass(0, 0.1, "track"));
+    expect(sound.document.text()).toContain(
+      "\n  .write(audio('take-1.wav'), { at: 0 })"
+    );
+    sound.document.history.undo();
+    sound.document.history.undo();
+    expect(sound.document.text()).toBe("audio('a.wav')");
+    sound.dispose();
+  });
+
+  it("carries a stretch into another track over what is there, a copy leaving it where it was", async () => {
+    const sound = soundOf("const a = audio('a.wav')\nconst b = audio('b.wav')");
+    await sound.ready;
+    sound.ask(
+      {
+        copy: true,
+        into: "b",
+        over: true,
+        range: [0, 0.5],
+        to: 1,
+        track: "a",
+        type: "move",
+      },
+      "pointer"
+    );
+    expect(sound.document.text()).toBe(
+      "const a = audio('a.wav')\nconst b = audio('b.wav')\n  .write(audio('a.wav').crop({ at: 0, d: 0.5 }), { at: 1 })"
+    );
+    sound.dispose();
+  });
+
+  it("makes an edit through several tracks in each, one step", async () => {
+    const sound = soundOf("const a = audio('a.wav')\nconst b = audio('b.wav')");
+    await sound.ready;
+    sound.ask(
+      { across: ["a", "b"], db: -3, range: [0, 1], track: "a", type: "gain" },
+      "pointer"
+    );
+    expect(sound.document.text()).toBe(
+      "const a = audio('a.wav')\n  .gain(-3, { at: 0, d: 1 })\nconst b = audio('b.wav')\n  .gain(-3, { at: 0, d: 1 })"
+    );
+    sound.document.history.undo();
+    expect(sound.document.text()).toBe(
+      "const a = audio('a.wav')\nconst b = audio('b.wav')"
+    );
+    sound.dispose();
+  });
+});
+
 describe("readingsOf", () => {
   const sine = (level: number) =>
     Float32Array.from(

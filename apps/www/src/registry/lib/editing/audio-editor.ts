@@ -163,23 +163,6 @@ function overOfTake(edit: MadeEdit, to: number) {
   return `${padded}.insert(${edit.sound}, { at: ${time(to)} })${over}`;
 }
 
-/** The sounds of the mix by name, with the script of each: those given, then those a stretch carried under the last made. */
-export function tracksIn(
-  given: Readonly<Record<string, string>>,
-  edits: readonly MadeEdit[]
-): Record<string, string> {
-  const all = { ...given };
-  for (const edit of edits) {
-    if (edit.type === "move" && edit.made && edit.into && edit.sound) {
-      all[edit.into] =
-        edit.to > 0
-          ? `${edit.sound}.insert(${time(edit.to)}, { at: 0 })`
-          : edit.sound;
-    }
-  }
-  return all;
-}
-
 /** What was copied of `sound`, a script, as one: its ranges one after the other. */
 export function clipOf({ ranges }: WaveformClip, sound: string) {
   const [first, ...others] = ranges.map(

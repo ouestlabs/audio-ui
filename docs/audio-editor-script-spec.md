@@ -94,6 +94,8 @@ What stays as it is: the waveform and its gestures, the transport, the list of e
 - A take is a `write()` of its recording at its place. Takes of one place stand side by side, the one heard on, the others turned off.
 - What each track's lane keeps outside the script (mute, height, what it shows) is kept by its name.
 
+- Done (2026-12-13). A take is `write(audio('take-1.wav'), { at })` in the track edited (`take()`, which `record()` calls): the takes of one place, steps side by side, the last heard and the others turned off, as audio.js's retake has them. An edit through several tracks (`across`) is written into each, one step. A stretch carried into another track is `write(<the track written out>.crop({ at, d }), { at })` there; into a new track, a statement of its own under the last, `const track = audio('a.wav').crop({ at, d }).pad(to, 0)`, the piece at its source's rate (an empty `audio(0)` would be at audio.js's own rate), the sound alone named first from its name (`const chime = …`); silence is left where it was, `gain(-Infinity, { at, d })`, unless a copy. A track made anew drops the settings one of its name had. Unlike audio.js, the track edited after a carry stays the one the waveform edits, which shows the new track only once the sound is made.
+
 ### 5. The code panel
 
 - The code button opens a panel beside the waveform, under it where the editor is narrow: the document itself. It is the static highlighted text until the code is reached for (the pointer over it, a press, the keys); then CodeMirror takes its place with the caret where it was pressed, drawn with the same colours, so nothing moves.

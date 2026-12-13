@@ -14,7 +14,6 @@ import {
   markersOf,
   rangeOfStep,
   stepEditOf,
-  tracksIn,
   wordsOfEdit,
 } from "@/registry/lib/editing/audio-editor";
 import { createScriptDocument } from "@/registry/lib/editing/script-document";
@@ -381,10 +380,6 @@ it("carries a stretch into another track over what is there, and into a new one 
   );
   expect(edited("a", [{ ...carried, copy: true }], "Chime")).toBe("a");
   const made = { ...carried, into: "Track 3", made: true, under: 0 };
-  expect(tracksIn({ Chime: "a" }, [made])).toEqual({
-    Chime: "a",
-    "Track 3": "c.insert(4, { at: 0 })",
-  });
   // The track it made begins with it: it is not put in again.
   expect(edited("c.insert(4, { at: 0 })", [made], "Track 3")).toBe(
     "c.insert(4, { at: 0 })"
