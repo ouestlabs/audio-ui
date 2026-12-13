@@ -1999,6 +1999,23 @@
   },
   {
     "audiojs": [
+      "@audio/amp",
+      "@audio/chain",
+      "@audio/defeedback",
+      "@audio/denoise",
+      "@audio/dynamics",
+      "@audio/effect",
+      "@audio/eq",
+      "@audio/filter",
+      "@audio/loudness",
+      "@audio/mir",
+      "@audio/reverb",
+      "@audio/saturate",
+      "@audio/shift",
+      "@audio/spatial",
+      "@audio/spectral",
+      "@audio/stretch",
+      "@audio/synth",
       "@audio/synth-chirp",
       "@audio/synth-drum",
       "@audio/synth-modal",
@@ -2006,7 +2023,10 @@
       "@audio/synth-osc",
       "@audio/synth-pluck",
       "@audio/synth-rhythm",
-      "@audio/synth-sfx"
+      "@audio/synth-sfx",
+      "@audio/tune",
+      "@audio/vocals",
+      "@audio/weighting"
     ],
     "exports": [
       {

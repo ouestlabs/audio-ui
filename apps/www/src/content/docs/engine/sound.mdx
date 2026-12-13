@@ -49,6 +49,8 @@ const { markers } = await renderScript(
 // [{ label: "Verse", time: 2 }]
 ```
 
+audio.js makes most of its processors (`compressor()`, `declip()`, `freeverb()`, `chorus()`) from a family of them it loads the first time one is called, by the family's name, which no bundler follows. The module gives it each family as an import a bundler sees, loaded only then: the families come with audio.js, and the module's dependencies name them so a strict install resolves them too. The neural ones (`rnnoise()`) are the page's to install, as audio.js says when one is called.
+
 A source a script names is taken from `sources` when it is there, its samples as they are; any other name is an address audio.js opens itself (`blob:`, `https:`). A call that does not edit (`play`, `save`, `read`) is refused, and so is one audio.js does not have.
 
 `ScriptSound` is one sound as `<audio-sound>` is, with no element and nothing to serve: it runs its script, plays it on the context `context` gives, and is a player as a media element is (`play`, `pause`, `time`, `playing`, `duration`, their events), so [`playerOf`](/docs/models/player) makes a transport's player of it. Once it has run, a new script runs again, and what plays gives way to the new sound where it is.

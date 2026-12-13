@@ -43,10 +43,42 @@ export interface SoundOutput {
 let loading: Promise<AudioJs> | null = null;
 
 /**
+ * Where audio.js loads each family of its processors from, as a bundler sees
+ * it: audio.js imports a family by its name the first time one of its
+ * processors is made (`compressor()` loads `@audio/dynamics/audio`), a name no
+ * bundle follows, so a page could not make it. Its neural ones are the page's
+ * to install, as audio.js says when one is called.
+ */
+export const FAMILIES: Readonly<Record<string, () => Promise<unknown>>> = {
+  "@audio/amp/audio": () => import("@audio/amp/audio"),
+  "@audio/chain/audio": () => import("@audio/chain/audio"),
+  "@audio/defeedback/audio": () => import("@audio/defeedback/audio"),
+  "@audio/denoise/audio": () => import("@audio/denoise/audio"),
+  "@audio/dynamics/audio": () => import("@audio/dynamics/audio"),
+  "@audio/effect/audio": () => import("@audio/effect/audio"),
+  "@audio/eq/audio": () => import("@audio/eq/audio"),
+  "@audio/filter/audio": () => import("@audio/filter/audio"),
+  "@audio/loudness/audio": () => import("@audio/loudness/audio"),
+  "@audio/mir/audio": () => import("@audio/mir/audio"),
+  "@audio/reverb/audio": () => import("@audio/reverb/audio"),
+  "@audio/saturate/audio": () => import("@audio/saturate/audio"),
+  "@audio/shift/audio": () => import("@audio/shift/audio"),
+  "@audio/spatial/audio": () => import("@audio/spatial/audio"),
+  "@audio/spectral/audio": () => import("@audio/spectral/audio"),
+  "@audio/stretch/audio": () => import("@audio/stretch/audio"),
+  "@audio/synth/audio": () => import("@audio/synth/audio"),
+  "@audio/tune/audio": () => import("@audio/tune/audio"),
+  // Its entry has no types: the cast keeps them out, the bundler still follows the text.
+  "@audio/vocals/audio": () => import("@audio/vocals/audio" as string),
+  "@audio/weighting/audio": () => import("@audio/weighting/audio"),
+};
+
+/**
  * audio.js, loaded the first time a sound is made, with its generators, which
  * a script calls on seconds of silence (`audio(2).pluck({ freq: 220 })`): a
  * tone, noise, a sweep, a pluck, a bell, a kick, a game sound and a click
- * track. A page that never makes a sound never loads it.
+ * track. Its other processors load with their family the first time one is
+ * made (`FAMILIES`). A page that never makes a sound never loads it.
  */
 export function loadAudio(): Promise<AudioJs> {
   loading ??= Promise.all([
@@ -72,6 +104,8 @@ export function loadAudio(): Promise<AudioJs> {
       { sfx },
     ]) => {
       audio.use(chirp, kick, modal, noise, osc, pluck, rhythm, sfx);
+      const named = audio.import;
+      audio.import = (spec) => FAMILIES[spec]?.() ?? named(spec);
       return audio;
     }
   );

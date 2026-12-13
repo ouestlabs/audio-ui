@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { renderScript, ScriptSound } from "./sound";
+import { FAMILIES, loadAudio, renderScript, ScriptSound } from "./sound";
 
 const RATE = 8000;
 /** A second of a steady tone at half scale, as two channels. */
@@ -85,6 +85,19 @@ describe("renderScript", () => {
       { "tone.wav": tone() }
     );
     expect(gone.markers).toEqual([]);
+  });
+
+  test("gives audio.js each family of its processors by an import a bundle follows, its neural ones left to the page", async () => {
+    const audio = await loadAudio();
+    const left = [...new Set(Object.values(audio.plugins))].filter(
+      (spec) => !(spec in FAMILIES || spec.startsWith("@audio/neural-"))
+    );
+    expect(left).toEqual([]);
+    const output = await renderScript(
+      "audio('tone.wav').compressor().declip().freeverb()",
+      { "tone.wav": tone() }
+    );
+    expect(output.length).toBeGreaterThanOrEqual(RATE);
   });
 
   test("refuses a call that is not an edit, and one audio.js has not", async () => {
