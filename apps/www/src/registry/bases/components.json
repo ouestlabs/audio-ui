@@ -162,6 +162,18 @@
     "title": "Choice field demo"
   },
   {
+    "categories": ["switch-field"],
+    "description": "Switch fields for a bypass, a sync to the tempo and a soft clip, beside a slider field: one column of settings",
+    "name": "switch-field-demo",
+    "title": "Switch field demo"
+  },
+  {
+    "categories": ["select-field"],
+    "description": "Select fields for a filter's type and an analysis window, beside a choice field: one column of settings",
+    "name": "select-field-demo",
+    "title": "Select field demo"
+  },
+  {
     "categories": ["knob"],
     "description": "Knob component example",
     "name": "knob-demo",

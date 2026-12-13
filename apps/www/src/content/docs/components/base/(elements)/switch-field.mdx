@@ -1,0 +1,101 @@
+---
+title: Switch Field
+description: A setting on or off drawn as a field, its name at the start and the style's switch at the end, a press anywhere in the field toggling it.
+component: true
+base: base
+---
+
+<ComponentPreview styleName="ui-sdk-nova" name="switch-field-demo" />
+
+A setting on or off as one field: its name at the start, the style's switch at the end. Shaped as the style's input, as a [slider field](/docs/components/base/slider-field) is, so that a panel of both is one column of fields: a bypass beside a delay's time, a sync to the tempo beside its rate.
+
+## Overview
+
+- **Toggling:** a press anywhere in the field toggles the switch, its name included.
+- **Keys:** the switch is the field's one tab stop, Space toggles it. Focus shows on the switch, as the style draws it.
+- **Name:** `label` is the switch's accessible name; the switch is shadcn's, drawn by the style.
+
+## Installation
+
+<Install name="switch-field" packages="@ui-sdk/core@0.1.0-beta.25 @ui-sdk/react@0.1.0-beta.25 class-variance-authority" />
+
+## Usage
+
+```tsx
+import { SwitchField } from "@/components/audio-ui/switch-field";
+```
+
+```tsx
+const [bypass, setBypass] = useState(false);
+
+<SwitchField checked={bypass} label="Bypass" onCheckedChange={setBypass} />
+```
+
+**Uncontrolled:** `defaultChecked` alone. **Dense:** `size="sm"`, as a slider field's, with the style's small switch.
+
+### In Vue, Svelte and plain HTML
+
+ui-sdk's switch, drawn as the style's, with the props of the React field: `label`, `checked` or `defaultChecked`, `size` and `disabled`, each toggle as `checkedChange` in Vue, `onCheckedChange` in Svelte. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/switch-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+```vue
+<SwitchField label="Bypass" :checked="bypass" @checked-change="setBypass" />
+```
+
+<ItemFiles name="switch-field-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<SwitchField label="Bypass" checked={bypass} onCheckedChange={setBypass} />
+```
+
+<ItemFiles name="switch-field-element-svelte" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+ui-sdk's elements in a `<label data-slot="switch-field">` that names the switch, so a press anywhere in the field toggles it. The switch's `data-size` is the field's: `sm` for the style's small switch.
+
+```html
+<label data-slot="switch-field" for="bypass">
+  <span data-slot="switch-field-label">Bypass</span>
+  <ui-switch id="bypass" data-size="default">
+    <ui-switch-thumb></ui-switch-thumb>
+  </ui-switch>
+</label>
+
+<script type="module">
+  import "@ui-sdk/web/switch";
+
+  document
+    .querySelector("#bypass")
+    .addEventListener("checkedchange", (event) => console.log(event.detail.value));
+</script>
+```
+
+</TabsContent>
+
+</FrameworkTabs>
+
+## API reference
+
+<TypeTable>
+<TypeRow name={"label"} type={"string"}>Names the field, shown at its start: the switch's accessible name too.</TypeRow>
+<TypeRow name={"checked, onCheckedChange"} type={"boolean, (checked, details) => void"}>Whether it is on, when it is held outside, and each toggle, by a press or Space.</TypeRow>
+<TypeRow name={"defaultChecked"} type={"boolean"} default={"false"}>Whether it starts on, when it keeps its own state.</TypeRow>
+<TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>
+<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Takes no input, dimmed.</TypeRow>
+</TypeTable>

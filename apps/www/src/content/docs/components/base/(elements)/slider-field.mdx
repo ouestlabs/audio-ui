@@ -75,6 +75,96 @@ const hertzAt = (place: number) => 20 * 1000 ** (place / PLACES);
 
 **Dense:** `size="sm"` for a panel of many.
 
+### In Vue, Svelte and plain HTML
+
+ui-sdk's slider, with the props of the React field: `label`, `value` or `defaultValue`, `min`, `max`, `step`, `largeStep`, `origin`, `format`, `size` and `disabled`, its changes as `valueChange` and `valueCommit` in Vue, `onValueChange` and `onValueCommit` in Svelte. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/slider-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+```vue
+<SliderField
+  label="Pan"
+  :min="-50"
+  :max="50"
+  :default-value="25"
+  :origin="0"
+  :format="formatPan"
+  @value-change="setPan"
+/>
+```
+
+<ItemFiles name="slider-field-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<SliderField
+  label="Pan"
+  min={-50}
+  max={50}
+  defaultValue={25}
+  origin={0}
+  format={formatPan}
+  onValueChange={setPan}
+/>
+```
+
+<ItemFiles name="slider-field-element-svelte" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+ui-sdk's elements in a `data-slot="slider-field"`. The fill from an origin is two variables of the track, which the page sets as the value moves; without an origin, a `<ui-slider-indicator>` fills from `min` on its own.
+
+```html
+<div data-slot="slider-field">
+  <ui-slider min="-50" max="50" default-value="25">
+    <span aria-hidden="true" data-slot="slider-field-label">Pan</span>
+    <ui-slider-control>
+      <ui-slider-track>
+        <span aria-hidden="true" data-slot="slider-field-origin" style="inset-inline-start: 50%"></span>
+        <span aria-hidden="true" data-slot="slider-field-fill"></span>
+        <ui-slider-thumb aria-label="Pan"></ui-slider-thumb>
+      </ui-slider-track>
+    </ui-slider-control>
+    <ui-slider-value aria-hidden="true"></ui-slider-value>
+  </ui-slider>
+</div>
+
+<script type="module">
+  import "@ui-sdk/web/slider";
+
+  const slider = document.querySelector('[data-slot="slider-field"] ui-slider');
+  const track = slider.querySelector("ui-slider-track");
+  // A property, being a function: a pan written as its side.
+  slider.format = (value) =>
+    value === 0 ? "C" : `${Math.abs(value)}${value < 0 ? "L" : "R"}`;
+  // From the centre, at 50%, to the value: -50 to 50 is 0% to 100%.
+  const fill = (value) => {
+    const at = value + 50;
+    track.style.setProperty("--slider-field-from", `${Math.min(at, 50)}%`);
+    track.style.setProperty("--slider-field-size", `${Math.abs(at - 50)}%`);
+  };
+  fill(slider.value);
+  slider.addEventListener("valuechange", (event) => fill(event.detail.value));
+</script>
+```
+
+</TabsContent>
+
+</FrameworkTabs>
+
 ## API reference
 
 <TypeTable>

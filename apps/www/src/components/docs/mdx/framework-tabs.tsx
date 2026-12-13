@@ -1,4 +1,10 @@
-import { useCallback } from "react";
+import {
+  Children,
+  isValidElement,
+  useCallback,
+  useMemo,
+  useState,
+} from "react";
 import { Tabs } from "@/components/ui/tabs";
 import { useFramework } from "@/hooks/use-framework";
 import { type FrameworkId, isFramework } from "@/lib/docs/content/frameworks";
@@ -6,12 +12,13 @@ import { cn } from "@/lib/utils";
 
 /**
  * Tabs with one tab per framework, valued by its id (`react`, `vue`, `svelte`,
- * `web`). With a framework chosen, only its tab's content shows, the tabs
- * themselves hidden: the site shows a reader what is theirs. With none, the
- * tabs show from `defaultValue`, and a tab picked chooses its framework for
- * the whole site. Every framework needs its tab.
+ * `web`). The reader's framework's content alone shows, the tabs themselves
+ * hidden: the site shows a reader what is theirs. Tabs with none for the
+ * reader's framework, as a section for the other frameworks on a page only
+ * React has, show their tabs from `defaultValue`, a tab picked here alone.
  */
 export function FrameworkTabs({
+  children,
   className,
   defaultValue,
   ...props
@@ -21,26 +28,40 @@ export function FrameworkTabs({
 > & {
   defaultValue: FrameworkId;
 }) {
-  const [framework, choose] = useFramework();
-  const pick = useCallback(
-    (value: unknown) => {
-      if (isFramework(value)) {
-        choose(value);
-      }
-    },
-    [choose]
+  const [framework] = useFramework();
+  // The frameworks it has a panel for: none known of children drawn from the tabs' state.
+  const held = useMemo(
+    () =>
+      typeof children === "function"
+        ? []
+        : Children.toArray(children).flatMap((child) =>
+            isValidElement<{ value?: unknown }>(child) &&
+            isFramework(child.props.value)
+              ? [child.props.value]
+              : []
+          ),
+    [children]
   );
+  const own = held.includes(framework);
+  const [picked, setPicked] = useState(defaultValue);
+  const pick = useCallback((value: unknown) => {
+    if (isFramework(value)) {
+      setPicked(value);
+    }
+  }, []);
   return (
     <Tabs
       className={cn(
         "relative mt-6 w-full",
         // The framework's own content alone: its tabs are not shown, and the nested ones (package managers) are kept.
-        framework && "[&>[data-slot=tabs-list]]:hidden",
+        own && "[&>[data-slot=tabs-list]]:hidden",
         className
       )}
       onValueChange={pick}
-      value={framework ?? defaultValue}
+      value={own ? framework : picked}
       {...props}
-    />
+    >
+      {children}
+    </Tabs>
   );
 }

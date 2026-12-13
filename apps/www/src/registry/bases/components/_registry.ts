@@ -536,6 +536,34 @@ export const components: RegistryItem[] = [
     type: "registry:example",
   },
   {
+    categories: ["switch-field"],
+    description:
+      "Switch fields for a bypass, a sync to the tempo and a soft clip, beside a slider field: one column of settings",
+    files: [
+      {
+        path: "components/switch-field/react/switch-field-demo.tsx",
+        type: "registry:example",
+      },
+    ],
+    name: "switch-field-demo",
+    registryDependencies: ["@audio-ui/switch-field", "@audio-ui/slider-field"],
+    type: "registry:example",
+  },
+  {
+    categories: ["select-field"],
+    description:
+      "Select fields for a filter's type and an analysis window, beside a choice field: one column of settings",
+    files: [
+      {
+        path: "components/select-field/react/select-field-demo.tsx",
+        type: "registry:example",
+      },
+    ],
+    name: "select-field-demo",
+    registryDependencies: ["@audio-ui/select-field", "@audio-ui/choice-field"],
+    type: "registry:example",
+  },
+  {
     categories: ["knob"],
     description: "Knob component example",
     files: [
@@ -2437,6 +2465,7 @@ export const components: RegistryItem[] = [
       "@audio-ui/script-document",
       "@audio-ui/script-editor",
       "@audio-ui/choice-field",
+      "@audio-ui/select-field",
       "@audio-ui/slider-field",
       "@audio-ui/sortable-drag",
       "@audio-ui/web-audio",

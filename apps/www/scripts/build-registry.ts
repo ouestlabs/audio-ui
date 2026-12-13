@@ -78,6 +78,17 @@ import {
   parameterFieldParts,
   parameterFieldSizes,
 } from "./portable-parameter-field.ts";
+import {
+  choiceFieldParts,
+  choiceFieldSizes,
+  selectFieldMenu,
+  selectFieldParts,
+  selectFieldSizes,
+  sliderFieldParts,
+  sliderFieldSizes,
+  switchFieldParts,
+  switchFieldSizes,
+} from "./portable-setting-fields.ts";
 import { plainSkinSheet, skinSheet } from "./skin-css.ts";
 import { writeIfChanged } from "./write-if-changed.ts";
 
@@ -852,6 +863,10 @@ const PORTABLE: [
   ["piano-roll", pianoRollParts, {}],
   ["transport", transportParts, {}],
   ["parameter-field", parameterFieldParts, parameterFieldSizes],
+  ["slider-field", sliderFieldParts, sliderFieldSizes],
+  ["choice-field", choiceFieldParts, choiceFieldSizes],
+  ["switch-field", switchFieldParts, switchFieldSizes],
+  ["select-field", selectFieldParts, selectFieldSizes, selectFieldMenu],
 ];
 await Promise.all(
   STYLES.flatMap((style) =>

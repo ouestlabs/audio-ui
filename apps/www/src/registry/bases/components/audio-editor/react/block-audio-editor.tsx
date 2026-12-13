@@ -199,6 +199,7 @@ import type { Parameter } from "@/models/parameter";
 import { positionOf } from "@/models/player";
 import { useChoice } from "@/models/react";
 import { ChoiceField } from "@/registry/bases/audio-ui/elements/choice-field";
+import { SelectField } from "@/registry/bases/audio-ui/elements/select-field";
 import { SliderField } from "@/registry/bases/audio-ui/elements/slider-field";
 import {
   Transport,
@@ -593,6 +594,15 @@ function SettingControl({
   value: number | string;
 }) {
   const { choices, max, min, name } = setting;
+  // The field writes a choice as the setting reads it, a string the field hands back.
+  const options = useMemo(
+    () =>
+      choices?.map((choice) => ({
+        label: formatValue(choice, setting),
+        value: String(choice),
+      })),
+    [choices, setting]
+  );
   // A choice reads as the field writes it: the setting takes the value it stands for.
   const choose = useCallback(
     (picked: string) => {
@@ -639,15 +649,20 @@ function SettingControl({
       />
     );
   }
-  if (choices) {
-    return (
+  if (options) {
+    // Past four values a field no longer holds them all: a menu does.
+    return options.length > 4 ? (
+      <SelectField
+        label={name}
+        onValueChange={choose}
+        options={options}
+        value={String(value)}
+      />
+    ) : (
       <ChoiceField
         label={name}
         onValueChange={choose}
-        options={choices.map((choice) => ({
-          label: formatValue(choice, setting),
-          value: String(choice),
-        }))}
+        options={options}
         value={String(value)}
       />
     );

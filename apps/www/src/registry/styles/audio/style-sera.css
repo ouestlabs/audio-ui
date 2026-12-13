@@ -699,6 +699,28 @@
     @apply min-w-6 px-1.5 font-mono text-muted-foreground outline-none transition-[color,background-color,box-shadow] duration-100 disabled:pointer-events-none motion-reduce:transition-none h-7 rounded-none in-data-[size=sm]:h-6 aria-checked:text-foreground aria-checked:underline aria-checked:underline-offset-4;
   }
 
+  /* MARK: Switch field (the row toggles the style's switch at its end, which shows the focus) */
+  .cn-switch-field {
+    @apply cursor-pointer select-none has-focus-visible:border-b-input;
+  }
+
+  .cn-switch-field-switch {
+    @apply relative z-1 shrink-0;
+  }
+
+  /* MARK: Select field (the row opens the style's menu of its values, the one it has at its end) */
+  .cn-select-field {
+    @apply cursor-pointer select-none text-start outline-none focus-visible:border-b-ring aria-expanded:border-b-ring;
+  }
+
+  .cn-select-field-value {
+    @apply relative z-1 flex min-w-0 items-center gap-1 font-mono text-foreground tabular-nums *:data-[slot=select-value]:truncate;
+  }
+
+  .cn-select-field-icon {
+    @apply size-3.5 shrink-0 text-muted-foreground;
+  }
+
   /* MARK: LED (lit, it glows in its tone; off, a dim dot) */
   .cn-led {
     @apply rounded-none bg-muted-foreground/25 shadow-inner transition-[background-color,box-shadow] duration-100 data-on:bg-current data-on:shadow-[0_0_0.375rem_currentColor] data-blink:data-on:animate-pulse motion-reduce:transition-none motion-reduce:data-blink:data-on:animate-none;

@@ -39,6 +39,65 @@ const [slope, setSlope] = useState("24");
 
 **Uncontrolled:** `defaultValue` alone. **Dense:** `size="sm"`, as a slider field's.
 
+### In Vue, Svelte and plain HTML
+
+ui-sdk's radio group, with the props of the React field: `label`, `options`, `value` or `defaultValue`, `size` and `disabled`, each value chosen as `valueChange` in Vue, `onValueChange` in Svelte. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/choice-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+```vue
+<ChoiceField label="Slope" :options="SLOPES" :value="slope" @value-change="setSlope" />
+```
+
+<ItemFiles name="choice-field-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<ChoiceField label="Slope" options={SLOPES} value={slope} onValueChange={setSlope} />
+```
+
+<ItemFiles name="choice-field-element-svelte" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+ui-sdk's elements in a `data-slot="choice-field"`, its name the group's label.
+
+```html
+<div data-slot="choice-field">
+  <span id="slope" data-slot="choice-field-label">Slope</span>
+  <ui-radio-group aria-labelledby="slope" default-value="24">
+    <ui-radio value="12">12</ui-radio>
+    <ui-radio value="24">24</ui-radio>
+    <ui-radio value="48">48</ui-radio>
+  </ui-radio-group>
+</div>
+
+<script type="module">
+  import "@ui-sdk/web/radio";
+
+  document
+    .querySelector('[data-slot="choice-field"] ui-radio-group')
+    .addEventListener("valuechange", (event) => console.log(event.detail.value));
+</script>
+```
+
+</TabsContent>
+
+</FrameworkTabs>
+
 ## API reference
 
 <TypeTable>

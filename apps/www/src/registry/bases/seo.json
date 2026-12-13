@@ -51,6 +51,16 @@
     "intro": "Browse {{count}} choice field components for audio/ui, built on top of shadcn/ui.",
     "title": "Choice field"
   },
+  "switch-field": {
+    "description": "Settings on or off drawn as fields: a name and the style's switch, a press anywhere in the field toggling it. {{count}} components.",
+    "intro": "Browse {{count}} switch field components for audio/ui, built on top of shadcn/ui.",
+    "title": "Switch field"
+  },
+  "select-field": {
+    "description": "Settings with many values drawn as fields: a name and the value chosen, a press opening the style's menu of the values. {{count}} components.",
+    "intro": "Browse {{count}} select field components for audio/ui, built on top of shadcn/ui.",
+    "title": "Select field"
+  },
   "meter": {
     "description": "Decibel meter components for monitoring stereo and multi-channel audio levels. {{count}} components.",
     "intro": "Browse {{count}} meter components for audio/ui, built on top of shadcn/ui.",

@@ -103,6 +103,18 @@ export const categories: CategoryDef[] = [
   },
   {
     description:
+      "Settings on or off drawn as fields: a name and the style's switch, a press anywhere in the field toggling it.",
+    label: "Switch field",
+    name: "switch-field",
+  },
+  {
+    description:
+      "Settings with many values drawn as fields: a name and the value chosen, a press opening the style's menu of the values.",
+    label: "Select field",
+    name: "select-field",
+  },
+  {
+    description:
       "Decibel meter components for monitoring stereo and multi-channel audio levels.",
     label: "Meter",
     name: "meter",
@@ -276,6 +288,8 @@ export const categoryGroups: { label: string; names: string[] }[] = [
       "parameter-field",
       "slider-field",
       "choice-field",
+      "switch-field",
+      "select-field",
       "hardware",
       "piano",
       "pad",
