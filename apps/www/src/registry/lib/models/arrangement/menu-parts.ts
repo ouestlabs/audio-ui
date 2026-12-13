@@ -44,10 +44,27 @@ export function make(
   return element;
 }
 
+const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"]';
+
 /**
- * A menu that opens at the pointer, over an arrangement and out of it, so the
- * arrangement's keys are not the menu's. Its items go in `content`; `closed` is
- * called each time it has closed, to give the keys back.
+ * Puts menus out of `root`, in the dialog it is in or else in the page: a
+ * modal dialog makes what is out of it inert, so a menu left in the page would
+ * show over it and take no press. Called again as a menu opens, since an
+ * arrangement can be moved into a dialog after it is bound.
+ */
+export function placeOver(root: Element, ...menus: readonly Element[]) {
+  const host = root.closest(DIALOG) ?? document.body;
+  for (const menu of menus) {
+    if (menu.parentNode !== host) {
+      host.appendChild(menu);
+    }
+  }
+}
+
+/**
+ * A menu that opens at the pointer, over an arrangement and out of it
+ * (`placeOver`), so the arrangement's keys are not the menu's. Its items go in
+ * `content`; `closed` is called each time it has closed, to give the keys back.
  */
 export function pointerMenu(label: string, closed: () => void) {
   const trigger = make("ui-menu-context-trigger", "fixed size-0");
@@ -55,7 +72,7 @@ export function pointerMenu(label: string, closed: () => void) {
   trigger.setAttribute("tabindex", "-1");
   const content = make("ui-menu-content", POPUP_CLASS);
   content.setAttribute("aria-label", label);
-  const element = make("ui-menu", "", [trigger, content]);
+  const element = make("ui-menu", "contents", [trigger, content]);
   element.setAttribute("data-agent-hidden", "");
   element.addEventListener("openchangecomplete", (event) => {
     if (!(event as CustomEvent<{ value: boolean }>).detail.value) {
@@ -65,15 +82,18 @@ export function pointerMenu(label: string, closed: () => void) {
   return {
     content,
     element,
+    // Once the parts are bound again: a menu that left the page with its dialog binds them in a microtask.
     openAt: ({ clientX, clientY }: MouseEvent) =>
-      trigger.dispatchEvent(
-        new MouseEvent("contextmenu", {
-          bubbles: false,
-          button: 2,
-          cancelable: true,
-          clientX,
-          clientY,
-        })
+      queueMicrotask(() =>
+        trigger.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: false,
+            button: 2,
+            cancelable: true,
+            clientX,
+            clientY,
+          })
+        )
       ),
   };
 }
@@ -143,8 +163,7 @@ const wornAs = (value: string) => {
  * what colour it is about; append `element` beside the menu's.
  */
 export function colorChoice(menu: HTMLElement, pick: (wanted: string) => void) {
-  const anchor = make("span", "pointer-events-none fixed size-0");
-  anchor.setAttribute("aria-hidden", "true");
+  let anchor = { x: 0, y: 0 };
   /** The colour of what the menu is open on, and the one its item was chosen for. */
   let now: string | null = null;
   let asked: string | null | undefined;
@@ -203,7 +222,7 @@ export function colorChoice(menu: HTMLElement, pick: (wanted: string) => void) {
   const content = make("ui-popover-content", PICKER_CLASS, [picker]);
   content.setAttribute("align", "start");
   content.setAttribute("side-offset", "4");
-  const popover = make("ui-popover", "", [content]) as UiPopoverElement;
+  const popover = make("ui-popover", "contents", [content]) as UiPopoverElement;
   popover.setAttribute("data-agent-hidden", "");
 
   // Its colour set as it opens is no choice of the person's.
@@ -244,13 +263,10 @@ export function colorChoice(menu: HTMLElement, pick: (wanted: string) => void) {
     );
   });
   return {
-    element: make("div", "contents", [anchor, popover]),
+    element: popover,
     item,
     prepare: ({ clientX, clientY }: MouseEvent, color: string | null) => {
-      Object.assign(anchor.style, {
-        left: `${clientX}px`,
-        top: `${clientY}px`,
-      });
+      anchor = { x: clientX, y: clientY };
       now = color;
     },
   };

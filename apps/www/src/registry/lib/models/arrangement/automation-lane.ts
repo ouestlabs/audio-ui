@@ -72,6 +72,7 @@ import {
   itemOf,
   make,
   POPUP_CLASS,
+  placeOver,
   pointerMenu,
   separator,
 } from "./menu-parts";
@@ -772,7 +773,7 @@ export function bindAutomation(
     overClipping,
     items.hideAll
   );
-  document.body.appendChild(menu);
+  placeOver(root, menu);
 
   /** The parameters' items, the lane's own checked, those with points marked. */
   const fillChoices = (lane: AutomationLane) => {
@@ -831,6 +832,7 @@ export function bindAutomation(
     opened = lane;
     fillChoices(lane);
     labelOf(lane.id)?.setAttribute("aria-expanded", "true");
+    placeOver(root, menu);
     openAt(at);
   };
   /** The menu under the parameter's button, as a press on it opens it. */

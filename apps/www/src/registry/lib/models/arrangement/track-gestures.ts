@@ -48,6 +48,7 @@ import {
   itemOf,
   make,
   POPUP_CLASS,
+  placeOver,
   pointerMenu,
   separator,
 } from "./menu-parts";
@@ -611,9 +612,7 @@ export function bindTracks(
       run("fit", undefined, "mouse")
     )
   );
-  document.body.appendChild(menu.element);
-  document.body.appendChild(menu.picker);
-  document.body.appendChild(under.element);
+  placeOver(root, menu.element, menu.picker, under.element);
   // The whole corner under the headers, the scrollbar's row and the time's over it (a lane and its top edge): a menu of the tracks to put at the end.
   const adding = make(
     "button",
@@ -825,6 +824,7 @@ export function bindTracks(
     const target = event.target as Element | null;
     if (target?.closest("[data-under-tracks]")) {
       event.preventDefault();
+      placeOver(root, under.element);
       under.openAt(event);
       return;
     }
@@ -849,6 +849,7 @@ export function bindTracks(
     const [first] = chosen;
     const same = chosen.every((track) => track.color === first?.color);
     const withTakes = chosen.filter((track) => (track.takes?.length ?? 0) > 0);
+    placeOver(root, menu.element, menu.picker);
     menu.open(event, {
       color: same && first ? (first.color ?? "none") : null,
       every: (flag) =>

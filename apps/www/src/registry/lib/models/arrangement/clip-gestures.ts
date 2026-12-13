@@ -32,6 +32,7 @@ import {
   itemOf,
   make,
   POPUP_CLASS,
+  placeOver,
   pointerMenu,
   separator,
 } from "./menu-parts";
@@ -393,8 +394,7 @@ export function bindClips(
     () => later(() => clips.loop(undefined, undefined, { source: "mouse" })),
     keepFocus
   );
-  document.body.appendChild(menu.element);
-  document.body.appendChild(menu.picker);
+  placeOver(root, menu.element, menu.picker);
 
   const key = (event: KeyboardEvent) => {
     const target = event.target as Element | null;
@@ -457,6 +457,7 @@ export function bindClips(
     const now = held(undefined);
     const [first] = now;
     const same = now.every((item) => item.color === first?.color);
+    placeOver(root, menu.element, menu.picker);
     menu.open(event, {
       active: now.some((item) => !item.muted),
       available: time.available(),
