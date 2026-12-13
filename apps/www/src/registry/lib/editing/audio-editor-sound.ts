@@ -13,6 +13,7 @@ import {
   renderScript,
   ScriptSound,
   type SoundChain,
+  type SoundLevels,
   type SoundSamples,
   type SoundStatement,
   type SoundStep,
@@ -333,7 +334,8 @@ const EMPTY = { channels: [new Float32Array(0)], cues: [], pauses: [] };
 export function listened(
   channels: readonly Float32Array[],
   sampleRate: number,
-  length: number
+  length: number,
+  levels?: SoundLevels
 ): Audio {
   const pauses = detectSilences(channels, sampleRate);
   const found = [
@@ -344,6 +346,7 @@ export function listened(
     channels,
     cues: found.sort((a, b) => a - b),
     duration: length / sampleRate,
+    ...(levels && { levels }),
     pauses,
   };
 }
@@ -388,8 +391,8 @@ export interface SoundReadings {
   rms: number;
   /** With two channels, how much quieter they are summed to mono, in dB (0 for one sound twice, -3 for two unrelated, -Infinity for one the other inverted); otherwise `null`. */
   summed: number | null;
-  /** Its loudest point between the samples too, in dBTP. */
-  truePeak: number;
+  /** Its loudest point between the samples too, in dBTP; `null` while it is read. */
+  truePeak: number | null;
 }
 
 /** The level in dB of a mean square. */
@@ -446,6 +449,44 @@ export function readingsOf(
     peak,
     peakAt: at / sampleRate,
     rms,
+    summed,
+    truePeak,
+  };
+}
+
+/** The power of a level in dB. */
+const powerOf = (db: number) => 10 ** (db / 10);
+
+/** What a sound reads from its `levels`, as the engine measured them as it made it, with its `truePeak` where it has been read: none of its samples is read again. */
+export function readingsFromLevels(
+  levels: SoundLevels,
+  truePeak: number | null
+): SoundReadings {
+  const [left, right] = levels.levels;
+  const stereo =
+    levels.levels.length === 2 && left !== undefined && right !== undefined
+      ? { left, right }
+      : null;
+  let summed: number | null = null;
+  if (stereo) {
+    // Summed to mono, the mean square is that of the channels apart and half what they share.
+    const apart = (powerOf(stereo.left) + powerOf(stereo.right)) / 2;
+    const shared =
+      (levels.correlation ?? 0) *
+      Math.sqrt(powerOf(stereo.left) * powerOf(stereo.right));
+    summed = apart > 0 ? powerDb((apart + shared) / 2 / apart) : 0;
+  }
+  return {
+    balance: stereo ? stereo.left - stereo.right : null,
+    correlation: stereo
+      ? Math.max(-1, Math.min(1, levels.correlation ?? 0))
+      : null,
+    crest: levels.peak - levels.rms,
+    levels: levels.levels,
+    loudness: levels.loudness,
+    peak: levels.peak,
+    peakAt: levels.peakAt,
+    rms: levels.rms,
     summed,
     truePeak,
   };
@@ -897,7 +938,14 @@ export function createSound({
     if (!output) {
       return null;
     }
-    const audio = listened(output.channels, output.sampleRate, output.length);
+    // What the sound is found to hold is read in a turn of its own: the page draws a frame between.
+    await new Promise((resolve) => setTimeout(resolve));
+    const audio = listened(
+      output.channels,
+      output.sampleRate,
+      output.length,
+      output.levels
+    );
     const steps = sounds[0]?.chain.steps ?? [];
     const rows = several ? await tracksOf(sounds) : null;
     if (asked !== text) {
@@ -1326,7 +1374,13 @@ export function createSound({
       sound.script = gain ? `${base}.gain(${gain})` : base;
       const played = await sound.run();
       const audio =
-        played && listened(played.channels, played.sampleRate, played.length);
+        played &&
+        listened(
+          played.channels,
+          played.sampleRate,
+          played.length,
+          played.levels
+        );
       if (!audio || document.text() !== text) {
         return null;
       }

@@ -183,6 +183,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { measureTruePeak } from "@/engine/analysis";
 import {
   type AudioFileFormat,
   decodeAudioChannels,
@@ -266,6 +267,7 @@ import {
   createSound,
   notesIn,
   type OpenedSound,
+  readingsFromLevels,
   readingsOf,
   type Sound,
   type SoundReadings,
@@ -2711,7 +2713,11 @@ function LevelFact({
       `${levelOf(readings.peak)}dBFS`,
       `at ${formatTime(readings.peakAt, 0.001)}`,
     ],
-    ["True peak", `${levelOf(readings.truePeak)}dBTP`, "between the samples"],
+    [
+      "True peak",
+      readings.truePeak === null ? "…" : `${levelOf(readings.truePeak)}dBTP`,
+      "between the samples",
+    ],
     ["RMS", `${levelOf(readings.rms)}dBFS`, "its mean level"],
     [
       "Crest",
@@ -3197,16 +3203,31 @@ function StatusBar({
   const rate = audio?.duration
     ? Math.round((audio.channels[0]?.length ?? 0) / audio.duration)
     : 0;
-  // Read once the sound is drawn: every sample is read.
+  // As the engine measured the sound as it made it, at once; its true peak read a part at a time, the page never waiting on it. A sound it did not make is read whole, once it is drawn.
   useEffect(() => {
     setReadings(null);
     if (!(audio && rate)) {
       return;
     }
-    const timer = setTimeout(() =>
-      setReadings(readingsOf(audio.channels, rate))
-    );
-    return () => clearTimeout(timer);
+    const { channels, levels } = audio;
+    let live = true;
+    if (levels) {
+      setReadings(readingsFromLevels(levels, null));
+      measureTruePeak(channels, rate, () => live)
+        .then((truePeak) => {
+          if (live && truePeak !== null) {
+            setReadings(readingsFromLevels(levels, truePeak));
+          }
+        })
+        .catch(() => undefined);
+    }
+    const timer = levels
+      ? undefined
+      : setTimeout(() => setReadings(readingsOf(channels, rate)));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [audio, rate]);
   const change = useCallback(
     (next: SoundChange, label: string) => {

@@ -18,6 +18,7 @@ export {
   renderScript,
   ScriptSound,
   type SoundCallInfo,
+  type SoundLevels,
   type SoundMarker,
   type SoundOutput,
   type SoundRegion,

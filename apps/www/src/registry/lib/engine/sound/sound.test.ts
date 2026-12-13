@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { stagesOf } from "./kept";
 import {
   FAMILIES,
   loadAudio,
@@ -107,6 +108,68 @@ describe("renderScript", () => {
       { "tone.wav": tone() }
     );
     expect(output.length).toBeGreaterThanOrEqual(RATE);
+  });
+
+  test("renders a script changed from the first step it changes, what each step before it made kept", async () => {
+    const audio = await loadAudio();
+    let counted = 0;
+    // A step that counts the samples it is given, as each time it is made.
+    audio.op("counted", (input: Float32Array[], output: Float32Array[]) => {
+      counted += input[0]?.length ?? 0;
+      for (const [index, channel] of input.entries()) {
+        output[index]?.set(channel);
+      }
+    });
+    const sources = { "tone.wav": tone() };
+    const quiet = await renderScript(
+      "audio('tone.wav').counted().gain(-6)",
+      sources
+    );
+    const once = counted;
+    expect(once).toBe(RATE);
+    const quieter = await renderScript(
+      "audio('tone.wav').counted().gain(-12)",
+      sources
+    );
+    expect(counted).toBe(once);
+    const [left = new Float32Array()] = quieter.channels;
+    expect(peakOf(left, 0, RATE)).toBeCloseTo(
+      peakOf(quiet.channels[0] ?? new Float32Array(), 0, RATE) / 2,
+      2
+    );
+    // Made again, nothing renders: the samples are those kept.
+    const again = await renderScript(
+      "audio('tone.wav').counted().gain(-12)",
+      sources
+    );
+    expect(again.channels).toBe(quieter.channels);
+    // A mark made after the steps renders none of them.
+    const marked = await renderScript(
+      "audio('tone.wav').counted().gain(-12).mark(0.5, 'Here')",
+      sources
+    );
+    expect(counted).toBe(once);
+    expect(marked.markers).toEqual([{ label: "Here", time: 0.5 }]);
+    // A step before it changed: it is made again.
+    await renderScript("audio('tone.wav').gain(-1).counted()", sources);
+    expect(counted).toBe(2 * once);
+  });
+
+  test("renders a copy and the pastes that read it together", async () => {
+    expect(
+      stagesOf([
+        ["gain", {}],
+        ["copy", {}],
+        ["gain", {}],
+        ["paste", {}],
+        ["fade", {}],
+      ])
+    ).toEqual([1, 4, 5]);
+    const output = await renderScript(
+      "audio('tone.wav').copy({ at: 0, d: 0.25 }).gain(-6).paste(0.5).fade(0.1)",
+      { "tone.wav": tone() }
+    );
+    expect(output.length).toBe(RATE * 1.25);
   });
 
   test("refuses a call that is not an edit, and one audio.js has not", async () => {

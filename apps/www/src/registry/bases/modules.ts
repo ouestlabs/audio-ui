@@ -285,8 +285,8 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "audio",
     ],
     description:
-      "A sound as a script of audio.js makes it: the script read into calls with nothing run, each call made by audio.js (gain, fades, cuts and moves, stretch, pitch, warp, spectral edits and repairs, and its generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound and a click track), several sounds heard together, played on the page's context where it is as the script changes, and its samples for a picture.",
-    files: ["index.ts", "script.ts", "sound.ts"],
+      "A sound as a script of audio.js makes it: the script read into calls with nothing run, each call made by audio.js (gain, fades, cuts and moves, stretch, pitch, warp, spectral edits and repairs, and its generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound and a click track), several sounds heard together, played on the page's context where it is as the script changes, and its samples for a picture, with how it reads. What each step made is kept, so a change renders from the first step it changes, a block at a time.",
+    files: ["index.ts", "kept.ts", "script.ts", "sound.ts"],
     modules: [],
   },
   time: {

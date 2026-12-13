@@ -160,6 +160,11 @@
         "summary": "Measures whole channels at once."
       },
       {
+        "kind": "function",
+        "name": "measureTruePeak",
+        "summary": "The true peak of whole channels in dBTP, as `measureLoudness` reads it, a part at a time, the page taking a turn after each, so that a long sound is measured without the page waiting on it."
+      },
+      {
         "kind": "interface",
         "name": "FoundNote",
         "summary": "A note a voice holds: its span, its pitch, and its pitch and level as it goes."
@@ -2102,7 +2107,7 @@
       {
         "kind": "function",
         "name": "renderScript",
-        "summary": "What a script comes to: its samples, as audio.js makes them."
+        "summary": "What a script comes to: its samples, as audio.js makes them, from what was kept of the steps it shares with a script made before."
       },
       {
         "kind": "class",
@@ -2116,13 +2121,18 @@
       },
       {
         "kind": "interface",
+        "name": "SoundLevels",
+        "summary": "How a sound reads, as audio.js measured it as it was made: from the stats it keeps of each block, none of it reading the samples again but the block its peak is in."
+      },
+      {
+        "kind": "interface",
         "name": "SoundMarker",
         "summary": "A moment a `mark(time, label)` step marks, where audio.js placed it once the steps after it were made: in seconds of the sound made."
       },
       {
         "kind": "interface",
         "name": "SoundOutput",
-        "summary": "What a script came to: its samples, a channel each, and how many there are of each; the moments and stretches its `mark()` steps marked, by time."
+        "summary": "What a script came to: its samples, a channel each, and how many there are of each; the moments and stretches its `mark()` steps marked, by time; how it reads, where the engine made it."
       },
       {
         "kind": "interface",
@@ -2147,7 +2157,7 @@
       {
         "kind": "function",
         "name": "soundOf",
-        "summary": "The sound a script makes: one alone, or several heard together, the others over the longest."
+        "summary": "The sound a script makes, its samples made: one alone, or several heard together, the others over the longest."
       }
     ],
     "from": "@/lib/engine/sound",

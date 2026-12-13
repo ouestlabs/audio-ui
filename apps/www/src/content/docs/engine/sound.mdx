@@ -71,4 +71,13 @@ sound.script = "audio('take.wav').gain(-3)"; // heard where it plays
 
 A number of seconds is silence to begin from, and audio.js's generators are calls on it: `audio(2).osc({ freq: 440 })`, `audio(3).noise({ color: 'pink' })`, `audio(5).chirp()`, `audio(2).pluck({ freq: 220 })`, `audio(3).modal({ freq: 440 })`, `audio(0.6).kick()`, `audio(0.6).sfx({ preset: 'coin' })`, `audio(4).rhythm({ bpm: 120 })`; `audio(0)` is an empty sound, a take goes into.
 
-audio.js loads with the first sound made, with its generators, so a page that makes none never loads it. Its edits run on the main thread: a long stretch or pitch takes a moment to render.
+audio.js loads with the first sound made, with its generators, so a page that makes none never loads it. Its edits run on the main thread, a block at a time: each step renders while the page takes a turn every 8 ms, so a long stretch takes its time without the page waiting on it, and a run a newer one replaces stops at its next turn.
+
+What each step made is kept, by audio.js's checkpoints (`keysOf`: the sound a chain opens and its edits up to the step, as written), so a script changed renders from the first step it changes: a call added at the end renders that call alone, a value typed in the last step that step alone, the same script made again nothing. What each step made at the last runs is kept within 256 MiB, the least lately used let go first, and what the slowest step of a chain made within 128 MiB, so an edit after a stretch renders from it. A copy or a cut renders with the pastes that read it. A `mark()` changes no samples: one added or moved after the steps renders none of them.
+
+```ts
+await renderScript("audio('take.wav').stretch(1.25).gain(-3)", sources); // the stretch, then the gain
+await renderScript("audio('take.wav').stretch(1.25).gain(-6)", sources); // the gain alone, on the stretch kept
+```
+
+What `renderScript` and `ScriptSound` give comes with how it reads (`levels`): its loudness, peak and where it is, RMS, each channel's level and how alike two channels are, as audio.js measured each block of it as it was made, so none of it reads the samples again. Its samples are those kept: read them, never write into them.

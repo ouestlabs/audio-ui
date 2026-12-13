@@ -473,6 +473,7 @@
   ],
   "engine-sound": [
     "lib/engine/sound/index.ts",
+    "lib/engine/sound/kept.ts",
     "lib/engine/sound/script.ts",
     "lib/engine/sound/sound.ts"
   ],

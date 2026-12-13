@@ -4,6 +4,7 @@ import {
   isChain,
   type SoundCallInfo,
   type SoundChain,
+  type SoundLevels,
   type SoundStep,
   type SoundValue,
 } from "@/engine/sound";
@@ -38,6 +39,8 @@ export interface Audio {
   duration: number;
   /** The gain line it was made with. */
   gainLine?: readonly WaveformGainPoint[];
+  /** How it reads, as the engine measured it as it made it: none where it was not made so. */
+  levels?: SoundLevels;
   /** Its silences, `[from, to]` in seconds. */
   pauses: readonly (readonly [number, number])[];
   /** The sounds it is a mix of, when there are several. */
