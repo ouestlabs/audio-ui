@@ -38,7 +38,7 @@ import {
   sayKeys,
   watchRows,
 } from "./gestures";
-import { itemOf, make, pointerMenu, separator } from "./menu-parts";
+import { itemOf, make, placeOver, pointerMenu, separator } from "./menu-parts";
 import { gridLineFrom } from "./selection-gestures";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
@@ -511,7 +511,7 @@ export function bindTakes(
     items.set(each.name, item);
     content.appendChild(item);
   }
-  document.body.appendChild(element);
+  placeOver(root, element);
 
   /** The take lanes' lanes marked while the draw mode is on, their pointer a crosshair. */
   const markDrawing = () => {
@@ -882,6 +882,7 @@ export function bindTakes(
       said.textContent =
         track?.audition === lane ? "Stop audition" : "Audition";
     }
+    placeOver(root, element);
     openAt(event);
   };
 
