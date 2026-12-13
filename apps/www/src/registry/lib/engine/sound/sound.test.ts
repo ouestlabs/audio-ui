@@ -126,6 +126,24 @@ describe("renderScript", () => {
     expect(made?.sound.stats).toEqual(measured.stats);
   });
 
+  test("opens a file measured a part at a time, as audio.js measures it whole", async () => {
+    const module = await import("audio");
+    const { default: audio } = module;
+    // Twenty seconds: several parts of the file, measured a turn apart.
+    const { channels } = tone(20);
+    const root = await createKept(module).open(channels, RATE);
+    expect(root.length).toBe(20 * RATE);
+    expect(root.stats).toEqual(
+      audio.from(channels, { sampleRate: RATE }).stats
+    );
+    const output = await renderScript("audio('tone.wav')", {
+      "tone.wav": tone(20),
+    });
+    expect(output.levels?.blocks.peaks.length).toBe(
+      Math.ceil((20 * RATE) / 1024)
+    );
+  });
+
   test("says the loudest sample of each block, across the channels, as audio.js measured it", async () => {
     const output = await renderScript("audio('tone.wav').gain(-6)", {
       "tone.wav": tone(3),
