@@ -1,3 +1,4 @@
+import { synthBuffer } from "@/engine/synth";
 import type { Tempo } from "@/engine/time";
 import {
   triggerHihat,
@@ -136,7 +137,7 @@ function bus(ctx: BaseAudioContext, mix: AudioNode, level: number, pan = 0) {
   return gain;
 }
 
-/** One short note: a triangle through a low-pass that closes as it dies, enough to carry an echo or a tail. */
+/** One short note: audio.js's plucked string, enough to carry an echo or a tail, its last moments faded so it never clicks where it ends. */
 function pluck(
   ctx: BaseAudioContext,
   destination: AudioNode,
@@ -144,19 +145,19 @@ function pluck(
   hertz: number,
   level: number
 ) {
-  const oscillator = ctx.createOscillator();
-  const filter = ctx.createBiquadFilter();
+  const source = ctx.createBufferSource();
+  source.buffer = synthBuffer(ctx, {
+    damp: 0.99,
+    duration: PLUCK_SECONDS,
+    freq: hertz,
+    kind: "pluck",
+  });
   const gain = ctx.createGain();
-  oscillator.type = "triangle";
-  oscillator.frequency.setValueAtTime(hertz, time);
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(4000, time);
-  filter.frequency.exponentialRampToValueAtTime(500, time + PLUCK_SECONDS);
   gain.gain.setValueAtTime(level, time);
-  gain.gain.exponentialRampToValueAtTime(SILENCE_FLOOR, time + PLUCK_SECONDS);
-  oscillator.connect(filter).connect(gain).connect(destination);
-  oscillator.start(time);
-  oscillator.stop(time + PLUCK_SECONDS);
+  gain.gain.setValueAtTime(level, time + PLUCK_SECONDS - 0.02);
+  gain.gain.linearRampToValueAtTime(0, time + PLUCK_SECONDS);
+  source.connect(gain).connect(destination);
+  source.start(time);
 }
 
 /** A bass note: a sine for the weight and a triangle an octave up for the body, so it is heard on a small speaker too. */

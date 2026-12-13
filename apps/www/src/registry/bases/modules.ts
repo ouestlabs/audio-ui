@@ -290,6 +290,17 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
     files: ["index.ts", "kept.ts", "script.ts", "sound.ts"],
     modules: [],
   },
+  synth: {
+    dependencies: [
+      "@audio/synth-drum",
+      "@audio/synth-pluck",
+      "@audio/synth-rhythm",
+    ],
+    description:
+      "audio.js's generators as sounds a context plays: a drum's membrane, noise and metal, a metronome's click and a plucked string, each rendered once for a sample rate and its settings, then kept.",
+    files: ["index.ts"],
+    modules: [],
+  },
   time: {
     dependencies: [],
     description:

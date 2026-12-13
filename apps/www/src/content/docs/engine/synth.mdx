@@ -1,0 +1,21 @@
+---
+title: synth
+description: "audio.js's generators as sounds a context plays: a drum's membrane, noise and metal, a metronome's click and a plucked string, rendered once and kept."
+---
+
+<Module from="@/lib/engine/synth" />
+
+## Usage
+
+`synthBuffer(context, voice)` is one of audio.js's generators as a buffer of `context`, to play from an `AudioBufferSourceNode`; `synthSamples(voice, sampleRate)` is its samples. A voice is its kind and settings: a `membrane` (a sine whose pitch falls by `drop` to `freq`, a kick or a tom), `noise` (a burst dying away, a snare's or a hat's body), `metal` (inharmonic squares, a cymbal), a `click` (a metronome's tone burst) or a `pluck` (a Karplus-Strong string). Each is rendered once for a sample rate and its settings, and kept: the 256 made last, the least lately used let go first.
+
+```ts
+import { synthBuffer } from "@/lib/engine/synth";
+
+const kick = context.createBufferSource();
+kick.buffer = synthBuffer(context, { drop: 2.75, duration: 0.3, freq: 40, kind: "membrane" });
+kick.connect(context.destination);
+kick.start(context.currentTime);
+```
+
+The drum machine's kit ([drum-synthesis](/docs/lib/drum-synthesis)), the metronome's click and the plucked line of the demo loop ([demo-sound](/docs/lib/demo-sound)) are made so.

@@ -1,3 +1,4 @@
+import { synthSamples } from "@/engine/synth";
 import type { Item } from "@/models/sequence";
 import type { ClipSource } from "@/models/sources";
 
@@ -5,15 +6,6 @@ import type { ClipSource } from "@/models/sources";
 const RATE = 22_050;
 const TEMPO = 120;
 const SECONDS_PER_BEAT = 60 / TEMPO;
-
-/** The same noise at every load, so a picture and a test see the same sound. */
-function noise(seed: number) {
-  let state = seed;
-  return () => {
-    state = (state * 1_664_525 + 1_013_904_223) % 4_294_967_296;
-    return state / 2_147_483_648 - 1;
-  };
-}
 
 /** A sound `beats` long, into which each hit is mixed from its beat. */
 function sound(beats: number) {
@@ -29,37 +21,52 @@ function sound(beats: number) {
   return { hit, samples };
 }
 
-/** The drums' beat, eight bars: a kick on every beat, a snare on two and four, a hat on every eighth. */
+/** Mixes `samples` into `into` from the beat `at`, `level` times as loud; a hat's first difference, high-passed, where `high`. */
+function mixIn(
+  into: Float32Array,
+  at: number,
+  samples: Float32Array,
+  { high = false, level = 1 } = {}
+) {
+  const from = Math.round(at * SECONDS_PER_BEAT * RATE);
+  const to = Math.min(into.length, from + samples.length);
+  for (let index = from; index < to; index += 1) {
+    const sample = samples[index - from] ?? 0;
+    const value = high ? sample - (samples[index - from - 1] ?? 0) : sample;
+    into[index] = (into[index] ?? 0) + level * value;
+  }
+}
+
+/** The drums' beat, eight bars, on audio.js's generators, each long enough to die away as a struck drum does: a kick on every beat, a snare on two and four, a hat on every eighth. */
 function beat(beats: number) {
-  const { hit, samples } = sound(beats);
-  const random = noise(7);
+  const { samples } = sound(beats);
+  const kick = synthSamples(
+    { amp: 0.9, drop: 2.3, duration: 0.6, freq: 45, kind: "membrane" },
+    RATE
+  );
+  const snare = synthSamples(
+    { amp: 0.45, duration: 0.44, kind: "noise", seed: 7 },
+    RATE
+  );
+  const snareTone = synthSamples(
+    { amp: 0.2, drop: 0.2, duration: 0.37, freq: 185, kind: "membrane" },
+    RATE
+  );
+  const hat = synthSamples(
+    { amp: 1, duration: 0.1, kind: "noise", seed: 11 },
+    RATE
+  );
   for (let at = 0; at < beats; at += 0.5) {
     const onBeat = at % 1 === 0;
     if (onBeat) {
-      hit(at, 0.35, (t) => {
-        const phase =
-          2 * Math.PI * (45 * t + (105 / 18) * (1 - Math.exp(-18 * t)));
-        return 0.9 * Math.sin(phase) * Math.exp(-9 * t);
-      });
+      mixIn(samples, at, kick);
     }
     if (at % 2 === 1) {
-      hit(
-        at,
-        0.25,
-        (t) =>
-          (0.45 * random() + 0.2 * Math.sin(2 * Math.PI * 185 * t)) *
-          Math.exp(-16 * t)
-      );
+      mixIn(samples, at, snare);
+      mixIn(samples, at, snareTone);
     }
     // An offbeat hat louder than one on the beat.
-    const loud = onBeat ? 0.12 : 0.22;
-    let last = 0;
-    hit(at, 0.06, (t) => {
-      const next = random();
-      const high = next - last;
-      last = next;
-      return loud * high * Math.exp(-70 * t);
-    });
+    mixIn(samples, at, hat, { high: true, level: onBeat ? 0.12 : 0.22 });
   }
   return samples;
 }

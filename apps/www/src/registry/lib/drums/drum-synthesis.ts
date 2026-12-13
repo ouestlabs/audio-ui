@@ -1,19 +1,24 @@
-const KICK_START_FREQ = 150;
-const KICK_END_FREQ = 40;
-const KICK_PITCH_DECAY = 0.15;
-const KICK_AMP_DECAY = 0.2;
+/**
+ * A drum kit and a metronome's click on audio.js's generators
+ * (`@/engine/synth`): each hit is audio.js's membrane, noise or click,
+ * rendered once and kept, then shaped and placed on the audio clock here, a
+ * snare's noise band-passed and a hat's high-passed.
+ */
 
-const SNARE_NOISE_DURATION = 0.2;
+import { type SynthVoice, synthBuffer } from "@/engine/synth";
+
+/** A kick's membrane falls to here, in hertz, from `1 + KICK_DROP` times it. */
+const KICK_FREQ = 40;
+const KICK_DROP = 2.75;
+const KICK_DECAY = 0.2;
+
 const SNARE_NOISE_FREQ = 1800;
-const SNARE_NOISE_DECAY = 0.15;
+const SNARE_DECAY = 0.15;
 const SNARE_TONE_FREQ = 180;
 const SNARE_TONE_DECAY = 0.05;
 
-const HIHAT_NOISE_DURATION = 0.05;
 const HIHAT_HIGHPASS_FREQ = 7000;
 const HIHAT_DECAY = 0.05;
-
-const SILENCE_FLOOR = 0.001;
 
 const CLICK_FREQ = 1000;
 const CLICK_ACCENT_FREQ = 1500;
@@ -27,140 +32,111 @@ export interface DrumOptions {
 
 const ratio = (tune = 0) => 2 ** (tune / 12);
 
-function createNoiseBuffer(
+/** Plays `voice` at `time` into `destination` at `level`, through `through` where it is given: its source, to stop. */
+function hit(
   ctx: BaseAudioContext,
-  duration: number
-): AudioBuffer {
-  const length = Math.floor(ctx.sampleRate * duration);
-  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-  const noise = Float32Array.from({ length }, () => Math.random() * 2 - 1);
-  buffer.copyToChannel(noise, 0);
-  return buffer;
+  destination: AudioNode,
+  time: number,
+  voice: SynthVoice,
+  { level = 1, through }: { level?: number; through?: AudioNode } = {}
+) {
+  const source = ctx.createBufferSource();
+  source.buffer = synthBuffer(ctx, voice);
+  const gain = ctx.createGain();
+  gain.gain.value = level;
+  if (through) {
+    source.connect(through).connect(gain);
+  } else {
+    source.connect(gain);
+  }
+  gain.connect(destination);
+  source.start(time);
+  return source;
+}
+
+/** A filter of `type` at `frequency`, for one hit. */
+function filterOf(
+  ctx: BaseAudioContext,
+  type: BiquadFilterType,
+  frequency: number
+) {
+  const filter = ctx.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = frequency;
+  return filter;
 }
 
 /**
- * A metronome's click at `time` on the audio clock, higher on the first beat
- * of a bar. Returns its oscillator: disconnect it to take back a click that has
- * not sounded yet.
+ * A metronome's click at `time` on the audio clock, audio.js's click, higher
+ * on the first beat of a bar. Returns its source: stop it to take back a click
+ * that has not sounded yet.
  */
 export function triggerClick(
   destination: AudioNode,
   time: number,
   accent: boolean
-): OscillatorNode {
-  const { context } = destination;
-  const oscillator = context.createOscillator();
-  const gain = context.createGain();
-  oscillator.frequency.setValueAtTime(
-    accent ? CLICK_ACCENT_FREQ : CLICK_FREQ,
-    time
-  );
-  gain.gain.setValueAtTime(0.0001, time);
-  gain.gain.exponentialRampToValueAtTime(CLICK_LEVEL, time + 0.002);
-  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.05);
-  oscillator.connect(gain).connect(destination);
-  oscillator.start(time);
-  oscillator.stop(time + 0.06);
-  return oscillator;
+): AudioBufferSourceNode {
+  return hit(destination.context, destination, time, {
+    amp: CLICK_LEVEL,
+    freq: accent ? CLICK_ACCENT_FREQ : CLICK_FREQ,
+    kind: "click",
+  });
 }
 
-/** Sine oscillator with a fast pitch sweep (150Hz→40Hz) and exponential amplitude decay, a classic 808-style kick. */
+/** audio.js's membrane: a sine whose pitch falls from 150 Hz to 40 Hz as it dies, a classic 808-style kick. */
 export function triggerKick(
   ctx: BaseAudioContext,
   destination: AudioNode,
   time: number,
-  { decay = KICK_AMP_DECAY, tune }: DrumOptions = {}
+  { decay = KICK_DECAY, tune }: DrumOptions = {}
 ): void {
-  const oscillator = ctx.createOscillator();
-  const gainNode = ctx.createGain();
-
-  oscillator.type = "sine";
-  oscillator.frequency.setValueAtTime(KICK_START_FREQ * ratio(tune), time);
-  oscillator.frequency.exponentialRampToValueAtTime(
-    KICK_END_FREQ * ratio(tune),
-    time + Math.min(KICK_PITCH_DECAY, decay)
-  );
-
-  gainNode.gain.setValueAtTime(1, time);
-  gainNode.gain.exponentialRampToValueAtTime(SILENCE_FLOOR, time + decay);
-
-  oscillator.connect(gainNode);
-  gainNode.connect(destination);
-
-  oscillator.start(time);
-  oscillator.stop(time + decay);
+  hit(ctx, destination, time, {
+    amp: 1,
+    drop: KICK_DROP,
+    duration: decay,
+    freq: KICK_FREQ * ratio(tune),
+    kind: "membrane",
+  });
 }
 
-/** Band-passed noise burst for body plus a short triangle "click" for attack transient. */
+/** audio.js's noise, band-passed, for the body, and a short membrane for the attack. */
 export function triggerSnare(
   ctx: BaseAudioContext,
   destination: AudioNode,
   time: number,
-  { decay = SNARE_NOISE_DECAY, tune }: DrumOptions = {}
+  { decay = SNARE_DECAY, tune }: DrumOptions = {}
 ): void {
-  const noiseSource = ctx.createBufferSource();
-  noiseSource.buffer = createNoiseBuffer(
+  hit(
     ctx,
-    Math.max(SNARE_NOISE_DURATION, decay)
+    destination,
+    time,
+    { amp: 1, duration: decay, kind: "noise" },
+    { through: filterOf(ctx, "bandpass", SNARE_NOISE_FREQ * ratio(tune)) }
   );
-
-  const noiseFilter = ctx.createBiquadFilter();
-  noiseFilter.type = "bandpass";
-  noiseFilter.frequency.value = SNARE_NOISE_FREQ * ratio(tune);
-
-  const noiseGain = ctx.createGain();
-  noiseGain.gain.setValueAtTime(1, time);
-  noiseGain.gain.exponentialRampToValueAtTime(SILENCE_FLOOR, time + decay);
-
-  noiseSource.connect(noiseFilter);
-  noiseFilter.connect(noiseGain);
-  noiseGain.connect(destination);
-
-  const oscillator = ctx.createOscillator();
-  oscillator.type = "triangle";
-  oscillator.frequency.setValueAtTime(SNARE_TONE_FREQ * ratio(tune), time);
-
-  const oscGain = ctx.createGain();
-  oscGain.gain.setValueAtTime(0.7, time);
-  oscGain.gain.exponentialRampToValueAtTime(
-    SILENCE_FLOOR,
-    time + SNARE_TONE_DECAY
-  );
-
-  oscillator.connect(oscGain);
-  oscGain.connect(destination);
-
-  noiseSource.start(time);
-  noiseSource.stop(time + decay);
-  oscillator.start(time);
-  oscillator.stop(time + SNARE_TONE_DECAY);
+  hit(ctx, destination, time, {
+    amp: 0.5,
+    drop: 0.5,
+    duration: SNARE_TONE_DECAY,
+    freq: SNARE_TONE_FREQ * ratio(tune),
+    kind: "membrane",
+  });
 }
 
-/** High-passed noise burst, a closed-hihat-style tick by default; a longer `decay`, such as 0.5 seconds, rings like an open hihat. */
+/** audio.js's noise, high-passed: a closed-hihat-style tick by default; a longer `decay`, such as 0.5 seconds, rings like an open hihat. */
 export function triggerHihat(
   ctx: BaseAudioContext,
   destination: AudioNode,
   time: number,
   { decay = HIHAT_DECAY, tune }: DrumOptions = {}
 ): void {
-  const noiseSource = ctx.createBufferSource();
-  noiseSource.buffer = createNoiseBuffer(
+  hit(
     ctx,
-    Math.max(HIHAT_NOISE_DURATION, decay)
+    destination,
+    time,
+    { amp: 1, duration: decay, kind: "noise", seed: 17 },
+    {
+      level: 0.6,
+      through: filterOf(ctx, "highpass", HIHAT_HIGHPASS_FREQ * ratio(tune)),
+    }
   );
-
-  const highpass = ctx.createBiquadFilter();
-  highpass.type = "highpass";
-  highpass.frequency.value = HIHAT_HIGHPASS_FREQ * ratio(tune);
-
-  const gainNode = ctx.createGain();
-  gainNode.gain.setValueAtTime(0.6, time);
-  gainNode.gain.exponentialRampToValueAtTime(SILENCE_FLOOR, time + decay);
-
-  noiseSource.connect(highpass);
-  highpass.connect(gainNode);
-  gainNode.connect(destination);
-
-  noiseSource.start(time);
-  noiseSource.stop(time + decay);
 }

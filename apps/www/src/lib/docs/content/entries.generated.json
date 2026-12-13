@@ -1537,7 +1537,7 @@
   },
   {
     "dependencies": [],
-    "description": "One-shot percussion synthesis (kick, snare, hihat) built from oscillators and noise bursts, each with its own tune and decay",
+    "description": "One-shot percussion on audio.js's generators (kick, snare, hihat, a metronome's click): its membrane and noise, rendered once and kept, then shaped and placed on the audio clock, each with its own tune and decay",
     "exports": [
       {
         "kind": "interface",
@@ -1547,22 +1547,22 @@
       {
         "kind": "function",
         "name": "triggerClick",
-        "summary": "A metronome's click at `time` on the audio clock, higher on the first beat of a bar."
+        "summary": "A metronome's click at `time` on the audio clock, audio.js's click, higher on the first beat of a bar."
       },
       {
         "kind": "function",
         "name": "triggerKick",
-        "summary": "Sine oscillator with a fast pitch sweep (150Hz→40Hz) and exponential amplitude decay, a classic 808-style kick."
+        "summary": "audio.js's membrane: a sine whose pitch falls from 150 Hz to 40 Hz as it dies, a classic 808-style kick."
       },
       {
         "kind": "function",
         "name": "triggerSnare",
-        "summary": "Band-passed noise burst for body plus a short triangle \"click\" for attack transient."
+        "summary": "audio.js's noise, band-passed, for the body, and a short membrane for the attack."
       },
       {
         "kind": "function",
         "name": "triggerHihat",
-        "summary": "High-passed noise burst, a closed-hihat-style tick by default; a longer `decay`, such as 0.5 seconds, rings like an open hihat."
+        "summary": "audio.js's noise, high-passed: a closed-hihat-style tick by default; a longer `decay`, such as 0.5 seconds, rings like an open hihat."
       }
     ],
     "files": [

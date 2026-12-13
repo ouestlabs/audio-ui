@@ -380,15 +380,19 @@ export function createArrangementPlayer(models: {
   // The notes begun whose end is not told yet: told once it comes within the scheduler's reach.
   let offs: { at: number; id: string; keys: KeysPlayer }[] = [];
   // The clicks scheduled and not over, the metronome's and the count-in's: a stop takes back those not heard yet.
-  const clicks = new Set<OscillatorNode>();
-  const counts = new Set<OscillatorNode>();
-  const takeBack = (set: Set<OscillatorNode>) => {
+  const clicks = new Set<AudioScheduledSourceNode>();
+  const counts = new Set<AudioScheduledSourceNode>();
+  const takeBack = (set: Set<AudioScheduledSourceNode>) => {
     for (const each of set) {
       each.disconnect();
     }
     set.clear();
   };
-  const click = (into: Set<OscillatorNode>, at: number, accent: boolean) => {
+  const click = (
+    into: Set<AudioScheduledSourceNode>,
+    at: number,
+    accent: boolean
+  ) => {
     if (!bus) {
       return;
     }
