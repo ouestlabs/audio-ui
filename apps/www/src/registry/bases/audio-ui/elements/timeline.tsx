@@ -621,10 +621,10 @@ function TimelineRegion({
         region={name}
         {...props}
       >
-        {/* Its true length against the ruler, while it is drawn wider to keep its handles apart. */}
+        {/* Its true length against the ruler, while it is drawn wider to keep its handles apart: half of it, and 32px. */}
         <span
           aria-hidden="true"
-          className="cn-timeline-region-extent pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/region:hidden"
+          className="cn-timeline-region-extent pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(200%-64px)] @min-[4rem]/region:hidden"
           data-slot="timeline-region-extent"
         />
         {children}

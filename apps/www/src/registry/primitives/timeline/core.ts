@@ -504,6 +504,37 @@ function layoutScale(element: HTMLElement) {
 
 const PRESS_SLOP_PX = 3;
 
+/** The width the lanes are shown in: the viewport's, past where they start. */
+const roomOf = ({ origin, width }: ViewportMetrics) => width - origin;
+
+/** Writes a lane's scale on it at each step of a zoom, which then renders nothing, and as the width shown changes. Returns how to stop. */
+function followScale(
+  el: HTMLElement,
+  { viewport }: Pick<TimelineApi, "viewport">,
+  store: Store<TimelineState>
+) {
+  let room = roomOf(viewport.get());
+  const paint = () => {
+    const { duration, frame } = store.get();
+    paintScale(el, frame.zoom, duration, room);
+  };
+  const offs = [
+    store.subscribe(paint),
+    viewport.subscribe(() => {
+      const now = roomOf(viewport.get());
+      if (now !== room) {
+        room = now;
+        paint();
+      }
+    }),
+  ];
+  return () => {
+    for (const off of offs) {
+      off();
+    }
+  };
+}
+
 const inField = (target: EventTarget | null) =>
   target instanceof HTMLInputElement ||
   target instanceof HTMLTextAreaElement ||
@@ -1139,7 +1170,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
           ...stateAttrs(state),
           "data-timeline-lane": "",
           style: css({
-            [UNIT_PROPERTY]: unitLength(api.latest().zoom, state.duration),
+            [UNIT_PROPERTY]: unitLength(
+              api.latest().zoom,
+              state.duration,
+              roomOf(api.viewport.get())
+            ),
             // What changes inside a lane is laid out and styled without the rest of the page.
             contain: "layout style",
             "overflow-x": "clip",
@@ -1153,12 +1188,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         }),
         bind: (el, part) => {
           part.api.lanes.add(el);
-          // The scale is written here on each step, so a zoom renders nothing.
-          const paint = () => {
-            const { duration, frame } = part.store.get();
-            paintScale(el, frame.zoom, duration);
-          };
-          const off = part.store.subscribe(paint);
+          const off = followScale(el, part.api, part.store);
           return () => {
             off();
             part.api.lanes.delete(el);
@@ -1358,7 +1388,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
           ...stateAttrs(state),
           "data-timeline-lane": "",
           style: css({
-            [UNIT_PROPERTY]: unitLength(api.latest().zoom, state.duration),
+            [UNIT_PROPERTY]: unitLength(
+              api.latest().zoom,
+              state.duration,
+              roomOf(api.viewport.get())
+            ),
             contain: "layout style",
             "overflow-x": "clip",
             position: "relative",
@@ -1372,12 +1406,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         }),
         bind: (el, part) => {
           part.api.lanes.add(el);
-          // The scale is written here on each step, so a zoom renders nothing.
-          const paint = () => {
-            const { duration, frame } = part.store.get();
-            paintScale(el, frame.zoom, duration);
-          };
-          const off = part.store.subscribe(paint);
+          const off = followScale(el, part.api, part.store);
           return () => {
             off();
             part.api.lanes.delete(el);

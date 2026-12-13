@@ -9,6 +9,7 @@ import {
   Outlet,
   redirect,
   Scripts,
+  useRouterState,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { preferencesScript } from "@ui-sdk/core";
@@ -117,12 +118,24 @@ function TranslatedPage() {
   return null;
 }
 
+/**
+ * Whether the page shows a component: it is not recorded then. The session
+ * recorder hears every change of the page, the demos' it leaves out among
+ * them, which costs a zoom of the arrangement frames.
+ */
+const showsComponent = () =>
+  document.querySelector('[data-slot="component-preview"]') !== null;
+
 function Analytics({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!(import.meta.env.PROD && posthogKey)) {
       return;
     }
-    const start = () => posthog.init(posthogKey, POSTHOG_OPTIONS);
+    const start = () =>
+      posthog.init(posthogKey, {
+        ...POSTHOG_OPTIONS,
+        disable_session_recording: showsComponent(),
+      });
     if (typeof requestIdleCallback === "function") {
       const id = requestIdleCallback(start, { timeout: 5000 });
       return () => cancelIdleCallback(id);
@@ -130,6 +143,20 @@ function Analytics({ children }: { children: React.ReactNode }) {
     const id = setTimeout(start, 2000);
     return () => clearTimeout(id);
   }, []);
+  const shown = useRouterState({
+    select: ({ resolvedLocation }) => resolvedLocation?.pathname,
+  });
+  useEffect(() => {
+    // Before it is loaded, its start reads the page itself.
+    if (!(shown && posthog.__loaded)) {
+      return;
+    }
+    if (showsComponent()) {
+      posthog.stopSessionRecording();
+    } else {
+      posthog.startSessionRecording();
+    }
+  }, [shown]);
 
   if (!(import.meta.env.PROD && posthogKey)) {
     return children;

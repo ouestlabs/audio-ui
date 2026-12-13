@@ -443,6 +443,8 @@ Every lane sets a `--timeline-unit` CSS variable, the width of one unit. Parts a
 <div style={{ left: "calc(var(--timeline-unit) * 12)", position: "absolute" }} />
 ```
 
+It is a share of the lane (`calc(100% / 32)`), so a zoom changes the lane's width and restyles nothing in it; in px when the timeline is zoomed to less than the room it has. Read it on a part placed right in the lane, where a percentage is the lane's; inside a clip, read `--clip-unit`.
+
 </ForFrameworks>
 
 <ForFrameworks only="react">

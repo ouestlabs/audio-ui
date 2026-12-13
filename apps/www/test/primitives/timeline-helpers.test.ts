@@ -134,3 +134,16 @@ describe("stores and sources", () => {
     expect(source.getSnapshot()).toBe(values);
   });
 });
+
+describe("a unit's width", () => {
+  it("is a share of the lane once its units fill the room, so a zoom changes the lane's width alone", () => {
+    expect(unitLength(null, 32, 400)).toBe("calc(100% / 32)");
+    expect(unitLength(20, 32, 400)).toBe("calc(100% / 32)");
+    expect(unitLength(40, 32, 400)).toBe("calc(100% / 32)");
+  });
+
+  it("is in px when the units leave room, or while the room is not known", () => {
+    expect(unitLength(10, 32, 400)).toBe("10px");
+    expect(unitLength(20, 32)).toBe("20px");
+  });
+});
