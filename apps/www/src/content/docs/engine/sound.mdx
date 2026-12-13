@@ -89,4 +89,4 @@ await renderScript("audio('take.wav').stretch(1.25).gain(-3)", sources); // the 
 await renderScript("audio('take.wav').stretch(1.25).gain(-6)", sources); // the gain alone, on the stretch kept
 ```
 
-What `renderScript` and `ScriptSound` give comes with how it reads (`levels`): its loudness, peak and where it is, RMS, each channel's level and how alike two channels are, as audio.js measured each block of it as it was made, so none of it reads the samples again. Its samples are those kept: read them, never write into them.
+What `renderScript` and `ScriptSound` give comes with how it reads (`levels`): its loudness, peak and where it is, RMS, each channel's level, how alike two channels are, and the loudest sample of each block (`blocks`, what [detectSilences](/docs/engine/analysis) finds the pauses in), as audio.js measured each block of it as it was made, so none of it reads the samples again. What each step made is measured so, a block at a time as it renders: keeping it takes no task of its own. Its samples are those kept: read them, never write into them.

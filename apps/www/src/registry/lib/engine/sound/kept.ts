@@ -1,6 +1,12 @@
-import type { AudioInstance, EditOp } from "audio";
+import type { AudioInstance, AudioStats, EditOp } from "audio";
 
 type AudioModule = typeof import("audio");
+
+/** What measures a sound's block stats as its blocks pass, as audio.js's own stores measure what they write (`audio.statSession`). */
+interface StatSession {
+  done: () => AudioStats;
+  page: (block: Float32Array[]) => unknown;
+}
 
 /** A `mark()` a chain makes, held apart from its edits, so that what each step made is kept by the edits alone: what it was given, and how many edits come before it. */
 export interface ChainMark {
@@ -115,8 +121,12 @@ const roomy = (
     return more;
   });
 
-/** A sound's samples, rendered a block at a time into room for as many as audio.js plans, the page taking its turns, and how long that took; null once `going()` says to stop. */
-async function samplesOf(sound: AudioInstance, going: () => boolean) {
+/** A sound's samples, rendered a block at a time into room for as many as audio.js plans, the page taking its turns, how long that took, and their block stats where `measured` measures them as they pass; null once `going()` says to stop. */
+async function samplesOf(
+  sound: AudioInstance,
+  going: () => boolean,
+  measured?: StatSession
+) {
   const pace = pacing(going);
   let channels: Float32Array[] = [];
   let length = 0;
@@ -134,19 +144,26 @@ async function samplesOf(sound: AudioInstance, going: () => boolean) {
     for (const [index, channel] of channels.entries()) {
       channel.set(block[index] ?? block[0] ?? [], length);
     }
+    measured?.page(block);
     length += size;
     if (!(await pace.go())) {
       return null;
     }
   }
+  const samples =
+    channels.length === 0
+      ? roomy([], sound.channels, 0, 0)
+      : channels.map((channel) =>
+          channel.length === length ? channel : channel.slice(0, length)
+        );
+  if (length === 0) {
+    // A sound of no length is measured as audio.js measures one: each stat there, empty.
+    measured?.page(samples);
+  }
   return {
     busy: pace.busy(),
-    channels:
-      channels.length === 0
-        ? roomy([], sound.channels, 0, 0)
-        : channels.map((channel) =>
-            channel.length === length ? channel : channel.slice(0, length)
-          ),
+    channels: samples,
+    stats: measured?.done(),
   };
 }
 
@@ -240,6 +257,33 @@ export function createKept({
   const names = new WeakMap<AudioInstance, string>();
   let named = 0;
   const nameOf = (root: AudioInstance) => names.get(root) ?? null;
+  /** What measures a step's output as it renders: its block stats, which audio.js reads with it then. */
+  const measuring = (sampleRate: number) =>
+    (
+      audio as unknown as { statSession: (rate: number) => StatSession }
+    ).statSession(sampleRate);
+  /** A sound over `channels`, measured as they rendered, as audio.js's own stores open one: its pages views of the channels, and none of it measured again. */
+  const soundOver = (
+    channels: Float32Array[],
+    sampleRate: number,
+    stats: AudioStats | undefined
+  ) => {
+    const length = channels[0]?.length ?? 0;
+    const size = audio.PAGE_SIZE;
+    return audio.from(
+      {
+        has: (index: number) => Promise.resolve(index * size < length),
+        read: (index: number) =>
+          Promise.resolve(
+            channels.map((channel) =>
+              channel.subarray(index * size, (index + 1) * size)
+            )
+          ),
+        write: () => Promise.resolve(),
+      },
+      { channels: channels.length, length, sampleRate, stats }
+    );
+  };
   const found = async (key: string | undefined) =>
     key === undefined
       ? null
@@ -277,7 +321,11 @@ export function createKept({
         current.run([type, options ? { ...options } : {}]);
       }
     }
-    const rendered = await samplesOf(current, making.going);
+    const rendered = await samplesOf(
+      current,
+      making.going,
+      measuring(current.sampleRate)
+    );
     if (!rendered) {
       return false;
     }
@@ -289,7 +337,7 @@ export function createKept({
     };
     const kept: Found = {
       meta,
-      sound: audio.from(rendered.channels, { sampleRate: current.sampleRate }),
+      sound: soundOver(rendered.channels, current.sampleRate, rendered.stats),
     };
     const key = making.keys[end];
     if (key !== undefined) {

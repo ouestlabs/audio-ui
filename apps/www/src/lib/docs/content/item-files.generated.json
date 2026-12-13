@@ -380,6 +380,7 @@
     "lib/engine/analysis/spectrum.ts",
     "lib/engine/analysis/stereo.ts",
     "lib/engine/analysis/tint.ts",
+    "lib/engine/analysis/turn.ts",
     "lib/engine/analysis/weighting.ts"
   ],
   "engine-device": [

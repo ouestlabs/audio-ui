@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
+import { renderScript } from "@/engine/sound";
 import {
   createAudition,
   createSound,
+  listened,
   readingsOf,
   stretchOf,
 } from "@/registry/lib/editing/audio-editor-sound";
@@ -589,5 +591,28 @@ describe("readingsOf", () => {
     expect(read.rms).toBe(Number.NEGATIVE_INFINITY);
     expect(read.correlation).toBe(0);
     expect(read.summed).toBe(0);
+  });
+});
+
+describe("listened", () => {
+  it("finds the same pauses and cues in the blocks audio.js measured as in the samples", async () => {
+    const rate = 8000;
+    // Three notes, a pause between each, and a stretch so quiet it is a pause too.
+    const samples = Float32Array.from({ length: 4 * rate }, (_, index) => {
+      const time = index / rate;
+      const note = [0.2, 1.4, 2.6].find((at) => time >= at && time < at + 0.6);
+      return note === undefined
+        ? 0.0001 * Math.sin(index)
+        : 0.6 * Math.exp(-(time - note) * 6) * Math.sin(index / 3);
+    });
+    const output = await renderScript("audio('notes.wav').gain(-3)", {
+      "notes.wav": { channels: [samples, samples.slice()], sampleRate: rate },
+    });
+    const { channels, length, levels } = output;
+    const fromBlocks = listened(channels, rate, length, levels);
+    const fromSamples = listened(channels, rate, length);
+    expect(fromBlocks.pauses).toEqual(fromSamples.pauses);
+    expect(fromBlocks.cues).toEqual(fromSamples.cues);
+    expect(fromBlocks.pauses.length).toBeGreaterThan(1);
   });
 });

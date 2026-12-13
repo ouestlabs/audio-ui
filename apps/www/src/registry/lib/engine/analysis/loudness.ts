@@ -12,6 +12,7 @@ import lufs from "@audio/loudness-lufs";
 import truepeak from "@audio/loudness-truepeak";
 import kWeighting from "@audio/weighting-k";
 import { peakDb } from "./level";
+import { turn } from "./turn";
 
 /** Targets in LUFS: what streaming services, podcasts and broadcast (EBU R 128) ask a file to be. */
 export const LOUDNESS_TARGETS = {
@@ -57,17 +58,6 @@ export function measureLoudness(
 const TRUE_PEAK_PART = 2 ** 15;
 /** How far either side of a sample the true peak's filter reads it from. */
 const TRUE_PEAK_TAPS = 48;
-
-/** A turn of the page's loop, a message posted to itself: a timer would wait 4 ms once nested. */
-const turn = () =>
-  new Promise<void>((resolve) => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => {
-      port1.close();
-      resolve();
-    };
-    port2.postMessage(null);
-  });
 
 /** `samples` faded in over their first `TRUE_PEAK_TAPS` where they `start` cut from the sound, and out over their last where they `end` so. */
 function faded(samples: Float32Array, start: boolean, end: boolean) {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import audio from "audio";
 import { detectSilences } from "./silence";
 
 const RATE = 48_000;
@@ -35,6 +36,36 @@ describe("detectSilences", () => {
       [0.51, 0.98],
       [2.01, 2.39],
     ]);
+  });
+
+  test("finds the same pauses from audio.js's block stats, the samples not read again", () => {
+    const left = phrases(3, [
+      [0.5, 1],
+      [2, 2.4],
+    ]);
+    const right = phrases(3, [
+      [0.4, 1.1],
+      [2, 2.6],
+    ]);
+    const { stats } = audio.from([left, right], { sampleRate: RATE });
+    const peaks = Float32Array.from(stats.min[0] ?? [], (_, block) =>
+      Math.max(
+        ...[0, 1].map((channel) =>
+          Math.max(
+            -(stats.min[channel]?.[block] ?? 0),
+            stats.max[channel]?.[block] ?? 0
+          )
+        )
+      )
+    );
+    const blocks = { peaks, size: stats.blockSize };
+    expect(detectSilences([left, right], RATE, { blocks })).toEqual(
+      detectSilences([left, right], RATE)
+    );
+    // Read from its blocks alone, a sound's samples are not read.
+    expect(
+      detectSilences([new Float32Array(left.length)], RATE, { blocks })
+    ).toEqual(detectSilences([left, right], RATE));
   });
 
   test("a pause shorter than 60 ms is no pause", () => {

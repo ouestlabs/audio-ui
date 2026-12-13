@@ -40,6 +40,8 @@ export interface SoundRegion {
 
 /** How a sound reads, as audio.js measured it as it was made: from the stats it keeps of each block, none of it reading the samples again but the block its peak is in. */
 export interface SoundLevels {
+  /** The loudest sample of each of its blocks (`size` frames, audio.js's), across its channels, as a gain: what `detectSilences` finds its pauses in (its `blocks`), its samples not read again. */
+  readonly blocks: { readonly peaks: Float32Array; readonly size: number };
   /** With two channels or more, how alike the first two are, from -1 to 1; with one, `null`. */
   readonly correlation: number | null;
   /** Each channel's RMS level, in dBFS. */
@@ -446,6 +448,23 @@ function peakAtOf(
   return at / sampleRate;
 }
 
+/** The loudest sample of each block of a sound, across its channels, from audio.js's block stats. */
+function blocksOf(stats: AudioStats | undefined) {
+  const lows = stats?.min ?? [];
+  const peaks = new Float32Array(lows[0]?.length ?? 0);
+  for (const [channel, low] of lows.entries()) {
+    const high = stats?.max[channel];
+    for (let block = 0; block < peaks.length; block += 1) {
+      peaks[block] = Math.max(
+        peaks[block] as number,
+        -(low[block] ?? 0),
+        high?.[block] ?? 0
+      );
+    }
+  }
+  return { peaks, size: stats?.blockSize ?? 0 };
+}
+
 /** How what a chain made reads, from audio.js's stats of it. */
 async function levelsOf({
   channels,
@@ -461,6 +480,7 @@ async function levelsOf({
     all.length > 1 ? sound.stat("correlation") : null,
   ]);
   return {
+    blocks: blocksOf(sound.stats),
     correlation,
     levels: [each].flat().map(dbOf),
     loudness: loudness as number,

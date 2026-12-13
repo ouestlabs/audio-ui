@@ -1,6 +1,7 @@
 import {
   detectSilences,
   detectTransients,
+  detectTransientsPaced,
   findNotes,
   measureLoudness,
   rmsDb,
@@ -14,6 +15,7 @@ import {
   ScriptSound,
   type SoundChain,
   type SoundLevels,
+  type SoundOutput,
   type SoundSamples,
   type SoundStatement,
   type SoundStep,
@@ -330,6 +332,32 @@ function createTrackSettings(
 /** A track with nothing left in it: it keeps its row. */
 const EMPTY = { channels: [new Float32Array(0)], cues: [], pauses: [] };
 
+/** The samples with what the engine finds in them, `transients` the moments its sounds start: its silences, found in the blocks `levels` measured where they cover it. */
+function heardIn(
+  channels: readonly Float32Array[],
+  sampleRate: number,
+  length: number,
+  levels: SoundLevels | undefined,
+  transients: readonly number[]
+): Audio {
+  const blocks = levels?.blocks;
+  const pauses = detectSilences(channels, sampleRate, {
+    blocks:
+      blocks && blocks.peaks.length * blocks.size >= length
+        ? blocks
+        : undefined,
+  });
+  return {
+    channels,
+    cues: [...transients, ...pauses.map(([from]) => from)].sort(
+      (a, b) => a - b
+    ),
+    duration: length / sampleRate,
+    ...(levels && { levels }),
+    pauses,
+  };
+}
+
 /** The samples with what the engine finds in them: where its sounds start, and its silences. */
 export function listened(
   channels: readonly Float32Array[],
@@ -337,18 +365,24 @@ export function listened(
   length: number,
   levels?: SoundLevels
 ): Audio {
-  const pauses = detectSilences(channels, sampleRate);
-  const found = [
-    ...detectTransients(channels, sampleRate),
-    ...pauses.map(([from]) => from),
-  ];
-  return {
+  return heardIn(
     channels,
-    cues: found.sort((a, b) => a - b),
-    duration: length / sampleRate,
-    ...(levels && { levels }),
-    pauses,
-  };
+    sampleRate,
+    length,
+    levels,
+    detectTransients(channels, sampleRate)
+  );
+}
+
+/** What `listened` finds in a script's output, its transients read a part at a time, the page taking its turns: `null` once `going()` says to stop. */
+async function listenedPaced(
+  { channels, length, levels, sampleRate }: SoundOutput,
+  going: () => boolean
+) {
+  const transients = await detectTransientsPaced(channels, sampleRate, going);
+  return (
+    transients && heardIn(channels, sampleRate, length, levels, transients)
+  );
 }
 
 /** The notes of a sound and of each of its tracks, the same while it is. */
@@ -889,7 +923,7 @@ export function createSound({
       const output = await renderScript(alone, sources).catch(() => null);
       let audio: Omit<Audio, "duration"> | null = null;
       if (output?.length) {
-        audio = listened(output.channels, output.sampleRate, output.length);
+        audio = await listenedPaced(output, () => true);
       } else if (output) {
         audio = EMPTY;
       }
@@ -922,33 +956,18 @@ export function createSound({
     },
     () => soundsNow().map(nameOf)
   );
-  const run = async () => {
-    const text = document.text();
-    asked = text;
-    const sounds = soundsNow();
-    if (sounds.length === 0) {
-      return null;
-    }
-    const several = sounds.length > 1;
-    sound.script = several ? mixOf(sounds, settings.get()) : text;
-    const output = await sound.run();
-    if (asked === text) {
-      refused = output ? "" : sound.error;
-    }
-    if (!output) {
-      return null;
-    }
-    // What the sound is found to hold is read in a turn of its own: the page draws a frame between.
+  /** What `output`, made of `sounds` as `text` writes them, holds, as the editor shows it: `null` once another run takes its place. */
+  const shownOf = async (
+    output: SoundOutput,
+    sounds: readonly SoundStatement[],
+    text: string
+  ) => {
+    // What the sound is found to hold is read from a turn of its own, a part at a time: the page draws a frame between.
     await new Promise((resolve) => setTimeout(resolve));
-    const audio = listened(
-      output.channels,
-      output.sampleRate,
-      output.length,
-      output.levels
-    );
+    const audio = await listenedPaced(output, () => asked === text);
     const steps = sounds[0]?.chain.steps ?? [];
-    const rows = several ? await tracksOf(sounds) : null;
-    if (asked !== text) {
+    const rows = sounds.length > 1 ? await tracksOf(sounds) : null;
+    if (!audio || asked !== text) {
       return null;
     }
     now = rows
@@ -960,6 +979,20 @@ export function createSound({
         };
     show(rows ? rows.markers : markersOf(output, steps));
     return now;
+  };
+  const run = async () => {
+    const text = document.text();
+    asked = text;
+    const sounds = soundsNow();
+    if (sounds.length === 0) {
+      return null;
+    }
+    sound.script = sounds.length > 1 ? mixOf(sounds, settings.get()) : text;
+    const output = await sound.run();
+    if (asked === text) {
+      refused = output ? "" : sound.error;
+    }
+    return output && shownOf(output, sounds, text);
   };
   const voice = createScrub({ context });
   let method: ScrubMethod | null = "hybrid";
@@ -1374,13 +1407,7 @@ export function createSound({
       sound.script = gain ? `${base}.gain(${gain})` : base;
       const played = await sound.run();
       const audio =
-        played &&
-        listened(
-          played.channels,
-          played.sampleRate,
-          played.length,
-          played.levels
-        );
+        played && (await listenedPaced(played, () => document.text() === text));
       if (!audio || document.text() !== text) {
         return null;
       }
