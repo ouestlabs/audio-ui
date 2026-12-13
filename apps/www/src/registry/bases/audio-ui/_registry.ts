@@ -1019,6 +1019,34 @@ export const audioUi: RegistryItem[] = [
   {
     dependencies: [...SDK, "class-variance-authority"],
     description:
+      "A setting on or off as a field: its name at the start, the style's switch at the end, a press anywhere in the field toggling it, shaped as the style's input.",
+    files: [
+      {
+        path: "audio-ui/elements/switch-field.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "switch-field",
+    registryDependencies: ["@shadcn/switch"],
+    type: "registry:ui",
+  },
+  {
+    dependencies: [...SDK, "@audio-ui/icons", "class-variance-authority"],
+    description:
+      "A setting with more values than a field holds: its name at the start, the value it has at the end, a press opening the style's menu of its values, shaped as the style's input.",
+    files: [
+      {
+        path: "audio-ui/elements/select-field.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "select-field",
+    registryDependencies: ["@shadcn/select"],
+    type: "registry:ui",
+  },
+  {
+    dependencies: [...SDK, "class-variance-authority"],
+    description:
       "A rocker switch, as on a mixer or a synth: two sides, the one pressed down sunk into the panel, upright or laid down, with a switch's role and keyboard.",
     files: [
       {

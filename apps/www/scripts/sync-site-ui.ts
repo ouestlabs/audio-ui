@@ -46,6 +46,7 @@ const SHADCN = [
   "skeleton",
   "slider",
   "spinner",
+  "switch",
   "tabs",
   "toggle",
   "toggle-group",

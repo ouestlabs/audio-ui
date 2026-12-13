@@ -1422,6 +1422,12 @@
     "components/audio-ui/scrubber.tsx",
     "components/audio-ui/scrubber-default.tsx"
   ],
+  "select-field-demo": [
+    "components/examples/select-field-demo.tsx"
+  ],
+  "select-field": [
+    "components/audio-ui/select-field.tsx"
+  ],
   "sequencer-demo": [
     "components/examples/sequencer-demo.tsx"
   ],
@@ -1513,6 +1519,12 @@
   ],
   "stutter-panel": [
     "components/audio-ui/devices/stutter/panel.tsx"
+  ],
+  "switch-field-demo": [
+    "components/examples/switch-field-demo.tsx"
+  ],
+  "switch-field": [
+    "components/audio-ui/switch-field.tsx"
   ],
   "synced-rate": [
     "lib/synced-rate.ts"

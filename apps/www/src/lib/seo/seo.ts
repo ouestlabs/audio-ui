@@ -63,6 +63,8 @@ const CANONICAL_COMPONENT_DOC_SLUGS = [
   "parameter-field",
   "slider-field",
   "choice-field",
+  "switch-field",
+  "select-field",
   "led",
   "lcd",
   "value-display",
