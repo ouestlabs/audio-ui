@@ -2,6 +2,7 @@ import type { ChoiceParameter, ToggleParameter } from "@/engine/device";
 import { SCRUB_METHODS, type ScrubMethod } from "@/engine/scrub";
 import {
   isChain,
+  type PlannedEdit,
   type SoundCallInfo,
   type SoundChain,
   type SoundLevels,
@@ -13,8 +14,10 @@ import { createParameter } from "@/models/parameter";
 import type { WaveformClip } from "@/registry/primitives/waveform/clip";
 import {
   describeEdit,
+  FADE_CURVES,
   overOf,
   type WaveformEdit,
+  type WaveformFadeCurve,
 } from "@/registry/primitives/waveform/edits";
 import type { WaveformGainPoint } from "@/registry/primitives/waveform/gain-line";
 import {
@@ -715,6 +718,195 @@ export const stepEditOf = (
   type: "calls",
 });
 
+/** The calls whose marks need what audio.js plans of them on the sound they take: where a trim cuts, the gain a normalize takes. */
+export const PLANNED_CALLS: ReadonlySet<string> = new Set([
+  "normalize",
+  "shrink",
+  "trim",
+]);
+
+/** A call's numbers and words in their order, and the options it ends with. */
+function argumentsOf({ call }: Pick<SoundStep, "call">) {
+  const values = call.args.filter(
+    (arg): arg is number | string =>
+      typeof arg === "number" || typeof arg === "string"
+  );
+  const options = call.args.findLast(isOptions);
+  return { options: isOptions(options) ? options : {}, values };
+}
+
+/** A fade's ramps, as audio.js reads its arguments: `fade(in, out?, curve?)`, a negative one a fade out, each from `at` where it is given, else at the start or the end. */
+function fadeGuides(
+  step: Pick<SoundStep, "call">,
+  duration: number
+): WaveformGuide[] {
+  const { options, values } = argumentsOf(step);
+  const [into, out] = values;
+  const named = [options.curve, ...values.slice(1)].find(
+    (each): each is WaveformFadeCurve =>
+      typeof each === "string" &&
+      FADE_CURVES.includes(each as WaveformFadeCurve)
+  );
+  const at = typeof options.at === "number" ? options.at : null;
+  const ramp = (
+    length: number,
+    edge: "in" | "out",
+    from: number
+  ): WaveformGuide => ({
+    curve: named ?? "linear",
+    edge,
+    range: [from, from + length],
+    taken: true,
+    type: "fade",
+  });
+  const guides: WaveformGuide[] = [];
+  if (typeof into === "number" && into > 0) {
+    guides.push(ramp(into, "in", at ?? 0));
+  } else if (typeof into === "number" && into < 0) {
+    guides.push(ramp(-into, "out", at ?? duration + into));
+  }
+  if (typeof out === "number" && out !== 0) {
+    guides.push(ramp(Math.abs(out), "out", duration - Math.abs(out)));
+  }
+  return guides;
+}
+
+/** What goes of a sound `duration` long when only `[from, to]` is kept. */
+const cutAround = (
+  [from, to]: readonly [number, number],
+  duration: number
+): WaveformGuide[] => [
+  ...(from > 0 ? [{ range: [0, from] as const, type: "cut" as const }] : []),
+  ...(to < duration
+    ? [{ range: [to, duration] as const, type: "cut" as const }]
+    : []),
+];
+
+/** What audio.js plans a step to cut: a crop's two ends, a removal's stretch. */
+const plannedCuts = (planned: readonly PlannedEdit[], duration: number) =>
+  planned.flatMap(([type, { at, duration: length }]): WaveformGuide[] => {
+    if (typeof at !== "number" || typeof length !== "number") {
+      return [];
+    }
+    if (type === "crop") {
+      return cutAround([at, at + length], duration);
+    }
+    return type === "remove" ? [{ range: [at, at + length], type: "cut" }] : [];
+  });
+
+/** The level a step leaves a stretch at, from `from` dB at its peak: a gain's, audio.js's planned gain of a normalize held under its ceiling. */
+function levelAfter(
+  step: Pick<SoundStep, "call">,
+  from: number,
+  planned: readonly PlannedEdit[] | null
+) {
+  if (step.call.name === "gain") {
+    const { options, values } = argumentsOf(step);
+    const [gain] = values;
+    if (typeof gain !== "number") {
+      return null;
+    }
+    return options.unit === "linear"
+      ? from + 20 * Math.log10(Math.abs(gain))
+      : from + gain;
+  }
+  const gain = planned?.find(([type]) => type === "gain")?.[1].value;
+  const ceiling = planned?.find(([type]) => type === "ceiling")?.[1].limit;
+  if (typeof gain !== "number") {
+    return null;
+  }
+  return typeof ceiling === "number"
+    ? Math.min(from + gain, ceiling)
+    : from + gain;
+}
+
+/** Where a removal goes: its `at` and length as written, else the stretch its options say. */
+function removedOf(
+  step: Pick<SoundStep, "call">,
+  range: readonly [number, number]
+): WaveformGuide[] {
+  const [at, length] = argumentsOf(step).values;
+  const cut =
+    typeof at === "number" && typeof length === "number"
+      ? ([at, at + length] as const)
+      : range;
+  return [{ range: cut, type: "cut" }];
+}
+
+/** What a gain or a normalize leaves a stretch at: the peak it was and the one after, what is between veiled; silence as what goes. `null` in silence, or where it is not known. */
+function levelGuides(
+  step: SoundStep,
+  range: readonly [number, number],
+  { duration, peakOf, planned }: StepMeasures
+): WaveformGuide[] | null {
+  const from = peakOf(range);
+  const db = from === null ? null : levelAfter(step, from, planned);
+  if (from === null || db === null) {
+    return null;
+  }
+  const whole = range[0] <= 0 && range[1] >= duration;
+  return Number.isFinite(db)
+    ? [{ db, from, ...(whole ? {} : { range }), type: "level" }]
+    : [{ range, type: "cut" }];
+}
+
+/** What a step is measured by, to mark it over the sound it takes. */
+interface StepMeasures {
+  /** How long the sound it takes is, in seconds. */
+  duration: number;
+  /** The sound's peak over a stretch, in dB; `null` in silence. */
+  peakOf: (range: readonly [number, number]) => number | null;
+  /** What audio.js plans of the step on that sound (`plannedOf`), for the calls of `PLANNED_CALLS`. */
+  planned: readonly PlannedEdit[] | null;
+}
+
+/** The marks of the steps that say what they do, by their call: `null` for any other. */
+function marksOf(
+  step: SoundStep,
+  range: readonly [number, number],
+  measures: StepMeasures
+): WaveformGuide[] | null {
+  const { duration, planned } = measures;
+  switch (step.call.name) {
+    case "fade":
+      return fadeGuides(step, duration);
+    case "crop":
+      return cutAround(range, duration);
+    case "remove":
+      return removedOf(step, range);
+    case "trim":
+    case "shrink":
+      return planned ? plannedCuts(planned, duration) : null;
+    case "normalize":
+      return levelGuides(step, range, measures);
+    case "gain":
+      return linePointsOf(step) ? null : levelGuides(step, range, measures);
+    default:
+      return null;
+  }
+}
+
+/**
+ * What a step does, as marks over the sound it takes, as audio.js's editor
+ * shows a step whose settings are open: a gain or a normalize as the peak it
+ * was and the one it leaves, what is between them veiled; a fade as its
+ * ramps, what they take off veiled; a trim, a crop or a removal as what
+ * goes. Any other step marks the stretch it is over, by its name and what it
+ * is set to.
+ */
+export function stepGuides(
+  step: SoundStep,
+  measures: StepMeasures
+): WaveformGuide[] {
+  const range = rangeOfStep(step, measures.duration);
+  const marked = marksOf(step, range, measures);
+  if (marked) {
+    return marked;
+  }
+  const { label, said } = stepFace(step);
+  return [{ label: said ? `${label} ${said}` : label, range, type: "range" }];
+}
+
 /** The points of a gain written as a line, `.gain({ t, v })`; none for any other step. */
 export function linePointsOf({
   call,
@@ -843,6 +1035,8 @@ export function createGuides(edits: {
 }) {
   let guided: Guided = "agent";
   let guides: readonly WaveformGuide[] = [];
+  /** Whether the marks stay as the script changes: those of a step whose settings are open, made again by what shows them. */
+  let pinned = false;
   const listeners = new Set<() => void>();
   const set = (next: readonly WaveformGuide[]) => {
     if (next.length || guides.length) {
@@ -853,7 +1047,11 @@ export function createGuides(edits: {
     }
   };
   // Made again or taken back, the sound is not the one they were over.
-  edits.subscribe(() => set([]));
+  edits.subscribe(() => {
+    if (!pinned) {
+      set([]);
+    }
+  });
   return {
     by: (next: Guided) => {
       guided = next;
@@ -861,6 +1059,10 @@ export function createGuides(edits: {
     },
     clear: () => set([]),
     get: () => guides,
+    /** Keeps the marks as the script changes, or lets a change take them off again. */
+    pin: (on: boolean) => {
+      pinned = on;
+    },
     /** Marks `edit`, made by `source` in the sound as `audio` was. */
     mark: (edit: AskedEdit, source: string, audio: Audio | null) => {
       if (guided === "off" || (guided === "agent" && source !== "agent")) {

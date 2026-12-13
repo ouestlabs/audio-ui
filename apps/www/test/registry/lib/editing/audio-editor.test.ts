@@ -16,6 +16,7 @@ import {
   rangeOfStep,
   settingsChange,
   stepEditOf,
+  stepGuides,
   wordsOfEdit,
 } from "@/registry/lib/editing/audio-editor";
 import { createScriptDocument } from "@/registry/lib/editing/script-document";
@@ -667,4 +668,83 @@ it("takes back what the agent wrote, and keeps a hand's steps, as the history's 
   expect(script.text()).toBe("audio('a.wav')\n  .gain(3)");
   script.history.undo();
   expect(script.text()).toBe("audio('a.wav')\n  .gain(3)\n  .fade(0.5)");
+});
+
+describe("what a step does, over the sound it takes", () => {
+  /** The marks of the one step of `call`, over 6 s whose peak is -6 dB everywhere. */
+  const marksOf = (
+    call: string,
+    planned: Parameters<typeof stepGuides>[1]["planned"] = null
+  ) => {
+    const [step] = stepsIn(`audio('a.wav').${call}`);
+    if (!step) {
+      throw new Error("no step");
+    }
+    return stepGuides(step, { duration: 6, peakOf: () => -6, planned });
+  };
+
+  it("draws a fade's ramps where audio.js puts them: in at the start, out at the end, a negative one an out, `at` placing it", () => {
+    expect(marksOf("fade(1, 2, 'cos')")).toEqual([
+      { curve: "cos", edge: "in", range: [0, 1], taken: true, type: "fade" },
+      { curve: "cos", edge: "out", range: [4, 6], taken: true, type: "fade" },
+    ]);
+    expect(marksOf("fade(-0.5)")).toEqual([
+      {
+        curve: "linear",
+        edge: "out",
+        range: [5.5, 6],
+        taken: true,
+        type: "fade",
+      },
+    ]);
+    expect(marksOf("fade(0.5, { at: 2, curve: 'exp' })")).toEqual([
+      { curve: "exp", edge: "in", range: [2, 2.5], taken: true, type: "fade" },
+    ]);
+  });
+
+  it("draws a gain or a normalize as the peak it was and the one it leaves, audio.js's planned gain held under its ceiling", () => {
+    expect(marksOf("gain(-3)")).toEqual([{ db: -9, from: -6, type: "level" }]);
+    expect(marksOf("gain(-3, { at: 1, d: 2 })")).toEqual([
+      { db: -9, from: -6, range: [1, 3], type: "level" },
+    ]);
+    expect(marksOf("normalize(-1)", [["gain", { value: 5 }]])).toEqual([
+      { db: -1, from: -6, type: "level" },
+    ]);
+    expect(
+      marksOf("normalize(-14, 'lufs')", [
+        ["gain", { value: 9 }],
+        ["ceiling", { limit: -1 }],
+      ])
+    ).toEqual([{ db: -1, from: -6, type: "level" }]);
+    // Silenced, a stretch goes.
+    expect(marksOf("gain(-Infinity, { at: 1, d: 2 })")).toEqual([
+      { range: [1, 3], type: "cut" },
+    ]);
+  });
+
+  it("draws what a trim, a crop or a removal takes away", () => {
+    expect(
+      marksOf("trim(-40)", [["crop", { at: 0.5, duration: 4.5 }]])
+    ).toEqual([
+      { range: [0, 0.5], type: "cut" },
+      { range: [5, 6], type: "cut" },
+    ]);
+    expect(marksOf("crop({ at: 1, d: 2 })")).toEqual([
+      { range: [0, 1], type: "cut" },
+      { range: [3, 6], type: "cut" },
+    ]);
+    expect(marksOf("remove({ at: 1, d: 0.5 })")).toEqual([
+      { range: [1, 1.5], type: "cut" },
+    ]);
+  });
+
+  it("marks any other step's stretch by its name and what it is set to", () => {
+    expect(marksOf("highpass(80, { at: 1, d: 2 })")).toEqual([
+      { label: "Highpass 80Hz", range: [1, 3], type: "range" },
+    ]);
+    // A trim audio.js has not planned is marked so too.
+    expect(marksOf("trim(-40)")).toEqual([
+      { label: "Trim silence −40dB", range: [0, 6], type: "range" },
+    ]);
+  });
 });

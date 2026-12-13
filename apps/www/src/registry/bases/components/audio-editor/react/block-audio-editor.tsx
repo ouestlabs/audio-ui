@@ -392,6 +392,28 @@ const GENERATORS: readonly {
   },
 ];
 
+/** A recording audio.js serves with its samples, fetched from its site when chosen: its name, the file it opens as, who made it and under what licence. */
+interface Recording {
+  /** Who made it, as the item's hint says it. */
+  by: string;
+  /** Who made it, where, and its licence, in full. */
+  credit: string;
+  file: string;
+  name: string;
+  url: string;
+}
+
+/** The recordings the sound's menu offers beside audio.js's chime. */
+const RECORDINGS: readonly Recording[] = [
+  {
+    by: "Kevin MacLeod",
+    credit: "Kevin MacLeod (incompetech.com), CC BY 4.0",
+    file: "local-forecast.mp3",
+    name: "Local Forecast",
+    url: "https://audio.js.org/samples/music/modern/local-forecast.mp3",
+  },
+];
+
 /** What a menu item says at its end, after its name. */
 function Hint({ children }: { children: string }) {
   return (
@@ -423,19 +445,40 @@ function GeneratorItem({
   );
 }
 
+/** A recording, as an item of the sound's menu: its name, who made it and its licence. */
+function RecordingItem({
+  onFetch,
+  recording,
+}: {
+  onFetch: (recording: Recording) => void;
+  recording: Recording;
+}) {
+  const fetchIt = useCallback(() => onFetch(recording), [onFetch, recording]);
+  return (
+    <DropdownMenuItem onSelect={fetchIt} title={recording.credit}>
+      <NoteIcon className="size-4" />
+      {recording.name}
+      <Hint>{recording.by}</Hint>
+    </DropdownMenuItem>
+  );
+}
+
 /**
  * The sound's name, which opens what the editor can open in its place: a
- * file, an empty sound, audio.js's chime, or one of audio.js's generators.
- * The transport records.
+ * file, an empty sound, audio.js's chime, a recording audio.js serves, or
+ * one of audio.js's generators. The transport records.
  */
 function SoundMenu({
   name,
   onChoose,
+  onFetch,
   onOpen,
 }: {
   name: string;
   /** File… is pressed: a file is chosen. */
   onChoose: () => void;
+  /** A recording is chosen, to fetch and open. */
+  onFetch: (recording: Recording) => void;
   onOpen: (opened: OpenedSound) => void;
 }) {
   const empty = useCallback(
@@ -480,6 +523,13 @@ function SoundMenu({
             Chime
             <Hint>audio.js's sample</Hint>
           </DropdownMenuItem>
+          {RECORDINGS.map((recording) => (
+            <RecordingItem
+              key={recording.file}
+              onFetch={onFetch}
+              recording={recording}
+            />
+          ))}
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <SynthIcon className="size-4" />
@@ -1464,6 +1514,11 @@ function ChainRow({
     },
     [move, pills, pillsHere]
   );
+  // The step whose settings are open is inspected: the sound before it drawn, its marks over it.
+  useEffect(() => {
+    sound.inspect(open);
+  }, [open, sound]);
+  useEffect(() => () => sound.inspect(null), [sound]);
   const openAt = useCallback((index: number | null) => {
     // A drag ends with no settings opened.
     if (index !== null && dragged.current) {
@@ -1671,6 +1726,20 @@ function useEdited({ document, opened }: Sound) {
     subscribe,
     () => document.text() !== opened.get().script,
     () => false
+  );
+}
+
+/** The sound before the step inspected, while one is: what the picture draws and the status bar reads in place of the sound. */
+function useInspection(sound: Sound | null) {
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      sound?.inspection.subscribe(listener) ?? (() => undefined),
+    [sound]
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => sound?.inspection.get() ?? null,
+    () => null
   );
 }
 
@@ -4344,6 +4413,10 @@ export default function BlockAudioEditor() {
   const [before, setBefore] = useState<number | null>(null);
   /** The step whose difference plays alone, by its place among the steps; `null` for none. */
   const [difference, setDifference] = useState<number | null>(null);
+  // While a step's settings are open, the sound before it, drawn and read in place of the sound; not while Before or a difference plays.
+  const inspection = useInspection(sound);
+  const inspecting = before === null && difference === null ? inspection : null;
+  const drawn = inspecting ?? shown;
   // How many times the script was made, and what was wrong the last time: the code says it and marks it again after each.
   const [runs, setRuns] = useState(0);
   const [problem, setProblem] = useState("");
@@ -4371,6 +4444,28 @@ export default function BlockAudioEditor() {
       }
     },
     [sound]
+  );
+  // A recording audio.js serves, fetched from its site and opened as a file of the person's own is.
+  const fetchRecording = useCallback(
+    async ({ file, name, url }: Recording) => {
+      setNotice(`Opening ${name}…`);
+      try {
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(response.statusText);
+        }
+        await open(new File([await response.blob()], file));
+      } catch {
+        setNotice(`${name} could not be fetched`);
+      }
+    },
+    [open]
+  );
+  const fetchIt = useCallback(
+    (recording: Recording) => {
+      fetchRecording(recording).catch(() => undefined);
+    },
+    [fetchRecording]
   );
   const input = useRef<HTMLInputElement>(null);
   const choose = useCallback(() => input.current?.click(), []);
@@ -4804,6 +4899,7 @@ export default function BlockAudioEditor() {
             <SoundMenu
               name={opened.name}
               onChoose={choose}
+              onFetch={fetchIt}
               onOpen={openOther}
             />
           </Bar>
@@ -4846,10 +4942,10 @@ export default function BlockAudioEditor() {
       <div className="flex min-h-0 flex-1 flex-col @3xl/editor:flex-row">
         <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
           {sound ? <MakingLine sound={sound} /> : null}
-          {sound && shown ? (
+          {sound && drawn ? (
             <Picture
               apart={apart}
-              audio={shown}
+              audio={drawn}
               commands={commands}
               loop={loop}
               markers={markers}
@@ -4883,7 +4979,7 @@ export default function BlockAudioEditor() {
         ) : null}
       </div>
       <StatusBar
-        audio={audio}
+        audio={inspecting ?? audio}
         notice={notice}
         sound={sound}
         view={settings.view}

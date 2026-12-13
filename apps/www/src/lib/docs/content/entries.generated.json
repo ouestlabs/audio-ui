@@ -224,6 +224,16 @@
         "summary": "A step as an edit of the list, to mark over the sound: its call as written in `text`, its words, and the stretch it is over."
       },
       {
+        "kind": "const",
+        "name": "PLANNED_CALLS",
+        "summary": "The calls whose marks need what audio.js plans of them on the sound they take: where a trim cuts, the gain a normalize takes."
+      },
+      {
+        "kind": "function",
+        "name": "stepGuides",
+        "summary": "What a step does, as marks over the sound it takes, as audio.js's editor shows a step whose settings are open: a gain or a normalize as the peak it was and the one it leaves, what is between them veiled; a fade as its ramps, what they take off veiled; a trim, a crop or a removal as what goes."
+      },
+      {
         "kind": "function",
         "name": "linePointsOf",
         "summary": "The points of a gain written as a line, `.gain({ t, v })`; none for any other step."

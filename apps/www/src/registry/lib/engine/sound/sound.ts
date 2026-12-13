@@ -598,6 +598,90 @@ export async function renderScript(
   }
 }
 
+/** An edit as audio.js plans it: its op's name and its settings. */
+export type PlannedEdit = readonly [string, Readonly<Record<string, unknown>>];
+
+/** An op as audio.js holds it: its parameters' names, and how it plans what it makes from a sound's block stats. */
+interface PlanningOp {
+  readonly params?: readonly string[];
+  readonly resolve?: (context: Record<string, unknown>) => unknown;
+}
+
+/** A call's values by its op's parameters' names: its numbers and words in their order, then the options it ends with. */
+function namedOf(params: readonly string[], args: readonly SoundValue[]) {
+  const named: Record<string, unknown> = {};
+  let place = 0;
+  for (const arg of args) {
+    if (typeof arg === "number" || typeof arg === "string") {
+      const name = params[place];
+      if (name) {
+        named[name] = arg;
+      }
+      place += 1;
+    } else if (
+      typeof arg === "object" &&
+      arg !== null &&
+      !Array.isArray(arg) &&
+      !isChain(arg)
+    ) {
+      Object.assign(named, arg);
+    }
+  }
+  return named;
+}
+
+/** What an op's planning gave, as edits: one, several, or none where it leaves the sound as it is. */
+function editsOf(planned: unknown): readonly PlannedEdit[] {
+  if (!Array.isArray(planned)) {
+    return [];
+  }
+  const [first] = planned;
+  return typeof first === "string"
+    ? [planned as unknown as PlannedEdit]
+    : (planned as PlannedEdit[]).filter(
+        (each) => Array.isArray(each) && typeof each[0] === "string"
+      );
+}
+
+/**
+ * What audio.js makes of `call` on the one sound `script` makes, before it
+ * renders it: the edits its op plans from the block stats measured as the
+ * sound was made, as a trim comes to a crop and a normalize to a gain; none
+ * where it leaves the sound as it is. `null` for an op that plans nothing
+ * ahead, for several sounds, or for a script that fails.
+ */
+export async function plannedOf(
+  script: string,
+  call: { readonly args: readonly SoundValue[]; readonly name: string },
+  sources: SoundSources = {}
+): Promise<readonly PlannedEdit[] | null> {
+  const { audio } = await loadEngine();
+  const op = (
+    audio as unknown as { op: (name: string) => PlanningOp | undefined }
+  ).op(call.name);
+  if (!op?.resolve || readScript(script).sounds.length !== 1) {
+    return null;
+  }
+  const made = await madeOf(script, sources, always).catch(() => null);
+  if (!made) {
+    return null;
+  }
+  try {
+    const { sound } = made;
+    return editsOf(
+      op.resolve({
+        ...namedOf(op.params ?? [], call.args),
+        final: true,
+        sampleRate: sound.sampleRate,
+        stats: sound.stats,
+        totalDuration: sound.duration,
+      })
+    );
+  } finally {
+    made.sound.dispose();
+  }
+}
+
 /**
  * What the steps a script `after` has past the script `before` change,
  * alone: the sound `after` makes less the sound `before` makes, sample for

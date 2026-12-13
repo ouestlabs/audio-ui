@@ -16,6 +16,8 @@ export {
   differenceOf,
   loadAudio,
   outputOf,
+  type PlannedEdit,
+  plannedOf,
   renderScript,
   ScriptSound,
   type SoundCallInfo,

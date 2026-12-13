@@ -288,6 +288,63 @@ describe("a sound to edit, as audio.js makes it from its script", () => {
     sound.dispose();
   });
 
+  it("inspects a step as audio.js's editor shows one whose settings are open: the sound before it, and what it does over it", async () => {
+    const sound = soundOf(
+      "audio('a.wav')\n  .gain(-6)\n  .gain(3)\n  .reverse()"
+    );
+    await sound.ready;
+    const shown = () =>
+      new Promise<NonNullable<ReturnType<typeof sound.inspection.get>>>(
+        (resolve) => {
+          const stop = sound.inspection.subscribe(() => {
+            const audio = sound.inspection.get();
+            if (audio) {
+              stop();
+              resolve(audio);
+            }
+          });
+        }
+      );
+    const marked = () =>
+      new Promise<void>((resolve) => {
+        const stop = sound.guides.subscribe(() => {
+          if (sound.guides.get().length) {
+            stop();
+            resolve();
+          }
+        });
+      });
+    const showing = shown();
+    const marking = marked();
+    sound.inspect(1);
+    const before = await showing;
+    await marking;
+    // The sound before the second gain: half scale, 6 dB down, a quarter.
+    expect(Math.max(...(before.channels[0] ?? []).map(Math.abs))).toBeCloseTo(
+      0.25,
+      1
+    );
+    expect(sound.guides.get()).toEqual([
+      {
+        db: expect.closeTo(-9, 0),
+        from: expect.closeTo(-12, 0),
+        type: "level",
+      },
+    ]);
+    // Its setting changed, its marks follow; the sound before it stays.
+    const following = marked();
+    sound.document.setArgument(1, [0], -3);
+    await following;
+    expect(sound.guides.get()[0]).toMatchObject({ db: expect.closeTo(-15, 0) });
+    expect(sound.inspection.get()).toBe(before);
+    // Pointing at another step takes no marks while one is inspected.
+    expect(sound.point(0)).toBe(false);
+    sound.inspect(null);
+    expect(sound.inspection.get()).toBeNull();
+    expect(sound.guides.get()).toEqual([]);
+    sound.dispose();
+  });
+
   it("says how much of the script is made while it is, and follows a setting dragged only where it plays", async () => {
     const sound = soundOf("audio('a.wav')\n  .highpass(80)\n  .gain(-3)");
     await sound.ready;

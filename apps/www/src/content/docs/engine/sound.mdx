@@ -80,6 +80,8 @@ const player = playerOf(sound);
 sound.script = "audio('take.wav').gain(-3)"; // heard where it plays
 ```
 
+`plannedOf(script, call, sources)` is what audio.js makes of a call on the sound a script makes, before it renders it: the edits its op plans from the block stats measured as the sound was made, a trim's crop, a normalize's gain and ceiling; none where it leaves the sound as it is, `null` for an op that plans nothing ahead. It reads what was kept, so it takes no render once the script was made.
+
 `hear(samples)` plays samples in place of what the script makes, `{ channels, sampleRate }`, until it runs again, taking over where the sound played as a run's sound does. `differenceOf(after, before, sources)` gives what the steps of `after` past `before` change, alone: the sound `after` makes less the sound `before` makes, sample for sample, from what was kept of each, so where both were kept nothing renders; or why not, where the two have another length, other channels or another rate.
 
 ```ts
