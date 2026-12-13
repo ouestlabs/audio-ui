@@ -40,6 +40,95 @@ const [type, setType] = useState("lowpass");
 
 **Uncontrolled:** `defaultValue` alone. **Dense:** `size="sm"`, as a slider field's.
 
+### In Vue, Svelte and plain HTML
+
+ui-sdk's select, its menu drawn as the style's, with the props of the React field: `label`, `options`, `value` or `defaultValue`, `size` and `disabled`, each value chosen as `valueChange` in Vue, `onValueChange` in Svelte. It carries no classes: its look is plain CSS on its parts and its menu, `https://www.audio-ui.dev/css/<style>/select-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+```vue
+<SelectField label="Type" :options="TYPES" :value="type" @value-change="setType" />
+```
+
+<ItemFiles name="select-field-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<SelectField label="Type" options={TYPES} value={type} onValueChange={setType} />
+```
+
+<ItemFiles name="select-field-element-svelte" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+ui-sdk's elements in a `data-slot="select-field"`, the trigger a button the field's name labels, the menu marked `data-part="select-field"` for its sheet, as it leaves the field. The glyphs come from `@audio-ui/icons`.
+
+```html
+<div data-slot="select-field">
+  <ui-select default-value="lowpass">
+    <ui-select-trigger>
+      <button aria-label="Type">
+        <span aria-hidden="true" data-slot="select-field-label">Type</span>
+        <span data-slot="select-field-value">
+          <ui-select-value></ui-select-value>
+          <span data-slot="select-field-icon"></span>
+        </span>
+      </button>
+    </ui-select-trigger>
+    <ui-select-content data-part="select-field">
+      <ui-select-group>
+        <ui-select-item value="lowpass">
+          <ui-select-item-text>lowpass</ui-select-item-text>
+          <ui-select-item-indicator><span data-slot="select-field-check"></span></ui-select-item-indicator>
+        </ui-select-item>
+        <ui-select-item value="highpass">
+          <ui-select-item-text>highpass</ui-select-item-text>
+          <ui-select-item-indicator><span data-slot="select-field-check"></span></ui-select-item-indicator>
+        </ui-select-item>
+      </ui-select-group>
+    </ui-select-content>
+  </ui-select>
+</div>
+
+<script type="module">
+  import { iconElement } from "@audio-ui/icons/dom";
+  import { check, chevronsUpDown } from "@audio-ui/icons/glyphs";
+  import "@ui-sdk/web/select";
+
+  const field = document.querySelector('[data-slot="select-field"]');
+  const select = field.querySelector("ui-select");
+  // A property, being a list: what the field writes, the menu shut.
+  select.items = [
+    { label: "lowpass", value: "lowpass" },
+    { label: "highpass", value: "highpass" },
+  ];
+  field
+    .querySelector('[data-slot="select-field-icon"]')
+    .replaceChildren(iconElement(chevronsUpDown, { size: "100%" }));
+  for (const slot of field.querySelectorAll('[data-slot="select-field-check"]')) {
+    slot.replaceChildren(iconElement(check, { size: "100%" }));
+  }
+  select.addEventListener("valuechange", (event) => console.log(event.detail.value));
+</script>
+```
+
+</TabsContent>
+
+</FrameworkTabs>
+
 ## API reference
 
 <TypeTable>

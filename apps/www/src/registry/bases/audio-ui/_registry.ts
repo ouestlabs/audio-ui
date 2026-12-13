@@ -1044,6 +1044,42 @@ export const audioUi: RegistryItem[] = [
     registryDependencies: ["@shadcn/select"],
     type: "registry:ui",
   },
+  // The setting fields in these frameworks are ui-sdk's slider, radio group, switch and select, drawn by each field's sheet.
+  ...(
+    [
+      ["slider-field", "SliderField", "slider"],
+      ["choice-field", "ChoiceField", "radio group"],
+      ["switch-field", "SwitchField", "switch"],
+      ["select-field", "SelectField", "select"],
+    ] as const
+  ).flatMap(([name, component, control]) =>
+    (["vue", "svelte"] as const).map((framework): RegistryItem => {
+      const svelte = framework === "svelte";
+      const type = svelte
+        ? ("registry:component" as const)
+        : ("registry:ui" as const);
+      const file = `${component}.${framework}`;
+      return {
+        categories: [name, framework],
+        dependencies: [
+          `@ui-sdk/core@${UI_SDK}`,
+          `@ui-sdk/${framework}@${UI_SDK}`,
+          ...(name === "select-field" ? ["@audio-ui/icons"] : []),
+          ...(svelte ? [] : ["vue"]),
+        ],
+        description: `A setting as one field, its name at the start and its ${control} at the end, shaped as the style's input. Its ${framework} component, ui-sdk's ${control} drawn by the field's sheet.`,
+        files: [
+          {
+            path: `audio-ui/elements/${framework}/${file}`,
+            target: `${svelte ? "~/src/lib/components/" : "components/"}audio-ui/${name}/${file}`,
+            type,
+          },
+        ],
+        name: `${name}-element-${framework}`,
+        type,
+      };
+    })
+  ),
   {
     dependencies: [...SDK, "class-variance-authority"],
     description:

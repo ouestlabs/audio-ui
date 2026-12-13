@@ -139,6 +139,8 @@ const SOURCES: Record<string, string> = {
     "tailwindcss/utilities.css",
     import.meta.dir
   ),
+  // Its package exports the sheet for the `style` condition alone, which Bun does not resolve.
+  "tw-animate-css": `${import.meta.dir}/../node_modules/tw-animate-css/dist/tw-animate.css`,
 };
 
 async function loadStylesheet(id: string, base: string) {
@@ -177,6 +179,8 @@ export async function portableSheet(
     '@import "tailwindcss/theme" theme(reference);',
     '@import "shadcn/tailwind.css" reference;',
     '@import "tailwindcss/utilities" source(none);',
+    // The animations of shadcn's popups (a select's menu), as the site has them.
+    '@import "tw-animate-css" reference;',
     "@custom-variant dark (&:is(.dark *));",
     THEME,
     partRules(parts, sizes, hooks),

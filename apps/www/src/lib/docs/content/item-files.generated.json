@@ -227,6 +227,12 @@
   "choice-field-demo": [
     "components/examples/choice-field-demo.tsx"
   ],
+  "choice-field-element-svelte": [
+    "~/src/lib/components/audio-ui/choice-field/ChoiceField.svelte"
+  ],
+  "choice-field-element-vue": [
+    "components/audio-ui/choice-field/ChoiceField.vue"
+  ],
   "choice-field": [
     "components/audio-ui/choice-field.tsx"
   ],
@@ -1425,6 +1431,12 @@
   "select-field-demo": [
     "components/examples/select-field-demo.tsx"
   ],
+  "select-field-element-svelte": [
+    "~/src/lib/components/audio-ui/select-field/SelectField.svelte"
+  ],
+  "select-field-element-vue": [
+    "components/audio-ui/select-field/SelectField.vue"
+  ],
   "select-field": [
     "components/audio-ui/select-field.tsx"
   ],
@@ -1478,6 +1490,12 @@
   "slider-field-demo": [
     "components/examples/slider-field-demo.tsx"
   ],
+  "slider-field-element-svelte": [
+    "~/src/lib/components/audio-ui/slider-field/SliderField.svelte"
+  ],
+  "slider-field-element-vue": [
+    "components/audio-ui/slider-field/SliderField.vue"
+  ],
   "slider-field": [
     "components/audio-ui/slider-field.tsx"
   ],
@@ -1522,6 +1540,12 @@
   ],
   "switch-field-demo": [
     "components/examples/switch-field-demo.tsx"
+  ],
+  "switch-field-element-svelte": [
+    "~/src/lib/components/audio-ui/switch-field/SwitchField.svelte"
+  ],
+  "switch-field-element-vue": [
+    "components/audio-ui/switch-field/SwitchField.vue"
   ],
   "switch-field": [
     "components/audio-ui/switch-field.tsx"

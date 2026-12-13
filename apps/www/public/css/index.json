@@ -12,7 +12,11 @@
     "sequencer",
     "piano-roll",
     "transport",
-    "parameter-field"
+    "parameter-field",
+    "slider-field",
+    "choice-field",
+    "switch-field",
+    "select-field"
   ],
   "skins": [
     "hardware",

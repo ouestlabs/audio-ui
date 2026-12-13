@@ -61,7 +61,11 @@
       },
       "a11y": {
         "useSemanticElements": "off",
-        "noNoninteractiveElementInteractions": "off"
+        "noNoninteractiveElementInteractions": "off",
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": { "inputComponents": ["Switch"] }
+        }
       }
     }
   },
