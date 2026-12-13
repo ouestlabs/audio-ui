@@ -7,7 +7,7 @@ description: "The sounds the previews play, by name: Boom bap and Drone, with th
 
 ## Usage
 
-`DEMO_SOURCES` holds the sounds by name, with a title and what to listen for. `renderDemoSource` draws one for a sample rate and keeps it, so the same buffer comes back each time.
+`DEMO_SOURCES` holds the sounds by name, with a title and what to listen for. `renderDemoSource` draws one for a sample rate and keeps it, so the same buffer comes back each time. Boom bap's drums are audio.js's ([drum-synthesis](/docs/lib/drum-synthesis)), and so is its plucked line, audio.js's Karplus-Strong string ([synth](/docs/engine/synth)); its bass and keys are drawn here.
 
 ```tsx
 import { renderDemoSource } from "@/lib/demo-sound";

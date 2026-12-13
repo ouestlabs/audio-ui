@@ -2196,6 +2196,37 @@
     ]
   },
   {
+    "audiojs": [
+      "@audio/synth-drum",
+      "@audio/synth-pluck",
+      "@audio/synth-rhythm"
+    ],
+    "exports": [
+      {
+        "kind": "type",
+        "name": "SynthVoice",
+        "summary": "What a sound is made of, by audio.js's generators: its kind and settings, frequencies in hertz and lengths in seconds."
+      },
+      {
+        "kind": "function",
+        "name": "synthSamples",
+        "summary": "The samples of `voice` at `sampleRate`, as audio.js's generator makes them, rendered once and kept: read them, never write into them."
+      },
+      {
+        "kind": "function",
+        "name": "synthBuffer",
+        "summary": "`voice` as one channel of `context`, at its sample rate, to play from an `AudioBufferSourceNode`."
+      }
+    ],
+    "from": "@/lib/engine/synth",
+    "package": "@audio-ui/engine-synth",
+    "usedBy": [
+      "demo-arrangement",
+      "demo-sound",
+      "drum-synthesis"
+    ]
+  },
+  {
     "audiojs": [],
     "exports": [
       {

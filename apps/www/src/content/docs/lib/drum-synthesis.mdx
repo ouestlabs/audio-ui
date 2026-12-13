@@ -1,13 +1,13 @@
 ---
 title: drum-synthesis
-description: "One-shot percussion synthesis (kick, snare, hihat) built from oscillators and noise bursts, each with its own tune and decay"
+description: "One-shot percussion on audio.js's generators (kick, snare, hihat, a metronome's click): its membrane and noise, rendered once and kept, then shaped and placed on the audio clock, each with its own tune and decay"
 ---
 
 <Entry name="drum-synthesis" />
 
 ## Usage
 
-A kick, a snare and a hihat made from oscillators and noise, with no samples to load. Each starts at `time` and plays out on its own.
+A kick, a snare and a hihat made from audio.js's generators ([synth](/docs/engine/synth)), with no file to load: the kick its membrane, the snare its noise band-passed over a short membrane, the hihat its noise high-passed. Each starts at `time` and plays out on its own; `triggerClick(output, time, accent)` is a metronome's click, audio.js's, higher on the first beat of a bar.
 
 ```tsx
 import { triggerHihat, triggerKick, triggerSnare } from "@/lib/drum-synthesis";

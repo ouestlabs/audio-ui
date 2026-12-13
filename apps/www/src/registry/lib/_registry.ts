@@ -394,7 +394,7 @@ const items: RegistryItem[] = [
   libItem("drum-synthesis", {
     categories: ["lib", "audio", "synth", "sequencer"],
     description:
-      "One-shot percussion synthesis (kick, snare, hihat) built from oscillators and noise bursts, each with its own tune and decay",
+      "One-shot percussion on audio.js's generators (kick, snare, hihat, a metronome's click): its membrane and noise, rendered once and kept, then shaped and placed on the audio clock, each with its own tune and decay",
   }),
   {
     dependencies: [],
