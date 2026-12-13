@@ -13,6 +13,7 @@ import {
   differenceOf,
   isChain,
   loadAudio,
+  plannedOf,
   readScript,
   renderScript,
   ScriptSound,
@@ -41,8 +42,10 @@ import {
   type MadeEdit,
   markedBy,
   markersOf,
+  PLANNED_CALLS,
   soundSource,
   stepEditOf,
+  stepGuides,
   stepOf,
   takeAt,
   wordsOfEdit,
@@ -62,6 +65,7 @@ import type {
 } from "@/registry/primitives/waveform/audition";
 import type { WaveformClip } from "@/registry/primitives/waveform/clip";
 import type { WaveformEdit } from "@/registry/primitives/waveform/edits";
+import { peakIn } from "@/registry/primitives/waveform/guides";
 import type { WaveformViewKind } from "@/registry/primitives/waveform/look";
 import type { WaveformMarker } from "@/registry/primitives/waveform/markers";
 import type { WaveformNote } from "@/registry/primitives/waveform/notes";
@@ -598,6 +602,19 @@ export interface Sound {
   follow: () => void;
   /** The marks over the sound. */
   guides: Guides;
+  /**
+   * Shows what the step at `index` of the chain edited does, as audio.js's
+   * editor shows a step whose settings are open: the sound before it,
+   * drawn and read (`inspection`), and the marks of what it does over it
+   * (`stepGuides`), made again as its settings change. What plays stays
+   * the script's. `null` shows the sound as it is again.
+   */
+  inspect: (index: number | null) => void;
+  /** The sound before the step inspected, to draw and read in place of the sound: `null` while none is, before it is made, or for several sounds. */
+  inspection: {
+    get: () => Audio | null;
+    subscribe: (listener: () => void) => () => void;
+  };
   /** A link that opens the script as it is now: its `hash`, for the end of the page's address, and the files of the person's own the script opens, which a link does not carry. */
   link: () => Promise<{ hash: string; leftOut: readonly string[] }>;
   /** How much of the script is made, from 0 to 1, while `run` makes it: `null` while none does. */
@@ -655,8 +672,6 @@ export interface Sound {
     get: () => readonly string[];
     subscribe: (listener: () => void) => () => void;
   };
-  /** The samples of the sound as it was before its edits (`"edits"`), or as undo or redo would give it back, from what was kept of it, nothing changed and nothing played: what a picture outlines over the sound (`drawChange`). `null` where there is none, where it is the sound as it is, or for several sounds. */
-  was: (which: "edits" | "redo" | "undo") => Promise<SoundSamples | null>;
 }
 
 /** A sound an editor opened: its name, shown and saved under, and the script it was opened from. */
@@ -1406,6 +1421,77 @@ export function createSound({
       .play({ channels, sampleRate }, time, method, band)
       .catch(() => undefined);
   };
+  /** The step inspected, and the sound before it, the script it is made from. */
+  let inspected: {
+    audio: Audio | null;
+    index: number;
+    input: string;
+  } | null = null;
+  let inspectTurn = 0;
+  const inspectionListeners = new Set<() => void>();
+  const tellInspection = () => {
+    for (const listener of inspectionListeners) {
+      listener();
+    }
+  };
+  /** The sound before the step at `index` of the chain edited, as a script, and the step; `null` for several sounds or no such step. */
+  const beforeStep = (index: number) => {
+    const sounds = soundsNow();
+    const chain = sounds.length === 1 ? sounds[0]?.chain : undefined;
+    const step = chain?.steps[index];
+    if (!(chain && step)) {
+      return null;
+    }
+    const calls = chain.steps
+      .slice(0, index)
+      .filter(({ on }) => on)
+      .map(({ call }) => call);
+    return { script: writeChain({ ...chain, calls }), step };
+  };
+  /** Makes the sound before the step inspected where it changed, then its marks over it. */
+  const markInspected = async () => {
+    const at = inspected;
+    const found = at && beforeStep(at.index);
+    if (!(at && found)) {
+      return;
+    }
+    inspectTurn += 1;
+    const turn = inspectTurn;
+    const current = () => turn === inspectTurn && inspected === at;
+    if (found.script !== at.input || !at.audio) {
+      const output = await renderScript(found.script, sources).catch(
+        () => null
+      );
+      const made = output?.length ? await listenedPaced(output, current) : null;
+      if (!(made && current())) {
+        return;
+      }
+      at.audio = made;
+      at.input = found.script;
+      tellInspection();
+    }
+    const planned = PLANNED_CALLS.has(found.step.call.name)
+      ? await plannedOf(found.script, found.step.call, sources).catch(
+          () => null
+        )
+      : null;
+    const { audio } = at;
+    if (!(audio && current())) {
+      return;
+    }
+    guides.set(
+      stepGuides(found.step, {
+        duration: audio.duration,
+        peakOf: (range) => peakIn(audio.channels, range, audio.duration),
+        planned,
+      })
+    );
+  };
+  document.subscribe(() => {
+    if (inspected) {
+      markInspected().catch(() => undefined);
+    }
+  });
   const drafted = new ScriptSound({ context, sources });
   const draft = createAudition(
     drafted,
@@ -1938,8 +2024,32 @@ export function createSound({
       get: opened.get,
       subscribe: (listener) => opened.subscribe(listener),
     },
+    inspect: (index) => {
+      inspectTurn += 1;
+      const was = inspected;
+      inspected = index === null ? null : { audio: null, index, input: "" };
+      guides.pin(index !== null);
+      guides.clear();
+      if (was?.audio) {
+        tellInspection();
+      }
+      markInspected().catch(() => undefined);
+    },
+    inspection: {
+      get: () => inspected?.audio ?? null,
+      subscribe: (listener) => {
+        inspectionListeners.add(listener);
+        return () => {
+          inspectionListeners.delete(listener);
+        };
+      },
+    },
     player,
     point: (index) => {
+      // A step inspected keeps its marks: pointing at another takes none.
+      if (inspected) {
+        return false;
+      }
       const step = index === null ? undefined : document.steps()[index];
       if (!step) {
         guides.clear();
@@ -1958,19 +2068,6 @@ export function createSound({
     },
     settings,
     take,
-    was: async (which) => {
-      const text =
-        which === "edits"
-          ? opened.get().script
-          : document.heardIn(document.history.peek(which)?.[document.id]);
-      if (!text || text === document.heard() || soundsNow().length !== 1) {
-        return null;
-      }
-      const output = await renderScript(text, sources).catch(() => null);
-      return output?.length
-        ? { channels: output.channels, sampleRate: output.sampleRate }
-        : null;
-    },
     unkept: {
       get: () => unkept,
       subscribe: (listener) => {

@@ -220,7 +220,6 @@ import { MenuCaret } from "@/registry/bases/audio-ui/panels/choice-menu";
 import {
   HistoryButtons,
   HistoryMenuItems,
-  useAim,
 } from "@/registry/bases/audio-ui/panels/history-buttons";
 import { useTanStackHighlightedCode } from "@/registry/bases/hooks/use-tanstack-highlighted-code";
 import {
@@ -286,11 +285,6 @@ import {
   DEFAULT_EXPORT_SETTINGS,
   exportSound,
 } from "@/registry/lib/editing/audio-export";
-import {
-  drawChange,
-  type OutlinedSound,
-  outlinedOf,
-} from "@/registry/lib/editing/change-outline";
 import { problemsOf } from "@/registry/lib/editing/script-document";
 import type { ScriptEditor } from "@/registry/lib/editing/script-editor";
 import { startSortableDrag } from "@/registry/lib/sortable-drag";
@@ -300,13 +294,11 @@ import {
   formatTime,
   type WaveformApi,
   type WaveformClip,
-  type WaveformLevels,
   type WaveformViewKind,
   type WaveformWaveLook,
   type WaveformWindow,
   waveformShortcuts,
 } from "@/registry/primitives/waveform/core";
-import { watchColor } from "@/webgl/editor";
 
 /** The sound there is before one of the person's own is opened: audio.js's chime. */
 const DEMO = `audio('${DEMO_SAMPLE_FILES.chime}')`;
@@ -400,6 +392,28 @@ const GENERATORS: readonly {
   },
 ];
 
+/** A recording audio.js serves with its samples, fetched from its site when chosen: its name, the file it opens as, who made it and under what licence. */
+interface Recording {
+  /** Who made it, as the item's hint says it. */
+  by: string;
+  /** Who made it, where, and its licence, in full. */
+  credit: string;
+  file: string;
+  name: string;
+  url: string;
+}
+
+/** The recordings the sound's menu offers beside audio.js's chime. */
+const RECORDINGS: readonly Recording[] = [
+  {
+    by: "Kevin MacLeod",
+    credit: "Kevin MacLeod (incompetech.com), CC BY 4.0",
+    file: "local-forecast.mp3",
+    name: "Local Forecast",
+    url: "https://audio.js.org/samples/music/modern/local-forecast.mp3",
+  },
+];
+
 /** What a menu item says at its end, after its name. */
 function Hint({ children }: { children: string }) {
   return (
@@ -431,19 +445,40 @@ function GeneratorItem({
   );
 }
 
+/** A recording, as an item of the sound's menu: its name, who made it and its licence. */
+function RecordingItem({
+  onFetch,
+  recording,
+}: {
+  onFetch: (recording: Recording) => void;
+  recording: Recording;
+}) {
+  const fetchIt = useCallback(() => onFetch(recording), [onFetch, recording]);
+  return (
+    <DropdownMenuItem onSelect={fetchIt} title={recording.credit}>
+      <NoteIcon className="size-4" />
+      {recording.name}
+      <Hint>{recording.by}</Hint>
+    </DropdownMenuItem>
+  );
+}
+
 /**
  * The sound's name, which opens what the editor can open in its place: a
- * file, an empty sound, audio.js's chime, or one of audio.js's generators.
- * The transport records.
+ * file, an empty sound, audio.js's chime, a recording audio.js serves, or
+ * one of audio.js's generators. The transport records.
  */
 function SoundMenu({
   name,
   onChoose,
+  onFetch,
   onOpen,
 }: {
   name: string;
   /** File… is pressed: a file is chosen. */
   onChoose: () => void;
+  /** A recording is chosen, to fetch and open. */
+  onFetch: (recording: Recording) => void;
   onOpen: (opened: OpenedSound) => void;
 }) {
   const empty = useCallback(
@@ -488,6 +523,13 @@ function SoundMenu({
             Chime
             <Hint>audio.js's sample</Hint>
           </DropdownMenuItem>
+          {RECORDINGS.map((recording) => (
+            <RecordingItem
+              key={recording.file}
+              onFetch={onFetch}
+              recording={recording}
+            />
+          ))}
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <SynthIcon className="size-4" />
@@ -1472,6 +1514,11 @@ function ChainRow({
     },
     [move, pills, pillsHere]
   );
+  // The step whose settings are open is inspected: the sound before it drawn, its marks over it.
+  useEffect(() => {
+    sound.inspect(open);
+  }, [open, sound]);
+  useEffect(() => () => sound.inspect(null), [sound]);
   const openAt = useCallback((index: number | null) => {
     // A drag ends with no settings opened.
     if (index !== null && dragged.current) {
@@ -1682,6 +1729,20 @@ function useEdited({ document, opened }: Sound) {
   );
 }
 
+/** The sound before the step inspected, while one is: what the picture draws and the status bar reads in place of the sound. */
+function useInspection(sound: Sound | null) {
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      sound?.inspection.subscribe(listener) ?? (() => undefined),
+    [sound]
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => sound?.inspection.get() ?? null,
+    () => null
+  );
+}
+
 /**
  * Before, as audio.js's: pressed, the sound before its edits, heard and
  * drawn at their loudness, the gain that took said by its hint; again, or
@@ -1689,19 +1750,15 @@ function useEdited({ document, opened }: Sound) {
  */
 function BeforeToggle({
   gain,
-  onAim,
   onToggle,
   sound,
 }: {
   /** The gain the sound before its edits is heard at, while it is; `null` after them. */
   gain: number | null;
-  /** Pointed at by the mouse or focused by the keys: what it was is drawn over the sound. */
-  onAim: (way: "edits" | null) => void;
   onToggle: () => void;
   sound: Sound;
 }) {
   const some = useEdited(sound);
-  const aim = useAim("edits", onAim);
   if (!(some || gain !== null)) {
     return null;
   }
@@ -1715,7 +1772,6 @@ function BeforeToggle({
               onPressedChange={onToggle}
               pressed={gain !== null}
               variant="outline"
-              {...aim}
             />
           }
         >
@@ -4052,84 +4108,6 @@ function EditItems({
 }
 
 /** The shape of the sound, as its samples draw it, with the playhead the player moves, a press that seeks, the loop over it while it is on, and the pause under the pointer with its length. */
-/**
- * The sound as it was, outlined over the wave where it differs from the
- * sound as it is, what went filled in lightly: before the last change, or as
- * the button pointed at would give it back. Drawn again as the wave is
- * scrolled, zoomed or sized, and as the page's colours change.
- */
-function ChangeLayer({
-  after,
-  apart,
-  before,
-  levels,
-  range,
-  rate,
-}: {
-  after: readonly Float32Array[];
-  apart: boolean;
-  before: readonly Float32Array[];
-  levels: WaveformLevels;
-  range: WaveformWindow;
-  rate: number;
-}) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [read, setRead] = useState<{
-    after: OutlinedSound;
-    before: OutlinedSound;
-    of: readonly (readonly Float32Array[])[];
-  } | null>(null);
-  useEffect(() => {
-    let gone = false;
-    Promise.all([outlinedOf(after), outlinedOf(before)])
-      .then(([is, was]) => {
-        if (!gone) {
-          setRead({ after: is, before: was, of: [after, before] });
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      gone = true;
-    };
-  }, [after, before]);
-  const draw = useCallback(() => {
-    const element = canvas.current;
-    if (element && read && read.of[0] === after && read.of[1] === before) {
-      drawChange(element, {
-        after: read.after,
-        apart,
-        before: read.before,
-        levels,
-        range,
-        rate,
-      });
-    }
-  }, [after, apart, before, levels, range, rate, read]);
-  useLayoutEffect(draw);
-  useEffect(() => {
-    const element = canvas.current;
-    if (!element) {
-      return;
-    }
-    const observer = new ResizeObserver(draw);
-    observer.observe(element);
-    const stop = watchColor(element, draw);
-    return () => {
-      observer.disconnect();
-      stop();
-    };
-  }, [draw]);
-  return (
-    <canvas
-      aria-label="Outline of the sound as it was"
-      className="pointer-events-none absolute inset-0 size-full text-primary"
-      data-part="change"
-      ref={canvas}
-      role="img"
-    />
-  );
-}
-
 function Picture({
   apart,
   audio: made,
@@ -4139,7 +4117,6 @@ function Picture({
   onApartChange,
   onNotice,
   onSelectionChange,
-  outlined,
   selection,
   sound,
   view,
@@ -4159,8 +4136,6 @@ function Picture({
   onNotice: (notice: string) => void;
   /** Another stretch is selected, or none. */
   onSelectionChange: (selection: readonly [number, number] | null) => void;
-  /** The sound as it was, as long as it is, outlined over the wave: `null` for none. */
-  outlined: readonly Float32Array[] | null;
   /** The stretch selected; `null` for none. */
   selection: readonly [number, number] | null;
   /** The waveform shows something else: an agent asked it. */
@@ -4234,7 +4209,6 @@ function Picture({
     [player]
   );
   const [visible, setVisible] = useState<WaveformWindow | null>(null);
-  const [levels, setLevels] = useState<WaveformLevels>([-1, 1]);
   const [pause, setPause] = useState<readonly [number, number] | null>(null);
   const hover = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
@@ -4311,7 +4285,6 @@ function Picture({
           onClipChange={copy}
           onEdit={edit}
           onGuidesChange={guides.set}
-          onLevelsChange={setLevels}
           onMarkersChange={mark}
           onRangeChange={setVisible}
           onScrub={scrub}
@@ -4333,16 +4306,6 @@ function Picture({
           waveLook={waveLook}
           zoomable
         >
-          {outlined && view === "wave" && !found.tracks ? (
-            <ChangeLayer
-              after={made.channels}
-              apart={apart}
-              before={outlined}
-              levels={levels}
-              range={visible ?? [0, audio.duration]}
-              rate={(made.channels[0]?.length ?? 0) / audio.duration}
-            />
-          ) : null}
           {held.on ? (
             <WaveformRegion
               onValueChange={move}
@@ -4386,30 +4349,6 @@ function Picture({
   );
 }
 
-/** The channels outlined over `audio`: what a button pointed at would give back, else the sound before the last change while it is outlined; none while the sound is not what is shown (Before, a step's difference), nor where it is not as long, the two not lining up. */
-function outlinedOver(
-  audio: Audio,
-  {
-    aimed,
-    changed,
-    outlining,
-    plain,
-  }: {
-    aimed: readonly Float32Array[] | null;
-    changed: readonly Float32Array[] | null;
-    outlining: boolean;
-    plain: boolean;
-  }
-): readonly Float32Array[] | null {
-  const was = plain ? (aimed ?? (outlining ? changed : null)) : null;
-  return was &&
-    was !== audio.channels &&
-    was.length === audio.channels.length &&
-    was[0]?.length === audio.channels[0]?.length
-    ? was
-    : null;
-}
-
 /**
  * An audio editor over one sound: audio.js opens it from a script, the chime
  * of its samples until another is opened from the sound's name (a file, a
@@ -4437,7 +4376,6 @@ export default function BlockAudioEditor() {
   const view = useValue(settings.view) as WaveformViewKind;
   const markers = useValue(settings.markers) === true;
   const apart = useValue(settings.channels) === true;
-  const outlining = useValue(settings.changes) === true;
   const turnApart = useCallback(
     (next: boolean) => {
       settings.channels.set(next, { reason: "look", source: "agent" });
@@ -4469,48 +4407,16 @@ export default function BlockAudioEditor() {
   // The sound opened: the demo's, a file of the person's own decoded on the page's context, a generator's or an empty one. Opening another is a step of the script's history.
   const opened = useOpened(sound);
   const [notice, setNotice] = useState<string | null>(null);
-  // The sound as it was before the last change, as long as it is, outlined over it till it is pressed: a person's change or an agent's.
-  const [changed, setChanged] = useState<readonly Float32Array[] | null>(null);
-  /** The sound last made, and the script its edits are of, which a change is told against. */
-  const lastMade = useRef<{ audio: Audio; from: string } | null>(null);
-  /** Keeps the sound made from `from`, the script its edits are of, and shows what it changed of the one made before from it. */
-  const noteChange = useCallback((made: Audio, from: string) => {
-    const was = lastMade.current;
-    lastMade.current = { audio: made, from };
-    setChanged(
-      was?.from === from && was.audio.channels !== made.channels
-        ? was.audio.channels
-        : null
-    );
-  }, []);
-  // The sound as Before, Undo or Redo would give it back, while one is pointed at.
-  const [aimed, setAimed] = useState<readonly Float32Array[] | null>(null);
-  const aiming = useRef(0);
-  const aim = useCallback(
-    (which: "edits" | "redo" | "undo" | null) => {
-      aiming.current += 1;
-      const turn = aiming.current;
-      setAimed(null);
-      if (!(which && sound)) {
-        return;
-      }
-      sound
-        .was(which)
-        .then((was) => {
-          if (turn === aiming.current && was) {
-            setAimed(was.channels);
-          }
-        })
-        .catch(() => undefined);
-    },
-    [sound]
-  );
   // The files a link opened that the page has not: what a sound made without them is said to lack, till one is made.
   const lacking = useRef<readonly string[]>([]);
   // The gain the sound before its edits is heard at, while Before is pressed: audio.js's level match.
   const [before, setBefore] = useState<number | null>(null);
   /** The step whose difference plays alone, by its place among the steps; `null` for none. */
   const [difference, setDifference] = useState<number | null>(null);
+  // While a step's settings are open, the sound before it, drawn and read in place of the sound; not while Before or a difference plays.
+  const inspection = useInspection(sound);
+  const inspecting = before === null && difference === null ? inspection : null;
+  const drawn = inspecting ?? shown;
   // How many times the script was made, and what was wrong the last time: the code says it and marks it again after each.
   const [runs, setRuns] = useState(0);
   const [problem, setProblem] = useState("");
@@ -4538,6 +4444,28 @@ export default function BlockAudioEditor() {
       }
     },
     [sound]
+  );
+  // A recording audio.js serves, fetched from its site and opened as a file of the person's own is.
+  const fetchRecording = useCallback(
+    async ({ file, name, url }: Recording) => {
+      setNotice(`Opening ${name}…`);
+      try {
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(response.statusText);
+        }
+        await open(new File([await response.blob()], file));
+      } catch {
+        setNotice(`${name} could not be fetched`);
+      }
+    },
+    [open]
+  );
+  const fetchIt = useCallback(
+    (recording: Recording) => {
+      fetchRecording(recording).catch(() => undefined);
+    },
+    [fetchRecording]
   );
   const input = useRef<HTMLInputElement>(null);
   const choose = useCallback(() => input.current?.click(), []);
@@ -4610,10 +4538,6 @@ export default function BlockAudioEditor() {
       .then((samples) => {
         if (!gone) {
           setAudio(samples);
-          lastMade.current = samples && {
-            audio: samples,
-            from: made.opened.get().script,
-          };
         }
       })
       .catch(() => undefined);
@@ -4678,7 +4602,6 @@ export default function BlockAudioEditor() {
       );
       if (samples) {
         setAudio(samples);
-        noteChange(samples, sound.opened.get().script);
         lacking.current = [];
         setNotice((said) => (said === UNMADE ? null : said));
       } else if (!byKeys && document.text() === text && document.read().ok) {
@@ -4724,7 +4647,7 @@ export default function BlockAudioEditor() {
       clearTimeout(typed);
       stop();
     };
-  }, [noteChange, sound]);
+  }, [sound]);
   useEffect(() => {
     const agent = pageAgent();
     const stops = Object.values(settings).map((parameter) =>
@@ -4741,7 +4664,6 @@ export default function BlockAudioEditor() {
     ({ target }: PointerEvent) => {
       if ((target as Element).closest('[data-slot="waveform-control"]')) {
         sound?.guides.clear();
-        setChanged(null);
       }
     },
     [sound]
@@ -4977,6 +4899,7 @@ export default function BlockAudioEditor() {
             <SoundMenu
               name={opened.name}
               onChoose={choose}
+              onFetch={fetchIt}
               onOpen={openOther}
             />
           </Bar>
@@ -4999,17 +4922,11 @@ export default function BlockAudioEditor() {
           {sound ? (
             <HistoryButtons
               history={sound.document.history}
-              onAim={aim}
               revertable={false}
             />
           ) : null}
           {sound ? (
-            <BeforeToggle
-              gain={before}
-              onAim={aim}
-              onToggle={toggleBefore}
-              sound={sound}
-            />
+            <BeforeToggle gain={before} onToggle={toggleBefore} sound={sound} />
           ) : null}
           <SaveMenu disabled={!audio} format={format} onSave={saveAs} />
           {sound ? <CodeToggle onToggle={toggleCode} shown={code} /> : null}
@@ -5025,10 +4942,10 @@ export default function BlockAudioEditor() {
       <div className="flex min-h-0 flex-1 flex-col @3xl/editor:flex-row">
         <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
           {sound ? <MakingLine sound={sound} /> : null}
-          {sound && shown ? (
+          {sound && drawn ? (
             <Picture
               apart={apart}
-              audio={shown}
+              audio={drawn}
               commands={commands}
               loop={loop}
               markers={markers}
@@ -5036,12 +4953,6 @@ export default function BlockAudioEditor() {
               onNotice={setNotice}
               onSelectionChange={setSelection}
               onViewChange={turnView}
-              outlined={outlinedOver(shown, {
-                aimed,
-                changed,
-                outlining,
-                plain: before === null && difference === null,
-              })}
               selection={selection}
               sound={sound}
               view={view}
@@ -5068,7 +4979,7 @@ export default function BlockAudioEditor() {
         ) : null}
       </div>
       <StatusBar
-        audio={audio}
+        audio={inspecting ?? audio}
         notice={notice}
         sound={sound}
         view={settings.view}

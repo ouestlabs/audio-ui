@@ -2120,6 +2120,16 @@
         "summary": "What a sound comes to, its edits made: its marks are placed once it is read."
       },
       {
+        "kind": "type",
+        "name": "PlannedEdit",
+        "summary": "An edit as audio.js plans it: its op's name and its settings."
+      },
+      {
+        "kind": "function",
+        "name": "plannedOf",
+        "summary": "What audio.js makes of `call` on the one sound `script` makes, before it renders it: the edits its op plans from the block stats measured as the sound was made, as a trim comes to a crop and a normalize to a gain; none where it leaves the sound as it is."
+      },
+      {
         "kind": "function",
         "name": "renderScript",
         "summary": "What a script comes to: its samples, as audio.js makes them, from what was kept of the steps it shares with a script made before."

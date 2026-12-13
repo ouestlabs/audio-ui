@@ -12,8 +12,7 @@
     "lib/audio-editor-sound.ts"
   ],
   "audio-editor": [
-    "lib/audio-editor.ts",
-    "lib/change-outline.ts"
+    "lib/audio-editor.ts"
   ],
   "audio-export": [
     "lib/audio-export.ts"

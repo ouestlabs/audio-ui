@@ -38,7 +38,7 @@ const [step] = script.steps();
 if (step) {
   guides.show(stepEditOf(step, script.text(), 2), null); // what a step does, over the sound
 }
-const settings = createAudioEditorSettings(); // view, scrub, audition, changes, guides, channels, markers, gainLine
+const settings = createAudioEditorSettings(); // view, scrub, audition, guides, channels, markers, gainLine
 const loop = createLoopStore(); // in beats, at `TEMPO`
 ```
 
@@ -47,10 +47,10 @@ const loop = createLoopStore(); // in beats, at `TEMPO`
 - A marker is a `mark(time, label)` step, a stretch `mark({ at, d }, label)`: audio.js carries it through the steps after it. `markersOf(made, steps, track)` gives the markers of what audio.js made, each told by its step as audio.js's editor tells them (of its kind, the n-th in time is the step that marks the n-th, else the nearest), with the id of its step, `marker-1` for the first `mark()` that runs (`markerId`); `markedBy(step)` is what a step marks where it stands.
 - `createCues()` holds the cues put and taken off by hand, a model the script's history tracks beside it: `carry(edit, duration, source)` moves them as the edit moves the sound (`markersAfter`), in the edit's own step; `cue(edit, source)` is a step. They change no sound, and save into no file.
 - The steps read back: `stepEditOf(step, text, duration)` is a step as an edit of the list, to mark over the sound with `guides.show`; `rangeOfStep(step, duration)` its stretch, `{ at, d }` among its arguments; `gainLineIn(steps)` the gain line the last step that runs draws (`linePointsOf(step)` a step's points); `cuesWarped(found, steps)` the cues found, each where a warp of the steps moved it; `flippedIn(steps, channel)` whether the steps flip a channel's polarity.
+- `stepGuides(step, { duration, peakOf, planned })` is what a step does, as marks over the sound it takes: a gain or a normalize as the peak it was and the one it leaves, what is between veiled; a fade as its ramps; a trim, a crop or a removal as what goes; any other step as the stretch it is over, by its name and values. For the calls of `PLANNED_CALLS` (a normalize, a trim), `planned` is what audio.js plans of the step on that sound ([`plannedOf`](/docs/engine/sound)). `guides.pin(true)` keeps the marks as the script changes, for a step whose settings are open.
 - The steps as a chain shows them, a pill each: `pillsOf({ groups, steps })` gives each step but the marks, which the markers' strip shows, with its face and the name of its group; `stepFace(step)` is a step's face, a listed edit by its name and its values as the list writes them, a take by its number (`takeAt(step)` the moment it writes at), a gain line by its points, any other call by its name; `wordsOfStep(step)` what it does in words. `settingsChange(step, text, values)` writes a step's call again with new values for its settings, its other arguments as they were: a change of the text in place, in its comment where the step is turned off.
 - A paste carries the clip copied as it sounded then (`clipOf`).
-- `drawChange(canvas, view)` draws what a change changed of a sound, from two sounds read once by `outlinedOf(channels)`: the outline of the sound as it was over the wave of the sound as it is, where the two differ by a pixel, what it took away filled in lightly, in the canvas's own colour. The two are as long as each other; the wave's window (`range`), its `levels` and whether its channels are `apart` are the waveform's.
-- Each setting is a parameter (`VIEW`, `SOUND_HELD`, `EDIT_HEARD`, `CHANGES`, `GUIDES`, `CHANNELS`, `MARKERS`, `GAIN_LINE`) the page's agent can set; `scrubMethodOf(settings.scrub.get())` is the method a held caret plays, `null` when off.
+- Each setting is a parameter (`VIEW`, `SOUND_HELD`, `EDIT_HEARD`, `GUIDES`, `CHANNELS`, `MARKERS`, `GAIN_LINE`) the page's agent can set; `scrubMethodOf(settings.scrub.get())` is the method a held caret plays, `null` when off.
 
 ## The list of edits
 

@@ -84,9 +84,8 @@ const items: RegistryItem[] = [
   }),
   libItem("audio-editor", {
     categories: ["lib", "audio", "audio-editor", "waveform"],
-    files: ["lib/editing/audio-editor.ts", "lib/editing/change-outline.ts"],
     description:
-      "An audio editor's model, with no sound: each edit a waveform asks as its step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), named by what it did; the markers as its mark() steps, each told by its step where audio.js placed it, and the cues put by hand, a model the script's history tracks beside it; the marks over the sound of what an edit or a step does, the steps read back (their stretch, the gain line they draw, the cues a warp moved, the channels they flip), the loop, and its settings as parameters; what a change changed of a sound, outlined over its wave on a canvas; and audio.js's list of edits, by kind with the values each is pressed with and where a drag puts them along their range, its recipes, and the model an agent makes them through",
+      "An audio editor's model, with no sound: each edit a waveform asks as its step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), named by what it did; the markers as its mark() steps, each told by its step where audio.js placed it, and the cues put by hand, a model the script's history tracks beside it; the marks over the sound of what an edit or a step does, the steps read back (their stretch, the gain line they draw, the cues a warp moved, the channels they flip), the loop, and its settings as parameters; and audio.js's list of edits, by kind with the values each is pressed with and where a drag puts them along their range, its recipes, and the model an agent makes them through",
   }),
   libItem("audio-editor-sound", {
     categories: ["lib", "audio", "audio-editor", "waveform"],

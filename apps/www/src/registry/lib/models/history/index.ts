@@ -165,20 +165,6 @@ export function createModelHistory(options: { limit?: number } = {}) {
     canUndo: () => stack.canUndo(),
     /** Every commit, oldest first. */
     entries: (): readonly HistoryEntry[] => log,
-    /** Each model's value as undo or redo would put it back, by its id, nothing changed: `undefined` where there is no step that way. */
-    peek: (way: "redo" | "undo"): Snapshot | undefined => {
-      const back = way === "undo";
-      const state = back ? stack.undo() : stack.redo();
-      if (state !== undefined) {
-        // Back where it was.
-        if (back) {
-          stack.redo();
-        } else {
-          stack.undo();
-        }
-      }
-      return state;
-    },
     redo: (source: Source = "programmatic") =>
       restore(stack.redo(), { reason: "redo", source }),
     /**

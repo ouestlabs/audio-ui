@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
 import { createKept, stagesOf } from "./kept";
+import { readScript } from "./script";
 import {
   differenceOf,
   FAMILIES,
   loadAudio,
+  plannedOf,
   renderScript,
   ScriptSound,
   soundCalls,
@@ -395,6 +397,51 @@ describe("Kept.live", () => {
     expect(
       (await kept.live(dehumFirst(100), []))?.edits.map(([type]) => type)
     ).toEqual(["highpass"]);
+  });
+});
+
+describe("plannedOf", () => {
+  /** Half a second of silence each side of two seconds of a tone at half scale. */
+  const quiet = () => {
+    const channel = Float32Array.from({ length: 3 * RATE }, (_, index) =>
+      index > RATE / 2 && index < 2.5 * RATE ? 0.5 * Math.sin(index / 4) : 0
+    );
+    return {
+      "a.wav": { channels: [channel, channel.slice()], sampleRate: RATE },
+    };
+  };
+  const callOf = (text: string) => {
+    const call = readScript(`audio('a.wav').${text}`).sounds[0]?.chain.calls[0];
+    if (!call) {
+      throw new Error("no call");
+    }
+    return call;
+  };
+
+  test("is what audio.js makes of a call on the sound before it renders it: a trim's crop, a normalize's gain", async () => {
+    const sources = quiet();
+    const [trim] =
+      (await plannedOf("audio('a.wav')", callOf("trim(-40)"), sources)) ?? [];
+    expect(trim?.[0]).toBe("crop");
+    const { at = 0, duration = 0 } = (trim?.[1] ?? {}) as {
+      at?: number;
+      duration?: number;
+    };
+    // To the block: the tone starts at half a second and ends at two and a half.
+    expect(at).toBeGreaterThan(0.3);
+    expect(at).toBeLessThanOrEqual(0.5);
+    expect(at + duration).toBeGreaterThanOrEqual(2.5);
+    const normalized = await plannedOf(
+      "audio('a.wav')",
+      callOf("normalize(-12)"),
+      sources
+    );
+    const gain = normalized?.find(([type]) => type === "gain")?.[1].value;
+    // Half scale is -6 dB: down 6 dB more.
+    expect(gain).toBeCloseTo(-6, 1);
+    expect(
+      await plannedOf("audio('a.wav')", callOf("highpass(80)"), sources)
+    ).toBeNull();
   });
 });
 

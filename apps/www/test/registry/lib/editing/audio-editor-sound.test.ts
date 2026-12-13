@@ -288,24 +288,60 @@ describe("a sound to edit, as audio.js makes it from its script", () => {
     sound.dispose();
   });
 
-  it("gives the sound as undo, redo or no edit would, from what was kept, the script unchanged", async () => {
-    const sound = soundOf("audio('a.wav')");
+  it("inspects a step as audio.js's editor shows one whose settings are open: the sound before it, and what it does over it", async () => {
+    const sound = soundOf(
+      "audio('a.wav')\n  .gain(-6)\n  .gain(3)\n  .reverse()"
+    );
     await sound.ready;
-    expect(await sound.was("undo")).toBeNull();
-    expect(await sound.was("edits")).toBeNull();
-    sound.document.add("gain(-6)");
-    sound.document.setArgument(0, [0], -12);
-    await sound.run();
-    const text = sound.document.text();
-    const peakOf = (channels: readonly Float32Array[] | undefined) =>
-      Math.max(...(channels?.[0] ?? []).map(Math.abs));
-    // The sound peaks at half scale: a quarter at -6 dB, an eighth at -12, a half with no edit.
-    expect(peakOf((await sound.was("undo"))?.channels)).toBeCloseTo(0.25, 1);
-    expect(peakOf((await sound.was("edits"))?.channels)).toBeCloseTo(0.5, 1);
-    expect(await sound.was("redo")).toBeNull();
-    expect(sound.document.text()).toBe(text);
-    sound.document.history.undo();
-    expect(peakOf((await sound.was("redo"))?.channels)).toBeCloseTo(0.125, 1);
+    const shown = () =>
+      new Promise<NonNullable<ReturnType<typeof sound.inspection.get>>>(
+        (resolve) => {
+          const stop = sound.inspection.subscribe(() => {
+            const audio = sound.inspection.get();
+            if (audio) {
+              stop();
+              resolve(audio);
+            }
+          });
+        }
+      );
+    const marked = () =>
+      new Promise<void>((resolve) => {
+        const stop = sound.guides.subscribe(() => {
+          if (sound.guides.get().length) {
+            stop();
+            resolve();
+          }
+        });
+      });
+    const showing = shown();
+    const marking = marked();
+    sound.inspect(1);
+    const before = await showing;
+    await marking;
+    // The sound before the second gain: half scale, 6 dB down, a quarter.
+    expect(Math.max(...(before.channels[0] ?? []).map(Math.abs))).toBeCloseTo(
+      0.25,
+      1
+    );
+    expect(sound.guides.get()).toEqual([
+      {
+        db: expect.closeTo(-9, 0),
+        from: expect.closeTo(-12, 0),
+        type: "level",
+      },
+    ]);
+    // Its setting changed, its marks follow; the sound before it stays.
+    const following = marked();
+    sound.document.setArgument(1, [0], -3);
+    await following;
+    expect(sound.guides.get()[0]).toMatchObject({ db: expect.closeTo(-15, 0) });
+    expect(sound.inspection.get()).toBe(before);
+    // Pointing at another step takes no marks while one is inspected.
+    expect(sound.point(0)).toBe(false);
+    sound.inspect(null);
+    expect(sound.inspection.get()).toBeNull();
+    expect(sound.guides.get()).toEqual([]);
     sound.dispose();
   });
 
