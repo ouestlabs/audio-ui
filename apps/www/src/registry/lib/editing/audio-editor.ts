@@ -1006,25 +1006,15 @@ export const GAIN_LINE: ToggleParameter = {
   label: "Gain line",
 };
 
-/** The sound as it was before the last change, outlined over the wave where the two differ: a person's change or an agent's, till the sound is pressed. */
-export const CHANGES: ToggleParameter = {
-  default: true,
-  id: "changes",
-  kind: "toggle",
-  label: "Last change",
-};
-
 /**
  * How an audio editor is set, each a parameter a menu and an agent change:
  * what the rows draw, what a held caret plays,
- * whether an edit is heard as it is made, whose edits are marked, what the
- * last change changed, the markers' strip, a wave's channels apart and the
- * gain line.
+ * whether an edit is heard as it is made, whose edits are marked, the
+ * markers' strip, a wave's channels apart and the gain line.
  */
 export function createAudioEditorSettings() {
   return {
     audition: createParameter(EDIT_HEARD),
-    changes: createParameter(CHANGES),
     channels: createParameter(CHANNELS),
     gainLine: createParameter(GAIN_LINE),
     guides: createParameter(GUIDES),

@@ -655,8 +655,6 @@ export interface Sound {
     get: () => readonly string[];
     subscribe: (listener: () => void) => () => void;
   };
-  /** The samples of the sound as it was before its edits (`"edits"`), or as undo or redo would give it back, from what was kept of it, nothing changed and nothing played: what a picture outlines over the sound (`drawChange`). `null` where there is none, where it is the sound as it is, or for several sounds. */
-  was: (which: "edits" | "redo" | "undo") => Promise<SoundSamples | null>;
 }
 
 /** A sound an editor opened: its name, shown and saved under, and the script it was opened from. */
@@ -1958,19 +1956,6 @@ export function createSound({
     },
     settings,
     take,
-    was: async (which) => {
-      const text =
-        which === "edits"
-          ? opened.get().script
-          : document.heardIn(document.history.peek(which)?.[document.id]);
-      if (!text || text === document.heard() || soundsNow().length !== 1) {
-        return null;
-      }
-      const output = await renderScript(text, sources).catch(() => null);
-      return output?.length
-        ? { channels: output.channels, sampleRate: output.sampleRate }
-        : null;
-    },
     unkept: {
       get: () => unkept,
       subscribe: (listener) => {

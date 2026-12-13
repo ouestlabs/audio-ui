@@ -96,7 +96,7 @@
   },
   {
     "dependencies": [],
-    "description": "An audio editor's model, with no sound: each edit a waveform asks as its step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), named by what it did; the markers as its mark() steps, each told by its step where audio.js placed it, and the cues put by hand, a model the script's history tracks beside it; the marks over the sound of what an edit or a step does, the steps read back (their stretch, the gain line they draw, the cues a warp moved, the channels they flip), the loop, and its settings as parameters; what a change changed of a sound, outlined over its wave on a canvas; and audio.js's list of edits, by kind with the values each is pressed with and where a drag puts them along their range, its recipes, and the model an agent makes them through",
+    "description": "An audio editor's model, with no sound: each edit a waveform asks as its step of audio.js's script (gain, fades, cuts, moves into another track, lengths, pitch, warps, spectral edits, pastes and takes), named by what it did; the markers as its mark() steps, each told by its step where audio.js placed it, and the cues put by hand, a model the script's history tracks beside it; the marks over the sound of what an edit or a step does, the steps read back (their stretch, the gain line they draw, the cues a warp moved, the channels they flip), the loop, and its settings as parameters; and audio.js's list of edits, by kind with the values each is pressed with and where a drag puts them along their range, its recipes, and the model an agent makes them through",
     "exports": [
       {
         "kind": "interface",
@@ -339,14 +339,9 @@
         "summary": "The gain over time, as a line with points to drag."
       },
       {
-        "kind": "const",
-        "name": "CHANGES",
-        "summary": "The sound as it was before the last change, outlined over the wave where the two differ: a person's change or an agent's, till the sound is pressed."
-      },
-      {
         "kind": "function",
         "name": "createAudioEditorSettings",
-        "summary": "How an audio editor is set, each a parameter a menu and an agent change: what the rows draw, what a held caret plays, whether an edit is heard as it is made, whose edits are marked, what the last change changed, the markers' strip, a wave's channels apart and the gain line."
+        "summary": "How an audio editor is set, each a parameter a menu and an agent change: what the rows draw, what a held caret plays, whether an edit is heard as it is made, whose edits are marked, the markers' strip, a wave's channels apart and the gain line."
       },
       {
         "kind": "type",
@@ -525,8 +520,7 @@
       }
     ],
     "files": [
-      "lib/audio-editor.ts",
-      "lib/change-outline.ts"
+      "lib/audio-editor.ts"
     ],
     "from": "@/lib/audio-editor",
     "kind": "lib",

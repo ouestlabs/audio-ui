@@ -6,9 +6,7 @@ import {
 import { GlyphIcon } from "@audio-ui/icons/react";
 import { formatShortcut } from "@ui-sdk/core";
 import {
-  type FocusEvent,
   type MouseEvent,
-  type PointerEvent,
   type ReactElement,
   type ReactNode,
   useCallback,
@@ -96,57 +94,17 @@ function Hint({
   );
 }
 
-/** Which of undo and redo. */
-export type HistoryWay = "redo" | "undo";
-
-/** What tells `onAim` that a button, `way`, is pointed at by the mouse or focused by the keys, and that it no longer is: to spread on it. */
-export function useAim<Way extends string>(
-  way: Way,
-  onAim: ((way: Way | null) => void) | undefined
-) {
-  const aim = useCallback(() => onAim?.(way), [onAim, way]);
-  const leave = useCallback(() => onAim?.(null), [onAim]);
-  const enter = useCallback(
-    ({ pointerType }: PointerEvent) => {
-      if (pointerType === "mouse") {
-        aim();
-      }
-    },
-    [aim]
-  );
-  const focus = useCallback(
-    ({ currentTarget }: FocusEvent) => {
-      if (currentTarget.matches(":focus-visible")) {
-        aim();
-      }
-    },
-    [aim]
-  );
-  return onAim
-    ? {
-        onBlur: leave,
-        onFocus: focus,
-        onPointerEnter: enter,
-        onPointerLeave: leave,
-      }
-    : {};
-}
-
 /**
  * Undo, redo, and taking back what the agent did, over a model history:
  * buttons a person and the agent can both press, undo and redo by their keys
  * anywhere on the page too (`historyShortcuts`). Undo and redo are their
- * glyph alone, their hint saying their name and key; `onAim` tells which is
- * pointed at, for a picture of what it would give back.
+ * glyph alone, their hint saying their name and key.
  */
 export function HistoryButtons({
   history,
-  onAim,
   revertable = true,
 }: {
   history: ModelHistory;
-  /** Undo or redo pointed at by the mouse, or focused by the keys; `null` once neither is, or once pressed. */
-  onAim?: (way: HistoryWay | null) => void;
   /** Shows Revert the agent, after redo: what the agent did, taken back at once. */
   revertable?: boolean;
 }) {
@@ -156,21 +114,13 @@ export function HistoryButtons({
     const element = root.current;
     return element ? bindHistoryKeys(element, history) : undefined;
   }, [history]);
-  const undoAim = useAim("undo", onAim);
-  const redoAim = useAim("redo", onAim);
   const undo = useCallback(
-    (event: MouseEvent) => {
-      onAim?.(null);
-      history.undo(sourceOf(event));
-    },
-    [history, onAim]
+    (event: MouseEvent) => history.undo(sourceOf(event)),
+    [history]
   );
   const redo = useCallback(
-    (event: MouseEvent) => {
-      onAim?.(null);
-      history.redo(sourceOf(event));
-    },
-    [history, onAim]
+    (event: MouseEvent) => history.redo(sourceOf(event)),
+    [history]
   );
   const revert = useCallback(
     (event: MouseEvent) => history.undoSource("agent", sourceOf(event)),
@@ -186,7 +136,6 @@ export function HistoryButtons({
           onClick={undo}
           size="icon"
           variant="outline"
-          {...undoAim}
         >
           <GlyphIcon aria-hidden="true" className="size-4" glyph={undoGlyph} />
         </Button>
@@ -199,7 +148,6 @@ export function HistoryButtons({
           onClick={redo}
           size="icon"
           variant="outline"
-          {...redoAim}
         >
           <GlyphIcon aria-hidden="true" className="size-4" glyph={redoGlyph} />
         </Button>
