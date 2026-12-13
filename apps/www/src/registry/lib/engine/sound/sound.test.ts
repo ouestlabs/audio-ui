@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
 import { createKept, stagesOf } from "./kept";
 import {
+  differenceOf,
   FAMILIES,
   loadAudio,
   renderScript,
@@ -290,6 +291,50 @@ describe("ScriptSound", () => {
     expect(await sound.run()).toBeNull();
     expect(sound.error).toContain("play() is not an edit");
     sound.dispose();
+  });
+
+  test("plays samples given in place of what its script makes, until it runs again", async () => {
+    const sound = new ScriptSound({
+      script: "audio('tone.wav')",
+      sources: { "tone.wav": tone() },
+    });
+    await sound.run();
+    const quarter = new Float32Array(RATE / 4).fill(0.25);
+    const heard = await sound.hear({ channels: [quarter], sampleRate: RATE });
+    expect(heard).toMatchObject({ length: RATE / 4 });
+    expect(heard?.levels?.peak).toBeCloseTo(-12, 0);
+    expect(sound.duration).toBe(0.25);
+    // Run again, the same script makes its own sound.
+    expect(await sound.run()).toMatchObject({ length: RATE });
+    sound.dispose();
+  });
+});
+
+describe("differenceOf", () => {
+  test("is what the last steps change, sample for sample, or why there is none", async () => {
+    const sources = { "tone.wav": tone() };
+    const left = await differenceOf(
+      "audio('tone.wav').gain(-6)",
+      "audio('tone.wav')",
+      sources
+    );
+    if ("why" in left) {
+      throw new Error(left.why);
+    }
+    // Six dB down leaves about half: the difference is the other half, inverted.
+    const [channel] = left.channels;
+    expect(channel?.length).toBe(RATE);
+    expect(peakOf(channel as Float32Array, 0, RATE)).toBeCloseTo(
+      0.5 * 0.4988,
+      2
+    );
+    expect(
+      await differenceOf(
+        "audio('tone.wav').crop({ at: 0, d: 0.5 })",
+        "audio('tone.wav')",
+        sources
+      )
+    ).toEqual({ why: "changes the length" });
   });
 });
 

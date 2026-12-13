@@ -8,6 +8,7 @@ import {
 } from "@audio-ui/icons/glyphs";
 import {
   AmpIcon,
+  AutomationIcon,
   BandpassIcon,
   BeatIcon,
   BitcrusherIcon,
@@ -17,6 +18,7 @@ import {
   ChainIcon,
   ChorusIcon,
   ClipboardIcon,
+  ClipIcon,
   CompareIcon,
   CompressorIcon,
   CopyIcon,
@@ -116,6 +118,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -191,7 +194,7 @@ import {
   decodeAudioChannels,
   downloadFile,
 } from "@/engine/files";
-import { type SoundStep, type SoundValue, soundCalls } from "@/engine/sound";
+import { type SoundStep, soundCalls } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
 import {
   bindPageKeys,
@@ -572,14 +575,6 @@ function Bar({
 /** Where a step's slider runs along its range: a thousand places, a frequency's by ratio. */
 const PLACES = 1000;
 
-/** A sound a chain starts from, as its first pill says it: the file it opens, so many seconds of silence, or none. */
-const sourceText = (source: SoundValue | undefined) => {
-  if (typeof source === "string") {
-    return source;
-  }
-  return typeof source === "number" ? `${source}s` : "audio()";
-};
-
 /** A setting of a step: a slider field along its range, or its name and its choices, one pressed. */
 function SettingControl({
   index,
@@ -682,25 +677,34 @@ function SettingControl({
 
 /** What a step is set to, its settings each to set, then Bypass and Remove: what its pill opens. */
 function StepSettings({
+  differenceOn,
   face,
   group,
   heardTo,
   onBypass,
+  onDifference,
   onHear,
+  refused,
   onRemove,
   onSet,
   onSetting,
   step,
   text,
 }: {
+  /** Whether what it changes plays alone, in place of the sound. */
+  differenceOn: boolean;
   face: StepFace;
   /** The name of the group it is in, said over its own. */
   group: string | null;
   /** Whether the sound is heard up to it, the marker of the steps heard right after it; `null` for the last step, which all of it is heard up to. */
   heardTo: boolean | null;
   onBypass: () => void;
+  /** Plays what it changes alone, or the sound again. */
+  onDifference: (on: boolean) => void;
   /** Hears the sound up to it, or all of it again where it is. */
   onHear: () => void;
+  /** Why what it changes could not play alone, the last time it was asked: `""` for none. */
+  refused: string;
   onRemove: () => void;
   /** A setting moves, as a slider is dragged. */
   onSet: (values: readonly (number | string)[]) => void;
@@ -761,6 +765,16 @@ function StepSettings({
           onCheckedChange={onHear}
         />
       )}
+      <SwitchField
+        checked={differenceOn}
+        label="Difference alone"
+        onCheckedChange={onDifference}
+      />
+      {refused ? (
+        <p className="text-muted-foreground text-xs" role="status">
+          {refused}
+        </p>
+      ) : null}
       <div className="flex items-center justify-between gap-2">
         <Toggle
           onPressedChange={onBypass}
@@ -790,6 +804,8 @@ interface Pill {
 /** What a pill's row does with a pill, by its place along the row. */
 interface PillActions {
   bypass: (place: number) => void;
+  /** Plays what the pill's step changes alone, or the sound again. */
+  difference: (place: number, on: boolean) => void;
   drag: (place: number, event: PointerEvent<HTMLButtonElement>) => void;
   /** Hears the sound up to the pill, or all of it again where it is heard up to it. */
   hear: (place: number) => void;
@@ -804,15 +820,19 @@ interface PillActions {
 /** A step's pill: its name and what it is set to, dimmed while it is turned off; pressed, its settings. */
 function StepPill({
   actions,
+  differenceOn,
   focusable,
   heard,
   heardTo,
   open,
   pill,
   place,
+  refused,
   text,
 }: {
   actions: PillActions;
+  /** Whether what it changes plays alone. */
+  differenceOn: boolean;
   /** Whether the keys reach the row by it. */
   focusable: boolean;
   /** Whether it is heard: before the marker of the steps heard. */
@@ -820,13 +840,26 @@ function StepPill({
   /** Whether the sound is heard up to it, the marker right after it; `null` for the last. */
   heardTo: boolean | null;
   open: boolean;
+  /** Why what it changes could not play alone: `""` for none. */
+  refused: string;
   pill: Pill;
   place: number;
   text: string;
 }) {
   const { face, index, step } = pill;
-  const { bypass, drag, hear, key, openAt, point, remove, set, setting } =
-    actions;
+  const Icon = stepGlyph(pill);
+  const {
+    bypass,
+    difference,
+    drag,
+    hear,
+    key,
+    openAt,
+    point,
+    remove,
+    set,
+    setting,
+  } = actions;
   const onKey = useCallback(
     (event: KeyEvent<HTMLButtonElement>) => key(place, event),
     [key, place]
@@ -844,6 +877,10 @@ function StepPill({
   );
   const onBypass = useCallback(() => bypass(place), [bypass, place]);
   const onHear = useCallback(() => hear(place), [hear, place]);
+  const onDifference = useCallback(
+    (on: boolean) => difference(place, on),
+    [difference, place]
+  );
   const onRemove = useCallback(() => remove(place, false), [place, remove]);
   const onSet = useCallback(
     (values: readonly (number | string)[]) => set(place, values),
@@ -876,6 +913,7 @@ function StepPill({
           />
         }
       >
+        <Icon aria-hidden="true" data-icon="inline-start" />
         <span>{face.label}</span>
         {face.said ? (
           <span className="font-mono text-muted-foreground tabular-nums">
@@ -890,14 +928,17 @@ function StepPill({
         data-agent-hidden=""
       >
         <StepSettings
+          differenceOn={differenceOn}
           face={face}
           group={pill.group}
           heardTo={heardTo}
           onBypass={onBypass}
+          onDifference={onDifference}
           onHear={onHear}
           onRemove={onRemove}
           onSet={onSet}
           onSetting={onSetting}
+          refused={refused}
           step={step}
           text={text}
         />
@@ -982,24 +1023,18 @@ const HEARD_KEYS: Readonly<
   Home: () => 0,
 };
 
-/** Where the marker at `gap` stands along the row's content: in the middle of the space after the sound's name, or after the pill it follows. */
+/** Where the marker at `gap` stands along the row's content: before the first pill, or in the middle of the space after the pill it follows. */
 function gapLeft(row: HTMLElement, gap: number) {
   const pills = row.querySelectorAll<HTMLElement>('[data-part="chain-step"]');
-  const after =
-    gap <= 0
-      ? row.querySelector<HTMLElement>('[data-part="chain-source"]')
-      : pills[gap - 1];
+  const space = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
+  const after = pills[gap - 1];
+  const next = pills[Math.max(0, gap)];
   if (!after) {
-    return 0;
+    return next ? next.offsetLeft - space / 2 : 0;
   }
   const end = after.offsetLeft + after.offsetWidth;
   // Between it and the next pill: the joint of two pills of a group.
-  const next = pills[Math.max(0, gap)];
-  if (next) {
-    return (end + next.offsetLeft) / 2;
-  }
-  const space = Number.parseFloat(getComputedStyle(row).columnGap) || 0;
-  return end + space / 2;
+  return next ? (end + next.offsetLeft) / 2 : end + space / 2;
 }
 
 /** Fades the edges a row of steps runs past, as it is scrolled: an edge with more beyond it. */
@@ -1055,7 +1090,18 @@ function HeardMarker({
     const parent = row.current;
     const element = box.current;
     if (parent && element && !element.hasAttribute("data-dragging")) {
-      element.style.left = `${gapLeft(parent, gap)}px`;
+      const left = gapLeft(parent, gap);
+      element.style.left = `${left}px`;
+      // Moved by its keys, it stays in sight: the row scrolls to where it goes, clear of the fades.
+      if (element.contains(globalThis.document.activeElement)) {
+        const clear = 24;
+        const { clientWidth, scrollLeft } = parent;
+        if (left < scrollLeft + clear) {
+          parent.scrollLeft = left - clear;
+        } else if (left > scrollLeft + clientWidth - clear) {
+          parent.scrollLeft = left - clientWidth + clear;
+        }
+      }
     }
   }, [gap, row]);
   // After each render of the row, its pills as they are laid out now.
@@ -1172,15 +1218,29 @@ function HeardMarker({
 
 /**
  * The steps of the sound's chain, under the bar, as audio.js's chain shows
- * them: the sound it starts from, then a pill a step by its name and what it
- * is set to, a step turned off dimmed, each group's name before its steps.
+ * them, after the row's name: a pill a step, by its glyph, its name and what
+ * it is set to, a step turned off dimmed, a group's steps joined.
  * Pointed at, what a step sets shows over the sound; pressed, its settings.
  * Dragged along the row, or Alt and an arrow, a step moves; B turns it off
  * and on, Delete takes it away; the arrows go from one to the next. Each is
  * one step of undo, as every edit is.
  */
-function ChainRow({ sound }: { sound: Sound }) {
+function ChainRow({
+  difference: playing,
+  onDifference,
+  sound,
+}: {
+  /** The step whose difference plays alone, by its place among the steps; `null` for none. */
+  difference: number | null;
+  /** Plays the difference of the step at `index` alone, `null` the sound again: why it could not, or `""`. */
+  onDifference: (index: number | null) => Promise<string>;
+  sound: Sound;
+}) {
   const { document: script } = sound;
+  /** Why the difference of a step could not play alone, the last time it was asked. */
+  const [refused, setRefused] = useState<{ index: number; why: string } | null>(
+    null
+  );
   const steps = useSyncExternalStore(
     script.subscribe,
     script.steps,
@@ -1192,23 +1252,22 @@ function ChainRow({ sound }: { sound: Sound }) {
     script.shown,
     script.shown
   );
-  const { pills, source } = useMemo(() => {
+  const pills = useMemo(() => {
     const reading = script.read();
     const chain = reading.ok
       ? reading.script.sounds[script.edited()]?.chain
       : undefined;
-    return {
-      pills: pillsOf({ groups: chain?.groups ?? [], steps }),
-      source: chain?.source,
-    };
+    return pillsOf({ groups: chain?.groups ?? [], steps });
   }, [script, steps]);
   const row = useRef<HTMLDivElement>(null);
+  const label = useId();
   const ghost = useRef<HTMLDivElement>(null);
   const dragged = useRef<boolean>(false);
   const [open, setOpen] = useState<number | null>(null);
   const [active, setActive] = useState(0);
   const [said, setSaid] = useState("");
   const [lifted, setLifted] = useState<{
+    Icon: ComponentType<IconProps>;
     label: string;
     left: number;
     top: number;
@@ -1394,6 +1453,7 @@ function ChainRow({ sound }: { sound: Sound }) {
         onLift: () => {
           dragged.current = true;
           setLifted({
+            Icon: stepGlyph(pill),
             label: pill.face.label,
             left: clientX - 12,
             top: clientY - 12,
@@ -1432,9 +1492,32 @@ function ChainRow({ sound }: { sound: Sound }) {
     },
     [pills, script]
   );
+  const difference = useCallback(
+    (place: number, on: boolean) => {
+      const pill = pills[place];
+      if (!pill) {
+        return;
+      }
+      onDifference(on ? pill.index : null)
+        .then((why) => setRefused(why ? { index: pill.index, why } : null))
+        .catch(() => undefined);
+    },
+    [onDifference, pills]
+  );
   const actions = useMemo<PillActions>(
-    () => ({ bypass, drag, hear, key, openAt, point, remove, set, setting }),
-    [bypass, drag, hear, key, openAt, point, remove, set, setting]
+    () => ({
+      bypass,
+      difference,
+      drag,
+      hear,
+      key,
+      openAt,
+      point,
+      remove,
+      set,
+      setting,
+    }),
+    [bypass, difference, drag, hear, key, openAt, point, remove, set, setting]
   );
   // The row scrolls across with no bar: a wheel turned up or down scrolls it too, and an edge it runs past fades.
   const some = pills.length > 0;
@@ -1481,25 +1564,29 @@ function ChainRow({ sound }: { sound: Sound }) {
   const gap = gapOf(pills, shown);
   const seen = preview ?? gap;
   return (
-    <div className="shrink-0 border-b">
+    <div className="flex shrink-0 border-b">
+      {/* The row's name, where it starts whatever is scrolled, a line after it: its icon under the transport's first. */}
+      <span
+        className="flex shrink-0 items-center gap-1.5 border-e ps-5 pe-3 text-muted-foreground text-xs"
+        id={label}
+      >
+        <ChainIcon aria-hidden="true" className="size-4" />
+        Chain
+      </span>
+      {/* The steps as far from each edge as from each other, so their corners and the row's are concentric. */}
       <div
-        aria-label="Steps"
-        className="relative flex items-center gap-2 overflow-x-auto px-3 py-1.5 [mask-image:linear-gradient(to_right,transparent,black_var(--fade-start,0px),black_calc(100%_-_var(--fade-end,0px)),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        aria-labelledby={label}
+        className="relative flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-2 [mask-image:linear-gradient(to_right,transparent,black_var(--fade-start,0px),black_calc(100%_-_var(--fade-end,0px)),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         ref={row}
         role="toolbar"
       >
-        <span
-          className="shrink-0 pe-1 font-mono text-muted-foreground text-xs"
-          data-part="chain-source"
-        >
-          {sourceText(source)}
-        </span>
         {runsOf(pills).map(({ group, places }) => {
           const items = places.map((place) => {
             const pill = pills[place] as Pill;
             return (
               <StepPill
                 actions={actions}
+                differenceOn={playing === pill.index}
                 focusable={place === reached}
                 heard={place < seen}
                 heardTo={place === pills.length - 1 ? null : gap === place + 1}
@@ -1507,6 +1594,7 @@ function ChainRow({ sound }: { sound: Sound }) {
                 open={open === pill.index}
                 pill={pill}
                 place={place}
+                refused={refused?.index === pill.index ? refused.why : ""}
                 text={text}
               />
             );
@@ -1546,6 +1634,7 @@ function ChainRow({ sound }: { sound: Sound }) {
                 ref={ghost}
                 style={{ left: lifted.left, top: lifted.top }}
               >
+                <lifted.Icon aria-hidden="true" data-icon="inline-start" />
                 <span className="truncate">{lifted.label}</span>
               </div>,
               globalThis.document.body
@@ -2214,6 +2303,33 @@ const RECIPE_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
   "Vocal, 1176 into LA-2A": CompressorIcon,
   "Warm a vocal": SaturateIcon,
 };
+
+/** The glyph of a call no list has, by its name: each of the waveform's edits as its menu has it, a gain line drawn. */
+const CALL_GLYPHS: Readonly<Record<string, ComponentType<IconProps>>> = {
+  copy: CopyIcon,
+  crop: CropGlyph,
+  crossfade: FadeIcon,
+  cut: ScissorsIcon,
+  gain: AutomationIcon,
+  insert: ClipboardIcon,
+  move: ClipIcon,
+  paste: ClipboardIcon,
+  remove: TrashIcon,
+  repair: ProcessIcon,
+  spectral: SpectrogramIcon,
+  write: ClipboardIcon,
+};
+
+/** A step's glyph, before its name in its pill: its edit's, or its kind's, as the list of edits has it; a take's; else its call's, audio.js's process for one of its own. */
+function stepGlyph({ face, step }: Pill) {
+  if (face.take) {
+    return MicIcon;
+  }
+  if (face.edit) {
+    return EDIT_GLYPHS[face.edit.name] ?? KIND_GLYPHS[face.edit.kind];
+  }
+  return CALL_GLYPHS[step.call.name] ?? ProcessIcon;
+}
 
 /** Crop's glyph, as the right-click's menu has it. */
 function CropGlyph({ className }: IconProps) {
@@ -4175,6 +4291,8 @@ export default function BlockAudioEditor() {
   const lacking = useRef<readonly string[]>([]);
   // The gain the sound before its edits is heard at, while Before is pressed: audio.js's level match.
   const [before, setBefore] = useState<number | null>(null);
+  /** The step whose difference plays alone, by its place among the steps; `null` for none. */
+  const [difference, setDifference] = useState<number | null>(null);
   // How many times the script was made, and what was wrong the last time: the code says it and marks it again after each.
   const [runs, setRuns] = useState(0);
   const [problem, setProblem] = useState("");
@@ -4323,6 +4441,7 @@ export default function BlockAudioEditor() {
     const { document } = sound;
     const make = async (byKeys: boolean) => {
       setBefore(null);
+      setDifference(null);
       const text = document.text();
       const samples = await sound.run();
       if (gone) {
@@ -4461,12 +4580,42 @@ export default function BlockAudioEditor() {
       return;
     }
     setNotice(null);
+    setDifference(null);
     setBefore(heard.gain);
     setAudio(heard.audio);
   }, [before, sound]);
   const toggleBefore = useCallback(() => {
     compare().catch(() => undefined);
   }, [compare]);
+  // A step's difference alone, in what plays and what is drawn, its level said; again, or at the next edit, the sound.
+  const hearDifference = useCallback(
+    async (index: number | null) => {
+      if (!sound) {
+        return "";
+      }
+      if (index === null || index === difference) {
+        setDifference(null);
+        setNotice(null);
+        const samples = await sound.run();
+        if (samples) {
+          setAudio(samples);
+        }
+        return "";
+      }
+      const heard = await sound.difference(index);
+      if ("why" in heard) {
+        return heard.why;
+      }
+      setBefore(null);
+      setDifference(index);
+      setAudio(heard.audio);
+      setNotice(
+        `Its difference alone: ${dbOf(heard.level)} at its peak${heard.gain ? `, heard ${dbOf(heard.gain)}` : ""}`
+      );
+      return "";
+    },
+    [difference, sound]
+  );
   // The transport's keys anywhere on the page: Space plays and pauses, Home goes back to the start, L switches the loop, F9 records; B hears the sound before its edits.
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -4633,7 +4782,13 @@ export default function BlockAudioEditor() {
           {sound ? <CodeToggle onToggle={toggleCode} shown={code} /> : null}
         </div>
       </div>
-      {sound ? <ChainRow sound={sound} /> : null}
+      {sound ? (
+        <ChainRow
+          difference={difference}
+          onDifference={hearDifference}
+          sound={sound}
+        />
+      ) : null}
       <div className="flex min-h-0 flex-1 flex-col @3xl/editor:flex-row">
         <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
           {sound && shown ? (

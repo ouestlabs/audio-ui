@@ -619,7 +619,7 @@
       {
         "kind": "function",
         "name": "createSound",
-        "summary": "A sound to edit, as audio.js makes it from a script: the script it is opened from, `audio('chime.wav')`, or several sounds, a `const` each, heard together, a row each."
+        "summary": ""
       }
     ],
     "files": [
