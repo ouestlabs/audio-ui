@@ -107,6 +107,11 @@ The waveform's own keys and gestures are on [its page](/docs/components/base/wav
 | Alt + ← or →, on a step | Move it along the chain |
 | B, on a step | Turn it off or on |
 | Delete or Backspace, on a step | Take it away |
+| Drag the line after the steps | Hear the sound up to a step: what plays, what is drawn and its levels; the steps after it dimmed, in the code too, and an edit made written at it |
+| ← or →, Home or End, on that line | A step back or on, the sound alone, all of it |
+| Escape, on that line or a step | All of the sound again |
+| Heard up to here, in a step's settings | Hear the sound up to it; turned off, all of it |
+| Cmd or Ctrl + Enter, in the code | Hear the sound up to the step at the caret |
 | . in the code | audio.js's calls, by kind, to choose from |
 | Escape, in the code | The keys back to the sound |
 | Drop an audio file | Open it as the sound |
@@ -118,7 +123,7 @@ The page's agent reaches the waveform (`Song`), the transport and the settings (
 
 The list of edits is its own model, `Edit list` (`createEditListModel`): read, it gives each kind's edits with the call and the values each is made with, the recipes that fit the sound and what is selected; `edit` makes one call (`highpass(80)`, `insert(1)`), over the selection when there is one, and `recipe` makes a recipe by its name. It refuses a call that is in no kind, and the noise learned with nothing selected.
 
-The script is `Script` ([script-document](/docs/lib/script-document)): read, it gives the text, the sound edited, and each sound's steps, each its call as written, whether it is on, and its group; or, where the text does not read, why and where it stops. It acts by `write` (a whole text, refused where it does not read), `add` (a call at the end of the chain edited), `set` (a step, the path to an argument, a value), `remove`, `turnOff`, `turnOn`, `move` (a step, where to), `group` (the first and last step, a name), `ungroup`, `rename` (a group) and `edit` (another sound, by its name), each one step of undo, which the editor makes again as any other.
+The script is `Script` ([script-document](/docs/lib/script-document)): read, it gives the text, the sound edited, and each sound's steps, each its call as written, whether it is on, and its group; or, where the text does not read, why and where it stops. It acts by `write` (a whole text, refused where it does not read), `add` (a call at the end of the chain edited), `set` (a step, the path to an argument, a value), `remove`, `turnOff`, `turnOn`, `move` (a step, where to), `group` (the first and last step, a name), `ungroup`, `rename` (a group) and `edit` (another sound, by its name), each one step of undo, which the editor makes again as any other. It reads `shown` too, the step the sound is heard up to, and `show` sets it (a step, -1 for the sound alone, `null` for all of it): no step of undo, and what is added then goes after it.
 
 ```ts
 import { pageAgent } from "@/lib/models/agent";
@@ -127,6 +132,7 @@ const agent = pageAgent();
 await agent.act({ steps: [{ action: "add", args: ["highpass(80)"], ref: "Script" }] });
 await agent.act({ steps: [{ action: "set", args: [0, 0, 120], ref: "Script" }] }); // .highpass(120)
 await agent.act({ steps: [{ action: "turnOff", args: [0], ref: "Script" }] }); // commented out where it stands
+await agent.act({ steps: [{ action: "show", args: [0], ref: "Script" }] }); // heard up to the first step
 agent.snapshot(); // the script, its steps, and every other model the page registered
 ```
 

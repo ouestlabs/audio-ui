@@ -17,3 +17,5 @@ history.track(resonance);
 history.undo(); // the last commit of either, a gesture as one step
 history.redo();
 ```
+
+`replace(id, from, to)` puts a model's value `to` in place of `from` in every step that holds it, no step of its own: what a model keeps beside its value, such as the step a script's sound is heard up to, then goes back and forth with it through undo and redo.

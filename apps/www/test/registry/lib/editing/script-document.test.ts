@@ -142,6 +142,77 @@ describe("createScriptDocument", () => {
     expect(inline.move(0, 9)).toMatchObject({ ok: false });
   });
 
+  test("hears the sound up to the step shown: the chain cut after it, a change of no step", () => {
+    const document = createScriptDocument({
+      text: "audio('a.wav')\n  .gain(-3)\n  .reverse()\n  .fade(1)",
+    });
+    expect(document.shown()).toBeNull();
+    expect(document.heard()).toBe(document.text());
+    expect(document.unheard()).toBeNull();
+    expect(document.show(0)).toEqual({ ok: true, shown: 0 });
+    expect(document.shown()).toBe(0);
+    expect(document.heard()).toBe("audio('a.wav')\n  .gain(-3)");
+    expect(document.unheard()).toEqual({ from: 26, to: 50 });
+    expect(document.history.canUndo()).toBe(false);
+    // The sound it starts from alone, then its last step: all of it again.
+    document.show(-1);
+    expect(document.heard()).toBe("audio('a.wav')");
+    expect(document.show(2)).toEqual({ ok: true, shown: null });
+    expect(document.shown()).toBeNull();
+    expect(document.show(9)).toMatchObject({ ok: false });
+    document.show(1);
+    expect(document.show(null)).toEqual({ ok: true, shown: null });
+    expect(document.heard()).toBe(document.text());
+  });
+
+  test("adds after the step shown, which moves past what was added; undo gives the step shown back with the text", () => {
+    const document = createScriptDocument({
+      text: "audio('a.wav')\n  .gain(-3)\n  .fade(1)\n  .save('a.mp3')",
+    });
+    document.show(0);
+    expect(document.add("reverse()")).toEqual({ ok: true, step: 1 });
+    expect(document.text()).toBe(
+      "audio('a.wav')\n  .gain(-3)\n  .reverse()\n  .fade(1)\n  .save('a.mp3')"
+    );
+    expect(document.shown()).toBe(1);
+    // What is cut stops before a closing save().
+    expect(document.heard()).toBe(
+      "audio('a.wav')\n  .gain(-3)\n  .reverse()\n  .save('a.mp3')"
+    );
+    document.history.undo();
+    expect(document.text()).toBe(
+      "audio('a.wav')\n  .gain(-3)\n  .fade(1)\n  .save('a.mp3')"
+    );
+    expect(document.shown()).toBe(0);
+    document.history.redo();
+    expect(document.shown()).toBe(1);
+    // Before the first step, within a line.
+    const inline = createScriptDocument({ text: "audio('a.wav').gain(-3)" });
+    inline.show(-1);
+    inline.add("trim()");
+    expect(inline.text()).toBe("audio('a.wav')\n  .trim().gain(-3)");
+    expect(inline.shown()).toBe(0);
+  });
+
+  test("keeps the steps heard as steps are taken away and moved, each heard or not as it was", () => {
+    const document = createScriptDocument({
+      text: "audio('a.wav')\n  .gain(-3)\n  .reverse()\n  .fade(1)\n  .trim()",
+    });
+    document.show(1);
+    document.remove(0);
+    expect(document.shown()).toBe(0);
+    // A step moved before the steps heard is heard; one moved among them stays heard.
+    document.move(2, 0);
+    expect(stepsOf(document)).toEqual([".trim()", ".reverse()", ".fade(1)"]);
+    expect(document.shown()).toBe(1);
+    document.move(0, 1);
+    expect(stepsOf(document)).toEqual([".reverse()", ".trim()", ".fade(1)"]);
+    expect(document.shown()).toBe(1);
+    // The step shown taken away: the one before it is.
+    document.remove(1);
+    expect(document.shown()).toBe(0);
+  });
+
   test("groups steps under a name, names the group anew, and ungroups them", () => {
     const text = "audio('a.wav')\n  .gain(-3)\n  .eq(100, 2)\n  .limiter(-1)";
     const document = createScriptDocument({ text });
@@ -243,10 +314,15 @@ describe("createScriptDocument", () => {
           ],
         },
       ],
+      shown: null,
       text: "audio('a.wav')\n  .gain(-3)\n  // .fade(0.5)",
     });
     const call = (action: string, ...args: unknown[]) =>
       document.agent.call(action, args, AGENT);
+    // The step the sound is heard up to: read, and set by an action.
+    expect(call("show", 0)).toEqual({ ok: true, shown: 0 });
+    expect(document.agent.read()).toMatchObject({ shown: 0 });
+    expect(call("show", null)).toEqual({ ok: true, shown: null });
     expect(call("add", "reverse()").ok).toBe(true);
     expect(call("turnOn", 1).ok).toBe(true);
     expect(call("set", 0, 0, -6).ok).toBe(true);

@@ -2468,6 +2468,7 @@ export const components: RegistryItem[] = [
       "@audio-ui/select-field",
       "@audio-ui/slider-field",
       "@audio-ui/sortable-drag",
+      "@audio-ui/switch-field",
       "@audio-ui/web-audio",
       "@shadcn/button",
       "@shadcn/code-block",

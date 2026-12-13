@@ -252,6 +252,22 @@ describe("a sound to edit, as audio.js makes it from its script", () => {
     sound.dispose();
   });
 
+  it("is heard up to the step shown, what plays too, an edit asked written after it and heard in turn", async () => {
+    const sound = soundOf(
+      "audio('a.wav')\n  .remove({ at: 0, d: 0.25 })\n  .remove({ at: 0, d: 0.25 })"
+    );
+    expect((await sound.ready)?.duration).toBeCloseTo(1.5, 2);
+    sound.document.show(0);
+    expect((await sound.run())?.duration).toBeCloseTo(1.75, 2);
+    expect(sound.player.duration).toBeCloseTo(1.75, 2);
+    sound.ask(deleted, "pointer");
+    expect(sound.document.shown()).toBe(1);
+    expect((await sound.run())?.duration).toBeCloseTo(0.75, 2);
+    sound.document.show(null);
+    expect((await sound.run())?.duration).toBeCloseTo(0.5, 2);
+    sound.dispose();
+  });
+
   it("plays the sound before its edits at the loudness after them, until it is made again", async () => {
     const sound = soundOf();
     await sound.ready;

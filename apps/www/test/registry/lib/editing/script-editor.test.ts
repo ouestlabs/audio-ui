@@ -106,6 +106,32 @@ describe("the code of a script", () => {
     expect(editor.view.contentDOM.getAttribute("aria-label")).toBe("Script");
   });
 
+  it("dims the steps not heard, and hears the sound up to the step at the caret with Cmd or Ctrl and Enter", async () => {
+    const script = createScriptDocument({
+      text: "audio('a.wav')\n  .gain(-3)\n  .reverse()\n  .fade(1)",
+    });
+    const editor = editorOf(script, { at: 20 });
+    const dimmed = () =>
+      [...editor.view.contentDOM.querySelectorAll(".cm-unheard")]
+        .map((each) => each.textContent)
+        .join("");
+    expect(dimmed()).toBe("");
+    // The caret in .gain(-3): the steps after it dimmed.
+    expect(runScopeHandlers(editor.view, withMod("Enter"), "editor")).toBe(
+      true
+    );
+    expect(script.shown()).toBe(0);
+    await tick();
+    expect(dimmed()).toBe("  .reverse()  .fade(1)");
+    // Shown from elsewhere, the dimmed steps follow.
+    script.show(1);
+    await tick();
+    expect(dimmed()).toBe("  .fade(1)");
+    script.show(null);
+    await tick();
+    expect(dimmed()).toBe("");
+  });
+
   it("marks what is wrong where it stands", async () => {
     const script = createScriptDocument({ text: "audio('a.wav')" });
     const editor = editorOf(script, {

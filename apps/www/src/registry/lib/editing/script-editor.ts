@@ -9,7 +9,7 @@ import { defaultKeymap } from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { forceLinting, linter } from "@codemirror/lint";
-import { EditorState, Prec } from "@codemirror/state";
+import { EditorState, Prec, StateEffect } from "@codemirror/state";
 import {
   Decoration,
   EditorView,
@@ -20,6 +20,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
+import type { SoundStep } from "@/engine/sound";
 import type {
   ScriptDocument,
   ScriptProblem,
@@ -86,6 +87,14 @@ const infinity = ViewPlugin.define(
   { decorations: (plugin) => plugin.decorations }
 );
 
+/** The steps the sound is not heard with, after the step shown: dimmed. */
+const UNHEARD = Decoration.mark({ class: "cm-unheard" });
+/** The step shown moved, the text the same: what is dimmed is drawn again. */
+const SHOWN_MOVED = StateEffect.define<null>();
+
+/** Where a step stands in the text: its comment, for one turned off. */
+const ownOf = (step: SoundStep) => step.comment ?? step.place;
+
 /** The editor as the text it takes the place of: no frame, padding or font of its own, the page's colours for its caret, selection and lists. */
 const look = EditorView.theme({
   "&": {
@@ -122,6 +131,7 @@ const look = EditorView.theme({
     color: "var(--muted-foreground, GrayText)",
     fontFamily: "inherit",
   },
+  ".cm-unheard": { opacity: "0.45" },
 });
 
 /** The one change that turns `from` into `to`: what stands between what they share at their start and at their end. */
@@ -264,7 +274,52 @@ export function createScriptEditor({
   problems?: () => readonly ScriptProblem[];
 }): ScriptEditor {
   let applying = false;
+  let gone = false;
   const start = document.text();
+  /** The steps not heard, dimmed where the document says they stand. */
+  const unheardIn = (state: EditorState) => {
+    const place = document.unheard();
+    const to = Math.min(place?.to ?? 0, state.doc.length);
+    return place && place.from < to
+      ? Decoration.set([UNHEARD.range(place.from, to)])
+      : Decoration.none;
+  };
+  const dimmed = ViewPlugin.define(
+    (editor) => ({
+      decorations: unheardIn(editor.state),
+      update(update: ViewUpdate) {
+        if (
+          update.docChanged ||
+          update.transactions.some((each) =>
+            each.effects.some((effect) => effect.is(SHOWN_MOVED))
+          )
+        ) {
+          this.decorations = unheardIn(update.state);
+        }
+      },
+    }),
+    { decorations: (plugin) => plugin.decorations }
+  );
+  /** Hears the sound up to the step at the caret, its last all of it: one within the caret's line where none holds it. */
+  const hearToCaret = (editor: EditorView) => {
+    const caret = editor.state.selection.main.head;
+    const line = editor.state.doc.lineAt(caret);
+    const steps = document.steps();
+    const holding = steps.findIndex(
+      (step) => ownOf(step).from <= caret && caret <= ownOf(step).to
+    );
+    const index =
+      holding >= 0
+        ? holding
+        : steps.findIndex(
+            (step) => ownOf(step).from <= line.to && ownOf(step).to >= line.from
+          );
+    if (index < 0) {
+      return false;
+    }
+    document.show(index, { source: "keyboard" });
+    return true;
+  };
   const history = (move: () => boolean) => () => {
     move();
     return true;
@@ -277,6 +332,7 @@ export function createScriptEditor({
         javascript(),
         syntaxHighlighting(COLOURS),
         infinity,
+        dimmed,
         look,
         EditorView.contentAttributes.of({ "aria-label": label }),
         // Over the page, where a frame that clips would cut them.
@@ -309,6 +365,11 @@ export function createScriptEditor({
         keymap.of([
           ...completionKeymap,
           {
+            // The sound heard up to the step at the caret, as the marker along the steps does.
+            key: "Mod-Enter",
+            run: hearToCaret,
+          },
+          {
             key: "Escape",
             run: () => {
               onEscape?.();
@@ -328,6 +389,7 @@ export function createScriptEditor({
       selection: { anchor: Math.min(at, start.length) },
     }),
   });
+  let unheard = JSON.stringify(document.unheard());
   const stop = document.subscribe(() => {
     const now = view.state.doc.toString();
     const text = document.text();
@@ -339,9 +401,20 @@ export function createScriptEditor({
         applying = false;
       }
     }
+    // The step shown moved: what is dimmed is drawn again, after the update the change may have come from.
+    const next = JSON.stringify(document.unheard());
+    if (next !== unheard) {
+      unheard = next;
+      queueMicrotask(() => {
+        if (!gone) {
+          view.dispatch({ effects: SHOWN_MOVED.of(null) });
+        }
+      });
+    }
   });
   return {
     destroy: () => {
+      gone = true;
       stop();
       view.destroy();
     },

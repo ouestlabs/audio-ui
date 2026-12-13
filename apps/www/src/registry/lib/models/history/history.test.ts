@@ -39,6 +39,23 @@ describe("the models' history", () => {
     expect(parameter.get()).toBe(3000);
   });
 
+  it("puts a value in place of another in the steps that hold it, a change of no step", () => {
+    const history = createModelHistory();
+    const parameter = cutoff();
+    history.track(parameter);
+    parameter.set(1500);
+    parameter.set(3000);
+    // The step that set 1500 holds 1600 from now on: undo and redo give that.
+    history.replace("cutoff", 1500, 1600);
+    expect(history.entries()).toHaveLength(2);
+    expect(history.undo()).toBe(true);
+    expect(parameter.get()).toBe(1600);
+    expect(history.undo()).toBe(true);
+    expect(parameter.get()).toBe(1000);
+    expect(history.redo()).toBe(true);
+    expect(parameter.get()).toBe(1600);
+  });
+
   it("joins what follows a commit to its step: one undo takes back both, one redo puts both back", () => {
     const history = createModelHistory();
     const first = cutoff();

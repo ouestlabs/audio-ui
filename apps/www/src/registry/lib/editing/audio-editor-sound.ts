@@ -1169,9 +1169,20 @@ export function createSound({
     const reading = document.read();
     return reading.ok ? reading.script.sounds : [];
   };
-  /** The script of the track `track` alone, its steps that run; of the sound edited with none. */
+  /** The sounds as they are heard: the chain edited up to the step shown, from the script `heard` gives. */
+  const heardSounds = (text = document.heard()) => {
+    if (text === document.text()) {
+      return soundsNow();
+    }
+    try {
+      return readScript(text).sounds;
+    } catch {
+      return [];
+    }
+  };
+  /** The script of the track `track` alone, its steps that run, as they are heard; of the sound edited with none. */
   const scriptOf = (track: string | null) => {
-    const sounds = soundsNow();
+    const sounds = heardSounds();
     const found =
       (track === null
         ? undefined
@@ -1241,7 +1252,7 @@ export function createSound({
   let now: Audio | null = null;
   const settings = createTrackSettings(
     () => {
-      const sounds = soundsNow();
+      const sounds = heardSounds();
       if (sounds.length > 1) {
         sound.script = mixOf(sounds, settings.get());
       }
@@ -1275,9 +1286,10 @@ export function createSound({
   const run = async () => {
     // A script is made once the files it opens are there.
     await filled;
-    const text = document.text();
+    // The script as it is heard: up to the step shown.
+    const text = document.heard();
     asked = text;
-    const sounds = soundsNow();
+    const sounds = heardSounds(text);
     if (sounds.length === 0) {
       return null;
     }
@@ -1351,11 +1363,13 @@ export function createSound({
   /** `made` as a step of the chain edited: a gain line in place of the line the last step is, none taking it away; the list's calls as a group under its name. */
   const writeStep = (made: MadeEdit, origin: StepOrigin): ModelCallResult => {
     const steps = document.steps();
-    const last = steps.at(-1);
+    // The last step heard: the one shown, where the sound is heard up to one.
+    const lastAt = document.shown() ?? steps.length - 1;
+    const last = steps[lastAt];
     if (made.type === "gain-line" && last?.on && linePointsOf(last)) {
       return made.points.length
         ? document.setArgument(
-            steps.length - 1,
+            lastAt,
             0,
             {
               t: made.points.map(([at]) => Number(at.toFixed(6))),
@@ -1363,7 +1377,7 @@ export function createSound({
             },
             origin
           )
-        : document.remove(steps.length - 1, origin);
+        : document.remove(lastAt, origin);
     }
     if (made.type === "calls" && made.calls.length > 1) {
       return document.addGroup(made.label, made.calls, origin);

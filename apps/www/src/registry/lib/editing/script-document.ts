@@ -26,6 +26,8 @@ export interface ScriptState {
   readonly before?: unknown;
   /** What the step that made this text did, in a few words: what its undo is called. */
   readonly name: string;
+  /** The step of the chain edited the sound is heard up to, by its place among its steps, -1 for none of them; left out for them all. */
+  readonly shown?: number;
   readonly text: string;
 }
 
@@ -88,6 +90,8 @@ export interface ScriptDocument extends Model {
     name: unknown,
     origin?: StepOrigin
   ) => ModelCallResult;
+  /** The script as it is heard: the chain edited cut after the step shown, a closing `save()` or `play()` kept; the whole text where all of it is heard. */
+  heard: () => string;
   readonly history: ModelHistory;
   /** Moves a step of the chain edited to the place `to` among its steps. */
   move: (step: unknown, to: unknown, origin?: StepOrigin) => ModelCallResult;
@@ -109,6 +113,16 @@ export interface ScriptDocument extends Model {
     value: unknown,
     origin?: StepOrigin
   ) => ModelCallResult;
+  /**
+   * Hears the sound up to the step `step` of the chain edited, by its place
+   * among its steps, -1 for the sound it starts from alone: the steps after
+   * it are not heard, and calls added go after it, heard in turn. `null`, or
+   * its last step, hears all of it. No step of the history: undo and redo
+   * give the step shown back with the text.
+   */
+  show: (step: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** The step the sound is heard up to, by its place among the chain edited's steps, -1 for none of them; `null` for all of them. */
+  shown: () => number | null;
   /** The steps of the chain edited, those turned off among them; none while the script does not read. */
   steps: () => readonly SoundStep[];
   text: () => string;
@@ -120,6 +134,8 @@ export interface ScriptDocument extends Model {
   type: (text: string, origin?: ChangeOrigin) => void;
   /** Takes a group's comment away, its steps set back. */
   ungroup: (group: unknown, origin?: StepOrigin) => ModelCallResult;
+  /** Where the steps not heard stand: from the end of the step shown to the end of the chain edited, or to a closing `save()` or `play()`; `null` where all of it is heard. */
+  unheard: () => ScriptPlace | null;
   /** Puts a whole text in place of the script's, one step; a text that does not read is refused. */
   write: (text: unknown, origin?: StepOrigin) => ModelCallResult;
 }
@@ -431,12 +447,13 @@ export function createScriptDocument({
     typed = false;
   };
 
-  /** Makes `changes` one step named `name`: what was selected kept with it. */
+  /** Makes `changes` one step named `name`: what was selected kept with it, and the step shown, `shown` where the change moves it. */
   const step = (
     changes: readonly TextChange[],
     origin: StepOrigin,
     name: string,
-    made: Record<string, unknown> = {}
+    made: Record<string, unknown> = {},
+    shown = shownKept()
   ): ModelCallResult => {
     endTyping();
     const text = changed(state.text, changes);
@@ -445,6 +462,7 @@ export function createScriptDocument({
         {
           before: gesture ? gesture.selection : selection?.get(),
           name: origin.name ?? name,
+          ...(shown === undefined ? {} : { shown }),
           text,
         },
         origin,
@@ -452,6 +470,32 @@ export function createScriptDocument({
       );
     }
     return { ok: true, ...made };
+  };
+
+  /** The step `current` shows among `steps`, -1 for none of them: `null` for all, as its last or one past it is. */
+  const shownIn = (current: ScriptState, steps: readonly SoundStep[]) => {
+    const at = current.shown;
+    return at === undefined || at >= steps.length - 1 ? null : Math.max(-1, at);
+  };
+
+  /** The step `at` as a state keeps it among `count` steps: left out where it is the last, or past it. */
+  const shownFor = (at: number, count: number) =>
+    at >= count - 1 ? undefined : Math.max(-1, at);
+
+  /** `current` showing the step `at`, or all of it where `at` is left out. */
+  const withShown = (current: ScriptState, at?: number): ScriptState => ({
+    ...("before" in current ? { before: current.before } : {}),
+    name: current.name,
+    ...(at === undefined ? {} : { shown: at }),
+    text: current.text,
+  });
+
+  /** How many steps are heard, those before a step moved from `from` to `to` among them, as it was heard or not: a step moved among the steps heard stays heard, one moved among the others stays unheard. */
+  const heardAfterMove = (heard: number, from: number, to: number) => {
+    if (from < heard) {
+      return to <= heard - 1 ? heard : heard - 1;
+    }
+    return to < heard ? heard + 1 : heard;
   };
 
   /** The script as read, and the chain edited, or why a change cannot be made. */
@@ -465,6 +509,34 @@ export function createScriptDocument({
       return refuse("The script has no sound to edit: audio(…).");
     }
     return { ok: true as const, sound, text: state.text };
+  };
+
+  /** The step shown as a state keeps it: left out where all of it is heard, so steps added after the last stay heard; as it was while the script does not read. */
+  const shownKept = () => {
+    const found = editing();
+    return found.ok
+      ? (shownIn(state, found.sound.chain.steps) ?? undefined)
+      : state.shown;
+  };
+
+  /** Where what is not heard stands: after the step shown, to the end of the chain edited or before its closing step. */
+  const cutOf = (): ScriptPlace | null => {
+    const found = editing();
+    if (!found.ok) {
+      return null;
+    }
+    const { sound, text } = found;
+    const { steps } = sound.chain;
+    const shown = shownIn(state, steps);
+    const next = shown === null ? undefined : steps[shown + 1];
+    if (shown === null || !next) {
+      return null;
+    }
+    const after = steps[shown];
+    const closing = closingOf(steps);
+    const from = after ? blockOf(text, after).to : blockOf(text, next).from;
+    const to = closing ? blockOf(text, closing).from : sound.chain.place.to;
+    return from < to ? { from, to } : null;
   };
 
   /** A step of the chain edited, by its place among its steps. */
@@ -505,7 +577,15 @@ export function createScriptDocument({
     return { ...found, group: each };
   };
 
-  /** Where calls added to the chain edited go, what their lines are set in by, and the place the first of them takes among its steps. */
+  /** The last step of `steps` where it closes the chain, `save()` or `play()`: what is added goes before it, and what is cut stops there. */
+  const closingOf = (steps: readonly SoundStep[]) => {
+    const last = steps.at(-1);
+    return last?.on && (last.call.name === "save" || last.call.name === "play")
+      ? last
+      : undefined;
+  };
+
+  /** Where calls added to the chain edited go, what their lines are set in by, and the place the first of them takes among its steps: after the step shown, else at its end. */
   const endOf = () => {
     const found = editing();
     if (!found.ok) {
@@ -520,16 +600,29 @@ export function createScriptDocument({
     const indent = lastLined
       ? indentOf(text, ownOf(lastLined).from)
       : `${indentOf(text, sound.place.from)}  `;
-    const last = steps.at(-1);
-    const closing =
-      last?.on && (last.call.name === "save" || last.call.name === "play")
-        ? last
-        : undefined;
+    const shown = shownIn(state, steps);
+    // After the step shown, set in as its line is, in its group where it is in one; before the first, as the first.
+    const next = shown === null ? undefined : steps[shown + 1];
+    if (shown !== null && next) {
+      const after = steps[shown];
+      const beside = after ?? next;
+      return {
+        at: after ? blockOf(text, after).to : blockOf(text, next).from,
+        indent: ownsLine(text, ownOf(beside))
+          ? indentOf(text, ownOf(beside).from)
+          : indent,
+        ok: true as const,
+        place: shown + 1,
+        shown,
+      };
+    }
+    const closing = closingOf(steps);
     return {
       at: closing ? blockOf(text, closing).from : sound.chain.place.to,
       indent,
       ok: true as const,
       place: closing ? steps.length - 1 : steps.length,
+      shown: null,
     };
   };
 
@@ -552,7 +645,9 @@ export function createScriptDocument({
       ],
       origin,
       `Add ${calls.map((call) => call.slice(1, call.indexOf("("))).join(", ")}`,
-      { step: end.place }
+      { step: end.place },
+      // What is added after the step shown is heard: it is shown after them.
+      end.shown === null ? undefined : end.shown + calls.length
     );
   };
 
@@ -579,7 +674,8 @@ export function createScriptDocument({
       ],
       origin,
       named,
-      { step: end.place }
+      { step: end.place },
+      end.shown === null ? undefined : end.shown + calls.length
     );
   };
 
@@ -632,7 +728,21 @@ export function createScriptDocument({
         to: lineEnd(text, head.to),
       });
     }
-    return step(changes, origin, `Remove ${taken.call.name}`);
+    // The step shown stays: the one before it where it is the one taken away.
+    const shown = shownIn(state, sound.chain.steps);
+    const heard = shown === null ? null : shown + 1;
+    return step(
+      changes,
+      origin,
+      `Remove ${taken.call.name}`,
+      {},
+      heard === null
+        ? undefined
+        : shownFor(
+            (at < heard ? heard - 1 : heard) - 1,
+            sound.chain.steps.length - 1
+          )
+    );
   };
 
   const turnOff: ScriptDocument["turnOff"] = (asked, origin = {}) => {
@@ -706,6 +816,12 @@ export function createScriptDocument({
       return { ok: true };
     }
     const later = place > at;
+    // Each step heard or not as it was: the steps heard counted again.
+    const shown = shownIn(state, steps);
+    const heard =
+      shown === null
+        ? undefined
+        : shownFor(heardAfterMove(shown + 1, at, place) - 1, steps.length);
     const own = ownOf(moved);
     const there = ownOf(target);
     const name = `Move ${moved.call.name}`;
@@ -721,7 +837,9 @@ export function createScriptDocument({
           { from: landing, insert: block, to: landing },
         ],
         origin,
-        name
+        name,
+        {},
+        heard
       );
     }
     const landing = later ? there.to : there.from;
@@ -731,7 +849,9 @@ export function createScriptDocument({
         { from: landing, insert: text.slice(own.from, own.to), to: landing },
       ],
       origin,
-      name
+      name,
+      {},
+      heard
     );
   };
 
@@ -848,12 +968,15 @@ export function createScriptDocument({
     }
     const was = editedIn(sounds);
     chosen = typeof sound === "string" ? sound : found;
-    // What reads the steps of the sound edited follows; no step of the history.
+    // What reads the steps of the sound edited follows, all of them heard; no step of the history.
     if (found !== was) {
+      const previous = state;
+      state = withShown(state);
+      document.history.replace(id, previous, state);
       for (const listener of listeners) {
         listener({
           gesture: false,
-          previous: state,
+          previous,
           reason: "edit",
           source: "programmatic",
           type: "change",
@@ -862,6 +985,48 @@ export function createScriptDocument({
       }
     }
     return { edited: found, ok: true };
+  };
+
+  /** The step the sound is heard up to, as `shown` gives it. */
+  const shownNow = () => {
+    const found = editing();
+    return found.ok ? shownIn(state, found.sound.chain.steps) : null;
+  };
+
+  const show: ScriptDocument["show"] = (asked, origin = {}) => {
+    const found = editing();
+    if (!found.ok) {
+      return found;
+    }
+    const { steps } = found.sound.chain;
+    const at = asked === null || asked === undefined ? null : Number(asked);
+    if (
+      at !== null &&
+      !(Number.isInteger(at) && at >= -1 && at < Math.max(steps.length, 1))
+    ) {
+      return refuse(
+        `A step shown is from -1, the sound it starts from, to ${steps.length - 1}, or null for all of it.`
+      );
+    }
+    const next = at === null ? undefined : shownFor(at, steps.length);
+    // The steps after it unheard, and dimmed where they show; no step of the history.
+    if ((next ?? null) !== shownIn(state, steps)) {
+      const previous = state;
+      state = withShown(state, next);
+      // The step the history holds this text at shows it too: undo comes back to it.
+      document.history.replace(id, previous, state);
+      for (const listener of listeners) {
+        listener({
+          gesture: false,
+          previous,
+          reason: "show",
+          source: origin.source ?? "programmatic",
+          type: "change",
+          value: state,
+        });
+      }
+    }
+    return { ok: true, shown: next ?? null };
   };
 
   const edited = () => {
@@ -881,6 +1046,7 @@ export function createScriptDocument({
     rename: ([which, name], origin) => renameGroup(which, name, origin),
     set: ([which, path, value], origin) =>
       setArgument(which, path, value, origin),
+    show: ([which], origin) => show(which, origin),
     turnOff: ([which], origin) => turnOff(which, origin),
     turnOn: ([which], origin) => turnOn(which, origin),
     ungroup: ([which], origin) => ungroup(which, origin),
@@ -913,6 +1079,7 @@ export function createScriptDocument({
                 : { group: sound.chain.groups[each.group]?.name }),
             })),
           })),
+          shown: shownNow(),
           text: state.text,
         };
       },
@@ -971,6 +1138,12 @@ export function createScriptDocument({
     endTyping,
     get: () => state,
     group,
+    heard: () => {
+      const cut = cutOf();
+      return cut
+        ? state.text.slice(0, cut.from) + state.text.slice(cut.to)
+        : state.text;
+    },
     history: createModelHistory(),
     id,
     label,
@@ -996,6 +1169,8 @@ export function createScriptDocument({
       return { ok: true };
     },
     setArgument,
+    show,
+    shown: shownNow,
     steps: () => {
       const found = editing();
       return found.ok ? found.sound.chain.steps : NO_STEPS;
@@ -1013,9 +1188,12 @@ export function createScriptDocument({
       if (text === state.text) {
         return;
       }
+      // The step shown stays as typing goes, by its place.
+      const shown = shownKept();
       const next: ScriptState = {
         before: typed ? state.before : selection?.get(),
         name: "Typing",
+        ...(shown === undefined ? {} : { shown }),
         text,
       };
       if (typed) {
@@ -1028,6 +1206,7 @@ export function createScriptDocument({
       typing = setTimeout(endTyping, TYPING_PAUSE);
     },
     ungroup,
+    unheard: cutOf,
     write,
   };
   document.history.track(document);
