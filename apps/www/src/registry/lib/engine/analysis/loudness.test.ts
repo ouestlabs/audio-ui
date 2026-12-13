@@ -7,6 +7,7 @@ import {
   LOUDNESS_WORKLET,
   loudnessGain,
   measureLoudness,
+  measureTruePeak,
 } from "./loudness";
 
 const RATE = 48_000;
@@ -24,6 +25,35 @@ function sine(hz: number, passages: [dbfs: number, seconds: number][]) {
   }
   return [channel, channel.slice()];
 }
+
+describe("measureTruePeak", () => {
+  test("reads a long sound a part at a time as the whole is read at once, a peak where it is cut too", async () => {
+    let seed = 7;
+    const noise = () => {
+      seed = (seed * 1_664_525 + 1_013_904_223) % 2 ** 32;
+      return seed / 2 ** 31 - 1;
+    };
+    const frames = 5 * 2 ** 15 + 123;
+    const [left = new Float32Array(), right = new Float32Array()] = [
+      new Float32Array(frames),
+      new Float32Array(frames),
+    ];
+    for (let frame = 0; frame < frames; frame += 1) {
+      left[frame] = 0.4 * Math.sin(frame / 3) + 0.05 * noise();
+      right[frame] = 0.3 * Math.sin(frame / 5 + 1) + 0.05 * noise();
+    }
+    // Loud near where the parts are cut: one sample over the others there, and a burst across a cut.
+    left[2 ** 15 - 1] = 0.97;
+    for (let frame = 3 * 2 ** 15 - 20; frame < 3 * 2 ** 15 + 20; frame += 1) {
+      right[frame] = 0.9 * Math.sin((2 * Math.PI * 0.249 * frame) / 1);
+    }
+    const whole = measureLoudness([left, right], RATE).truePeak;
+    const parts = await measureTruePeak([left, right], RATE);
+    expect(parts).not.toBeNull();
+    expect(Math.abs((parts ?? 0) - whole)).toBeLessThan(0.01);
+    expect(await measureTruePeak([left, right], RATE, () => false)).toBeNull();
+  });
+});
 
 describe("measureLoudness", () => {
   test("a stereo sine of 1 kHz reads as loud in LUFS as its peak in dBFS (EBU Tech 3341, cases 1 and 2)", () => {

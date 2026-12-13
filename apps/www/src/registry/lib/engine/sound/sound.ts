@@ -1,4 +1,5 @@
-import type { AudioInstance } from "audio";
+import type { AudioInstance, AudioStats } from "audio";
+import { type ChainMark, createKept, type Kept, type Made } from "./kept";
 import {
   isChain,
   readScript,
@@ -9,6 +10,12 @@ import {
 
 type AudioJs = typeof import("audio").default;
 
+/** audio.js, and what each step of the chains it made at their last runs, kept. */
+interface Engine {
+  readonly audio: AudioJs;
+  readonly kept: Kept;
+}
+
 /** A sound's samples, a channel each, at their rate. */
 export interface SoundSamples {
   readonly channels: readonly Float32Array[];
@@ -18,22 +25,81 @@ export interface SoundSamples {
 /** The sounds a script opens by name (`audio('chime.wav')`); any other name is an address audio.js opens itself. */
 export type SoundSources = Readonly<Record<string, SoundSamples>>;
 
-/** What a script came to: its samples, a channel each, and how many there are of each. */
+/** A moment a `mark(time, label)` step marks, where audio.js placed it once the steps after it were made: in seconds of the sound made. */
+export interface SoundMarker {
+  readonly label: string;
+  readonly time: number;
+}
+
+/** A stretch a `mark({ at, d }, label)` step marks, where audio.js placed it once the steps after it were made: in seconds of the sound made. */
+export interface SoundRegion {
+  readonly at: number;
+  readonly duration: number;
+  readonly label: string;
+}
+
+/** How a sound reads, as audio.js measured it as it was made: from the stats it keeps of each block, none of it reading the samples again but the block its peak is in. */
+export interface SoundLevels {
+  /** With two channels or more, how alike the first two are, from -1 to 1; with one, `null`. */
+  readonly correlation: number | null;
+  /** Each channel's RMS level, in dBFS. */
+  readonly levels: readonly number[];
+  /** Its integrated loudness, in LUFS (BS.1770). */
+  readonly loudness: number;
+  /** Its loudest sample, in dBFS. */
+  readonly peak: number;
+  /** Where its loudest sample is, in seconds. */
+  readonly peakAt: number;
+  /** Its RMS level over every channel, in dBFS. */
+  readonly rms: number;
+}
+
+/** What a script came to: its samples, a channel each, and how many there are of each; the moments and stretches its `mark()` steps marked, by time; how it reads, where the engine made it. */
 export interface SoundOutput {
   readonly channels: Float32Array[];
   readonly length: number;
+  /** How it reads, as audio.js measured it: given where the engine made it (`renderScript`, `ScriptSound`), not by `outputOf`. */
+  readonly levels?: SoundLevels;
+  readonly markers: readonly SoundMarker[];
+  readonly regions: readonly SoundRegion[];
   readonly sampleRate: number;
 }
 
-let loading: Promise<AudioJs> | null = null;
+let loading: Promise<Engine> | null = null;
 
 /**
- * audio.js, loaded the first time a sound is made, with its generators, which
- * a script calls on seconds of silence (`audio(2).pluck({ freq: 220 })`): a
- * tone, noise, a sweep, a pluck, a bell, a kick, a game sound and a click
- * track. A page that never makes a sound never loads it.
+ * Where audio.js loads each family of its processors from, as a bundler sees
+ * it: audio.js imports a family by its name the first time one of its
+ * processors is made (`compressor()` loads `@audio/dynamics/audio`), a name no
+ * bundle follows, so a page could not make it. Its neural ones are the page's
+ * to install, as audio.js says when one is called.
  */
-export function loadAudio(): Promise<AudioJs> {
+export const FAMILIES: Readonly<Record<string, () => Promise<unknown>>> = {
+  "@audio/amp/audio": () => import("@audio/amp/audio"),
+  "@audio/chain/audio": () => import("@audio/chain/audio"),
+  "@audio/defeedback/audio": () => import("@audio/defeedback/audio"),
+  "@audio/denoise/audio": () => import("@audio/denoise/audio"),
+  "@audio/dynamics/audio": () => import("@audio/dynamics/audio"),
+  "@audio/effect/audio": () => import("@audio/effect/audio"),
+  "@audio/eq/audio": () => import("@audio/eq/audio"),
+  "@audio/filter/audio": () => import("@audio/filter/audio"),
+  "@audio/loudness/audio": () => import("@audio/loudness/audio"),
+  "@audio/mir/audio": () => import("@audio/mir/audio"),
+  "@audio/reverb/audio": () => import("@audio/reverb/audio"),
+  "@audio/saturate/audio": () => import("@audio/saturate/audio"),
+  "@audio/shift/audio": () => import("@audio/shift/audio"),
+  "@audio/spatial/audio": () => import("@audio/spatial/audio"),
+  "@audio/spectral/audio": () => import("@audio/spectral/audio"),
+  "@audio/stretch/audio": () => import("@audio/stretch/audio"),
+  "@audio/synth/audio": () => import("@audio/synth/audio"),
+  "@audio/tune/audio": () => import("@audio/tune/audio"),
+  // Its entry has no types: the cast keeps them out, the bundler still follows the text.
+  "@audio/vocals/audio": () => import("@audio/vocals/audio" as string),
+  "@audio/weighting/audio": () => import("@audio/weighting/audio"),
+};
+
+/** audio.js loaded, and what each step it made is kept in. */
+function loadEngine(): Promise<Engine> {
   loading ??= Promise.all([
     import("audio"),
     import("@audio/synth-chirp/audio"),
@@ -46,7 +112,7 @@ export function loadAudio(): Promise<AudioJs> {
     import("@audio/synth-sfx/audio"),
   ]).then(
     ([
-      { default: audio },
+      module,
       { chirp },
       { kick },
       { modal },
@@ -56,11 +122,25 @@ export function loadAudio(): Promise<AudioJs> {
       { rhythm },
       { sfx },
     ]) => {
+      const { default: audio } = module;
       audio.use(chirp, kick, modal, noise, osc, pluck, rhythm, sfx);
-      return audio;
+      const named = audio.import;
+      audio.import = (spec) => FAMILIES[spec]?.() ?? named(spec);
+      return { audio, kept: createKept(module) };
     }
   );
   return loading;
+}
+
+/**
+ * audio.js, loaded the first time a sound is made, with its generators, which
+ * a script calls on seconds of silence (`audio(2).pluck({ freq: 220 })`): a
+ * tone, noise, a sweep, a pluck, a bell, a kick, a game sound and a click
+ * track. Its other processors load with their family the first time one is
+ * made (`FAMILIES`). A page that never makes a sound never loads it.
+ */
+export function loadAudio(): Promise<AudioJs> {
+  return loadEngine().then(({ audio }) => audio);
 }
 
 /** What a script may not call: it edits a sound, it does not play, save or listen to it. */
@@ -78,32 +158,78 @@ const NOT_EDITS: ReadonlySet<string> = new Set([
   "resume",
   "save",
   "seek",
+  "stat",
   "stop",
   "then",
 ]);
+
+/** A call a script may make on a sound, as audio.js offers it: its name, and its parameters' names where audio.js says them. */
+export interface SoundCallInfo {
+  readonly name: string;
+  readonly params: readonly string[];
+}
+
+/** A name a script writes a call by: a word, its later parts capitalized, as `pitchShift`. */
+const CALL_NAME = /^[a-z][A-Za-z\d]*$/;
+
+/**
+ * The calls a script may make on a sound, as audio.js offers them: each op it
+ * has, built in or a plugin's it loads when it is first called, by the name a
+ * script writes it with, and its parameters' names where audio.js says them,
+ * in the order of their names; none of its readings (`spectrum`, `loudness`),
+ * which give a value and no sound. Loads audio.js, as making a sound does.
+ */
+export async function soundCalls(): Promise<readonly SoundCallInfo[]> {
+  const audio = await loadAudio();
+  const ops = audio as unknown as {
+    fn: object;
+    op?: (
+      name: string
+    ) => { hidden?: boolean; params?: readonly string[] } | undefined;
+    stat?: (name: string) => unknown;
+  };
+  const calls: SoundCallInfo[] = [];
+  for (const [name, { value }] of Object.entries(
+    Object.getOwnPropertyDescriptors(ops.fn)
+  )) {
+    const made = ops.op?.(name);
+    if (
+      typeof value === "function" &&
+      (value as { op?: unknown }).op !== null &&
+      CALL_NAME.test(name) &&
+      !NOT_EDITS.has(name) &&
+      // A reading of the sound, which gives a value and no sound.
+      !ops.stat?.(name) &&
+      !made?.hidden
+    ) {
+      calls.push({ name, params: made?.params ?? [] });
+    }
+  }
+  return calls.toSorted((a, b) => a.name.localeCompare(b.name));
+}
 
 const isInstance = (value: unknown): value is AudioInstance =>
   typeof (value as AudioInstance | null)?.read === "function";
 
 /** A value of the script as audio.js takes it: a sound made, the rest as it is. */
 async function valueOf(
-  audio: AudioJs,
+  engine: Engine,
   value: SoundValue | undefined,
   sources: SoundSources
 ): Promise<unknown> {
   if (isChain(value)) {
-    return await chainOf(audio, value, sources);
+    return await chainOf(engine, value, sources);
   }
   if (Array.isArray(value)) {
     return await Promise.all(
-      value.map((each) => valueOf(audio, each, sources))
+      value.map((each) => valueOf(engine, each, sources))
     );
   }
   if (typeof value === "object" && value !== null) {
     const entries = await Promise.all(
       Object.entries(value).map(
         async ([key, each]) =>
-          [key, await valueOf(audio, each as SoundValue, sources)] as const
+          [key, await valueOf(engine, each as SoundValue, sources)] as const
       )
     );
     return Object.fromEntries(entries);
@@ -111,29 +237,50 @@ async function valueOf(
   return value;
 }
 
-/** The sound a chain makes: its source opened, then each call made on it. */
-async function chainOf(
-  audio: AudioJs,
-  { calls, source }: SoundChain,
+/** Each file's samples as a sound of audio.js, made once: what every chain that opens it starts from, so what its steps made is kept by the file. */
+const opened = new WeakMap<SoundSamples, AudioInstance>();
+
+/**
+ * The sound a chain starts from: a file's samples by its name, seconds of
+ * silence, an address audio.js opens, or an empty sound. A file and silence
+ * are named for what is kept of the steps made on them; an address, which
+ * may change there, is not.
+ */
+function sourceOf(
+  { audio, kept }: Engine,
+  source: SoundValue | undefined,
   sources: SoundSources
-): Promise<AudioInstance> {
+): AudioInstance {
   const named = typeof source === "string" ? sources[source] : undefined;
-  let sound: AudioInstance;
   if (named) {
-    sound = audio.from([...named.channels], {
-      sampleRate: named.sampleRate,
-    });
-  } else if (typeof source === "number") {
-    sound = audio.from(source);
-  } else if (typeof source === "string") {
-    sound = audio(source);
-  } else {
-    sound = audio();
+    let root = opened.get(named);
+    if (!root) {
+      root = audio.from([...named.channels], { sampleRate: named.sampleRate });
+      kept.name(root);
+      opened.set(named, root);
+    }
+    return audio.from(root);
   }
+  if (typeof source === "number") {
+    const silence = audio.from(source);
+    kept.name(silence, `${source} s of silence`);
+    return silence;
+  }
+  return typeof source === "string" ? audio(source) : audio();
+}
+
+/** The sound a chain makes: its source opened, then each call made on it; its `mark()` calls, where `marks` is given, held there apart from its edits. */
+async function chainOf(
+  engine: Engine,
+  { calls, source }: SoundChain,
+  sources: SoundSources,
+  marks?: ChainMark[]
+): Promise<AudioInstance> {
+  let sound = sourceOf(engine, source, sources);
   // The sounds the calls take are made first, all at once; the calls are made in turn.
   const taken = await Promise.all(
     calls.map(({ args }) =>
-      Promise.all(args.map((arg) => valueOf(audio, arg, sources)))
+      Promise.all(args.map((arg) => valueOf(engine, arg, sources)))
     )
   );
   for (const [index, { name }] of calls.entries()) {
@@ -144,57 +291,219 @@ async function chainOf(
     if (typeof op !== "function") {
       throw new Error(`audio.js has no ${name}().`);
     }
-    const next: unknown = op.apply(sound, taken[index] ?? []);
-    if (!isInstance(next)) {
-      throw new Error(`${name}() gives no sound to go on from.`);
+    if (marks && name === "mark") {
+      marks.push({ args: taken[index] ?? [], at: sound.edits.length });
+    } else {
+      const next: unknown = op.apply(sound, taken[index] ?? []);
+      if (!isInstance(next)) {
+        throw new Error(`${name}() gives no sound to go on from.`);
+      }
+      sound = next;
     }
-    sound = next;
   }
   return sound;
 }
 
-/** The sound a script makes: one alone, or several heard together, the others over the longest. */
+/** A sound made to the end: never told to stop. */
+const always = () => true;
+
+/** How long what a chain made lasts, in seconds. */
+const lengthOf = ({ channels, sampleRate }: Made) =>
+  (channels[0]?.length ?? 0) / sampleRate;
+
+/**
+ * What a script comes to, each step rendered from what was kept of the steps
+ * it shares with a script made before (`Kept`): one sound alone, or several
+ * heard together, the others over the longest; null once `going()` says to
+ * stop.
+ */
+async function madeOf(
+  script: string | SoundScript,
+  sources: SoundSources,
+  going: () => boolean
+): Promise<Made | null> {
+  const engine = await loadEngine();
+  const { sounds } = typeof script === "string" ? readScript(script) : script;
+  const settled = await Promise.allSettled(
+    sounds.map(async ({ chain }) => {
+      const marks: ChainMark[] = [];
+      const sound = await chainOf(engine, chain, sources, marks);
+      try {
+        return await engine.kept.make(sound, marks, going);
+      } finally {
+        sound.dispose();
+      }
+    })
+  );
+  const made = settled.flatMap((each) =>
+    each.status === "fulfilled" && each.value ? [each.value] : []
+  );
+  const failed = settled.find((each) => each.status === "rejected");
+  if (failed || made.length < sounds.length) {
+    for (const each of made) {
+      each.sound.dispose();
+    }
+    if (failed) {
+      throw failed.reason;
+    }
+    return null;
+  }
+  const [longest, ...others] = made.toSorted(
+    (a, b) => lengthOf(b) - lengthOf(a)
+  );
+  if (!longest) {
+    const empty = engine.audio();
+    return {
+      channels: [],
+      markers: [],
+      regions: [],
+      sampleRate: empty.sampleRate,
+      sound: empty,
+    };
+  }
+  if (others.length === 0) {
+    return longest;
+  }
+  try {
+    for (const other of others) {
+      longest.sound.mix(other.sound, 0);
+    }
+    return await engine.kept.make(longest.sound, [], going);
+  } finally {
+    for (const each of made) {
+      each.sound.dispose();
+    }
+  }
+}
+
+/** The level in dB of an amplitude. */
+const dbOf = (gain: number) =>
+  gain > 0 ? 20 * Math.log10(gain) : Number.NEGATIVE_INFINITY;
+
+/** Where the loudest sample of `channels` is, in seconds: in the block audio.js's `stats` say it is, read sample by sample. */
+function peakAtOf(
+  stats: AudioStats | undefined,
+  channels: readonly Float32Array[],
+  sampleRate: number
+) {
+  let block = 0;
+  let channel = 0;
+  let most = -1;
+  for (const [index, lows] of (stats?.min ?? []).entries()) {
+    const highs = stats?.max[index];
+    for (const [at, low] of lows.entries()) {
+      const size = Math.max(-low, highs?.[at] ?? 0);
+      if (size > most) {
+        most = size;
+        block = at;
+        channel = index;
+      }
+    }
+  }
+  const samples = channels[channel] ?? new Float32Array();
+  const size = stats?.blockSize ?? samples.length;
+  let at = block * size;
+  let loudest = -1;
+  for (
+    let index = at;
+    index < Math.min(samples.length, (block + 1) * size);
+    index += 1
+  ) {
+    const each = Math.abs(samples[index] ?? 0);
+    if (each > loudest) {
+      loudest = each;
+      at = index;
+    }
+  }
+  return at / sampleRate;
+}
+
+/** How what a chain made reads, from audio.js's stats of it. */
+async function levelsOf({
+  channels,
+  sampleRate,
+  sound,
+}: Made): Promise<SoundLevels> {
+  const all = channels.map((_, index) => index);
+  const [loudness, peak, rms, each, correlation] = await Promise.all([
+    sound.stat("loudness"),
+    sound.stat("db"),
+    sound.stat("rms"),
+    sound.stat("rms", { channel: all }),
+    all.length > 1 ? sound.stat("correlation") : null,
+  ]);
+  return {
+    correlation,
+    levels: [each].flat().map(dbOf),
+    loudness: loudness as number,
+    peak: peak as number,
+    peakAt: peakAtOf(sound.stats, channels, sampleRate),
+    rms: dbOf(rms as number),
+  };
+}
+
+/** What a chain made, as a script's output, with how it reads where it has samples to read. */
+const outputOfMade = async (made: Made): Promise<SoundOutput> => {
+  const { channels, markers, regions, sampleRate } = made;
+  const length = channels[0]?.length ?? 0;
+  return {
+    channels,
+    length,
+    ...(length > 0 && { levels: await levelsOf(made) }),
+    markers,
+    regions,
+    sampleRate,
+  };
+};
+
+/**
+ * The sound a script makes, its samples made: one alone, or several heard
+ * together, the others over the longest. Each step renders from what was
+ * kept of the steps it shares with a script made before, and is kept in
+ * turn, within a bound, so a script changed renders from the first step it
+ * changes.
+ */
 export async function soundOf(
   script: string | SoundScript,
   sources: SoundSources = {}
 ): Promise<AudioInstance> {
-  const audio = await loadAudio();
-  const { sounds } = typeof script === "string" ? readScript(script) : script;
-  const made = await Promise.all(
-    sounds.map(({ chain }) => chainOf(audio, chain, sources))
-  );
-  await Promise.all(made.map((sound) => sound.ready));
-  const [longest, ...others] = made.toSorted((a, b) => b.duration - a.duration);
-  if (!longest) {
-    return audio();
-  }
-  for (const other of others) {
-    longest.mix(other, 0);
-  }
-  return longest;
+  // Never told to stop, it comes to a sound.
+  const made = (await madeOf(script, sources, always)) as Made;
+  return made.sound;
 }
 
-/** What a sound comes to, its edits made. */
+/** What a sound comes to, its edits made: its marks are placed once it is read. */
 export async function outputOf(sound: AudioInstance): Promise<SoundOutput> {
   const read = await sound.read();
   const channels = (Array.isArray(read) ? read : [read]) as Float32Array[];
   return {
     channels,
     length: channels[0]?.length ?? 0,
+    markers: sound.markers.map(({ label = "", time }) => ({ label, time })),
+    regions: sound.regions.map(({ at, duration, label = "" }) => ({
+      at,
+      duration,
+      label,
+    })),
     sampleRate: sound.sampleRate,
   };
 }
 
-/** What a script comes to: its samples, as audio.js makes them. */
+/**
+ * What a script comes to: its samples, as audio.js makes them, from what
+ * was kept of the steps it shares with a script made before. The samples are
+ * those kept: read them, never write into them.
+ */
 export async function renderScript(
   script: string | SoundScript,
   sources: SoundSources = {}
 ): Promise<SoundOutput> {
-  const sound = await soundOf(script, sources);
+  // Never told to stop, it comes to a sound.
+  const made = (await madeOf(script, sources, always)) as Made;
   try {
-    return await outputOf(sound);
+    return await outputOfMade(made);
   } finally {
-    sound.dispose();
+    made.sound.dispose();
   }
 }
 
@@ -340,15 +649,20 @@ export class ScriptSound extends EventTarget {
     const turn = this.#runs;
     const run = (async () => {
       try {
-        const sound = await soundOf(script, this.#sources);
-        const output = await outputOf(sound);
-        if (turn !== this.#runs || this.#disposed) {
-          sound.dispose();
+        const going = () => turn === this.#runs && !this.#disposed;
+        const made = await madeOf(script, this.#sources, going);
+        if (!(made && going())) {
+          made?.sound.dispose();
+          return null;
+        }
+        const output = await outputOfMade(made);
+        if (!going()) {
+          made.sound.dispose();
           return null;
         }
         this.#error = "";
         this.#output = output;
-        this.#hold(sound);
+        this.#hold(made.sound);
         this.#tell("run");
         this.#tell("change");
         return output;

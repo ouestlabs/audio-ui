@@ -105,6 +105,7 @@ import {
   type ComponentProps,
   type ComponentType,
   type DragEvent,
+  type FocusEvent,
   type FormEvent,
   Fragment,
   type KeyboardEvent as KeyEvent,
@@ -119,6 +120,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import {
   CodeBlock,
@@ -174,18 +176,20 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Slider } from "@/components/ui/slider";
 import { Toggle } from "@/components/ui/toggle";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { measureTruePeak } from "@/engine/analysis";
 import {
   type AudioFileFormat,
   decodeAudioChannels,
   downloadFile,
 } from "@/engine/files";
-import type { SoundSamples } from "@/engine/sound";
+import { type SoundStep, type SoundValue, soundCalls } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
 import {
   bindPageKeys,
@@ -227,7 +231,8 @@ import {
   EDIT_RECIPES,
   type EditedSound,
   type EditKind,
-  edited,
+  type EditSetting,
+  flippedIn,
   formatValue,
   type Guided,
   LISTED_EDITS,
@@ -235,7 +240,7 @@ import {
   type LoopStore,
   listedEdit,
   listedEditOf,
-  type MadeEdit,
+  pillsOf,
   placeOf,
   pressedValues,
   readListedCall,
@@ -244,11 +249,15 @@ import {
   recipeFits,
   type SoundChange,
   type SoundProcess,
+  type StepFace,
+  scriptCalls,
   scrubMethodOf,
   secondsOf,
+  settingsChange,
   silenceAt,
   TEMPO,
   type TransportLoop,
+  takeAt,
   valueAt,
   valuesText,
   withCues,
@@ -257,6 +266,8 @@ import {
 import {
   createSound,
   notesIn,
+  type OpenedSound,
+  readingsFromLevels,
   readingsOf,
   type Sound,
   type SoundReadings,
@@ -265,6 +276,9 @@ import {
   DEFAULT_EXPORT_SETTINGS,
   exportSound,
 } from "@/registry/lib/editing/audio-export";
+import { problemsOf } from "@/registry/lib/editing/script-document";
+import type { ScriptEditor } from "@/registry/lib/editing/script-editor";
+import { startSortableDrag } from "@/registry/lib/sortable-drag";
 import { cn } from "@/registry/lib/utils";
 import { webAudio } from "@/registry/lib/web-audio";
 import {
@@ -285,25 +299,23 @@ const sourcesOf = () => ({ [DEMO_SAMPLE_FILES.chime]: demoSample("chime") });
 
 const EXTENSION = /\.[^.]*$/;
 
-const NOT_IN_A_NAME = /[^\w.-]+/g;
+/** The sound the editor opens first: audio.js's chime. */
+const DEMO_OPENED: OpenedSound = {
+  name: DEMO_SAMPLE_FILES.chime,
+  script: DEMO,
+};
 
-/** A file's name as the script opens it: its letters, digits, dots and dashes, never a name the demo or a take holds. */
-function scriptNameOf(name: string) {
-  const plain = name.replace(NOT_IN_A_NAME, "-") || "file";
-  const taken =
-    Object.values(DEMO_SAMPLE_FILES).includes(plain) ||
-    plain.startsWith("take-");
-  return taken ? `my-${plain}` : plain;
+/** Nothing to listen to, for a sound not made yet. */
+const NO_CHANGE = () => () => undefined;
+
+/** The sound opened: its name and the script it was opened from, the demo's till the sound is made. */
+function useOpened(sound: Sound | null) {
+  return useSyncExternalStore(
+    sound?.opened.subscribe ?? NO_CHANGE,
+    () => sound?.opened.get() ?? DEMO_OPENED,
+    () => DEMO_OPENED
+  );
 }
-
-/** The sound the editor opened: its name, shown and saved under, the script it starts from, and a file's samples by the name the script opens. */
-interface Opened {
-  file?: { name: string; samples: SoundSamples };
-  name: string;
-  script: string;
-}
-
-const DEMO_OPENED: Opened = { name: DEMO_SAMPLE_FILES.chime, script: DEMO };
 
 /** An empty sound, for New. */
 const EMPTY = "audio(0)";
@@ -386,7 +398,7 @@ function GeneratorItem({
   onOpen,
 }: {
   generator: (typeof GENERATORS)[number];
-  onOpen: (opened: Opened) => void;
+  onOpen: (opened: OpenedSound) => void;
 }) {
   const { Icon, hint, label, script } = generator;
   const open = useCallback(
@@ -415,7 +427,7 @@ function SoundMenu({
   name: string;
   /** File… is pressed: a file is chosen. */
   onChoose: () => void;
-  onOpen: (opened: Opened) => void;
+  onOpen: (opened: OpenedSound) => void;
 }) {
   const empty = useCallback(
     () => onOpen({ name: "Untitled", script: EMPTY }),
@@ -545,6 +557,630 @@ function Bar({
   );
 }
 
+/** Where a step's slider runs along its range: a thousand places, a frequency's by ratio. */
+const PLACES = 1000;
+
+/** A sound a chain starts from, as its first pill says it: the file it opens, so many seconds of silence, or none. */
+const sourceText = (source: SoundValue | undefined) => {
+  if (typeof source === "string") {
+    return source;
+  }
+  return typeof source === "number" ? `${source}s` : "audio()";
+};
+
+/** One of a setting's choices: pressed, the setting takes it. */
+function ChoiceToggle({
+  choice,
+  onChoose,
+  pressed,
+  setting,
+}: {
+  choice: number | string;
+  onChoose: (choice: number | string) => void;
+  pressed: boolean;
+  setting: EditSetting;
+}) {
+  const choose = useCallback(() => onChoose(choice), [choice, onChoose]);
+  return (
+    <Toggle
+      className="h-7 min-w-8 px-2 font-mono text-xs"
+      onPressedChange={choose}
+      pressed={pressed}
+      size="sm"
+      variant="outline"
+    >
+      {formatValue(choice, setting)}
+    </Toggle>
+  );
+}
+
+/** A setting of a step: its choices, one pressed, or a slider along its range, its value said beside it. */
+function SettingControl({
+  index,
+  onCommit,
+  onMove,
+  setting,
+  value,
+}: {
+  index: number;
+  /** The setting is set, one step of undo; with no value, the drag that moved it ends. */
+  onCommit: (index: number, value?: number | string) => void;
+  /** The setting moves, as its slider is dragged. */
+  onMove: (index: number, value: number | string) => void;
+  setting: EditSetting;
+  value: number | string;
+}) {
+  const { choices, max, min, name } = setting;
+  const choose = useCallback(
+    (choice: number | string) => onCommit(index, choice),
+    [index, onCommit]
+  );
+  const slide = useCallback(
+    (next: number | readonly number[]) => {
+      const place = Array.isArray(next) ? next[0] : next;
+      onMove(index, valueAt(setting, (place ?? 0) / PLACES));
+    },
+    [index, onMove, setting]
+  );
+  const settle = useCallback(() => onCommit(index), [index, onCommit]);
+  // What the slider says, as the setting's value reads: its place along it is no value.
+  const readout = useCallback(
+    (place: number) => formatValue(valueAt(setting, place / PLACES), setting),
+    [setting]
+  );
+  const ranged =
+    !choices &&
+    typeof value === "number" &&
+    min !== undefined &&
+    max !== undefined;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="text-muted-foreground">{name}</span>
+        <span className="font-mono tabular-nums">
+          {formatValue(value, setting)}
+        </span>
+      </div>
+      {choices ? (
+        <div aria-label={name} className="flex flex-wrap gap-1" role="group">
+          {choices.map((choice) => (
+            <ChoiceToggle
+              choice={choice}
+              key={choice}
+              onChoose={choose}
+              pressed={choice === value}
+              setting={setting}
+            />
+          ))}
+        </div>
+      ) : null}
+      {ranged ? (
+        <Slider
+          aria-label={name}
+          format={readout}
+          max={PLACES}
+          min={0}
+          onValueChange={slide}
+          onValueCommit={settle}
+          step={1}
+          value={[Math.round(placeOf(setting, Number(value)) * PLACES)]}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** What a step is set to, its settings each to set, then Bypass and Remove: what its pill opens. */
+function StepSettings({
+  face,
+  onBypass,
+  onRemove,
+  onSet,
+  onSetting,
+  step,
+  text,
+}: {
+  face: StepFace;
+  onBypass: () => void;
+  onRemove: () => void;
+  /** A setting moves, as a slider is dragged. */
+  onSet: (values: readonly (number | string)[]) => void;
+  /** A setting is set, at the end of a drag or by a press. */
+  onSetting: (values?: readonly (number | string)[]) => void;
+  step: SoundStep;
+  /** The script, whose text the step's call is read from. */
+  text: string;
+}) {
+  const { edit, values } = face;
+  const settings = edit?.settings;
+  const valuesWith = useCallback(
+    (index: number, value: number | string) =>
+      (settings ?? []).map((setting, at) =>
+        at === index ? value : (values[at] ?? setting.default)
+      ),
+    [settings, values]
+  );
+  const move = useCallback(
+    (index: number, value: number | string) => onSet(valuesWith(index, value)),
+    [onSet, valuesWith]
+  );
+  const commit = useCallback(
+    (index: number, value?: number | string) =>
+      onSetting(value === undefined ? undefined : valuesWith(index, value)),
+    [onSetting, valuesWith]
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <span className="font-medium text-sm">{face.label}</span>
+        {edit ? (
+          <span className="text-muted-foreground text-xs">{edit.about}</span>
+        ) : null}
+        <code className="truncate font-mono text-muted-foreground text-xs">
+          .{text.slice(step.place.from + 1, step.place.to)}
+        </code>
+      </div>
+      {settings?.map((setting, index) => (
+        <SettingControl
+          index={index}
+          key={setting.name}
+          onCommit={commit}
+          onMove={move}
+          setting={setting}
+          value={values[index] ?? setting.default}
+        />
+      ))}
+      <div className="flex items-center justify-between gap-2">
+        <Toggle
+          onPressedChange={onBypass}
+          pressed={!step.on}
+          size="sm"
+          variant="outline"
+        >
+          {face.take ? "Not heard" : "Bypass"}
+        </Toggle>
+        <Button onClick={onRemove} size="sm" variant="outline">
+          Remove
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** A step of the chain as its pill shows it. */
+interface Pill {
+  face: StepFace;
+  group: string | null;
+  /** Its place among the chain's steps, the script's. */
+  index: number;
+  step: SoundStep;
+}
+
+/** What a pill's row does with a pill, by its place along the row. */
+interface PillActions {
+  bypass: (place: number) => void;
+  drag: (place: number, event: PointerEvent<HTMLButtonElement>) => void;
+  key: (place: number, event: KeyEvent<HTMLButtonElement>) => void;
+  openAt: (index: number | null) => void;
+  point: (index: number | null, place?: number) => void;
+  remove: (place: number, keyed: boolean) => void;
+  set: (place: number, values: readonly (number | string)[]) => void;
+  setting: (place: number, values?: readonly (number | string)[]) => void;
+}
+
+/** A step's pill: its name and what it is set to, dimmed while it is turned off; pressed, its settings. */
+function StepPill({
+  actions,
+  focusable,
+  open,
+  pill,
+  place,
+  text,
+}: {
+  actions: PillActions;
+  /** Whether the keys reach the row by it. */
+  focusable: boolean;
+  open: boolean;
+  pill: Pill;
+  place: number;
+  text: string;
+}) {
+  const { face, index, step } = pill;
+  const { bypass, drag, key, openAt, point, remove, set, setting } = actions;
+  const onKey = useCallback(
+    (event: KeyEvent<HTMLButtonElement>) => key(place, event),
+    [key, place]
+  );
+  const onPress = useCallback(
+    (event: PointerEvent<HTMLButtonElement>) => drag(place, event),
+    [drag, place]
+  );
+  const onFocus = useCallback(() => point(index, place), [index, place, point]);
+  const onNear = useCallback(() => point(index), [index, point]);
+  const onAway = useCallback(() => point(null), [point]);
+  const onOpen = useCallback(
+    (next: boolean) => openAt(next ? index : null),
+    [index, openAt]
+  );
+  const onBypass = useCallback(() => bypass(place), [bypass, place]);
+  const onRemove = useCallback(() => remove(place, false), [place, remove]);
+  const onSet = useCallback(
+    (values: readonly (number | string)[]) => set(place, values),
+    [place, set]
+  );
+  const onSetting = useCallback(
+    (values?: readonly (number | string)[]) => setting(place, values),
+    [place, setting]
+  );
+  return (
+    <Popover onOpenChange={onOpen} open={open}>
+      <PopoverTrigger
+        aria-label={`${face.label} ${face.said}${step.on ? "" : ", bypassed"}`}
+        data-part="chain-step"
+        onBlur={onAway}
+        onFocus={onFocus}
+        onKeyDown={onKey}
+        onPointerDown={onPress}
+        onPointerEnter={onNear}
+        onPointerLeave={onAway}
+        render={
+          <Button
+            className={cn(
+              "h-7 shrink-0 gap-1.5 rounded-full px-2.5 font-normal text-xs",
+              !step.on && "opacity-50"
+            )}
+            size="sm"
+            tabIndex={focusable ? 0 : -1}
+            variant="outline"
+          />
+        }
+      >
+        <span>{face.label}</span>
+        {face.said ? (
+          <span className="font-mono text-muted-foreground tabular-nums">
+            {face.said}
+          </span>
+        ) : null}
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label={face.label}
+        className="w-72"
+        data-agent-hidden=""
+      >
+        <StepSettings
+          face={face}
+          onBypass={onBypass}
+          onRemove={onRemove}
+          onSet={onSet}
+          onSetting={onSetting}
+          step={step}
+          text={text}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** What a key on a pill does: moves it a place, goes to another, takes it away or turns it off and on; `null` for a key it leaves. */
+function pillKey(event: KeyEvent<HTMLButtonElement>) {
+  const bare = !(
+    event.altKey ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey
+  );
+  const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+  if (by !== undefined && event.altKey && !(event.metaKey || event.ctrlKey)) {
+    return { by, does: "move" as const };
+  }
+  if (!bare) {
+    return null;
+  }
+  if (by !== undefined) {
+    return { by, does: "go" as const };
+  }
+  if (event.key === "Home" || event.key === "End") {
+    return {
+      by:
+        event.key === "Home"
+          ? Number.NEGATIVE_INFINITY
+          : Number.POSITIVE_INFINITY,
+      does: "go" as const,
+    };
+  }
+  if (event.key === "Delete" || event.key === "Backspace") {
+    return { by: 0, does: "remove" as const };
+  }
+  return event.key === "b" || event.key === "B"
+    ? { by: 0, does: "bypass" as const }
+    : null;
+}
+
+/** Whether `a` and `b` are the same take's place. */
+const samePlace = (a: number | null, b: number | null) =>
+  a !== null && b !== null && Math.abs(a - b) < 1e-6;
+
+/**
+ * The steps of the sound's chain, under the bar, as audio.js's chain shows
+ * them: the sound it starts from, then a pill a step by its name and what it
+ * is set to, a step turned off dimmed, each group's name before its steps.
+ * Pointed at, what a step sets shows over the sound; pressed, its settings.
+ * Dragged along the row, or Alt and an arrow, a step moves; B turns it off
+ * and on, Delete takes it away; the arrows go from one to the next. Each is
+ * one step of undo, as every edit is.
+ */
+function ChainRow({ sound }: { sound: Sound }) {
+  const { document: script } = sound;
+  const steps = useSyncExternalStore(
+    script.subscribe,
+    script.steps,
+    script.steps
+  );
+  const text = useSyncExternalStore(script.subscribe, script.text, script.text);
+  const { pills, source } = useMemo(() => {
+    const reading = script.read();
+    const chain = reading.ok
+      ? reading.script.sounds[script.edited()]?.chain
+      : undefined;
+    return {
+      pills: pillsOf({ groups: chain?.groups ?? [], steps }),
+      source: chain?.source,
+    };
+  }, [script, steps]);
+  const row = useRef<HTMLDivElement>(null);
+  const ghost = useRef<HTMLDivElement>(null);
+  const dragged = useRef<boolean>(false);
+  const [open, setOpen] = useState<number | null>(null);
+  const [active, setActive] = useState(0);
+  const [said, setSaid] = useState("");
+  const [lifted, setLifted] = useState<{
+    label: string;
+    left: number;
+    top: number;
+  } | null>(null);
+  const pillsHere = useCallback(
+    () => [
+      ...(row.current?.querySelectorAll<HTMLElement>(
+        '[data-part="chain-step"]'
+      ) ?? []),
+    ],
+    []
+  );
+  const focusAt = useCallback(
+    (place: number) => {
+      requestAnimationFrame(() => {
+        const all = pillsHere();
+        all[Math.max(0, Math.min(place, all.length - 1))]?.focus();
+      });
+    },
+    [pillsHere]
+  );
+  const remove = useCallback(
+    (place: number, keyed: boolean) => {
+      const pill = pills[place];
+      if (!pill) {
+        return;
+      }
+      setOpen(null);
+      script.remove(pill.index, {
+        name: `Remove ${pill.face.label}`,
+        source: keyed ? "keyboard" : "pointer",
+      });
+      setSaid(`${pill.face.label} removed.`);
+      if (keyed) {
+        focusAt(place - 1);
+      }
+    },
+    [focusAt, pills, script]
+  );
+  const bypass = useCallback(
+    (place: number) => {
+      const pill = pills[place];
+      if (!pill) {
+        return;
+      }
+      const off = pill.step.on;
+      const origin = {
+        name: `${off ? "Bypass" : "Hear"} ${pill.face.label}`,
+        source: "pointer",
+      };
+      script.history.batch(() => {
+        if (off) {
+          return script.turnOff(pill.index, origin);
+        }
+        // A take heard is the one of its place: the others there are turned off.
+        const at = takeAt(pill.step);
+        for (const [index, other] of script.steps().entries()) {
+          if (
+            index !== pill.index &&
+            other.on &&
+            samePlace(takeAt(other), at)
+          ) {
+            script.turnOff(index, origin);
+          }
+        }
+        return script.turnOn(pill.index, origin);
+      });
+      setSaid(`${pill.face.label} ${off ? "bypassed" : "heard again"}.`);
+    },
+    [pills, script]
+  );
+  const move = useCallback(
+    (place: number, to: number, keyed: boolean) => {
+      const pill = pills[place];
+      const target = pills[to];
+      if (!(pill && target) || place === to) {
+        return;
+      }
+      setOpen(null);
+      script.move(pill.index, target.index, {
+        name: `Move ${pill.face.label}`,
+        source: keyed ? "keyboard" : "pointer",
+      });
+      setSaid(`${pill.face.label} moved to ${to + 1} of ${pills.length}.`);
+      if (keyed) {
+        setActive(to);
+        focusAt(to);
+      }
+    },
+    [focusAt, pills, script]
+  );
+  // A setting moved as a slider is dragged is one step, at its end.
+  const set = useCallback(
+    (place: number, values: readonly (number | string)[]) => {
+      const pill = pills[place];
+      const now = pill && script.steps()[pill.index];
+      if (!(pill && now)) {
+        return;
+      }
+      script.begin({ reason: "drag", source: "pointer" });
+      script.change([settingsChange(now, script.text(), values)], {
+        name: `Set ${pill.face.label}`,
+      });
+    },
+    [pills, script]
+  );
+  const setting = useCallback(
+    (place: number, values?: readonly (number | string)[]) => {
+      if (values) {
+        set(place, values);
+      }
+      script.end();
+    },
+    [script, set]
+  );
+  const key = useCallback(
+    (place: number, event: KeyEvent<HTMLButtonElement>) => {
+      const asked = pillKey(event);
+      if (!asked) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (asked.does === "move") {
+        move(place, place + asked.by, true);
+      } else if (asked.does === "go") {
+        const to = Math.max(0, Math.min(place + asked.by, pills.length - 1));
+        setActive(to);
+        focusAt(to);
+      } else if (asked.does === "remove") {
+        remove(place, true);
+      } else {
+        bypass(place);
+      }
+    },
+    [bypass, focusAt, move, pills.length, remove]
+  );
+  const drag = useCallback(
+    (place: number, event: PointerEvent<HTMLButtonElement>) => {
+      const pill = pills[place];
+      const items = pillsHere();
+      if (event.button !== 0 || !event.isPrimary || !pill || items.length < 2) {
+        return;
+      }
+      const { clientX, clientY } = event;
+      dragged.current = false;
+      startSortableDrag({
+        axis: "x",
+        event: event.nativeEvent,
+        free: true,
+        from: place,
+        ghost: () => ghost.current,
+        items,
+        // In the frame the pills settle, the new order is there: one without it would jump.
+        onEnd: (landed) =>
+          flushSync(() => {
+            setLifted(null);
+            if (landed !== null) {
+              move(place, landed, false);
+            }
+          }),
+        onLift: () => {
+          dragged.current = true;
+          setLifted({
+            label: pill.face.label,
+            left: clientX - 12,
+            top: clientY - 12,
+          });
+        },
+        scroller: row.current,
+      });
+    },
+    [move, pills, pillsHere]
+  );
+  const openAt = useCallback((index: number | null) => {
+    // A drag ends with no settings opened.
+    if (index !== null && dragged.current) {
+      dragged.current = false;
+      return;
+    }
+    setOpen(index);
+  }, []);
+  const point = useCallback(
+    (index: number | null, place?: number) => {
+      if (place !== undefined) {
+        setActive(place);
+      }
+      sound.point(index);
+    },
+    [sound]
+  );
+  const actions = useMemo<PillActions>(
+    () => ({ bypass, drag, key, openAt, point, remove, set, setting }),
+    [bypass, drag, key, openAt, point, remove, set, setting]
+  );
+  if (pills.length === 0) {
+    return null;
+  }
+  const reached = Math.min(active, pills.length - 1);
+  return (
+    <div
+      aria-label="Steps"
+      className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 py-1.5"
+      ref={row}
+      role="toolbar"
+    >
+      <span className="shrink-0 pe-1 font-mono text-muted-foreground text-xs">
+        {sourceText(source)}
+      </span>
+      {pills.map((pill, place) => (
+        <Fragment key={pill.index}>
+          {pill.group && pill.group !== pills[place - 1]?.group ? (
+            <span className="shrink-0 ps-1 text-muted-foreground text-xs">
+              {pill.group}
+            </span>
+          ) : null}
+          <StepPill
+            actions={actions}
+            focusable={place === reached}
+            open={open === pill.index}
+            pill={pill}
+            place={place}
+            text={text}
+          />
+        </Fragment>
+      ))}
+      <span className="sr-only" role="status">
+        {said}
+      </span>
+      {lifted
+        ? createPortal(
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed z-50 flex h-7 max-w-48 items-center rounded-full border bg-popover px-2.5 text-popover-foreground text-xs shadow-lg"
+              ref={ghost}
+              style={{ left: lifted.left, top: lifted.top }}
+            >
+              <span className="truncate">{lifted.label}</span>
+            </div>,
+            globalThis.document.body
+          )
+        : null}
+    </div>
+  );
+}
+
 /** The key that hears the sound before its edits, and after them again. */
 const BEFORE_KEY = "B";
 
@@ -554,26 +1190,42 @@ const SQUARE_CLASS = "@max-2xl/bar:size-8 @max-2xl/bar:px-0";
 /** A gain in dB as a level says it, with its sign. */
 const dbOf = (gain: number) => `${gain > 0 ? "+" : ""}${gain.toFixed(1)} dB`;
 
+/** Whether the script is another than the one the sound was opened from: whether there is a sound before its edits to hear. */
+function useEdited({ document, opened }: Sound) {
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const stops = [document.subscribe(listener), opened.subscribe(listener)];
+      return () => {
+        for (const stop of stops) {
+          stop();
+        }
+      };
+    },
+    [document, opened]
+  );
+  return useSyncExternalStore<boolean>(
+    subscribe,
+    () => document.text() !== opened.get().script,
+    () => false
+  );
+}
+
 /**
  * Before, as audio.js's: pressed, the sound before its edits, heard and
  * drawn at their loudness, the gain that took said by its hint; again, or
  * at the next edit, after them. There once an edit is.
  */
 function BeforeToggle({
-  edits,
   gain,
   onToggle,
+  sound,
 }: {
-  edits: Sound["edits"];
   /** The gain the sound before its edits is heard at, while it is; `null` after them. */
   gain: number | null;
   onToggle: () => void;
+  sound: Sound;
 }) {
-  const some = useSyncExternalStore(
-    edits.subscribe,
-    () => edits.get().length > 0,
-    () => false
-  );
+  const some = useEdited(sound);
   if (!(some || gain !== null)) {
     return null;
   }
@@ -609,92 +1261,263 @@ function BeforeToggle({
   );
 }
 
-/** A script as audio.js shows its code: each call of its chain on a line of its own, those inside a call's arguments where they are. */
-function linesOf(script: string) {
-  let depth = 0;
-  let quote = "";
-  let lines = "";
-  for (const [index, char] of [...script].entries()) {
-    if (quote) {
-      quote = char === quote ? "" : quote;
-    } else if (char === "'" || char === '"') {
-      quote = char;
-    } else if ("([{".includes(char)) {
-      depth += 1;
-    } else if (")]}".includes(char)) {
-      depth -= 1;
-    } else if (char === "." && depth === 0 && script[index - 1] === ")") {
-      lines += "\n  ";
-    }
-    lines += char;
-  }
-  return lines;
+/** The code's button: pressed, the script shows beside the sound. */
+function CodeToggle({
+  onToggle,
+  shown,
+}: {
+  onToggle: () => void;
+  shown: boolean;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Toggle
+            aria-label="Code"
+            className="aspect-square px-0"
+            data-agent-hidden=""
+            onPressedChange={onToggle}
+            pressed={shown}
+            variant="outline"
+          />
+        }
+      >
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={codeGlyph} />
+      </TooltipTrigger>
+      <TooltipContent>
+        {shown ? "Hide the code" : "The code of this sound"}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
-/** The code of the sound as it stands, the script audio.js makes it from, highlighted, to read, select and copy. */
-function CodeButton({
-  anchor,
-  container,
-  edits,
-  from,
-  onOpenChange,
-  open,
+/** How long typing pauses before the sound follows it, in milliseconds. */
+const TYPING_RUN = 300;
+
+/** What the status bar says when an edit cannot be made. */
+const UNMADE = "audio.js could not make the last edit: undo it";
+
+/** Where a press off the code's lines goes, as CodeMirror puts it: the start or the end of the line level with it, the end of the last line under them all. */
+function besideLines(content: HTMLElement, x: number, y: number) {
+  let at = 0;
+  for (const line of content.querySelectorAll<HTMLElement>("[data-from]")) {
+    const from = Number(line.dataset.from);
+    const { bottom, left } = line.getBoundingClientRect();
+    at = from + (line.textContent?.length ?? 0);
+    if (y < bottom) {
+      return x < left ? from : at;
+    }
+  }
+  return at;
+}
+
+/** Where a press on the highlighted code lands in its text: in the line pressed, which says where it starts (`data-from`); off the lines, beside them or under them. */
+function offsetAt({
+  clientX,
+  clientY,
+  currentTarget,
+}: PointerEvent<HTMLElement>) {
+  const page = currentTarget.ownerDocument;
+  const caret = page.caretPositionFromPoint?.(clientX, clientY);
+  const range = caret ? null : page.caretRangeFromPoint?.(clientX, clientY);
+  const node = caret?.offsetNode ?? range?.startContainer;
+  const line = (
+    node instanceof Element ? node : node?.parentElement
+  )?.closest<HTMLElement>("[data-from]");
+  if (!(node && line)) {
+    return besideLines(currentTarget, clientX, clientY);
+  }
+  let at = Number(line.dataset.from);
+  if (node.nodeType !== Node.TEXT_NODE) {
+    return at;
+  }
+  const texts = page.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  for (
+    let text = texts.nextNode();
+    text && text !== node;
+    text = texts.nextNode()
+  ) {
+    at += text.textContent?.length ?? 0;
+  }
+  return at + (caret?.offset ?? range?.startOffset ?? 0);
+}
+
+/**
+ * The script beside the sound, under it where the editor is narrow: its code
+ * highlighted, which CodeMirror takes the place of once it is reached for
+ * (the pointer over it, a press, the keys), drawn alike so nothing moves,
+ * the caret where it was pressed. What is wrong is marked where it stands
+ * and said under the code; the sound follows a moment after typing stops,
+ * the last one that was made heard meanwhile.
+ */
+function CodePanel({
+  onEscape,
+  problem,
+  runs,
+  sound,
 }: {
-  /** What it opens under in place of its button: the ⋯, where the bar folds the button into it. */
-  anchor?: HTMLElement;
-  /** Where it is put in place of beside its button, hidden then: the editor. */
-  container?: HTMLElement;
-  edits: Sound["edits"];
-  /** The script the sound was opened from. */
-  from: string;
-  onOpenChange: (open: boolean) => void;
-  open: boolean;
+  /** Escape was pressed in the code: the keys go back to the sound. */
+  onEscape: () => void;
+  /** What was wrong the last time the script was made, in words: `""` for nothing. */
+  problem: string;
+  /** How many times the script was made: what is wrong is marked again after each. */
+  runs: number;
+  sound: Sound;
 }) {
-  const made = useSyncExternalStore(edits.subscribe, edits.get, edits.get);
-  const code = linesOf(edited(from, made, null));
-  const highlighted = useTanStackHighlightedCode(code, "js");
-  // Each line keyed by where it starts in the code.
+  const { document } = sound;
+  const code = useSyncExternalStore(
+    document.subscribe,
+    document.text,
+    document.text
+  );
+  const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<ScriptEditor | null>(null);
+  const loading = useRef<boolean>(false);
+  const pressed = useRef<boolean>(false);
+  // Where the keys go once it is there: a press while it loads is kept for it.
+  const wanted = useRef<{ at?: number; focus: boolean }>({ focus: false });
+  // Whether CodeMirror holds the code, in place of the highlighted text.
+  const [typing, setTyping] = useState(false);
+  const highlighted = useTanStackHighlightedCode(typing ? "" : code, "js");
+  // Each line by where it starts in the code.
   const rows = useMemo(() => {
-    let start = 0;
+    let from = 0;
     return code.split("\n").map((line, index) => {
-      const row = { key: start, line: highlighted[index] ?? line };
-      start += line.length + 1;
+      const row = { from, line: highlighted[index] ?? line };
+      from += line.length + 1;
       return row;
     });
   }, [code, highlighted]);
+  const reach = useCallback(
+    async (at?: number, focus = false) => {
+      if (focus) {
+        wanted.current = { at, focus };
+      }
+      if (editor.current) {
+        if (focus) {
+          editor.current.focus(at);
+        }
+        return;
+      }
+      if (loading.current || !host.current) {
+        return;
+      }
+      loading.current = true;
+      const [{ createScriptEditor }, calls] = await Promise.all([
+        import("@/registry/lib/editing/script-editor"),
+        soundCalls(),
+      ]);
+      const parent = host.current;
+      if (!parent) {
+        return;
+      }
+      const listed = scriptCalls(calls);
+      editor.current = createScriptEditor({
+        at: wanted.current.at,
+        calls: () => listed,
+        document,
+        files: sound.files,
+        onEscape,
+        parent,
+        problems: () => problemsOf(document, sound.error()),
+      });
+      setTyping(true);
+    },
+    [document, onEscape, sound]
+  );
+  useEffect(
+    () => () => {
+      editor.current?.destroy();
+      editor.current = null;
+    },
+    []
+  );
+  useEffect(() => {
+    if (runs) {
+      editor.current?.refresh();
+    }
+  }, [runs]);
+  // Shown, it takes the keys a press or a key asked for while it loaded.
+  useEffect(() => {
+    if (typing && wanted.current.focus) {
+      editor.current?.focus(wanted.current.at);
+      wanted.current = { focus: false };
+    }
+  }, [typing]);
+  const near = useCallback(() => {
+    reach().catch(() => undefined);
+  }, [reach]);
+  const press = useCallback(
+    (event: PointerEvent<HTMLPreElement>) => {
+      const view = editor.current?.view;
+      if (view) {
+        // CodeMirror takes a press on its lines; one anywhere else in the box puts the caret at the nearest place, as CodeMirror would.
+        if (
+          !(event.target instanceof Node && view.dom.contains(event.target))
+        ) {
+          event.preventDefault();
+          editor.current?.focus(
+            view.posAtCoords({ x: event.clientX, y: event.clientY }, false)
+          );
+        }
+        return;
+      }
+      pressed.current = true;
+      event.preventDefault();
+      reach(offsetAt(event), true).catch(() => undefined);
+    },
+    [reach]
+  );
+  const keys = useCallback(
+    (event: FocusEvent<HTMLPreElement>) => {
+      if (typing || event.target !== event.currentTarget) {
+        return;
+      }
+      if (pressed.current) {
+        pressed.current = false;
+        return;
+      }
+      reach(0, true).catch(() => undefined);
+    },
+    [reach, typing]
+  );
   return (
-    <Popover onOpenChange={onOpenChange} open={open}>
-      <PopoverTrigger
-        aria-label="Code"
-        data-agent-hidden=""
-        render={<Button size="icon" variant="outline" />}
+    <CodeBlock
+      className="h-48 shrink-0 rounded-none border-0 border-t @3xl/editor:h-auto @3xl/editor:w-96 @3xl/editor:border-t-0 @3xl/editor:border-l dark:bg-transparent"
+      data-agent-hidden=""
+      data-part="code-panel"
+    >
+      <CodeBlockHeader>
+        <CodeBlockTitle>audio.js</CodeBlockTitle>
+        <CodeBlockActions>
+          <CodeBlockCopyButton value={code} />
+        </CodeBlockActions>
+      </CodeBlockHeader>
+      <CodeBlockContent
+        aria-label={typing ? undefined : "Script"}
+        className="flex-1 cursor-text"
+        onFocus={keys}
+        onPointerDown={press}
+        onPointerEnter={near}
+        tabIndex={typing ? -1 : 0}
       >
-        <GlyphIcon aria-hidden="true" className="size-4" glyph={codeGlyph} />
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        anchor={anchor}
-        aria-label="The code for this sound"
-        className="w-[min(35rem,calc(100vw-1rem))] gap-0 overflow-hidden p-0"
-        container={container}
-        data-agent-hidden=""
-      >
-        {/* The code block is the popover itself: its frame is the popover's. */}
-        <CodeBlock className="rounded-none border-0 dark:bg-transparent">
-          <CodeBlockHeader>
-            <CodeBlockTitle>audio.js</CodeBlockTitle>
-            <CodeBlockActions>
-              <CodeBlockCopyButton value={code} />
-            </CodeBlockActions>
-          </CodeBlockHeader>
-          <CodeBlockContent className="max-h-80">
-            {rows.map(({ key, line }) => (
-              <CodeBlockLine key={key}>{line}</CodeBlockLine>
+        <div className={typing ? undefined : "hidden"} ref={host} />
+        {typing
+          ? null
+          : rows.map(({ from, line }) => (
+              <CodeBlockLine data-from={from} key={from}>
+                {line}
+              </CodeBlockLine>
             ))}
-          </CodeBlockContent>
-        </CodeBlock>
-      </PopoverContent>
-    </Popover>
+      </CodeBlockContent>
+      <p
+        className="min-h-lh shrink-0 truncate px-3 pb-2 font-mono text-destructive text-xs"
+        role="status"
+      >
+        {problem}
+      </p>
+    </CodeBlock>
   );
 }
 
@@ -788,30 +1611,29 @@ function SaveMenu({
  */
 function FoldedItems({
   before,
-  edits,
+  code,
   format,
   onBefore,
   onCode,
   onSave,
   saveable,
+  sound,
 }: {
   /** Whether Before is pressed. */
   before: boolean;
-  edits: Sound["edits"];
+  /** Whether the code shows beside the sound. */
+  code: boolean;
   format: AudioFileFormat;
   onBefore: () => void;
   onCode: () => void;
   onSave: (format: AudioFileFormat) => void;
   saveable: boolean;
+  sound: Sound;
 }) {
-  const some = useSyncExternalStore(
-    edits.subscribe,
-    () => edits.get().length > 0,
-    () => false
-  );
+  const some = useEdited(sound);
   return (
     <>
-      <HistoryMenuItems history={edits.history} revertable={false} />
+      <HistoryMenuItems history={sound.document.history} revertable={false} />
       <DropdownMenuGroup>
         <DropdownMenuCheckboxItem
           checked={before}
@@ -845,10 +1667,14 @@ function FoldedItems({
             </DropdownMenuGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        <DropdownMenuItem onSelect={onCode}>
+        <DropdownMenuCheckboxItem
+          checked={code}
+          closeOnSelect
+          onCheckedChange={onCode}
+        >
           <GlyphIcon aria-hidden="true" className="size-4" glyph={codeGlyph} />
           Code
-        </DropdownMenuItem>
+        </DropdownMenuCheckboxItem>
       </DropdownMenuGroup>
     </>
   );
@@ -1887,7 +2713,11 @@ function LevelFact({
       `${levelOf(readings.peak)}dBFS`,
       `at ${formatTime(readings.peakAt, 0.001)}`,
     ],
-    ["True peak", `${levelOf(readings.truePeak)}dBTP`, "between the samples"],
+    [
+      "True peak",
+      readings.truePeak === null ? "…" : `${levelOf(readings.truePeak)}dBTP`,
+      "between the samples",
+    ],
     ["RMS", `${levelOf(readings.rms)}dBFS`, "its mean level"],
     [
       "Crest",
@@ -2224,17 +3054,6 @@ function FlipItem({
   );
 }
 
-/** Whether a channel's polarity is flipped by the edits: an odd count of flips. */
-const flippedIn = (made: readonly MadeEdit[], channel: number) =>
-  made.filter(
-    (edit) =>
-      edit.type === "whole" &&
-      edit.change.type === "phase" &&
-      edit.change.channel === channel
-  ).length %
-    2 ===
-  1;
-
 /** What alike reads as, in words. */
 const alikeOf = (correlation: number) => {
   if (correlation > 0.9) {
@@ -2248,17 +3067,22 @@ const alikeOf = (correlation: number) => {
 
 /** The channels, as audio.js's: how they sound together pointed at; pressed, what they mix to. */
 function ChannelsFact({
-  edits,
+  document,
   onChange,
   readings,
   tips,
 }: {
-  edits: Sound["edits"];
+  /** The script, whose steps say which channels are flipped. */
+  document: Sound["document"];
   onChange: (change: SoundChange, label: string) => void;
   readings: SoundReadings;
   tips: FactTips;
 }) {
-  const made = useSyncExternalStore(edits.subscribe, edits.get, edits.get);
+  const steps = useSyncExternalStore(
+    document.subscribe,
+    document.steps,
+    document.steps
+  );
   const count = readings.levels.length;
   const layout = LAYOUTS[count];
   const facts: FactRow[] = [
@@ -2337,12 +3161,12 @@ function ChannelsFact({
                 />
                 <FlipItem
                   channel={0}
-                  flipped={flippedIn(made, 0)}
+                  flipped={flippedIn(steps, 0)}
                   onChange={onChange}
                 />
                 <FlipItem
                   channel={1}
-                  flipped={flippedIn(made, 1)}
+                  flipped={flippedIn(steps, 1)}
                   onChange={onChange}
                 />
               </DropdownMenuGroup>
@@ -2379,16 +3203,31 @@ function StatusBar({
   const rate = audio?.duration
     ? Math.round((audio.channels[0]?.length ?? 0) / audio.duration)
     : 0;
-  // Read once the sound is drawn: every sample is read.
+  // As the engine measured the sound as it made it, at once; its true peak read a part at a time, the page never waiting on it. A sound it did not make is read whole, once it is drawn.
   useEffect(() => {
     setReadings(null);
     if (!(audio && rate)) {
       return;
     }
-    const timer = setTimeout(() =>
-      setReadings(readingsOf(audio.channels, rate))
-    );
-    return () => clearTimeout(timer);
+    const { channels, levels } = audio;
+    let live = true;
+    if (levels) {
+      setReadings(readingsFromLevels(levels, null));
+      measureTruePeak(channels, rate, () => live)
+        .then((truePeak) => {
+          if (live && truePeak !== null) {
+            setReadings(readingsFromLevels(levels, truePeak));
+          }
+        })
+        .catch(() => undefined);
+    }
+    const timer = levels
+      ? undefined
+      : setTimeout(() => setReadings(readingsOf(channels, rate)));
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [audio, rate]);
   const change = useCallback(
     (next: SoundChange, label: string) => {
@@ -2436,7 +3275,7 @@ function StatusBar({
       ) : null}
       {readings && sound ? (
         <ChannelsFact
-          edits={sound.edits}
+          document={sound.document}
           onChange={change}
           readings={readings}
           tips={tips}
@@ -2637,10 +3476,11 @@ function Picture({
     ask,
     audition,
     copied,
-    edits,
+    cues,
     editTrack,
     guides,
     mark,
+    markers: placed,
     player,
     recorder,
     scrub,
@@ -2656,12 +3496,8 @@ function Picture({
     recorder.get,
     recorder.get
   );
-  const places = useSyncExternalStore(
-    edits.subscribe,
-    edits.markers,
-    edits.markers
-  );
-  const hand = useSyncExternalStore(edits.subscribe, edits.cues, edits.cues);
+  const places = useSyncExternalStore(placed.subscribe, placed.get, placed.get);
+  const hand = useSyncExternalStore(cues.subscribe, cues.get, cues.get);
   const audio = useMemo(() => withCues(made, hand), [made, hand]);
   const found = notesIn(audio, view);
   const marks = useSyncExternalStore(guides.subscribe, guides.get, guides.get);
@@ -2897,32 +3733,39 @@ export default function BlockAudioEditor() {
     () => (audio && !lined ? withoutLine(audio) : audio),
     [audio, lined]
   );
-  // The sound opened: the demo's, a file of the person's own decoded on the page's context, a generator's or an empty one.
-  const [opened, setOpened] = useState<Opened>(DEMO_OPENED);
+  // The sound opened: the demo's, a file of the person's own decoded on the page's context, a generator's or an empty one. Opening another is a step of the script's history.
+  const opened = useOpened(sound);
   const [notice, setNotice] = useState<string | null>(null);
   // The gain the sound before its edits is heard at, while Before is pressed: audio.js's level match.
   const [before, setBefore] = useState<number | null>(null);
-  const open = useCallback(async (file: File) => {
-    const context = webAudio.getContext();
-    if (!context) {
-      return;
-    }
-    try {
-      const channels = await decodeAudioChannels(
-        context,
-        await file.arrayBuffer()
-      );
-      const name = scriptNameOf(file.name);
-      setNotice(null);
-      setOpened({
-        file: { name, samples: { channels, sampleRate: context.sampleRate } },
-        name: file.name,
-        script: `audio('${name}')`,
-      });
-    } catch {
-      setNotice(`${file.name} is no sound to open`);
-    }
-  }, []);
+  // How many times the script was made, and what was wrong the last time: the code says it and marks it again after each.
+  const [runs, setRuns] = useState(0);
+  const [problem, setProblem] = useState("");
+  const open = useCallback(
+    async (file: File) => {
+      const context = webAudio.getContext();
+      if (!(context && sound)) {
+        return;
+      }
+      try {
+        const channels = await decodeAudioChannels(
+          context,
+          await file.arrayBuffer()
+        );
+        setNotice(null);
+        sound.open({
+          file: {
+            name: file.name,
+            samples: { channels, sampleRate: context.sampleRate },
+          },
+          name: file.name,
+        });
+      } catch {
+        setNotice(`${file.name} is no sound to open`);
+      }
+    },
+    [sound]
+  );
   const input = useRef<HTMLInputElement>(null);
   const choose = useCallback(() => input.current?.click(), []);
   const picked = useCallback(
@@ -2960,16 +3803,32 @@ export default function BlockAudioEditor() {
     },
     [open]
   );
-  // One sound, made again when another is opened: the page's context plays it.
+  // The list of edits, over what is selected on the waveform, through its commands as their keys.
+  const commands = useMemo(() => createController<WaveformApi>(), []);
+  const [selection, setSelection] = useState<readonly [number, number] | null>(
+    null
+  );
+  const selected = useRef(selection);
+  useEffect(() => {
+    selected.current = selection;
+  }, [selection]);
+  // One sound for the editor's session, on the page's context: each step of its script keeps what was selected, which undo gives back.
   useEffect(() => {
     let gone = false;
-    const { file, script } = opened;
     const made = createSound({
-      alone: script,
       context: () => webAudio.getContext(),
-      sources: file
-        ? () => ({ ...sourcesOf(), [file.name]: file.samples })
-        : sourcesOf,
+      name: DEMO_OPENED.name,
+      script: DEMO_OPENED.script,
+      selection: {
+        get: () => selected.current,
+        set: (range) => {
+          commands.select(
+            (range as readonly [number, number] | null) ?? null,
+            "history"
+          );
+        },
+      },
+      sources: sourcesOf,
     });
     setSound(made);
     made.ready
@@ -2986,35 +3845,66 @@ export default function BlockAudioEditor() {
       setAudio(null);
       setBefore(null);
     };
-  }, [opened]);
-  // Each edit made again by audio.js, from the sound as it was, after the edits again where Before was pressed; markers change no sound.
+  }, [commands]);
+  // The script made again by audio.js at each change of its text, after the edits again where Before was pressed; markers change no sound.
   useEffect(() => {
     if (!sound) {
       return;
     }
     let gone = false;
-    const make = async () => {
+    const { document } = sound;
+    const make = async (byKeys: boolean) => {
       setBefore(null);
-      const all = sound.edits.get();
-      const samples = await sound.edit(all);
+      const text = document.text();
+      const samples = await sound.run();
       if (gone) {
         return;
       }
+      setRuns((count) => count + 1);
+      const [wrong] = problemsOf(document, sound.error());
+      setProblem(
+        wrong
+          ? `Line ${text.slice(0, wrong.from).split("\n").length}: ${wrong.message}`
+          : ""
+      );
       if (samples) {
         setAudio(samples);
-      } else if (sound.edits.get() === all) {
-        setNotice("audio.js could not make the last edit: undo it");
+        setNotice((said) => (said === UNMADE ? null : said));
+      } else if (!byKeys && document.text() === text && document.read().ok) {
+        // What was typed is said under the code; the sound made before it is heard meanwhile.
+        setNotice(UNMADE);
       }
     };
-    let last = sound.edits.get();
-    const stop = sound.edits.subscribe(() => {
-      if (sound.edits.get() !== last) {
-        last = sound.edits.get();
-        make().catch(() => undefined);
+    let last = document.text();
+    let queued = false;
+    let typed: ReturnType<typeof setTimeout> | undefined;
+    const settle = (typing: boolean) => {
+      queued = false;
+      if (!gone && document.text() !== last) {
+        last = document.text();
+        make(typing).catch(() => undefined);
+      }
+    };
+    // The changes of one gesture, a moved marker's step taken away and written again, are made once; the keys typed, a moment after typing stops.
+    const stop = document.subscribe((change) => {
+      clearTimeout(typed);
+      // Keys typed, and a setting dragged, are heard once they pause.
+      if (
+        change.reason === "typing" ||
+        (change.type === "change" && change.gesture)
+      ) {
+        typed = setTimeout(
+          () => settle(change.reason === "typing"),
+          TYPING_RUN
+        );
+      } else if (!queued) {
+        queued = true;
+        queueMicrotask(() => settle(false));
       }
     });
     return () => {
       gone = true;
+      clearTimeout(typed);
       stop();
     };
   }, [sound]);
@@ -3073,10 +3963,13 @@ export default function BlockAudioEditor() {
     setNotice(null);
     sound?.record().catch(() => setNotice("No microphone"));
   }, [sound]);
-  const openOther = useCallback((next: Opened) => {
-    setNotice(null);
-    setOpened(next);
-  }, []);
+  const openOther = useCallback(
+    (next: OpenedSound) => {
+      setNotice(null);
+      sound?.open(next);
+    },
+    [sound]
+  );
   // Before: the sound before its edits at their loudness, in what plays and what is drawn; again, after them.
   const compare = useCallback(async () => {
     if (!sound) {
@@ -3084,7 +3977,7 @@ export default function BlockAudioEditor() {
     }
     if (before !== null) {
       setBefore(null);
-      const samples = await sound.edit(sound.edits.get());
+      const samples = await sound.run();
       if (samples) {
         setAudio(samples);
       }
@@ -3125,11 +4018,6 @@ export default function BlockAudioEditor() {
       [EDIT_KEY]: () => setListing(true),
     });
   }, [loop, record, sound, toggleBefore]);
-  // The list of edits, over what is selected on the waveform, through its commands as their keys.
-  const commands = useMemo(() => createController<WaveformApi>(), []);
-  const [selection, setSelection] = useState<readonly [number, number] | null>(
-    null
-  );
   const [listing, setListing] = useState(false);
   const now = useMemo<EditedSound | null>(
     () =>
@@ -3164,41 +4052,42 @@ export default function BlockAudioEditor() {
     if (!sound) {
       return;
     }
-    return pageAgent().register(
-      createEditListModel({
-        ask: (edit, source) => sound.ask(edit, source),
-        sound: () =>
-          nowRef.current && {
-            ...nowRef.current,
-            caret: sound.player.time,
-          },
-      })
-    );
+    const agent = pageAgent();
+    const stops = [
+      agent.register(
+        createEditListModel({
+          ask: (edit, source) => sound.ask(edit, source),
+          sound: () =>
+            nowRef.current && {
+              ...nowRef.current,
+              caret: sound.player.time,
+            },
+        })
+      ),
+      agent.register(sound.document),
+    ];
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
   }, [sound]);
-  // The bar in one row: where it has no room for the history, Before, Save and the code, they go into the transport's ⋯, and the code opens under it, put in the editor.
+  // The bar in one row: where it has no room for the history, Before, Save and the code, they go into the transport's ⋯.
   const bar = useRef<HTMLDivElement>(null);
   const folded = useFolded(bar);
-  const [code, setCode] = useState<{
-    anchor?: HTMLElement;
-    container?: HTMLElement;
-    open: boolean;
-  }>({ open: false });
-  const turnCode = useCallback((next: boolean) => setCode({ open: next }), []);
-  const showCode = useCallback(() => {
-    const anchor =
-      bar.current?.querySelector<HTMLElement>('[data-part="transport-more"]') ??
-      undefined;
-    const container = root.current ?? undefined;
-    // Once the menu has closed and given the focus back.
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => setCode({ anchor, container, open: true }))
-    );
+  // The code beside the sound, shown and hidden by the bar's button or the ⋯'s item; Escape in it gives the keys back to the sound.
+  const [code, setCode] = useState(false);
+  const toggleCode = useCallback(() => setCode((was) => !was), []);
+  const toSound = useCallback(() => {
+    root.current
+      ?.querySelector<HTMLElement>('[data-slot="waveform-input"]')
+      ?.focus();
   }, []);
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a file dropped anywhere on the editor opens; File… in the sound's menu opens one from the keys
     <div
-      className="cn-audio-panel flex h-full min-h-68 w-full min-w-0 flex-col overflow-hidden border bg-card"
+      className="cn-audio-panel @container/editor flex h-full min-h-68 w-full min-w-0 flex-col overflow-hidden border bg-card"
       onDragLeave={left}
       onDragOver={over}
       onDrop={dropped}
@@ -3224,12 +4113,13 @@ export default function BlockAudioEditor() {
               folded ? (
                 <FoldedItems
                   before={before !== null}
-                  edits={sound.edits}
+                  code={code}
                   format={format}
                   onBefore={toggleBefore}
-                  onCode={showCode}
+                  onCode={toggleCode}
                   onSave={saveAs}
                   saveable={audio !== null}
+                  sound={sound}
                 />
               ) : null
             }
@@ -3259,53 +4149,54 @@ export default function BlockAudioEditor() {
           )}
         >
           {sound ? (
-            <HistoryButtons history={sound.edits.history} revertable={false} />
+            <HistoryButtons
+              history={sound.document.history}
+              revertable={false}
+            />
           ) : null}
           {sound ? (
-            <BeforeToggle
-              edits={sound.edits}
-              gain={before}
-              onToggle={toggleBefore}
-            />
+            <BeforeToggle gain={before} onToggle={toggleBefore} sound={sound} />
           ) : null}
           <SaveMenu disabled={!audio} format={format} onSave={saveAs} />
-          {sound ? (
-            <CodeButton
-              anchor={folded ? code.anchor : undefined}
-              container={folded ? code.container : undefined}
-              edits={sound.edits}
-              from={opened.script}
-              onOpenChange={turnCode}
-              open={code.open}
-            />
-          ) : null}
+          {sound ? <CodeToggle onToggle={toggleCode} shown={code} /> : null}
         </div>
       </div>
-      <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
-        {sound && shown ? (
-          <Picture
-            apart={apart}
-            audio={shown}
-            commands={commands}
-            loop={loop}
-            markers={markers}
-            onApartChange={turnApart}
-            onNotice={setNotice}
-            onSelectionChange={setSelection}
-            onViewChange={turnView}
-            selection={selection}
+      {sound ? <ChainRow sound={sound} /> : null}
+      <div className="flex min-h-0 flex-1 flex-col @3xl/editor:flex-row">
+        <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
+          {sound && shown ? (
+            <Picture
+              apart={apart}
+              audio={shown}
+              commands={commands}
+              loop={loop}
+              markers={markers}
+              onApartChange={turnApart}
+              onNotice={setNotice}
+              onSelectionChange={setSelection}
+              onViewChange={turnView}
+              selection={selection}
+              sound={sound}
+              view={view}
+            />
+          ) : null}
+          {/* Over the sound, while a file is dragged over the editor: it opens where it lands. */}
+          {dropping ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center border-2 border-primary border-dashed bg-background/80 font-medium text-sm"
+            >
+              Drop to open it
+            </div>
+          ) : null}
+        </div>
+        {sound && code ? (
+          <CodePanel
+            onEscape={toSound}
+            problem={problem}
+            runs={runs}
             sound={sound}
-            view={view}
           />
-        ) : null}
-        {/* Over the sound, while a file is dragged over the editor: it opens where it lands. */}
-        {dropping ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center border-2 border-primary border-dashed bg-background/80 font-medium text-sm"
-          >
-            Drop to open it
-          </div>
         ) : null}
       </div>
       <StatusBar

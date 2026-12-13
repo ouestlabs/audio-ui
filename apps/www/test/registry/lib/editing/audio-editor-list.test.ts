@@ -4,8 +4,8 @@ import { createModelAgent } from "@/models/agent";
 import {
   AUTO_EDIT,
   type CallEdit,
+  createCues,
   createEditListModel,
-  createEdits,
   dragsValue,
   EDIT_KINDS,
   EDIT_RECIPES,
@@ -20,10 +20,12 @@ import {
   readListedCall,
   recipeCalls,
   recipeEditOf,
+  scriptCalls,
   silenceAt,
-  stepsOf,
+  stepOf,
   valueAt,
   valuesText,
+  wordsOfEdit,
 } from "@/registry/lib/editing/audio-editor";
 import { readScript } from "@/registry/lib/engine/sound";
 
@@ -112,17 +114,40 @@ describe("the list of edits", () => {
     });
   });
 
-  it("writes its edits into the script, each a step that keeps the markers where they are", () => {
-    const edits = createEdits();
-    const marker = { id: "m", label: "Here", time: 3 };
-    edits.mark([marker]);
+  it("writes its edits into the script, each a step named as the list names it, which keeps the cues where they are", () => {
+    const cues = createCues();
+    cues.cue(
+      { on: true, range: [3, 3], time: 3, track: null, type: "cue" },
+      "pointer"
+    );
     const made = listedEditOf(edit("highpass"), [80], whole);
-    edits.add(made, 8);
-    expect(edited("audio('a.wav')", edits.get(), null)).toBe(
+    cues.carry(made, 8, "pointer");
+    expect(stepOf(made)).toBe(".highpass(80)");
+    expect(edited("audio('a.wav')", [made], null)).toBe(
       "audio('a.wav').highpass(80)"
     );
-    expect(edits.markers()).toEqual([marker]);
-    expect(stepsOf({ edits })[0]?.words).toBe("Highpass 80Hz");
+    expect(cues.get().map(({ time }) => time)).toEqual([3]);
+    expect(wordsOfEdit(made)).toBe("Highpass 80Hz");
+  });
+
+  it("offers the list's edits to the code first, kind by kind, then audio.js's other calls", () => {
+    const calls = scriptCalls([
+      { name: "highpass", params: ["freq", "order"] },
+      { name: "vocoder", params: [] },
+    ]);
+    expect(calls[0]).toMatchObject({
+      // What a press of it in the list writes.
+      args: "-40",
+      info: "Cut silence from both ends",
+      name: "trim",
+      params: "threshold",
+      section: "Silence",
+    });
+    expect(calls.filter(({ name }) => name === "highpass")).toHaveLength(1);
+    expect(calls.at(-1)).toStrictEqual({ name: "vocoder", params: "" });
+    expect([...new Set(calls.flatMap(({ section }) => section ?? []))]).toEqual(
+      [...EDIT_KINDS]
+    );
   });
 
   it("reads a call an agent writes, and nothing else", () => {

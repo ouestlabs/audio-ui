@@ -1,0 +1,35 @@
+---
+title: script-document
+description: "A script of audio.js as an editor's document: its text all there is of a sound's edits, read with nothing run, and the changes that rewrite it (a call added, an argument set in place, a step taken away, turned off, moved or grouped), each a step of its history with the selection around it"
+---
+
+<Entry name="script-document" />
+
+## Usage
+
+`createScriptDocument` holds a script of audio.js as an editor's document: its text is all there is of a sound's edits, and the sound is what the text makes. It reads the text with the engine's [`readScript`](/docs/engine/sound), which runs nothing, and every change rewrites the text, one step of its history.
+
+```ts
+import { createScriptDocument } from "@/lib/script-document";
+
+const document = createScriptDocument({ text: "audio('take.wav')" });
+
+document.add("gain(-3)"); // audio('take.wav')\n  .gain(-3)
+document.add(".fade(0.5).reverse()"); // a call a line, set in as the chain's lines are
+document.setArgument(0, 0, -6); // .gain(-6), in place
+document.setArgument(1, 1, { curve: "cos" }); // .fade(0.5, { curve: 'cos' }): the next argument added
+document.turnOff(2); // the reverse commented out where it stands, a step still
+document.move(1, 0); // the fade's line taken out and put in before the gain's
+document.group(0, 1, "Shape"); // a comment with its name over them, they set in under it
+document.history.undo(); // the text before the last step
+```
+
+- `steps()` are the steps of the sound edited, those turned off among them, each with where it stands and where its arguments do. `read()` gives the whole script, or why it does not read and where it stops (`at`).
+- An argument is set where it stands: `setArgument(0, [1, "d"], 2)` sets the `d` of the second argument's object, and adds it there when the object has none; the next argument is added as a whole value.
+- A call added goes at the end of the chain edited, before a closing `save()` or `play()`, a line of its own; `addGroup` adds several under a name. The sound edited is the last, until `edit` names another.
+- Each change is one step of `history`, named by what it did (`get().name`: "Add gain", "Turn off reverse"). Given a `selection` (what is selected on the page), each step keeps what was selected when it was taken, which undo gives back, and what was selected when it was undone, which redo gives back. The selection stays out of the script.
+- `type` is the text as typed in a code editor: keys join one step until typing pauses. Between `begin` and `end`, as a slider is dragged, its changes are one step; `cancel` gives the gesture up and leaves none.
+- `write` puts a whole text, and refuses one that does not read; `change` makes text changes (`{ from, to, insert }`) as one step.
+- `problemsOf(document, error)` says what is wrong, where it stands: where the script stops reading, else the steps an engine's error names. `writeChain(chain)` writes a chain read back, its steps that run, as a script of its own.
+
+The agent reaches it as `Script`: read, it gives the text, the sound edited and each sound's steps, each its call as written, whether it is on, and its group. Its actions are `write`, `add`, `set` (a step, the path to an argument, a value), `remove`, `turnOff`, `turnOn`, `move`, `group`, `ungroup`, `rename` (a group) and `edit` (a sound), each one step of undo.

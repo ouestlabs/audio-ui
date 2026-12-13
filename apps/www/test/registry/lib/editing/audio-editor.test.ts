@@ -1,18 +1,32 @@
 import { describe, expect, it } from "bun:test";
-import { createModelAgent } from "@/models/agent";
+import { createModelHistory } from "@/models/history";
 import {
   clipOf,
-  createEdits,
+  createCues,
   createGuides,
-  createScriptModel,
   cuesBy,
+  cuesWarped,
   cuesWith,
   edited,
+  flippedIn,
+  gainLineIn,
   gainLineOf,
-  stepsOf,
-  tracksIn,
+  markersOf,
+  pillsOf,
+  rangeOfStep,
+  settingsChange,
+  stepEditOf,
+  wordsOfEdit,
 } from "@/registry/lib/editing/audio-editor";
+import { createScriptDocument } from "@/registry/lib/editing/script-document";
 import type { WaveformEdit } from "@/registry/primitives/waveform/core";
+
+/** The steps of the chain a script's last sound is. */
+const stepsIn = (text: string) => createScriptDocument({ text }).steps();
+
+/** A cue put by hand at `time`. */
+const cueAt = (time: number, on = true) =>
+  ({ on, range: [time, time], time, track: null, type: "cue" }) as const;
 
 const louder: WaveformEdit = {
   db: 3,
@@ -43,27 +57,28 @@ it("writes the edits of a sound as its script, and leaves another track's out", 
   );
 });
 
-it("writes a process of a stretch as audio.js's call over it, and moves no marker", () => {
-  const edits = createEdits();
-  const marker = { id: "m", time: 3 };
-  edits.mark([marker]);
+it("writes a process of a stretch as audio.js's call over it, and moves no cue", () => {
+  const cues = createCues();
+  cues.cue(cueAt(3), "pointer");
   const clean = {
     process: "declick",
     range: [1, 1.5],
     track: null,
     type: "process",
   } as const;
-  edits.add(clean, 5);
-  edits.add({ ...clean, process: "normalize", range: [0, 2] }, 5);
-  expect(edited("a", edits.get(), null)).toBe(
+  const leveled = { ...clean, process: "normalize", range: [0, 2] } as const;
+  for (const made of [clean, leveled]) {
+    cues.carry(made, 5, "pointer");
+  }
+  expect(edited("a", [clean, leveled], null)).toBe(
     "a.declick({ at: 1, d: 0.5 }).normalize({ at: 0, d: 2 })"
   );
-  expect(edits.markers()).toStrictEqual([marker]);
-  expect(stepsOf({ edits }).map(({ words }) => words)).toStrictEqual([
+  expect(cues.get().map(({ time }) => time)).toStrictEqual([3]);
+  expect([clean, leveled].map(wordsOfEdit)).toStrictEqual([
     "Clicks taken out of 0:00.50",
     "Normalized 0:02.00",
   ]);
-  const guides = createGuides(createEdits());
+  const guides = createGuides(createCues());
   guides.by("every");
   guides.mark({ ...clean, process: "repair" }, "pointer", null);
   expect(guides.get()).toStrictEqual([
@@ -75,42 +90,34 @@ it("writes a process of a stretch as audio.js's call over it, and moves no marke
   ]);
 });
 
-it("writes a change of the whole sound as audio.js's call, and moves no marker", () => {
-  const edits = createEdits();
-  const marker = { id: "m", time: 3 };
-  edits.mark([marker]);
+it("writes a change of the whole sound as audio.js's call, and moves no cue", () => {
+  const cues = createCues();
+  cues.cue(cueAt(3), "pointer");
   const whole = { range: [0, 5], track: null, type: "whole" } as const;
-  edits.add(
+  const made = [
     { ...whole, change: { rate: 22_050, type: "resample" }, label: "22.05kHz" },
-    5
-  );
-  edits.add(
     { ...whole, change: { channels: 1, type: "remix" }, label: "Mono" },
-    5
-  );
-  edits.add(
     {
       ...whole,
       change: { channels: [1, null], type: "remix" },
       label: "Right",
     },
-    5
-  );
-  edits.add(
     { ...whole, change: { channel: 0, type: "phase" }, label: "Flip left" },
-    5
-  );
-  expect(edited("a", edits.get(), null)).toBe(
+  ] as const;
+  for (const each of made) {
+    cues.carry(each, 5, "pointer");
+  }
+  expect(edited("a", made, null)).toBe(
     "a.resample(22050).remix(1).remix([1, null]).phase(180, { channel: 0 })"
   );
-  expect(edits.markers()).toStrictEqual([marker]);
-  expect(stepsOf({ edits }).map(({ words }) => words)).toStrictEqual([
+  expect(cues.get().map(({ time }) => time)).toStrictEqual([3]);
+  expect(made.map(wordsOfEdit)).toStrictEqual([
     "22.05kHz",
     "Mono",
     "Right",
     "Flip left",
   ]);
-  const guides = createGuides(createEdits());
+  const guides = createGuides(createCues());
   guides.by("every");
   guides.mark(
     { ...whole, change: { channels: 1, type: "remix" }, label: "Mono" },
@@ -122,21 +129,31 @@ it("writes a change of the whole sound as audio.js's call, and moves no marker",
   ]);
 });
 
-it("takes an edit back and makes it again", () => {
-  const edits = createEdits();
-  const seen: number[] = [];
-  edits.subscribe(() => seen.push(edits.get().length));
-  edits.add(louder);
-  edits.add(out);
-  edits.undo();
-  expect(edits.get()).toStrictEqual([louder]);
-  expect([edits.canUndo(), edits.canRedo()]).toStrictEqual([true, true]);
-  edits.redo();
-  edits.undo();
-  edits.undo();
-  expect(edits.canUndo()).toBe(false);
-  edits.undo();
-  expect(seen).toStrictEqual([1, 2, 1, 2, 1, 0]);
+it("carries the cues put by hand along in the step of the edit that moves them, which one undo takes back with the script's", () => {
+  const script = createScriptDocument({ text: "audio('a.wav')" });
+  const cues = createCues();
+  script.history.track(cues);
+  cues.cue(cueAt(3), "pointer");
+  const gone: WaveformEdit = {
+    range: [0, 1],
+    ranges: [[0, 1]],
+    track: null,
+    type: "remove",
+  };
+  script.history.batch(() => {
+    cues.carry(gone, 5, "pointer");
+    return script.add(".remove({ at: 0, d: 1 })");
+  });
+  expect(cues.get().map(({ time }) => time)).toStrictEqual([2]);
+  script.history.undo();
+  expect([script.text(), cues.get().map(({ time }) => time)]).toStrictEqual([
+    "audio('a.wav')",
+    [3],
+  ]);
+  // The cue put is a step of its own.
+  script.history.undo();
+  expect(cues.get()).toStrictEqual([]);
+  expect(script.history.canUndo()).toBe(false);
 });
 
 it("writes a move as what audio.js has for it", () => {
@@ -306,27 +323,26 @@ it("writes a level or a fade once for each range, and silence at a caret", () =>
 });
 
 it("holds the cues put and taken off by hand, which go with the sound and come back with an undo", () => {
-  const edits = createEdits();
-  const cue = (time: number, on: boolean) =>
-    ({ on, range: [time, time], time, track: null, type: "cue" }) as const;
-  const now = () => cuesBy([1, 4], edits.cues(), null);
-  edits.add(cue(1, false));
-  edits.add(cue(2, true));
+  const cues = createCues();
+  const history = createModelHistory();
+  history.track(cues);
+  const now = () => cuesBy([1, 4], cues.get(), null);
+  cues.cue(cueAt(1, false), "pointer");
+  cues.cue(cueAt(2), "pointer");
   expect(now()).toEqual([2, 4]);
-  // They change no sound.
-  expect(edits.get()).toEqual([]);
-  edits.add(
+  cues.carry(
     { range: [0, 1], ranges: [[0, 1]], track: null, type: "remove" },
-    5
+    5,
+    "pointer"
   );
-  expect(edits.cues().map(({ time }) => time)).toEqual([0, 1]);
-  edits.undo();
+  expect(cues.get().map(({ time }) => time)).toEqual([0, 1]);
+  history.undo();
   expect(now()).toEqual([2, 4]);
   // Put back where one was taken off: the one found is there again.
-  edits.add(cue(1, true));
-  edits.add(cue(2, false));
+  cues.cue(cueAt(1), "pointer");
+  cues.cue(cueAt(2, false), "pointer");
   expect(now()).toEqual([1, 4]);
-  expect(cuesBy([1, 4], edits.cues(), "Drums")).toEqual([1, 4]);
+  expect(cuesBy([1, 4], cues.get(), "Drums")).toEqual([1, 4]);
 });
 
 it("makes an edit through several tracks in each", () => {
@@ -366,10 +382,6 @@ it("carries a stretch into another track over what is there, and into a new one 
   );
   expect(edited("a", [{ ...carried, copy: true }], "Chime")).toBe("a");
   const made = { ...carried, into: "Track 3", made: true, under: 0 };
-  expect(tracksIn({ Chime: "a" }, [made])).toEqual({
-    Chime: "a",
-    "Track 3": "c.insert(4, { at: 0 })",
-  });
   // The track it made begins with it: it is not put in again.
   expect(edited("c.insert(4, { at: 0 })", [made], "Track 3")).toBe(
     "c.insert(4, { at: 0 })"
@@ -449,7 +461,7 @@ const marked = {
 
 describe("the marks over the sound", () => {
   it("are of an agent's edits, unless asked otherwise", () => {
-    const guides = createGuides(createEdits());
+    const guides = createGuides(createCues());
     guides.mark(quieter, "pointer", marked);
     expect(guides.get()).toStrictEqual([]);
     guides.mark(quieter, "agent", marked);
@@ -466,17 +478,21 @@ describe("the marks over the sound", () => {
   });
 
   it("measure the range in the track edited", () => {
-    const guides = createGuides(createEdits());
+    const guides = createGuides(createCues());
     const tracks = [{ channels: [Float32Array.of(0.1, 0.1)], name: "bass" }];
     guides.mark({ ...quieter, track: "bass" }, "agent", { ...marked, tracks });
     const [, level] = guides.get();
     expect(level?.type === "level" && level.from).toBeCloseTo(-20, 1);
   });
 
-  it("go with the next edit, an undo or a press", () => {
-    const edits = createEdits();
-    const guides = createGuides(edits);
-    for (const leave of [() => edits.add(quieter), edits.undo, guides.clear]) {
+  it("go with the next change of the script, an undo or a press", () => {
+    const script = createScriptDocument({ text: "audio('a.wav')" });
+    const guides = createGuides(script);
+    for (const leave of [
+      () => script.add(".gain(-6, { at: 0, d: 1 })"),
+      () => script.history.undo(),
+      guides.clear,
+    ]) {
       guides.mark(quieter, "agent", marked);
       leave();
       expect(guides.get()).toStrictEqual([]);
@@ -484,77 +500,171 @@ describe("the marks over the sound", () => {
   });
 });
 
-const removed: WaveformEdit = {
-  range: [4, 5],
-  ranges: [[4, 5]],
-  track: null,
-  type: "remove",
+it("reads each step of the script as an edit to mark over the sound: its call, its words and its stretch", () => {
+  const text =
+    "audio('a.wav')\n  .gain(3, { at: 1, d: 1.5 })\n  .highpass(80)\n  // .fade(0.5)";
+  const steps = stepsIn(text);
+  expect(steps.map((step) => stepEditOf(step, text, 8))).toStrictEqual([
+    {
+      calls: ["gain(3, { at: 1, d: 1.5 })"],
+      label: "Gain",
+      range: [1, 2.5],
+      track: null,
+      type: "calls",
+    },
+    {
+      calls: ["highpass(80)"],
+      label: "Highpass",
+      range: [0, 8],
+      track: null,
+      type: "calls",
+    },
+    // Turned off, it is read all the same.
+    {
+      calls: ["fade(0.5)"],
+      label: "Fade",
+      range: [0, 8],
+      track: null,
+      type: "calls",
+    },
+  ]);
+  const [over] = stepsIn("audio().trim(-40, { at: 2, duration: 0.5 })");
+  expect(over && rangeOfStep(over, 8)).toStrictEqual([2, 2.5]);
+});
+
+it("reads the gain line the last step draws, until a step runs after it", () => {
+  expect(
+    gainLineIn(stepsIn("audio().gain({ t: [1, 2.5], v: [0, -6] })"))
+  ).toEqual([
+    [1, 0],
+    [2.5, -6],
+  ]);
+  expect(
+    gainLineIn(stepsIn("audio().gain({ t: [1], v: [0] }).gain(3)"))
+  ).toEqual([]);
+  // A step turned off after it runs no more: the line is drawn.
+  expect(
+    gainLineIn(stepsIn("audio()\n  .gain({ t: [1], v: [0] })\n  // .gain(3)"))
+  ).toEqual([[1, 0]]);
+});
+
+it("finds a cue where a warp of the steps moved it, and leaves those found alone after a step that moves the sound", () => {
+  const warped = stepsIn("audio().warp([[2, 2.4]]).warp([[2.4, 2.6]])");
+  expect(cuesWarped([1, 2.61, 3], warped)).toEqual([1, 2.6, 3]);
+  expect(cuesWarped([1, 3], warped)).toEqual([1, 2.6, 3]);
+  const moved = stepsIn("audio().warp([[2, 2.4]]).crossfade({ at: 0, d: 1 })");
+  expect(cuesWarped([1], moved)).toEqual([1]);
+});
+
+describe("the markers of the mark() steps", () => {
+  const placed = (
+    markers: { label: string; time: number }[],
+    regions: { at: number; duration: number; label: string }[] = []
+  ) => ({ markers, regions });
+
+  it("tell each marker audio.js placed by its step, the n-th in time the step that marks the n-th, in the steps' order", () => {
+    const steps = stepsIn(
+      "audio()\n  .mark(2, 'B')\n  .mark(1)\n  .mark({ at: 3, d: 1 }, 'Solo')\n  .remove({ at: 0, d: 0.5 })"
+    );
+    expect(
+      markersOf(
+        placed(
+          [
+            { label: "", time: 0.5 },
+            { label: "B", time: 1.5 },
+          ],
+          [{ at: 2.5, duration: 1, label: "Solo" }]
+        ),
+        steps
+      )
+    ).toStrictEqual([
+      { id: "marker-1", label: "B", time: 1.5 },
+      { id: "marker-2", time: 0.5 },
+      { id: "marker-3", label: "Solo", length: 1, time: 2.5 },
+    ]);
+  });
+
+  it("tell a marker by the nearest step where they are not as many, and name those of a track by it", () => {
+    const steps = stepsIn("audio()\n  .mark(1)\n  // .mark(2)\n  .mark(4)");
+    // A step turned off marks nothing; one taken away by an edit after it is not drawn.
+    expect(markersOf(placed([{ label: "", time: 3.9 }]), steps)).toStrictEqual([
+      { id: "marker-2", time: 3.9 },
+    ]);
+    expect(
+      markersOf(
+        placed([{ label: "", time: 1 }]),
+        stepsIn("audio().mark(1)"),
+        "Drums"
+      )
+    ).toStrictEqual([{ id: "Drums/marker-1", time: 1, track: "Drums" }]);
+  });
+});
+
+/** The chain of a script's last sound, as the reader reads it. */
+const chainIn = (source: string) => {
+  const reading = createScriptDocument({ text: source }).read();
+  const sound = reading.ok ? reading.script.sounds.at(-1) : undefined;
+  if (!sound) {
+    throw new Error("The script has no sound");
+  }
+  return sound.chain;
 };
 
-function make() {
-  const edits = createEdits();
-  edits.add(louder);
-  edits.add(removed);
-  const shown: (number | null)[] = [];
-  const sound = {
-    edits,
-    point: (index: number | null) => {
-      shown.push(index);
-      return index !== null && index < edits.get().length;
-    },
-  };
-  const script = createScriptModel(sound);
-  const agent = createModelAgent({ allow: () => true });
-  agent.register(script.model);
-  const act = (action: string, ...args: unknown[]) =>
-    agent.act({ steps: [{ action, args, ref: "Script" }] });
-  const entry = () =>
-    agent.snapshot().find(({ label }) => label === "Script") as Record<
-      string,
-      unknown
-    >;
-  return { act, edits, entry, script, shown, sound };
-}
+describe("the pills of a chain", () => {
+  const text =
+    "audio('a.wav')\n  .highpass(80, { at: 1, d: 2 })\n  .gain(-6)\n  .mark(1, 'Here')\n  // Clean\n    .normalize(-1)\n  .gain({ t: [1, 2], v: [0, -6] })\n  // .write(audio('take-1.wav'), { at: 0.5 })\n  .write(audio('take-2.wav'), { at: 0.5 })\n  .remove({ at: 1, d: 1 })";
 
-it("shows each edit as its step of the script, with its words", () => {
-  const { sound } = make();
-  const [first, second] = stepsOf(sound);
-  expect(first).toMatchObject({
-    call: ".gain(3, { at: 1, d: 1.5 })",
-    words: "+3 dB",
+  it("say each step but the marks: a listed edit by its name and values, a gain line by its points, a take by its number, with the group it is in", () => {
+    const pills = pillsOf(chainIn(text));
+    expect(
+      pills.map(({ face, group, index, step }) => [
+        index,
+        face.label,
+        face.said,
+        group,
+        step.on,
+      ])
+    ).toStrictEqual([
+      [0, "Highpass", "80Hz", null, true],
+      [1, "Gain", "−6dB", null, true],
+      [3, "Normalize", "−1dB", "Clean", true],
+      [4, "Gain line", "2 points", null, true],
+      [5, "Take", "1", null, false],
+      [6, "Take", "2", null, true],
+      [7, "Remove", "", null, true],
+    ]);
   });
-  expect(second?.call).toContain(".remove(");
-  // The same step keeps its id while it is made.
-  expect(stepsOf(sound)[0]?.id).toBe(first?.id as number);
+
+  it("write a step's settings again in place, its other arguments as they were", () => {
+    const [first] = stepsIn(text);
+    if (!first) {
+      throw new Error("No step");
+    }
+    expect(settingsChange(first, text, [120, 4])).toStrictEqual({
+      from: 18,
+      insert: "highpass(120, 4, { at: 1, d: 2 })",
+      to: 47,
+    });
+  });
 });
 
-it("is read by an agent, which points at a step and marks it over the sound", async () => {
-  const { act, edits, entry, shown } = make();
-  expect(entry()).toMatchObject({ pointed: null });
-  expect((entry().steps as unknown[]).length).toBe(2);
-  await act("point", 1);
-  expect(entry().pointed).toBe(1);
-  expect(shown.at(-1)).toBe(1);
-  await act("clearPoint");
-  expect(entry().pointed).toBeNull();
-  expect(shown.at(-1)).toBeNull();
-  expect((await act("point", 5)).error?.message).toContain("0 to 1");
-  // An undo takes the step pointed at away.
-  await act("point", 1);
-  edits.undo();
-  expect(entry().pointed).toBeNull();
+it("reads which channels the steps flip, two flips none", () => {
+  const steps = stepsIn(
+    "audio().phase(180, { channel: 0 }).phase(180, { channel: 1 }).phase(180, { channel: 1 })"
+  );
+  expect([flippedIn(steps, 0), flippedIn(steps, 1)]).toEqual([true, false]);
 });
 
-it("takes back what the agent did, and keeps a hand's edits, as the history's buttons do", () => {
-  const edits = createEdits();
-  edits.add(louder, 8, "mouse");
-  edits.add(out, 8, "agent");
-  expect(edits.history.entries().map(({ source }) => source)).toEqual([
-    "mouse",
+it("takes back what the agent wrote, and keeps a hand's steps, as the history's buttons do", () => {
+  const script = createScriptDocument({ text: "audio('a.wav')" });
+  script.add(".gain(3)", { source: "pointer" });
+  script.add(".fade(0.5)", { source: "agent" });
+  expect(script.history.entries().map(({ source }) => source)).toEqual([
+    "pointer",
     "agent",
   ]);
-  edits.history.undoSource("agent");
-  expect(edits.get()).toStrictEqual([louder]);
-  edits.undo();
-  expect(edits.get()).toStrictEqual([louder, out]);
+  script.history.undoSource("agent");
+  expect(script.text()).toBe("audio('a.wav')\n  .gain(3)");
+  script.history.undo();
+  expect(script.text()).toBe("audio('a.wav')\n  .gain(3)\n  .fade(0.5)");
 });

@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { renderScript, ScriptSound } from "./sound";
+import { stagesOf } from "./kept";
+import {
+  FAMILIES,
+  loadAudio,
+  renderScript,
+  ScriptSound,
+  soundCalls,
+} from "./sound";
+
+/** A name a script writes a call by. */
+const CALL_NAME = /^[a-z][A-Za-z\d]*$/;
 
 const RATE = 8000;
 /** A second of a steady tone at half scale, as two channels. */
@@ -26,6 +36,17 @@ describe("renderScript", () => {
     const [left = new Float32Array()] = output.channels;
     expect(peakOf(left, 0, RATE / 4 - 10)).toBeCloseTo(0.5, 1);
     expect(peakOf(left, RATE / 4 + 10, RATE / 2)).toBeCloseTo(0.25, 1);
+  });
+
+  test("makes none of a step turned off, its call commented out", async () => {
+    const output = await renderScript(
+      "audio('tone.wav')\n  // .gain(-200)\n  .crop({ at: 0, d: 0.5 }) /* .gain(-200) */",
+      { "tone.wav": tone() }
+    );
+    expect(output.length).toBe(RATE / 2);
+    expect(
+      peakOf(output.channels[0] ?? new Float32Array(), 0, RATE / 2)
+    ).toBeCloseTo(0.5, 1);
   });
 
   test("hears several sounds together, as long as the longest", async () => {
@@ -59,6 +80,96 @@ describe("renderScript", () => {
       expect(peakOf(first, 0, first.length)).toBeGreaterThan(0.1);
     }
     expect((await renderScript("audio(0)")).length).toBe(0);
+  });
+
+  test("gives where each mark() step marks once the steps after it are made, a stretch too", async () => {
+    const output = await renderScript(
+      "audio('tone.wav').mark(0.75, 'Here').mark({ at: 0.5, d: 0.25 }).remove({ at: 0, d: 0.25 })",
+      { "tone.wav": tone() }
+    );
+    expect(output.markers).toEqual([{ label: "Here", time: 0.5 }]);
+    expect(output.regions).toEqual([{ at: 0.25, duration: 0.25, label: "" }]);
+    // A moment the steps after it take away is marked no more.
+    const gone = await renderScript(
+      "audio('tone.wav').mark(0.1).remove({ at: 0, d: 0.25 })",
+      { "tone.wav": tone() }
+    );
+    expect(gone.markers).toEqual([]);
+  });
+
+  test("gives audio.js each family of its processors by an import a bundle follows, its neural ones left to the page", async () => {
+    const audio = await loadAudio();
+    const left = [...new Set(Object.values(audio.plugins))].filter(
+      (spec) => !(spec in FAMILIES || spec.startsWith("@audio/neural-"))
+    );
+    expect(left).toEqual([]);
+    const output = await renderScript(
+      "audio('tone.wav').compressor().declip().freeverb()",
+      { "tone.wav": tone() }
+    );
+    expect(output.length).toBeGreaterThanOrEqual(RATE);
+  });
+
+  test("renders a script changed from the first step it changes, what each step before it made kept", async () => {
+    const audio = await loadAudio();
+    let counted = 0;
+    // A step that counts the samples it is given, as each time it is made.
+    audio.op("counted", (input: Float32Array[], output: Float32Array[]) => {
+      counted += input[0]?.length ?? 0;
+      for (const [index, channel] of input.entries()) {
+        output[index]?.set(channel);
+      }
+    });
+    const sources = { "tone.wav": tone() };
+    const quiet = await renderScript(
+      "audio('tone.wav').counted().gain(-6)",
+      sources
+    );
+    const once = counted;
+    expect(once).toBe(RATE);
+    const quieter = await renderScript(
+      "audio('tone.wav').counted().gain(-12)",
+      sources
+    );
+    expect(counted).toBe(once);
+    const [left = new Float32Array()] = quieter.channels;
+    expect(peakOf(left, 0, RATE)).toBeCloseTo(
+      peakOf(quiet.channels[0] ?? new Float32Array(), 0, RATE) / 2,
+      2
+    );
+    // Made again, nothing renders: the samples are those kept.
+    const again = await renderScript(
+      "audio('tone.wav').counted().gain(-12)",
+      sources
+    );
+    expect(again.channels).toBe(quieter.channels);
+    // A mark made after the steps renders none of them.
+    const marked = await renderScript(
+      "audio('tone.wav').counted().gain(-12).mark(0.5, 'Here')",
+      sources
+    );
+    expect(counted).toBe(once);
+    expect(marked.markers).toEqual([{ label: "Here", time: 0.5 }]);
+    // A step before it changed: it is made again.
+    await renderScript("audio('tone.wav').gain(-1).counted()", sources);
+    expect(counted).toBe(2 * once);
+  });
+
+  test("renders a copy and the pastes that read it together", async () => {
+    expect(
+      stagesOf([
+        ["gain", {}],
+        ["copy", {}],
+        ["gain", {}],
+        ["paste", {}],
+        ["fade", {}],
+      ])
+    ).toEqual([1, 4, 5]);
+    const output = await renderScript(
+      "audio('tone.wav').copy({ at: 0, d: 0.25 }).gain(-6).paste(0.5).fade(0.1)",
+      { "tone.wav": tone() }
+    );
+    expect(output.length).toBe(RATE * 1.25);
   });
 
   test("refuses a call that is not an edit, and one audio.js has not", async () => {
@@ -101,5 +212,21 @@ describe("ScriptSound", () => {
     expect(await sound.run()).toBeNull();
     expect(sound.error).toContain("play() is not an edit");
     sound.dispose();
+  });
+});
+
+describe("soundCalls", () => {
+  test("lists the calls a script may make, with their parameters where audio.js says them, and none that plays, saves or listens", async () => {
+    const calls = await soundCalls();
+    const named = new Map(calls.map((call) => [call.name, call]));
+    expect(named.get("normalize")?.params).toStrictEqual(["target", "mode"]);
+    expect(named.get("highpass")?.params).toStrictEqual(["freq", "order"]);
+    // A plugin's, loaded when it is first called: its parameters unknown till then.
+    expect(named.has("compressor")).toBe(true);
+    expect(named.has("pluck")).toBe(true);
+    for (const name of ["play", "save", "on", "stat", "spectrum"]) {
+      expect(named.has(name)).toBe(false);
+    }
+    expect(calls.every((call) => CALL_NAME.test(call.name))).toBe(true);
   });
 });

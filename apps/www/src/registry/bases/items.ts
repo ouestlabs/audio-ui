@@ -81,6 +81,8 @@ export const LIB_GROUPS = {
   editing: [
     "audio-editor",
     "audio-editor-sound",
+    "script-document",
+    "script-editor",
     "clip-editor",
     "audio-export",
     "undo-history",

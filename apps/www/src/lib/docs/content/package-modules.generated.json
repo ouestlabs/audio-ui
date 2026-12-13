@@ -160,6 +160,11 @@
         "summary": "Measures whole channels at once."
       },
       {
+        "kind": "function",
+        "name": "measureTruePeak",
+        "summary": "The true peak of whole channels in dBTP, as `measureLoudness` reads it, a part at a time, the page taking a turn after each, so that a long sound is measured without the page waiting on it."
+      },
+      {
         "kind": "interface",
         "name": "FoundNote",
         "summary": "A note a voice holds: its span, its pitch, and its pitch and level as it goes."
@@ -1195,6 +1200,7 @@
     "from": "@/lib/engine/files",
     "package": "@audio-ui/engine-files",
     "usedBy": [
+      "audio-editor-sound",
       "audio-export"
     ]
   },
@@ -1998,6 +2004,23 @@
   },
   {
     "audiojs": [
+      "@audio/amp",
+      "@audio/chain",
+      "@audio/defeedback",
+      "@audio/denoise",
+      "@audio/dynamics",
+      "@audio/effect",
+      "@audio/eq",
+      "@audio/filter",
+      "@audio/loudness",
+      "@audio/mir",
+      "@audio/reverb",
+      "@audio/saturate",
+      "@audio/shift",
+      "@audio/spatial",
+      "@audio/spectral",
+      "@audio/stretch",
+      "@audio/synth",
       "@audio/synth-chirp",
       "@audio/synth-drum",
       "@audio/synth-modal",
@@ -2005,7 +2028,10 @@
       "@audio/synth-osc",
       "@audio/synth-pluck",
       "@audio/synth-rhythm",
-      "@audio/synth-sfx"
+      "@audio/synth-sfx",
+      "@audio/tune",
+      "@audio/vocals",
+      "@audio/weighting"
     ],
     "exports": [
       {
@@ -2019,6 +2045,16 @@
         "summary": "Reads a script of audio.js as its editor writes it: `audio('take.wav')` and a chain of calls, `.gain(-3, { at: 1, d: 2 })`, each taking numbers, texts, lists, objects and other sounds; or several sounds, a `const` each, heard together."
       },
       {
+        "kind": "class",
+        "name": "ScriptError",
+        "summary": "Why a script does not read, and where it stops: `at`, the place in its text."
+      },
+      {
+        "kind": "interface",
+        "name": "ScriptPlace",
+        "summary": "Where something stands in a script's text: from its first character to the one after its last."
+      },
+      {
         "kind": "interface",
         "name": "SoundCall",
         "summary": "A call of a sound's chain: an op of audio.js and what it takes."
@@ -2030,13 +2066,33 @@
       },
       {
         "kind": "interface",
+        "name": "SoundGroup",
+        "summary": "Steps of a chain grouped under a name: a comment alone on its line, over the steps set in under it."
+      },
+      {
+        "kind": "interface",
         "name": "SoundScript",
         "summary": "A script: one sound, or several named ones (`const chime = audio(…)`, a line each), heard together."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundStatement",
+        "summary": "A sound of a script: its chain, and its name where a statement gives it one (`const chime = audio(…)`), with where each stands."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundStep",
+        "summary": "A step of a chain as the text holds it: its call, which runs, or is turned off, commented out where it stands; where it stands and where each of its arguments does, in its comment for one turned off; and the group it is in."
       },
       {
         "kind": "type",
         "name": "SoundValue",
         "summary": "What a call of a script takes: a number, a text, a list, named values, or another sound."
+      },
+      {
+        "kind": "interface",
+        "name": "ValuePlace",
+        "summary": "Where a value stands in a script's text, with where each item of a list, and each value of an object by its key, stands."
       },
       {
         "kind": "function",
@@ -2046,12 +2102,12 @@
       {
         "kind": "function",
         "name": "outputOf",
-        "summary": "What a sound comes to, its edits made."
+        "summary": "What a sound comes to, its edits made: its marks are placed once it is read."
       },
       {
         "kind": "function",
         "name": "renderScript",
-        "summary": "What a script comes to: its samples, as audio.js makes them."
+        "summary": "What a script comes to: its samples, as audio.js makes them, from what was kept of the steps it shares with a script made before."
       },
       {
         "kind": "class",
@@ -2060,8 +2116,28 @@
       },
       {
         "kind": "interface",
+        "name": "SoundCallInfo",
+        "summary": "A call a script may make on a sound, as audio.js offers it: its name, and its parameters' names where audio.js says them."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundLevels",
+        "summary": "How a sound reads, as audio.js measured it as it was made: from the stats it keeps of each block, none of it reading the samples again but the block its peak is in."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundMarker",
+        "summary": "A moment a `mark(time, label)` step marks, where audio.js placed it once the steps after it were made: in seconds of the sound made."
+      },
+      {
+        "kind": "interface",
         "name": "SoundOutput",
-        "summary": "What a script came to: its samples, a channel each, and how many there are of each."
+        "summary": "What a script came to: its samples, a channel each, and how many there are of each; the moments and stretches its `mark()` steps marked, by time; how it reads, where the engine made it."
+      },
+      {
+        "kind": "interface",
+        "name": "SoundRegion",
+        "summary": "A stretch a `mark({ at, d }, label)` step marks, where audio.js placed it once the steps after it were made: in seconds of the sound made."
       },
       {
         "kind": "interface",
@@ -2075,15 +2151,22 @@
       },
       {
         "kind": "function",
+        "name": "soundCalls",
+        "summary": "The calls a script may make on a sound, as audio.js offers them: each op it has, built in or a plugin's it loads when it is first called, by the name a script writes it with, and its parameters' names where audio.js says them, in the order of their names; none of its readings (`spectrum`, `loudness`), which give a value and no sound."
+      },
+      {
+        "kind": "function",
         "name": "soundOf",
-        "summary": "The sound a script makes: one alone, or several heard together, the others over the longest."
+        "summary": "The sound a script makes, its samples made: one alone, or several heard together, the others over the longest."
       }
     ],
     "from": "@/lib/engine/sound",
     "package": "@audio-ui/engine-sound",
     "usedBy": [
+      "audio-editor",
       "audio-editor-sound",
-      "clip-editor"
+      "clip-editor",
+      "script-document"
     ]
   },
   {
@@ -3061,9 +3144,9 @@
     "package": "@audio-ui/models-history",
     "usedBy": [
       "arrangement-session",
-      "audio-editor",
       "drum-machine",
-      "instrument-controls"
+      "instrument-controls",
+      "script-document"
     ]
   },
   {
@@ -3162,8 +3245,10 @@
     "usedBy": [
       "arrangement-player",
       "audio-editor",
+      "audio-editor-sound",
       "clip-editor",
-      "drum-machine"
+      "drum-machine",
+      "script-document"
     ]
   },
   {
@@ -3300,7 +3385,8 @@
       "audio-editor",
       "drum-machine",
       "drum-machine-sound",
-      "instrument-controls"
+      "instrument-controls",
+      "script-document"
     ]
   },
   {

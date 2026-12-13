@@ -1,12 +1,14 @@
 import type { ChoiceParameter, ToggleParameter } from "@/engine/device";
 import { SCRUB_METHODS, type ScrubMethod } from "@/engine/scrub";
-import { createModelHistory } from "@/models/history";
-import type {
-  Model,
-  ModelCallResult,
-  ModelChange,
-  Source,
-} from "@/models/model";
+import {
+  isChain,
+  type SoundCallInfo,
+  type SoundChain,
+  type SoundLevels,
+  type SoundStep,
+  type SoundValue,
+} from "@/engine/sound";
+import type { Model, ModelChange, Source } from "@/models/model";
 import { createParameter } from "@/models/parameter";
 import type { WaveformClip } from "@/registry/primitives/waveform/clip";
 import {
@@ -37,6 +39,8 @@ export interface Audio {
   duration: number;
   /** The gain line it was made with. */
   gainLine?: readonly WaveformGainPoint[];
+  /** How it reads, as the engine measured it as it made it: none where it was not made so. */
+  levels?: SoundLevels;
   /** Its silences, `[from, to]` in seconds. */
   pauses: readonly (readonly [number, number])[];
   /** The sounds it is a mix of, when there are several. */
@@ -168,31 +172,6 @@ function overOfTake(edit: MadeEdit, to: number) {
   return `${padded}.insert(${edit.sound}, { at: ${time(to)} })${over}`;
 }
 
-/** The sounds of the mix by name, with the script of each: those given, then those a stretch carried under the last made. */
-export function tracksIn(
-  given: Readonly<Record<string, string>>,
-  edits: readonly MadeEdit[]
-): Record<string, string> {
-  const all = { ...given };
-  for (const edit of edits) {
-    if (edit.type === "move" && edit.made && edit.into && edit.sound) {
-      all[edit.into] =
-        edit.to > 0
-          ? `${edit.sound}.insert(${time(edit.to)}, { at: 0 })`
-          : edit.sound;
-    }
-  }
-  return all;
-}
-
-/** What was done: an edit, with where it took the markers and the cues; or other ones alone. */
-interface Step {
-  /** The cues put by hand, `on`, and those taken off, `off`: they go with the sound as markers do. */
-  cues: readonly WaveformMarker[];
-  edit: MadeEdit | null;
-  markers: readonly WaveformMarker[];
-}
-
 /** What was copied of `sound`, a script, as one: its ranges one after the other. */
 export function clipOf({ ranges }: WaveformClip, sound: string) {
   const [first, ...others] = ranges.map(
@@ -263,6 +242,10 @@ function soundCallOf(
     return "";
   }
   if (edit.type === "insert") {
+    // A file kept by name, or the address it is read from.
+    if (edit.sound) {
+      return `.insert(${edit.sound}, { at: ${at} })`;
+    }
     const source = soundSource(edit.source);
     return source
       ? `.insert(audio(${JSON.stringify(source)}), { at: ${at} })`
@@ -506,111 +489,321 @@ export const edited = (
     )
     .join("");
 
-const NONE: readonly WaveformMarker[] = [];
-
 /**
- * The edits made to the sound and the markers put over it, a model a
- * history tracks: each edit, and each change of the markers, is one step of
- * undo, with who made it, so what an agent did can be taken back alone.
+ * The cues put and taken off by hand, a model a history tracks beside the
+ * script: each change one step, and an edit that moves the sound carries them
+ * along in its own step. They change no sound, and save into no file.
  */
-export function createEdits() {
-  const history = createModelHistory();
-  let steps: readonly Step[] = [];
-  let edits: readonly MadeEdit[] = [];
-  const listeners = new Set<() => void>();
-  const changes = new Set<(change: ModelChange) => void>();
-  const put = (next: readonly Step[]) => {
-    steps = next;
-    const made = next.flatMap(({ edit }) => (edit ? [edit] : []));
-    // The same list while the edits are: markers change no sound.
-    if (
-      made.length !== edits.length ||
-      made.some((edit, index) => edit !== edits[index])
-    ) {
-      edits = made;
-    }
+export function createCues() {
+  let value: readonly WaveformMarker[] = [];
+  const listeners = new Set<(change: ModelChange) => void>();
+  const put = (
+    next: readonly WaveformMarker[],
+    reason: string,
+    source: Source
+  ) => {
+    const previous = value;
+    value = next;
     for (const listener of listeners) {
-      listener();
+      listener({
+        gesture: false,
+        previous,
+        reason,
+        source,
+        type: "change",
+        value,
+      });
+      listener({ previous, reason, source, type: "commit", value });
     }
   };
-  const model = {
-    get: () => steps,
-    id: "edits",
-    label: "Edits",
-    set: (
-      value: unknown,
-      { reason, source }: { reason: string; source: Source }
-    ) => {
-      const previous = steps;
-      put(value as readonly Step[]);
-      for (const listener of changes) {
-        listener({ previous, reason, source, type: "commit", value });
+  return {
+    /** The cues carried along by `edit`, made on a sound `duration` long: a process, a change of the whole sound and the list's edits, which audio.js alone knows the times of, carry none. */
+    carry: (edit: MadeEdit, duration: number, source: Source) => {
+      if (
+        edit.type === "process" ||
+        edit.type === "whole" ||
+        edit.type === "calls" ||
+        edit.type === "cue"
+      ) {
+        return;
       }
+      const next = markersAfter(value, edit, duration);
+      if (next !== value) {
+        put(next, "edit", source);
+      }
+    },
+    /** A cue put or taken off by hand: one put there before goes, one taken off there comes back. */
+    cue: (edit: Extract<WaveformEdit, { type: "cue" }>, source: Source) =>
+      put(handAfter(value, edit), "cue", source),
+    get: () => value,
+    id: "cues",
+    label: "Cues",
+    set: (next: unknown, origin: { reason: string; source: Source }) => {
+      put(next as readonly WaveformMarker[], origin.reason, origin.source);
       return { ok: true };
     },
     subscribe: (listener: (change: ModelChange) => void) => {
-      changes.add(listener);
-      return () => {
-        changes.delete(listener);
-      };
-    },
-  };
-  history.track(model);
-  const markers = () => steps.at(-1)?.markers ?? NONE;
-  const cues = () => steps.at(-1)?.cues ?? NONE;
-  const add = (step: Step, source: Source) =>
-    model.set([...steps, step], {
-      reason: step.edit ? "edit" : "mark",
-      source,
-    });
-  /** The step `edit` makes of a sound `duration` long: the markers go with what it moves; a process, a change of the whole sound and the list's edits, which audio.js alone knows the times of, move none. */
-  const stepAfter = (edit: MadeEdit, duration: number): Step => {
-    if (edit.type === "cue") {
-      return { cues: handAfter(cues(), edit), edit: null, markers: markers() };
-    }
-    if (
-      edit.type === "process" ||
-      edit.type === "whole" ||
-      edit.type === "calls"
-    ) {
-      return { cues: cues(), edit, markers: markers() };
-    }
-    return {
-      cues: markersAfter(cues(), edit, duration),
-      edit,
-      markers: markersAfter(markers(), edit, duration),
-    };
-  };
-  return {
-    /** Makes an edit of a sound `duration` long, asked by `source`: the markers go with what it moves. */
-    add: (edit: MadeEdit, duration = 0, source: Source = "programmatic") =>
-      add(stepAfter(edit, duration), source),
-    canRedo: () => history.canRedo(),
-    canUndo: () => history.canUndo(),
-    /** The cues put and taken off by hand. */
-    cues,
-    get: () => edits,
-    /** Undo and redo of the edits, for the history buttons and their keys. */
-    history,
-    mark: (next: readonly WaveformMarker[], source: Source = "programmatic") =>
-      add({ cues: cues(), edit: null, markers: next }, source),
-    markers,
-    redo: () => {
-      history.redo();
-    },
-    subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
       };
     },
-    undo: () => {
-      history.undo();
-    },
   };
 }
 
-export type Edits = ReturnType<typeof createEdits>;
+export type Cues = ReturnType<typeof createCues>;
+
+/** Whether a value of a script is an object of named values: a call's options. */
+const isOptions = (
+  value: SoundValue | undefined
+): value is { readonly [key: string]: SoundValue } =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** What a `mark()` step marks where it stands in the chain: its moment, or its stretch's start and length; `null` for a step of another call. */
+export function markedBy({
+  call,
+}: Pick<SoundStep, "call">): { at: number; length: number } | null {
+  if (call.name !== "mark") {
+    return null;
+  }
+  const [first] = call.args;
+  if (typeof first === "number") {
+    return { at: first, length: 0 };
+  }
+  if (isOptions(first) && typeof first.at === "number") {
+    const length = Number(first.d ?? first.duration ?? 0);
+    return { at: first.at, length: Number.isFinite(length) ? length : 0 };
+  }
+  return null;
+}
+
+/** The id of the marker the `k`-th `mark()` step that runs sets, in `track`. */
+export const markerId = (track: string | null, k: number) =>
+  `${track === null ? "" : `${track}/`}marker-${k + 1}`;
+
+/** A marker audio.js placed, as the waveform draws it. */
+interface Placed {
+  label: string;
+  length: number;
+  time: number;
+}
+
+/** Markers of one kind, each told by its step: the n-th in time the n-th step by the time it marks where they are as many, else the nearest pairs first, each step and each marker told once. */
+function pairsOf(
+  shown: readonly Placed[],
+  own: readonly { at: number; k: number }[]
+) {
+  const pairs = new Map<Placed, number>();
+  if (shown.length === own.length) {
+    for (const [index, marker] of shown.entries()) {
+      pairs.set(marker, own[index]?.k ?? 0);
+    }
+    return pairs;
+  }
+  const nearest = own
+    .flatMap(({ at, k }) =>
+      shown.map((each) => ({ far: Math.abs(each.time - at), k, marker: each }))
+    )
+    .sort((a, b) => a.far - b.far);
+  const taken = new Set<number>();
+  for (const { k, marker } of nearest) {
+    if (!(taken.has(k) || pairs.has(marker))) {
+      taken.add(k);
+      pairs.set(marker, k);
+    }
+  }
+  return pairs;
+}
+
+/**
+ * The markers a chain's `mark()` steps set, where audio.js placed them once
+ * the steps after them were made (`markers` and `regions` of what it made),
+ * each told by its step as audio.js's editor tells them: of its kind, a
+ * moment or a stretch, the n-th in time is the step that marks the n-th time
+ * where they are as many, else the nearest pairs first. In the steps' order,
+ * so one with no name has the number of its step; one no step is told by (a
+ * step after it repeated it) comes after them.
+ */
+export function markersOf(
+  {
+    markers,
+    regions,
+  }: {
+    markers: readonly { label: string; time: number }[];
+    regions: readonly { at: number; duration: number; label: string }[];
+  },
+  steps: readonly SoundStep[],
+  track: string | null = null
+): WaveformMarker[] {
+  const calls = steps.flatMap((step) => {
+    const marked = step.on ? markedBy(step) : null;
+    return marked ? [marked] : [];
+  });
+  const told: (WaveformMarker | undefined)[] = calls.map(() => undefined);
+  const others: WaveformMarker[] = [];
+  const drawn = (marker: Placed, id: string) => ({
+    id,
+    time: marker.time,
+    ...(marker.label ? { label: marker.label } : {}),
+    ...(marker.length > 0 ? { length: marker.length } : {}),
+    ...(track === null ? {} : { track }),
+  });
+  const kinds: [boolean, readonly Placed[]][] = [
+    [true, markers.map((marker) => ({ ...marker, length: 0 }))],
+    [
+      false,
+      regions.map(({ at, duration, label }) => ({
+        label,
+        length: duration,
+        time: at,
+      })),
+    ],
+  ];
+  for (const [moment, placed] of kinds) {
+    const shown = placed.toSorted((a, b) => a.time - b.time);
+    const own = calls
+      .map(({ at, length }, k) => ({ at, k, moment: length === 0 }))
+      .filter((each) => each.moment === moment)
+      .sort((a, b) => a.at - b.at);
+    const pairs = pairsOf(shown, own);
+    for (const marker of shown) {
+      const k = pairs.get(marker);
+      if (k === undefined) {
+        const id = markerId(track, calls.length + others.length);
+        others.push(drawn(marker, `${id}-more`));
+      } else {
+        told[k] = drawn(marker, markerId(track, k));
+      }
+    }
+  }
+  return [
+    ...told.filter((marker): marker is WaveformMarker => marker !== undefined),
+    ...others,
+  ];
+}
+
+/** A step's stretch of the sound, as its call says it, `{ at, d }` among its arguments; else all of a sound `duration` long. */
+export function rangeOfStep(
+  { call }: Pick<SoundStep, "call">,
+  duration: number
+): readonly [number, number] {
+  const options = call.args.findLast(
+    (arg) => isOptions(arg) && typeof arg.at === "number"
+  );
+  if (!isOptions(options)) {
+    return [0, duration];
+  }
+  const at = Number(options.at);
+  const length = Number(options.d ?? options.duration ?? 0);
+  return [at, at + (Number.isFinite(length) ? length : 0)];
+}
+
+/** What a step does, in words: its name in the list of edits, else its call's. */
+export const wordsOfStep = ({ call }: Pick<SoundStep, "call">) =>
+  listedEdit(call.name)?.label ?? call.name;
+
+/** A step as an edit of the list, to mark over the sound: its call as written in `text`, its words, and the stretch it is over. */
+export const stepEditOf = (
+  step: SoundStep,
+  text: string,
+  duration: number
+): CallEdit => ({
+  calls: [text.slice(step.place.from + 1, step.place.to)],
+  label: wordsOfStep(step),
+  range: rangeOfStep(step, duration),
+  track: null,
+  type: "calls",
+});
+
+/** The points of a gain written as a line, `.gain({ t, v })`; none for any other step. */
+export function linePointsOf({
+  call,
+}: Pick<SoundStep, "call">): readonly WaveformGainPoint[] | null {
+  const [line] = call.args;
+  if (
+    call.name !== "gain" ||
+    !isOptions(line) ||
+    !Array.isArray(line.t) ||
+    !Array.isArray(line.v)
+  ) {
+    return null;
+  }
+  const values = line.v;
+  return line.t.map(
+    (at, index): WaveformGainPoint => [Number(at), Number(values[index] ?? 1)]
+  );
+}
+
+/** The gain line the steps draw: the points of the last step that runs, while it is a gain written as a line; a line has all its points, and the next edit made over it takes it in. */
+export function gainLineIn(steps: readonly SoundStep[]) {
+  const last = steps.findLast((step) => step.on);
+  return (last && linePointsOf(last)) ?? [];
+}
+
+/** The calls that put what follows elsewhere: a cue found before one of them is found again in the sound it makes. */
+const MOVING = new Set([
+  "copy",
+  "crop",
+  "crossfade",
+  "cut",
+  "insert",
+  "move",
+  "pad",
+  "paste",
+  "remove",
+  "speed",
+  "stretch",
+  "write",
+]);
+
+/** The cues found in a sound, each one moved where a warp of the steps put it: a stretched sound may not be found there again. A step that moves the sound leaves those found alone. */
+export function cuesWarped(
+  found: readonly number[],
+  steps: readonly SoundStep[]
+) {
+  let placed: number[] = [];
+  for (const { call, on } of steps) {
+    if (!on) {
+      continue;
+    }
+    if (call.name === "warp" && Array.isArray(call.args[0])) {
+      for (const pair of call.args[0]) {
+        const [from, to] = Array.isArray(pair) ? pair.map(Number) : [];
+        if (from !== undefined && to !== undefined && from !== to) {
+          placed = [
+            ...placed.filter((cue) => Math.abs(cue - from) > SAME_CUE),
+            to,
+          ];
+        }
+      }
+    } else if (MOVING.has(call.name)) {
+      placed = [];
+    }
+  }
+  return [
+    ...found.filter((cue) =>
+      placed.every((each) => Math.abs(each - cue) > SAME_CUE)
+    ),
+    ...placed,
+  ].sort((a, b) => a - b);
+}
+
+/** Whether a channel's polarity is flipped by the steps that run: an odd count of flips, `.phase(180, { channel })`. */
+export const flippedIn = (steps: readonly SoundStep[], channel: number) =>
+  steps.filter(
+    ({ call, on }) =>
+      on &&
+      call.name === "phase" &&
+      call.args[0] === 180 &&
+      isOptions(call.args[1]) &&
+      call.args[1].channel === channel
+  ).length %
+    2 ===
+  1;
+
+/** What an edit asked of the editor says it did, its lengths in seconds as the ruler writes them: what its step of the script is called. */
+export const wordsOfEdit = (edit: AskedEdit) =>
+  wordsOf(edit, (length) => formatTime(length, 0.01));
 
 /** Whose edits are marked over the sound once made: an agent's, anyone's, or no one's. */
 export const GUIDED = ["agent", "every", "off"] as const;
@@ -645,7 +838,9 @@ function guidesOver(edit: AskedEdit, audio: Audio | null) {
 }
 
 /** The marks over the sound: those of the last edit made, until another, an undo or a press, or those an agent asked. */
-export function createGuides(edits: Pick<Edits, "subscribe">) {
+export function createGuides(edits: {
+  subscribe: (listener: () => void) => () => void;
+}) {
   let guided: Guided = "agent";
   let guides: readonly WaveformGuide[] = [];
   const listeners = new Set<() => void>();
@@ -687,104 +882,6 @@ export function createGuides(edits: Pick<Edits, "subscribe">) {
 }
 
 export type Guides = ReturnType<typeof createGuides>;
-
-/** A step of the script: the call audio.js makes, and what it does in words. */
-export interface ScriptStep {
-  call: string;
-  /** Its own while it is made, whatever comes before it. */
-  id: number;
-  words: string;
-}
-
-const ids = new WeakMap<object, number>();
-let lastId = 0;
-const idOf = (edit: object) => {
-  const known = ids.get(edit);
-  if (known !== undefined) {
-    return known;
-  }
-  lastId += 1;
-  ids.set(edit, lastId);
-  return lastId;
-};
-
-/** The steps of the script, in the order they were made. */
-export const stepsOf = (sound: { edits: Pick<Edits, "get"> }): ScriptStep[] =>
-  sound.edits.get().map((edit) => ({
-    call: stepOf(edit),
-    id: idOf(edit),
-    words: wordsOf(edit, (seconds) => formatTime(seconds, 0.01)),
-  }));
-
-/**
- * The script of the edits as an agent reads it, beside the waveform: its
- * steps, and the one pointed at, whose marks are over the sound as a person
- * pointing at it sees them.
- */
-export function createScriptModel(sound: {
-  edits: Pick<Edits, "get" | "subscribe">;
-  /** Marks the step at `index` over the sound; `null` takes the marks off. Whether there was such a step. */
-  point: (index: number | null) => boolean;
-}) {
-  let pointed: number | null = null;
-  const listeners = new Set<(change: ModelChange) => void>();
-  const point = (index: number | null, source = "agent") => {
-    const previous = pointed;
-    pointed = index !== null && sound.point(index) ? index : null;
-    if (index === null) {
-      sound.point(null);
-    }
-    for (const listener of listeners) {
-      listener({
-        previous,
-        reason: "point",
-        source,
-        type: "commit",
-        value: pointed,
-      });
-    }
-    return pointed;
-  };
-  // Made again or taken back, the step pointed at is another.
-  sound.edits.subscribe(() => {
-    pointed = null;
-  });
-  const model: Model = {
-    agent: {
-      actions: ["point", "clearPoint"],
-      call: (action, [index]): ModelCallResult => {
-        if (action === "clearPoint") {
-          point(null);
-          return { ok: true };
-        }
-        const count = sound.edits.get().length;
-        if (
-          action !== "point" ||
-          !Number.isInteger(index) ||
-          (index as number) < 0 ||
-          (index as number) >= count
-        ) {
-          return {
-            error: count
-              ? `A step is from 0 to ${count - 1}.`
-              : "The script has no step: make an edit first.",
-            ok: false,
-          };
-        }
-        return { ok: true, pointed: point(index as number) };
-      },
-      component: "script",
-      read: () => ({ pointed, steps: stepsOf(sound) }),
-    },
-    id: "script",
-    label: "Script",
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-  return { model, point, pointed: () => pointed };
-}
 
 /** A loop as a transport holds it: where it runs, in beats from the start, and whether it does. */
 export interface TransportLoop {
@@ -1389,6 +1486,153 @@ export const LISTED_EDITS: readonly ListedEdit[] = LISTED.map(
 /** A listed edit by its method's name. */
 export const listedEdit = (name: string) =>
   LISTED_EDITS.find((edit) => edit.name === name);
+
+/** The moment a `write()` step writes a file in at, `write(audio('take.wav'), { at })`: the place of a take; `null` for any other step. */
+export function takeAt({ call }: Pick<SoundStep, "call">) {
+  const [sound, options] = call.args;
+  return call.name === "write" &&
+    isChain(sound) &&
+    typeof sound.source === "string" &&
+    isOptions(options) &&
+    !isChain(options) &&
+    typeof options.at === "number"
+    ? options.at
+    : null;
+}
+
+/** The values a step sets its settings with: the numbers and texts its call takes first, before its options. */
+const valuesOf = ({ call }: Pick<SoundStep, "call">) => {
+  const values: (number | string)[] = [];
+  for (const arg of call.args) {
+    if (typeof arg !== "number" && typeof arg !== "string") {
+      break;
+    }
+    values.push(arg);
+  }
+  return values;
+};
+
+/** A take's number, in its file's name: `take-2.wav`, `2`. */
+const TAKE_NUMBER = /take-(\d+)/;
+
+/** A step as its pill says it: the list's edit it makes, with its settings and the values it sets them with; what it is called and what it is set to. */
+export interface StepFace {
+  /** The edit of the list it makes; none for another call of audio.js. */
+  edit: ListedEdit | null;
+  /** What it is called: the list's name for it, else its call's. */
+  label: string;
+  /** What it is set to, as the list writes it: `80Hz`, `−40dB`. */
+  said: string;
+  /** Whether it is a take, a file written in its place. */
+  take: boolean;
+  /** The values it sets its settings with, in order. */
+  values: readonly (number | string)[];
+}
+
+/** A step as its pill says it: a listed edit by its name and its values, a take by its number, a gain written as a line by its points, any other call by its name. */
+export function stepFace(step: Pick<SoundStep, "call">): StepFace {
+  const values = valuesOf(step);
+  if (takeAt(step) !== null) {
+    const [sound] = step.call.args;
+    const file =
+      isChain(sound) && typeof sound.source === "string" ? sound.source : "";
+    return {
+      edit: null,
+      label: "Take",
+      said: TAKE_NUMBER.exec(file)?.[1] ?? file,
+      take: true,
+      values,
+    };
+  }
+  const line = linePointsOf(step);
+  if (line) {
+    const points = `${line.length} point${line.length === 1 ? "" : "s"}`;
+    return {
+      edit: null,
+      label: "Gain line",
+      said: points,
+      take: false,
+      values,
+    };
+  }
+  const edit = listedEdit(step.call.name) ?? null;
+  return {
+    edit,
+    label: edit?.label ?? nameOf(step.call.name),
+    said: edit && values.length ? valuesText(edit, values) : "",
+    take: false,
+    values,
+  };
+}
+
+/** A step's call written again with `values` for its settings, in order, its other arguments as `text` writes them: a change of the text, in place, in its comment where it is turned off. */
+export function settingsChange(
+  step: Pick<SoundStep, "call" | "place" | "places">,
+  text: string,
+  values: readonly (number | string)[]
+) {
+  const kept = step.places
+    .slice(valuesOf(step).length)
+    .map(({ from, to }) => text.slice(from, to));
+  const args = [...values.map(literal), ...kept].join(", ");
+  return {
+    from: step.place.from + 1,
+    insert: `${step.call.name}(${args})`,
+    to: step.place.to,
+  };
+}
+
+/** The steps of a chain as its pills show them, its marks left to the markers' strip: each by its place among the chain's steps, with what its pill says, and the name of the group it is in. */
+export function pillsOf({
+  groups,
+  steps,
+}: Pick<SoundChain, "groups" | "steps">) {
+  return steps.flatMap((step, index) =>
+    step.call.name === "mark"
+      ? []
+      : [
+          {
+            face: stepFace(step),
+            group:
+              step.group === undefined
+                ? null
+                : (groups[step.group]?.name ?? null),
+            index,
+            step,
+          },
+        ]
+  );
+}
+
+/**
+ * The calls a script's code offers after a dot: the list's edits first, kind
+ * by kind, each with what it does, its settings, and the values a press of it
+ * writes, then audio.js's other calls (`soundCalls()`), their parameters'
+ * names where audio.js says them.
+ */
+export function scriptCalls(calls: readonly SoundCallInfo[]): {
+  args?: string;
+  info?: string;
+  name: string;
+  params: string;
+  section?: string;
+}[] {
+  const listed = new Set(LISTED_EDITS.map(({ name }) => name));
+  return [
+    ...EDIT_KINDS.flatMap((kind) =>
+      LISTED_EDITS.filter((edit) => edit.kind === kind).map((edit) => ({
+        args: pressedValues(edit).map(literal).join(", "),
+        info: edit.about,
+        name: edit.name,
+        params: edit.settings.map((each) => each.name).join(", "),
+        section: kind,
+      }))
+    ),
+    ...calls
+      .filter(({ name }) => !listed.has(name))
+      .map(({ name, params }) => ({ name, params: params.join(", ") })),
+  ];
+}
 
 /** The values a press makes an edit with: what audio.js cannot do without, else its first setting; none for one that learns, or that takes none. */
 export function pressedValues(edit: ListedEdit): readonly (number | string)[] {

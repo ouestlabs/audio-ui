@@ -42,9 +42,10 @@ How to pick, install and wire audio/ui components in React, for AI agents and LL
    - 4.2 [Schemas come from the instance](#42-schemas-come-from-the-instance)
    - 4.3 [Tools edit state, not the DOM](#43-tools-edit-state-not-the-dom)
    - 4.4 [A device is a state and a description, not a widget with audio inside](#44-a-device-is-a-state-and-a-description-not-a-widget-with-audio-inside)
-   - 4.5 [apply is pure and re-clamps](#45-apply-is-pure-and-re-clamps)
-   - 4.6 [Give the model the current state](#46-give-the-model-the-current-state)
-   - 4.7 [Wiring: AI SDK, Anthropic or OpenAI SDKs, MCP](#47-wiring-ai-sdk-anthropic-or-openai-sdks-mcp)
+   - 4.5 [An audio editor's edits are steps of its script](#45-an-audio-editors-edits-are-steps-of-its-script)
+   - 4.6 [apply is pure and re-clamps](#46-apply-is-pure-and-re-clamps)
+   - 4.7 [Give the model the current state](#47-give-the-model-the-current-state)
+   - 4.8 [Wiring: AI SDK, Anthropic or OpenAI SDKs, MCP](#48-wiring-ai-sdk-anthropic-or-openai-sdks-mcp)
 
 ---
 
@@ -779,7 +780,46 @@ A time parameter that follows the tempo is a `choice` of `SYNCED_DIVISIONS` from
 
 A device that listens to a second signal (a gate opened by a kick) declares `sidechain: true` in `defineDevice`, and its engine has a `sidechain` input to connect the key to (`SidechainBinding`). The key is a signal, never a parameter: the state holds only the switch that says to listen to it, and an agent can switch it on but the host routes the signal.
 
-### 4.5 apply is pure and re-clamps
+### 4.5 An audio editor's edits are steps of its script
+
+**Impact: MEDIUM (one undo, one save, and an agent that edits what a person reads)**
+
+In an audio editor made of `audio-editor-sound`, the script of audio.js is all there is of the sound's edits: the waveform, the list of edits, the code and an agent each write it, and the sound is what it makes. A list of edits kept beside it, the model's own record of what it did, drifts from it: undo takes back one and not the other, Save writes what the script says, and what the agent changed is not what a person reads in the code.
+
+**Incorrect (the model's edits kept apart from the script):**
+
+```ts
+const [done, setDone] = useState<{ op: string; args: unknown[] }[]>([]);
+
+const applyTool = (call: { op: string; args: unknown[] }) => {
+  setDone((edits) => [...edits, call]); // a second history, out of the script's
+  render(done); // a sound the script, the code and undo never heard of
+};
+```
+
+**Correct (the model acts on the script, one step of undo each):**
+
+```ts
+import { createSound } from "@/lib/audio-editor-sound";
+import { pageAgent } from "@/lib/models/agent";
+import { webAudio } from "@/lib/web-audio";
+
+const sound = createSound({
+  context: () => webAudio.getContext(),
+  script: "audio('take.wav')",
+  sources: () => ({ "take.wav": take }),
+});
+const agent = pageAgent();
+agent.register(sound.document); // "Script": its text and each sound's steps, read as a person reads the code
+
+await agent.act({ steps: [{ action: "add", args: ["highpass(80)"], ref: "Script" }] });
+await agent.act({ steps: [{ action: "set", args: [0, 0, 120], ref: "Script" }] }); // .highpass(120), in place
+sound.document.history.undoSource("agent"); // what the agent did, taken back alone
+```
+
+`agent.snapshot()` gives the model the script as it stands: its text, the sound edited, each step's call, whether it is on and its group. Its other actions are `write`, `remove`, `turnOff` and `turnOn` (a step commented out where it stands, still in the chain), `move`, `group`, `ungroup`, `rename` and `edit` (another sound, a `const` each). The page makes the sound again from the first step that changed, so an agent's change is heard as soon as a typed one.
+
+### 4.6 apply is pure and re-clamps
 
 **Impact: MEDIUM (every tool call yields a valid state)**
 
@@ -802,7 +842,7 @@ apply: (state, { notes }) => ({
 
 Pure reducers are testable without a model: test them like any function.
 
-### 4.6 Give the model the current state
+### 4.7 Give the model the current state
 
 **Impact: MEDIUM (relative edits land on the right notes and values)**
 
@@ -836,7 +876,7 @@ const result = await generateText({
 
 For large states, expose a read tool (`getNotes`, `getMix`) instead of inlining everything.
 
-### 4.7 Wiring: AI SDK, Anthropic or OpenAI SDKs, MCP
+### 4.8 Wiring: AI SDK, Anthropic or OpenAI SDKs, MCP
 
 **Impact: MEDIUM (validated arguments instead of parsed prose, run where the state lives)**
 

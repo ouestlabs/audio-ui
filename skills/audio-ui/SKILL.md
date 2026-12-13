@@ -85,6 +85,7 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 - `ai-current-state` - Give the model the state it edits
 - `ai-structured-tool-calls` - Tool calls with validated arguments, never parsed prose
 - `ai-device-contract` - A device is a state and a description (`defineDevice`), with a controlled panel, an engine and tools, not a widget with audio inside
+- `ai-script-is-the-document` - An audio editor's edits, an agent's too, are steps of its script (`Script`), never a list kept beside it
 
 ## Component Selection
 
