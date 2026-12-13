@@ -4,6 +4,7 @@ import {
   code as codeGlyph,
   crop,
   save as saveGlyph,
+  upload as shareGlyph,
 } from "@audio-ui/icons/glyphs";
 import {
   AmpIcon,
@@ -1304,6 +1305,10 @@ const TYPING_RUN = 300;
 /** What the status bar says when an edit cannot be made. */
 const UNMADE = "audio.js could not make the last edit: undo it";
 
+/** What the status bar says of a link that opens files the page has not. */
+const lackingFrom = (files: readonly string[]) =>
+  `This link opens ${files.join(", ")}, which this page does not have`;
+
 /** Where a press off the code's lines goes, as CodeMirror puts it: the start or the end of the line level with it, the end of the last line under them all. */
 function besideLines(content: HTMLElement, x: number, y: number) {
   let at = 0;
@@ -1359,12 +1364,15 @@ function offsetAt({
  */
 function CodePanel({
   onEscape,
+  onNotice,
   problem,
   runs,
   sound,
 }: {
   /** Escape was pressed in the code: the keys go back to the sound. */
   onEscape: () => void;
+  /** Something to say in the status bar: a link copied, and the files it leaves out. */
+  onNotice: (notice: string) => void;
   /** What was wrong the last time the script was made, in words: `""` for nothing. */
   problem: string;
   /** How many times the script was made: what is wrong is marked again after each. */
@@ -1475,6 +1483,25 @@ function CodePanel({
     },
     [reach]
   );
+  // A link to the page that opens the script as it is: a file of one's own stays here, and is said.
+  const share = useCallback(() => {
+    sound
+      .link()
+      .then(async ({ hash, leftOut }) => {
+        const { origin, pathname, search } = window.location;
+        await navigator.clipboard.writeText(
+          `${origin}${pathname}${search}${hash}`
+        );
+        onNotice(
+          leftOut.length > 0
+            ? `Link copied, without ${leftOut.join(", ")}: a file of your own stays here`
+            : "Link copied: it opens this script"
+        );
+      })
+      .catch(() => {
+        onNotice("The link could not be copied");
+      });
+  }, [onNotice, sound]);
   const keys = useCallback(
     (event: FocusEvent<HTMLPreElement>) => {
       if (typing || event.target !== event.currentTarget) {
@@ -1497,6 +1524,21 @@ function CodePanel({
       <CodeBlockHeader>
         <CodeBlockTitle>audio.js</CodeBlockTitle>
         <CodeBlockActions>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-label="Copy a link to this script"
+                  onClick={share}
+                  size="icon-xs"
+                  variant="ghost"
+                />
+              }
+            >
+              <GlyphIcon aria-hidden="true" glyph={shareGlyph} />
+            </TooltipTrigger>
+            <TooltipContent>A link that opens this script</TooltipContent>
+          </Tooltip>
           <CodeBlockCopyButton value={code} />
         </CodeBlockActions>
       </CodeBlockHeader>
@@ -3742,6 +3784,8 @@ export default function BlockAudioEditor() {
   // The sound opened: the demo's, a file of the person's own decoded on the page's context, a generator's or an empty one. Opening another is a step of the script's history.
   const opened = useOpened(sound);
   const [notice, setNotice] = useState<string | null>(null);
+  // The files a link opened that the page has not: what a sound made without them is said to lack, till one is made.
+  const lacking = useRef<readonly string[]>([]);
   // The gain the sound before its edits is heard at, while Before is pressed: audio.js's level match.
   const [before, setBefore] = useState<number | null>(null);
   // How many times the script was made, and what was wrong the last time: the code says it and marks it again after each.
@@ -3846,12 +3890,36 @@ export default function BlockAudioEditor() {
         }
       })
       .catch(() => undefined);
+    // A link that carries a script opens it, as the page loads or when it is pasted in, one step undo takes back; the address keeps none of it then, so a visit again opens what was made since.
+    const openFromAddress = () => {
+      made
+        .openLink(window.location.hash)
+        .then((missing) => {
+          if (missing === null || gone) {
+            return;
+          }
+          const { pathname, search } = window.location;
+          window.history.replaceState(
+            window.history.state,
+            "",
+            `${pathname}${search}`
+          );
+          lacking.current = missing;
+          if (missing.length > 0) {
+            setNotice(lackingFrom(missing));
+          }
+        })
+        .catch(() => undefined);
+    };
+    openFromAddress();
+    window.addEventListener("hashchange", openFromAddress);
     const stopUnkept = made.unkept.subscribe(() => {
       const file = made.unkept.get().at(-1);
       setNotice(`${file} could not be kept for the next visit`);
     });
     return () => {
       gone = true;
+      window.removeEventListener("hashchange", openFromAddress);
       stopUnkept();
       made.dispose();
       setSound(null);
@@ -3882,10 +3950,13 @@ export default function BlockAudioEditor() {
       );
       if (samples) {
         setAudio(samples);
+        lacking.current = [];
         setNotice((said) => (said === UNMADE ? null : said));
       } else if (!byKeys && document.text() === text && document.read().ok) {
         // What was typed is said under the code; the sound made before it is heard meanwhile.
-        setNotice(UNMADE);
+        setNotice(
+          lacking.current.length > 0 ? lackingFrom(lacking.current) : UNMADE
+        );
       }
     };
     let last = document.text();
@@ -4206,6 +4277,7 @@ export default function BlockAudioEditor() {
         {sound && code ? (
           <CodePanel
             onEscape={toSound}
+            onNotice={setNotice}
             problem={problem}
             runs={runs}
             sound={sound}
