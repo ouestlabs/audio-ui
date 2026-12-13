@@ -1,7 +1,7 @@
 import { exciter as exciterGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
-import { EXCITER_KERNELS } from "@/engine/kernels";
+import { EXCITER_KERNELS } from "@/engine/kernels/exciter";
 
 /** The damping of the kernel's high-pass, a Q of 2. */
 const DAMPING = 0.5;

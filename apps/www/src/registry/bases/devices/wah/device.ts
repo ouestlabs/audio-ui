@@ -1,7 +1,7 @@
 import { wah as wahGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
-import { WAH_KERNELS } from "@/engine/kernels";
+import { WAH_KERNELS } from "@/engine/kernels/wah";
 import { DEFAULT_TEMPO, type Tempo } from "@/engine/time";
 import {
   lfoRate,

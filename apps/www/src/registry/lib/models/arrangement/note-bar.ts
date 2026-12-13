@@ -14,13 +14,17 @@ import {
   matchesShortcut,
 } from "@ui-sdk/core";
 import "@ui-sdk/web/tooltip";
-import { sayKeys } from "../arrangement/gestures";
 import {
-  bindGrid,
-  drawShortcuts,
-  GRID_HOST,
-  gridItems,
-} from "../arrangement/grid-menu";
+  NOTE_LANES,
+  type NoteEditor,
+  type NoteTools,
+  SCALE_NAMES,
+  SCALE_ROOTS,
+  scaleNameOf,
+} from "../note-editor";
+import type { ChangeOrigin } from "../parameter";
+import { sayKeys } from "./gestures";
+import { bindGrid, drawShortcuts, GRID_HOST, gridItems } from "./grid-menu";
 import {
   glyphOf,
   HINT_CLASS,
@@ -30,22 +34,13 @@ import {
   make,
   POPUP_CLASS,
   separator,
-} from "../arrangement/menu-parts";
-import type { ChangeOrigin } from "../parameter";
-import {
-  NOTE_LANES,
-  type NoteEditor,
-  type NoteTools,
-  SCALE_NAMES,
-  SCALE_ROOTS,
-  scaleNameOf,
-} from ".";
+} from "./menu-parts";
 import {
   type KeyedNoteCommand,
   noteCommandItems,
   noteShortcuts,
   runNoteCommand,
-} from "./menu";
+} from "./note-menu";
 
 /** Where a head leaves room for the tools of its notes: an empty element of it, after its title, which the bar fills. */
 export const NOTE_TOOLS_HOST = "data-note-tools";

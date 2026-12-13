@@ -18,11 +18,11 @@ import {
 } from "@audio-ui/icons/glyphs";
 import { matchesShortcut } from "@ui-sdk/core";
 import type { Clips } from "../clips";
+import { openUnderTracks, refuseOtherKinds } from "../clips/clip-drag";
 import type { Selection } from "../selection";
 import type { Sequence } from "../sequence";
 import type { Kinds } from "../sources";
 import type { TimeCommand, TimeCommands } from "../time-commands";
-import { openUnderTracks, refuseOtherKinds } from "./clip-drag";
 import { laneAt, nameField, sayKeys } from "./gestures";
 import {
   colorChoice,

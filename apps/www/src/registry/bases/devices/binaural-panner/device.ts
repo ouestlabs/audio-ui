@@ -1,6 +1,6 @@
 import { headphones } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
-import { BINAURAL_PANNER_KERNELS } from "@/engine/kernels";
+import { BINAURAL_PANNER_KERNELS } from "@/engine/kernels/binaural-panner";
 
 /** The largest head, in metres: the worklet's delay line is made for it, so the head can change while it plays. */
 export const LARGEST_HEAD_M = 0.12;

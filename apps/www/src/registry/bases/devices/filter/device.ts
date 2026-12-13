@@ -3,7 +3,7 @@ import { SAMPLE_RATE } from "@/engine/analysis";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { diodeLadder, korg35, moogLadder, oberheim } from "@/engine/dsp";
 import { formatFrequency, formatLevel } from "@/engine/format";
-import { FILTER_KERNELS } from "@/engine/kernels";
+import { FILTER_KERNELS } from "@/engine/kernels/filter";
 
 /** The width a filter has when the resonance is at its lowest: flat, a Butterworth. */
 export const FLAT_Q = Math.SQRT1_2;

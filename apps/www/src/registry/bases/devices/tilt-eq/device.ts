@@ -3,7 +3,7 @@ import { SAMPLE_RATE } from "@/engine/analysis";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { highshelf, lowshelf, magnitude } from "@/engine/dsp";
 import { formatFrequency } from "@/engine/format";
-import { TILT_EQ_KERNELS } from "@/engine/kernels";
+import { TILT_EQ_KERNELS } from "@/engine/kernels/tilt-eq";
 
 /** The width of the tilt's two shelves, as `@audio/eq-tilt` has them: gentler than a shelf's usual slope. */
 const SHELF_Q = 0.5;

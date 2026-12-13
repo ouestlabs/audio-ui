@@ -1,7 +1,7 @@
 import { shift } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
-import { FREQUENCY_SHIFTER_KERNELS } from "@/engine/kernels";
+import { FREQUENCY_SHIFTER_KERNELS } from "@/engine/kernels/frequency-shifter";
 
 /**
  * How long the shifter's Hilbert filter is for each precision, in taps: a

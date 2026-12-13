@@ -7,6 +7,16 @@ import {
   STOPPED,
   toFrames,
 } from "@/engine/playback";
+import type { Automation } from "@/models/automation";
+import {
+  DRUM_RACK_DEVICE,
+  INSTRUMENT_RACK_DEVICE,
+  type Rack,
+  type TrackDevice,
+} from "@/models/chain/rack";
+import type { Meter } from "@/models/meter";
+import type { ModelChange } from "@/models/model";
+import type { Parameter } from "@/models/parameter";
 import {
   audioClipsOf,
   clicksInRun,
@@ -20,17 +30,7 @@ import {
   startOf,
   type TimeMap,
   timeMapOf,
-} from "@/models/arrangement/playback";
-import type { Automation } from "@/models/automation";
-import {
-  DRUM_RACK_DEVICE,
-  INSTRUMENT_RACK_DEVICE,
-  type Rack,
-  type TrackDevice,
-} from "@/models/chain/rack";
-import type { Meter } from "@/models/meter";
-import type { ModelChange } from "@/models/model";
-import type { Parameter } from "@/models/parameter";
+} from "@/models/player/playback";
 import type { NoteEvent } from "@/models/recording";
 import type { Sequence } from "@/models/sequence";
 import type { Levels } from "@/models/signal/levels";

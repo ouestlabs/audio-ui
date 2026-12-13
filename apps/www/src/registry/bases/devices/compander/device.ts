@@ -1,7 +1,7 @@
 import { compander } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { compandStream } from "@/engine/dsp";
-import { COMPANDER_KERNELS } from "@/engine/kernels";
+import { COMPANDER_KERNELS } from "@/engine/kernels/compander";
 import { manifestWorklet } from "@/registry/lib/devices/manifest-worklet";
 
 /** The levels in, in dB, whose levels out the compander's points set: the manifest's own. */

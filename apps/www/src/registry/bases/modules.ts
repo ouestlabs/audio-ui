@@ -8,13 +8,13 @@
  * with the folders.
  */
 
-// A module, or a file of a model's module: `@/engine/time`, `@/models/note-editor/bar`.
+// A module, or a file of a model's module: `@/engine/time`, `@/models/arrangement/note-bar`.
 const MODULE_IMPORT =
   /(["'])@\/(engine|webgl|models)\/([a-z-]+)((?:\/[a-z-]+)*)\1/g;
 const INSTALLED_MODULE_IMPORT =
-  /["']@\/lib\/(engine|webgl|models)\/([a-z-]+)(?:\/[a-z-]+)*["']/g;
+  /["']@\/lib\/(engine|webgl|models)\/([a-z-]+)((?:\/[a-z-]+)*)["']/g;
 
-/** A file of the registry imports a module where it installs: `@/engine/time` becomes `@/lib/engine/time`, `@/models/note-editor/bar` becomes `@/lib/models/note-editor/bar`. */
+/** A file of the registry imports a module where it installs: `@/engine/time` becomes `@/lib/engine/time`, `@/models/arrangement/note-bar` becomes `@/lib/models/arrangement/note-bar`. */
 export function rewriteModuleImports(content: string) {
   return content.replace(
     MODULE_IMPORT,
@@ -23,11 +23,17 @@ export function rewriteModuleImports(content: string) {
   );
 }
 
-/** The items of the modules a built file imports: `engine-time` for `@/lib/engine/time`. */
+/** The items of the modules a built file imports: `engine-time` for `@/lib/engine/time`, `engine-kernels-limiter` for a piece, `@/lib/engine/kernels/limiter`. */
 export function moduleDependencies(content: string) {
   return new Set(
     [...content.matchAll(INSTALLED_MODULE_IMPORT)].map(
-      ([, set, name]) => `${set}-${name}`
+      ([, set = "", name = "", file = ""]) => {
+        const [, piece] = file.split("/");
+        const spec = MODULE_SETS[set as keyof typeof MODULE_SETS]?.[name];
+        return piece && spec?.pieces
+          ? `${set}-${name}-${piece}`
+          : `${set}-${name}`;
+      }
     )
   );
 }
@@ -40,6 +46,12 @@ export interface LibModule {
   files: string[];
   /** The other modules its files import. */
   modules: string[];
+  /**
+   * Each of its files but `index.ts` installs on its own, as the item
+   * `<set>-<module>-<file>`, and its `index.ts` installs them all: a device
+   * takes the kernels it runs, not every device's.
+   */
+  pieces?: true;
 }
 
 export const ENGINE_MODULES: Record<string, LibModule> = {
@@ -173,7 +185,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
   kernels: {
     dependencies: [],
     description:
-      "The audio.js kernels each device of the registry runs in an AudioWorklet: every module as published, in a string, since a worklet cannot import.",
+      "The audio.js kernels each device of the registry runs in an AudioWorklet: every module as published, in a string, since a worklet cannot import. A device installs its own, `engine-kernels-<device>`; this item installs them all.",
     files: [
       "bass-enhancer.ts",
       "binaural-panner.ts",
@@ -202,6 +214,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "wah.ts",
     ],
     modules: [],
+    pieces: true,
   },
   midi: {
     dependencies: [],
@@ -368,7 +381,6 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "automation-gestures.ts",
       "automation-lane.ts",
       "clip-content.ts",
-      "clip-drag.ts",
       "clip-gestures.ts",
       "clip-look.ts",
       "clip-panel.ts",
@@ -378,8 +390,9 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "locators.ts",
       "menu-parts.ts",
       "meter-lane.ts",
+      "note-bar.ts",
+      "note-menu.ts",
       "picture.ts",
-      "playback.ts",
       "recording-take.ts",
       "selection-gestures.ts",
       "take-gestures.ts",
@@ -399,7 +412,9 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "markers",
       "meter",
       "model",
+      "note-editor",
       "parameter",
+      "player",
       "recording",
       "selection",
       "sequence",
@@ -467,14 +482,17 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     dependencies: [],
     description:
       "The clips of an arrangement as one model: moved, trimmed, split, faded and duplicated, each change said to an engine or a log.",
-    files: ["fades.ts", "index.ts"],
+    files: ["clip-drag.ts", "fades.ts", "index.ts"],
     modules: [
       "clipboard",
+      "gesture",
       "model",
       "parameter",
       "selection",
       "sequence",
+      "sources",
       "time",
+      "tracks",
     ],
   },
   device: {
@@ -527,20 +545,17 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     modules: [],
   },
   "note-editor": {
-    dependencies: ["@audio-ui/icons", "@ui-sdk/core"],
+    dependencies: [],
     description:
       "The note editor of a clip: its tools, its commands (quantize, legato, transpose, fit to a scale), its rows and its scale, and the notes being recorded.",
     files: [
-      "bar.ts",
       "commands.ts",
       "index.ts",
-      "menu.ts",
       "recording-notes.ts",
       "rows.ts",
       "tools.ts",
     ],
     modules: [
-      "arrangement",
       "axis",
       "grid",
       "model",
@@ -570,8 +585,8 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     dependencies: [],
     description:
       "What a transport plays: a subset of the media element that any player fits (an `<audio>`, an engine of your own), a silent one, and one that plays steps.",
-    files: ["index.ts", "steps.ts"],
-    modules: ["arrangement", "sequence", "transport"],
+    files: ["index.ts", "playback.ts", "steps.ts"],
+    modules: ["automation", "sequence", "sources", "tracks", "transport"],
   },
   react: {
     dependencies: ["react"],
@@ -579,8 +594,8 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "The React bindings: a hook for each model (`useParameter`, `useTrigger`, `useTransport`, `useSequence`...) that gives its value and the props that bind a primitive to it.",
     files: ["index.ts"],
     modules: [
-      "arrangement",
       "axis",
+      "clips",
       "device",
       "gesture",
       "history",
@@ -598,7 +613,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     dependencies: [],
     description:
       "Recording: the tracks armed, the count-in and the punch, the samples or notes coming in, and the take or the notes they leave when it stops.",
-    files: ["index.ts", "note-passes.ts"],
+    files: ["index.ts", "note-passes.ts", "recording-steps.ts"],
     modules: [
       "meter",
       "model",
@@ -622,15 +637,14 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "sequence",
       "time",
       "transport",
-      "view",
     ],
   },
   sequence: {
     dependencies: [],
     description:
       "A sequence: the items of its lanes in beats (clips, notes, steps, points), edited, crossfaded where they overlap, and bound to a step grid, a piano roll or a timeline.",
-    files: ["crossfades.ts", "index.ts", "recording-steps.ts"],
-    modules: ["gesture", "model", "parameter", "recording", "time"],
+    files: ["crossfades.ts", "index.ts"],
+    modules: ["gesture", "model", "parameter", "time"],
   },
   signal: {
     dependencies: [],
@@ -712,7 +726,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     description:
       "The transport as a model: play and stop, the position, the loop, the metronome and the count-in, what runs on play and at the end, and the player it drives.",
     files: ["index.ts"],
-    modules: ["meter", "model", "parameter", "player", "time"],
+    modules: ["meter", "model", "parameter", "time"],
   },
   trigger: {
     dependencies: ["@ui-sdk/core"],

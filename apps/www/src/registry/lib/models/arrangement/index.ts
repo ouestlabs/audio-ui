@@ -1,4 +1,5 @@
 import type { Automation } from "../automation";
+import { createClipHandlers } from "../clips/clip-drag";
 import { dragStep } from "../gesture";
 import type { Markers } from "../markers";
 import type { ModelCallResult } from "../model";
@@ -7,7 +8,6 @@ import type { SourceKind } from "../sources";
 import type { Takes } from "../takes";
 import type { Tracks } from "../tracks";
 import type { LoopModel, Transport } from "../transport";
-import { createClipHandlers } from "./clip-drag";
 
 type Details = { cancel: () => void; reason: string; source?: string };
 

@@ -20,6 +20,9 @@ import {
   trash,
   velocity,
 } from "@audio-ui/icons/glyphs";
+import type { NoteCommands } from "../note-editor";
+import type { ChangeOrigin } from "../parameter";
+import { rollNotesOf, type Sequence } from "../sequence";
 import {
   glyphOf,
   ITEM_CLASS,
@@ -27,10 +30,7 @@ import {
   make,
   POPUP_CLASS,
   separator,
-} from "../arrangement/menu-parts";
-import type { ChangeOrigin } from "../parameter";
-import { rollNotesOf, type Sequence } from "../sequence";
-import type { NoteCommands } from ".";
+} from "./menu-parts";
 
 /**
  * The keys of the notes' commands, on the panel of their bar while it shows

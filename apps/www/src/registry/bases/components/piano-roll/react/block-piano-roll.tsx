@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { createMidiInput } from "@/engine/midi";
 import { pageAgent } from "@/models/agent";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/arrangement/note-bar";
 import {
   bindTransportKeys,
   transportSwitchKeys,
@@ -25,7 +26,6 @@ import {
 import { createModelHistory } from "@/models/history";
 import { createMeter, type Meter } from "@/models/meter";
 import { createNoteEditor, type NoteEditor } from "@/models/note-editor";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
 import { bindRecordingNotes } from "@/models/note-editor/recording-notes";
 import {
   createNoteRecording,

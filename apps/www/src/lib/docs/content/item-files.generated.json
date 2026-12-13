@@ -423,32 +423,80 @@
   "engine-format": [
     "lib/engine/format/index.ts"
   ],
-  "engine-kernels": [
-    "lib/engine/kernels/bass-enhancer.ts",
-    "lib/engine/kernels/binaural-panner.ts",
-    "lib/engine/kernels/chorus.ts",
-    "lib/engine/kernels/compander.ts",
-    "lib/engine/kernels/compressor.ts",
-    "lib/engine/kernels/deesser.ts",
-    "lib/engine/kernels/delay.ts",
-    "lib/engine/kernels/ducker.ts",
-    "lib/engine/kernels/exciter.ts",
-    "lib/engine/kernels/expander.ts",
-    "lib/engine/kernels/filter.ts",
-    "lib/engine/kernels/frequency-shifter.ts",
-    "lib/engine/kernels/gate.ts",
-    "lib/engine/kernels/index.ts",
-    "lib/engine/kernels/limiter.ts",
-    "lib/engine/kernels/lofi.ts",
-    "lib/engine/kernels/mid-side.ts",
-    "lib/engine/kernels/phaser.ts",
-    "lib/engine/kernels/redux.ts",
-    "lib/engine/kernels/rotary.ts",
-    "lib/engine/kernels/stutter.ts",
-    "lib/engine/kernels/tilt-eq.ts",
-    "lib/engine/kernels/transient.ts",
-    "lib/engine/kernels/unlimiter.ts",
+  "engine-kernels-bass-enhancer": [
+    "lib/engine/kernels/bass-enhancer.ts"
+  ],
+  "engine-kernels-binaural-panner": [
+    "lib/engine/kernels/binaural-panner.ts"
+  ],
+  "engine-kernels-chorus": [
+    "lib/engine/kernels/chorus.ts"
+  ],
+  "engine-kernels-compander": [
+    "lib/engine/kernels/compander.ts"
+  ],
+  "engine-kernels-compressor": [
+    "lib/engine/kernels/compressor.ts"
+  ],
+  "engine-kernels-deesser": [
+    "lib/engine/kernels/deesser.ts"
+  ],
+  "engine-kernels-delay": [
+    "lib/engine/kernels/delay.ts"
+  ],
+  "engine-kernels-ducker": [
+    "lib/engine/kernels/ducker.ts"
+  ],
+  "engine-kernels-exciter": [
+    "lib/engine/kernels/exciter.ts"
+  ],
+  "engine-kernels-expander": [
+    "lib/engine/kernels/expander.ts"
+  ],
+  "engine-kernels-filter": [
+    "lib/engine/kernels/filter.ts"
+  ],
+  "engine-kernels-frequency-shifter": [
+    "lib/engine/kernels/frequency-shifter.ts"
+  ],
+  "engine-kernels-gate": [
+    "lib/engine/kernels/gate.ts"
+  ],
+  "engine-kernels-limiter": [
+    "lib/engine/kernels/limiter.ts"
+  ],
+  "engine-kernels-lofi": [
+    "lib/engine/kernels/lofi.ts"
+  ],
+  "engine-kernels-mid-side": [
+    "lib/engine/kernels/mid-side.ts"
+  ],
+  "engine-kernels-phaser": [
+    "lib/engine/kernels/phaser.ts"
+  ],
+  "engine-kernels-redux": [
+    "lib/engine/kernels/redux.ts"
+  ],
+  "engine-kernels-rotary": [
+    "lib/engine/kernels/rotary.ts"
+  ],
+  "engine-kernels-stutter": [
+    "lib/engine/kernels/stutter.ts"
+  ],
+  "engine-kernels-tilt-eq": [
+    "lib/engine/kernels/tilt-eq.ts"
+  ],
+  "engine-kernels-transient": [
+    "lib/engine/kernels/transient.ts"
+  ],
+  "engine-kernels-unlimiter": [
+    "lib/engine/kernels/unlimiter.ts"
+  ],
+  "engine-kernels-wah": [
     "lib/engine/kernels/wah.ts"
+  ],
+  "engine-kernels": [
+    "lib/engine/kernels/index.ts"
   ],
   "engine-midi": [
     "lib/engine/midi/index.ts",
@@ -877,7 +925,6 @@
     "lib/models/arrangement/automation-gestures.ts",
     "lib/models/arrangement/automation-lane.ts",
     "lib/models/arrangement/clip-content.ts",
-    "lib/models/arrangement/clip-drag.ts",
     "lib/models/arrangement/clip-gestures.ts",
     "lib/models/arrangement/clip-look.ts",
     "lib/models/arrangement/clip-panel.ts",
@@ -887,8 +934,9 @@
     "lib/models/arrangement/locators.ts",
     "lib/models/arrangement/menu-parts.ts",
     "lib/models/arrangement/meter-lane.ts",
+    "lib/models/arrangement/note-bar.ts",
+    "lib/models/arrangement/note-menu.ts",
     "lib/models/arrangement/picture.ts",
-    "lib/models/arrangement/playback.ts",
     "lib/models/arrangement/recording-take.ts",
     "lib/models/arrangement/selection-gestures.ts",
     "lib/models/arrangement/take-gestures.ts",
@@ -917,6 +965,7 @@
     "lib/models/clipboard/index.ts"
   ],
   "models-clips": [
+    "lib/models/clips/clip-drag.ts",
     "lib/models/clips/fades.ts",
     "lib/models/clips/index.ts"
   ],
@@ -944,10 +993,8 @@
     "lib/models/model/index.ts"
   ],
   "models-note-editor": [
-    "lib/models/note-editor/bar.ts",
     "lib/models/note-editor/commands.ts",
     "lib/models/note-editor/index.ts",
-    "lib/models/note-editor/menu.ts",
     "lib/models/note-editor/recording-notes.ts",
     "lib/models/note-editor/rows.ts",
     "lib/models/note-editor/tools.ts"
@@ -960,6 +1007,7 @@
   ],
   "models-player": [
     "lib/models/player/index.ts",
+    "lib/models/player/playback.ts",
     "lib/models/player/steps.ts"
   ],
   "models-react": [
@@ -967,15 +1015,15 @@
   ],
   "models-recording": [
     "lib/models/recording/index.ts",
-    "lib/models/recording/note-passes.ts"
+    "lib/models/recording/note-passes.ts",
+    "lib/models/recording/recording-steps.ts"
   ],
   "models-selection": [
     "lib/models/selection/index.ts"
   ],
   "models-sequence": [
     "lib/models/sequence/crossfades.ts",
-    "lib/models/sequence/index.ts",
-    "lib/models/sequence/recording-steps.ts"
+    "lib/models/sequence/index.ts"
   ],
   "models-signal": [
     "lib/models/signal/index.ts",

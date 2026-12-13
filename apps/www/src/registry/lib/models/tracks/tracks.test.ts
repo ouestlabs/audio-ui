@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { mixAt } from "../arrangement/playback";
 import { createModelHistory } from "../history";
 import { createMeter } from "../meter";
+import { mixAt } from "../player/playback";
 import { createSelection } from "../selection";
 import { createSequence } from "../sequence";
 import { holdKinds } from "../sources";

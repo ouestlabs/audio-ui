@@ -5,14 +5,9 @@ import {
   STOPPED,
   toFrames,
 } from "@/engine/playback";
-import {
-  type HeardNote,
-  notesInRun,
-  startOf,
-  timeMapOf,
-} from "../arrangement/playback";
 import type { Item, Sequence } from "../sequence";
 import type { Transport } from "../transport";
+import { type HeardNote, notesInRun, startOf, timeMapOf } from "./playback";
 
 /** How far ahead the steps are told, and how often the player wakes to tell them, in seconds and milliseconds. */
 const AHEAD = 0.12;

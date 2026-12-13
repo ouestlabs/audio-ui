@@ -1,6 +1,6 @@
 import { stutter as stutterGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
-import { STUTTER_KERNELS } from "@/engine/kernels";
+import { STUTTER_KERNELS } from "@/engine/kernels/stutter";
 import {
   DEFAULT_TEMPO,
   SYNCED_DIVISIONS,

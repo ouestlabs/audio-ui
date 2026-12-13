@@ -1,6 +1,6 @@
 import { gate } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
-import { GATE_KERNELS } from "@/engine/kernels";
+import { GATE_KERNELS } from "@/engine/kernels/gate";
 import { manifestWorklet } from "@/registry/lib/devices/manifest-worklet";
 
 /**

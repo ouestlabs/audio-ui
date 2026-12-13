@@ -31,7 +31,10 @@
       "@/primitives/transport": ["./src/registry/primitives/transport/core.ts"],
       "@/primitives/waveform": ["./src/registry/primitives/waveform/core.ts"],
       "@/primitives/xypad": ["./src/registry/primitives/xypad/core.ts"],
-      "@/engine/*": ["./src/registry/lib/engine/*/index.ts"],
+      "@/engine/*": [
+        "./src/registry/lib/engine/*/index.ts",
+        "./src/registry/lib/engine/*.ts"
+      ],
       "@/webgl/*": ["./src/registry/lib/webgl/*/index.ts"],
       "@/models/*": [
         "./src/registry/lib/models/*/index.ts",

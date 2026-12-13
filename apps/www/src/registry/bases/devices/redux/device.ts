@@ -1,6 +1,6 @@
 import { bitcrusher as bitcrusherGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
-import { REDUX_KERNELS } from "@/engine/kernels";
+import { REDUX_KERNELS } from "@/engine/kernels/redux";
 
 /** The table of the quantizer has this many steps: finer than 16 bits can tell apart on a plot. */
 const TABLE_STEPS = 2 ** 16;

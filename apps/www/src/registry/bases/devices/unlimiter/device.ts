@@ -1,7 +1,7 @@
 import { unlimiter } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { unlimit, unlimitDeficitGain, unlimitGain } from "@/engine/dsp";
-import { UNLIMITER_KERNELS } from "@/engine/kernels";
+import { UNLIMITER_KERNELS } from "@/engine/kernels/unlimiter";
 import { manifestWorklet } from "@/registry/lib/devices/manifest-worklet";
 
 /**

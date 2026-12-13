@@ -1,6 +1,6 @@
 import { transient } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
-import { TRANSIENT_KERNELS } from "@/engine/kernels";
+import { TRANSIENT_KERNELS } from "@/engine/kernels/transient";
 import { manifestWorklet } from "@/registry/lib/devices/manifest-worklet";
 
 /**

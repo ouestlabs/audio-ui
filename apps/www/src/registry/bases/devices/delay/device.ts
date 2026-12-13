@@ -1,7 +1,7 @@
 import { delay as delayGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
-import { DELAY_KERNELS } from "@/engine/kernels";
+import { DELAY_KERNELS } from "@/engine/kernels/delay";
 import {
   DEFAULT_TEMPO,
   SYNCED_DIVISIONS,

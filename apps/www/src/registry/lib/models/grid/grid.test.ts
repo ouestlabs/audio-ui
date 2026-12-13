@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { createClipHandlers, snapPointsOf } from "../arrangement/clip-drag";
 import { createTimeAxis } from "../axis";
+import { createClipHandlers, snapPointsOf } from "../clips/clip-drag";
 import { createModelHistory } from "../history";
 import { createMeter } from "../meter";
 import { createSelection } from "../selection";
