@@ -2389,8 +2389,13 @@
     "exports": [
       {
         "kind": "function",
-        "name": "createStepPlayer",
+        "name": "createPreviewClock",
         "summary": "A clock that counts steps at a tempo, for a pattern played in a preview."
+      },
+      {
+        "kind": "const",
+        "name": "createStepPlayer",
+        "summary": ""
       }
     ],
     "files": [

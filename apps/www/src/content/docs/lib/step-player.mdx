@@ -7,19 +7,19 @@ description: "A clock that counts the steps of a pattern at a tempo and tells a 
 
 ## Usage
 
-Counts the steps of a pattern at a tempo and calls you on each one, to play what the pattern holds there. Its `source` is the step being played, `-1` while stopped, as a live source a [Sequencer](/docs/components/base/sequencer) takes: a clock that ticks every step costs no render in any framework.
+`createPreviewClock` counts the steps of a pattern at a tempo and calls you on each one, to play what the pattern holds there. Its `source` is the step being played, `-1` while stopped, as a live source a [Sequencer](/docs/components/base/sequencer) takes: a clock that ticks every step costs no render in any framework.
 
 ```ts
-import { createStepPlayer } from "@/lib/step-player";
+import { createPreviewClock } from "@/lib/step-player";
 
-const player = createStepPlayer({
+const clock = createPreviewClock({
   bpm: 112,
   onStep: (step) => playKit(step),
   steps: 16,
 });
 
-player.start();
-player.stop();
+clock.start();
+clock.stop();
 ```
 
-It ticks with a timer, so it is not sample accurate. For a transport that keeps time under load, use a [transport](/docs/models/transport) and `createStepPlayer` of [player](/docs/models/player), which tell each step on the audio clock.
+It ticks with a timer, so it is not sample accurate. For a transport that keeps time under load, use a [transport](/docs/models/transport) and the step player, `createStepPlayer` of [player](/docs/models/player), which tells each step on the audio clock. The name `createStepPlayer` this lib exported before is kept as a deprecated alias of `createPreviewClock`.

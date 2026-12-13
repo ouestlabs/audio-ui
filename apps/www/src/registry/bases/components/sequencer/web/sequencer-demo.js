@@ -3,7 +3,7 @@ import {
   triggerKick,
   triggerSnare,
 } from "@/registry/lib/drums/drum-synthesis";
-import { createStepPlayer } from "@/registry/lib/drums/step-player";
+import { createPreviewClock } from "@/registry/lib/drums/step-player";
 import { webAudio } from "@/registry/lib/web-audio";
 import "@/registry/primitives/sequencer/web";
 
@@ -46,7 +46,7 @@ function playStep(rows, levels, step) {
 export default function sequencerWebDemo(element) {
   let pattern = BEAT;
   let velocities = VELOCITIES;
-  const player = createStepPlayer({
+  const clock = createPreviewClock({
     bpm: BPM,
     onStep: (step) => playStep(pattern, velocities, step),
     steps: STEPS,
@@ -68,7 +68,7 @@ export default function sequencerWebDemo(element) {
     </div>`;
   const grid = element.querySelector("audio-ui-sequencer");
   if (grid) {
-    grid.source = player.source;
+    grid.source = clock.source;
   }
   // The sequencer is controlled by its attributes: each change is written back, or it returns to the last pattern written.
   const onInput = (event) => {
@@ -80,14 +80,14 @@ export default function sequencerWebDemo(element) {
       .closest("[data-action]")
       ?.getAttribute("data-action");
     if (action === "toggle") {
-      if (player.isPlaying()) {
-        player.stop();
+      if (clock.isPlaying()) {
+        clock.stop();
       } else {
-        player.start();
+        clock.start();
       }
       const button = element.querySelector('[data-action="toggle"]');
       if (button) {
-        button.textContent = player.isPlaying() ? "Stop" : "Play";
+        button.textContent = clock.isPlaying() ? "Stop" : "Play";
       }
     } else if (action === "clear") {
       pattern = EMPTY();
@@ -104,7 +104,7 @@ export default function sequencerWebDemo(element) {
   grid?.addEventListener("velocitychange", onVelocity);
   element.addEventListener("click", onClick);
   return () => {
-    player.stop();
+    clock.stop();
     grid?.removeEventListener("input", onInput);
     grid?.removeEventListener("velocitychange", onVelocity);
     element.removeEventListener("click", onClick);
