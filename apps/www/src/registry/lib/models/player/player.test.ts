@@ -143,3 +143,30 @@ describe("a player's live position", () => {
     expect(told).toBe(before);
   });
 });
+
+describe("a player muted", () => {
+  it("mutes its element, its volume kept, and tells it", () => {
+    class Muted extends Sound {
+      #muted = false;
+      get muted() {
+        return this.#muted;
+      }
+      set muted(on: boolean) {
+        this.#muted = on;
+        this.dispatchEvent(new Event("volumechange"));
+      }
+    }
+    const element = new Muted();
+    const player = playerOf(element);
+    let told = 0;
+    const stop = player.subscribe(() => {
+      told += 1;
+    });
+    expect(player.muted).toBe(false);
+    player.muted = true;
+    expect(element.muted).toBe(true);
+    expect(player.muted).toBe(true);
+    expect(told).toBe(1);
+    stop();
+  });
+});

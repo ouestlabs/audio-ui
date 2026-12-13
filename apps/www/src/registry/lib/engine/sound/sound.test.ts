@@ -298,6 +298,25 @@ describe("ScriptSound", () => {
     sound.dispose();
   });
 
+  test("is muted as a media element is, told by volumechange, and stays muted through a run", async () => {
+    const sound = new ScriptSound({
+      script: "audio('tone.wav').gain(-3)",
+      sources: { "tone.wav": tone(1) },
+    });
+    let told = 0;
+    sound.addEventListener("volumechange", () => {
+      told += 1;
+    });
+    expect(sound.muted).toBe(false);
+    sound.muted = true;
+    sound.muted = true;
+    expect(told).toBe(1);
+    sound.script = "audio('tone.wav').gain(-6)";
+    await sound.run();
+    expect(sound.muted).toBe(true);
+    sound.dispose();
+  });
+
   test("gives the last run alone, and says what went wrong", async () => {
     const sound = new ScriptSound({ sources: { "tone.wav": tone() } });
     sound.script = "audio('tone.wav')";

@@ -747,6 +747,7 @@ export class ScriptSound extends EventTarget {
   #error = "";
   #follows = 0;
   #making: number | null = null;
+  #muted = false;
   #output: SoundOutput | null = null;
   #pending: {
     run: Promise<SoundOutput | null>;
@@ -793,6 +794,22 @@ export class ScriptSound extends EventTarget {
   /** How much of the script is made, from 0 to 1, while a run makes it: `null` while none does. */
   get making() {
     return this.#making;
+  }
+
+  /** Whether it is muted, its volume kept, as a media element's `muted`: the sound that takes over at the next run keeps it. Told by the event `volumechange`. */
+  get muted() {
+    return this.#muted;
+  }
+
+  set muted(on: boolean) {
+    if (on === this.#muted) {
+      return;
+    }
+    this.#muted = on;
+    if (this.#sound) {
+      this.#sound.muted = on;
+    }
+    this.#tell("volumechange");
   }
 
   /** Whether it is playing now: audio.js's sound keeps `playing` through a pause, which `paused` says. */
@@ -997,6 +1014,7 @@ export class ScriptSound extends EventTarget {
     this.#stops = [];
     this.#sound = next;
     if (next) {
+      next.muted = this.#muted;
       this.#stops = PLAYED.map((type) => {
         const tell = () => {
           if (type !== "timeupdate" && this.#sound === next) {
