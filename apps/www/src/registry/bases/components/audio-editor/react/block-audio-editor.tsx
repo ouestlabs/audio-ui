@@ -4470,18 +4470,21 @@ function Picture({
   );
 }
 
-/** The tab shown's sound, made the first time it is shown; `null` before the tabs are. */
+/** No tab shown yet: no sound. */
+const NO_TAB = { id: "", sound: null };
+
+/** The tab shown, by its id, and its sound, made the first time it is shown; no sound before the tabs are. */
 function useShownSound(tabs: SoundTabs | null) {
   const shown = useSyncExternalStore(
     tabs?.subscribe ?? NO_CHANGE,
     () => tabs?.shown() ?? "",
     () => ""
   );
-  const [sound, setSound] = useState<Sound | null>(null);
+  const [tab, setTab] = useState<{ id: string; sound: Sound | null }>(NO_TAB);
   useEffect(() => {
-    setSound(tabs?.sound(shown) ?? null);
+    setTab({ id: shown, sound: tabs?.sound(shown) ?? null });
   }, [shown, tabs]);
-  return sound;
+  return tab;
 }
 
 /** Over the picture while a file is dragged over the editor: the two places it opens, the one it is over lit. */
@@ -4770,8 +4773,8 @@ export default function BlockAudioEditor() {
     selected.current = selection;
   }, [selection]);
   const tabs = useSoundTabs(commands, selected);
-  // The tab shown: its sound is the one edited, played and drawn.
-  const sound = useShownSound(tabs);
+  // The tab shown: its sound is the one edited, played and drawn; the parts bound to its script are made anew for each tab.
+  const { id: tabId, sound } = useShownSound(tabs);
   const lined = useValue(settings.gainLine) === true;
   const view = useValue(settings.view) as WaveformViewKind;
   const markers = useValue(settings.markers) === true;
@@ -5237,6 +5240,7 @@ export default function BlockAudioEditor() {
       {sound ? (
         <ChainRow
           difference={difference}
+          key={tabId}
           onDifference={hearDifference}
           sound={sound}
         />
@@ -5269,6 +5273,7 @@ export default function BlockAudioEditor() {
         </div>
         {sound && code ? (
           <CodePanel
+            key={tabId}
             onEscape={toSound}
             onNotice={setNotice}
             problem={problem}
