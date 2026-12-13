@@ -1,6 +1,8 @@
 import { CheckIcon, ChevronsUpDownIcon } from "@audio-ui/icons/react";
 import { Link } from "@tanstack/react-router";
+import { SidebarMenuButton } from "@/components/site/layout/sidebar";
 import { SectionIcon } from "@/components/site/navigation/group-icon";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,7 +59,7 @@ export function SectionSelect({
       {compact ? (
         <DropdownMenuTrigger
           aria-label={`Section: ${current.label}`}
-          className="flex h-8 items-center gap-1.5 rounded-md border bg-muted/50 px-2 font-medium text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-muted"
+          render={<Button variant="outline" />}
         >
           <SectionIcon current id={current.id} />
           {current.label}
@@ -69,7 +71,8 @@ export function SectionSelect({
       ) : (
         <DropdownMenuTrigger
           aria-label={`Section: ${current.label}`}
-          className="flex w-full items-center gap-2 rounded-lg border bg-muted/50 p-1.5 text-start outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-muted"
+          className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
+          render={<SidebarMenuButton size="lg" variant="outline" />}
         >
           <SectionBadge current id={current.id} />
           <SectionText section={current} />

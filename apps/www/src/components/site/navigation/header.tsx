@@ -1,6 +1,7 @@
 import { Wordmark } from "@audio-ui/brand/wordmark";
 import { Link } from "@tanstack/react-router";
 import { ExpandEditor } from "@/components/site/home/expand-editor";
+import { SidebarHeader } from "@/components/site/layout/sidebar";
 import { DawLink } from "@/components/site/navigation/daw-link";
 import { FrameworkSelect } from "@/components/site/navigation/framework-select";
 import { GitHubLink } from "@/components/site/navigation/github-link";
@@ -49,7 +50,7 @@ export function SiteSidebarHeader({ tree }: { tree: PageTree }) {
   const commandGroups = buildCommandMenuGroups(tree.children);
 
   return (
-    <div className="flex shrink-0 flex-col gap-2 p-2 font-site-sans">
+    <SidebarHeader className="shrink-0 font-site-sans">
       <div className="flex items-center justify-between gap-2">
         <SiteLogo />
         <SiteHeaderModeSwitcher />
@@ -62,7 +63,7 @@ export function SiteSidebarHeader({ tree }: { tree: PageTree }) {
           navItems={siteConfig.navItems}
         />
       </div>
-    </div>
+    </SidebarHeader>
   );
 }
 

@@ -121,9 +121,12 @@ export function DocsNavigation({
                   key={section.title ?? "untitled"}
                 >
                   {section.title ? (
-                    <p className="px-2 pb-1 text-site-muted-foreground text-xs">
+                    <SidebarGroupLabel
+                      className="h-auto pb-1 font-normal text-site-muted-foreground"
+                      render={<p />}
+                    >
                       {section.title}
-                    </p>
+                    </SidebarGroupLabel>
                   ) : null}
                   <SidebarMenu className="gap-0.5">
                     {section.pages.map((page) => {
@@ -134,7 +137,7 @@ export function DocsNavigation({
                       return (
                         <SidebarMenuItem key={page.url}>
                           <SidebarMenuButton
-                            className="after:site-rounded-md after:-inset-y-1 relative h-[30px] w-fit overflow-visible border border-transparent font-medium text-[0.8rem] after:absolute after:inset-x-0 after:z-0 data-[active=true]:border-site-accent data-[active=true]:bg-site-accent"
+                            className="after:-inset-y-1 relative h-[30px] w-fit overflow-visible font-medium text-[0.8rem] after:absolute after:inset-x-0 after:z-0"
                             isActive={page.url === pathname}
                             render={
                               <Link

@@ -1,6 +1,8 @@
 import { CheckIcon, ChevronsUpDownIcon } from "@audio-ui/icons/react";
 import { useCallback } from "react";
 import { Icons } from "@/components/site/icons";
+import { SidebarMenuButton } from "@/components/site/layout/sidebar";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -94,9 +96,9 @@ export function FrameworkSelect({ compact = false }: { compact?: boolean }) {
       {compact ? (
         <DropdownMenuTrigger
           aria-label={`Framework: ${current.label}`}
-          className="flex h-8 items-center gap-1.5 rounded-md border bg-muted/50 px-2 font-medium text-sm outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-muted"
           data-fw={framework}
           data-fw-trigger=""
+          render={<Button variant="outline" />}
         >
           {FRAMEWORKS.map((each) => (
             <span data-fw-view={each.id} key={each.id}>
@@ -112,9 +114,10 @@ export function FrameworkSelect({ compact = false }: { compact?: boolean }) {
       ) : (
         <DropdownMenuTrigger
           aria-label={`Framework: ${current.label}`}
-          className="flex w-full items-center gap-2 rounded-lg border bg-muted/50 p-1.5 text-start outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-muted"
+          className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
           data-fw={framework}
           data-fw-trigger=""
+          render={<SidebarMenuButton size="lg" variant="outline" />}
         >
           {FRAMEWORKS.map((each) => (
             <span data-fw-view={each.id} key={each.id}>
