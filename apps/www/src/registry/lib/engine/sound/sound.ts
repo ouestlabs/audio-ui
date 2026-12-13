@@ -565,6 +565,44 @@ export async function renderScript(
   }
 }
 
+/**
+ * What the steps a script `after` has past the script `before` change,
+ * alone: the sound `after` makes less the sound `before` makes, sample for
+ * sample, from what was kept of each, so where both were kept nothing is
+ * rendered. Where the two do not line up, why not: another length, other
+ * channels or another rate.
+ */
+export async function differenceOf(
+  after: string,
+  before: string,
+  sources: SoundSources = {}
+): Promise<SoundSamples | { why: string }> {
+  const [made, was] = await Promise.all([
+    renderScript(after, sources),
+    renderScript(before, sources),
+  ]);
+  if (made.length !== was.length) {
+    return { why: "changes the length" };
+  }
+  if (
+    made.channels.length !== was.channels.length ||
+    made.sampleRate !== was.sampleRate
+  ) {
+    return { why: "changes the channels" };
+  }
+  return {
+    channels: made.channels.map((channel, index) => {
+      const other = was.channels[index] as Float32Array;
+      const left = new Float32Array(channel.length);
+      for (let at = 0; at < channel.length; at += 1) {
+        left[at] = (channel[at] as number) - (other[at] as number);
+      }
+      return left;
+    }),
+    sampleRate: made.sampleRate,
+  };
+}
+
 /** How long a sound taken over plays on under the one taking over, in milliseconds: past audio.js's crossfade. */
 const HANDOVER = 250;
 
@@ -738,6 +776,45 @@ export class ScriptSound extends EventTarget {
     })();
     this.#pending = { run, script, turn };
     return run;
+  }
+
+  /**
+   * Plays `samples` in place of what the script makes, until it runs again:
+   * where the sound before played, they take over there, as a run's sound
+   * does. What they come to, read as a run reads its output; `null` where a
+   * run took their place first.
+   */
+  async hear({
+    channels,
+    sampleRate,
+  }: SoundSamples): Promise<SoundOutput | null> {
+    this.#runs += 1;
+    const turn = this.#runs;
+    // The script's next run is made again: the samples took its place.
+    this.#pending = null;
+    const { kept } = await loadEngine();
+    const sound = await kept.open([...channels], sampleRate);
+    if (turn !== this.#runs || this.#disposed) {
+      sound.dispose();
+      return null;
+    }
+    const output = await outputOfMade({
+      channels: [...channels],
+      markers: [],
+      regions: [],
+      sampleRate,
+      sound,
+    });
+    if (turn !== this.#runs || this.#disposed) {
+      sound.dispose();
+      return null;
+    }
+    this.#error = "";
+    this.#output = output;
+    this.#hold(sound);
+    this.#tell("run");
+    this.#tell("change");
+    return output;
   }
 
   /** Plays `next` from now on: where the one before played, it takes over there. */

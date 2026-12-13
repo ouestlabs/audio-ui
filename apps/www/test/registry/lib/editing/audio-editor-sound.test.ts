@@ -268,6 +268,26 @@ describe("a sound to edit, as audio.js makes it from its script", () => {
     sound.dispose();
   });
 
+  it("plays the difference a step makes alone, raised to be heard; none for a step that moves the sound in time", async () => {
+    const sound = soundOf("audio('a.wav')\n  .gain(-6)\n  .stretch(1.25)");
+    await sound.ready;
+    const heard = await sound.difference(0);
+    if ("why" in heard) {
+      throw new Error(heard.why);
+    }
+    // The sound peaks at half scale: six dB down leaves half of it, the difference the other half, at about -12 dB.
+    expect(heard.level).toBeCloseTo(-12, 0);
+    expect(heard.gain).toBeCloseTo(6, 0);
+    expect(heard.audio.duration).toBe(2);
+    expect(sound.player.duration).toBe(2);
+    expect(await sound.difference(1)).toEqual({
+      why: "It moves the sound in time or pitch: no difference to hear",
+    });
+    // Made again, the script is what plays.
+    expect((await sound.run())?.duration).toBeCloseTo(2.5, 1);
+    sound.dispose();
+  });
+
   it("plays the sound before its edits at the loudness after them, until it is made again", async () => {
     const sound = soundOf();
     await sound.ready;

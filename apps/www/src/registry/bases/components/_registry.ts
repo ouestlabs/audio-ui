@@ -2471,6 +2471,7 @@ export const components: RegistryItem[] = [
       "@audio-ui/switch-field",
       "@audio-ui/web-audio",
       "@shadcn/button",
+      "@shadcn/button-group",
       "@shadcn/code-block",
       "@shadcn/command",
       "@shadcn/context-menu",

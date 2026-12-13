@@ -13,6 +13,7 @@ export {
   type ValuePlace,
 } from "./script";
 export {
+  differenceOf,
   loadAudio,
   outputOf,
   renderScript,

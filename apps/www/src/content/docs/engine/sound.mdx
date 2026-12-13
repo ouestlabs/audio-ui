@@ -78,6 +78,23 @@ const player = playerOf(sound);
 sound.script = "audio('take.wav').gain(-3)"; // heard where it plays
 ```
 
+`hear(samples)` plays samples in place of what the script makes, `{ channels, sampleRate }`, until it runs again, taking over where the sound played as a run's sound does. `differenceOf(after, before, sources)` gives what the steps of `after` past `before` change, alone: the sound `after` makes less the sound `before` makes, sample for sample, from what was kept of each, so where both were kept nothing renders; or why not, where the two have another length, other channels or another rate.
+
+```ts
+import { differenceOf } from "@/lib/engine/sound";
+
+const made = await differenceOf(
+  "audio('take.wav').highpass(80).compressor()",
+  "audio('take.wav').highpass(80)",
+  sources
+);
+if ("why" in made) {
+  made.why; // "changes the length", for a stretch
+} else {
+  await sound.hear(made); // the compressor's work alone
+}
+```
+
 A number of seconds is silence to begin from, and audio.js's generators are calls on it: `audio(2).osc({ freq: 440 })`, `audio(3).noise({ color: 'pink' })`, `audio(5).chirp()`, `audio(2).pluck({ freq: 220 })`, `audio(3).modal({ freq: 440 })`, `audio(0.6).kick()`, `audio(0.6).sfx({ preset: 'coin' })`, `audio(4).rhythm({ bpm: 120 })`; `audio(0)` is an empty sound, a take goes into.
 
 audio.js loads with the first sound made, with its generators, so a page that makes none never loads it. Its edits run on the main thread, a block at a time: each step renders while the page takes a turn every 8 ms, so a long stretch takes its time without the page waiting on it, and a run a newer one replaces stops at its next turn. A file a script opens is measured so too, a part at a time, the first time it is opened.

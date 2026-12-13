@@ -10,6 +10,7 @@ import {
 import { decodeAudioChannels } from "@/engine/files";
 import { createScrub, type ScrubMethod } from "@/engine/scrub";
 import {
+  differenceOf,
   isChain,
   loadAudio,
   readScript,
@@ -35,6 +36,7 @@ import {
   cuesWarped,
   type Guides,
   gainLineIn,
+  LISTED_EDITS,
   linePointsOf,
   type MadeEdit,
   markedBy,
@@ -570,6 +572,18 @@ export interface Sound {
   copied: (clip: WaveformClip | null) => void;
   /** The cues put and taken off by hand, each change a step of the script's history. They change no sound. */
   cues: Cues;
+  /**
+   * Plays what the step at `index` of the chain edited changes, alone: the
+   * sound after it less the sound before it, from what was kept of each, in
+   * what plays and what is drawn until the next `run`, raised to be heard
+   * where it is quiet, the script unchanged. Gives its peak, in dB, and the
+   * gain it is heard with; or why there is none: a step bypassed, one that
+   * moves the sound in time or pitch, one that changes its length or its
+   * channels, a mix of tracks.
+   */
+  difference: (
+    index: number
+  ) => Promise<{ audio: Audio; gain: number; level: number } | { why: string }>;
   /** Lets go of what it plays through; the context stays the page's. */
   dispose: () => void;
   /** The script, all there is of the sound's edits: each edit asked is written into it, and the sound is what it makes. */
@@ -1079,6 +1093,37 @@ function remarked(
  * the page's context, which it never closes, with what a held caret plays,
  * an edit heard as it is made, and takes from the microphone.
  */
+/** Why a step has no difference to play, before anything is made: a mix of tracks, no such step, one bypassed, one that moves the sound in time or pitch; `""` where it may have one. */
+function noDifference(
+  sounds: readonly SoundStatement[],
+  step: SoundStep | undefined
+) {
+  if (sounds.length > 1) {
+    return "A step's difference plays for a sound alone, not a mix of tracks";
+  }
+  if (!step) {
+    return "There is no such step";
+  }
+  if (!step.on) {
+    return "It is bypassed: it changes nothing";
+  }
+  const kind = LISTED_EDITS.find(({ name }) => name === step.call.name)?.kind;
+  return kind === "Time & pitch"
+    ? "It moves the sound in time or pitch: no difference to hear"
+    : "";
+}
+
+/** The loudest sample of `channels`, at a full scale of 1. */
+function peakOf(channels: readonly Float32Array[]) {
+  let peak = 0;
+  for (const channel of channels) {
+    for (const sample of channel) {
+      peak = Math.max(peak, Math.abs(sample));
+    }
+  }
+  return peak;
+}
+
 export function createSound({
   context,
   keepAs,
@@ -1737,6 +1782,62 @@ export function createSound({
     },
     copied: (next) => {
       clip = next ? clipOf(next, scriptOf(next.track)) : "";
+    },
+    difference: async (index) => {
+      const text = document.text();
+      const sounds = soundsNow();
+      const chain = sounds[document.edited()]?.chain;
+      const why = noDifference(sounds, chain?.steps[index]);
+      if (why || !chain) {
+        return { why: why || "There is no such step" };
+      }
+      // The chain up to `count` steps, those that run: what was kept of each.
+      const upTo = (count: number) =>
+        writeChain({
+          ...chain,
+          calls: chain.steps
+            .slice(0, count)
+            .filter(({ on }) => on)
+            .map(({ call }) => call),
+        });
+      const made = await differenceOf(
+        upTo(index + 1),
+        upTo(index),
+        sources
+      ).catch(() => null);
+      if (!made || "why" in made) {
+        return {
+          why: made
+            ? `It ${made.why}: no difference to hear`
+            : "Its sound could not be made",
+        };
+      }
+      const peak = peakOf(made.channels);
+      if (peak === 0) {
+        return { why: "It changes nothing here" };
+      }
+      const level = Math.round(20 * Math.log10(peak) * 10) / 10;
+      // Raised to -6 dB at its peak while it plays: its quiet changes heard, the script left as it is.
+      const gain = Math.min(
+        48,
+        Math.max(0, Math.round((-6 - level) * 10) / 10)
+      );
+      const by = 10 ** (gain / 20);
+      const channels = gain
+        ? made.channels.map((channel) => channel.map((sample) => sample * by))
+        : made.channels;
+      asked = "";
+      const played = await sound.hear({
+        channels,
+        sampleRate: made.sampleRate,
+      });
+      const audio =
+        played && (await listenedPaced(played, () => document.text() === text));
+      if (!audio || document.text() !== text) {
+        return { why: "The script changed meanwhile" };
+      }
+      now = audio;
+      return { audio, gain, level };
     },
     cues,
     dispose: () => {
