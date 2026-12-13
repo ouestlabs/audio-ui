@@ -98,6 +98,29 @@ export const FAMILIES: Readonly<Record<string, () => Promise<unknown>>> = {
   "@audio/weighting/audio": () => import("@audio/weighting/audio"),
 };
 
+/** Where a name exported in camel case changes word (`transientShaper`). */
+const WORD_START = /([a-z0-9])([A-Z])/g;
+
+/**
+ * Names each processor among `exports` as audio.js names it by its
+ * function's name (`transientShaper` is `transient-shaper`), from the name it
+ * is exported by: a bundle built for production shortens its functions'
+ * names (`compressor` comes to `r`), so audio.js would make none of them.
+ */
+function namedByExport<Exports>(exports: Exports): Exports {
+  for (const [name, value] of Object.entries(exports as object)) {
+    const processor = value as { id?: string; params?: unknown };
+    if (
+      typeof value === "function" &&
+      Object.hasOwn(value, "params") &&
+      !processor.id
+    ) {
+      processor.id = name.replace(WORD_START, "$1-$2").toLowerCase();
+    }
+  }
+  return exports;
+}
+
 /** audio.js loaded, and what each step it made is kept in. */
 function loadEngine(): Promise<Engine> {
   loading ??= Promise.all([
@@ -123,9 +146,14 @@ function loadEngine(): Promise<Engine> {
       { sfx },
     ]) => {
       const { default: audio } = module;
-      audio.use(chirp, kick, modal, noise, osc, pluck, rhythm, sfx);
+      audio.use(
+        ...Object.values(
+          namedByExport({ chirp, kick, modal, noise, osc, pluck, rhythm, sfx })
+        )
+      );
       const named = audio.import;
-      audio.import = (spec) => FAMILIES[spec]?.() ?? named(spec);
+      audio.import = async (spec) =>
+        namedByExport(await (FAMILIES[spec]?.() ?? named(spec)));
       return { audio, kept: createKept(module) };
     }
   );
