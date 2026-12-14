@@ -100,7 +100,7 @@ const tracks = createTracks({
 - **Solo and Mute** are the track's switches, the same as in the arrangement.
 - **Groups** have a channel of their own. A track in one names it under its own name, and a folded group's tracks have no channel shown.
 
-Each control sets where its track holds the parameter (`tracks.setValue`), a drag one step of undo, and follows it: an undo, an agent's `setValue` or the arrangement's own controls move it too. Where a parameter is automated, its line plays over what the track holds. The main channel stays at the right while the channels scroll across, and a shorter mixer gives its faders less room; the returns follow the tracks.
+Each control sets where its track holds the parameter (`tracks.setValue`), a drag one step of undo, and follows it: an undo, an agent's `setValue` or the arrangement's own controls move it too. Given `played` (`createPlayed`, of the [automation](/docs/models/automation#what-plays-now) model), a fader or a knob whose parameter is automated moves with its line; moved by hand, it takes over until the line is re-enabled. The main channel stays at the right while the channels scroll across, and a shorter mixer gives its faders less room; the returns follow the tracks.
 
 ## Over an engine of your own
 

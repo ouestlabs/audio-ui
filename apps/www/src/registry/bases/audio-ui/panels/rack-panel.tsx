@@ -24,6 +24,7 @@ import {
   type RackMapping,
 } from "@/models/chain/rack";
 import { Knob } from "@/registry/bases/audio-ui/elements/knob";
+import { useLiveValue } from "@/registry/bases/audio-ui/panels/live-values";
 import { cn } from "@/registry/lib/utils";
 import { pitchName } from "@/registry/primitives/pitch";
 
@@ -105,6 +106,8 @@ function Macro({
   value: number;
 }) {
   const name = `Macro ${index + 1}`;
+  // Moved by its automation, in percent of its turn.
+  const live = useLiveValue(`macro-${index + 1}`);
   const change = useCallback(
     (next: number) => onChange(index, next),
     [index, onChange]
@@ -126,7 +129,7 @@ function Macro({
         onValueCommit={onCommit}
         size="sm"
         step={0.01}
-        value={value}
+        value={typeof live === "number" ? live / 100 : value}
         valueLabel="hidden"
       />
       <DropdownMenu>

@@ -432,9 +432,8 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     dependencies: [],
     description:
       "A parameter's automation: its points over time and the line through them, read at a beat, drawn, thinned, cut, copied and pasted, and carried with the clips they belong to.",
-    files: ["index.ts", "line.ts", "shift.ts"],
+    files: ["index.ts", "line.ts", "played.ts", "shift.ts"],
     modules: [
-      "chain",
       "clipboard",
       "model",
       "parameter",

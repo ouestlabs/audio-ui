@@ -1,5 +1,13 @@
 import { GlyphIcon } from "@audio-ui/icons/react";
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import {
+  memo,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import {
   Select,
   SelectContent,
@@ -29,24 +37,60 @@ import {
   WaveformSelect,
 } from "@/components/audio-ui/waveform-select";
 import { useDeviceFaces } from "@/components/audio-ui/device-faces";
+import { useLiveValue } from "@/components/audio-ui/live-values";
 import type { DeviceSignal } from "@/lib/device-signal";
 import { cn } from "@/lib/utils";
 
 type AnyDevice = Device<readonly ParameterDescriptor[]>;
 type AnyState = Record<string, ParameterValue>;
 
-interface ControlProps<Parameter> {
+/** How a control changes its device: the same functions for as long as the panel is there, so a control draws again only for its own value. */
+interface Setters {
+  onChange: (id: string, value: ParameterValue) => void;
+  /** Once a change is done. */
+  onCommit: (id: string, value: ParameterValue) => void;
+}
+
+interface ControlProps<Parameter> extends Setters {
   device: AnyDevice;
   /** A parameter that has no effect for now: its knob is drawn off. */
   disabled?: boolean;
   /** The group the control is shown in: a label that starts with its name drops it, since the group already says it. */
   group?: string;
-  /** Called with the whole new state. */
-  onValueChange: (state: AnyState) => void;
-  /** Called once a change is done, with the state and the parameter's id. */
-  onValueCommitted?: (state: AnyState, id: string) => void;
   parameter: Parameter;
-  value: AnyState;
+  /** What the device's state holds for it. */
+  value: ParameterValue | undefined;
+}
+
+/** The setters of a device's controls, over the state and the callbacks of the panel's last render. */
+function useSetters<
+  const Parameters extends readonly ParameterDescriptor[],
+>(panel: {
+  device: Device<Parameters>;
+  onValueChange: (state: DeviceState<Parameters>) => void;
+  onValueCommitted?: (
+    state: DeviceState<Parameters>,
+    id: Parameters[number]["id"]
+  ) => void;
+  value: DeviceState<Parameters>;
+}): Setters {
+  const latest = useRef(panel);
+  useLayoutEffect(() => {
+    latest.current = panel;
+  });
+  return useMemo(() => {
+    const next = (id: string, value: ParameterValue) =>
+      latest.current.device.set(
+        latest.current.value,
+        id as Parameters[number]["id"],
+        value as never
+      );
+    return {
+      onChange: (id, value) => latest.current.onValueChange(next(id, value)),
+      onCommit: (id, value) =>
+        latest.current.onValueCommitted?.(next(id, value), id),
+    };
+  }, []);
 }
 
 /** `Low mid gain` under `Low mid` reads `Gain`. */
@@ -58,16 +102,16 @@ function withoutGroup(label: string, group?: string) {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
-function NumberControl({
+const NumberControl = memo(function NumberKnob({
   device,
   disabled,
   group,
-  onValueChange,
-  onValueCommitted,
+  onChange,
+  onCommit,
   parameter,
   value,
 }: ControlProps<NumberParameter>) {
-  const current = value[parameter.id];
+  const current = useLiveValue(parameter.id) ?? value;
   const Face = useDeviceFaces().Knob ?? Knob;
   const format = useCallback(
     (next: number) => device.format(parameter.id, next),
@@ -75,17 +119,12 @@ function NumberControl({
   );
   const numberScale = numberScaleOf(parameter);
   const change = useCallback(
-    (next: number) =>
-      onValueChange(device.set(value as never, parameter.id, next) as AnyState),
-    [device, onValueChange, parameter.id, value]
+    (next: number) => onChange(parameter.id, next),
+    [onChange, parameter.id]
   );
   const commit = useCallback(
-    (next: number) =>
-      onValueCommitted?.(
-        device.set(value as never, parameter.id, next) as AnyState,
-        parameter.id
-      ),
-    [device, onValueCommitted, parameter.id, value]
+    (next: number) => onCommit(parameter.id, next),
+    [onCommit, parameter.id]
   );
   return (
     <div className="flex min-w-0 max-w-full flex-col items-center gap-0.5">
@@ -115,29 +154,23 @@ function NumberControl({
       />
     </div>
   );
-}
+});
 
 /** A switch is one button that carries its own label, filled when it is on. */
-function ToggleControl({
-  device,
+const ToggleControl = memo(function ToggleButton({
   disabled,
-  onValueChange,
-  onValueCommitted,
+  onChange,
+  onCommit,
   parameter,
   value,
-}: ControlProps<ToggleParameter>) {
-  const on = value[parameter.id] === true;
+}: Omit<ControlProps<ToggleParameter>, "device">) {
+  const on = (useLiveValue(parameter.id) ?? value) === true;
   const change = useCallback(
     (pressed: boolean) => {
-      const next = device.set(
-        value as never,
-        parameter.id,
-        pressed
-      ) as AnyState;
-      onValueChange(next);
-      onValueCommitted?.(next, parameter.id);
+      onChange(parameter.id, pressed);
+      onCommit(parameter.id, pressed);
     },
-    [device, onValueChange, onValueCommitted, parameter.id, value]
+    [onChange, onCommit, parameter.id]
   );
   return (
     <Toggle
@@ -153,29 +186,27 @@ function ToggleControl({
       {parameter.label}
     </Toggle>
   );
-}
+});
 
 /** A pick from a short list: one button per option, the picked one filled. */
 /** More options than fit as buttons: they go in a list. */
 const MAX_BUTTONS = 6;
 
-function ChoiceControl({
-  device,
+const ChoiceControl = memo(function ChoiceButtons({
   disabled,
   group,
-  onValueChange,
-  onValueCommitted,
+  onChange,
+  onCommit,
   parameter,
   value,
-}: ControlProps<ChoiceParameter>) {
-  const current = value[parameter.id];
+}: Omit<ControlProps<ChoiceParameter>, "device">) {
+  const current = useLiveValue(parameter.id) ?? value;
   const pick = useCallback(
     (option: string) => {
-      const next = device.set(value as never, parameter.id, option) as AnyState;
-      onValueChange(next);
-      onValueCommitted?.(next, parameter.id);
+      onChange(parameter.id, option);
+      onCommit(parameter.id, option);
     },
-    [device, onValueChange, onValueCommitted, parameter.id, value]
+    [onChange, onCommit, parameter.id]
   );
   const pickFromList = useCallback(
     (option: string | null) => {
@@ -269,7 +300,7 @@ function ChoiceControl({
       {control}
     </div>
   );
-}
+});
 
 interface ChoiceOptionProps {
   disabled?: boolean;
@@ -360,25 +391,19 @@ interface DeviceHeaderProps<Parameters extends readonly ParameterDescriptor[]> {
   value: DeviceState<Parameters>;
 }
 
-function Activator({
-  device,
-  onValueChange,
-  onValueCommitted,
+const Activator = memo(function OnSquare({
+  onChange,
+  onCommit,
   parameter,
   value,
-}: ControlProps<ToggleParameter>) {
-  const on = value[parameter.id] === true;
+}: Omit<ControlProps<ToggleParameter>, "device">) {
+  const on = (useLiveValue(parameter.id) ?? value) === true;
   const change = useCallback(
     (pressed: boolean) => {
-      const next = device.set(
-        value as never,
-        parameter.id,
-        pressed
-      ) as AnyState;
-      onValueChange(next);
-      onValueCommitted?.(next, parameter.id);
+      onChange(parameter.id, pressed);
+      onCommit(parameter.id, pressed);
     },
-    [device, onValueChange, onValueCommitted, parameter.id, value]
+    [onChange, onCommit, parameter.id]
   );
   return (
     // A cell as tall as the buttons at the end, so the square sits the same distance from the top, the bottom and the start of the bar.
@@ -393,7 +418,7 @@ function Activator({
       />
     </span>
   );
-}
+});
 
 /**
  * The title bar of a device: its on and off square, its glyph and its name, and
@@ -412,6 +437,12 @@ function DeviceHeader<const Parameters extends readonly ParameterDescriptor[]>({
   const parameter = device.parameters.find(
     (candidate) => candidate.id === activator
   );
+  const setters = useSetters({
+    device,
+    onValueChange,
+    onValueCommitted,
+    value,
+  });
   return (
     <div
       className="flex items-center gap-1 border-b bg-muted/40 p-1"
@@ -419,13 +450,9 @@ function DeviceHeader<const Parameters extends readonly ParameterDescriptor[]>({
     >
       {parameter?.kind === "toggle" ? (
         <Activator
-          device={device as unknown as AnyDevice}
-          onValueChange={onValueChange as unknown as (state: AnyState) => void}
-          onValueCommitted={
-            onValueCommitted as unknown as ControlProps<ToggleParameter>["onValueCommitted"]
-          }
+          {...setters}
           parameter={parameter}
-          value={value as unknown as AnyState}
+          value={(value as AnyState)[parameter.id]}
         />
       ) : null}
       <span
@@ -473,18 +500,20 @@ function DeviceToggle<const Parameters extends readonly ParameterDescriptor[]>({
   value,
 }: DeviceToggleProps<Parameters>) {
   const parameter = device.parameters.find((candidate) => candidate.id === id);
+  const setters = useSetters({
+    device,
+    onValueChange,
+    onValueCommitted,
+    value,
+  });
   if (parameter?.kind !== "toggle") {
     return null;
   }
   return (
     <ToggleControl
-      device={device as unknown as AnyDevice}
-      onValueChange={onValueChange as unknown as (state: AnyState) => void}
-      onValueCommitted={
-        onValueCommitted as unknown as ControlProps<ToggleParameter>["onValueCommitted"]
-      }
+      {...setters}
       parameter={parameter}
-      value={value as unknown as AnyState}
+      value={(value as AnyState)[parameter.id]}
     />
   );
 }
@@ -525,7 +554,8 @@ interface DevicePanelProps<Parameters extends readonly ParameterDescriptor[]> {
  * descriptors, so a device someone defines is usable the day it is defined.
  * Ranges, steps, scales and readouts come from the device, and every change
  * goes back through `device.set`, so a value is always inside its bounds.
- * Controlled: it holds no state, a host owns it.
+ * Controlled: it holds no state, a host owns it. Under a `LiveValuesProvider`,
+ * a control follows what moves its parameter, such as its automation.
  */
 function DevicePanel<const Parameters extends readonly ParameterDescriptor[]>({
   className,
@@ -538,29 +568,27 @@ function DevicePanel<const Parameters extends readonly ParameterDescriptor[]>({
   onValueCommitted,
   value,
 }: DevicePanelProps<Parameters>) {
-  const props = {
-    device: device as unknown as AnyDevice,
-    onValueChange: onValueChange as unknown as (state: AnyState) => void,
-    onValueCommitted:
-      onValueCommitted as unknown as ControlProps<ParameterDescriptor>["onValueCommitted"],
-    value: value as unknown as AnyState,
-  };
+  const setters = useSetters({
+    device,
+    onValueChange,
+    onValueCommitted,
+    value,
+  });
   const control = (parameter: ParameterDescriptor, group?: string) => {
+    const props = {
+      ...setters,
+      disabled: disabled.includes(parameter.id as never),
+      value: (value as AnyState)[parameter.id],
+    };
     if (parameter.kind === "toggle") {
       return (
-        <ToggleControl
-          {...props}
-          disabled={disabled.includes(parameter.id as never)}
-          key={parameter.id}
-          parameter={parameter}
-        />
+        <ToggleControl {...props} key={parameter.id} parameter={parameter} />
       );
     }
     if (parameter.kind === "choice") {
       return (
         <ChoiceControl
           {...props}
-          disabled={disabled.includes(parameter.id as never)}
           group={group}
           key={parameter.id}
           parameter={parameter}
@@ -570,7 +598,7 @@ function DevicePanel<const Parameters extends readonly ParameterDescriptor[]>({
     return (
       <NumberControl
         {...props}
-        disabled={disabled.includes(parameter.id as never)}
+        device={device as unknown as AnyDevice}
         group={group}
         key={parameter.id}
         parameter={parameter}

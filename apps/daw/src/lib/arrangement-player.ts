@@ -10,6 +10,7 @@ import {
 } from "@/lib/engine/playback";
 import type { Automation } from "@/lib/models/automation";
 import { numberAt, valueOfNumber } from "@/lib/models/automation/line";
+import { type MovedParameter, movedIn } from "@/lib/models/automation/played";
 import { ofDevice, withValues } from "@/lib/models/chain/parameters";
 import {
   DRUM_RACK_DEVICE,
@@ -35,16 +36,11 @@ import {
   timeMapOf,
 } from "@/lib/models/player/playback";
 import type { NoteEvent } from "@/lib/models/recording";
-import type { Item, Sequence } from "@/lib/models/sequence";
+import type { Sequence } from "@/lib/models/sequence";
 import type { Levels } from "@/lib/models/signal/levels";
 import type { AudioSource, Sources } from "@/lib/models/sources";
 import { notesIn } from "@/lib/models/sources/played";
-import {
-  automationLaneId,
-  playedLane,
-  type Track,
-  type Tracks,
-} from "@/lib/models/tracks";
+import { playedLane, type Track, type Tracks } from "@/lib/models/tracks";
 import type { Countdown, Transport } from "@/lib/models/transport";
 import {
   type ClipPlayer,
@@ -171,11 +167,7 @@ const sameValues = (
 
 /** A track's parameters as its strip plays them: its own, and the ones of its devices a line or a hand moves, each with its lane and its points. */
 interface PlayedParameters {
-  devices: readonly {
-    lane: string;
-    parameter: ParameterDescriptor;
-    points: readonly Item[];
-  }[];
+  devices: readonly MovedParameter[];
   own: readonly ParameterDescriptor[];
 }
 
@@ -661,19 +653,13 @@ export function createArrangementPlayer(models: {
     if (kept) {
       return kept;
     }
-    const parameters = tracks.parameters(track);
     const played: PlayedParameters = {
-      devices: parameters.flatMap((parameter) => {
-        if (!ofDevice(parameter.id)) {
-          return [];
-        }
-        const lane = automationLaneId(track.id, parameter.id);
-        const points = automation.points(lane);
-        return points.length > 0 || automation.held(lane) !== undefined
-          ? [{ lane, parameter, points }]
-          : [];
-      }),
-      own: parameters.filter((parameter) => !ofDevice(parameter.id)),
+      devices: movedIn(track, { automation, tracks }).filter(({ parameter }) =>
+        ofDevice(parameter.id)
+      ),
+      own: tracks
+        .parameters(track)
+        .filter((parameter) => !ofDevice(parameter.id)),
     };
     moved.set(track.id, played);
     return played;

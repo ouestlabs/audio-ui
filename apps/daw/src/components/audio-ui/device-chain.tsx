@@ -1,4 +1,5 @@
-import { type Glyph, glyphs } from "@audio-ui/icons";
+import type { Glyph } from "@audio-ui/icons";
+import { chevronRight } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ComponentProps,
@@ -16,7 +17,6 @@ import {
   useState,
 } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { selectProps } from "@/components/audio-ui/menu-select";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -528,7 +528,7 @@ function SlotFold() {
         "rotate-180 transition-transform",
         folded && "size-3.5 rotate-0"
       )}
-      glyph={glyphs.chevronRight}
+      glyph={chevronRight}
     />
   );
   // Folded, the whole strip is what is pressed: this only says so, and is how the keyboard unfolds it.
@@ -606,13 +606,13 @@ function SlotMenu() {
     <ContextMenuContent className="w-auto min-w-40">
       {move ? (
         <>
-          <ContextMenuItem disabled={index <= 0} {...selectProps(moveBack)}>
+          <ContextMenuItem disabled={index <= 0} onSelect={moveBack}>
             Move left
             <ContextMenuShortcut>←</ContextMenuShortcut>
           </ContextMenuItem>
           <ContextMenuItem
             disabled={index === order.length - 1}
-            {...selectProps(moveOn)}
+            onSelect={moveOn}
           >
             Move right
             <ContextMenuShortcut>→</ContextMenuShortcut>
@@ -623,7 +623,7 @@ function SlotMenu() {
       {remove ? (
         <ContextMenuItem
           data-agent-confirm={`Removes ${title} from the chain`}
-          {...selectProps(removeIt)}
+          onSelect={removeIt}
           variant="destructive"
         >
           Remove

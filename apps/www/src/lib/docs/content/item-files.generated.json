@@ -840,6 +840,9 @@
   "limiter-panel": [
     "components/audio-ui/devices/limiter/panel.tsx"
   ],
+  "live-values": [
+    "components/audio-ui/live-values.tsx"
+  ],
   "lofi-device": [
     "components/audio-ui/devices/lofi/device.ts"
   ],
@@ -950,6 +953,7 @@
   "models-automation": [
     "lib/models/automation/index.ts",
     "lib/models/automation/line.ts",
+    "lib/models/automation/played.ts",
     "lib/models/automation/shift.ts"
   ],
   "models-axis": [
