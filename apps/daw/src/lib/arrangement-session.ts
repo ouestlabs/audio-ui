@@ -4,6 +4,7 @@ import { pageAgent } from "@/lib/models/agent";
 import { arrangementPictureOf } from "@/lib/models/arrangement/picture";
 import { createAutomation } from "@/lib/models/automation";
 import { createTimeAxis } from "@/lib/models/axis";
+import type { DescribeParameters } from "@/lib/models/chain/parameters";
 import { createClipView } from "@/lib/models/clip-view";
 import { createClipboard } from "@/lib/models/clipboard";
 import { createClips } from "@/lib/models/clips";
@@ -65,6 +66,8 @@ export function createArrangementSession(options: {
   /** The audio context the clip view's edits are heard on: `() => webAudio.getContext()` for the page's own. */
   context: () => AudioContext | null;
   data: ArrangementData;
+  /** What each device on a track is, so its automation can be of its parameters: `describeDevice` for the library. */
+  describe?: DescribeParameters;
   /** The width of the track headers in a timeline `width` px wide, what the lanes start after. */
   header?: (width: number) => number;
   /** What a recording takes in. */
@@ -161,6 +164,7 @@ export function createArrangementSession(options: {
   const tracks = createTracks({
     automation: points,
     batch: history.batch,
+    describe: options.describe,
     initial: data.tracks,
     parameters: options.parameters,
     selection: selected,

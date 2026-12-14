@@ -4,3 +4,15 @@ description: "A parameter's automation: its points over time and the line throug
 ---
 
 <Module from="@/lib/models/automation" />
+
+## Usage
+
+```ts
+automation.add("Delay Mix", "Keys"); // a lane under the track, for one of its parameters
+automation.valueAt("keys/volume", 8); // where the line stands at a beat
+automation.touch("keys/volume", -6); // played by hand, in place of the line
+automation.reenable("keys/volume"); // back to the line
+const stop = automation.follow(); // while it is shown
+```
+
+While `follow` runs, the points go with the clips that move. A device's parameter set by hand, its knob turned, plays as set in place of its line until `reenable`; while the automation records, it writes the line instead. The parameters of a track's devices come from [tracks](/docs/models/tracks#the-parameters-of-its-devices).

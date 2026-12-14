@@ -768,6 +768,7 @@
     "from": "@/lib/engine/device",
     "package": "@audio-ui/engine-device",
     "usedBy": [
+      "arrangement-player",
       "arrangement-session",
       "audio-editor",
       "device-library",
@@ -777,6 +778,7 @@
       "instrument-controls",
       "instrument-rack",
       "keys-instrument",
+      "models-arrangement",
       "models-automation",
       "models-chain",
       "models-device",
@@ -3009,6 +3011,7 @@
     "package": "@audio-ui/models-chain",
     "usedBy": [
       "arrangement-player",
+      "arrangement-session",
       "device-library",
       "drum-kit",
       "drum-machine",
@@ -4272,7 +4275,7 @@
       {
         "kind": "const",
         "name": "parametersOf",
-        "summary": "What a track's automation can be of: the parameters every track has, its sends unless it is a return, then its own."
+        "summary": "What a track's automation can be of: the parameters every track has, its sends unless it is a return, its own, then its devices', when `describe` says what they are."
       },
       {
         "kind": "const",

@@ -1,4 +1,4 @@
-import type { ParameterValue } from "@/lib/engine/device";
+import type { ParameterDescriptor, ParameterValue } from "@/lib/engine/device";
 import type { AgentFace, Model, ModelCallResult, Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
 import type { Track, Tracks } from "../tracks";
@@ -12,6 +12,7 @@ import {
   newDrumRack,
   newRack,
   RACK_DEVICE,
+  RACKS,
   type Rack,
   type RackChain,
   type RackMacro,
@@ -25,18 +26,13 @@ export interface ChainDeviceDescription {
   /** An instrument comes first on a MIDI track, and only there. */
   instrument: boolean;
   name: string;
+  /** Its parameters, which its track's automation can be of (`createTracks`'s `describe`). */
+  parameters?: readonly ParameterDescriptor[];
   /** A state asked for, brought into range, the defaults where it names none. */
   sanitize: (
     state: Readonly<Record<string, unknown>>
   ) => Readonly<Record<string, ParameterValue>>;
 }
-
-/** The racks, which no library describes: an effect rack, and the two instrument racks. */
-const RACKS: Readonly<Record<string, { instrument: boolean; name: string }>> = {
-  [DRUM_RACK_DEVICE]: { instrument: true, name: "Drum Rack" },
-  [INSTRUMENT_RACK_DEVICE]: { instrument: true, name: "Instrument Rack" },
-  [RACK_DEVICE]: { instrument: false, name: "Rack" },
-};
 
 /** The chain of a track with no devices, the same each time, so a view reading it again finds nothing changed. */
 const NONE: readonly TrackDevice[] = [];

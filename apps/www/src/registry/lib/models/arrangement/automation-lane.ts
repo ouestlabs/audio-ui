@@ -22,6 +22,7 @@ import {
   waveTriangle,
 } from "@audio-ui/icons/glyphs";
 import { ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
+import type { ParameterDescriptor } from "@/engine/device";
 import {
   levelAt,
   polylinePoints,
@@ -37,6 +38,11 @@ import {
   stepped,
   textOfNumber,
 } from "../automation";
+import {
+  type DeviceParameterGroup,
+  ofDevice,
+  parametersIn,
+} from "../chain/parameters";
 import type { Source } from "../model";
 import type { Selection } from "../selection";
 import type { Item } from "../sequence";
@@ -640,18 +646,23 @@ export function bindAutomation(
     label?.setAttribute("aria-expanded", "false");
     keepFocus(opened?.id, opened?.track.id);
   });
-  const choices = make("ui-menu-radio-group", "");
-  choices.addEventListener("valuechange", (event) => {
-    event.stopPropagation();
-    const lane = opened;
-    const wanted = String(
-      (event as CustomEvent<{ value: unknown }>).detail.value
-    );
-    if (lane && wanted !== lane.parameter.id) {
-      automation.choose(lane.id, wanted, { source: "mouse" });
-      opened = automation.laneOf({ parameter: wanted, track: lane.track.id });
-    }
-  });
+  /** Parameters to choose the lane's from, the one it shows checked. */
+  const choosing = (nodes: readonly Node[] = []) => {
+    const group = make("ui-menu-radio-group", "", nodes);
+    group.addEventListener("valuechange", (event) => {
+      event.stopPropagation();
+      const lane = opened;
+      const wanted = String(
+        (event as CustomEvent<{ value: unknown }>).detail.value
+      );
+      if (lane && wanted !== lane.parameter.id) {
+        automation.choose(lane.id, wanted, { source: "mouse" });
+        opened = automation.laneOf({ parameter: wanted, track: lane.track.id });
+      }
+    });
+    return group;
+  };
+  const choices = choosing();
   const items = {
     add: itemOf(
       { glyph: addAutomation, label: "Add automation lane" },
@@ -775,33 +786,75 @@ export function bindAutomation(
   );
   placeOver(root, menu);
 
-  /** The parameters' items, the lane's own checked, those with points marked. */
+  const automatedMark = () =>
+    make("span", "ms-auto ps-6 text-muted-foreground text-xs", ["Automated"]);
+  /** A parameter's item, by `name`, marked when it has points. */
+  const choiceOf = (
+    lane: AutomationLane,
+    parameter: ParameterDescriptor,
+    name: string
+  ) => {
+    const points = automation.points(
+      automationLaneId(lane.track.id, parameter.id)
+    );
+    const choice = make("ui-menu-radio-item", `${ITEM_CLASS} pe-8`, [
+      make("span", "", [name]),
+      ...(points.length > 0 ? [automatedMark()] : []),
+      make(
+        "ui-menu-item-indicator",
+        "absolute inset-e-2 flex size-4 items-center justify-center",
+        [glyphOf(check)]
+      ),
+    ]);
+    choice.setAttribute("value", parameter.id);
+    choice.setAttribute("close-on-select", "");
+    return choice;
+  };
+  /** A device's parameters, under its name, then the devices in it for a rack: marked when one of them all has points. */
+  const deviceChoices = (
+    lane: AutomationLane,
+    group: DeviceParameterGroup
+  ): HTMLElement => {
+    const automated = parametersIn([group]).some(
+      (parameter) =>
+        automation.points(automationLaneId(lane.track.id, parameter.id))
+          .length > 0
+    );
+    const own = choosing(
+      group.parameters.map((parameter) =>
+        choiceOf(
+          lane,
+          parameter,
+          // Without the device's name, which its menu says.
+          parameter.label.slice(group.name.length + 1)
+        )
+      )
+    );
+    Object.assign(own, { value: lane.parameter.id });
+    return make("ui-menu-sub", "", [
+      make("ui-menu-sub-trigger", ITEM_CLASS, [
+        make("span", "", [group.name]),
+        ...(automated ? [automatedMark()] : []),
+      ]),
+      make(
+        "ui-menu-sub-content",
+        `${POPUP_CLASS} max-h-(--available-height) overflow-y-auto`,
+        [own, ...group.within.map((each) => deviceChoices(lane, each))]
+      ),
+    ]);
+  };
+
+  /** The parameters' items, the track's own, then a menu for each device, the lane's own checked, those with points marked. */
   const fillChoices = (lane: AutomationLane) => {
     const listed = new Set(lane.track.automation ?? []);
     choices.replaceChildren(
-      ...tracks.parameters(lane.track).map((parameter) => {
-        const points = automation.points(
-          automationLaneId(lane.track.id, parameter.id)
-        );
-        const choice = make("ui-menu-radio-item", `${ITEM_CLASS} pe-8`, [
-          make("span", "", [parameter.label]),
-          ...(points.length > 0
-            ? [
-                make("span", "ms-auto ps-6 text-muted-foreground text-xs", [
-                  "Automated",
-                ]),
-              ]
-            : []),
-          make(
-            "ui-menu-item-indicator",
-            "absolute inset-e-2 flex size-4 items-center justify-center",
-            [glyphOf(check)]
-          ),
-        ]);
-        choice.setAttribute("value", parameter.id);
-        choice.setAttribute("close-on-select", "");
-        return choice;
-      })
+      ...tracks
+        .parameters(lane.track)
+        .filter((parameter) => !ofDevice(parameter.id))
+        .map((parameter) => choiceOf(lane, parameter, parameter.label)),
+      ...tracks
+        .parameterGroups(lane.track)
+        .map((group) => deviceChoices(lane, group))
     );
     Object.assign(choices, { value: lane.parameter.id });
     Object.assign(items.add, {

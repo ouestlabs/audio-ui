@@ -219,6 +219,7 @@ export function describeDevice(id: string): ChainDeviceDescription | undefined {
       defaults: () => found.device.defaults() as AnyDeviceState,
       instrument: found.device.kind === "instrument",
       name: found.device.name,
+      parameters: found.device.parameters,
       sanitize: (state) => found.device.sanitize(state) as AnyDeviceState,
     }
   );

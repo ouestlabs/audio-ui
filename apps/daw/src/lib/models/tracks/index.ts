@@ -1,5 +1,18 @@
 import type { ParameterDescriptor } from "@/lib/engine/device";
-import { defaultNumber, numberOfAsked, textOfNumber } from "../automation/line";
+import {
+  defaultNumber,
+  numberOfAsked,
+  textOfNumber,
+  valueOfNumber,
+} from "../automation/line";
+import {
+  type DescribeParameters,
+  type DeviceParameterGroup,
+  deviceParameters,
+  ofDevice,
+  parametersIn,
+  withValues,
+} from "../chain/parameters";
 import type { TrackDevice } from "../chain/rack";
 import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
@@ -171,11 +184,12 @@ export const sendsFor = (list: readonly Track[]): ParameterDescriptor[] =>
       unit: "dB",
     }));
 
-/** What a track's automation can be of: the parameters every track has, its sends unless it is a return, then its own. */
+/** What a track's automation can be of: the parameters every track has, its sends unless it is a return, its own, then its devices', when `describe` says what they are. */
 export const parametersOf = (
-  track: Pick<Track, "kind" | "parameters">,
+  track: Pick<Track, "devices" | "kind" | "parameters">,
   common: readonly ParameterDescriptor[],
-  sends: readonly ParameterDescriptor[] = []
+  sends: readonly ParameterDescriptor[] = [],
+  describe?: DescribeParameters
 ): readonly ParameterDescriptor[] => {
   const shared = [...common, ...(track.kind === "return" ? [] : sends)];
   return [
@@ -183,8 +197,16 @@ export const parametersOf = (
     ...(track.parameters ?? []).filter(
       (own) => !shared.some((each) => each.id === own.id)
     ),
+    ...parametersIn(groupsOf(track, describe)),
   ];
 };
+
+/** The parameters of a track's devices, a group each: none while nothing says what they are. */
+const groupsOf = (
+  track: Pick<Track, "devices">,
+  describe: DescribeParameters | undefined
+): DeviceParameterGroup[] =>
+  describe ? deviceParameters(track.devices ?? [], describe) : [];
 
 /** The lane of the automation's sequence that holds a track's points for a parameter, shown as a lane or not. */
 export const automationLaneId = (track: string, parameter: string) =>
@@ -203,11 +225,12 @@ export const automationLabel = (
  */
 export const automationLanesFor = (
   list: readonly Track[],
-  common: readonly ParameterDescriptor[]
+  common: readonly ParameterDescriptor[],
+  describe?: DescribeParameters
 ): Lane[] => {
   const away = tracksFoldedIn(list);
   return list.flatMap((track) => {
-    const own = parametersOf(track, common, sendsFor(list));
+    const own = parametersOf(track, common, sendsFor(list), describe);
     const listed = (track.automation ?? []).flatMap((id) =>
       own.filter((each) => each.id === id)
     );
@@ -314,9 +337,13 @@ export interface Tracks {
   move: (which: Which, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Mutes the tracks, or unmutes them when every one is muted. */
   mute: (which?: Which, on?: boolean, origin?: ChangeOrigin) => ModelCallResult;
-  /** What a track's automation can be of: the parameters every track has, then its own. */
+  /** The parameters of a track's devices, a group for each device that has some, as `parameters` lists them after the track's. */
+  parameterGroups: (
+    track: Pick<Track, "devices">
+  ) => readonly DeviceParameterGroup[];
+  /** What a track's automation can be of: the parameters every track has, its own, then its devices'. */
   parameters: (
-    track: Pick<Track, "parameters">
+    track: Pick<Track, "devices" | "kind" | "parameters">
   ) => readonly ParameterDescriptor[];
   /** Deletes the tracks and their clips, a group's tracks with it, in one step: one track at least stays. */
   remove: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
@@ -405,6 +432,8 @@ export function createTracks(options: {
   /** Makes the commits of several models one step: a history's `batch`. */
   batch?: <T>(run: () => T) => T;
   confirm?: string;
+  /** What each device on a track is, so its automation can be of its parameters: `describeDevice` for the library. With none, a track has only its own. */
+  describe?: DescribeParameters;
   /** Whether a press on solo or arm keeps its track alone, `add` keeping the others. @default true */
   exclusive?: boolean;
   id?: string;
@@ -418,7 +447,7 @@ export function createTracks(options: {
   /** The clips: its lanes are the tracks. */
   sequence: Sequence;
 }): Tracks {
-  const { automation, selection, sequence } = options;
+  const { automation, describe, selection, sequence } = options;
   const common = options.parameters ?? [];
   const exclusive = options.exclusive ?? true;
   const batch = options.batch ?? (<T>(run: () => T) => run());
@@ -434,9 +463,23 @@ export function createTracks(options: {
       id: lane.id,
       name: lane.label,
     }));
-  /** A track's parameters: every track's, its sends to the returns there are now unless it is one, then its own. */
-  const paramsOf = (track: Pick<Track, "kind" | "parameters">) =>
-    parametersOf(track, common, sendsFor(tracks));
+  const described = new WeakMap<
+    object,
+    { parameters: readonly ParameterDescriptor[]; tracks: readonly Track[] }
+  >();
+  /** A track's parameters: every track's, its sends to the returns there are now unless it is one, its own, then its devices'. */
+  const paramsOf = (
+    track: Pick<Track, "devices" | "kind" | "parameters">
+  ): readonly ParameterDescriptor[] => {
+    // Read often, as the automation is drawn and played: worked out once a list of tracks.
+    const kept = described.get(track);
+    if (kept?.tracks === tracks) {
+      return kept.parameters;
+    }
+    const parameters = parametersOf(track, common, sendsFor(tracks), describe);
+    described.set(track, { parameters, tracks });
+    return parameters;
+  };
   // A return saved among the other tracks goes after them, a group's tracks after it; the sequence's lanes follow.
   const ordered = arranged(tracks);
   // Tracks with take lanes from the start: the sequence has them too.
@@ -447,7 +490,7 @@ export function createTracks(options: {
     tracks = ordered;
     sequence.setLanes(lanesFor(tracks), { reason: "lanes" });
   }
-  automation?.setLanes(automationLanesFor(tracks, common), {
+  automation?.setLanes(automationLanesFor(tracks, common, describe), {
     reason: "lanes",
   });
   let made = 0;
@@ -484,7 +527,7 @@ export function createTracks(options: {
       sequence.setLanes(lanesFor(next), told);
     }
     if (automation) {
-      const lanes = automationLanesFor(next, common);
+      const lanes = automationLanesFor(next, common, describe);
       if (
         signatureOf(lanes) !== signatureOf(automation.lanes({ hidden: true }))
       ) {
@@ -1112,20 +1155,59 @@ export function createTracks(options: {
     return track.values?.[descriptor.id] ?? defaultNumber(descriptor);
   };
 
+  /** A track whose automation lanes are all of parameters it has: a device gone, its lanes are too. */
+  const withoutGone = (track: Track): Track => {
+    const has = new Set(paramsOf(track).map((each) => each.id));
+    const listed = track.automation?.filter((id) => has.has(id));
+    return listed === undefined || listed.length === track.automation?.length
+      ? track
+      : {
+          ...track,
+          automation: listed,
+          ...(listed.length === 0 ? { automationShown: false } : {}),
+        };
+  };
+
   const setDevices: Tracks["setDevices"] = (asked, devices, origin = {}) => {
     const track = trackOf(asked);
     if (!track) {
       return noTrack(asked);
     }
-    if (track.devices !== devices) {
-      replace(
-        tracks.map((each) =>
-          each.id === track.id ? { ...each, devices } : each
-        ),
-        toldAs(origin, "devices")
-      );
+    if (track.devices === devices) {
+      return { ok: true, track: track.name };
     }
-    return { ok: true, track: track.name };
+    const told = toldAs(origin, "devices");
+    const next = withoutGone({ ...track, devices });
+    // The lines of a device taken off go with it, in the same step.
+    const left = new Set(paramsOf(next).map((each) => each.id));
+    const gone = new Set(
+      paramsOf(track)
+        .filter((each) => !left.has(each.id))
+        .map((each) => automationLaneId(track.id, each.id))
+    );
+    const put = () =>
+      replace(
+        tracks.map((each) => (each.id === track.id ? next : each)),
+        told
+      );
+    if (!automation?.get().some((point) => gone.has(point.lane))) {
+      put();
+      return { ok: true, track: track.name };
+    }
+    return batch(() => {
+      const done = automation.edit(
+        automation
+          .get()
+          .filter((point) => gone.has(point.lane))
+          .map((point) => ({ id: point.id, type: "remove" as const })),
+        told
+      );
+      if (!done.ok) {
+        return done;
+      }
+      put();
+      return { ok: true, track: track.name };
+    });
   };
 
   const setValue: Tracks["setValue"] = (
@@ -1154,7 +1236,18 @@ export function createTracks(options: {
         `${descriptor.label} takes a value of its range. ${JSON.stringify(wanted)} is not one.`
       );
     }
-    if (track.values?.[descriptor.id] !== number) {
+    if (ofDevice(descriptor.id)) {
+      // A device's parameter stands where its device has it.
+      const values = new Map([
+        [descriptor.id, valueOfNumber(descriptor, number)],
+      ]);
+      const devices = (track.devices ?? []).map((each) =>
+        withValues(each, values)
+      );
+      if (devices.some((each, index) => each !== track.devices?.[index])) {
+        setDevices(track.id, devices, toldAs(origin, "value"));
+      }
+    } else if (track.values?.[descriptor.id] !== number) {
       replace(
         tracks.map((each) =>
           each.id === track.id
@@ -1173,7 +1266,8 @@ export function createTracks(options: {
 
   /** Where a track's parameters stand, as an agent reads them (`"-6.0 dB"`), for a track that has any. */
   const valuesRead = (track: Track) => {
-    const parameters = paramsOf(track);
+    // Its devices' are read with their chain.
+    const parameters = paramsOf(track).filter((each) => !ofDevice(each.id));
     return parameters.length === 0
       ? {}
       : {
@@ -1319,6 +1413,7 @@ export function createTracks(options: {
     laneOf,
     move,
     mute,
+    parameterGroups: (track) => groupsOf(track, describe),
     parameters: (track) => paramsOf(track),
     remove,
     rename,
