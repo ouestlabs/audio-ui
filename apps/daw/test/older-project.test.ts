@@ -113,4 +113,42 @@ describe("PRJ-011 a project of the previous version", () => {
     expect(opened.data.tracks[0]?.color).toBe("orange");
     expect(opened.lost).not.toContain("a clip's own gain");
   });
+
+  test("a clip of notes keeps its scale while on and its swing, in percent on steps of a beat", () => {
+    const notes = (id: string, swing?: number) => ({
+      id,
+      name: id,
+      notes: [{ id: "n", length: 0.5, pitch: 60, start: 0, velocity: 100 }],
+      ...(swing === undefined
+        ? {}
+        : { swing: { amount: swing, division: 8 as const } }),
+      sourceLength: 2,
+      track: "keys",
+      value: { fadeIn: 0, fadeOut: 0, length: 2, offset: 0, start: 0 },
+    });
+    const opened = fromOlderDocument(
+      {
+        clips: [
+          {
+            ...notes("lit", 0.6),
+            scale: { name: "dorian", on: true, root: 2 },
+          },
+          { ...notes("out"), scale: { name: "major", on: false, root: 0 } },
+        ],
+        duration: 4,
+        tempo: { beatUnit: 4, beatsPerBar: 4, bpm: 120 },
+        tracks: [{ color: 1, id: "keys", kind: "midi", name: "Keys" }],
+      },
+      new Map()
+    );
+    const [lit, out] = opened.data.clips ?? [];
+    expect(lit).toMatchObject({
+      scale: { name: "dorian", root: 2 },
+      swing: 60,
+      swingStep: 0.5,
+    });
+    expect(out?.scale).toBeUndefined();
+    expect(out?.swing).toBeUndefined();
+    expect(opened.lost.join()).not.toContain("swing");
+  });
 });

@@ -19,6 +19,7 @@ import {
   type Sources,
   secondsOf,
 } from "../sources";
+import { swungTime } from "../time";
 import {
   automationLaneId,
   returnOfSend,
@@ -202,6 +203,10 @@ export interface HeardNote {
   velocity: number;
 }
 
+/** Where a time of a clip of notes plays once its swing is heard, on the song's grid of its steps. */
+const swung = (item: Item, time: number) =>
+  item.swing ? swungTime(time, item.swingStep ?? 0.25, item.swing / 100) : time;
+
 /** The notes the track `track` plays, in the order they start: those of its clips, each where its clip puts it and as far up or down as it transposes them, none of a deactivated clip and no deactivated note. Pure. */
 export function notesOfTrack(
   items: readonly Item[],
@@ -215,9 +220,9 @@ export function notesOfTrack(
         .notesOf(item)
         .filter((note) => !note.muted)
         .map((note) => ({
-          end: item.start + note.at + note.length,
+          end: swung(item, item.start + note.at + note.length),
           pitch: Math.min(127, Math.max(0, note.pitch + (item.transpose ?? 0))),
-          start: item.start + note.at,
+          start: swung(item, item.start + note.at),
           velocity: note.velocity,
           ...(note.chance === undefined ? {} : { chance: note.chance }),
           ...(note.deviation === undefined

@@ -1,4 +1,5 @@
 import type { ParameterDescriptor } from "@/engine/device";
+import type { Scale } from "@/engine/pitch";
 import { noteName, parseNote } from "@/engine/pitch";
 import type { WarpMode } from "@/engine/playback";
 import { DEFAULT_TEMPO } from "@/engine/time";
@@ -191,10 +192,16 @@ export interface Item {
   parts?: readonly Item[];
   /** A clip that plays its stretch of the source backwards. */
   reversed?: boolean;
+  /** A clip of notes' scale, its root a pitch class from 0 (C): what its roll lights while it is shown. */
+  scale?: Scale;
   /** What a clip plays, a recording or a file, which its pieces and copies keep: without one, its name says it. */
   source?: string;
   /** Beats from the start. */
   start: number;
+  /** How far a clip of notes swings, 0 to 100: each note on an off-beat of `swingStep`, late by up to a third of a step. Left out, straight. */
+  swing?: number;
+  /** The steps a clip of notes swings by, in beats: 0.25, sixteenths, or 0.5, eighths. @default 0.25 */
+  swingStep?: number;
   /** A clip of notes played that many semitones up (positive) or down: left out, as written. */
   transpose?: number;
   /** An automation point's value. */

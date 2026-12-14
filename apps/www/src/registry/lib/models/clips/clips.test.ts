@@ -518,6 +518,58 @@ describe("a clip's transposition", () => {
   });
 });
 
+describe("a clip's swing (MID-012)", () => {
+  it("swings a clip of notes from 0 to 100 by sixteenths or eighths, its own kept when none is asked, 0 and sixteenths left out", () => {
+    const { clips, sequence } = song(["groove"]);
+    const groove = () => sequence.get().find((item) => item.id === "groove");
+    expect(clips.swing(60, "Groove").ok).toBe(true);
+    expect(groove()).toMatchObject({ swing: 60 });
+    expect(groove()?.swingStep).toBeUndefined();
+    expect(
+      clips.agent.call("swing", [40, "Groove", 0.5], {
+        reason: "call",
+        source: "agent",
+      }).ok
+    ).toBe(true);
+    expect(groove()).toMatchObject({ swing: 40, swingStep: 0.5 });
+    // Its step left out, the clip keeps its own.
+    expect(clips.swing(70, "Groove").ok).toBe(true);
+    expect(groove()).toMatchObject({ swing: 70, swingStep: 0.5 });
+    expect(clips.swing(0, "Groove").ok).toBe(true);
+    expect(groove()?.swing).toBeUndefined();
+  });
+
+  it("a clip joined from swung clips swings as the first, in its scale", () => {
+    const { clips, selection, sequence } = song(["groove"]);
+    clips.swing(50, "Groove", {}, 0.5);
+    sequence.edit([
+      {
+        fields: { scale: { name: "minor", root: 9 } },
+        id: "groove",
+        type: "set",
+      },
+    ]);
+    selection.select(8, 16, ["Bass"]);
+    clips.consolidate();
+    expect(sequence.get().find((item) => item.parts)).toMatchObject({
+      scale: { name: "minor", root: 9 },
+      swing: 50,
+      swingStep: 0.5,
+    });
+  });
+
+  it("refuses a swing out of range, another step, and a clip of sound", () => {
+    const { clips } = song(["groove"]);
+    expect(errorOf(clips.swing(120, "Groove"))).toContain("120 is not");
+    expect(errorOf(clips.swing(50, "Groove", {}, 1 / 3))).toContain(
+      "is neither"
+    );
+    expect(errorOf(clips.swing(50, "Beat"))).toBe(
+      "A clip of sound has no swing: only a clip of notes does."
+    );
+  });
+});
+
 describe("a clip of sound's warp (CLP-015)", () => {
   it("plays in Repitch, Beats or Tones, one step, notes having none", () => {
     const { clips, history, sequence } = song(["groove"]);

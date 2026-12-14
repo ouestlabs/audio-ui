@@ -498,6 +498,26 @@ describe("createClipView", () => {
     expect(view.notesAxis.state().zoom).toBeNull();
   });
 
+  test("lights the scale of the clip of notes shown, and keeps the one lit on it, one step", () => {
+    const { history, sequence, view } = setup();
+    const one = () => sequence.get().find((item) => item.id === "one");
+    view.open("Chords");
+    expect(view.tools.get().scale).toBeNull();
+    expect(view.tools.scale("D dorian")).toMatchObject({ ok: true });
+    expect(one()?.scale).toEqual({ name: "dorian", root: 2 });
+    // Another clip with none puts it out, and the first lights it again.
+    sequence.select(["two"]);
+    expect(view.tools.get().scale).toBeNull();
+    expect(
+      sequence.get().find((item) => item.id === "two")?.scale
+    ).toBeUndefined();
+    sequence.select(["one"]);
+    expect(view.tools.get().scale).toEqual({ name: "dorian", root: 2 });
+    history.undo();
+    expect(one()?.scale).toBeUndefined();
+    expect(view.tools.get().scale).toBeNull();
+  });
+
   test("an agent opens and closes it", () => {
     const { view } = setup();
     expect(

@@ -7,6 +7,7 @@
  * reader is told what was left out.
  */
 import type { ArrangementData } from "@/lib/arrangement-session";
+import type { Scale } from "@/lib/engine/pitch";
 import type { TrackDevice } from "@/lib/models/chain/rack";
 import { GAIN_RANGE, TRANSPOSE_RANGE } from "@/lib/models/clips";
 import { CLIP_COLORS, type Item } from "@/lib/models/sequence";
@@ -30,10 +31,12 @@ interface OlderClip {
   notes?: readonly OlderNote[];
   recording?: string;
   reversed?: boolean;
-  scale?: unknown;
+  /** A MIDI clip's scale, kept while it is off. */
+  scale?: Scale & { on: boolean };
   sourceFrom?: number;
   sourceLength: number;
-  swing?: unknown;
+  /** A MIDI clip's swing, from 0 to 1, on eighths or sixteenths. */
+  swing?: { amount: number; division: 8 | 16 };
   track: string;
   transpose?: number;
   value: {
@@ -158,7 +161,6 @@ function lostOf(clip: OlderClip): string[] {
     clip.transpose && clip.notes === undefined
       ? "an audio clip's transposition"
       : "",
-    clip.scale || clip.swing ? "a clip's scale and swing" : "",
   ].filter(Boolean);
 }
 
@@ -172,6 +174,24 @@ function gainOf(clip: OlderClip): Pick<Item, "gain"> {
     Math.max(GAIN_RANGE[0], round(decibels(clip.gain)))
   );
   return db === 0 ? {} : { gain: db };
+}
+
+/** A clip of notes' scale while it is on, and its swing, in percent and steps of a beat. */
+function grooveOf(
+  clip: OlderClip
+): Pick<Item, "scale" | "swing" | "swingStep"> {
+  if (clip.notes === undefined) {
+    return {};
+  }
+  const { scale, swing } = clip;
+  const amount = swing
+    ? Math.round(Math.min(1, Math.max(0, swing.amount)) * 100)
+    : 0;
+  return {
+    ...(scale?.on ? { scale: { name: scale.name, root: scale.root } } : {}),
+    ...(amount > 0 ? { swing: amount } : {}),
+    ...(amount > 0 && swing?.division === 8 ? { swingStep: 0.5 } : {}),
+  };
 }
 
 /** A clip of notes' transposition, in whole semitones as far as a clip's goes: an audio clip's is left out. */
@@ -203,6 +223,7 @@ function itemOf(
     ...(clip.value.fadeIn > 0 ? { fadeIn: beats(clip.value.fadeIn) } : {}),
     ...(clip.value.fadeOut > 0 ? { fadeOut: beats(clip.value.fadeOut) } : {}),
     ...gainOf(clip),
+    ...grooveOf(clip),
     id: clip.id,
     lane: clip.track,
     length: beats(clip.value.length),

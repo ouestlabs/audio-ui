@@ -3,21 +3,25 @@ import type { Page } from "playwright-core";
 import { addFromLibrary, assert, type Checks } from "../helpers";
 
 /** The demo song, playing, read on the main meter at its loudest over a second, in dB. */
-async function loudest(page: Page) {
-  let most = Number.NEGATIVE_INFINITY;
-  for (const _ of Array.from({ length: 12 })) {
-    // biome-ignore lint/performance/noAwaitInLoops: a reading every 80 ms, one after the other.
-    await page.waitForTimeout(80);
-    const now = await page
-      .locator('[data-slot="mixer-main"] [role="meter"]')
-      .evaluateAll((meters) =>
-        Math.max(
-          ...meters.map((meter) => Number(meter.getAttribute("aria-valuenow")))
-        )
-      );
-    most = Math.max(most, now);
-  }
-  return most;
+function loudest(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let most = Number.NEGATIVE_INFINITY;
+        const read = () => {
+          for (const meter of document.querySelectorAll(
+            '[data-slot="mixer-main"] [role="meter"]'
+          )) {
+            most = Math.max(most, Number(meter.getAttribute("aria-valuenow")));
+          }
+        };
+        const every = setInterval(read, 80);
+        setTimeout(() => {
+          clearInterval(every);
+          resolve(most);
+        }, 1000);
+      })
+  );
 }
 
 export const checks: Checks = {
@@ -35,7 +39,17 @@ export const checks: Checks = {
         .getByRole("button", { exact: true, name: "Play" })
         .first()
         .click();
-      await page.waitForTimeout(800);
+      // The samples load first: over the network, the song sounds later.
+      await page.waitForFunction(
+        () =>
+          [
+            ...document.querySelectorAll(
+              '[data-slot="mixer-main"] [role="meter"]'
+            ),
+          ].some((meter) => Number(meter.getAttribute("aria-valuenow")) > -40),
+        undefined,
+        { timeout: 30_000 }
+      );
       const before = await loudest(page);
       await page.getByRole("button", { name: "Main, its devices" }).click();
       assert(

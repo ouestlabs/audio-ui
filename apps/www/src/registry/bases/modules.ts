@@ -588,7 +588,14 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     description:
       "What a transport plays: a subset of the media element that any player fits (an `<audio>`, an engine of your own), a silent one, and one that plays steps.",
     files: ["index.ts", "playback.ts", "steps.ts"],
-    modules: ["automation", "sequence", "sources", "tracks", "transport"],
+    modules: [
+      "automation",
+      "sequence",
+      "sources",
+      "time",
+      "tracks",
+      "transport",
+    ],
   },
   react: {
     dependencies: ["react"],
@@ -686,7 +693,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
   time: {
     dependencies: [],
     description:
-      "Time in beats: the bars of a meter, the beats at a position, a length in bars, beats and sixteenths, and the places a ruler reads.",
+      "Time in beats: the bars of a meter, the beats at a position, a length in bars, beats and sixteenths, the places a ruler reads, and where a swung step plays.",
     files: ["index.ts"],
     modules: [],
   },

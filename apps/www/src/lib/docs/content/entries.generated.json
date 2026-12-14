@@ -1401,11 +1401,6 @@
         "summary": "The rows, the pads, the pattern, the row chosen, each row's controls and the transport looping the pattern's bars, each the agent's too, starting from the kit and the beat of `start`, with nothing to undo."
       },
       {
-        "kind": "function",
-        "name": "swungTime",
-        "summary": "Where `time` plays once swung on steps `step` long: the even steps stay, the odd ones are pushed late by `amount` of a third of a step, and the time between moves in a straight line, so no two notes ever change places."
-      },
-      {
         "kind": "const",
         "name": "swungStart",
         "summary": "Where the step `item` is heard, in beats, at `swing` (0 to 100): an off-beat sixteenth late by as much as a third of a step."

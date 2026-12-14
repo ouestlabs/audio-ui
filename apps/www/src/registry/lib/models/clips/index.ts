@@ -46,6 +46,7 @@ export interface ClipEdit {
     | "rename"
     | "reverse"
     | "split"
+    | "swing"
     | "transpose"
     | "unfade"
     | "unloop"
@@ -111,6 +112,13 @@ export interface Clips {
     origin?: ChangeOrigin
   ) => ModelCallResult;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /** Swings clips of notes, 0 to 100 (0 straight): each note on an off-beat of `step` (0.25 sixteenths, or 0.5 eighths; left out, each clip's own, sixteenths at first) late by up to a third of a step, on the song's grid, the notes kept where they are written. */
+  swing: (
+    amount: unknown,
+    clips?: Asked,
+    origin?: ChangeOrigin,
+    step?: unknown
+  ) => ModelCallResult;
   /** Plays clips that many semitones up or down, -48 to +48: 0 plays them as written. A clip of sound transposes in Beats or Tones, its speed kept. */
   transpose: (
     semitones: unknown,
@@ -167,6 +175,14 @@ function around(
     ].filter((each) => each !== undefined)
   );
 }
+
+/** What a clip joined from others keeps of the first: its color, its scale and its swing. */
+const keptOf = ({ color, scale, swing, swingStep }: Item): Partial<Item> =>
+  Object.fromEntries(
+    Object.entries({ color, scale, swing, swingStep }).filter(
+      ([, value]) => value !== undefined
+    )
+  );
 
 /**
  * What is done to an arrangement's clips, with no framework and no DOM: each
@@ -430,7 +446,7 @@ export function createClips(options: {
       joined.push(...under);
       edits.push(...under.flatMap((each) => around(each, () => undefined)), {
         item: {
-          ...(first.item.color ? { color: first.item.color } : {}),
+          ...keptOf(first.item),
           lane,
           length: to - from,
           name: first.item.name ?? "Clip",
@@ -542,6 +558,44 @@ export function createClips(options: {
           clips.found,
           origin
         );
+  };
+
+  const swing: Clips["swing"] = (amount, asked, origin, step) => {
+    if (
+      typeof amount !== "number" ||
+      !Number.isFinite(amount) ||
+      amount < 0 ||
+      amount > 100
+    ) {
+      return refuse(
+        `A clip's swing is a number from 0 to 100. ${JSON.stringify(amount)} is not.`
+      );
+    }
+    if (step !== undefined && step !== 0.25 && step !== 0.5) {
+      return refuse(
+        `A clip swings by sixteenths (0.25) or eighths (0.5). ${JSON.stringify(step)} is neither.`
+      );
+    }
+    const clips = stretches(asked);
+    if ("error" in clips) {
+      return clips;
+    }
+    const found = clips.found.filter(({ item }) => !soundOf(item));
+    return found.length > 0
+      ? make(
+          "swing",
+          found.map(({ item }) => ({
+            fields: {
+              swing: amount === 0 ? undefined : amount,
+              swingStep: (step ?? item.swingStep) === 0.5 ? 0.5 : undefined,
+            },
+            id: item.id,
+            type: "set",
+          })),
+          found,
+          origin ?? {}
+        )
+      : refuse("A clip of sound has no swing: only a clip of notes does.");
   };
 
   const warp: Clips["warp"] = (mode, asked, origin = {}) => {
@@ -815,6 +869,7 @@ export function createClips(options: {
         "gain",
         "transpose",
         "warp",
+        "swing",
         ...(clipboard ? ["copy", "cut", "paste"] : []),
       ],
       call: (action, args, origin) => {
@@ -845,6 +900,8 @@ export function createClips(options: {
             return transpose(args[0], args[1], origin);
           case "warp":
             return warp(args[0], args[1], origin);
+          case "swing":
+            return swing(args[0], args[1], origin, args[2]);
           case "rename":
             return rename(args[0], args[1], origin);
           case "color":
@@ -883,6 +940,7 @@ export function createClips(options: {
     transpose,
     // What it changes is the sequence's.
     subscribe: sequence.subscribe,
+    swing,
     unfade,
     warp,
   };

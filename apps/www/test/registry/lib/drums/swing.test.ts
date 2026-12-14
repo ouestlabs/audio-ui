@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { swungTime } from "@/registry/lib/drums/drum-machine";
+import { swungTime } from "@/registry/lib/models/time";
 
 describe("swungTime", () => {
   test("leaves the even steps where they are and pushes the odd ones late, a third of a step at the most", () => {

@@ -100,3 +100,16 @@ export const placesOf = (signature: Signature): Places => ({
   nameOf: (beat) => barsOf(beat, signature),
   parse: (position) => beatsAt(position, signature),
 });
+
+/**
+ * Where `time` plays once swung on steps `step` long: the even steps stay,
+ * the odd ones are pushed late by `amount` of a third of a step, and the time
+ * between moves in a straight line, so no two notes ever change places.
+ */
+export function swungTime(time: number, step: number, amount: number): number {
+  if (amount <= 0 || step <= 0) {
+    return time;
+  }
+  const phase = (time / step) % 2;
+  return time + ((amount * step) / 3) * (phase <= 1 ? phase : 2 - phase);
+}
