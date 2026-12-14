@@ -548,11 +548,12 @@ export function createSources(options: {
 const TRAILING_COPY = /-\d+$/;
 
 /** What a track holds: sounds, notes, the tracks of a group, or what the others send it. */
-export type TrackKind = SourceKind | "group" | "return";
+export type TrackKind = SourceKind | "group" | "main" | "return";
 
 const KIND_NAMES: Record<TrackKind, string> = {
   audio: "an audio track",
   group: "a group track",
+  main: "the main track",
   midi: "a MIDI track",
   return: "a return track",
 };

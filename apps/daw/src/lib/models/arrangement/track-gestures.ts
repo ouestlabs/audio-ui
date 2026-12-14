@@ -246,6 +246,7 @@ const INSERT_MIDI = {
 const KIND_LABELS = {
   audio: "Audio track",
   group: "Group",
+  main: "Main track",
   midi: "MIDI track",
   return: "Return track",
 } as const;

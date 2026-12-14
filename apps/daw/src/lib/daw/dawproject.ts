@@ -36,6 +36,8 @@ import {
   secondsOf,
 } from "@/lib/models/sources";
 import {
+  laned,
+  MAIN_TRACK,
   playedLane,
   returnOfSend,
   SEND_OFF,
@@ -608,7 +610,9 @@ export function writeDawproject(
 ): { metadata: string; project: string; report: string[] } {
   const report: string[] = [];
   const returns = data.tracks.filter((track) => track.kind === "return");
-  const played = data.tracks.filter((track) => track.kind !== "return");
+  const played = data.tracks.filter(
+    (track) => track.kind !== "return" && track.kind !== "main"
+  );
   const ids = new Set(played.map((track) => track.id));
   const returnIds = returns.map((track) => track.id);
   const nested = (track: Track): string =>
@@ -619,7 +623,9 @@ export function writeDawproject(
       report,
       played.filter((each) => each.group === track.id).map(nested)
     );
+  // The master channel: the main track's devices, at the main volume.
   const main: Track = {
+    devices: data.tracks.find((track) => track.kind === "main")?.devices,
     id: "main",
     name: "Main",
     values: { volume: mainVolume },
@@ -631,7 +637,7 @@ export function writeDawproject(
     ...returns.map((track) => writeTrack(track, "effect", [], report)),
     writeTrack(main, "master", [], report),
   ];
-  const lanes = data.tracks.map((track) =>
+  const lanes = laned(data.tracks).map((track) =>
     element("Lanes", { id: `lanes-${track.id}`, track: `track-${track.id}` }, [
       element(
         "Clips",
@@ -1133,20 +1139,36 @@ function placedTrack(
   return track;
 }
 
+/** The master channel: the main output's volume, and its devices, the main track's. */
+function readMaster(
+  reading: Reading,
+  el: Element
+): { main?: Track; mainVolume: number } {
+  const mainVolume = round(
+    decibelsOf(valueIn(kid(kid(el, "Channel"), "Volume"), "linear") ?? 1)
+  );
+  const { devices } = readTrack(reading, el, "master", MAIN_TRACK);
+  return devices?.length
+    ? {
+        main: { devices, id: MAIN_TRACK, kind: "main", name: "Main" },
+        mainVolume,
+      }
+    : { mainVolume };
+}
+
 /** The tracks of the structure, the returns after them, their sends, and the main output's volume. */
 function readStructure(reading: Reading, structure: Element | undefined) {
   const tracks: Track[] = [];
   const returns: Track[] = [];
   let mainVolume = 0;
+  let main: Track | undefined;
   const sendsOf: { from: Track; sends: Element[] }[] = [];
   const byChannel = new Map<string, Track>();
   for (const { el, parent } of structure ? flatTracks(structure) : []) {
     const channel = kid(el, "Channel");
     const role = channel?.getAttribute("role") ?? "regular";
     if (role === "master") {
-      mainVolume = round(
-        decibelsOf(valueIn(kid(channel, "Volume"), "linear") ?? 1)
-      );
+      ({ main, mainVolume } = readMaster(reading, el));
       continue;
     }
     const list = role === "effect" ? returns : tracks;
@@ -1171,7 +1193,10 @@ function readStructure(reading: Reading, structure: Element | undefined) {
   for (const { from, sends } of sendsOf) {
     readSends(reading, from, sends, byChannel);
   }
-  return { mainVolume, tracks: [...tracks, ...returns] };
+  return {
+    mainVolume,
+    tracks: [...tracks, ...returns, ...(main ? [main] : [])],
+  };
 }
 
 /** A clip's content, through one level of nested clips: its sound and warp map, or its notes. */

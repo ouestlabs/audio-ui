@@ -40,7 +40,8 @@ Test: apps/www/src/registry/lib/engine/playback/mixer.test.ts "MIX-008"
 
 ### MIX-009 The main track
 Every track and return goes to the main track, which has a device chain and a volume, no sends, and goes to the audio output. Nothing limits it: a mix that goes over full scale is shown by the meters, not hidden.
-Test: apps/www/src/registry/lib/engine/playback/mixer.test.ts "MIX-009"
+The main channel's name, in the mixer, shows its devices in the device view.
+Test: apps/www/src/registry/lib/models/tracks/main.test.ts "MIX-009"; apps/daw/test/dawproject.test.ts "MIX-009"; apps/daw/test/browser/checks/main.ts "MIX-009"
 
 ### MIX-010 No clipping inside
 Between devices and tracks the signal is floating point: a level over 0 dBFS passes through and comes back down without distortion. Only the output and an export to whole-number samples can clip.
