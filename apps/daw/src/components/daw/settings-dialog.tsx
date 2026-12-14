@@ -142,6 +142,30 @@ function Pick({
   );
 }
 
+/** Whether a file dropped in plays in time with the song, warped in Beats from its first beat, when its tempo can be told (CLP-019). */
+function WarpOnImport() {
+  const id = useId();
+  const [on, setOn] = useState(() => readSettings().warpOnImport);
+  const change = useCallback((next: boolean) => {
+    keepSettings({ warpOnImport: next });
+    setOn(next);
+  }, []);
+  return (
+    <Row
+      description="A loop or a groove dropped in plays in time with the song, its tempo read from its beats. Off, every file plays as recorded."
+      id={id}
+      label="Warp files on import"
+    >
+      <Switch
+        aria-describedby={hintOf(id)}
+        checked={on}
+        id={id}
+        onCheckedChange={change}
+      />
+    </Row>
+  );
+}
+
 function GeneralSection() {
   const { setTheme, theme = "system" } = useTheme();
   const id = useId();
@@ -521,6 +545,7 @@ export function SettingsDialog({
           <div className="max-h-[60svh] min-h-48 overflow-y-auto pt-2">
             <TabsContent value="general">
               <GeneralSection />
+              <WarpOnImport />
             </TabsContent>
             <TabsContent value="audio">
               <AudioSection open={open} status={status} />

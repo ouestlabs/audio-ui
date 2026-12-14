@@ -106,9 +106,14 @@ function fadesOf(items: readonly Item[], item: Item) {
   };
 }
 
-/** A clip's own gain, as the clip player takes it: none at 0. */
-const gainOf = (item: Item): { gain?: number } =>
-  item.gain ? { gain: item.gain } : {};
+/** What a clip sets of how its sound plays, as the clip player takes it: its own gain, its warp and how far it transposes, each left out where it is the default. */
+const playingOf = (
+  item: Item
+): Pick<ArrangedAudio, "gain" | "transpose" | "warpMode"> => ({
+  ...(item.gain ? { gain: item.gain } : {}),
+  ...(item.transpose ? { transpose: item.transpose } : {}),
+  ...(item.warp ? { warpMode: item.warp } : {}),
+});
 
 /**
  * The audio clips the track `track` plays, as the clip player reads them, in
@@ -166,7 +171,7 @@ export function audioClipsOf(
       return [
         {
           clip: {
-            ...gainOf(item),
+            ...playingOf(item),
             reversed: played.reversed,
             sourceLength: lengthOf(source).seconds,
             value: {

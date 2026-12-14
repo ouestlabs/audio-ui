@@ -77,6 +77,57 @@ export const beatsOf = (source: AudioSource, heard: number) =>
   quartersAtSeconds(heard, source.tempo, source.tempi);
 
 const AGENT_ITEMS = 50;
+/** The tempos a sound may be counted at, in BPM. */
+export const TEMPO_RANGE = [20, 999] as const;
+
+const refuse = (error: string) => ({ error, ok: false as const });
+
+/** Two times closer than this are one, in seconds or beats. */
+const NEAR = 1e-6;
+
+/**
+ * A sound's tempo from a warp map, each marker a second of the sound (its
+ * `source`) heard at a time of the song at `bpm` (its `target`): a tempo for
+ * each stretch between two markers, counted from the sound's own start, and
+ * the beat of the sound the first marker is at, where a clip of it starts.
+ * What `autoWarp` gives a file dropped in becomes this. Pure.
+ */
+export function tempoOfWarp(
+  markers: readonly { source: number; target: number }[],
+  bpm: number
+): Pick<AudioSource, "tempi" | "tempo"> & { offset: number } {
+  const stretches = markers.slice(1).flatMap((marker, index) => {
+    const before = markers[index] as { source: number; target: number };
+    const seconds = marker.source - before.source;
+    return seconds > NEAR
+      ? [
+          {
+            at: (before.target * bpm) / 60,
+            bpm: ((marker.target - before.target) * bpm) / seconds,
+          },
+        ]
+      : [];
+  });
+  const [first] = stretches;
+  const [start] = markers;
+  if (!(first && start)) {
+    return { offset: ((start?.source ?? 0) * bpm) / 60, tempo: bpm };
+  }
+  // The sound's beat at its first marker: its seconds there at the first stretch's tempo.
+  const offset = (start.source * first.bpm) / 60;
+  const shift = offset - first.at;
+  const tempi = stretches
+    .slice(1)
+    .filter(
+      (each, index) => Math.abs(each.bpm - (stretches[index]?.bpm ?? 0)) > NEAR
+    )
+    .map((each) => ({ at: each.at + shift, bpm: each.bpm }));
+  return {
+    offset,
+    tempo: first.bpm,
+    ...(tempi.length > 0 ? { tempi } : {}),
+  };
+}
 const SECONDS = 1000;
 const seconds = (value: number) => Math.round(value * SECONDS) / SECONDS;
 
@@ -126,6 +177,8 @@ export interface Sources {
   /** A source by its id. */
   source: (id: string | undefined) => ClipSource | undefined;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
+  /** Counts a sound's beats at another tempo, from 20 to 999 BPM, its tempo changes with it: what plays it then plays more or less of it in the same beats, in time with the song. One step. */
+  tempo: (id: string, bpm: unknown, origin?: ChangeOrigin) => ModelCallResult;
 }
 
 /**
@@ -272,6 +325,48 @@ export function createSources(options: {
     );
   };
 
+  const tempo: Sources["tempo"] = (id, bpm, origin = {}) => {
+    const found = source(id);
+    if (found?.kind !== "audio") {
+      return refuse(
+        found ? `${id} is notes: it has no tempo.` : `No source is ${id}.`
+      );
+    }
+    if (
+      typeof bpm !== "number" ||
+      !Number.isFinite(bpm) ||
+      bpm < TEMPO_RANGE[0] ||
+      bpm > TEMPO_RANGE[1]
+    ) {
+      return refuse(
+        `A sound's tempo is a number of BPM from ${TEMPO_RANGE[0]} to ${TEMPO_RANGE[1]}. ${JSON.stringify(bpm)} is not.`
+      );
+    }
+    const ratio = bpm / found.tempo;
+    replace(
+      sources.map((each) =>
+        each.id === id
+          ? {
+              ...found,
+              tempo: bpm,
+              ...(found.tempi
+                ? {
+                    tempi: found.tempi.map((change) => ({
+                      ...change,
+                      at: change.at * ratio,
+                      bpm: change.bpm * ratio,
+                    })),
+                  }
+                : {}),
+            }
+          : each
+      ),
+      origin,
+      "tempo"
+    );
+    return { ok: true, tempo: bpm };
+  };
+
   const setSound: Sources["setSound"] = (id, sound, origin = {}) => {
     const found = source(id);
     if (found?.kind !== "audio") {
@@ -402,12 +497,15 @@ export function createSources(options: {
   return {
     add,
     agent: {
-      actions: [],
-      call: () => ({
-        error:
-          "The sources are a reading: a clip's notes are edited in the clip view.",
-        ok: false,
-      }),
+      actions: ["tempo"],
+      call: (action, args, origin) =>
+        action === "tempo"
+          ? tempo(String(args[0]), args[1], origin)
+          : {
+              error:
+                "A clip's notes are edited in the clip view; a sound's tempo is set by `tempo`.",
+              ok: false,
+            },
       component: "sources",
       read: () => {
         const chosen = new Set(sequence.selection());
@@ -438,6 +536,7 @@ export function createSources(options: {
     setNotes,
     setSound,
     source,
+    tempo,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

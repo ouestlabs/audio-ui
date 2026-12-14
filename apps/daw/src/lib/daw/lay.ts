@@ -2,11 +2,18 @@ import type { ArrangementSession } from "@/lib/arrangement-session";
 import type { Score } from "@/lib/daw/scores";
 import { partInstrument, scoreSource } from "@/lib/daw/scores";
 import { drumKit } from "@/lib/drum-kit";
+import { analyzeBeat, autoWarp } from "@/lib/engine/analysis";
 import type { DeviceChains } from "@/lib/models/chain";
 import { DRUM_RACK_DEVICE } from "@/lib/models/chain/rack";
 import { lengthenTo } from "@/lib/models/meter";
 import type { ChangeOrigin } from "@/lib/models/parameter";
-import type { AudioSource, SourceKind } from "@/lib/models/sources";
+import type { Item } from "@/lib/models/sequence";
+import {
+  type AudioSource,
+  lengthOf,
+  type SourceKind,
+  tempoOfWarp,
+} from "@/lib/models/sources";
 
 const BY_POINTER: ChangeOrigin = { source: "pointer" };
 
@@ -44,7 +51,7 @@ export function addTrack(
 /** A clip from `at` on `track`: the arrangement grows to hold it. */
 function layClip(
   session: ArrangementSession,
-  clip: { length: number; name: string; source: string },
+  clip: Pick<Item, "length" | "name" | "offset" | "source" | "warp">,
   track: string,
   at: number,
   origin: ChangeOrigin
@@ -62,6 +69,36 @@ export interface Decoded {
   name: string;
 }
 
+/**
+ * How a sound plays in the song: in time, in Beats from its first beat, when
+ * `warp` asks it and its tempo can be told (CLP-019); else as recorded, its
+ * beats the song's. Its tempo, where its clip starts in it, and its warp.
+ */
+export function soundTiming(
+  sound: Decoded,
+  rate: number,
+  song: { beatsPerBar: number; bpm: number },
+  warp: boolean
+): Pick<AudioSource, "tempi" | "tempo"> & {
+  offset: number;
+  warp?: "beats";
+} {
+  const seconds = (sound.channels[0]?.length ?? 0) / rate;
+  const read = warp ? analyzeBeat(sound.channels, rate) : undefined;
+  const found =
+    read &&
+    autoWarp({
+      beatsPerBar: song.beatsPerBar,
+      duration: seconds,
+      estimate: read.estimate,
+      tempo: song.bpm,
+      transients: read.transients,
+    });
+  return found
+    ? { ...tempoOfWarp(found.warp, song.bpm), warp: "beats" }
+    : { offset: 0, tempo: song.bpm };
+}
+
 /** A sound of the project, and its clip from `at` on `track`; what the clip lasts, in beats. */
 export function laySound(
   session: ArrangementSession,
@@ -69,23 +106,29 @@ export function laySound(
   track: string,
   at: number,
   rate: number,
+  timing: ReturnType<typeof soundTiming>,
   origin: ChangeOrigin = BY_POINTER
 ): number {
-  const { bpm } = session.transport.state();
+  const { offset, warp, ...counted } = timing;
   const source: AudioSource = {
     channels: sound.channels,
     id: shortId("sound"),
     kind: "audio",
     name: sound.name,
     rate,
-    // Counted at the song's tempo: a second of it is as many beats as a second of the song.
-    tempo: bpm,
+    ...counted,
   };
-  const length = ((sound.channels[0]?.length ?? 0) / rate) * (bpm / 60);
+  const length = lengthOf(source) - offset;
   session.sources.add(source, origin);
   layClip(
     session,
-    { length, name: sound.name, source: source.id },
+    {
+      length,
+      name: sound.name,
+      source: source.id,
+      ...(offset > 0 ? { offset } : {}),
+      ...(warp ? { warp } : {}),
+    },
     track,
     at,
     origin

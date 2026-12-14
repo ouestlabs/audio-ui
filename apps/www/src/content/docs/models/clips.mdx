@@ -4,3 +4,19 @@ description: "The clips of an arrangement as one model: moved, trimmed, split, f
 ---
 
 <Module from="@/lib/models/clips" />
+
+## A sound at another tempo
+
+A sound is counted at a tempo of its own (`AudioSource.tempo`, and its `tempi`): how many of the song's beats a second of it lasts, so it plays in time with the song. How it plays at another speed than it was recorded is its clip's `warp`:
+
+- `repitch`, the default: its pitch moves with its speed, as a turntable's.
+- `beats`: slices of it, each where its beat falls, their attacks as recorded. For drums and grooves.
+- `tones`: grains that keep a held note's pitch and level. For a voice, a pad.
+
+```ts
+clips.warp("beats", ["groove"]); // one step of undo
+clips.transpose(-2, ["groove"]); // in Beats or Tones, its speed kept
+sources.tempo("groove", 98); // its beats counted at 98 BPM
+```
+
+`tempoOfWarp(markers, bpm)` turns a warp map, such as `autoWarp` reads from a file (`@/lib/engine/analysis`), into the tempo, the tempo changes and the beat its clip starts on.

@@ -1,5 +1,6 @@
 import type { ParameterDescriptor } from "@/engine/device";
 import { noteName, parseNote } from "@/engine/pitch";
+import type { WarpMode } from "@/engine/playback";
 import { DEFAULT_TEMPO } from "@/engine/time";
 import { dragStep } from "../gesture";
 import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
@@ -200,6 +201,8 @@ export interface Item {
   value?: number;
   /** How hard a step or a note plays, above 0 and up to 1. */
   velocity?: number;
+  /** How a clip of sound plays at another tempo than its recording's: with its pitch moving with its speed (`repitch`, the default), in slices that keep its attacks (`beats`), or in grains that keep a held note (`tones`). */
+  warp?: WarpMode;
 }
 
 /** A row of steps or a track of clips: the id its items hold, and the name a person and an agent use. */
