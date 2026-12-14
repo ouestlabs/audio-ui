@@ -18,5 +18,13 @@ const stop = agent.register(cutoff);
 await agent.act({ steps: [{ action: "set", args: ["2 kHz"], ref: "Cutoff" }] });
 agent.snapshot(); // every model, as an agent reads it
 
-registerModelTools(agent); // the same, as WebMCP tools of the page
+const stopTools = registerModelTools(agent);
 ```
+
+Call `stopTools()` and `stop()` when the demo unmounts.
+
+## Check the controls and the tools
+
+Open the [Knob demo](/docs/components/base/knob), focus **Level**, then press Right Arrow and Left Arrow. The value should move by one step and return to where it started. A [browser sandbox](https://cloudbrowser.tv/browser-sandbox) can repeat this keyboard check on the public demo in a fresh Chrome session.
+
+To check tool registration on a page that calls `registerModelTools`, use a test browser with [WebMCP enabled](https://developer.chrome.com/docs/ai/webmcp). Open **Application → WebMCP** in Chrome DevTools and look for `snapshot`, `act` and `query`. Run `snapshot` to find the registered model, run `act` with the step above, then run `snapshot` again to see the new value. Check that the tools disappear when the demo unmounts.
