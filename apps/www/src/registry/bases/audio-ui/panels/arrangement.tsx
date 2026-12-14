@@ -895,19 +895,29 @@ function soundEdit(
 /** A gain said with its sign: +3.0, -6.0. */
 const SIGNED: Intl.NumberFormatOptions = { signDisplay: "exceptZero" };
 
-/** The numbers a clip's bar sets: a sound's gain, in dB, and how far notes are transposed, in semitones. */
+/** The numbers a clip's bar sets: a sound's gain, in dB, how far notes are transposed, in semitones, and how much they swing, in percent. */
 const CLIP_NUMBERS = {
   gain: {
     label: "Gain",
     precision: 1,
     range: GAIN_RANGE,
+    signed: true,
     step: 0.1,
     unit: "dB",
+  },
+  swing: {
+    label: "Swing",
+    precision: 0,
+    range: [0, 100],
+    signed: false,
+    step: 1,
+    unit: "%",
   },
   transpose: {
     label: "Transpose",
     precision: 0,
     range: TRANSPOSE_RANGE,
+    signed: true,
     step: 1,
     unit: "st",
   },
@@ -937,7 +947,7 @@ function ClipNumber({
     sequence.get,
     sequence.get
   );
-  const { label, precision, range, step, unit } = CLIP_NUMBERS[field];
+  const { label, precision, range, signed, step, unit } = CLIP_NUMBERS[field];
   const id = clipView.shown()?.id;
   const value = items.find((item) => item.id === id)?.[field] ?? 0;
   const [moving, setMoving] = useState<number | null>(null);
@@ -953,7 +963,7 @@ function ClipNumber({
   return (
     <ParameterField
       className={CLIP_NUMBER_CLASS}
-      format={SIGNED}
+      format={signed ? SIGNED : undefined}
       label={label}
       max={range[1]}
       min={range[0]}
@@ -1030,6 +1040,70 @@ function WarpMenu({
               value={each.value}
             >
               {each.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The steps a clip of notes swings by, as its menu names them. */
+const SWING_STEPS = [
+  { label: "1/16", name: "Sixteenths", value: "0.25" },
+  { label: "1/8", name: "Eighths", value: "0.5" },
+] as const;
+
+/** The step the clip's notes swing by, sixteenths or eighths, as a menu in its bar, one step of undo. */
+function SwingStepMenu({
+  clipView,
+  clips,
+  sequence,
+}: {
+  clipView: ClipView;
+  clips: Clips;
+  sequence: Sequence;
+}) {
+  const clip = useShownClip(clipView, sequence);
+  const shown =
+    SWING_STEPS.find((each) => Number(each.value) === clip?.swingStep) ??
+    SWING_STEPS[0];
+  const pick = useCallback(
+    (value: string) => {
+      if (clip) {
+        clips.swing(
+          clip.swing ?? 0,
+          [clip.id],
+          { source: "mouse" },
+          Number(value)
+        );
+      }
+    },
+    [clip, clips]
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Swing by: ${shown.name}`}
+        className={CLIP_LOOP_CLASS}
+        data-agent-hidden=""
+      >
+        {shown.label}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        aria-label="Swing by"
+        className="w-auto min-w-40"
+        data-agent-hidden=""
+      >
+        <DropdownMenuRadioGroup onValueChange={pick} value={shown.value}>
+          {SWING_STEPS.map((each) => (
+            <DropdownMenuRadioItem
+              closeOnSelect
+              key={each.value}
+              value={each.value}
+            >
+              {each.name}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
@@ -1462,12 +1536,25 @@ function ClipPanel({
           <span className={CLIP_DETAIL_CLASS}>{said.detail}</span>
         </button>
         {state.open && said.notes ? (
-          <ClipNumber
-            clips={clips}
-            clipView={clipView}
-            field="transpose"
-            sequence={sequence}
-          />
+          <>
+            <ClipNumber
+              clips={clips}
+              clipView={clipView}
+              field="transpose"
+              sequence={sequence}
+            />
+            <ClipNumber
+              clips={clips}
+              clipView={clipView}
+              field="swing"
+              sequence={sequence}
+            />
+            <SwingStepMenu
+              clips={clips}
+              clipView={clipView}
+              sequence={sequence}
+            />
+          </>
         ) : null}
         <div
           className={NOTE_TOOLS_CLASS}

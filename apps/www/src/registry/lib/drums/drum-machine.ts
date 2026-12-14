@@ -42,6 +42,7 @@ import {
   type SequenceSpec,
 } from "@/models/sequence";
 import { createLevels, type Levels } from "@/models/signal/levels";
+import { swungTime } from "@/models/time";
 import { createTracks, type Tracks } from "@/models/tracks";
 import {
   createTransport,
@@ -2174,19 +2175,6 @@ export function createKit(
     transport,
     velocity: createParameter(VELOCITY, { confirm }),
   };
-}
-
-/**
- * Where `time` plays once swung on steps `step` long: the even steps stay,
- * the odd ones are pushed late by `amount` of a third of a step, and the time
- * between moves in a straight line, so no two notes ever change places.
- */
-export function swungTime(time: number, step: number, amount: number): number {
-  if (amount <= 0 || step <= 0) {
-    return time;
-  }
-  const phase = (time / step) % 2;
-  return time + ((amount * step) / 3) * (phase <= 1 ? phase : 2 - phase);
 }
 
 /** Where the step `item` is heard, in beats, at `swing` (0 to 100): an off-beat sixteenth late by as much as a third of a step. */

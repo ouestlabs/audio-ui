@@ -1613,6 +1613,7 @@
     "package": "@audio-ui/engine-pitch",
     "usedBy": [
       "keys-instrument",
+      "models-clip-view",
       "models-note-editor",
       "models-sequence",
       "models-signal",
@@ -4210,11 +4211,18 @@
         "kind": "const",
         "name": "placesOf",
         "summary": "The places of one signature, from the start to the end."
+      },
+      {
+        "kind": "function",
+        "name": "swungTime",
+        "summary": "Where `time` plays once swung on steps `step` long: the even steps stay, the odd ones are pushed late by `amount` of a third of a step, and the time between moves in a straight line, so no two notes ever change places."
       }
     ],
     "from": "@/lib/models/time",
     "package": "@audio-ui/models-time",
-    "usedBy": []
+    "usedBy": [
+      "drum-machine"
+    ]
   },
   {
     "audiojs": [],

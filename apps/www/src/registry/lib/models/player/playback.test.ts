@@ -206,6 +206,28 @@ describe("the notes a track plays", () => {
     expect(notes.map((note) => note.pitch)).toEqual([65, 127]);
   });
 
+  it("plays a swung clip's notes on its off-beats late, on the song's grid, by up to a third of a step", () => {
+    const notesOf = () => [
+      { at: 0, length: 0.25, pitch: 60, velocity: 0.5 },
+      { at: 0.25, length: 0.25, pitch: 62, velocity: 0.5 },
+      { at: 0.5, length: 0.5, pitch: 64, velocity: 0.5 },
+    ];
+    const swung = notesOfTrack(
+      [clip({ lane: "keys", start: 4, swing: 100 })],
+      "keys",
+      { notesOf }
+    );
+    expect(swung.map((note) => note.start)).toEqual([4, 4.25 + 0.25 / 3, 4.5]);
+    expect(swung[0]?.end).toBeCloseTo(4.25 + 0.25 / 3, 9);
+    // By eighths, the second eighth moves and the sixteenth between stays put.
+    const eighths = notesOfTrack(
+      [clip({ lane: "keys", swing: 100, swingStep: 0.5 })],
+      "keys",
+      { notesOf }
+    );
+    expect(eighths[2]?.start).toBeCloseTo(0.5 + 0.5 / 3, 9);
+  });
+
   it("plays no deactivated note, and says how likely each one plays and how far its velocity strays", () => {
     const notes = notesOfTrack([clip({ lane: "keys" })], "keys", {
       notesOf: () => [

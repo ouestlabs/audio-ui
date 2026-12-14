@@ -20,3 +20,15 @@ sources.tempo("groove", 98); // its beats counted at 98 BPM
 ```
 
 `tempoOfWarp(markers, bpm)` turns a warp map, such as `autoWarp` reads from a file (`@/lib/engine/analysis`), into the tempo, the tempo changes and the beat its clip starts on.
+
+## A clip of notes that swings
+
+`swing(amount, clips, origin, step)` plays a clip's notes on the off-beats late, from 0 (straight) to 100, where an off-beat plays a third of a step late. `step` is the step that swings: `0.25`, sixteenths, or `0.5`, eighths; left out, each clip keeps its own. The notes stay where they are written: the player moves what it plays (`swungTime` in `@/lib/models/time`).
+
+```ts
+clips.swing(60, ["groove"]); // one step of undo
+clips.swing(60, ["groove"], {}, 0.5); // by eighths
+clips.swing(0, ["groove"]); // straight again
+```
+
+A clip of notes also keeps its scale (`Item.scale`): the [clip view](/docs/models/clip-view) lights it on its rows as it shows the clip, and writes the one lit there back on it.

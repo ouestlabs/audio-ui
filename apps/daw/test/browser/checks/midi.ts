@@ -8,6 +8,7 @@ import {
   dropFile,
   laneIds,
   open,
+  waitSaved,
 } from "../helpers";
 
 /** A MIDI file of one part: two chords' roots, a bar each at 120 BPM. */
@@ -24,6 +25,9 @@ const CHORDS = {
 };
 
 const LANES = 6;
+/** The scale button of the note bar, its scale out or lit. */
+const SCALE_OFF = /^Scale, .+, off$/;
+const SCALE_ON = /^Scale, [^,]+$/;
 
 /** Whether the clip named `name` lies on the lane of `track`, and how far from its start, in px. */
 const clipOn = (
@@ -115,5 +119,50 @@ export const checks: Checks = {
         (await laneIds(page)).length === LANES + 1,
         "a track is added for the part"
       );
+    },
+  "MID-010: a clip of notes keeps its swing, the step it swings by and its scale, lit again as it is shown":
+    async (browser) => {
+      const page = await open(browser);
+      const shown = async () => {
+        const clip = await page
+          .locator('[data-slot="timeline-clip"]', { hasText: "Chords" })
+          .boundingBox();
+        assert(clip, "the MIDI file has a clip");
+        await page.mouse.click(
+          clip.x + Math.min(20, clip.width / 2),
+          clip.y + 6
+        );
+        const view = page.locator("[data-clip-view]");
+        if ((await view.getAttribute("data-open")) === null) {
+          await page.locator('[data-clip-view-action="toggle"]').click();
+        }
+        return view;
+      };
+      await dropFile(page, "[data-add-track]", CHORDS);
+      await page.locator("[data-track-label]", { hasText: "Chords" }).waitFor();
+      let view = await shown();
+      const swing = view.getByLabel("Swing", { exact: true });
+      await swing.fill("60");
+      await swing.press("Enter");
+      await view.getByRole("button", { name: "Swing by: Sixteenths" }).click();
+      await page.getByRole("menuitemradio", { name: "Eighths" }).click();
+      await view.getByRole("button", { name: SCALE_OFF }).click();
+      await page.getByRole("menuitemcheckbox", { name: "Show scale" }).click();
+      await page.keyboard.press("Escape");
+      const lit = await view
+        .getByRole("button", { name: SCALE_ON })
+        .getAttribute("aria-label");
+      await waitSaved(page);
+      await page.reload();
+      await page.waitForSelector("[data-track]", { timeout: 30_000 });
+      view = await shown();
+      assert(
+        (await view.getByLabel("Swing", { exact: true }).inputValue()) === "60",
+        "the clip swings by 60% again"
+      );
+      await view.getByRole("button", { name: "Swing by: Eighths" }).waitFor();
+      await view
+        .getByRole("button", { exact: true, name: lit ?? "" })
+        .waitFor();
     },
 };

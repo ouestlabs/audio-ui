@@ -1,3 +1,4 @@
+import type { Scale } from "@/engine/pitch";
 import { DEFAULT_TEMPO } from "@/engine/time";
 import { dragStep } from "../gesture";
 import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
@@ -111,6 +112,14 @@ const NONE: readonly Item[] = [];
 /** The pitches a clip's notes take: a piano's keys. */
 const RANGE = { max: 108, min: 21 };
 
+/** What lights a clip's scale on its rows as it is shown: a change no clip takes back. */
+const FOLLOWED = "clip";
+
+/** Whether a clip's scale and the one lit are the same, none and none too. */
+const sameScale = (a: Scale | undefined, b: Scale | null) =>
+  (a ?? null) === b ||
+  (a !== undefined && b !== null && a.name === b.name && a.root === b.root);
+
 /**
  * What shows the clip selected, under an arrangement, with no framework and no
  * DOM: open or closed, and the clip shown, the selection's first while it is
@@ -201,8 +210,21 @@ export function createClipView(options: {
   /** The source's notes last put in `notes`. */
   let synced: readonly Item[] | undefined;
 
+  /** Lights the scale of the clip shown on the rows, none for a clip with none: an undo of it too. */
+  const lightScale = () => {
+    const clip = shown();
+    const lit = editor.tools.get().scale;
+    if (clip && midiOf(clip) && !sameScale(clip.scale, lit)) {
+      editor.tools.scale(clip.scale ?? null, {
+        reason: FOLLOWED,
+        source: "programmatic",
+      });
+    }
+  };
+
   /** Puts the source's notes in `notes`, when they are not the ones there, and spreads its length across the roll. */
   const sync = () => {
+    lightScale();
     notesAxis.setDuration(lengthNow());
     if (busy) {
       return;
@@ -367,6 +389,23 @@ export function createClipView(options: {
       }
     }),
     sources.subscribe(sync),
+    // A scale lit or put out while a clip of notes is shown is its own, one step.
+    editor.tools.subscribe((change) => {
+      const clip = shown();
+      const lit = editor.tools.get().scale;
+      if (
+        change.type !== "commit" ||
+        change.reason === FOLLOWED ||
+        !(clip && midiOf(clip)) ||
+        sameScale(clip.scale, lit)
+      ) {
+        return;
+      }
+      sequence.edit(
+        [{ fields: { scale: lit ?? undefined }, id: clip.id, type: "set" }],
+        { reason: "scale", source: change.source }
+      );
+    }),
   ];
 
   /** The clip shown and its source, or why there is none to `verb` it in. */
