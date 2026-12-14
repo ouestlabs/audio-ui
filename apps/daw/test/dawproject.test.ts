@@ -214,6 +214,24 @@ describe("PRJ-008 DAWproject", () => {
     ]);
   });
 
+  test("AUT-005: the automation of a track's devices is left out, and said once", () => {
+    const point = { length: 0, start: 0, value: 4 };
+    const { report } = writeDawproject(
+      {
+        ...SONG,
+        points: [
+          { ...point, id: "a", lane: "keys/device:device-2:ratio" },
+          { ...point, id: "b", lane: "keys/device:device-2:thresholdDb" },
+        ],
+      },
+      0,
+      SOUNDS
+    );
+    expect(report.filter((line) => line.includes("automation"))).toEqual([
+      "Keys: the automation of its devices left out",
+    ]);
+  });
+
   test("the automation of volumes, pans and sends comes back on its lanes", () => {
     const { data } = roundTrip().read;
     const drums = trackNamed(data, "Drums");

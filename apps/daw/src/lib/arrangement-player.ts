@@ -1,4 +1,5 @@
 import { dbToGain } from "@/lib/engine/analysis";
+import type { ParameterDescriptor, ParameterValue } from "@/lib/engine/device";
 import {
   arrangementFrame,
   type PlaybackState,
@@ -8,6 +9,8 @@ import {
   toFrames,
 } from "@/lib/engine/playback";
 import type { Automation } from "@/lib/models/automation";
+import { numberAt, valueOfNumber } from "@/lib/models/automation/line";
+import { ofDevice, withValues } from "@/lib/models/chain/parameters";
 import {
   DRUM_RACK_DEVICE,
   INSTRUMENT_RACK_DEVICE,
@@ -32,11 +35,16 @@ import {
   timeMapOf,
 } from "@/lib/models/player/playback";
 import type { NoteEvent } from "@/lib/models/recording";
-import type { Sequence } from "@/lib/models/sequence";
+import type { Item, Sequence } from "@/lib/models/sequence";
 import type { Levels } from "@/lib/models/signal/levels";
 import type { AudioSource, Sources } from "@/lib/models/sources";
 import { notesIn } from "@/lib/models/sources/played";
-import { playedLane, type Track, type Tracks } from "@/lib/models/tracks";
+import {
+  automationLaneId,
+  playedLane,
+  type Track,
+  type Tracks,
+} from "@/lib/models/tracks";
 import type { Countdown, Transport } from "@/lib/models/transport";
 import {
   type ClipPlayer,
@@ -122,6 +130,8 @@ const ROOM_SECONDS = 1.6;
 const ROOM_SEND = 0.45;
 /** A track's way to the output: what plays into it, its low-pass, gain and pan, and its send to the room. */
 interface Strip {
+  /** The values its devices' automation gave them last, by parameter: what they play in place of their own. */
+  automated: ReadonlyMap<string, ParameterValue>;
   /** Its chain as it was made: the devices that play, in order. A change makes the strip again. */
   chain: string;
   cutoff?: BiquadFilterNode;
@@ -148,6 +158,25 @@ interface PlacedDevice {
   /** Resolves once its engines are in the graph. */
   ready: () => Promise<unknown>;
   update: (device: TrackDevice) => void;
+}
+
+/** No automation of a device. */
+const NOTHING: ReadonlyMap<string, ParameterValue> = new Map();
+
+/** Whether two sets of automated values say the same. */
+const sameValues = (
+  a: ReadonlyMap<string, ParameterValue>,
+  b: ReadonlyMap<string, ParameterValue>
+) => a.size === b.size && [...a].every(([id, value]) => b.get(id) === value);
+
+/** A track's parameters as its strip plays them: its own, and the ones of its devices a line or a hand moves, each with its lane and its points. */
+interface PlayedParameters {
+  devices: readonly {
+    lane: string;
+    parameter: ParameterDescriptor;
+    points: readonly Item[];
+  }[];
+  own: readonly ParameterDescriptor[];
 }
 
 /** A rack with nothing in it, for a rack device that holds none. */
@@ -482,6 +511,7 @@ export function createArrangementPlayer(models: {
     }
     const sound = soundOf(audio, track, input, engines);
     return {
+      automated: NOTHING,
       cutoff,
       gain,
       input,
@@ -610,18 +640,70 @@ export function createArrangementPlayer(models: {
     }
   };
 
-  /** A device changed is heard on its engine, the chain kept: a state, a rack's chains or macros. */
+  /** A device changed is heard on its engine, the chain kept: a state, a rack's chains or macros, under what its automation says. */
   const retune = (list: readonly Track[]) => {
     for (const track of list) {
       const strip = strips.get(track.id);
       for (const each of track.devices ?? []) {
         const placed = strip?.engines.get(each.id);
-        if (placed && placed.device !== each) {
-          placed.update(each);
+        if (strip && placed && placed.device !== each) {
+          placed.update(withValues(each, strip.automated));
           placed.device = each;
         }
       }
     }
+  };
+
+  // What each track's automation can move, read again when its points, its hands or the tracks change.
+  let moved = new Map<string, PlayedParameters>();
+  const playedOf = (track: Track): PlayedParameters => {
+    const kept = moved.get(track.id);
+    if (kept) {
+      return kept;
+    }
+    const parameters = tracks.parameters(track);
+    const played: PlayedParameters = {
+      devices: parameters.flatMap((parameter) => {
+        if (!ofDevice(parameter.id)) {
+          return [];
+        }
+        const lane = automationLaneId(track.id, parameter.id);
+        const points = automation.points(lane);
+        return points.length > 0 || automation.held(lane) !== undefined
+          ? [{ lane, parameter, points }]
+          : [];
+      }),
+      own: parameters.filter((parameter) => !ofDevice(parameter.id)),
+    };
+    moved.set(track.id, played);
+    return played;
+  };
+
+  /** A strip's devices where their automation stands at `beat`, each engine told only of what changed. */
+  const automate = (strip: Strip, played: PlayedParameters, beat: number) => {
+    if (played.devices.length === 0 && strip.automated.size === 0) {
+      return;
+    }
+    const values = new Map(
+      played.devices.map(({ lane, parameter, points }) => [
+        parameter.id,
+        valueOfNumber(
+          parameter,
+          automation.held(lane) ?? numberAt(points, beat, parameter)
+        ),
+      ])
+    );
+    if (sameValues(values, strip.automated)) {
+      return;
+    }
+    for (const placed of strip.engines.values()) {
+      const before = withValues(placed.device, strip.automated);
+      const now = withValues(placed.device, values);
+      if (now !== before) {
+        placed.update(now);
+      }
+    }
+    strip.automated = values;
   };
 
   /** Whether a strip is no longer its track's: the track gone, or of another kind, or its chain changed. */
@@ -730,9 +812,11 @@ export function createArrangementPlayer(models: {
       if (!strip) {
         continue;
       }
+      const played = playedOf(track);
+      automate(strip, played, beat);
       const levels = mixAt(
         track,
-        tracks.parameters(track),
+        played.own,
         automation.points,
         tracks.heard(track.id),
         beat,
@@ -1128,10 +1212,14 @@ export function createArrangementPlayer(models: {
     sequence.subscribe(soon),
     sources.subscribe(soon),
     tracks.subscribe(() => {
+      moved = new Map();
       soon();
       queueMicrotask(mix);
     }),
-    automation.subscribe(() => queueMicrotask(mix)),
+    automation.subscribe(() => {
+      moved = new Map();
+      queueMicrotask(mix);
+    }),
     volume?.subscribe(() => bus?.setVolume(levelOf())) ?? (() => undefined),
   ];
 

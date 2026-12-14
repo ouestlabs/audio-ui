@@ -20,6 +20,7 @@ import { sampleFileName } from "@/lib/daw/project-file";
 import { describeDevice } from "@/lib/device-library";
 import type { ParameterValue } from "@/lib/engine/device";
 import { decodeAudioChannels, encodeAudio } from "@/lib/engine/files";
+import { ofDevice } from "@/lib/models/chain/parameters";
 import type { TrackDevice } from "@/lib/models/chain/rack";
 import {
   CLIP_COLORS,
@@ -493,7 +494,11 @@ function writeAutomation(
   return [...byParameter].flatMap(([parameter, list]) => {
     const target = targetOf(track.id, parameter);
     if (!target) {
-      report.push(`${track.name}: the automation of ${parameter} left out`);
+      const said = `${track.name}: the automation of ${ofDevice(parameter) ? "its devices" : parameter} left out`;
+      // Once for every line of its devices.
+      if (!report.includes(said)) {
+        report.push(said);
+      }
       return [];
     }
     return [

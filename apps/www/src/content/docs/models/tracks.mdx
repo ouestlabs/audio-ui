@@ -20,3 +20,18 @@ tracksIn(tracks.get(), id); // the tracks in a group, at any depth
 - `fold` hides a folded group's tracks from the views (`tracksFoldedIn`). They still play.
 - `heard` follows the groups: a muted group silences its tracks, a soloed one lets them be heard, and a soloed track keeps its groups heard.
 - A return goes in no group.
+
+## The parameters of its devices
+
+Given `describe`, a track's automation can be of the parameters of its devices too. `describeDevice`, of the [device library](/docs/lib/device-library), says what each is.
+
+```ts
+const tracks = createTracks({ automation, describe: describeDevice, sequence });
+
+tracks.parameters(track); // the track's own, then its devices'
+tracks.parameterGroups(track); // its devices', by device, a rack's holding those in it
+```
+
+- Each is named after its device: `"Delay Mix"`, `"Delay 2 Mix"`, and `"Kick Drum Synth Decay"` for a device in a rack. A rack's macros are parameters of the rack, in percent.
+- `setValue` sets the device itself, and a lane with no line shows where the device stands.
+- A device taken off the chain takes its lines with it, in the same step of undo.

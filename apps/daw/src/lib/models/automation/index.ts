@@ -1,5 +1,6 @@
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import { takesOf } from "@/lib/engine/device";
+import { ofDevice } from "../chain/parameters";
 import { type Clipboard, type Copied, tracksFor } from "../clipboard";
 import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
@@ -18,6 +19,7 @@ import {
 import {
   AUTOMATION_SHAPES,
   type AutomationShape,
+  defaultNumber,
   heldBetween,
   heldTolerance,
   lineOf,
@@ -147,7 +149,7 @@ export interface Automation {
   end: () => void;
   /** Takes the points out of the stretch selected on automation lanes, a point left at each edge with the line's value there. */
   erase: (origin?: ChangeOrigin) => ModelCallResult;
-  /** Starts carrying the points with the clips that move, the `clips` given, and gives what stops it: a host calls it once mounted, so a model made and dropped carries nothing. */
+  /** Starts carrying the points with the clips that move, the `clips` given, and playing a device's parameter by hand once it is set, its line overridden, or written while the automation writes; gives what stops it: a host calls it once mounted, so a model made and dropped follows nothing. */
   follow: () => () => void;
   /** How a lane plays now: its line, overridden, written by a control held, or let go latched (`handOf`). */
   hand: (lane: string) => AutomationHand;
@@ -250,6 +252,8 @@ const FLAT = 0.005;
 const NEAR = 1e-6;
 /** How often a control held writes where the transport is, in milliseconds, though it does not move. */
 const WRITE_EVERY = 20;
+/** How long after its last move the knob of a device that writes is let go, in milliseconds. */
+const TURNED = 300;
 
 /** The reasons of a change of the clips that is not a move a person or an agent made: undo and redo put the points back themselves, a time command moves them itself. */
 const KEEPS_POINTS = new Set([
@@ -328,7 +332,6 @@ export function createAutomation(options: {
     source: origin.source ?? ("programmatic" as Source),
   });
 
-  /** Every lane there can be, a track's parameters each, in their order. */
   /** A track's lane of a parameter, with the height it is given by hand. */
   const laneFor = (
     track: Track,
@@ -342,12 +345,23 @@ export function createAutomation(options: {
       track,
     };
   };
-  const every = (): AutomationLane[] =>
-    tracks
-      .get()
-      .flatMap((track) =>
-        tracks.parameters(track).map((parameter) => laneFor(track, parameter))
-      );
+  let everyKept: { lanes: readonly AutomationLane[]; of: readonly Track[] } = {
+    lanes: [],
+    of: [],
+  };
+  /** Every lane there can be, a track's parameters each, in their order: read often, worked out once a list of tracks. */
+  const every = (): readonly AutomationLane[] => {
+    const now = tracks.get();
+    if (everyKept.of !== now) {
+      everyKept = {
+        lanes: now.flatMap((track) =>
+          tracks.parameters(track).map((parameter) => laneFor(track, parameter))
+        ),
+        of: now,
+      };
+    }
+    return everyKept.lanes;
+  };
   const labelOf = (lane: AutomationLane) =>
     automationLabel(lane.track, lane.parameter);
   const points: Automation["points"] = (lane) => lineOf(sequence.get(), lane);
@@ -378,7 +392,7 @@ export function createAutomation(options: {
       const owner = tracks.trackOf(track);
       const found = owner ? parameterOf(owner, parameter) : undefined;
       return list.find(
-        (each) => each.track.id === owner?.id && each.parameter === found
+        (each) => each.track.id === owner?.id && each.parameter.id === found?.id
       );
     }
     if (typeof asked !== "string") {
@@ -1868,6 +1882,57 @@ export function createAutomation(options: {
     });
   };
 
+  /** The controls of devices turned while they write, each let go once it has not moved for a moment: nothing says when a hand leaves one. */
+  const turning = new Map<string, ReturnType<typeof setTimeout>>();
+  const letGoSoon = (lane: string, origin: ChangeOrigin) => {
+    clearTimeout(turning.get(lane));
+    turning.set(
+      lane,
+      setTimeout(() => {
+        turning.delete(lane);
+        release(lane, origin);
+      }, TURNED)
+    );
+  };
+  /** The devices' parameters a change of the tracks moved, each lane with where it stands now. */
+  const turnedIn = (change: ModelChange) =>
+    (change.value as readonly Track[]).flatMap((track) => {
+      const before = (change.previous as readonly Track[]).find(
+        (each) => each.id === track.id
+      );
+      if (!before || before.devices === track.devices) {
+        return [];
+      }
+      const stood = new Map(
+        tracks.parameters(before).map((each) => [each.id, defaultNumber(each)])
+      );
+      return tracks.parameters(track).flatMap((parameter) => {
+        const now = defaultNumber(parameter);
+        const was = stood.get(parameter.id);
+        return ofDevice(parameter.id) && was !== undefined && was !== now
+          ? [{ lane: automationLaneId(track.id, parameter.id), now }]
+          : [];
+      });
+    });
+  /** A device's parameter set, its knob turned or by an agent: played by hand in place of its line, and written while the automation writes. */
+  const followDevices = (change: ModelChange) => {
+    if (change.type !== "change") {
+      return;
+    }
+    const origin = { source: change.source };
+    // Undone, what was played by hand goes back with the device; nothing is taken over.
+    const back = KEEPS_POINTS.has(change.reason);
+    for (const { lane, now } of turnedIn(change)) {
+      if (back && handPlayed.has(lane) && !holds.has(lane)) {
+        handPlayed.set(lane, now);
+        tell(toldAs(origin, "override"), undefined, now);
+      } else if (!back && (writes() || points(lane).length > 0)) {
+        touch(lane, now, origin);
+        letGoSoon(lane, origin);
+      }
+    }
+  };
+
   /** The lane the keys are on and their point: a view tells it, an agent reads it. */
   let editing: { lane: string; point?: string } | undefined;
   /** What `edit` names: a lane and one of its points, nothing, or why not. */
@@ -2179,7 +2244,22 @@ export function createAutomation(options: {
       sequence.end();
     },
     erase,
-    follow: () => options.clips?.subscribe(followClips) ?? (() => undefined),
+    follow: () => {
+      const stops = [
+        options.clips?.subscribe(followClips),
+        tracks.subscribe(followDevices),
+      ];
+      return () => {
+        for (const stop of stops) {
+          stop?.();
+        }
+        for (const [lane, timer] of turning) {
+          clearTimeout(timer);
+          turning.delete(lane);
+          release(lane);
+        }
+      };
+    },
     hideLane,
     id: options.id ?? "automation",
     label: options.label ?? "Automation",

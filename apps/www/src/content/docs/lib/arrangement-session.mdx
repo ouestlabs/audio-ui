@@ -11,6 +11,7 @@ description: "An arrangement's models made together from its data: the clips and
 
 ```ts
 import { createArrangementSession } from "@/lib/arrangement-session";
+import { describeDevice } from "@/lib/device-library";
 import { webAudio } from "@/lib/web-audio";
 
 const session = createArrangementSession({
@@ -24,6 +25,7 @@ const session = createArrangementSession({
       { id: "keys", kind: "midi", name: "Keys" },
     ],
   },
+  describe: describeDevice, // what a device is, so its parameters can be automated
   input, // what a recording takes in: a RecordInput
   notes, // the notes it takes in: a NoteInput
   parameters: [volume, pan], // what every track's automation can be of

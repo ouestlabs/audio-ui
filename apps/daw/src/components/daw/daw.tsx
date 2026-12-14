@@ -264,6 +264,7 @@ export function Daw({
       createArrangementSession({
         context: () => webAudio.getContext(),
         data: initial,
+        describe: describeDevice,
         header: headerWidth,
         input: mic,
         notes: noteInputOf(() => keys),

@@ -134,6 +134,15 @@ export const INSTRUMENT_RACK_DEVICE = "audioui.instrument-rack";
 /** The id a drum rack's track device carries: an instrument whose chains are pads, each played by a note. */
 export const DRUM_RACK_DEVICE = "audioui.drum-rack";
 
+/** The racks, which no library describes: an effect rack, and the two instrument racks. */
+export const RACKS: Readonly<
+  Record<string, { instrument: boolean; name: string }>
+> = {
+  [DRUM_RACK_DEVICE]: { instrument: true, name: "Drum Rack" },
+  [INSTRUMENT_RACK_DEVICE]: { instrument: true, name: "Instrument Rack" },
+  [RACK_DEVICE]: { instrument: false, name: "Rack" },
+};
+
 /** How long each voice of the drum synthesis rings by default, in seconds. */
 export const DRUM_DECAYS: Readonly<Record<DrumVoice, number>> = {
   hat: 0.05,
