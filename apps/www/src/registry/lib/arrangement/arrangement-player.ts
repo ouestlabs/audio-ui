@@ -710,6 +710,29 @@ export function createArrangementPlayer(models: {
   const stale = (track: Track | undefined, strip: Strip) =>
     !track || track.kind !== strip.kind || chainOf(track) !== strip.chain;
 
+  /** The input heard live, and the tracks it plays on. */
+  let monitored: { into: readonly string[]; node: AudioNode } | undefined;
+  /** The strips' inputs it is connected to. */
+  let patched: readonly AudioNode[] = [];
+  /** The input heard live into the strips of its tracks as they are now: a strip made again is connected again. */
+  const patch = () => {
+    const { into = [], node } = monitored ?? {};
+    const wanted = into.flatMap<AudioNode>(
+      (track) => strips.get(track)?.input ?? []
+    );
+    for (const each of patched) {
+      if (!wanted.includes(each)) {
+        node?.disconnect(each);
+      }
+    }
+    for (const each of wanted) {
+      if (!patched.includes(each)) {
+        node?.connect(each);
+      }
+    }
+    patched = wanted;
+  };
+
   /** The strips as the tracks are: one each, made again when a track changes kind or chain. */
   const build = () => {
     if (!ctx) {
@@ -743,6 +766,7 @@ export function createArrangementPlayer(models: {
     wire(ctx);
     remeter();
     retune(list);
+    patch();
   };
 
   /** What each track plays: its clips to its player, its notes to the scheduler. */
@@ -1269,6 +1293,29 @@ export function createArrangementPlayer(models: {
     }
   };
 
+  /**
+   * Plays `node`, a microphone or an instrument plugged in, on the audio
+   * tracks `into`, through their devices, fader and sends, the transport
+   * stopped or playing, until it is called again: with `null` nothing is
+   * heard live. The node is on the player's context. The page's audio starts
+   * here if it has not.
+   */
+  const monitorInput = (node: AudioNode | null, into: readonly string[]) => {
+    if (node !== monitored?.node) {
+      const last = monitored?.node;
+      for (const each of patched) {
+        last?.disconnect(each);
+      }
+      patched = [];
+    }
+    monitored = node ? { into, node } : undefined;
+    if (node) {
+      start();
+      wake(ctx);
+    }
+    patch();
+  };
+
   /** Plays the MIDI tracks through another instrument, from now on. */
   const setInstrument = (next: KeysInstrumentId) => {
     if (next === instrument) {
@@ -1297,6 +1344,7 @@ export function createArrangementPlayer(models: {
     sleep?.();
     sleep = undefined;
     silence();
+    monitorInput(null, []);
     for (const strip of strips.values()) {
       dropStrip(strip);
     }
@@ -1339,7 +1387,7 @@ export function createArrangementPlayer(models: {
     );
   };
 
-  return { dispose, listen, monitor, ready, setInstrument };
+  return { dispose, listen, monitor, monitorInput, ready, setInstrument };
 }
 
 /** What renders an arrangement: the player's models, a transport whose state alone is read, and no context or clock, which the render makes. */

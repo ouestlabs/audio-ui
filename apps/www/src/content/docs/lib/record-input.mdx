@@ -1,6 +1,6 @@
 ---
 title: record-input
-description: "Where a recording takes its sound from: the page's microphone on the page's context, or a note on each beat made in code, which comes as late as a microphone would"
+description: "Where a recording takes its sound from: the page's microphone on the page's context, or a note on each beat made in code, which comes as late as a microphone would; and the microphone heard live on the armed audio tracks"
 ---
 
 <Entry name="record-input" />
@@ -21,3 +21,28 @@ const recording = createRecording({ input: mic, meter, sequence, sources, takes,
 - The browser asks the person before the microphone opens. A refusal is the recording's error.
 - `createMicInput(context, device)` opens the input `device()` names as the recording starts, by its id from `navigator.mediaDevices.enumerateDevices()` (an `audioinput`): the browser's default when it names none, or when that input is gone.
 - A take is placed earlier by the latency the input tells.
+
+## Monitoring
+
+`bindInputMonitor` plays the microphone on the armed audio tracks while a toggle is on, recording or not, through their devices and faders.
+
+```ts
+import { createParameter } from "@/lib/models/parameter";
+import { bindInputMonitor } from "@/lib/record-input";
+
+const on = createParameter({ default: false, id: "monitor-input", kind: "toggle", label: "Monitor input" });
+const monitor = bindInputMonitor({
+  input: mic,
+  monitorInput: player.monitorInput, // the arrangement player's
+  on,
+  refused: () => on.set(false), // the browser refused, or there is no microphone
+  tracks,
+});
+
+monitor.reopen(); // another input was picked: takes it anew
+monitor.stop();
+```
+
+- Start with it off: a microphone near speakers feeds back. Ask for headphones.
+- The input is open only while an audio track is armed and the toggle is on. A take recorded meanwhile shares the stream, so the browser asks once.
+- `mic.open()` gives the same stream to a use of your own: its `node` on the context, its `latency`, and `release()`. It closes once no one holds it.

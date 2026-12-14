@@ -38,6 +38,7 @@ import {
 } from "@/lib/daw/settings";
 import { keysOf, SHORTCUT_GROUPS } from "@/lib/daw/shortcuts";
 import type { MidiInput } from "@/lib/engine/midi";
+import type { Parameter } from "@/lib/models/parameter";
 import type { EngineStatus } from "./engine-line";
 
 /** A section of the settings, as their tabs name it. */
@@ -235,10 +236,44 @@ function useDevices(open: boolean, kind: "audioinput" | "audiooutput") {
   return devices;
 }
 
+/** Whether an armed audio track plays its input (REC-003): not kept, so the workstation never opens on a microphone that feeds back. */
+function MonitorInput({ parameter }: { parameter: Parameter }) {
+  const id = useId();
+  const on = useSyncExternalStore(
+    parameter.subscribe,
+    parameter.get,
+    parameter.get
+  );
+  const change = useCallback(
+    (next: boolean) => {
+      parameter.set(next, { source: "pointer" });
+    },
+    [parameter]
+  );
+  return (
+    <Row
+      description="Hear the input on the armed audio tracks, through their devices. Use headphones: a microphone near speakers feeds back. Off again when the workstation loads."
+      id={id}
+      label="Monitor input"
+    >
+      <Switch
+        aria-describedby={hintOf(id)}
+        checked={on === true}
+        id={id}
+        onCheckedChange={change}
+      />
+    </Row>
+  );
+}
+
 function AudioSection({
+  monitorInput,
+  onInputChange,
   open,
   status,
 }: {
+  monitorInput: Parameter;
+  onInputChange: () => void;
   open: boolean;
   status: EngineStatus;
 }) {
@@ -256,11 +291,15 @@ function AudioSection({
     keepSettings({ output: device });
     playOn(device);
   }, []);
-  const pickInput = useCallback((value: string) => {
-    const device = value === SYSTEM_DEVICE ? "" : value;
-    setInput(device);
-    keepSettings({ input: device });
-  }, []);
+  const pickInput = useCallback(
+    (value: string) => {
+      const device = value === SYSTEM_DEVICE ? "" : value;
+      setInput(device);
+      keepSettings({ input: device });
+      onInputChange();
+    },
+    [onInputChange]
+  );
   const pickLatency = useCallback((value: string) => {
     setLatency(value as Latency);
     keepSettings({ latency: value as Latency });
@@ -288,7 +327,7 @@ function AudioSection({
       <Row
         description={
           inputs.length === 0
-            ? "Listed once the browser lets the workstation use a microphone: record on an audio track to allow it."
+            ? "Listed once the browser lets the workstation use a microphone: record on an audio track, or monitor its input, to allow it."
             : "What a take on an audio track records."
         }
         id={`${id}-input`}
@@ -303,6 +342,7 @@ function AudioSection({
           value={input || SYSTEM_DEVICE}
         />
       </Row>
+      <MonitorInput parameter={monitorInput} />
       <Row
         description={
           latency === running ? (
@@ -496,12 +536,14 @@ function ShortcutsSection() {
 
 /**
  * The workstation's own settings, kept in this browser, not in a project:
- * the theme, the audio output and latency, the MIDI devices heard, and every
+ * the theme, the audio output, input and latency, the MIDI devices heard, and every
  * key it answers (KEY-035).
  */
 export function SettingsDialog({
   computer,
   midi,
+  monitorInput,
+  onInputChange,
   onOpenChange,
   onSectionChange,
   open,
@@ -510,6 +552,10 @@ export function SettingsDialog({
 }: {
   computer: ComputerKeys;
   midi: MidiInput;
+  /** Whether the armed audio tracks play their input. */
+  monitorInput: Parameter;
+  /** Told once another audio input is picked and kept. */
+  onInputChange: () => void;
   onOpenChange: (open: boolean) => void;
   onSectionChange: (section: SettingsSection) => void;
   open: boolean;
@@ -548,7 +594,12 @@ export function SettingsDialog({
               <WarpOnImport />
             </TabsContent>
             <TabsContent value="audio">
-              <AudioSection open={open} status={status} />
+              <AudioSection
+                monitorInput={monitorInput}
+                onInputChange={onInputChange}
+                open={open}
+                status={status}
+              />
             </TabsContent>
             <TabsContent value="midi">
               <MidiSection computer={computer} midi={midi} />

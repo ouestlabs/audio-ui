@@ -47,7 +47,7 @@ import { createLevels, type Levels } from "@/lib/models/signal/levels";
 import { MAIN_TRACK, type Tracks } from "@/lib/models/tracks";
 import { positionSourceOf } from "@/lib/models/transport";
 import { bindMonitor, createDeviceNotes, noteInputOf } from "@/lib/note-input";
-import { createMicInput } from "@/lib/record-input";
+import { bindInputMonitor, createMicInput } from "@/lib/record-input";
 import { webAudio } from "@/lib/web-audio";
 import { DropOverlay } from "./drop-overlay";
 import { ExportDialog } from "./export-dialog";
@@ -100,6 +100,14 @@ const MAIN_VOLUME: ParameterDescriptor = {
   min: -70,
   step: 0.1,
   unit: "dB",
+};
+
+/** Whether an armed audio track plays its input (REC-003): off as the workstation opens, since a microphone near speakers would feed back. */
+const MONITOR_INPUT: ParameterDescriptor = {
+  default: false,
+  id: "monitor-input",
+  kind: "toggle",
+  label: "Monitor input",
 };
 
 /** Below this share of the height, a panel opened is given its first height again. */
@@ -387,16 +395,46 @@ export function Daw({
       player && bindMonitor({ monitor: player.monitor, source: keys, tracks }),
     [keys, player, tracks]
   );
-  // The page's agent reaches the chains and the main volume, beside the session's models.
+  // With Monitor input on, an armed audio track plays its input, recording or not.
+  const monitorInput = useMemo(() => createParameter(MONITOR_INPUT), []);
+  const inputMonitor = useRef<ReturnType<typeof bindInputMonitor>>(undefined);
+  useEffect(() => {
+    if (!player) {
+      return;
+    }
+    const bound = bindInputMonitor({
+      input: mic,
+      monitorInput: player.monitorInput,
+      on: monitorInput,
+      refused: () => {
+        monitorInput.set(false, { source: "programmatic" });
+        toast(
+          "The input could not open: the browser refused the microphone, or there is none."
+        );
+      },
+      tracks,
+    });
+    inputMonitor.current = bound;
+    return () => {
+      inputMonitor.current = undefined;
+      bound.stop();
+    };
+  }, [mic, monitorInput, player, tracks]);
+  const reopenInput = useCallback(() => inputMonitor.current?.reopen(), []);
+  // The page's agent reaches the chains, the main volume and the input's monitoring, beside the session's models.
   useEffect(() => {
     const agent = pageAgent();
-    const stops = [agent.register(chains), agent.register(volume)];
+    const stops = [
+      agent.register(chains),
+      agent.register(volume),
+      agent.register(monitorInput),
+    ];
     return () => {
       for (const stop of stops) {
         stop();
       }
     };
-  }, [chains, volume]);
+  }, [chains, monitorInput, volume]);
 
   const selected = useSelectedTrack(session);
   // The main track's devices, shown from the mixer's Main, until a track is picked again.
@@ -639,6 +677,8 @@ export function Daw({
       <SettingsDialog
         computer={computer}
         midi={midi}
+        monitorInput={monitorInput}
+        onInputChange={reopenInput}
         onOpenChange={settingsOpenChange}
         onSectionChange={pickSection}
         open={settings.open}

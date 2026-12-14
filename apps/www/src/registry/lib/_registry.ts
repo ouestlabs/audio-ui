@@ -210,7 +210,7 @@ const items: RegistryItem[] = [
   libItem("arrangement-player", {
     categories: ["lib", "audio", "timeline"],
     description:
-      "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on the instrument at the head of its chain (a drum rack, an instrument rack, an instrument of the library) or else an instrument of the registry, every track through its devices and racks, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; each track's levels measured on request",
+      "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on the instrument at the head of its chain (a drum rack, an instrument rack, an instrument of the library) or else an instrument of the registry, every track through its devices and racks, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; keys and an input played live on the tracks; each track's levels measured on request",
     registryDependencies: [
       "@audio-ui/clip-player",
       "@audio-ui/device-library",
@@ -270,7 +270,7 @@ const items: RegistryItem[] = [
   libItem("record-input", {
     categories: ["lib", "audio", "recording"],
     description:
-      "Where a recording takes its sound from: the page's microphone on the page's context, its blocks handed on a frame at a time with its latency, or a note on each beat made in code that comes as late as a microphone would",
+      "Where a recording takes its sound from: the page's microphone on the page's context, its blocks handed on a frame at a time with its latency, or a note on each beat made in code that comes as late as a microphone would; the same microphone heard live on the armed audio tracks, when it is asked for",
     registryDependencies: ["@audio-ui/recording"],
   }),
   libItem("note-input", {

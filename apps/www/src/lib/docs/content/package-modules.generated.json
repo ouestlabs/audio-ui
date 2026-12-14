@@ -3454,6 +3454,7 @@
       "drum-machine",
       "drum-machine-sound",
       "instrument-controls",
+      "record-input",
       "script-document"
     ]
   },
@@ -4389,7 +4390,8 @@
       "arrangement-player",
       "arrangement-session",
       "drum-machine",
-      "note-input"
+      "note-input",
+      "record-input"
     ]
   },
   {
