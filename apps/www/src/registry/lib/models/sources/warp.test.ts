@@ -1,7 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { autoWarp } from "@/engine/analysis";
 import { createSequence } from "../sequence";
-import { type AudioSource, createSources, secondsOf, tempoOfWarp } from ".";
+import {
+  type AudioSource,
+  createSources,
+  secondsOf,
+  tempoOfWarp,
+  warpMarkersOf,
+} from ".";
 
 const RATE = 1000;
 /** A sound of `seconds` at `tempo`, its samples silent. */
@@ -68,5 +74,65 @@ describe("a sound's tempo (CLP-019)", () => {
         source: "agent",
       }).ok
     ).toBe(true);
+  });
+});
+
+describe("a sound's warp markers (CLP-032)", () => {
+  const setup = () => {
+    const sequence = createSequence(
+      { id: "s", kind: "clips", label: "S", length: 32, step: 1 },
+      {}
+    );
+    // Eight seconds at 120 BPM: sixteen beats.
+    const sources = createSources({ initial: [sound(8)], sequence });
+    const now = () => sources.source("loop") as AudioSource;
+    return { now, sources };
+  };
+
+  it("pins a second of the sound on a beat, the sound either side stretching and its end on its beat", () => {
+    const { now, sources } = setup();
+    expect(sources.pin("loop", 2.2, 4).ok).toBe(true);
+    expect(warpMarkersOf(now())).toEqual([
+      { beat: 4, second: expect.closeTo(2.2, 6) },
+    ]);
+    expect(now().tempo).toBeCloseTo((4 * 60) / 2.2);
+    expect(secondsOf(now(), 16)).toBeCloseTo(8);
+    // Moved back to where the beat was, the sound plays at 120 again, the marker kept.
+    expect(sources.pin("loop", 2, 4).ok).toBe(true);
+    expect([now().tempo, now().tempi?.[0]?.bpm]).toEqual([
+      expect.closeTo(120, 6),
+      expect.closeTo(120, 6),
+    ]);
+  });
+
+  it("keeps the other markers on their beats, and takes one away", () => {
+    const { now, sources } = setup();
+    sources.pin("loop", 2, 4);
+    sources.pin("loop", 4.5, 8);
+    sources.pin("loop", 2.5, 4);
+    expect(secondsOf(now(), 8)).toBeCloseTo(4.5);
+    expect(secondsOf(now(), 4)).toBeCloseTo(2.5);
+    expect(sources.unpin("loop", 4).ok).toBe(true);
+    expect(warpMarkersOf(now()).map(({ beat }) => beat)).toEqual([8]);
+    expect(secondsOf(now(), 8)).toBeCloseTo(4.5);
+    expect(
+      sources.agent.call("unpin", ["loop", 8], {
+        reason: "call",
+        source: "agent",
+      }).ok
+    ).toBe(true);
+    expect([now().tempo, now().tempi]).toEqual([
+      expect.closeTo(120, 6),
+      undefined,
+    ]);
+  });
+
+  it("refuses a marker past the one beside it, the sound's end, or none to take away", () => {
+    const { sources } = setup();
+    sources.pin("loop", 4, 8);
+    expect(sources.pin("loop", 5, 4).ok).toBe(false);
+    expect(sources.pin("loop", 9, 12).ok).toBe(false);
+    expect(sources.pin("loop", 0, 4).ok).toBe(false);
+    expect(sources.unpin("loop", 3).ok).toBe(false);
   });
 });

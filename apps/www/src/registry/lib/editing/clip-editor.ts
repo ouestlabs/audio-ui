@@ -5,6 +5,7 @@ import type { ModelCallResult } from "@/models/model";
 import type { Item, Sequence } from "@/models/sequence";
 import {
   type AudioSource,
+  beatsOf,
   type SoundEdit,
   type Sources,
   secondsOf,
@@ -133,6 +134,8 @@ export interface ClipLook {
 
 /** What the editor's waveform draws of the clip shown, in seconds of its sound. */
 export interface ClipSound extends Samples {
+  /** Beats of the sound a second of it is, through its tempo changes: where its warp markers put it. */
+  beats: (seconds: number) => number;
   /** Where its sounds start and end, found in it, moved and put by hand. */
   cues: readonly number[];
   duration: number;
@@ -146,8 +149,6 @@ export interface ClipSound extends Samples {
   pauses: readonly (readonly [number, number])[];
   /** A step of the arrangement and a bar, in seconds: what the keys move by. */
   steps: { large: number; small: number };
-  /** The tempo its beats are counted at. */
-  tempo: number;
   /** The stretch the clip plays. */
   window: readonly [number, number];
 }
@@ -433,8 +434,8 @@ export function createClipEditor(options: {
         duration: durationOf(source),
         gainLine: gainLineOf(edits, null),
         pauses: heard.pauses,
+        beats: (seconds: number) => beatsOf(source, seconds),
         rate: source.rate,
-        tempo: source.tempo,
       };
       drawn.set(source, known);
     }
@@ -557,7 +558,7 @@ export const CLIP_EDGE_LABELS = { end: "Clip end", start: "Clip start" };
 export const placeIn =
   (clipView: Pick<ClipView, "nameOf">, editor: Pick<ClipEditor, "sound">) =>
   (time: number) =>
-    clipView.nameOf((time * (editor.sound()?.tempo ?? 60)) / 60);
+    clipView.nameOf(editor.sound()?.beats(time) ?? time);
 
 /**
  * What a waveform takes from the clip editor: how it draws the sound, and

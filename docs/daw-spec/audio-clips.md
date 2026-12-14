@@ -90,6 +90,11 @@ Test: apps/www/test/registry/base/lib/arrangement.test.ts "CLP-020"; apps/daw/te
 Under the clip view's ruler, a range holds what the clip plays of its source, or its loop: two handles to drag, and the range itself to move it. It has no fill of its own: the waveform dims outside it, so what plays shows on the sound itself. Warp markers lying closer than a handle's room, on average, show as ticks along the top of the waveform, and zooming in brings their handles and lines back.
 Test: apps/www/test/registry/base/audio/clip-panel.test.ts "CLP-021"; apps/daw/test/browser/run.ts "CLP-021"
 
+### CLP-032 Warp markers in the clip view
+A sound's warp markers lie in a strip over its waveform in the clip view, each named by the bar and beat it pins. M puts one at the caret, on the arrangement's step nearest the beat that moment falls on, so a transient put there lands on the grid. A marker dragged along the strip pins another moment of the sound on its beat, the sound either side stretching to meet it, the other markers and the sound's end staying on their beats; Delete on a marker takes it away, the sound between the markers either side then stretching evenly. A marker stays between its neighbours, with the sound between two of them from 20 to 999 BPM. Each is one step of undo, kept with the project, and read by an agent (`sources.pin`, `sources.unpin`). The Tempo field says the tempo of the stretch before the first marker.
+Deviation: the reference shows a warped clip in beats, a marker dragged moving its beat; here the clip view shows the sound in seconds, so a marker dragged moves the moment of the sound on its beat.
+Test: apps/www/src/registry/lib/models/sources/warp.test.ts "CLP-032"; apps/daw/test/browser/checks/clips.ts "CLP-032"
+
 ### CLP-022 Folding a clip box
 A press anywhere on the heading of a foldable box of the clip view folds it to a narrow strip (a short row in the column of settings beside a wide editor), and a press anywhere on the strip unfolds it: the caret shows the way, it is not the only place to aim at.
 Test: apps/daw/test/browser/run.ts "CLP-022"

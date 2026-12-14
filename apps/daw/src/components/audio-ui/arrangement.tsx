@@ -159,7 +159,13 @@ import {
   useView,
 } from "@/lib/models/react";
 import type { Item, Sequence, tracksOf } from "@/lib/models/sequence";
-import { type AudioSource, type Sources, TEMPO_RANGE } from "@/lib/models/sources";
+import {
+  type AudioSource,
+  beatsOf,
+  type Sources,
+  TEMPO_RANGE,
+  warpMarkersOf,
+} from "@/lib/models/sources";
 import {
   groupsAround,
   playedLane,
@@ -208,6 +214,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   type WaveformApi,
+  type WaveformMarker,
   waveformShortcuts,
 } from "@/components/audio-ui/waveform/core";
 
@@ -1184,6 +1191,64 @@ function SoundPlaying({
   );
 }
 
+/**
+ * The warp markers of the clip's sound, as its waveform's markers, each named
+ * by the beat it is on: one put on the sound pins it on the step of the
+ * arrangement nearest, one dragged pins another second of it there, one taken
+ * away lets the sound around it stretch evenly. One step each.
+ */
+function useWarpMarkers(
+  clipView: ClipView,
+  sequence: Sequence,
+  sources: Sources
+) {
+  const clip = useShownClip(clipView, sequence);
+  const all = useSyncExternalStore(sources.subscribe, sources.get, sources.get);
+  const sound = all.find(
+    (each) => each.id === clip?.source && each.kind === "audio"
+  ) as AudioSource | undefined;
+  const pins = useMemo(() => (sound ? warpMarkersOf(sound) : []), [sound]);
+  const markers = useMemo(
+    () =>
+      pins.map(({ beat, second }) => ({
+        id: `warp-${beat}`,
+        label: clipView.nameOf(beat),
+        time: second,
+      })),
+    [clipView, pins]
+  );
+  const onMarkersChange = useCallback(
+    (next: readonly WaveformMarker[], details: { reason?: string }) => {
+      // An edit of the sound moves the waveform's markers: the warp stays on its beats.
+      if (!sound || details.reason === "edit") {
+        return;
+      }
+      const origin = { source: "mouse" } as const;
+      const { step } = sequence.spec;
+      const was = new Map(
+        markers.map((marker, index) => [marker.id, pins[index]])
+      );
+      for (const marker of next) {
+        const pinned = was.get(marker.id);
+        if (!pinned) {
+          const beat = Math.round(beatsOf(sound, marker.time) / step) * step;
+          sources.pin(sound.id, marker.time, beat, origin);
+        } else if (marker.time !== pinned.second) {
+          sources.pin(sound.id, marker.time, pinned.beat, origin);
+        }
+      }
+      const kept = new Set(next.map((marker) => marker.id));
+      for (const [id, pinned] of was) {
+        if (pinned && !kept.has(id)) {
+          sources.unpin(sound.id, pinned.beat, origin);
+        }
+      }
+    },
+    [markers, pins, sequence, sound, sources]
+  );
+  return sound ? { markers, onMarkersChange } : {};
+}
+
 /** The ways the clip's sound is drawn, as the waveform names them. */
 const SOUND_VIEWS = [
   { glyph: waveform, label: "Wave", value: "wave" },
@@ -1341,12 +1406,13 @@ function ClipSound({
     },
     [clipView, sources, transport]
   );
+  const warp = useWarpMarkers(clipView, sequence, sources);
   if (!sound) {
     return null;
   }
   return (
     <ContextMenu>
-      <ContextMenuTrigger className="h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto]">
+      <ContextMenuTrigger className="h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[auto_minmax(0,1fr)_auto_auto]">
         <Waveform
           {...editorPropsOf(editor)}
           aria-label={sound.label}
@@ -1361,6 +1427,7 @@ function ClipSound({
           guides={guides}
           largeStep={sound.steps.large}
           levelRuler
+          {...warp}
           notes={editor.notes()}
           onValueChange={seek}
           pauses={sound.pauses}
