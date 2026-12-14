@@ -34,7 +34,7 @@ import {
 import type { Source } from "@/models/model";
 
 /** As wide as it is tall, as an icon button, while its glyph is alone: as tall as the bar's fields and toggles. */
-const SQUARE_CLASS = "@max-2xl/bar:size-8 @max-2xl/bar:px-0";
+const SQUARE_CLASS = "@max-2xl/bar:aspect-square @max-2xl/bar:px-0";
 
 /** A press by the keys reports `keyboard`, one by the pointer `mouse`. */
 const sourceOf = (event: { detail?: number }): Source =>

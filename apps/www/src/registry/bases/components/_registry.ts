@@ -75,6 +75,7 @@ export const components: RegistryItem[] = [
       "@audio-ui/parameter-field",
       "@audio-ui/pad",
       "@audio-ui/sequencer",
+      "@audio-ui/transport",
       "@audio-ui/transport-bar",
       "@audio-ui/drum-machine",
       "@audio-ui/drum-machine-sound",
