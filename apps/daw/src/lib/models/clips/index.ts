@@ -1,3 +1,4 @@
+import type { WarpMode } from "@/lib/engine/playback";
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
 import { type Clipboard, tracksFor } from "../clipboard";
 import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
@@ -17,7 +18,10 @@ import { beatsLong, LENGTH_TAKES, type Places, POSITION_TAKES } from "../time";
 import { faded, unfaded } from "./fades";
 
 /** What was asked of which clips: what an engine or a log hears. */
-/** How far a clip of notes may be transposed, in semitones. */
+/** How a clip of sound may play at another tempo than its recording's. */
+export const WARP_MODES = ["repitch", "beats", "tones"] as const;
+
+/** How far a clip may be transposed, in semitones. */
 export const TRANSPOSE_RANGE = [-48, 48] as const;
 
 /** The gain a clip may have of its own, in dB. */
@@ -44,7 +48,8 @@ export interface ClipEdit {
     | "split"
     | "transpose"
     | "unfade"
-    | "unloop";
+    | "unloop"
+    | "warp";
 }
 
 /** Clips by id or name; none, what is selected: the clips, or the part of them the time selection holds. */
@@ -106,7 +111,7 @@ export interface Clips {
     origin?: ChangeOrigin
   ) => ModelCallResult;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
-  /** Plays clips of notes that many semitones up or down, -48 to +48: 0 plays them as written. A clip of sound has none. */
+  /** Plays clips that many semitones up or down, -48 to +48: 0 plays them as written. A clip of sound transposes in Beats or Tones, its speed kept. */
   transpose: (
     semitones: unknown,
     clips?: Asked,
@@ -114,6 +119,12 @@ export interface Clips {
   ) => ModelCallResult;
   /** Takes off clips' fades and crossfades, or the ones the time selection goes over. */
   unfade: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
+  /** How clips of sound play at another tempo than their recording's: `repitch`, their pitch moving with their speed; `beats`, in slices that keep their attacks; `tones`, in grains that keep a held note. */
+  warp: (
+    mode: unknown,
+    clips?: Asked,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
 }
 
 /** A stretch of a clip: the whole of it, or what the time selection holds. */
@@ -533,6 +544,32 @@ export function createClips(options: {
         );
   };
 
+  const warp: Clips["warp"] = (mode, asked, origin = {}) => {
+    if (!WARP_MODES.includes(mode as WarpMode)) {
+      return refuse(
+        `A clip plays in ${WARP_MODES.join(", ")}. ${JSON.stringify(mode)} is none of them.`
+      );
+    }
+    const clips = sounds(
+      asked,
+      "Notes have no warp: only a clip of sound plays at another tempo."
+    );
+    return "error" in clips
+      ? clips
+      : make(
+          "warp",
+          clips.found.map(({ item }) => ({
+            fields: {
+              warp: mode === "repitch" ? undefined : (mode as WarpMode),
+            },
+            id: item.id,
+            type: "set",
+          })),
+          clips.found,
+          origin
+        );
+  };
+
   const transpose: Clips["transpose"] = (semitones, asked, origin = {}) => {
     if (
       !Number.isInteger(semitones) ||
@@ -547,7 +584,10 @@ export function createClips(options: {
     if ("error" in clips) {
       return clips;
     }
-    const found = clips.found.filter(({ item }) => !soundOf(item));
+    // A sound keeps its speed only in Beats or Tones: in Repitch, its pitch is its speed's.
+    const found = clips.found.filter(
+      ({ item }) => !soundOf(item) || (item.warp ?? "repitch") !== "repitch"
+    );
     return found.length > 0
       ? make(
           "transpose",
@@ -562,7 +602,7 @@ export function createClips(options: {
           origin
         )
       : refuse(
-          "A clip of sound does not transpose here: only a clip of notes does."
+          "A clip of sound transposes in Beats or Tones: in Repitch its pitch moves with its speed. Set its warp first."
         );
   };
 
@@ -774,6 +814,7 @@ export function createClips(options: {
         "unfade",
         "gain",
         "transpose",
+        "warp",
         ...(clipboard ? ["copy", "cut", "paste"] : []),
       ],
       call: (action, args, origin) => {
@@ -802,6 +843,8 @@ export function createClips(options: {
             return gain(args[0], args[1], origin);
           case "transpose":
             return transpose(args[0], args[1], origin);
+          case "warp":
+            return warp(args[0], args[1], origin);
           case "rename":
             return rename(args[0], args[1], origin);
           case "color":
@@ -816,6 +859,7 @@ export function createClips(options: {
       component: "clips",
       read: () => ({
         colors: [...CLIP_COLORS, "none", "a hex such as #3e63dd"],
+        warps: WARP_MODES,
       }),
     },
     clipboard,
@@ -840,5 +884,6 @@ export function createClips(options: {
     // What it changes is the sequence's.
     subscribe: sequence.subscribe,
     unfade,
+    warp,
   };
 }

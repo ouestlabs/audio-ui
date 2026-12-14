@@ -61,7 +61,8 @@ Test: apps/www/test/browser/arrangement-engine.check.ts "CLP-014"
 
 ### CLP-015 Warp modes
 A clip plays in one of three warp modes. Repitch keeps the speed and the pitch together (CLP-009), and is what a clip with no mode plays. Beats and Tones keep the pitch whatever the speed. A clip with no warp and no transpose is copied as it is in any mode (CLP-001).
-Test: apps/www/src/registry/lib/engine/playback/render.test.ts "CLP-015"
+It is picked in the clip view's bar, one step of undo, or by the page agent (`clips.warp`); in Beats and Tones the clip transposes there too, its speed kept. Its sound's tempo, in the same bar, says how many of the song's beats a second of it lasts.
+Test: apps/www/src/registry/lib/engine/playback/render.test.ts "CLP-015"; apps/www/src/registry/lib/models/clips/clips.test.ts "a clip of sound's warp"; apps/daw/test/browser/checks/clips.ts "CLP-019 and CLP-015"
 
 ### CLP-016 Beats
 Beats plays slices of the recording, a sixteenth note long by default, each at its own speed from where the warp places its start: what a slice holds, such as a drum's attack, sounds as it was recorded. Slowed down, a slice stops where the next begins; sped up, it is cut. The next slice crosses in just before its start, so an attack on its start is at full level. Where a slice falls is worked out from its frame alone, so a jump, a loop and an export all play the same.
@@ -77,8 +78,9 @@ Test: apps/www/src/registry/lib/engine/analysis/beat.test.ts (transients), apps/
 
 ### CLP-019 Warp on import
 A file dropped in is warped in Beats when its tempo can be told, so it plays in time at the arrangement's. A short file taken as a well-cut loop of 1, 2, 4, 8 or 16 bars (one of them gives a tempo within 4 % of the estimate, or of its double or half) takes the tempo its length gives, with a warp marker at its start and one at its end. Any other gets a marker on the first beat of each bar, each moved onto the transient within an eighth of a beat of it, and the clip starts on its first beat. A file with no tempo plays as recorded. Warp files on import, in the Record settings and on by default, turns this off: every dropped file then plays as recorded, as a voice or an ambience would want.
+Its tempo and the stretches between its markers become the sound's tempo and tempo changes, its clip starting on its first beat. Reading a file of three minutes takes about 0.7 s, while its outline shows where it lands.
 Deviation: the reference also warps files it reads as one-shots; here a single hit has no tempo and plays as recorded.
-Test: apps/www/src/registry/lib/engine/analysis/beat.test.ts (autoWarp); apps/daw/test/drop.test.ts "CLP-019"; apps/daw/test/browser/run.ts "CLP-019"
+Test: apps/www/src/registry/lib/engine/analysis/beat.test.ts (autoWarp); apps/www/src/registry/lib/models/sources/warp.test.ts "CLP-019"; apps/daw/test/browser/checks/clips.ts "CLP-019 and CLP-015"
 
 ### CLP-020 A waveform at any zoom
 An audio clip's waveform on its track is drawn on the GPU where WebGL 2 is, from its recording (its samples, or a streamed one's leaves), every column its exact lowest and highest sample, a row a channel on a tall track; a reversed clip, or without WebGL 2, is drawn from its peaks. It has a column per pixel of the screen at any zoom, with no gaps between them, and shows the recording to one slice per pixel at the closest zoom, each column from its lowest sample to its highest, so a lopsided sound shows lopsided. Each column is joined to the next, and a column narrower than a peak takes the level between the two peaks around it, so a close zoom draws slopes, never steps. It draws only what the view shows, so a zoom or a scroll costs the same whatever the clip's length. The clip view draws its source the same way, and both follow a zoom in the frame it happens, not once it stops.

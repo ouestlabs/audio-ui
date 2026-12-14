@@ -7,6 +7,7 @@ import {
   headphones,
   loop as loopGlyph,
   midiNotes,
+  pitchTempo,
   rotateCcw,
   scissors,
   spectrogram,
@@ -158,7 +159,7 @@ import {
   useView,
 } from "@/lib/models/react";
 import type { Item, Sequence, tracksOf } from "@/lib/models/sequence";
-import type { Sources } from "@/lib/models/sources";
+import { type AudioSource, type Sources, TEMPO_RANGE } from "@/lib/models/sources";
 import {
   groupsAround,
   playedLane,
@@ -967,6 +968,148 @@ function ClipNumber({
   );
 }
 
+/** How the clip's sound plays at the song's tempo, as its warp menu names it. */
+const WARPS = [
+  { label: "Repitch", value: "repitch" },
+  { label: "Beats", value: "beats" },
+  { label: "Tones", value: "tones" },
+] as const;
+
+/** The clip shown, as its bar reads it: what it plays and how. */
+function useShownClip(clipView: ClipView, sequence: Sequence) {
+  const items = useSyncExternalStore(
+    sequence.subscribe,
+    sequence.get,
+    sequence.get
+  );
+  const id = clipView.shown()?.id;
+  return items.find((item) => item.id === id);
+}
+
+/** How the clip's sound plays at the song's tempo, as a menu in its bar, one step of undo. */
+function WarpMenu({
+  clipView,
+  clips,
+  sequence,
+}: {
+  clipView: ClipView;
+  clips: Clips;
+  sequence: Sequence;
+}) {
+  const clip = useShownClip(clipView, sequence);
+  const shown = WARPS.find((each) => each.value === clip?.warp) ?? WARPS[0];
+  const pick = useCallback(
+    (value: string) => {
+      if (clip) {
+        clips.warp(value, [clip.id], { source: "mouse" });
+      }
+    },
+    [clip, clips]
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Warp: ${shown.label}`}
+        className={CLIP_LOOP_CLASS}
+        data-agent-hidden=""
+      >
+        <GlyphIcon className="size-4 shrink-0" glyph={pitchTempo} />
+        {shown.label}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        aria-label="Warp"
+        className="w-auto min-w-40"
+        data-agent-hidden=""
+      >
+        <DropdownMenuRadioGroup onValueChange={pick} value={shown.value}>
+          {WARPS.map((each) => (
+            <DropdownMenuRadioItem
+              closeOnSelect
+              key={each.value}
+              value={each.value}
+            >
+              {each.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The tempo the clip's sound is counted at, in its bar: typed or dragged, it is set once the gesture ends, one step of the history. */
+function SoundTempo({
+  clipView,
+  sequence,
+  sources,
+}: {
+  clipView: ClipView;
+  sequence: Sequence;
+  sources: Sources;
+}) {
+  const clip = useShownClip(clipView, sequence);
+  const all = useSyncExternalStore(sources.subscribe, sources.get, sources.get);
+  const sound = all.find(
+    (each) => each.id === clip?.source && each.kind === "audio"
+  ) as AudioSource | undefined;
+  const [moving, setMoving] = useState<number | null>(null);
+  const commit = useCallback(
+    (next: number) => {
+      setMoving(null);
+      if (sound && next !== sound.tempo) {
+        sources.tempo(sound.id, next, { source: "keyboard" });
+      }
+    },
+    [sound, sources]
+  );
+  return sound ? (
+    <ParameterField
+      className={CLIP_NUMBER_CLASS}
+      label="Tempo"
+      max={TEMPO_RANGE[1]}
+      min={TEMPO_RANGE[0]}
+      onValueChange={setMoving}
+      onValueCommit={commit}
+      precision={2}
+      size="sm"
+      step={0.01}
+      unit="BPM"
+      value={moving ?? sound.tempo}
+    />
+  ) : null;
+}
+
+/** How the clip's sound plays at the song's tempo, in its bar: the tempo it is counted at, its warp and, in Beats or Tones, how far it transposes; in Repitch its pitch is its speed's. */
+function SoundPlaying({
+  clipView,
+  clips,
+  sequence,
+  sources,
+}: {
+  clipView: ClipView;
+  clips: Clips;
+  sequence: Sequence;
+  sources: Sources;
+}) {
+  const warped =
+    (useShownClip(clipView, sequence)?.warp ?? "repitch") !== "repitch";
+  return (
+    <>
+      <SoundTempo clipView={clipView} sequence={sequence} sources={sources} />
+      <WarpMenu clips={clips} clipView={clipView} sequence={sequence} />
+      {warped ? (
+        <ClipNumber
+          clips={clips}
+          clipView={clipView}
+          field="transpose"
+          sequence={sequence}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /** The ways the clip's sound is drawn, as the waveform names them. */
 const SOUND_VIEWS = [
   { glyph: waveform, label: "Wave", value: "wave" },
@@ -1337,6 +1480,14 @@ function ClipPanel({
             clipView={clipView}
             field="gain"
             sequence={sequence}
+          />
+        ) : null}
+        {state.open && said.sound ? (
+          <SoundPlaying
+            clips={clips}
+            clipView={clipView}
+            sequence={sequence}
+            sources={sources}
           />
         ) : null}
         {state.open && said.sound ? (

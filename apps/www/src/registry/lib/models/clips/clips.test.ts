@@ -513,7 +513,32 @@ describe("a clip's transposition", () => {
     expect(errorOf(clips.transpose(0.5, "Groove"))).toContain("0.5 is not");
     expect(errorOf(clips.transpose(60, "Groove"))).toContain("60 is not");
     expect(errorOf(clips.transpose(2, "Beat"))).toBe(
-      "A clip of sound does not transpose here: only a clip of notes does."
+      "A clip of sound transposes in Beats or Tones: in Repitch its pitch moves with its speed. Set its warp first."
+    );
+  });
+});
+
+describe("a clip of sound's warp (CLP-015)", () => {
+  it("plays in Repitch, Beats or Tones, one step, notes having none", () => {
+    const { clips, history, sequence } = song(["groove"]);
+    const beat = () => sequence.get().find((item) => item.id === "beat");
+    expect(clips.warp("beats", ["beat"]).ok).toBe(true);
+    expect(beat()?.warp).toBe("beats");
+    expect(clips.warp("repitch", ["beat"]).ok).toBe(true);
+    expect(beat()?.warp).toBeUndefined();
+    history.undo();
+    expect(beat()?.warp).toBe("beats");
+    expect(errorOf(clips.warp("stretch", ["beat"]))).toContain("repitch");
+    expect(errorOf(clips.warp("tones", ["groove"]))).toContain("Notes");
+  });
+
+  it("transposes a sound in Beats or Tones only, its speed kept", () => {
+    const { clips, sequence } = song();
+    expect(errorOf(clips.transpose(3, ["beat"]))).toContain("Beats or Tones");
+    clips.warp("tones", ["beat"]);
+    expect(clips.transpose(3, ["beat"]).ok).toBe(true);
+    expect(sequence.get().find((item) => item.id === "beat")?.transpose).toBe(
+      3
     );
   });
 });

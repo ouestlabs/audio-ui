@@ -1,8 +1,15 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import type { ArrangementSession } from "@/lib/arrangement-session";
-import { addTrack, type Decoded, layScores, laySound } from "@/lib/daw/lay";
+import {
+  addTrack,
+  type Decoded,
+  layScores,
+  laySound,
+  soundTiming,
+} from "@/lib/daw/lay";
 import { isScoreFile, readScore, type Score, stemOf } from "@/lib/daw/scores";
+import { readSettings } from "@/lib/daw/settings";
 import { decodeAudioChannels } from "@/lib/engine/files";
 import type { DeviceChains } from "@/lib/models/chain";
 import type { TrackKind } from "@/lib/models/sources";
@@ -169,15 +176,16 @@ export async function readScores(files: readonly File[]): Promise<Score[]> {
 function laySounds(
   session: ArrangementSession,
   sounds: readonly Decoded[],
+  timings: readonly ReturnType<typeof soundTiming>[],
   place: Place,
   rate: number
 ) {
   const onto = place.kind === "audio" ? place.track : undefined;
   let { at } = place;
-  for (const sound of sounds) {
+  for (const [index, sound] of sounds.entries()) {
     const track = onto ?? addTrack(session, sound.name, "audio");
     if (track) {
-      const length = laySound(session, sound, track, at, rate);
+      const length = laySound(session, sound, track, at, rate, timings[index]);
       // On the track dropped on, the next file after this one; on tracks of their own, at the same place.
       at += onto ? length : 0;
     }
@@ -203,8 +211,17 @@ async function layFiles(
     ),
     place.kind === "audio" ? [] : readScores(scoreFiles),
   ]);
+  // In time with the song where its tempo can be told, read before anything is laid: one step of undo after.
+  const song = {
+    beatsPerBar: session.meter.get().signatures[0]?.beatsPerBar ?? 4,
+    bpm: session.transport.state().bpm,
+  };
+  const { warpOnImport } = readSettings();
+  const timings = sounds.map((sound) =>
+    soundTiming(sound, context.sampleRate, song, warpOnImport)
+  );
   session.history.batch(() => {
-    laySounds(session, sounds, place, context.sampleRate);
+    laySounds(session, sounds, timings, place, context.sampleRate);
     layScores(session, chains, scores, {
       at: place.at,
       track: place.kind === "midi" ? place.track : undefined,

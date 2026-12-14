@@ -32,6 +32,8 @@ export interface Settings {
   mutedMidi: readonly string[];
   /** The audio output, by device id: empty for the system's. */
   output: string;
+  /** Whether a file dropped in is warped in time with the song when its tempo can be told (CLP-019). */
+  warpOnImport: boolean;
 }
 
 const DEFAULTS: Settings = {
@@ -40,6 +42,7 @@ const DEFAULTS: Settings = {
   latency: "interactive",
   mutedMidi: [],
   output: "",
+  warpOnImport: true,
 };
 const KEPT = "audio-ui-daw:settings";
 

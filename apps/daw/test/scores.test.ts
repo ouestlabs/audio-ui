@@ -244,7 +244,8 @@ describe("ARR-006 a sound on a track of its own", () => {
       { channels: [new Float32Array(48_000)], name: "3 Audio" },
       track ?? "",
       0,
-      48_000
+      48_000,
+      { offset: 0, tempo: 120 }
     );
     // A second at 120 BPM.
     expect(length).toBe(2);
