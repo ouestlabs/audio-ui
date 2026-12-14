@@ -279,7 +279,8 @@ export function bindNoteTools(
   );
   const gridHost = make("div", "flex");
   gridHost.setAttribute(GRID_HOST, "");
-  const noted = noteCommandItems(commands, notes);
+  const scaleLit = () => tools.get().scale !== null;
+  const noted = noteCommandItems(commands, notes, scaleLit);
   const notesMenu = menuOf(
     toolOf(TOOL, midiNotes, "Notes"),
     "Notes",
@@ -311,7 +312,7 @@ export function bindNoteTools(
   const moreScale = scaleItems(tools);
   const moreLanes = laneItems(tools);
   const moreGrid = gridItems(notesGrid);
-  const moreNotes = noteCommandItems(commands, notes);
+  const moreNotes = noteCommandItems(commands, notes, scaleLit);
   const lanesSaid = make("span", SAID);
   const gridSaid = make("span", SAID);
   const notesSaid = make("span", SAID);
@@ -353,7 +354,15 @@ export function bindNoteTools(
       "aria-label",
       `Scale, ${named}${now.scale ? "" : ", off"}`
     );
-    for (const listed of [scaled, laned, moreScale, moreLanes, moreGrid]) {
+    for (const listed of [
+      scaled,
+      laned,
+      moreScale,
+      moreLanes,
+      moreGrid,
+      noted,
+      moreNotes,
+    ]) {
       listed.show();
     }
     lanesSaid.textContent =

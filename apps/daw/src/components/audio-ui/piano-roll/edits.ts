@@ -650,6 +650,51 @@ export function fitNotesToScale(
   });
 }
 
+/** The pitch `steps` steps of a scale's pitch classes from `pitch`, up for a positive count: a pitch out of the scale goes to the next one in it. */
+function scaleStep(
+  pitch: number,
+  classes: ReadonlySet<number>,
+  steps: number
+): number {
+  const direction = Math.sign(steps);
+  let at = pitch;
+  for (let left = Math.abs(steps); left > 0 && classes.size > 0; ) {
+    at += direction;
+    if (classes.has(pitchClassOf(at))) {
+      left -= 1;
+    }
+  }
+  return at;
+}
+
+/**
+ * Moves each note in `ids` `steps` steps, up for a positive count: of `scale`
+ * when there is one, a note out of it going to the next pitch in it, else
+ * semitones, the notes then moving together. One that would leave the roll
+ * stays where it is.
+ */
+export function stepNotes(
+  notes: readonly Note[],
+  ids: ReadonlySet<NoteId>,
+  steps: number,
+  scale: RollScale | null,
+  bounds: RollBounds
+): Note[] {
+  if (!scale) {
+    return moveNotes(notes, ids, 0, steps, bounds);
+  }
+  const classes = new Set(scale.pitchClasses.map(pitchClassOf));
+  return notes.map((note) => {
+    if (!ids.has(note.id)) {
+      return note;
+    }
+    const pitch = scaleStep(note.pitch, classes, steps);
+    return pitch < bounds.minPitch || pitch > bounds.maxPitch
+      ? note
+      : { ...note, pitch };
+  });
+}
+
 /**
  * Sets the velocity of the notes in `ids` along a line, from `from` on the
  * earliest to `to` on the latest: a crescendo, or a fade.
