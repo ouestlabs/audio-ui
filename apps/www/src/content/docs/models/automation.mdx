@@ -15,4 +15,21 @@ automation.reenable("keys/volume"); // back to the line
 const stop = automation.follow(); // while it is shown
 ```
 
-While `follow` runs, the points go with the clips that move. A device's parameter set by hand, its knob turned, plays as set in place of its line until `reenable`; while the automation records, it writes the line instead. The parameters of a track's devices come from [tracks](/docs/models/tracks#the-parameters-of-its-devices).
+While `follow` runs, the points go with the clips that move. A parameter set by hand, a track's fader moved or a device's knob turned, plays as set in place of its line until `reenable`; while the automation records, it writes the line instead. The parameters of a track's devices come from [tracks](/docs/models/tracks#the-parameters-of-its-devices).
+
+### What plays now
+
+`createPlayed` is a source of what the automation plays, for the controls to follow:
+
+```ts
+const played = createPlayed({
+  automation,
+  position: positionSourceOf(transport),
+  tracks,
+});
+
+played.get("keys", "volume"); // where the line stands, or a hand; none where nothing moves it
+const stop = played.subscribe(draw); // each change, once a frame at most
+```
+
+One reading a frame serves every control, and only while something listens. Give it to the [Mixer](/docs/components/base/mixer) and to the `TrackChain` of a [device chain](/docs/components/base/device-chain) as `played`: a knob or a fader draws again alone, for its own value.

@@ -1,8 +1,6 @@
-import { glyphs } from "@audio-ui/icons";
+import { plus, x } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import { type ReactNode, useCallback, useState } from "react";
-import { selectProps } from "@/components/audio-ui/menu-select";
-import { commitProps } from "@/components/audio-ui/value-commit";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -26,6 +24,7 @@ import {
   type RackMapping,
 } from "@/lib/models/chain/rack";
 import { Knob } from "@/components/audio-ui/knob";
+import { useLiveValue } from "@/components/audio-ui/live-values";
 import { cn } from "@/lib/utils";
 import { pitchName } from "@/components/audio-ui/pitch";
 
@@ -84,7 +83,7 @@ function MacroItem<Value>({
   value: Value;
 }) {
   const pick = useCallback(() => onPick(index, value), [index, onPick, value]);
-  return <DropdownMenuItem {...selectProps(pick)}>{children}</DropdownMenuItem>;
+  return <DropdownMenuItem onSelect={pick}>{children}</DropdownMenuItem>;
 }
 
 function Macro({
@@ -107,6 +106,8 @@ function Macro({
   value: number;
 }) {
   const name = `Macro ${index + 1}`;
+  // Moved by its automation, in percent of its turn.
+  const live = useLiveValue(`macro-${index + 1}`);
   const change = useCallback(
     (next: number) => onChange(index, next),
     [index, onChange]
@@ -128,7 +129,7 @@ function Macro({
         onValueCommit={onCommit}
         size="sm"
         step={0.01}
-        value={value}
+        value={typeof live === "number" ? live / 100 : value}
         valueLabel="hidden"
       />
       <DropdownMenu>
@@ -321,7 +322,7 @@ function RackChainRow({
         size="icon-sm"
         variant="ghost"
       >
-        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.x} />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={x} />
       </Button>
     </li>
   );
@@ -393,7 +394,7 @@ function ZoneRow({
           max={127}
           min={0}
           onValueChange={keys}
-          {...commitProps(onCommit)}
+          onValueCommit={onCommit}
           step={1}
           value={[...zone.keys]}
         />
@@ -408,7 +409,7 @@ function ZoneRow({
           max={127}
           min={0}
           onValueChange={velocity}
-          {...commitProps(onCommit)}
+          onValueCommit={onCommit}
           step={1}
           value={zone.velocity.map(toMidi)}
         />
@@ -707,11 +708,7 @@ function RackPanel({
           size="sm"
           variant="ghost"
         >
-          <GlyphIcon
-            aria-hidden="true"
-            className="size-4"
-            glyph={glyphs.plus}
-          />
+          <GlyphIcon aria-hidden="true" className="size-4" glyph={plus} />
           Add a chain
         </Button>
       </div>

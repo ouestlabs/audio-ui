@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ParameterDescriptor } from "@/lib/engine/device";
+import type { Played } from "@/lib/models/automation/played";
 import { createParameter, type Parameter } from "@/lib/models/parameter";
 import { useParameter } from "@/lib/models/react";
 import type { Levels } from "@/lib/models/signal/levels";
@@ -25,24 +26,39 @@ const FOLLOWING = { reason: "follow", source: "programmatic" } as const;
 /**
  * A track's parameter as a Parameter of its own, for a control: it starts
  * where the track holds the parameter and follows it (an undo, an agent),
+ * and its automation as it plays,
  * and a move of it sets the track, a drag one gesture of the tracks, so one
  * step of undo.
  */
 function useTrackParameter(
   tracks: Tracks,
   track: string,
-  descriptor: ParameterDescriptor
+  descriptor: ParameterDescriptor,
+  played: Played | undefined
 ): Parameter {
+  // Where it plays: where its automation puts it, else where the track holds it.
+  const standing = useCallback(
+    () =>
+      played?.get(track, descriptor.id) ?? tracks.value(track, descriptor.id),
+    [descriptor.id, played, track, tracks]
+  );
   const parameter = useMemo(
     () =>
       createParameter(
         { ...descriptor, id: `${track}.${descriptor.id}` },
-        { value: tracks.value(track, descriptor.id) }
+        { value: standing() }
       ),
-    [descriptor, track, tracks]
+    [descriptor, standing, track]
   );
   useEffect(() => {
     let open = false;
+    let sending = false;
+    const follow = () => {
+      const held = sending ? undefined : standing();
+      if (held !== undefined && held !== parameter.get()) {
+        parameter.set(held, FOLLOWING);
+      }
+    };
     const stopOut = parameter.subscribe((change) => {
       if (change.reason === FOLLOWING.reason) {
         return;
@@ -58,22 +74,23 @@ function useTrackParameter(
       if (change.gesture && !open) {
         open = tracks.begin(origin);
       }
+      // The change is heard by all that follows the track before it is read back.
+      sending = true;
       tracks.setValue(track, descriptor.id, change.value, origin);
+      sending = false;
     });
-    const stopIn = tracks.subscribe(() => {
-      const held = tracks.value(track, descriptor.id);
-      if (held !== undefined && held !== parameter.get()) {
-        parameter.set(held, FOLLOWING);
-      }
-    });
+    const stopsIn = [tracks.subscribe(follow), played?.subscribe(follow)];
+    follow();
     return () => {
       stopOut();
-      stopIn();
+      for (const stop of stopsIn) {
+        stop?.();
+      }
       if (open) {
         tracks.end();
       }
     };
-  }, [descriptor, parameter, track, tracks]);
+  }, [descriptor, parameter, played, standing, track, tracks]);
   return parameter;
 }
 
@@ -90,6 +107,7 @@ const sendLetter = (tracks: Tracks, returnId: string | undefined) => {
 function StripKnob({
   descriptor,
   name,
+  played,
   size = "sm",
   title,
   track,
@@ -97,6 +115,7 @@ function StripKnob({
 }: {
   descriptor: ParameterDescriptor;
   name: string;
+  played: Played | undefined;
   /** A send is smaller than the pan, two to a row. @default "sm" */
   size?: "sm" | "xs";
   /** Its whole name, where `name` is short. */
@@ -105,7 +124,7 @@ function StripKnob({
   tracks: Tracks;
 }) {
   const { control } = useParameter(
-    useTrackParameter(tracks, track, descriptor)
+    useTrackParameter(tracks, track, descriptor, played)
   );
   return (
     <div className="flex shrink-0 flex-col items-center gap-0.5">
@@ -153,12 +172,14 @@ function StripLevel({ levels, volume }: { levels: Levels; volume: Parameter }) {
 function Strip({
   grouped,
   levels,
+  played,
   track,
   tracks,
 }: {
   /** Whether any track is in a group: every channel keeps a line for the group it plays into. */
   grouped: boolean;
   levels: Levels;
+  played: Played | undefined;
   track: Track;
   tracks: Tracks;
 }) {
@@ -208,6 +229,7 @@ function Strip({
               descriptor={each}
               key={each.id}
               name={sendLetter(tracks, returnOfSend(each.id)) || each.label}
+              played={played}
               size="xs"
               title={tracks.trackOf(returnOfSend(each.id))?.name ?? each.label}
               track={track.id}
@@ -218,6 +240,7 @@ function Strip({
             <StripKnob
               descriptor={panOf}
               name={panOf.label}
+              played={played}
               size="xs"
               track={track.id}
               tracks={tracks}
@@ -229,6 +252,7 @@ function Strip({
         <StripKnob
           descriptor={panOf}
           name={panOf.label}
+          played={played}
           track={track.id}
           tracks={tracks}
         />
@@ -237,6 +261,7 @@ function Strip({
         <TrackLevel
           descriptor={volumeOf}
           levels={levels}
+          played={played}
           track={track.id}
           tracks={tracks}
         />
@@ -280,18 +305,20 @@ function Strip({
 function TrackLevel({
   descriptor,
   levels,
+  played,
   track,
   tracks,
 }: {
   descriptor: ParameterDescriptor;
   levels: Levels;
+  played: Played | undefined;
   track: string;
   tracks: Tracks;
 }) {
   return (
     <StripLevel
       levels={levels}
-      volume={useTrackParameter(tracks, track, descriptor)}
+      volume={useTrackParameter(tracks, track, descriptor, played)}
     />
   );
 }
@@ -312,12 +339,15 @@ function TrackLevel({
 export function Mixer({
   levelsOf,
   main,
+  played,
   tracks,
 }: {
   /** A track's levels, by its id, the main output's for `null`. */
   levelsOf: (track: string | null) => Levels;
   /** The main output's volume. */
   main: Parameter;
+  /** What the automation plays (`createPlayed`), which the faders and the knobs follow: without it, they stay where they are set. */
+  played?: Played;
   tracks: Tracks;
 }) {
   const list = useSyncExternalStore(tracks.subscribe, tracks.get, tracks.get);
@@ -345,6 +375,7 @@ export function Mixer({
             grouped={grouped}
             key={track.id}
             levels={levelsOf(track.id)}
+            played={played}
             track={track}
             tracks={tracks}
           />

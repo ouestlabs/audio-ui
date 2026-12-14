@@ -1,14 +1,19 @@
 import {
   type ReactNode,
   Suspense,
+  startTransition,
   useCallback,
+  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
-import type { ParameterValue } from "@/lib/engine/device";
+import type { ParameterDescriptor, ParameterValue } from "@/lib/engine/device";
 import type { Tempo } from "@/lib/engine/time";
+import { valueOfNumber } from "@/lib/models/automation/line";
+import type { Played } from "@/lib/models/automation/played";
 import type { DeviceChains } from "@/lib/models/chain";
+import { deviceParameterId } from "@/lib/models/chain/parameters";
 import {
   type ChainZone,
   DRUM_RACK_DEVICE,
@@ -26,6 +31,10 @@ import {
 } from "@/components/audio-ui/device-chain";
 import { DrumRackPanel } from "@/components/audio-ui/drum-rack-panel";
 import {
+  type LiveValues,
+  LiveValuesProvider,
+} from "@/components/audio-ui/live-values";
+import {
   RackPanel,
   type RackParameter,
 } from "@/components/audio-ui/rack-panel";
@@ -36,8 +45,82 @@ interface ChainContext {
   chains: DeviceChains;
   onNoteOff?: (pitch: number) => void;
   onNoteOn?: (pitch: number, velocity: number) => void;
+  played?: Played;
   tempo?: Tempo;
   track: string;
+}
+
+/** How often a panel is drawn again as its automation plays, in milliseconds: its knobs follow each frame, its curves and what else it draws this often. */
+const DRAWN_EVERY = 125;
+
+type State = Readonly<Record<string, ParameterValue>>;
+const NOTHING: State = {};
+const NO_PARAMETERS: readonly ParameterDescriptor[] = [];
+
+/** What the automation plays of a device, by its own parameters' ids: none while nothing is followed. */
+function useLiveDevice(
+  played: Played | undefined,
+  track: string,
+  device: string,
+  parameters: readonly ParameterDescriptor[]
+): LiveValues | undefined {
+  return useMemo(
+    () =>
+      played && {
+        get: (id) => {
+          const number = played.get(track, deviceParameterId(device, id));
+          const parameter = parameters.find((each) => each.id === id);
+          return number === undefined || !parameter
+            ? number
+            : valueOfNumber(parameter, number);
+        },
+        subscribe: played.subscribe,
+      },
+    [device, parameters, played, track]
+  );
+}
+
+/** A device's state with what its automation plays over it, read again now and then, in a transition: what its panel draws besides its controls. */
+function useDrawnState(
+  state: State,
+  live: LiveValues | undefined,
+  parameters: readonly ParameterDescriptor[]
+): State {
+  const [over, setOver] = useState(NOTHING);
+  useEffect(() => {
+    if (!live) {
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      timer = undefined;
+      const next = Object.fromEntries(
+        parameters.flatMap(({ id }) => {
+          const value = live.get(id);
+          return value === undefined ? [] : [[id, value]];
+        })
+      );
+      startTransition(() =>
+        setOver((now) =>
+          Object.keys({ ...now, ...next }).every((id) => now[id] === next[id])
+            ? now
+            : next
+        )
+      );
+    };
+    const stop = live.subscribe(() => {
+      timer ??= setTimeout(look, DRAWN_EVERY);
+    });
+    look();
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [live, parameters]);
+  return useMemo(
+    () => (over === NOTHING ? state : { ...state, ...over }),
+    [over, state]
+  );
 }
 
 /** Where a chain is: the track's own, or a rack's chain, which takes an instrument when it is an instrument rack's or a drum rack's. */
@@ -83,10 +166,21 @@ function Slot({ device, ...context }: ChainContext & { device: TrackDevice }) {
         : device.state,
     [device.state, entry]
   );
+  const parameters = entry?.device.parameters ?? NO_PARAMETERS;
+  const live = useLiveDevice(context.played, track, device.id, parameters);
+  const drawn = useDrawnState(shown, live, parameters);
   const change = useCallback(
-    (state: Readonly<Record<string, ParameterValue>>) =>
-      chains.set(track, device.id, state, { source: "pointer" }),
-    [chains, device.id, track]
+    (state: State) =>
+      // What was turned alone: what the automation plays of the others is not theirs to keep.
+      chains.set(
+        track,
+        device.id,
+        Object.fromEntries(
+          Object.entries(state).filter(([id, value]) => value !== drawn[id])
+        ),
+        { source: "pointer" }
+      ),
+    [chains, device.id, drawn, track]
   );
   const toggle = useCallback(
     () => chains.toggle(track, device.id, undefined, { source: "pointer" }),
@@ -97,8 +191,8 @@ function Slot({ device, ...context }: ChainContext & { device: TrackDevice }) {
     (parameter) => parameter.id === "enabled" && parameter.kind === "toggle"
   );
   const setEnabled = useCallback(
-    (on: boolean) => change({ ...shown, enabled: on }),
-    [change, shown]
+    (on: boolean) => change({ ...drawn, enabled: on }),
+    [change, drawn]
   );
   if (!(face && entry)) {
     return null;
@@ -106,7 +200,7 @@ function Slot({ device, ...context }: ChainContext & { device: TrackDevice }) {
   return (
     <DeviceChainSlot
       className={face.width}
-      enabled={hasEnabled ? shown.enabled !== false : device.on !== false}
+      enabled={hasEnabled ? drawn.enabled !== false : device.on !== false}
       folded={folded}
       glyph={entry.device.glyph}
       onEnabledChange={hasEnabled ? setEnabled : toggle}
@@ -116,9 +210,11 @@ function Slot({ device, ...context }: ChainContext & { device: TrackDevice }) {
     >
       {/* Its panel loads the first time a device of its kind is drawn: the slot holds its width until then. */}
       <Suspense fallback={null}>
-        <face.Panel onValueChange={change} tempo={tempo} value={shown}>
-          <DeviceChainSlotControls />
-        </face.Panel>
+        <LiveValuesProvider value={live}>
+          <face.Panel onValueChange={change} tempo={tempo} value={drawn}>
+            <DeviceChainSlotControls />
+          </face.Panel>
+        </LiveValuesProvider>
       </Suspense>
     </DeviceChainSlot>
   );
@@ -163,6 +259,7 @@ function RackSlot({
   ...context
 }: ChainContext & { device: TrackDevice }) {
   const { chains, track } = context;
+  const live = useLiveDevice(context.played, track, device.id, NO_PARAMETERS);
   const rack = device.rack ?? { chains: [], macros: [] };
   // An instrument rack's chains each start with an instrument, played in layers by their zones.
   const layered = device.device === INSTRUMENT_RACK_DEVICE;
@@ -215,45 +312,47 @@ function RackSlot({
       title={title}
       value={device.id}
     >
-      <RackPanel
-        controls={<DeviceChainSlotControls />}
-        enabled={device.on !== false}
-        macrosShown={macrosShown}
-        onAddChain={addChain}
-        onChainMix={mix}
-        onEnabledChange={toggle}
-        onMacroChange={turn}
-        onMacrosShownChange={setMacrosShown}
-        onMapMacro={map}
-        onRemoveChain={removeChain}
-        onSelectChain={setPicked}
-        onUnmapMacro={unmap}
-        onZoneChange={zone}
-        onZonesShownChange={setZonesShown}
-        parameters={parameters}
-        rack={rack}
-        selectedChain={selected?.id ?? null}
-        title={title}
-        zonesShown={zonesShown}
-      >
-        {selected ? (
-          <Chain
-            className="min-h-0"
-            devices={selected.devices}
-            end={
-              selected.devices.length === 0 ? (
-                <p className="self-center px-2 text-muted-foreground text-xs">
-                  {layered
-                    ? `Drag an instrument, then effects, from the library into ${selected.name}.`
-                    : `Drag a device from the library into ${selected.name}.`}
-                </p>
-              ) : null
-            }
-            place={place}
-            {...context}
-          />
-        ) : null}
-      </RackPanel>
+      <LiveValuesProvider value={live}>
+        <RackPanel
+          controls={<DeviceChainSlotControls />}
+          enabled={device.on !== false}
+          macrosShown={macrosShown}
+          onAddChain={addChain}
+          onChainMix={mix}
+          onEnabledChange={toggle}
+          onMacroChange={turn}
+          onMacrosShownChange={setMacrosShown}
+          onMapMacro={map}
+          onRemoveChain={removeChain}
+          onSelectChain={setPicked}
+          onUnmapMacro={unmap}
+          onZoneChange={zone}
+          onZonesShownChange={setZonesShown}
+          parameters={parameters}
+          rack={rack}
+          selectedChain={selected?.id ?? null}
+          title={title}
+          zonesShown={zonesShown}
+        >
+          {selected ? (
+            <Chain
+              className="min-h-0"
+              devices={selected.devices}
+              end={
+                selected.devices.length === 0 ? (
+                  <p className="self-center px-2 text-muted-foreground text-xs">
+                    {layered
+                      ? `Drag an instrument, then effects, from the library into ${selected.name}.`
+                      : `Drag a device from the library into ${selected.name}.`}
+                  </p>
+                ) : null
+              }
+              place={place}
+              {...context}
+            />
+          ) : null}
+        </RackPanel>
+      </LiveValuesProvider>
     </DeviceChainSlot>
   );
 }
@@ -264,9 +363,15 @@ function DrumSlot({
   ...context
 }: ChainContext & { device: TrackDevice }) {
   const { chains, onNoteOff, onNoteOn, track } = context;
+  const live = useLiveDevice(context.played, track, device.id, NO_PARAMETERS);
   const rack = device.rack ?? { chains: [], macros: [] };
   const [folded, setFolded] = useState(false);
   const [note, setNote] = useState(() => lowestPad(rack));
+  // Striking a pad picks it: its devices are drawn in a transition, after the pad has answered the strike.
+  const pick = useCallback(
+    (next: number) => startTransition(() => setNote(next)),
+    []
+  );
   const [macrosShown, setMacrosShown] = useState(false);
   const pad = rack.chains.find((item) => item.pad?.note === note);
   const parameters = useMemo(() => parametersOf(rackDevices(rack)), [rack]);
@@ -302,44 +407,46 @@ function DrumSlot({
       title="Drum rack"
       value={device.id}
     >
-      <DrumRackPanel
-        controls={<DeviceChainSlotControls />}
-        enabled={device.on !== false}
-        macrosShown={macrosShown}
-        onChainMix={mix}
-        onEnabledChange={toggle}
-        onMacroChange={turn}
-        onMacrosShownChange={setMacrosShown}
-        onMapMacro={map}
-        onPadChange={pads.change}
-        onPadChoke={pads.choke}
-        onPadOff={onNoteOff}
-        onPadOn={onNoteOn}
-        onPadSound={pads.sound}
-        onRemovePad={removeChain}
-        onRenamePad={pads.rename}
-        onSelectNote={setNote}
-        onUnmapMacro={unmap}
-        parameters={parameters}
-        rack={rack}
-        selectedNote={note}
-      >
-        {pad ? (
-          <Chain
-            className="min-h-0 [&_[data-slot=drum-synth-panel]>[data-slot=pad]]:hidden"
-            devices={pad.devices}
-            end={
-              pad.devices.length === 0 ? (
-                <p className="self-center px-2 text-muted-foreground text-xs">
-                  Drag a device from the library onto {pad.name}.
-                </p>
-              ) : null
-            }
-            place={padPlace}
-            {...context}
-          />
-        ) : null}
-      </DrumRackPanel>
+      <LiveValuesProvider value={live}>
+        <DrumRackPanel
+          controls={<DeviceChainSlotControls />}
+          enabled={device.on !== false}
+          macrosShown={macrosShown}
+          onChainMix={mix}
+          onEnabledChange={toggle}
+          onMacroChange={turn}
+          onMacrosShownChange={setMacrosShown}
+          onMapMacro={map}
+          onPadChange={pads.change}
+          onPadChoke={pads.choke}
+          onPadOff={onNoteOff}
+          onPadOn={onNoteOn}
+          onPadSound={pads.sound}
+          onRemovePad={removeChain}
+          onRenamePad={pads.rename}
+          onSelectNote={pick}
+          onUnmapMacro={unmap}
+          parameters={parameters}
+          rack={rack}
+          selectedNote={note}
+        >
+          {pad ? (
+            <Chain
+              className="min-h-0 [&_[data-slot=drum-synth-panel]>[data-slot=pad]]:hidden"
+              devices={pad.devices}
+              end={
+                pad.devices.length === 0 ? (
+                  <p className="self-center px-2 text-muted-foreground text-xs">
+                    Drag a device from the library onto {pad.name}.
+                  </p>
+                ) : null
+              }
+              place={padPlace}
+              {...context}
+            />
+          ) : null}
+        </DrumRackPanel>
+      </LiveValuesProvider>
     </DeviceChainSlot>
   );
 }
@@ -420,6 +527,7 @@ export function TrackChain({
   end,
   onNoteOff,
   onNoteOn,
+  played,
   tempo,
   track,
 }: {
@@ -428,6 +536,8 @@ export function TrackChain({
   end?: ReactNode;
   onNoteOff?: (pitch: number) => void;
   onNoteOn?: (pitch: number, velocity: number) => void;
+  /** What the automation plays (`createPlayed`), which the controls follow: without it, they stay where they are set. */
+  played?: Played;
   /** The tempo a time parameter syncs to. */
   tempo?: Tempo;
   /** The track, by its id. */
@@ -447,6 +557,7 @@ export function TrackChain({
       onNoteOff={onNoteOff}
       onNoteOn={onNoteOn}
       place={undefined}
+      played={played}
       tempo={tempo}
       track={track}
     />

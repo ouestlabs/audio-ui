@@ -337,6 +337,7 @@ export const audioUi: RegistryItem[] = [
     ],
     name: "device-panel",
     registryDependencies: [
+      "@audio-ui/live-values",
       "@audio-ui/device-signal",
       "@audio-ui/knob",
       "@audio-ui/fader",
@@ -370,6 +371,20 @@ export const audioUi: RegistryItem[] = [
   {
     dependencies: [],
     description:
+      "Live values for the controls of a device's panel, such as its automation as it plays: each control that draws a parameter reads its own, so only that control draws again.",
+    files: [
+      {
+        path: "audio-ui/panels/live-values.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "live-values",
+    registryDependencies: [],
+    type: "registry:ui",
+  },
+  {
+    dependencies: [],
+    description:
       "The face of a rack: eight macros, each with a menu that maps a parameter of a device inside or lets one go, its chains with their volume, switch and solo, and the picked chain's devices, which the host draws.",
     files: [
       {
@@ -379,6 +394,7 @@ export const audioUi: RegistryItem[] = [
     ],
     name: "rack-panel",
     registryDependencies: [
+      "@audio-ui/live-values",
       "@audio-ui/knob",
       "@shadcn/button",
       "@shadcn/dropdown-menu",
@@ -879,6 +895,7 @@ export const audioUi: RegistryItem[] = [
     ],
     name: "track-chain",
     registryDependencies: [
+      "@audio-ui/live-values",
       "@audio-ui/device-chain",
       "@audio-ui/device-library",
       "@audio-ui/device-panels",

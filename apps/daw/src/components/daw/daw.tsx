@@ -40,10 +40,12 @@ import type { ParameterDescriptor } from "@/lib/engine/device";
 import { createMidiInput } from "@/lib/engine/midi";
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
 import { pageAgent } from "@/lib/models/agent";
+import { createPlayed } from "@/lib/models/automation/played";
 import { createDeviceChains } from "@/lib/models/chain";
 import { createParameter } from "@/lib/models/parameter";
 import { createLevels, type Levels } from "@/lib/models/signal/levels";
 import type { Tracks } from "@/lib/models/tracks";
+import { positionSourceOf } from "@/lib/models/transport";
 import { bindMonitor, createDeviceNotes, noteInputOf } from "@/lib/note-input";
 import { createMicInput } from "@/lib/record-input";
 import { webAudio } from "@/lib/web-audio";
@@ -296,6 +298,16 @@ export function Daw({
     [chains, session]
   );
   const levelsOf = useMemo(() => levelsBook(tracks), [tracks]);
+  // What the automation plays, which the mixer and the devices' controls follow.
+  const automated = useMemo(
+    () =>
+      createPlayed({
+        automation,
+        position: positionSourceOf(transport),
+        tracks,
+      }),
+    [automation, tracks, transport]
+  );
   // The main output goes to its meter.
   const main = useMemo(() => createMainOutput(), []);
   useEffect(() => main.add(levelsOf(null)), [levelsOf, main]);
@@ -572,6 +584,7 @@ export function Daw({
                             chains={chains}
                             onNoteOff={noteOff}
                             onNoteOn={noteOn}
+                            played={automated}
                             tempo={tempo}
                             track={selected.id}
                           />
@@ -584,6 +597,7 @@ export function Daw({
                         <Mixer
                           levelsOf={levelsOf}
                           main={volume}
+                          played={automated}
                           tracks={tracks}
                         />
                       </TabsContent>

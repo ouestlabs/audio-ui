@@ -189,6 +189,7 @@ const chains = createDeviceChains({ describe: describeDevice, tracks });
   end={<Button onClick={() => chains.add("bass", "audioui.rack")}>Rack</Button>} // after the last device
   onNoteOff={(pitch) => {}} // a drum rack's pad let go
   onNoteOn={(pitch, velocity) => {}} // a drum rack's pad struck
+  played={played} // what the automation plays (createPlayed): the knobs move with it
   track="bass"
 />;
 ```

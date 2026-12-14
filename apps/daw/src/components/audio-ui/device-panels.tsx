@@ -59,9 +59,7 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
     )
   ),
   "audioui.chorus": entry(() =>
-    import("@/components/audio-ui/devices/chorus/panel").then(
-      (m) => m.ChorusPanel
-    )
+    import("@/components/audio-ui/devices/chorus/panel").then((m) => m.ChorusPanel)
   ),
   "audioui.compressor": entry(
     () =>
@@ -71,15 +69,11 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
     "w-96"
   ),
   "audioui.deesser": entry(() =>
-    import("@/components/audio-ui/devices/deesser/panel").then(
-      (m) => m.DeesserPanel
-    )
+    import("@/components/audio-ui/devices/deesser/panel").then((m) => m.DeesserPanel)
   ),
   "audioui.delay": entry(
     () =>
-      import("@/components/audio-ui/devices/delay/panel").then(
-        (m) => m.DelayPanel
-      ),
+      import("@/components/audio-ui/devices/delay/panel").then((m) => m.DelayPanel),
     "w-[28rem]"
   ),
   "audioui.distortion": entry(
@@ -104,9 +98,7 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
     "w-96"
   ),
   "audioui.filter": entry(() =>
-    import("@/components/audio-ui/devices/filter/panel").then(
-      (m) => m.FilterPanel
-    )
+    import("@/components/audio-ui/devices/filter/panel").then((m) => m.FilterPanel)
   ),
   "audioui.fm-synth": entry(
     () =>
@@ -116,9 +108,7 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
     "w-[52rem]"
   ),
   "audioui.gate": entry(() =>
-    import("@/components/audio-ui/devices/gate/panel").then(
-      (m) => m.GatePanel
-    )
+    import("@/components/audio-ui/devices/gate/panel").then((m) => m.GatePanel)
   ),
   "audioui.unlimiter": entry(() =>
     import("@/components/audio-ui/devices/unlimiter/panel").then(
@@ -131,9 +121,7 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
     )
   ),
   "audioui.ducker": entry(() =>
-    import("@/components/audio-ui/devices/ducker/panel").then(
-      (m) => m.DuckerPanel
-    )
+    import("@/components/audio-ui/devices/ducker/panel").then((m) => m.DuckerPanel)
   ),
   "audioui.expander": entry(() =>
     import("@/components/audio-ui/devices/expander/panel").then(
@@ -146,9 +134,7 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
     )
   ),
   "audioui.stutter": entry(() =>
-    import("@/components/audio-ui/devices/stutter/panel").then(
-      (m) => m.StutterPanel
-    )
+    import("@/components/audio-ui/devices/stutter/panel").then((m) => m.StutterPanel)
   ),
   "audioui.rotary": entry(
     () =>
@@ -163,9 +149,7 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
     )
   ),
   "audioui.exciter": entry(() =>
-    import("@/components/audio-ui/devices/exciter/panel").then(
-      (m) => m.ExciterPanel
-    )
+    import("@/components/audio-ui/devices/exciter/panel").then((m) => m.ExciterPanel)
   ),
   "audioui.frequency-shifter": entry(
     () =>
@@ -175,10 +159,7 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
     "w-96"
   ),
   "audioui.wah": entry(
-    () =>
-      import("@/components/audio-ui/devices/wah/panel").then(
-        (m) => m.WahPanel
-      ),
+    () => import("@/components/audio-ui/devices/wah/panel").then((m) => m.WahPanel),
     "w-[32rem]"
   ),
   "audioui.graphic-eq": entry(
@@ -189,14 +170,10 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
     "w-[28rem]"
   ),
   "audioui.tilt-eq": entry(() =>
-    import("@/components/audio-ui/devices/tilt-eq/panel").then(
-      (m) => m.TiltEqPanel
-    )
+    import("@/components/audio-ui/devices/tilt-eq/panel").then((m) => m.TiltEqPanel)
   ),
   "audioui.limiter": entry(() =>
-    import("@/components/audio-ui/devices/limiter/panel").then(
-      (m) => m.LimiterPanel
-    )
+    import("@/components/audio-ui/devices/limiter/panel").then((m) => m.LimiterPanel)
   ),
   "audioui.mid-side": entry(() =>
     import("@/components/audio-ui/devices/mid-side/panel").then(
@@ -212,9 +189,7 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
   ),
   "audioui.organ": entry(
     () =>
-      import("@/components/audio-ui/devices/organ/panel").then(
-        (m) => m.OrganPanel
-      ),
+      import("@/components/audio-ui/devices/organ/panel").then((m) => m.OrganPanel),
     "w-[44rem]"
   ),
   "audioui.string-machine": entry(
@@ -277,19 +252,13 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
     "w-[40rem]"
   ),
   "audioui.redux": entry(() =>
-    import("@/components/audio-ui/devices/redux/panel").then(
-      (m) => m.ReduxPanel
-    )
+    import("@/components/audio-ui/devices/redux/panel").then((m) => m.ReduxPanel)
   ),
   "audioui.lofi": entry(() =>
-    import("@/components/audio-ui/devices/lofi/panel").then(
-      (m) => m.LofiPanel
-    )
+    import("@/components/audio-ui/devices/lofi/panel").then((m) => m.LofiPanel)
   ),
   "audioui.reverb": entry(() =>
-    import("@/components/audio-ui/devices/reverb/panel").then(
-      (m) => m.ReverbPanel
-    )
+    import("@/components/audio-ui/devices/reverb/panel").then((m) => m.ReverbPanel)
   ),
   "audioui.sampler": entry(
     () =>
@@ -309,14 +278,10 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
     )
   ),
   "audioui.utility": entry(() =>
-    import("@/components/audio-ui/devices/utility/panel").then(
-      (m) => m.UtilityPanel
-    )
+    import("@/components/audio-ui/devices/utility/panel").then((m) => m.UtilityPanel)
   ),
   "audioui.vibe": entry(() =>
-    import("@/components/audio-ui/devices/vibe/panel").then(
-      (m) => m.VibePanel
-    )
+    import("@/components/audio-ui/devices/vibe/panel").then((m) => m.VibePanel)
   ),
   "audioui.wave-shaper": entry(() =>
     import("@/components/audio-ui/devices/wave-shaper/panel").then(

@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { chevronDown, chevronUp, upload, x } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ChangeEvent,
@@ -141,11 +141,7 @@ function SampleButton({
   return (
     <>
       <InputGroupButton onClick={open} size="xs">
-        <GlyphIcon
-          aria-hidden="true"
-          className="size-4"
-          glyph={glyphs.upload}
-        />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={upload} />
         Sample
       </InputGroupButton>
       <input
@@ -363,7 +359,7 @@ function PadMix({
         size="icon"
         variant="ghost"
       >
-        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.x} />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={x} />
       </Button>
     </>
   );
@@ -670,7 +666,7 @@ function DrumRackPanel({
             <GlyphIcon
               aria-hidden="true"
               className="size-4"
-              glyph={glyphs.chevronDown}
+              glyph={chevronDown}
             />
           </Button>
           <span className="flex-1 text-center text-muted-foreground text-xs tabular-nums">
@@ -686,7 +682,7 @@ function DrumRackPanel({
             <GlyphIcon
               aria-hidden="true"
               className="size-4"
-              glyph={glyphs.chevronUp}
+              glyph={chevronUp}
             />
           </Button>
         </div>

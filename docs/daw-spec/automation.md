@@ -24,4 +24,5 @@ Test: apps/daw/test/dawproject.test.ts "AUT-005"
 
 ### AUT-006 The controls move
 As the arrangement plays, what an envelope moves moves on screen, untouched: a track's gain and pan in the mixer, a device's knobs, a rack's macros. Stopped, they show where the envelope stands at the cursor. A move of the envelope is not a move by hand: nothing is overridden, and turning another knob keeps only that knob's value.
-Status: to write again over the models: a knob shows where it was left, the value in the lane's header follows the line.
+Deviation: a device's controls follow each frame, its curve and what else its panel draws eight times a second.
+Test: apps/www/src/registry/lib/models/automation/played.test.ts "AUT-006"; apps/daw/test/browser/checks/automation.ts "AUT-006"
