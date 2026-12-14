@@ -11,7 +11,9 @@ import {
 } from "@/components/audio-ui/waveform/look";
 import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
-import type { Sequence } from "../sequence";
+
+export { selectionOf } from "../sequence";
+
 import { type Places, POSITION_TAKES } from "../time";
 
 /** The shortest window, in beats: a sixteenth note. */
@@ -292,20 +294,4 @@ export function createView(options: {
     wear,
     zoomToSelection,
   };
-}
-
-/** What a sequence has selected, from the first selected item's start to the last one's end, or `null`. */
-export function selectionOf(
-  sequence: Pick<Sequence, "get" | "selection">
-): TimelineWindow | null {
-  const chosen = new Set(sequence.selection());
-  let from = Number.POSITIVE_INFINITY;
-  let to = Number.NEGATIVE_INFINITY;
-  for (const item of sequence.get()) {
-    if (chosen.has(item.id)) {
-      from = Math.min(from, item.start);
-      to = Math.max(to, item.start + item.length);
-    }
-  }
-  return to > from ? [from, to] : null;
 }

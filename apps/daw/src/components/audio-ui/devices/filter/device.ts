@@ -1,9 +1,9 @@
-import { glyphs } from "@audio-ui/icons";
+import { filter } from "@audio-ui/icons/glyphs";
 import { SAMPLE_RATE } from "@/lib/engine/analysis";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { diodeLadder, korg35, moogLadder, oberheim } from "@/lib/engine/dsp";
 import { formatFrequency, formatLevel } from "@/lib/engine/format";
-import { FILTER_KERNELS } from "@/lib/engine/kernels";
+import { FILTER_KERNELS } from "@/lib/engine/kernels/filter";
 
 /** The width a filter has when the resonance is at its lowest: flat, a Butterworth. */
 export const FLAT_Q = Math.SQRT1_2;
@@ -18,7 +18,7 @@ const MAX_Q = 18;
 export const filterDevice = defineDevice({
   description:
     "Takes part of the spectrum out: a low-pass, high-pass, band-pass or notch filter at a cutoff frequency, with a resonance that makes it ring or narrow it, through a circuit modeled on an analog one, a drive bending the ladders, the diode and the Korg35.",
-  glyph: glyphs.filter,
+  glyph: filter,
   id: "audioui.filter",
   name: "Filter",
   parameters: [

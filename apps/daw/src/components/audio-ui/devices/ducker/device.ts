@@ -1,11 +1,11 @@
-import { glyphs } from "@audio-ui/icons";
+import { sidechain } from "@audio-ui/icons/glyphs";
 import {
   contractParams,
   type DeviceState,
   defineDevice,
 } from "@/lib/engine/device";
 import { compressorGain } from "@/lib/engine/dsp";
-import { DUCKER_KERNELS } from "@/lib/engine/kernels";
+import { DUCKER_KERNELS } from "@/lib/engine/kernels/ducker";
 import { manifestWorklet } from "@/lib/manifest-worklet";
 
 /**
@@ -17,7 +17,7 @@ import { manifestWorklet } from "@/lib/manifest-worklet";
 export const duckerDevice = defineDevice({
   description:
     "Turns a sound down while another one plays: the key, connected to the sidechain, a voice over music or a kick under a pad. Above the threshold, each decibel of the key takes the ratio's share of a decibel off the sound, through a soft knee, never more than the range. The attack and the release say how fast it ducks and comes back. With no key, it follows the sound itself.",
-  glyph: glyphs.sidechain,
+  glyph: sidechain,
   id: "audioui.ducker",
   name: "Ducker",
   sidechain: true,

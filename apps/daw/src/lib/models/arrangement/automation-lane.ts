@@ -1,4 +1,26 @@
-import { type Glyph, glyphs } from "@audio-ui/icons";
+import type { Glyph } from "@audio-ui/icons";
+import {
+  addAutomation,
+  arrowDown,
+  arrowUp,
+  automation as automationGlyph,
+  check,
+  clip,
+  clipboard,
+  copy,
+  duplicate,
+  minus,
+  rotateCcw,
+  scissors,
+  shapes,
+  simplify,
+  sustain,
+  trash,
+  waveSawtooth,
+  waveSine,
+  waveSquare,
+  waveTriangle,
+} from "@audio-ui/icons/glyphs";
 import { ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
 import {
   levelAt,
@@ -50,6 +72,7 @@ import {
   itemOf,
   make,
   POPUP_CLASS,
+  placeOver,
   pointerMenu,
   separator,
 } from "./menu-parts";
@@ -67,11 +90,11 @@ const STRETCH_ITEMS: readonly {
   label: string;
   name: StretchCommand;
 }[] = [
-  { glyph: glyphs.scissors, label: "Cut", name: "cut" },
-  { glyph: glyphs.copy, label: "Copy", name: "copy" },
-  { glyph: glyphs.clipboard, label: "Paste", name: "paste" },
-  { glyph: glyphs.duplicate, label: "Duplicate", name: "duplicate" },
-  { glyph: glyphs.trash, label: "Delete", name: "erase" },
+  { glyph: scissors, label: "Cut", name: "cut" },
+  { glyph: copy, label: "Copy", name: "copy" },
+  { glyph: clipboard, label: "Paste", name: "paste" },
+  { glyph: duplicate, label: "Duplicate", name: "duplicate" },
+  { glyph: trash, label: "Delete", name: "erase" },
 ];
 /** The shapes a stretch selected can be given, in the lane's menu. */
 const SHAPE_ITEMS: readonly {
@@ -79,12 +102,12 @@ const SHAPE_ITEMS: readonly {
   label: string;
   name: AutomationShape;
 }[] = [
-  { glyph: glyphs.waveSine, label: "Sine", name: "sine" },
-  { glyph: glyphs.waveTriangle, label: "Triangle", name: "triangle" },
-  { glyph: glyphs.waveSquare, label: "Square", name: "square" },
-  { glyph: glyphs.waveSawtooth, label: "Sawtooth", name: "sawtooth" },
-  { glyph: glyphs.arrowUp, label: "Ramp up", name: "rampUp" },
-  { glyph: glyphs.arrowDown, label: "Ramp down", name: "rampDown" },
+  { glyph: waveSine, label: "Sine", name: "sine" },
+  { glyph: waveTriangle, label: "Triangle", name: "triangle" },
+  { glyph: waveSquare, label: "Square", name: "square" },
+  { glyph: waveSawtooth, label: "Sawtooth", name: "sawtooth" },
+  { glyph: arrowUp, label: "Ramp up", name: "rampUp" },
+  { glyph: arrowDown, label: "Ramp down", name: "rampDown" },
 ];
 /** Where a lane's line is drawn: an element the view leaves empty, the lane's id in it. */
 const DRAWN = "[data-automation-lane]";
@@ -106,7 +129,7 @@ export const AUTOMATION_ROW_CLASS =
 
 /** An automation lane's header: its track's colour bar, its parameter and its value at the position, under the track's name. */
 export const AUTOMATION_HEADER_CLASS =
-  "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-[var(--track-color,transparent)] flex items-center gap-2 border-foreground/20 ps-8.5 pe-2 select-none";
+  "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-[var(--track-color,transparent)] flex items-center gap-2 border-foreground/20 ps-[calc(2.125rem+var(--track-depth,0)*0.75rem)] pe-2 select-none";
 
 /** An automation lane's parameter, the button that opens its menu: its focus ring goes around the header. */
 export const AUTOMATION_NAME_CLASS =
@@ -142,7 +165,7 @@ const HIT_CLASS =
   "cursor-pointer stroke-transparent [pointer-events:stroke] [stroke-width:12] pointer-coarse:[stroke-width:24] in-data-drawing:cursor-crosshair";
 /** A point: the waveform's flat square, filled while the keys are on it, its reach wider than it. */
 const POINT_CLASS =
-  "pointer-events-auto absolute size-2 -translate-1/2 cursor-grab border border-(--automation-color) bg-background after:absolute after:-inset-1.5 data-[selected]:bg-(--automation-color) in-data-[dragging]:cursor-grabbing in-data-drawing:cursor-crosshair";
+  "pointer-events-auto absolute size-2 -translate-1/2 cursor-grab border border-(--automation-color) bg-background after:absolute after:-inset-1.5 data-selected:bg-(--automation-color) in-data-[dragging]:cursor-grabbing in-data-drawing:cursor-crosshair";
 /** The handle at the middle of a segment that rises or falls, which bends it: round, as the envelope's, ringed while it is dragged. */
 const CURVE_CLASS =
   "pointer-events-auto absolute size-2.5 -translate-1/2 cursor-ns-resize rounded-full border border-(--automation-color) bg-background after:absolute after:-inset-1.5 hover:ring-4 hover:ring-ring/30 data-dragging:ring-4 data-dragging:ring-ring/30 pointer-coarse:after:-inset-3 in-data-drawing:cursor-crosshair";
@@ -631,31 +654,31 @@ export function bindAutomation(
   });
   const items = {
     add: itemOf(
-      { glyph: glyphs.addAutomation, label: "Add automation lane" },
+      { glyph: addAutomation, label: "Add automation lane" },
       "",
       "automation-add",
       () => later(() => opened && run("add", opened, "mouse"))
     ),
     clear: itemOf(
-      { glyph: glyphs.trash, label: "Clear automation" },
+      { glyph: trash, label: "Clear automation" },
       automationShortcuts.clear.split(" ")[0] ?? "",
       "automation-clear",
       () => later(() => opened && run("clear", opened, "mouse"))
     ),
     hide: itemOf(
-      { glyph: glyphs.minus, label: "Hide lane" },
+      { glyph: minus, label: "Hide lane" },
       automationShortcuts.hide.split(" ")[0] ?? "",
       "automation-hide",
       () => later(() => opened && run("hide", opened, "mouse"))
     ),
     reenable: itemOf(
-      { glyph: glyphs.rotateCcw, label: "Re-enable automation" },
+      { glyph: rotateCcw, label: "Re-enable automation" },
       "",
       "automation-reenable",
       () => later(() => opened && run("reenable", opened, "mouse"))
     ),
     hideAll: itemOf(
-      { glyph: glyphs.automation, label: "Hide automation" },
+      { glyph: automationGlyph, label: "Hide automation" },
       "A",
       "automation-hide-all",
       () => later(() => opened && run("hideAll", opened, "mouse"))
@@ -683,14 +706,14 @@ export function bindAutomation(
   );
   // Simplify, and the shapes, a turn per line of the grid, on the stretch selected.
   const simplifying = itemOf(
-    { glyph: glyphs.simplify, label: "Simplify" },
+    { glyph: simplify, label: "Simplify" },
     "",
     "automation-simplify",
     () => later(() => automation.simplify({ source: "mouse" }))
   );
   const shaping = make("ui-menu-sub", "");
   const shapeTrigger = make("ui-menu-sub-trigger", ITEM_CLASS, [
-    glyphOf(glyphs.shapes),
+    glyphOf(shapes),
     "Shape",
   ]);
   shaping.appendChild(shapeTrigger);
@@ -713,7 +736,7 @@ export function bindAutomation(
   );
   // Over clips, a switch of every track: its first lane drawn over its clips too.
   const overClipping = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
-    glyphOf(glyphs.clip),
+    glyphOf(clip),
     "Show over clips",
     indicator(),
   ]);
@@ -724,7 +747,7 @@ export function bindAutomation(
   });
   // Latch, every lane's switch: a control let go while it writes goes on writing.
   const latching = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
-    glyphOf(glyphs.sustain),
+    glyphOf(sustain),
     "Latch",
     indicator(),
   ]);
@@ -750,7 +773,7 @@ export function bindAutomation(
     overClipping,
     items.hideAll
   );
-  document.body.appendChild(menu);
+  placeOver(root, menu);
 
   /** The parameters' items, the lane's own checked, those with points marked. */
   const fillChoices = (lane: AutomationLane) => {
@@ -772,7 +795,7 @@ export function bindAutomation(
           make(
             "ui-menu-item-indicator",
             "absolute inset-e-2 flex size-4 items-center justify-center",
-            [glyphOf(glyphs.check)]
+            [glyphOf(check)]
           ),
         ]);
         choice.setAttribute("value", parameter.id);
@@ -809,6 +832,7 @@ export function bindAutomation(
     opened = lane;
     fillChoices(lane);
     labelOf(lane.id)?.setAttribute("aria-expanded", "true");
+    placeOver(root, menu);
     openAt(at);
   };
   /** The menu under the parameter's button, as a press on it opens it. */

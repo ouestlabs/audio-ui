@@ -1,4 +1,20 @@
-import { glyphs } from "@audio-ui/icons";
+import {
+  automation as automationGlyph,
+  chevronRight,
+  clipboard,
+  copy,
+  fit,
+  headphones,
+  loop as loopGlyph,
+  midiNotes,
+  rotateCcw,
+  scissors,
+  spectrogram,
+  stereo,
+  takes as takesGlyph,
+  trash,
+  waveform,
+} from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import { createController, formatShortcut } from "@ui-sdk/core";
 import {
@@ -15,8 +31,6 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { closeOnChoice, selectProps } from "@/components/audio-ui/menu-select";
-import { ParameterField } from "@/components/audio-ui/parameter-field";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -55,7 +69,6 @@ import {
   CLIP_CONTENT_CLASS,
   CLIP_TURNS_CLASS,
 } from "@/lib/models/arrangement/clip-content";
-import { snapPointsOf } from "@/lib/models/arrangement/clip-drag";
 import { bindClips } from "@/lib/models/arrangement/clip-gestures";
 import {
   CLIP_LOOK_CLASS,
@@ -98,8 +111,14 @@ import {
   nameField,
 } from "@/lib/models/arrangement/gestures";
 import { bindGrid } from "@/lib/models/arrangement/grid-menu";
+import {
+  GROUP_CONTENT_CLASS,
+  GROUPED_CLIP_CLASS,
+  groupedClips,
+} from "@/lib/models/arrangement/group-content";
 import { bindLocators } from "@/lib/models/arrangement/locators";
 import { bindMeterLane } from "@/lib/models/arrangement/meter-lane";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/arrangement/note-bar";
 import { bindRecordingTake } from "@/lib/models/arrangement/recording-take";
 import { bindSelection } from "@/lib/models/arrangement/selection-gestures";
 import {
@@ -130,17 +149,18 @@ import { bindViewKeys } from "@/lib/models/arrangement/view-keys";
 import type { AutomationLane } from "@/lib/models/automation";
 import type { ClipView } from "@/lib/models/clip-view";
 import { type Clips, GAIN_RANGE, TRANSPOSE_RANGE } from "@/lib/models/clips";
+import { snapPointsOf } from "@/lib/models/clips/clip-drag";
 import type { Marker, Markers } from "@/lib/models/markers";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/note-editor/bar";
 import {
   useSequence,
   useTimeAxis,
   useTransport,
   useView,
 } from "@/lib/models/react";
-import type { Sequence, tracksOf } from "@/lib/models/sequence";
+import type { Item, Sequence, tracksOf } from "@/lib/models/sequence";
 import type { Sources } from "@/lib/models/sources";
 import {
+  groupsAround,
   playedLane,
   type Take,
   TRACK_HEIGHT,
@@ -148,6 +168,7 @@ import {
   takeLabel,
 } from "@/lib/models/tracks";
 import type { Transport } from "@/lib/models/transport";
+import { ParameterField } from "@/components/audio-ui/parameter-field";
 import { PianoRollStrip } from "@/components/audio-ui/piano-roll";
 import {
   Timeline,
@@ -314,6 +335,8 @@ function MarkerMark({
 
 /** One track: its header with its fold, its name, mute, solo and arm, and its lane of clips. */
 function TrackRow({
+  children,
+  depth,
   grid,
   on,
   own,
@@ -321,6 +344,10 @@ function TrackRow({
   silent,
   track,
 }: {
+  /** What a group's lane shows: its tracks' clips. */
+  children?: ReactNode;
+  /** How many groups it is in. */
+  depth: number;
   grid: number;
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
   /** What the tracks hold of it: its name, its colour, its height and its switches, which `bindTracks` presses. */
@@ -355,7 +382,7 @@ function TrackRow({
     >
       <TimelineTrackHeader
         className={TRACK_HEADER_CLASS}
-        style={trackLook(own) as CSSProperties}
+        style={trackLook(own, depth) as CSSProperties}
       >
         <button
           aria-expanded={!folded}
@@ -369,7 +396,7 @@ function TrackRow({
           data-track-action="fold"
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevronRight} />
+          <GlyphIcon className="size-4 shrink-0" glyph={chevronRight} />
         </button>
         <button
           aria-description={trackKindLabel(own)}
@@ -391,7 +418,7 @@ function TrackRow({
             data-take-action="toggle"
             type="button"
           >
-            <GlyphIcon className="size-4 shrink-0" glyph={glyphs.takes} />
+            <GlyphIcon className="size-4 shrink-0" glyph={takesGlyph} />
           </button>
         ) : null}
         <button
@@ -405,7 +432,7 @@ function TrackRow({
           data-slot="toggle"
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.automation} />
+          <GlyphIcon className="size-4 shrink-0" glyph={automationGlyph} />
         </button>
         {headerSwitches(own).map((each) => (
           <button
@@ -436,6 +463,7 @@ function TrackRow({
         gridStep={grid}
       >
         <TimelinePlayhead />
+        {children}
         <LaneClips
           clips={track.clips}
           label={own.name}
@@ -447,6 +475,30 @@ function TrackRow({
         <TimelineTrackResizeHandle aria-label={`${own.name} height`} />
       )}
     </TimelineTrack>
+  );
+}
+
+/** What the tracks of a group play, small, in the group's own lane: their clips are theirs to edit. */
+function GroupContent({
+  group,
+  items,
+  tracks,
+}: {
+  group: string;
+  items: readonly Item[];
+  tracks: readonly TrackState[];
+}) {
+  return (
+    <div aria-hidden="true" className={GROUP_CONTENT_CLASS}>
+      {groupedClips(tracks, group, items).map((clip) => (
+        <span
+          className={GROUPED_CLIP_CLASS}
+          data-muted={clip.muted ? "" : undefined}
+          key={clip.id}
+          style={clip.style as CSSProperties}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -511,6 +563,7 @@ function LaneClips({
 
 /** A take lane of a track: its header with its name, and its lane of clips, which `bindTakes` draws what the track plays from in. */
 function TakeRow({
+  depth,
   grid,
   lane,
   on,
@@ -518,6 +571,7 @@ function TakeRow({
   selection,
   take,
 }: {
+  depth: number;
   grid: number;
   lane: Track;
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
@@ -549,7 +603,7 @@ function TakeRow({
     >
       <TimelineTrackHeader
         className={TAKE_HEADER_CLASS}
-        style={trackLook(owner) as CSSProperties}
+        style={trackLook(owner, depth) as CSSProperties}
       >
         <button className={TAKE_NAME_CLASS} data-take-label="" type="button">
           {take.name}
@@ -566,7 +620,7 @@ function TakeRow({
           data-take-action="audition"
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.headphones} />
+          <GlyphIcon className="size-4 shrink-0" glyph={headphones} />
         </button>
       </TimelineTrackHeader>
       <TimelineLane
@@ -589,10 +643,12 @@ function TakeRow({
 
 /** An automation lane of a track: its header with its parameter and its value at the position, and its lane, which `bindAutomation` draws the line in. */
 function AutomationRow({
+  depth,
   grid,
   lane,
   on,
 }: {
+  depth: number;
   grid: number;
   lane: AutomationLane;
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
@@ -619,7 +675,7 @@ function AutomationRow({
     >
       <TimelineTrackHeader
         className={AUTOMATION_HEADER_CLASS}
-        style={trackLook(lane.track) as CSSProperties}
+        style={trackLook(lane.track, depth) as CSSProperties}
       >
         <button
           aria-haspopup="menu"
@@ -639,7 +695,7 @@ function AutomationRow({
           data-automation-reenable=""
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.rotateCcw} />
+          <GlyphIcon className="size-4 shrink-0" glyph={rotateCcw} />
         </button>
       </TimelineTrackHeader>
       <TimelineLane className="h-auto flex-1 border-b-0" gridStep={grid}>
@@ -767,31 +823,31 @@ type SoundCommands = ReturnType<typeof createController<WaveformApi>>;
 /** The edits of the selection an audio clip's right-click holds, each the waveform's own, by its key too. */
 const SOUND_TOOLS = [
   {
-    glyph: glyphs.scissors,
+    glyph: scissors,
     keys: waveformShortcuts.cut,
     label: "Cut",
     run: (commands: SoundCommands) => commands.cutSelection(),
   },
   {
-    glyph: glyphs.copy,
+    glyph: copy,
     keys: waveformShortcuts.copy,
     label: "Copy",
     run: (commands: SoundCommands) => commands.copySelection(),
   },
   {
-    glyph: glyphs.clipboard,
+    glyph: clipboard,
     keys: waveformShortcuts.paste,
     label: "Paste",
     run: (commands: SoundCommands) => commands.paste(),
   },
   {
-    glyph: glyphs.trash,
+    glyph: trash,
     keys: waveformShortcuts.remove,
     label: "Delete",
     run: (commands: SoundCommands) => commands.removeSelection(),
   },
   {
-    glyph: glyphs.fit,
+    glyph: fit,
     keys: waveformShortcuts.crop,
     label: "Crop",
     run: (commands: SoundCommands) => commands.cropSelection(),
@@ -818,19 +874,21 @@ function editSound(
   }
 }
 
-/** Runs an edit on the waveform, and says why it could not. */
-function runSoundEdit(
+/** What a sound tool's item runs: its edit on the waveform, saying why it could not. */
+function soundEdit(
   tool: SoundEdit,
   commands: SoundCommands,
   editor: ClipEditor,
   onSaid: (said: string) => void
 ) {
-  try {
-    editSound(tool, commands, editor);
-    onSaid("");
-  } catch (error) {
-    onSaid(error instanceof Error ? error.message : String(error));
-  }
+  return () => {
+    try {
+      editSound(tool, commands, editor);
+      onSaid("");
+    } catch (error) {
+      onSaid(error instanceof Error ? error.message : String(error));
+    }
+  };
 }
 
 /** A gain said with its sign: +3.0, -6.0. */
@@ -911,9 +969,9 @@ function ClipNumber({
 
 /** The ways the clip's sound is drawn, as the waveform names them. */
 const SOUND_VIEWS = [
-  { glyph: glyphs.waveform, label: "Wave", value: "wave" },
-  { glyph: glyphs.spectrogram, label: "Spectrogram", value: "spectrogram" },
-  { glyph: glyphs.midiNotes, label: "Notes", value: "notes" },
+  { glyph: waveform, label: "Wave", value: "wave" },
+  { glyph: spectrogram, label: "Spectrogram", value: "spectrogram" },
+  { glyph: midiNotes, label: "Notes", value: "notes" },
 ] as const;
 
 /** The view of the clip's sound, as a menu in its bar: the one shown named on its button. */
@@ -949,7 +1007,7 @@ function SoundViewMenu({ editor }: { editor: ClipEditor }) {
         <DropdownMenuRadioGroup onValueChange={turn} value={shown.value}>
           {SOUND_VIEWS.map((view) => (
             <DropdownMenuRadioItem
-              {...closeOnChoice}
+              closeOnSelect
               key={view.value}
               value={view.value}
             >
@@ -1002,7 +1060,7 @@ function SoundTools({
         onClick={turn}
         type="button"
       >
-        <GlyphIcon className="size-4 shrink-0" glyph={glyphs.stereo} />
+        <GlyphIcon className="size-4 shrink-0" glyph={stereo} />
         Split channels
       </button>
     </div>
@@ -1141,7 +1199,7 @@ function ClipSound({
         {SOUND_TOOLS.map((tool) => (
           <ContextMenuItem
             key={tool.label}
-            {...selectProps(() => runSoundEdit(tool, commands, editor, onSaid))}
+            onSelect={soundEdit(tool, commands, editor, onSaid)}
           >
             <GlyphIcon className="size-4 shrink-0" glyph={tool.glyph} />
             {tool.label}
@@ -1256,7 +1314,7 @@ function ClipPanel({
           data-clip-view-action="toggle"
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.chevronRight} />
+          <GlyphIcon className="size-4 shrink-0" glyph={chevronRight} />
           <span className={CLIP_TITLE_CLASS}>{said.title}</span>
           <span className={CLIP_DETAIL_CLASS}>{said.detail}</span>
         </button>
@@ -1294,7 +1352,7 @@ function ClipPanel({
           onClick={loopShown}
           type="button"
         >
-          <GlyphIcon className="size-4 shrink-0" glyph={glyphs.loop} />
+          <GlyphIcon className="size-4 shrink-0" glyph={loopGlyph} />
           Loop
         </button>
       </div>
@@ -1580,8 +1638,10 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
                   if (!owned) {
                     return null;
                   }
+                  const depth = groupsAround(states, owned.track.id).length;
                   const row = owned.take ? (
                     <TakeRow
+                      depth={depth}
                       grid={zoom.state.lines}
                       lane={track}
                       on={on}
@@ -1591,6 +1651,7 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
                     />
                   ) : (
                     <TrackRow
+                      depth={depth}
                       grid={zoom.state.lines}
                       on={on}
                       own={owned.track}
@@ -1601,7 +1662,15 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
                         playedLane(owned.track) !== track.id
                       }
                       track={track}
-                    />
+                    >
+                      {owned.track.kind === "group" ? (
+                        <GroupContent
+                          group={track.id}
+                          items={items}
+                          tracks={states}
+                        />
+                      ) : null}
+                    </TrackRow>
                   );
                   return (
                     <Fragment key={track.id}>
@@ -1613,6 +1682,7 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
                         automation
                       ).map((lane) => (
                         <AutomationRow
+                          depth={depth}
                           grid={zoom.state.lines}
                           key={lane.id}
                           lane={lane}

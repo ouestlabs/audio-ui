@@ -4,7 +4,8 @@ import {
   type ReorderDraft,
 } from "@ui-sdk/core";
 import { screenScale } from "@/registry/primitives/timeline/edge-scroll";
-import type { Tracks } from "../tracks";
+import { type Tracks, tracksFoldedIn } from "../tracks";
+import { withTheirs } from "../tracks/groups";
 import { watchRows } from "./gestures";
 import { make } from "./menu-parts";
 
@@ -39,7 +40,8 @@ type Drag =
  * that go dim (`data-moving`) and the others sliding aside. The tracks selected
  * go together when the one pressed is among them. Escape puts them back; a drop
  * is one `move`, then `dropped` is told which was held. It goes straight in the
- * DOM: a view draws nothing until the drop. `press` starts one, from a header's
+ * DOM: a view draws nothing until the drop. A group takes its tracks along, and
+ * a track let go among a group's joins it. `press` starts one, from a header's
  * `pointerdown`.
  */
 export function bindTrackOrder(
@@ -47,21 +49,42 @@ export function bindTrackOrder(
   tracks: Tracks,
   dropped: (track: string) => void
 ) {
-  const idsNow = () => tracks.get().map((track) => track.id);
+  /** The tracks drawn: those of a folded group are not, and go with it. */
+  const idsNow = () => {
+    const away = tracksFoldedIn(tracks.get());
+    return tracks
+      .get()
+      .filter((track) => !away.has(track.id))
+      .map((track) => track.id);
+  };
   const { api, destroy } = definePrimitive({
     api: (context) => ({
       ...createReorder(context, {
         draft: "moving",
         group: (id) => {
           const chosen = tracks.selected();
-          return chosen.includes(id) ? [...chosen] : [id];
+          const drawn = idsNow();
+          // A group's tracks go with it.
+          return withTheirs(
+            tracks.get(),
+            chosen.includes(id) ? chosen : [id]
+          ).filter((each) => drawn.includes(each));
         },
         key: "value",
         label: (id) => tracks.trackOf(id)?.name,
         preview: true,
         set: (value, { event }) => {
           const { key, keys } = context.store.get().moving as ReorderDraft;
-          const place = value.findIndex((id) => keys.includes(id)) + 1;
+          // Before the track drawn next, the tracks no view draws counted too.
+          const list = tracks.get();
+          const moving = withTheirs(list, keys);
+          const next =
+            value[value.findLastIndex((id) => keys.includes(id)) + 1];
+          const rest = list.filter((track) => !moving.includes(track.id));
+          const place =
+            next === undefined
+              ? rest.length + 1
+              : rest.findIndex((track) => track.id === next) + 1;
           const source = (event as PointerEvent | undefined)?.pointerType;
           const { ok } = tracks.move(keys, place, { reason: "drag", source });
           dropped(key);

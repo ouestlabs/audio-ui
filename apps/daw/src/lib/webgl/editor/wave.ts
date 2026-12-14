@@ -563,17 +563,44 @@ export function attachWaveformGl(
     }
   };
 
+  /** Each channel's lane, `made` those made so far, each other one in a task of its own: a lane reads every sample of its channel as it is made, which takes a while in a long sound. Null, the lanes let go, once the painter is gone. */
+  const lanesOf = async (
+    Lane: typeof Waveform,
+    made: readonly Waveform[]
+  ): Promise<readonly Waveform[] | null> => {
+    if (gone) {
+      for (const lane of made) {
+        lane.destroy();
+      }
+      return null;
+    }
+    const [first] = made;
+    if (!first || made.length >= channels.length) {
+      return made;
+    }
+    await new Promise((resolve) => setTimeout(resolve));
+    const next = gone
+      ? made
+      : [...made, new Lane(first.gl, { data: channels[made.length] ?? [] })];
+    return lanesOf(Lane, next);
+  };
+
   import("gl-waveform")
-    .then(({ default: Lane }) => {
+    .then(async ({ default: Lane }) => {
       if (gone) {
         return;
       }
-      // One context for every row: a page has only so many.
-      const first = new Lane(canvas, { data: channels[0] ?? [] });
-      lanes = [first];
-      for (let index = 1; index < channels.length; index += 1) {
-        lanes.push(new Lane(first.gl, { data: channels[index] ?? [] }));
+      // One context for every row: a page has only so many. The rows are drawn once each has its lane.
+      const made = await lanesOf(Lane, [
+        new Lane(canvas, { data: channels[0] ?? [] }),
+      ]);
+      if (!made || gone) {
+        for (const lane of made ?? []) {
+          lane.destroy();
+        }
+        return;
       }
+      lanes = [...made];
       observer = new ResizeObserver(draw);
       observer.observe(canvas);
       unwatch = watchColor(canvas, draw);

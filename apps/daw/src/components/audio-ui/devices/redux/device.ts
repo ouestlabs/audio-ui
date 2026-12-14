@@ -1,6 +1,6 @@
-import { glyphs } from "@audio-ui/icons";
+import { bitcrusher as bitcrusherGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
-import { REDUX_KERNELS } from "@/lib/engine/kernels";
+import { REDUX_KERNELS } from "@/lib/engine/kernels/redux";
 
 /** The table of the quantizer has this many steps: finer than 16 bits can tell apart on a plot. */
 const TABLE_STEPS = 2 ** 16;
@@ -13,7 +13,7 @@ const TABLE_STEPS = 2 ** 16;
 export const reduxDevice = defineDevice({
   description:
     "Roughens the sound like an early sampler: it keeps only a number of bits of each sample, rounded to the nearest level or shaped so the noise goes to the highs, and holds each sample for a number of samples, mixed with the clean sound.",
-  glyph: glyphs.bitcrusher,
+  glyph: bitcrusherGlyph,
   id: "audioui.redux",
   name: "Redux",
   parameters: [

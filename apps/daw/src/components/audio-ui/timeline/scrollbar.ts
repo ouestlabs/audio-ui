@@ -89,8 +89,12 @@ export function createScrollbarApi({
   return {
     followTracks: (paint) => {
       painters.add(paint);
-      paint();
-      return () => painters.delete(paint);
+      // On the next frame, not at once: a read while the page mounts lays it out again. The viewport's observer paints it first, before the first frame is drawn.
+      const first = requestAnimationFrame(paint);
+      return () => {
+        cancelAnimationFrame(first);
+        painters.delete(paint);
+      };
     },
     scrollKey: (event) => {
       if (disabled()) {
@@ -224,12 +228,16 @@ export function watchTracks(view: HTMLElement, moved: () => void) {
   const sizes =
     typeof ResizeObserver === "undefined" ? null : new ResizeObserver(moved);
   const observe = () => {
-    sizes?.disconnect();
-    sizes?.observe(view);
-    for (const row of view.children) {
-      sizes?.observe(row);
+    if (!sizes) {
+      moved();
+      return;
     }
-    moved();
+    // Told by the observer's first look, after layout and before the frame is drawn: a read at once, while rows mount, lays the page out again.
+    sizes.disconnect();
+    sizes.observe(view);
+    for (const row of view.children) {
+      sizes.observe(row);
+    }
   };
   const rows = new MutationObserver(observe);
   rows.observe(view, { childList: true });

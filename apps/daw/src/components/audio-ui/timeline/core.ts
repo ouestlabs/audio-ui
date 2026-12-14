@@ -23,10 +23,12 @@ import {
 import {
   LENGTH_PROPERTY,
   laneOf,
+  movedTo,
   OFFSET_PROPERTY,
   paintScale,
   placedAt,
   UNIT_PROPERTY,
+  UNIT_X_PROPERTY,
   unitLength,
 } from "./layout";
 import type {
@@ -161,6 +163,9 @@ export type DescribePosition = (value: number, duration: number) => string;
 /** A live position, in the timeline's units. */
 export type PositionSource = Source<number>;
 
+/** A zoom held outside the timeline, such as a time axis several views read: px per unit, or `null` while it fits. */
+export type ZoomSource = Source<number | null>;
+
 /** How the viewport is scrolled and zoomed, as last laid out. */
 export interface ViewportMetrics {
   /** Where value 0 sits in the scrolled content, in px. */
@@ -241,6 +246,12 @@ export interface TimelinePrimitiveOptions {
   /** Quarter notes a minute from the start, which the ruler's time is read at. @default 120 */
   tempo?: number;
   zoom?: number | null;
+  /**
+   * The zoom held outside, which the timeline follows with no render: a zoom
+   * step goes to `onZoomChange`, and the timeline zooms once the source says
+   * so. Over `zoom` and `defaultZoom`.
+   */
+  zoomSource?: ZoomSource;
 }
 
 export interface MarkChangeDetails extends ChangeDetails {
@@ -371,6 +382,8 @@ export interface TimelineApi extends ClipApi, RegionApi, ScrollbarApi {
   tracks: Map<string, HTMLElement>;
   viewport: Store<ViewportMetrics>;
   viewportEl: { current: HTMLElement | null };
+  /** Follows `zoomSource` until the stop it returns, as the root does while it is in the page: a timeline never shown keeps no listener on it. */
+  watchZoom: () => () => void;
   /** px per unit, or null while fitted: read when needed, or followed. */
   zoom: { get: () => number | null; subscribe: (l: () => void) => () => void };
   /** Shows the window shown before the last `zoomToSelection`. */
@@ -462,7 +475,7 @@ function viewOf(options: TimelinePrimitiveOptions): TimelineSnapshot {
   return createTimelineController({
     ...adjustOptions(options),
     position: options.position,
-    zoom: options.zoom,
+    zoom: options.zoomSource ? options.zoomSource.getSnapshot() : options.zoom,
   }).getSnapshot();
 }
 
@@ -490,6 +503,37 @@ function layoutScale(element: HTMLElement) {
 }
 
 const PRESS_SLOP_PX = 3;
+
+/** The width the lanes are shown in: the viewport's, past where they start. */
+const roomOf = ({ origin, width }: ViewportMetrics) => width - origin;
+
+/** Writes a lane's scale on it at each step of a zoom, which then renders nothing, and as the width shown changes. Returns how to stop. */
+function followScale(
+  el: HTMLElement,
+  { viewport }: Pick<TimelineApi, "viewport">,
+  store: Store<TimelineState>
+) {
+  let room = roomOf(viewport.get());
+  const paint = () => {
+    const { duration, frame } = store.get();
+    paintScale(el, frame.zoom, duration, room);
+  };
+  const offs = [
+    store.subscribe(paint),
+    viewport.subscribe(() => {
+      const now = roomOf(viewport.get());
+      if (now !== room) {
+        room = now;
+        paint();
+      }
+    }),
+  ];
+  return () => {
+    for (const off of offs) {
+      off();
+    }
+  };
+}
 
 const inField = (target: EventTarget | null) =>
   target instanceof HTMLInputElement ||
@@ -559,11 +603,13 @@ export const timeline: TimelinePrimitive = definePrimitive({
             reason: details.reason,
           });
         },
-        onZoomChange: (zoom, details) =>
-          change("zoom", zoom, {
-            event: details.event,
-            reason: details.reason,
-          }),
+        onZoomChange: (zoom, details) => {
+          const reported = { event: details.event, reason: details.reason };
+          // A zoom held outside changes when its owner sets the source, which the store then follows.
+          return options().zoomSource
+            ? !dispatch(context, "onZoomChange", zoom, reported)
+            : change("zoom", zoom, reported);
+        },
         position: held.position,
         zoom: held.zoom,
       });
@@ -571,6 +617,44 @@ export const timeline: TimelinePrimitive = definePrimitive({
     };
     configure();
     context.onOptions(configure);
+    // A zoom held outside: the store takes it whenever it changes, and the parts follow the store with no render. It is followed while the root is in the page, and only then: an instance never shown, as one a render made and threw away, keeps no listener on it.
+    let zoomFollowed: ZoomSource | undefined;
+    let unfollowZoom: () => void = noop;
+    let zoomWatchers = 0;
+    const followZoom = () => {
+      const source = zoomWatchers > 0 ? options().zoomSource : undefined;
+      if (source === zoomFollowed) {
+        return;
+      }
+      unfollowZoom();
+      zoomFollowed = source;
+      if (!source) {
+        unfollowZoom = noop;
+        return;
+      }
+      const take = () => {
+        const zoom = source.getSnapshot();
+        if (context.store.get().zoom !== zoom) {
+          context.store.set({ zoom });
+        }
+      };
+      unfollowZoom = source.subscribe(take);
+      take();
+    };
+    const watchZoom = () => {
+      zoomWatchers += 1;
+      followZoom();
+      let stopped = false;
+      return () => {
+        if (!stopped) {
+          stopped = true;
+          zoomWatchers -= 1;
+          followZoom();
+        }
+      };
+    };
+    context.onOptions(followZoom);
+    context.onDestroy(() => unfollowZoom());
     // A zoom that was given and is not any more goes back to where the timeline began: to the fit, or its default.
     let zoomGiven = options().zoom !== undefined;
     context.onOptions(() => {
@@ -745,6 +829,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     };
 
     const result: TimelineApi = {
+      watchZoom,
       cameraKey: (event: KeyboardEvent) => {
         if (
           context.store.get().view.disabled ||
@@ -1066,6 +1151,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     tempo: "number",
     tempi: "value",
     zoom: "value",
+    zoomSource: "value",
   },
   slots: (slot) => {
     const trackView = (api: TimelineApi, props: object) =>
@@ -1084,7 +1170,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
           ...stateAttrs(state),
           "data-timeline-lane": "",
           style: css({
-            [UNIT_PROPERTY]: unitLength(api.latest().zoom, state.duration),
+            [UNIT_PROPERTY]: unitLength(
+              api.latest().zoom,
+              state.duration,
+              roomOf(api.viewport.get())
+            ),
             // What changes inside a lane is laid out and styled without the rest of the page.
             contain: "layout style",
             "overflow-x": "clip",
@@ -1098,12 +1188,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         }),
         bind: (el, part) => {
           part.api.lanes.add(el);
-          // The scale is written here on each step, so a zoom renders nothing.
-          const paint = () => {
-            const { duration, frame } = part.store.get();
-            paintScale(el, frame.zoom, duration);
-          };
-          const off = part.store.subscribe(paint);
+          const off = followScale(el, part.api, part.store);
           return () => {
             off();
             part.api.lanes.delete(el);
@@ -1204,23 +1289,50 @@ export const timeline: TimelinePrimitive = definePrimitive({
             : false,
         }),
       }),
-      // A marker at the playback position, following it straight in the DOM.
+      // A marker at the playback position, following it straight in the DOM by a transform: a frame of playback lays nothing out.
       playhead: slot<object, TimelinePublicState>({
-        attrs: (state: TimelineState, { api }) => ({
-          ...stateAttrs(state),
-          "aria-hidden": "true",
-          style: css(placedAt(api.position.get())),
-        }),
+        attrs: (state: TimelineState, { api }) => {
+          // Zoomed, a unit's width is known before any layout; fitted, it is a share of the lane, which the bind reads.
+          const { zoom } = api.latest();
+          return {
+            ...stateAttrs(state),
+            "aria-hidden": "true",
+            style: css(movedTo(api.position.get(), zoom ?? undefined)),
+          };
+        },
         bind: (el, part) => {
-          const follow = () =>
+          const lane = laneOf(el) ?? el.parentElement;
+          // The lane's width as its observer last gave it: a frame reads no layout.
+          let width = 0;
+          let unit = "";
+          const follow = () => {
             el.style.setProperty(
               OFFSET_PROPERTY,
               String(part.api.position.get())
             );
+            const { zoom } = part.api.latest();
+            const { duration } = part.store.get();
+            const next = `${zoom ?? (duration > 0 ? width / duration : 0)}px`;
+            if (next !== unit) {
+              unit = next;
+              el.style.setProperty(UNIT_X_PROPERTY, next);
+            }
+          };
+          const observer =
+            lane && typeof ResizeObserver !== "undefined"
+              ? new ResizeObserver(() => {
+                  width = lane.clientWidth;
+                  follow();
+                })
+              : undefined;
+          if (lane) {
+            observer?.observe(lane);
+          }
           follow();
           const offPosition = part.api.position.subscribe(follow);
           const offStore = part.store.subscribe(follow);
           return () => {
+            observer?.disconnect();
             offPosition();
             offStore();
           };
@@ -1260,10 +1372,12 @@ export const timeline: TimelinePrimitive = definePrimitive({
           watch();
           const offController = controller.subscribe(paint);
           const offStore = part.store.subscribe(watch);
+          const offZoom = part.api.watchZoom();
           return () => {
             offController();
             offStore();
             unfollow();
+            offZoom();
           };
         },
         state: (state: TimelineState) => publicState(state),
@@ -1274,7 +1388,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
           ...stateAttrs(state),
           "data-timeline-lane": "",
           style: css({
-            [UNIT_PROPERTY]: unitLength(api.latest().zoom, state.duration),
+            [UNIT_PROPERTY]: unitLength(
+              api.latest().zoom,
+              state.duration,
+              roomOf(api.viewport.get())
+            ),
             contain: "layout style",
             "overflow-x": "clip",
             position: "relative",
@@ -1288,12 +1406,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         }),
         bind: (el, part) => {
           part.api.lanes.add(el);
-          // The scale is written here on each step, so a zoom renders nothing.
-          const paint = () => {
-            const { duration, frame } = part.store.get();
-            paintScale(el, frame.zoom, duration);
-          };
-          const off = part.store.subscribe(paint);
+          const off = followScale(el, part.api, part.store);
           return () => {
             off();
             part.api.lanes.delete(el);
@@ -1515,7 +1628,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
               width: el.clientWidth,
               zoom: drawnZoom(),
             };
-            // Bound before it was laid out, as Vue does: the first zoom is measured from the layout it got since.
+            // Bound while it had no width, as a hidden timeline is: the first zoom is measured from the layout it got since.
             if (previous?.zoom === 0) {
               previous.zoom = next.zoom;
             }
@@ -1536,7 +1649,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
             }
             report();
           };
-          report();
 
           // A resize is reported on the next frame, so the lanes are not styled inside the layout pass that measured them.
           let frame = 0;
@@ -1552,6 +1664,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
 
           // The one place that reacts to the zoom changing, once the lanes are laid out again.
           let applying = false;
+          // Measured once at bind, by `settle` below: each read more, while the page mounts, lays it out again.
           const settle = () => {
             const current = drawnZoom();
             if (previous && previous.zoom > 0 && previous.zoom !== current) {
@@ -1571,12 +1684,13 @@ export const timeline: TimelinePrimitive = definePrimitive({
                 0,
                 anchoredScroll(at, current, origin())
               );
-              el.scrollLeft = scrollStart;
               previous = { scrollStart, zoom: current };
               const view = api.viewport.get();
               if (view.scrollStart !== scrollStart || view.zoom !== current) {
                 api.viewport.set({ ...view, scrollStart, zoom: current });
               }
+              // Written last, once the parts are placed for the new window: the one layout the scroll forces lays them all out, and the frame has none left to do.
+              el.scrollLeft = scrollStart;
               return;
             }
             previous = { scrollStart: el.scrollLeft, zoom: current };

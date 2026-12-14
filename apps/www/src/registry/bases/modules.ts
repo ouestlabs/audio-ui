@@ -386,6 +386,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "clip-panel.ts",
       "gestures.ts",
       "grid-menu.ts",
+      "group-content.ts",
       "index.ts",
       "locators.ts",
       "menu-parts.ts",
@@ -709,8 +710,8 @@ export const MODELS_MODULES: Record<string, LibModule> = {
   tracks: {
     dependencies: [],
     description:
-      "The tracks: their lanes, takes and automation lanes, their heights, names and colours, mute, solo and arm, and where each parameter stands with no automation line, as a mixer sets it.",
-    files: ["index.ts"],
+      "The tracks: their groups, their lanes, takes and automation lanes, their heights, names and colours, mute, solo and arm, and where each parameter stands with no automation line, as a mixer sets it.",
+    files: ["groups.ts", "index.ts"],
     modules: [
       "automation",
       "chain",

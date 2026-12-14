@@ -2,6 +2,7 @@ export {
   type AutoWarp,
   autoWarp,
   detectTransients,
+  detectTransientsPaced,
   type TempoEstimate,
 } from "./beat";
 export {
@@ -31,6 +32,7 @@ export {
   type LoudnessMeter,
   loudnessGain,
   measureLoudness,
+  measureTruePeak,
 } from "./loudness";
 export { type FoundNote, findNotes } from "./notes";
 export {
@@ -56,7 +58,11 @@ export {
   reportSound,
   type SoundReport,
 } from "./report";
-export { detectSilences, type SilenceOptions } from "./silence";
+export {
+  detectSilences,
+  type SilenceBlocks,
+  type SilenceOptions,
+} from "./silence";
 export {
   SPECTRA_SIZE,
   type Spectra,

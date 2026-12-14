@@ -930,6 +930,7 @@
     "lib/models/arrangement/clip-panel.ts",
     "lib/models/arrangement/gestures.ts",
     "lib/models/arrangement/grid-menu.ts",
+    "lib/models/arrangement/group-content.ts",
     "lib/models/arrangement/index.ts",
     "lib/models/arrangement/locators.ts",
     "lib/models/arrangement/menu-parts.ts",
@@ -1048,6 +1049,7 @@
     "lib/models/time/index.ts"
   ],
   "models-tracks": [
+    "lib/models/tracks/groups.ts",
     "lib/models/tracks/index.ts"
   ],
   "models-transport": [

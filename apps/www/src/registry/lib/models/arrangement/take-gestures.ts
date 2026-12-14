@@ -101,7 +101,7 @@ export const TAKE_ROW_CLASS =
 
 /** A take lane's header: its track's colour bar, its name under the track's. */
 export const TAKE_HEADER_CLASS =
-  "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-[var(--track-color,transparent)] flex items-center border-foreground/20 ps-8.5 pe-2 select-none";
+  "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-[var(--track-color,transparent)] flex items-center border-foreground/20 ps-[calc(2.125rem+var(--track-depth,0)*0.75rem)] pe-2 select-none";
 
 /** A take lane's name, the button that takes its keys: its focus ring goes around the header. */
 export const TAKE_NAME_CLASS =

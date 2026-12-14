@@ -129,7 +129,7 @@ export const AUTOMATION_ROW_CLASS =
 
 /** An automation lane's header: its track's colour bar, its parameter and its value at the position, under the track's name. */
 export const AUTOMATION_HEADER_CLASS =
-  "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-[var(--track-color,transparent)] flex items-center gap-2 border-foreground/20 ps-8.5 pe-2 select-none";
+  "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-[var(--track-color,transparent)] flex items-center gap-2 border-foreground/20 ps-[calc(2.125rem+var(--track-depth,0)*0.75rem)] pe-2 select-none";
 
 /** An automation lane's parameter, the button that opens its menu: its focus ring goes around the header. */
 export const AUTOMATION_NAME_CLASS =

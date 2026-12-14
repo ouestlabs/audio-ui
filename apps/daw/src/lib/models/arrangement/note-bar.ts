@@ -1,17 +1,30 @@
-import { type Glyph, glyphs } from "@audio-ui/icons";
+import type { Glyph } from "@audio-ui/icons";
+import {
+  ellipsis,
+  fold as foldGlyph,
+  headphones,
+  midiNotes,
+  pencil,
+  scale as scaleGlyph,
+  velocity,
+} from "@audio-ui/icons/glyphs";
 import {
   ariaKeyshortcuts,
   formatShortcut,
   matchesShortcut,
 } from "@ui-sdk/core";
 import "@ui-sdk/web/tooltip";
-import { sayKeys } from "../arrangement/gestures";
 import {
-  bindGrid,
-  drawShortcuts,
-  GRID_HOST,
-  gridItems,
-} from "../arrangement/grid-menu";
+  NOTE_LANES,
+  type NoteEditor,
+  type NoteTools,
+  SCALE_NAMES,
+  SCALE_ROOTS,
+  scaleNameOf,
+} from "../note-editor";
+import type { ChangeOrigin } from "../parameter";
+import { sayKeys } from "./gestures";
+import { bindGrid, drawShortcuts, GRID_HOST, gridItems } from "./grid-menu";
 import {
   glyphOf,
   HINT_CLASS,
@@ -21,22 +34,13 @@ import {
   make,
   POPUP_CLASS,
   separator,
-} from "../arrangement/menu-parts";
-import type { ChangeOrigin } from "../parameter";
-import {
-  NOTE_LANES,
-  type NoteEditor,
-  type NoteTools,
-  SCALE_NAMES,
-  SCALE_ROOTS,
-  scaleNameOf,
-} from ".";
+} from "./menu-parts";
 import {
   type KeyedNoteCommand,
   noteCommandItems,
   noteShortcuts,
   runNoteCommand,
-} from "./menu";
+} from "./note-menu";
 
 /** Where a head leaves room for the tools of its notes: an empty element of it, after its title, which the bar fills. */
 export const NOTE_TOOLS_HOST = "data-note-tools";
@@ -61,7 +65,8 @@ const SWITCH = `${TOOL} text-muted-foreground aria-pressed:text-foreground data-
 const ROW =
   "flex w-max items-stretch data-folded:pointer-events-none data-folded:invisible data-folded:absolute data-folded:inset-y-0 data-folded:end-0";
 /** What an item says it holds, at its end. */
-const SAID = "ms-auto ps-6 text-muted-foreground text-xs tabular-nums";
+const SAID =
+  "ms-auto ps-6 text-muted-foreground text-xs tabular-nums group-data-open/item:text-accent-foreground";
 
 /** A scale's name, as a menu says it: `"Harmonic minor"`. */
 const sentence = (name: string) =>
@@ -233,7 +238,7 @@ export function bindNoteTools(
     reason: "press",
     source: (event as MouseEvent).detail === 0 ? "keyboard" : "mouse",
   });
-  const draw = toolOf(SWITCH, glyphs.pencil, "Draw");
+  const draw = toolOf(SWITCH, pencil, "Draw");
   draw.setAttribute("aria-label", "Draw mode");
   draw.setAttribute("aria-keyshortcuts", ariaKeyshortcuts(drawShortcuts.draw));
   draw.addEventListener("click", (event) => tools.mode(undefined, by(event)));
@@ -247,18 +252,18 @@ export function bindNoteTools(
   ]);
   drawHinted.setAttribute("shortcut", drawShortcuts.draw);
 
-  const fold = toolOf(SWITCH, glyphs.fold, "Fold");
+  const fold = toolOf(SWITCH, foldGlyph, "Fold");
   fold.setAttribute("aria-label", "Fold rows");
   fold.addEventListener("click", (event) => tools.fold(undefined, by(event)));
 
-  const preview = toolOf(SWITCH, glyphs.headphones, "Preview");
+  const preview = toolOf(SWITCH, headphones, "Preview");
   preview.setAttribute("aria-label", "Preview notes");
   preview.addEventListener("click", (event) =>
     tools.preview(undefined, by(event))
   );
 
   const scaleSaid = make("span", "");
-  const scaleButton = toolOf(SWITCH, glyphs.scale, scaleSaid);
+  const scaleButton = toolOf(SWITCH, scaleGlyph, scaleSaid);
   const scaled = scaleItems(tools);
   const [lit, ...scaleSubs] = scaled.items;
   const scaleMenu = menuOf(scaleButton, "Scale", [
@@ -268,7 +273,7 @@ export function bindNoteTools(
   ]);
   const laned = laneItems(tools);
   const lanesMenu = menuOf(
-    toolOf(TOOL, glyphs.velocity, "Lanes"),
+    toolOf(TOOL, velocity, "Lanes"),
     "Lanes",
     laned.items
   );
@@ -276,7 +281,7 @@ export function bindNoteTools(
   gridHost.setAttribute(GRID_HOST, "");
   const noted = noteCommandItems(commands, notes);
   const notesMenu = menuOf(
-    toolOf(TOOL, glyphs.midiNotes, "Notes"),
+    toolOf(TOOL, midiNotes, "Notes"),
     "Notes",
     noted.items
   );
@@ -310,7 +315,7 @@ export function bindNoteTools(
   const lanesSaid = make("span", SAID);
   const gridSaid = make("span", SAID);
   const notesSaid = make("span", SAID);
-  const moreButton = toolOf(TOOL, glyphs.ellipsis);
+  const moreButton = toolOf(TOOL, ellipsis);
   moreButton.setAttribute("aria-label", "More note tools");
   const more = menuOf(moreButton, "Note tools", [
     drawItem,
@@ -388,9 +393,13 @@ export function bindNoteTools(
     typeof ResizeObserver === "undefined"
       ? undefined
       : new ResizeObserver(look);
-  resized?.observe(host.parentElement ?? host);
-  resized?.observe(row);
-  look();
+  // Its first look is the observer's, before the first paint: a read at once, while the page mounts, lays it out again.
+  if (resized) {
+    resized.observe(host.parentElement ?? host);
+    resized.observe(row);
+  } else {
+    look();
+  }
 
   /** `B` in the panel while it shows notes: draw or select. */
   const key = (event: KeyboardEvent) => {

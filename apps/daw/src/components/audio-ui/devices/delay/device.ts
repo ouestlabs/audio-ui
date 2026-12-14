@@ -1,7 +1,7 @@
-import { glyphs } from "@audio-ui/icons";
+import { delay as delayGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { formatFrequency } from "@/lib/engine/format";
-import { DELAY_KERNELS } from "@/lib/engine/kernels";
+import { DELAY_KERNELS } from "@/lib/engine/kernels/delay";
 import {
   DEFAULT_TEMPO,
   SYNCED_DIVISIONS,
@@ -25,7 +25,7 @@ const AUDIBLE_SHARE = 0.03;
 export const delayDevice = defineDevice({
   description:
     "Repeats the sound: an echo after the time, or after a note value of the host's tempo when it is synced, each repeat a share of the one before it (the feedback) and darker as the tone closes, mixed with the dry sound. Its mode is a plain echo, a ping-pong whose echoes bounce from side to side, a multitap of two taps, or a grain delay whose echoes are grains, transposed and scattered.",
-  glyph: glyphs.delay,
+  glyph: delayGlyph,
   id: "audioui.delay",
   name: "Delay",
   parameters: [

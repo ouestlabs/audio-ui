@@ -335,7 +335,7 @@ const [height, setHeight] = useState<number | undefined>();
 
 You put the header's controls in it, such as solo, mute and gain. The track does not know about them.
 
-The block reorders tracks by dragging their header, and the arrow keys move a focused track one place up or down: each move is one step of undo with its clips, the [tracks](/docs/models/tracks) model's `move`.
+The block reorders tracks by dragging their header, and the arrow keys move a focused track one place up or down: each move is one step of undo with its clips, the [tracks](/docs/models/tracks) model's `move`. Cmd/Ctrl+G puts the tracks selected in a [group](/docs/models/tracks#groups) and Cmd/Ctrl+Shift+G takes it away: its tracks are drawn set in under it, their clips small in its own lane, and folding it hides them.
 
 ### Clips
 

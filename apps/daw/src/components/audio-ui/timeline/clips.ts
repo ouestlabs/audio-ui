@@ -25,7 +25,7 @@ import type {
   TimelineState,
 } from "./core";
 import { screenScale } from "./edge-scroll";
-import { laneOf, placedOver, UNIT_PROPERTY, unitLength } from "./layout";
+import { laneOf, placedOver, unitLength } from "./layout";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -699,10 +699,8 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
             "--clip-fade-out": String(fadeOut),
             "--clip-fade-out-max": String(length - fadeIn),
             "--clip-offset": String(offset),
-            // A unit inside the clip: fitted, the timeline's unit is a share of the lane, which inside the clip would be a share of the clip.
-            "--clip-unit": state.view.fitted
-              ? unitLength(null, length)
-              : `var(${UNIT_PROPERTY})`,
+            // A unit inside the clip is a share of the clip: the lane's, a share of the lane, would be another length in here.
+            "--clip-unit": unitLength(null, length),
             ...(props.sourceLength === undefined
               ? {}
               : { "--clip-source-length": String(props.sourceLength) }),

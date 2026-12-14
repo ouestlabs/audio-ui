@@ -1,4 +1,13 @@
-import { type Glyph, glyphs } from "@audio-ui/icons";
+import type { Glyph } from "@audio-ui/icons";
+import {
+  finerGrid,
+  lock,
+  lockOpen,
+  magnet,
+  pencil,
+  triplets as tripletsGlyph,
+  widerGrid,
+} from "@audio-ui/icons/glyphs";
 import {
   ariaKeyshortcuts,
   formatShortcut,
@@ -41,10 +50,10 @@ export const drawShortcuts = { draw: "B" } as const;
 export const lockShortcuts = { lock: "Mod+Shift+L" } as const;
 
 const GLYPHS: Record<Command, Glyph> = {
-  narrower: glyphs.finerGrid,
-  snap: glyphs.magnet,
-  triplets: glyphs.triplets,
-  wider: glyphs.widerGrid,
+  narrower: finerGrid,
+  snap: magnet,
+  triplets: tripletsGlyph,
+  wider: widerGrid,
 };
 
 const shortcutOf = (name: Command) =>
@@ -148,13 +157,15 @@ export function bindGrid(
   );
   button.setAttribute("type", "button");
   const name = make("span", "");
+  // The step's name is this one text node, rewritten: a node replaced at each step a zoom crosses would make the page check its `:has()` rules again.
+  const named = name.appendChild(root.ownerDocument.createTextNode(""));
   button.appendChild(glyphOf(GLYPHS.wider));
   button.appendChild(name);
   const trigger = make("ui-menu-trigger", "flex grow", [button]);
 
   const listed = gridItems(grid);
   const draw = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
-    glyphOf(glyphs.pencil),
+    glyphOf(pencil),
     "Draw mode",
     make("span", "ms-auto ps-6 text-muted-foreground text-xs", [
       formatShortcut(drawShortcuts.draw),
@@ -208,7 +219,9 @@ export function bindGrid(
   const show = () => {
     const now = grid.get();
     const said = grid.stepName();
-    name.textContent = said;
+    if (named.data !== said) {
+      named.data = said;
+    }
     name.className = now.snap ? "" : "text-muted-foreground line-through";
     button.setAttribute(
       "aria-label",
@@ -219,7 +232,7 @@ export function bindGrid(
     const locked = automation?.locked() ?? false;
     if (padlock.getAttribute("aria-pressed") !== String(locked)) {
       padlock.setAttribute("aria-pressed", String(locked));
-      padlock.replaceChildren(glyphOf(locked ? glyphs.lock : glyphs.lockOpen));
+      padlock.replaceChildren(glyphOf(locked ? lock : lockOpen));
       lockHint.textContent = locked
         ? "Unlock automation: points move with their clips"
         : "Lock automation: points stay as clips move";

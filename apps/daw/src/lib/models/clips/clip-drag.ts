@@ -8,7 +8,6 @@ import {
 } from "../sequence";
 import type { Kinds, SourceKind } from "../sources";
 import type { Tracks } from "../tracks";
-import { make } from "./menu-parts";
 
 type Details = { cancel: () => void; reason: string; source?: string };
 
@@ -94,11 +93,10 @@ export function openUnderTracks(root: HTMLElement) {
     }
     if (open !== row.hasAttribute("data-drop")) {
       row.toggleAttribute("data-drop", open);
-      const label = make(
-        "span",
-        "flex h-full items-center ps-3 text-muted-foreground text-sm",
-        ["New track"]
-      );
+      const label = document.createElement("span");
+      label.className =
+        "flex h-full items-center ps-3 text-muted-foreground text-sm";
+      label.textContent = "New track";
       label.setAttribute("data-new-tracks", "");
       column.replaceChildren(...(open ? [label] : []));
     }
