@@ -12,9 +12,9 @@ Deviation: one audio input for every armed audio track, picked in the settings, 
 Test: apps/daw/test/computer-keys.test.ts "REC-002"; apps/daw/test/browser/run.ts "REC-002"
 
 ### REC-003 Monitoring
-An armed MIDI track plays what comes in on its instrument, through its devices. With Monitor input on, in Record's menu, an armed audio track plays its input through its devices and strip, stopped or playing; off, the default, it records without playing it.
-Deviation: the reference monitors an armed audio track by default; through a laptop's speakers a microphone would feed back, so here monitoring is asked for, for headphones.
-Test: apps/daw/test/browser/run.ts "REC-003"
+An armed MIDI track plays what comes in on its instrument, through its devices. With Monitor input on, in the settings beside the input, an armed audio track plays its input through its devices and strip, stopped or playing; off, the default, it records without playing it.
+Deviation: the reference monitors an armed audio track by default; through a laptop's speakers a microphone would feed back, so here monitoring is asked for, for headphones, and is off again as the workstation opens. One switch for every armed audio track, not one a track; the clips under it on an armed track play too.
+Test: apps/www/test/registry/lib/input/input-monitor.test.ts "REC-003"; apps/daw/test/browser/run.ts "REC-003"
 
 ### REC-004 Record
 The Record button (F9) starts playback, from the cursor, and records on every armed track; pressed again, or Stop, ends the take. With no track armed it records nothing and plays. Space ends a take too, whatever has the focus, the Record button just pressed included; the next Space plays what was recorded and records nothing.
