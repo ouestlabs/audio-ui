@@ -12,6 +12,7 @@ import {
   invertNotes,
   joinNotes,
   legatoNotes,
+  moveNotes,
   type Note,
   type NoteId,
   type NoteQuery,
@@ -22,6 +23,7 @@ import {
   selectionSpan,
   setChance,
   splitNotes,
+  stepNotes,
   stretchNotes,
   toggleMuted,
 } from "@/registry/primitives/piano-roll/edits";
@@ -104,6 +106,12 @@ export interface NoteCommands {
   readonly label: string;
   /** Has each note end where the next starts; the last ones reach where the clip loops, else where its source ends. */
   legato: (notes?: Asked, origin?: ChangeOrigin) => ModelCallResult;
+  /** Moves the notes `count` octaves up, down for a negative count, together: none leaves the roll. */
+  octave: (
+    count: unknown,
+    notes?: Asked,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** Puts the notes' starts on the grid shown, the snap on or off: their lengths stay. */
   quantize: (notes?: Asked, origin?: ChangeOrigin) => ModelCallResult;
   /** Sets the velocities along a line, from `from` on the earliest note to `to` on the latest; left out, each end's own. */
@@ -118,6 +126,12 @@ export interface NoteCommands {
   /** Splits the notes that hold a place in bars of the source, else the transport's place in it. */
   split: (
     at?: unknown,
+    notes?: Asked,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Moves the notes `steps` steps up, down for a negative count: steps of the scale lit, a note out of it going to the next pitch in it, else semitones. */
+  step: (
+    steps: unknown,
     notes?: Asked,
     origin?: ChangeOrigin
   ) => ModelCallResult;
@@ -257,8 +271,8 @@ export function createNoteCommands(options: {
   random?: () => number;
   /** Why the notes take no command now, such as no MIDI clip shown; nothing when they do. */
   refusal?: () => string | undefined;
-  /** The scale a fit moves the notes into: the one lit, else the last one lit. */
-  tools: Pick<NoteTools, "lastScale">;
+  /** The scale a step moves the notes along, the one lit, and the one a fit moves them into, else the last one lit. */
+  tools: Pick<NoteTools, "get" | "lastScale">;
 }): NoteCommands {
   const { axis, notes, places } = options;
   const random = options.random ?? Math.random;
@@ -528,6 +542,27 @@ export function createNoteCommands(options: {
       fitNotesToScale(all, ids, rollScale(options.tools.lastScale()), bounds())
     );
 
+  const stepBy: NoteCommands["step"] = (steps, asked, origin = {}) => {
+    if (typeof steps !== "number" || !Number.isInteger(steps) || steps === 0) {
+      return refuse(
+        `Step takes a whole number of steps, up or down (-1). ${JSON.stringify(steps)} is not.`
+      );
+    }
+    const lit = options.tools.get().scale;
+    return run("step", asked, origin, (all, ids) =>
+      stepNotes(all, ids, steps, lit ? rollScale(lit) : null, bounds())
+    );
+  };
+
+  const octave: NoteCommands["octave"] = (count, asked, origin = {}) =>
+    typeof count === "number" && Number.isInteger(count) && count !== 0
+      ? run("octave", asked, origin, (all, ids) =>
+          moveNotes(all, ids, 0, count * 12, bounds())
+        )
+      : refuse(
+          `Octave takes a whole number of octaves, up or down (-1). ${JSON.stringify(count)} is not.`
+        );
+
   const humanize: NoteCommands["humanize"] = (amount, asked, origin = {}) => {
     const given = amountOf(amount);
     return given
@@ -655,6 +690,8 @@ export function createNoteCommands(options: {
         "split",
         "chop",
         "stretch",
+        "step",
+        "octave",
         "fit",
         "humanize",
         "ramp",
@@ -680,6 +717,10 @@ export function createNoteCommands(options: {
             return invert(args[0], origin);
           case "join":
             return join(args[0], origin);
+          case "step":
+            return stepBy(args[0], args[1], origin);
+          case "octave":
+            return octave(args[0], args[1], origin);
           case "fit":
             return fitScale(args[0], origin);
           case "split":
@@ -726,10 +767,12 @@ export function createNoteCommands(options: {
     join,
     label: options.label ?? "Note commands",
     legato,
+    octave,
     quantize,
     ramp,
     reverse,
     split,
+    step: stepBy,
     stretch,
     // What it changes is the notes'.
     subscribe: notes.subscribe,

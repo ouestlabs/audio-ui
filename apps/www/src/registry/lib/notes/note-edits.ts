@@ -1,4 +1,4 @@
-import { rollScale, type Scale, scalePitchClasses } from "@/engine/pitch";
+import { rollScale, type Scale } from "@/engine/pitch";
 import {
   chopNotes,
   deleteTime,
@@ -19,6 +19,7 @@ import {
   selectionSpan,
   setChance,
   splitNotes,
+  stepNotes,
   stretchNotes,
   toggleMuted,
 } from "@/registry/primitives/piano-roll/edits";
@@ -154,50 +155,17 @@ export const TIME_EDITS: NoteEdit[] = [
   },
 ];
 
-/** The pitch `steps` steps of `scale` from `pitch`, up for a positive count: a pitch out of the scale goes to the next one in it. */
-function scaleStep(pitch: number, scale: Scale, steps: number): number {
-  const classes = scalePitchClasses(scale);
-  const direction = Math.sign(steps);
-  let at = pitch;
-  for (let left = Math.abs(steps); left > 0; ) {
-    at += direction;
-    if (classes.includes(((at % 12) + 12) % 12)) {
-      left -= 1;
-    }
-  }
-  return at;
-}
-
-/** Moves each note in `ids` a step: of the scale when one is marked, else a semitone. One that would leave the roll stays where it is. */
-function stepNotes(
-  notes: Note[],
-  ids: Set<NoteId>,
-  { bounds, scale }: NoteEditContext,
-  steps: number
-): Note[] {
-  if (!scale) {
-    return moveNotes(notes, ids, 0, steps, bounds);
-  }
-  return notes.map((note) => {
-    if (!ids.has(note.id)) {
-      return note;
-    }
-    const pitch = scaleStep(note.pitch, scale, steps);
-    return pitch < bounds.minPitch || pitch > bounds.maxPitch
-      ? note
-      : { ...note, pitch };
-  });
-}
-
 /** Edits that change the notes' pitches: up and down a step (of the scale when one is marked), an octave, inverted, or fitted to the scale. */
 export const PITCH_EDITS: NoteEdit[] = [
   {
-    edit: (notes, ids, context) => stepNotes(notes, ids, context, 1),
+    edit: (notes, ids, { bounds, scale }) =>
+      stepNotes(notes, ids, 1, scale ? rollScale(scale) : null, bounds),
     id: "up",
     label: "Up",
   },
   {
-    edit: (notes, ids, context) => stepNotes(notes, ids, context, -1),
+    edit: (notes, ids, { bounds, scale }) =>
+      stepNotes(notes, ids, -1, scale ? rollScale(scale) : null, bounds),
     id: "down",
     label: "Down",
   },

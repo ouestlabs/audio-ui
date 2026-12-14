@@ -1,7 +1,11 @@
 import type { Glyph } from "@audio-ui/icons";
 import {
+  arrowDown,
+  arrowUp,
   beat,
   chance,
+  chevronDown,
+  chevronUp,
   clock,
   duplicate,
   insertTime,
@@ -9,6 +13,7 @@ import {
   join,
   legato,
   note as noteGlyph,
+  pitch,
   power,
   quantize,
   reverse,
@@ -96,6 +101,13 @@ const keyed = (name: KeyedNoteCommand, glyph: Glyph, label: string): Entry => ({
   shortcut: name,
 });
 
+/** Moves the notes out of the scale lit into it: off while none is lit. */
+const FIT: Entry = {
+  glyph: scale,
+  label: "Fit to scale",
+  run: (commands, origin) => commands.fit(undefined, origin),
+};
+
 /** The menu's items, in their order: `null` is a line between two groups. */
 const MENU: readonly (Entry | Sub | null)[] = [
   keyed("quantize", quantize, "Quantize"),
@@ -136,9 +148,31 @@ const MENU: readonly (Entry | Sub | null)[] = [
     label: "Stretch",
   },
   {
-    glyph: scale,
-    label: "Fit to scale",
-    run: (commands, origin) => commands.fit(undefined, origin),
+    entries: [
+      {
+        glyph: arrowUp,
+        label: "Up",
+        run: (commands, origin) => commands.step(1, undefined, origin),
+      },
+      {
+        glyph: arrowDown,
+        label: "Down",
+        run: (commands, origin) => commands.step(-1, undefined, origin),
+      },
+      {
+        glyph: chevronUp,
+        label: "Octave up",
+        run: (commands, origin) => commands.octave(1, undefined, origin),
+      },
+      {
+        glyph: chevronDown,
+        label: "Octave down",
+        run: (commands, origin) => commands.octave(-1, undefined, origin),
+      },
+      FIT,
+    ],
+    glyph: pitch,
+    label: "Pitch",
   },
   null,
   {
@@ -182,11 +216,17 @@ const PICKED = { source: "mouse" } as const;
  * the commands of `commands` on the notes selected, else every
  * note, each with its key, and Select, which finds notes. Returns them, and
  * how to show them as the notes are: Activate in place of Deactivate while
- * every note it takes is off, the time's and the pitch's items off while no
- * note is selected, every item off while there are no notes.
+ * every note it takes is off, the time's items off while no note is
+ * selected, Fit to scale off while `lit` says no scale is lit, every item off
+ * while there are no notes.
  */
-export function noteCommandItems(commands: NoteCommands, notes: Sequence) {
+export function noteCommandItems(
+  commands: NoteCommands,
+  notes: Sequence,
+  lit: () => boolean
+) {
   const every: HTMLElement[] = [];
+  let fit: HTMLElement | undefined;
   const needSelection: HTMLElement[] = [];
   let activate: HTMLElement | undefined;
   const itemFor = (entry: Entry, value: string) => {
@@ -199,6 +239,9 @@ export function noteCommandItems(commands: NoteCommands, notes: Sequence) {
     every.push(item);
     if (entry.shortcut === "activate") {
       activate = item;
+    }
+    if (entry === FIT) {
+      fit = item;
     }
     return item;
   };
@@ -282,7 +325,8 @@ export function noteCommandItems(commands: NoteCommands, notes: Sequence) {
         Object.assign(item, {
           disabled:
             all.length === 0 ||
-            (needSelection.includes(item) && held.size === 0),
+            (needSelection.includes(item) && held.size === 0) ||
+            (item === fit && !lit()),
         });
       }
     },

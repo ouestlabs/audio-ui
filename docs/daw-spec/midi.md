@@ -45,7 +45,7 @@ Test: apps/www/test/registry/base/audio/scale-menu.test.tsx "detectKeys"; apps/w
 
 ### MID-011 Editing in the scale
 With a clip's scale on, Up and Down in Notes > Pitch move the selected notes, or every note, by steps of the scale: from E in D minor, Up goes to F, and a note out of the scale goes to the next one in it. Off, they move a semitone. Octave up and Octave down stay octaves. Fit to scale, in the same menu, moves the notes out of the scale onto its nearest pitch, the lower of two as near; it is off while the scale is. One step of undo each.
-Test: apps/daw/test/browser/checks/midi.ts "MID-011"
+Test: apps/www/test/primitives/piano-roll-edits.test.ts "stepping notes"; apps/www/src/registry/lib/models/clip-view/commands.test.ts "MID-011"; apps/daw/test/browser/checks/midi.ts "MID-011"
 
 ### MID-012 A clip's swing
 A MIDI clip's Swing, in the bar over its notes, from 0 to 100%, plays the notes on the off-beats late, by up to a third of a step at 100%, as in a triplet; the menu beside it swings sixteenths, the default, or eighths. The notes stay where they are written: only what plays moves, on the song's grid, and a note's end moves with it, so no two notes change places. It is heard in the arrangement and in an export, kept with the project, and a consolidated clip takes the first one's. Each change is one step of undo. A clip of sound has no swing.

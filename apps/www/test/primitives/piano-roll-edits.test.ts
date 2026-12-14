@@ -34,6 +34,7 @@ import {
   snapEdgeDelta,
   spatialOrder,
   splitNotes,
+  stepNotes,
   stretchNotes,
   toggleMuted,
 } from "@/registry/primitives/piano-roll/edits.ts";
@@ -442,6 +443,31 @@ describe("fitting notes to a scale", () => {
     const tight = { ...bounds, minPitch: 61 };
     const notes = [note("a", 0, 1, 61)];
     expect(fitNotesToScale(notes, ids("a"), major, tight)[0]?.pitch).toBe(61);
+  });
+});
+
+describe("stepping notes", () => {
+  const dMinor = { pitchClasses: [2, 4, 5, 7, 9, 10, 0], root: 2 };
+
+  it("moves each note a step of the scale, one out of it to the next pitch in it", () => {
+    // E up is F in D minor, F# (out of it) up is G, and down from E is D.
+    const notes = [note("e", 0, 1, 64), note("fs", 1, 1, 66)];
+    const up = stepNotes(notes, ids("e", "fs"), 1, dMinor, bounds);
+    expect([byId(up, "e")?.pitch, byId(up, "fs")?.pitch]).toEqual([65, 67]);
+    const down = stepNotes(notes, ids("e"), -1, dMinor, bounds);
+    expect(byId(down, "e")?.pitch).toBe(62);
+  });
+
+  it("moves the notes by semitones, together, with no scale", () => {
+    const notes = [note("a", 0, 1, 60), note("b", 0, 1, 64)];
+    const up = stepNotes(notes, ids("a", "b"), 2, null, bounds);
+    expect(up.map((each) => each.pitch)).toEqual([62, 66]);
+  });
+
+  it("leaves a note that would leave the roll", () => {
+    const tight = { ...bounds, maxPitch: 64 };
+    const notes = [note("e", 0, 1, 64)];
+    expect(stepNotes(notes, ids("e"), 1, dMinor, tight)[0]?.pitch).toBe(64);
   });
 });
 

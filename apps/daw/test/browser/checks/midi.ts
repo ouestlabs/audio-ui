@@ -165,4 +165,55 @@ export const checks: Checks = {
         .getByRole("button", { exact: true, name: lit ?? "" })
         .waitFor();
     },
+  "MID-011: Up and Down move the notes by steps of the clip's scale, else semitones, and Fit to scale is off while no scale is lit":
+    async (browser) => {
+      const page = await open(browser);
+      await dropFile(page, "[data-add-track]", CHORDS);
+      await page.locator("[data-track-label]", { hasText: "Chords" }).waitFor();
+      const clip = await page
+        .locator('[data-slot="timeline-clip"]', { hasText: "Chords" })
+        .boundingBox();
+      assert(clip, "the MIDI file has a clip");
+      await page.mouse.click(clip.x + Math.min(20, clip.width / 2), clip.y + 6);
+      const view = page.locator("[data-clip-view]");
+      if ((await view.getAttribute("data-open")) === null) {
+        await page.locator('[data-clip-view-action="toggle"]').click();
+      }
+      const pitches = () =>
+        view
+          .locator('[data-slot="piano-roll-note"]')
+          .evaluateAll((notes) =>
+            notes.map((note) => note.getAttribute("aria-label")?.split(",")[0])
+          );
+      const pitchMenu = async () => {
+        await view.getByRole("button", { exact: true, name: "Notes" }).click();
+        await page.getByRole("menuitem", { name: "Pitch" }).click();
+      };
+      await pitchMenu();
+      assert(
+        await page.getByRole("menuitem", { name: "Fit to scale" }).isDisabled(),
+        "Fit to scale is off with no scale lit"
+      );
+      await page.getByRole("menuitem", { exact: true, name: "Up" }).click();
+      const semitones = await pitches();
+      assert(
+        semitones.join() === "C#4,F4",
+        `up a semitone: ${semitones.join()}`
+      );
+      await page.keyboard.press("Meta+KeyZ");
+      await view.getByRole("button", { name: SCALE_OFF }).click();
+      await page.getByRole("menuitemcheckbox", { name: "Show scale" }).click();
+      // Its button closes the scale's menu again.
+      await view.getByRole("button", { name: SCALE_ON }).click();
+      await page
+        .getByRole("menuitemcheckbox", { name: "Show scale" })
+        .waitFor({ state: "hidden" });
+      await pitchMenu();
+      await page.getByRole("menuitem", { exact: true, name: "Up" }).click();
+      const stepped = await pitches();
+      assert(
+        stepped.join() === "D4,F4",
+        `up a step of C major: ${stepped.join()}`
+      );
+    },
 };

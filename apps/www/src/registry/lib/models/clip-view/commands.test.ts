@@ -176,6 +176,25 @@ describe("createNoteCommands", () => {
     ]);
   });
 
+  test("steps the notes along the scale lit, else by semitones, and by octaves (MID-011)", () => {
+    const { commands, notes, view } = setup();
+    // No scale lit: semitones, C and C# down to B and C.
+    commands.step(-1, ["a", "d"]);
+    expect([notes().a?.pitch, notes().d?.pitch]).toEqual([59, 60]);
+    commands.step(1, ["a", "d"]);
+    // In A major, C (out of it) and C# both step down to B.
+    view.tools.scale("A major");
+    commands.agent.call("step", [-1, ["a", "d"]], {
+      reason: "call",
+      source: "agent",
+    });
+    expect([notes().a?.pitch, notes().d?.pitch]).toEqual([59, 59]);
+    commands.octave(1, ["a"]);
+    expect(notes().a?.pitch).toBe(71);
+    expect(commands.step(0.5)).toMatchObject({ ok: false });
+    expect(commands.octave("up")).toMatchObject({ ok: false });
+  });
+
   test("ramps the velocities, from the earliest's to the latest's or as asked, never down to silence", () => {
     const { commands, notes } = setup();
     commands.ramp(0, 1, ["a", "b", "c"]);
