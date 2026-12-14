@@ -44,7 +44,7 @@ import { createPlayed } from "@/lib/models/automation/played";
 import { createDeviceChains } from "@/lib/models/chain";
 import { createParameter } from "@/lib/models/parameter";
 import { createLevels, type Levels } from "@/lib/models/signal/levels";
-import type { Tracks } from "@/lib/models/tracks";
+import { MAIN_TRACK, type Tracks } from "@/lib/models/tracks";
 import { positionSourceOf } from "@/lib/models/transport";
 import { bindMonitor, createDeviceNotes, noteInputOf } from "@/lib/note-input";
 import { createMicInput } from "@/lib/record-input";
@@ -399,19 +399,32 @@ export function Daw({
   }, [chains, volume]);
 
   const selected = useSelectedTrack(session);
+  // The main track's devices, shown from the mixer's Main, until a track is picked again.
+  const [mainShown, setMainShown] = useState(false);
+  useEffect(
+    () =>
+      session.selected.subscribe((change) => {
+        if (change.type === "commit") {
+          setMainShown(false);
+        }
+      }),
+    [session]
+  );
+  // The track whose devices the device view shows, and the library adds to.
+  const chained = mainShown ? tracks.trackOf(MAIN_TRACK) : selected;
   const pickDevice = useCallback(
     (device: string) => {
-      if (!selected) {
+      if (!chained) {
         return;
       }
-      const added = chains.add(selected.id, device, undefined, {
+      const added = chains.add(chained.id, device, undefined, {
         source: "pointer",
       });
       if (!added.ok) {
         toast(added.error);
       }
     },
-    [chains, selected]
+    [chained, chains]
   );
   const bpm = useSyncExternalStore(
     transport.subscribe,
@@ -470,6 +483,18 @@ export function Daw({
       }
     },
     [setFolded, setShown]
+  );
+  // A channel's name in the mixer shows its track's devices.
+  const showDevices = useCallback(
+    (track: string) => {
+      if (track === MAIN_TRACK) {
+        setMainShown(true);
+      } else {
+        session.selected.selectTrack(track, false, { source: "mouse" });
+      }
+      pickView("devices");
+    },
+    [pickView, session]
   );
   const status = useEngineStatus();
   // The panel under the arrangement shows the view asked, or folds when it shows it already.
@@ -571,7 +596,7 @@ export function Daw({
                   <PanelBar
                     folded={folded}
                     onFoldedChange={setFolded}
-                    title={shown === "devices" ? selected?.name : "Mixer"}
+                    title={shown === "devices" ? chained?.name : "Mixer"}
                   />
                   {folded ? null : (
                     <>
@@ -579,14 +604,14 @@ export function Daw({
                         className="cn-audio-panel min-h-0 bg-muted/30"
                         value="devices"
                       >
-                        {selected ? (
+                        {chained ? (
                           <TrackChain
                             chains={chains}
                             onNoteOff={noteOff}
                             onNoteOn={noteOn}
                             played={automated}
                             tempo={tempo}
-                            track={selected.id}
+                            track={chained.id}
                           />
                         ) : null}
                       </TabsContent>
@@ -597,6 +622,7 @@ export function Daw({
                         <Mixer
                           levelsOf={levelsOf}
                           main={volume}
+                          onShowDevices={showDevices}
                           played={automated}
                           tracks={tracks}
                         />

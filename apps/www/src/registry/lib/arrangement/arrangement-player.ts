@@ -40,7 +40,12 @@ import type { Sequence } from "@/models/sequence";
 import type { Levels } from "@/models/signal/levels";
 import type { AudioSource, Sources } from "@/models/sources";
 import { notesIn } from "@/models/sources/played";
-import { playedLane, type Track, type Tracks } from "@/models/tracks";
+import {
+  MAIN_TRACK,
+  playedLane,
+  type Track,
+  type Tracks,
+} from "@/models/tracks";
 import type { Countdown, Transport } from "@/models/transport";
 import {
   type ClipPlayer,
@@ -479,7 +484,8 @@ export function createArrangementPlayer(models: {
   };
 
   const makeStrip = (audio: BaseAudioContext, track: Track): Strip => {
-    const parameters = tracks.parameters(track);
+    // The main track plays its devices alone: no level of its own, no send.
+    const parameters = track.kind === "main" ? [] : tracks.parameters(track);
     const has = (id: string) =>
       parameters.some((parameter) => parameter.id === id);
     const input = audio.createGain();
@@ -571,7 +577,16 @@ export function createArrangementPlayer(models: {
       }
     }
   };
-  /** A strip into where it plays, its group's strip or `out`; its room send into the room; and, unless it is a return, a send after its fader into each return's strip, silent until the mix raises it. */
+  /** Where a strip plays into: its group's, else the main track's, which plays into `out`. */
+  const destinationOf = (track: Track, strip: Strip, out: AudioNode) => {
+    const group = track.group ? strips.get(track.group) : undefined;
+    if (group && group !== strip) {
+      return group.input;
+    }
+    const main = strips.get(MAIN_TRACK);
+    return main && main !== strip ? main.input : out;
+  };
+  /** A strip into where it plays, its group's strip, the main track's or `out`; its room send into the room; and, unless it is a return, a send after its fader into each return's strip, silent until the mix raises it. */
   const wireStrip = (
     audio: BaseAudioContext,
     track: Track,
@@ -580,14 +595,13 @@ export function createArrangementPlayer(models: {
     out: AudioNode
   ) => {
     strip.pan.disconnect();
-    const group = track.group ? strips.get(track.group) : undefined;
-    strip.pan.connect(group && group !== strip ? group.input : out);
+    strip.pan.connect(destinationOf(track, strip, out));
     if (strip.room && room) {
       strip.pan.connect(strip.room);
       strip.room.connect(room);
     }
     const wanted =
-      track.kind === "return"
+      track.kind === "return" || track.kind === "main"
         ? []
         : returns.flatMap((each) => {
             const into = strips.get(each.id);
@@ -800,25 +814,38 @@ export function createArrangementPlayer(models: {
       }
       const played = playedOf(track);
       automate(strip, played, beat);
-      const levels = mixAt(
-        track,
-        played.own,
-        automation.points,
-        tracks.heard(track.id),
-        beat,
-        automation.held
-      );
-      strip.gain.gain.setTargetAtTime(levels.gain, now, GLIDE);
-      strip.pan.pan.setTargetAtTime(levels.pan, now, GLIDE);
-      if (strip.cutoff && levels.cutoff !== undefined) {
-        strip.cutoff.frequency.setTargetAtTime(levels.cutoff, now, GLIDE);
+      // The main track has no level of its own.
+      if (track.kind !== "main") {
+        level(strip, track, played, beat, now);
       }
-      if (strip.room && levels.room !== undefined) {
-        strip.room.gain.setTargetAtTime(levels.room * ROOM_SEND, now, GLIDE);
-      }
-      for (const [to, send] of strip.sends) {
-        send.gain.setTargetAtTime(levels.sends?.[to] ?? 0, now, GLIDE);
-      }
+    }
+  };
+  /** A strip's gain, pan, low-pass, room and sends where its parameters stand at `beat`. */
+  const level = (
+    strip: Strip,
+    track: Track,
+    played: PlayedParameters,
+    beat: number,
+    now: number
+  ) => {
+    const levels = mixAt(
+      track,
+      played.own,
+      automation.points,
+      tracks.heard(track.id),
+      beat,
+      automation.held
+    );
+    strip.gain.gain.setTargetAtTime(levels.gain, now, GLIDE);
+    strip.pan.pan.setTargetAtTime(levels.pan, now, GLIDE);
+    if (strip.cutoff && levels.cutoff !== undefined) {
+      strip.cutoff.frequency.setTargetAtTime(levels.cutoff, now, GLIDE);
+    }
+    if (strip.room && levels.room !== undefined) {
+      strip.room.gain.setTargetAtTime(levels.room * ROOM_SEND, now, GLIDE);
+    }
+    for (const [to, send] of strip.sends) {
+      send.gain.setTargetAtTime(levels.sends?.[to] ?? 0, now, GLIDE);
     }
   };
 

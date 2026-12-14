@@ -6,6 +6,8 @@ import { createParameter, type Parameter } from "@/models/parameter";
 import { useParameter } from "@/models/react";
 import type { Levels } from "@/models/signal/levels";
 import {
+  laned,
+  MAIN_TRACK,
   returnOfSend,
   type Track,
   type Tracks,
@@ -172,12 +174,14 @@ function StripLevel({ levels, volume }: { levels: Levels; volume: Parameter }) {
 function Strip({
   grouped,
   levels,
+  onShowDevices,
   played,
   track,
   tracks,
 }: {
   /** Whether any track is in a group: every channel keeps a line for the group it plays into. */
   grouped: boolean;
+  onShowDevices?: (track: string) => void;
   levels: Levels;
   played: Played | undefined;
   track: Track;
@@ -206,9 +210,9 @@ function Strip({
       data-slot="mixer-strip"
       role="group"
     >
-      <span className="w-full shrink-0 truncate text-center font-medium text-xs">
+      <ChannelName onShowDevices={onShowDevices} track={track.id}>
         {track.name}
-      </span>
+      </ChannelName>
       {grouped ? (
         <span
           className="-mt-2 h-4 w-full shrink-0 truncate text-center text-[0.625rem] text-muted-foreground"
@@ -301,6 +305,38 @@ function Strip({
   );
 }
 
+/** A channel's name over it: with `onShowDevices`, a button that shows its track's devices. */
+function ChannelName({
+  children,
+  onShowDevices,
+  track,
+}: {
+  children: string;
+  onShowDevices?: (track: string) => void;
+  track: string;
+}) {
+  const show = useCallback(
+    () => onShowDevices?.(track),
+    [onShowDevices, track]
+  );
+  const look = "w-full shrink-0 truncate text-center font-medium text-xs";
+  return onShowDevices ? (
+    <button
+      aria-label={`${children}, its devices`}
+      className={cn(
+        look,
+        "rounded-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+      )}
+      onClick={show}
+      type="button"
+    >
+      {children}
+    </button>
+  ) : (
+    <span className={look}>{children}</span>
+  );
+}
+
 /** A track's volume on its fader, beside its meter. */
 function TrackLevel({
   descriptor,
@@ -339,6 +375,7 @@ function TrackLevel({
 export function Mixer({
   levelsOf,
   main,
+  onShowDevices,
   played,
   tracks,
 }: {
@@ -346,6 +383,8 @@ export function Mixer({
   levelsOf: (track: string | null) => Levels;
   /** The main output's volume. */
   main: Parameter;
+  /** A press on a channel's name, the main channel's too (`MAIN_TRACK`): where an app shows that track's devices. Without it, the names are text. */
+  onShowDevices?: (track: string) => void;
   /** What the automation plays (`createPlayed`), which the faders and the knobs follow: without it, they stay where they are set. */
   played?: Played;
   tracks: Tracks;
@@ -353,7 +392,7 @@ export function Mixer({
   const list = useSyncExternalStore(tracks.subscribe, tracks.get, tracks.get);
   // The tracks of a folded group have no channel shown: they play into the group's.
   const away = tracksFoldedIn(list);
-  const shown = list.filter((track) => !away.has(track.id));
+  const shown = laned(list).filter((track) => !away.has(track.id));
   const ordered = [
     ...shown.filter((track) => track.kind !== "return"),
     ...shown.filter((track) => track.kind === "return"),
@@ -375,6 +414,7 @@ export function Mixer({
             grouped={grouped}
             key={track.id}
             levels={levelsOf(track.id)}
+            onShowDevices={onShowDevices}
             played={played}
             track={track}
             tracks={tracks}
@@ -387,9 +427,9 @@ export function Mixer({
         data-slot="mixer-main"
         role="group"
       >
-        <span className="w-full truncate text-center font-medium text-xs">
+        <ChannelName onShowDevices={onShowDevices} track={MAIN_TRACK}>
           Main
-        </span>
+        </ChannelName>
         <StripLevel levels={levelsOf(null)} volume={main} />
       </div>
     </div>

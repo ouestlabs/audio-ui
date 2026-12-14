@@ -4266,6 +4266,16 @@
       },
       {
         "kind": "const",
+        "name": "MAIN_TRACK",
+        "summary": "The id of the main track: what every other plays into, through its devices, on to the output."
+      },
+      {
+        "kind": "const",
+        "name": "laned",
+        "summary": "The tracks of an arrangement's lanes: all but the main track, which has none."
+      },
+      {
+        "kind": "const",
         "name": "lanesFor",
         "summary": "The lanes of the sequence the tracks make: each track's, hidden in a folded group, then its take lanes, hidden unless shown."
       },

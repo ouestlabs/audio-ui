@@ -4,7 +4,7 @@ import {
   type ReorderDraft,
 } from "@ui-sdk/core";
 import { screenScale } from "@/components/audio-ui/timeline/edge-scroll";
-import { type Tracks, tracksFoldedIn } from "../tracks";
+import { laned, type Tracks, tracksFoldedIn } from "../tracks";
 import { withTheirs } from "../tracks/groups";
 import { watchRows } from "./gestures";
 import { make } from "./menu-parts";
@@ -52,8 +52,7 @@ export function bindTrackOrder(
   /** The tracks drawn: those of a folded group are not, and go with it. */
   const idsNow = () => {
     const away = tracksFoldedIn(tracks.get());
-    return tracks
-      .get()
+    return laned(tracks.get())
       .filter((track) => !away.has(track.id))
       .map((track) => track.id);
   };

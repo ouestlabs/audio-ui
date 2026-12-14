@@ -105,10 +105,20 @@ export const takeLabel = (
   take: Pick<Take, "name">
 ) => `${track.name}, ${take.name}`;
 
-/** The lanes of the sequence the tracks make: each track's, hidden in a folded group, then its take lanes, hidden unless shown. */
+/** The id of the main track: what every other plays into, through its devices, on to the output. */
+export const MAIN_TRACK = "main";
+
+/** The main track of a list that has none yet: no devices, at unity. */
+const NEW_MAIN: Track = { id: MAIN_TRACK, kind: "main", name: "Main" };
+
+/** The tracks of an arrangement's lanes: all but the main track, which has none. */
+export const laned = (list: readonly Track[]) =>
+  list.filter((track) => track.kind !== "main");
+
+/** The lanes of the sequence the tracks make: each track's, hidden in a folded group, then its take lanes, hidden unless shown. The main track has none. */
 export const lanesFor = (list: readonly Track[]): Lane[] => {
   const away = tracksFoldedIn(list);
-  return list.flatMap((track) => [
+  return laned(list).flatMap((track) => [
     {
       ...(away.has(track.id) ? { hidden: true } : {}),
       id: track.id,
@@ -150,8 +160,14 @@ const returnsLast = (tracks: readonly Track[]): readonly Track[] =>
       ]
     : tracks;
 
-/** The tracks in an order they can have: each group followed by its tracks, the returns last. */
-const arranged = (tracks: readonly Track[]) => returnsLast(nested(tracks));
+/** The tracks in an order they can have: each group followed by its tracks, the returns after them, the main track last. */
+const arranged = (tracks: readonly Track[]) => {
+  const ordered = returnsLast(nested(tracks));
+  const main = ordered.findIndex((track) => track.kind === "main");
+  return main === -1 || main === ordered.length - 1
+    ? ordered
+    : [...ordered.filter((_, index) => index !== main), ordered[main] as Track];
+};
 
 /** A new track's kind, as it holds it: none for an audio track, the default. */
 const kindPart = (kind: unknown): Pick<Track, "kind"> =>
@@ -191,7 +207,10 @@ export const parametersOf = (
   sends: readonly ParameterDescriptor[] = [],
   describe?: DescribeParameters
 ): readonly ParameterDescriptor[] => {
-  const shared = [...common, ...(track.kind === "return" ? [] : sends)];
+  const shared = [
+    ...common,
+    ...(track.kind === "return" || track.kind === "main" ? [] : sends),
+  ];
   return [
     ...shared,
     ...(track.parameters ?? []).filter(
@@ -583,7 +602,11 @@ export function createTracks(options: {
       return byId;
     }
     const wanted = asked.trim().toLowerCase();
-    return tracks.find((track) => track.name.toLowerCase() === wanted);
+    // The main track is there before a device is put on it.
+    return (
+      tracks.find((track) => track.name.toLowerCase() === wanted) ??
+      (asked === MAIN_TRACK || wanted === "main" ? NEW_MAIN : undefined)
+    );
   };
   const noTrack = (asked: unknown) =>
     refuse(
@@ -648,7 +671,15 @@ export function createTracks(options: {
   };
 
   const records = (track: Track | undefined) =>
-    track !== undefined && track.kind !== "return" && track.kind !== "group";
+    track !== undefined &&
+    track.kind !== "return" &&
+    track.kind !== "group" &&
+    track.kind !== "main";
+  /** Refuses what the main track cannot have done to it, as one of `ids`. */
+  const notMain = (ids: readonly string[], what: string) =>
+    ids.some((id) => trackOf(id)?.kind === "main")
+      ? refuse(`The main track ${what}: every track plays into it.`)
+      : undefined;
 
   const namesOf = (ids: readonly string[]) =>
     ids.map((id) => trackOf(id)?.name ?? id);
@@ -920,6 +951,10 @@ export function createTracks(options: {
     if ("error" in found) {
       return refuse(found.error);
     }
+    const main = notMain(found.ids, "has no copy");
+    if (main) {
+      return main;
+    }
     const told = toldAs(origin, "duplicate");
     return batch(() => {
       const before = tracks;
@@ -988,6 +1023,10 @@ export function createTracks(options: {
     if ("error" in found) {
       return refuse(found.error);
     }
+    const main = notMain(found.ids, "stays");
+    if (main) {
+      return main;
+    }
     // A group's tracks go with it.
     const ids = withTheirs(tracks, found.ids);
     if (ids.length >= tracks.length) {
@@ -1012,6 +1051,10 @@ export function createTracks(options: {
     const found = which(asked);
     if ("error" in found) {
       return refuse(found.error);
+    }
+    const main = notMain(found.ids, "goes in no group");
+    if (main) {
+      return main;
     }
     if (found.ids.some((id) => trackOf(id)?.kind === "return")) {
       return refuse(
@@ -1090,6 +1133,10 @@ export function createTracks(options: {
     if ("error" in found) {
       return refuse(found.error);
     }
+    const main = notMain(found.ids, "stays after every other");
+    if (main) {
+      return main;
+    }
     const next =
       to === "up" || to === "down"
         ? movedByStep(tracks, found.ids, to === "up" ? -1 : 1)
@@ -1127,6 +1174,9 @@ export function createTracks(options: {
       tracks.some((each) => each[flagged] && ids.includes(each.id));
     if (!track || is("muted", [id, ...around])) {
       return false;
+    }
+    if (track.kind === "main") {
+      return true;
     }
     // A return plays what the soloed tracks send it: another's solo leaves it heard. A group soloed lets its tracks be heard, and a track soloed its groups.
     return (
@@ -1172,6 +1222,11 @@ export function createTracks(options: {
     const track = trackOf(asked);
     if (!track) {
       return noTrack(asked);
+    }
+    // The main track is made with its first device.
+    if (track === NEW_MAIN) {
+      replace([...tracks, { ...NEW_MAIN, devices }], toldAs(origin, "devices"));
+      return { ok: true, track: track.name };
     }
     if (track.devices === devices) {
       return { ok: true, track: track.name };

@@ -214,6 +214,27 @@ describe("PRJ-008 DAWproject", () => {
     ]);
   });
 
+  test("MIX-009: the main track's devices go on the master channel, and come back on it", () => {
+    const { project } = writeDawproject(
+      {
+        ...SONG,
+        tracks: [
+          ...SONG.tracks,
+          { devices: [compressor], id: "main", kind: "main", name: "Main" },
+        ],
+      },
+      -3,
+      SOUNDS
+    );
+    const read = readDawproject(parse(project));
+    const main = read.data.tracks.find((track) => track.kind === "main");
+    expect(main?.devices?.map((device) => device.device)).toEqual([
+      "audioui.compressor",
+    ]);
+    expect(read.data.tracks.at(-1)).toBe(main);
+    expect(read.mainVolume).toBe(-3);
+  });
+
   test("AUT-005: the automation of a track's devices is left out, and said once", () => {
     const point = { length: 0, start: 0, value: 4 };
     const { report } = writeDawproject(
