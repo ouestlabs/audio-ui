@@ -2,11 +2,13 @@ import { chevronDown, chevronUp, ellipsis, plus } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ChangeEvent,
+  type CSSProperties,
   type DragEvent,
   type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
   Suspense,
+  startTransition,
   useCallback,
   useEffect,
   useMemo,
@@ -62,8 +64,12 @@ import { Knob } from "@/registry/bases/audio-ui/elements/knob";
 import { Pad, PadItem } from "@/registry/bases/audio-ui/elements/pad";
 import { ParameterField } from "@/registry/bases/audio-ui/elements/parameter-field";
 import { Sequencer } from "@/registry/bases/audio-ui/elements/sequencer";
+import { useFolded } from "@/registry/bases/audio-ui/elements/transport";
 import { ChoiceMenu } from "@/registry/bases/audio-ui/panels/choice-menu";
-import { HistoryButtons } from "@/registry/bases/audio-ui/panels/history-buttons";
+import {
+  HistoryButtons,
+  HistoryMenuItems,
+} from "@/registry/bases/audio-ui/panels/history-buttons";
 import { MidiToggle } from "@/registry/bases/audio-ui/panels/midi-toggle";
 import {
   ChoiceControl,
@@ -101,6 +107,7 @@ import {
   playPattern,
 } from "@/registry/lib/drums/drum-machine-sound";
 import { startSortableDrag } from "@/registry/lib/sortable-drag";
+import { cn } from "@/registry/lib/utils";
 import { webAudio } from "@/registry/lib/web-audio";
 
 /** Every device of the library, by id: what a row may play, a sample's chain's effects too. */
@@ -110,6 +117,10 @@ const LIBRARY_DEVICES = new Map(
 
 /** How many pads a row of pads holds: three while nine fit, then four, as the computer's keys run from Q to R. */
 const padColumnsOf = (pads: number) => (pads > 9 ? 4 : PAD_COLUMNS);
+
+/** A field of the pattern's head: its own width beside the pads, an equal share of the fields' line under them. */
+const FIELD_CLASS =
+  "shrink-0 @max-4xl/views:w-auto @max-4xl/views:min-w-0 @max-4xl/views:flex-1";
 
 /** How far up and left of the pointer a dragged row's name sits. */
 const NAME_LEAD = 14;
@@ -216,6 +227,22 @@ function useChosen(chosen: Parameter) {
   return useSyncExternalStore(chosen.subscribe, chosen.get, chosen.get);
 }
 
+/**
+ * The pad chosen, for the views that draw its whole row. Striking a pad
+ * chooses it, so they follow in a transition: the pad answers the strike at
+ * once, its row's panel is made after, and a quick run of strikes makes only
+ * the last one's.
+ */
+function useChosenRow(chosen: Parameter) {
+  const [picked, setPicked] = useState(chosen.get);
+  useEffect(() => {
+    const follow = () => startTransition(() => setPicked(chosen.get()));
+    follow();
+    return chosen.subscribe(follow);
+  }, [chosen]);
+  return picked;
+}
+
 /** The rows, the rack's chains, as a view follows them. */
 function useRows({ rows, tracks }: Pick<Kit, "rows" | "tracks">) {
   return useSyncExternalStore(tracks.subscribe, rows, rows);
@@ -243,6 +270,36 @@ function useRowControls(
   );
 }
 
+/** The transport and the history over the kit: where the bar has no room for both, the history goes into the transport's ⋯, its buttons still mounted for their keys. */
+function KitBar({
+  history,
+  meter,
+  recording,
+  transport,
+}: Pick<Kit, "history" | "meter" | "recording" | "transport">) {
+  const bar = useRef<HTMLDivElement>(null);
+  const folded = useFolded(bar);
+  return (
+    <div
+      className="@container/bar flex shrink-0 items-center justify-between gap-6 border-b px-3 py-2 @max-2xl/bar:gap-2"
+      ref={bar}
+    >
+      <div className="min-w-0 flex-1" data-agent-hidden>
+        <TransportBar
+          menu={folded ? <HistoryMenuItems history={history} /> : null}
+          meter={meter}
+          recording={recording}
+          shortcuts={transportSwitchKeys}
+          transport={transport}
+        />
+      </div>
+      <div className={folded ? "hidden" : "contents"}>
+        <HistoryButtons history={history} />
+      </div>
+    </div>
+  );
+}
+
 /** The kit by name as a menu of the kits, and whether the MIDI devices strike the pads, over the pads. */
 function KitHead({
   kitPreset,
@@ -255,7 +312,7 @@ function KitHead({
   onListeningChange: (listening: boolean) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 px-3 pt-3">
+    <div className="flex items-center justify-between gap-2 px-3 pt-3 @max-4xl/views:pt-2">
       <ChoiceMenu parameter={kitPreset} />
       <MidiToggle
         listening={listening}
@@ -292,6 +349,24 @@ function Pads({
     [columns, list]
   );
   const letters = useMemo(() => padKeyLetters(keys, layout), [keys, layout]);
+  // As many to a row as the grid lays out, a strip where the block is narrow: what the up and down arrows move by.
+  const [across, setAcross] = useState(columns);
+  useEffect(() => {
+    const grid = area.current?.firstElementChild;
+    if (!grid) {
+      return;
+    }
+    const observer = new ResizeObserver(() =>
+      setAcross(
+        // A column the strip leaves empty is there still, with no width.
+        getComputedStyle(grid)
+          .gridTemplateColumns.split(" ")
+          .filter((width) => width !== "0px").length
+      )
+    );
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, []);
   const drop = useCallback(
     (event: DragEvent<HTMLElement>) => {
       const { row } = event.currentTarget.dataset;
@@ -313,12 +388,16 @@ function Pads({
       {/* Laid out as the computer's keys that strike them, right to left too. */}
       <Pad
         {...bound}
-        className="h-full"
-        columns={columns}
+        className="h-full grid-cols-[repeat(var(--kit-columns),minmax(0,1fr))] grid-rows-[repeat(var(--kit-rows),minmax(0,1fr))] @max-4xl/views:auto-rows-[4rem] @max-4xl/views:grid-cols-[repeat(auto-fit,minmax(3.25rem,1fr))] @max-4xl/views:grid-rows-none @max-xl/views:grid-cols-[repeat(var(--kit-half),minmax(0,1fr))] @max-xs/views:auto-rows-[3.5rem] @max-xs/views:grid-cols-3"
+        columns={across}
         dir="ltr"
-        style={{
-          gridTemplateRows: `repeat(${Math.max(1, Math.ceil(list.length / columns))}, minmax(0, 1fr))`,
-        }}
+        style={
+          {
+            "--kit-columns": columns,
+            "--kit-half": Math.min(6, Math.ceil(list.length / 2)),
+            "--kit-rows": Math.max(1, Math.ceil(list.length / columns)),
+          } as CSSProperties
+        }
       >
         {list.map((pad) => (
           <PadItem
@@ -349,7 +428,7 @@ function PadControls({
   return (
     <div
       aria-label={sound.controls.panel.label}
-      className="flex shrink-0 flex-wrap justify-around gap-x-1 gap-y-2 border-t px-2 py-2.5 [--audio-readout-ink:var(--muted-foreground)] [--audio-readout:transparent] [&_[data-slot$=-value]]:shadow-none"
+      className="flex shrink-0 flex-wrap justify-around gap-x-1 gap-y-2 border-t px-2 py-2.5 @max-4xl/views:gap-x-0 @max-4xl/views:px-1 [--audio-readout-ink:var(--muted-foreground)] [--audio-readout:transparent] [&_[data-slot$=-value]]:shadow-none"
       role="group"
     >
       {groups.map((group) => (
@@ -475,7 +554,7 @@ function PadPanel({
   Kit,
   "chains" | "chosen" | "controlsOf" | "levels" | "rows" | "tracks"
 > & { editor: Rows }) {
-  const picked = String(useChosen(chosen));
+  const picked = String(useChosenRow(chosen));
   const sound = useRowControls({ controlsOf, tracks }, picked);
   const row = useRows({ rows, tracks }).find((each) => each.id === picked);
   if (sound) {
@@ -622,7 +701,7 @@ function RowEffects({
   rows,
   tracks,
 }: Pick<Kit, "chains" | "chosen" | "rows" | "tracks">) {
-  const picked = String(useChosen(chosen));
+  const picked = String(useChosenRow(chosen));
   const row = useRows({ rows, tracks }).find((each) => each.id === picked);
   const effects = row?.devices.filter((device) => !device.instrument) ?? [];
   return effects.length > 0 ? (
@@ -794,6 +873,14 @@ function RowMenu({
     () => editor.duplicate(row.id, by),
     [by, editor, row.id]
   );
+  const mute = useCallback(
+    (muted: boolean) => editor.mix(row.id, { muted }, by),
+    [by, editor, row.id]
+  );
+  const solo = useCallback(
+    (soloed: boolean) => editor.mix(row.id, { soloed }, by),
+    [by, editor, row.id]
+  );
   const up = useCallback(
     () => editor.move(row.id, "up", by),
     [by, editor, row.id]
@@ -814,11 +901,33 @@ function RowMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`${row.name} menu`}
-        render={<Button size="icon-sm" variant="ghost" />}
+        render={
+          <Button
+            className="size-7 @max-4xl/views:h-6.5 @max-md/views:size-8"
+            size="icon-sm"
+            variant="ghost"
+          />
+        }
       >
         <GlyphIcon aria-hidden="true" className="size-4" glyph={ellipsis} />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-48">
+        {/* Where the block is too narrow for the strip's switches, these are the row's only ones. */}
+        <DropdownMenuGroup>
+          <DropdownMenuCheckboxItem
+            checked={row.mix?.muted ?? false}
+            onCheckedChange={mute}
+          >
+            Mute
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem
+            checked={row.mix?.soloed ?? false}
+            onCheckedChange={solo}
+          >
+            Solo
+          </DropdownMenuCheckboxItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuItem onSelect={onRename}>Rename</DropdownMenuItem>
           <DropdownMenuItem onSelect={duplicate}>Duplicate</DropdownMenuItem>
@@ -991,7 +1100,7 @@ function RowStrip({
   return (
     <div
       aria-label={`${row.name} row`}
-      className="flex min-w-0 items-center gap-1 pe-1"
+      className="sticky start-0 z-10 flex shrink-0 items-center gap-1 self-stretch bg-background ps-1 pe-1"
       data-chosen={picked ? "" : undefined}
       data-slot="drum-row-strip"
       onDragOver={takeFiles}
@@ -1000,7 +1109,7 @@ function RowStrip({
     >
       <Toggle
         aria-label={`Mute ${row.name}`}
-        className="h-7 min-w-7 px-0 text-xs"
+        className="h-7 min-w-7 px-0 text-xs @max-4xl/views:h-6.5 @max-md/views:hidden"
         onPressedChange={mute}
         pressed={mix.muted}
         size="sm"
@@ -1010,7 +1119,7 @@ function RowStrip({
       </Toggle>
       <Toggle
         aria-label={`Solo ${row.name}`}
-        className="h-7 min-w-7 px-0 text-xs"
+        className="h-7 min-w-7 px-0 text-xs @max-4xl/views:h-6.5 @max-md/views:hidden"
         onPressedChange={solo}
         pressed={mix.soloed}
         size="sm"
@@ -1018,7 +1127,7 @@ function RowStrip({
       >
         S
       </Toggle>
-      <div className="contents @max-3xl/views:hidden">
+      <div className="contents @max-5xl/views:hidden">
         <Knob
           aria-label={`${row.name} volume`}
           formatValue={decibels}
@@ -1050,7 +1159,7 @@ function RowStrip({
       ) : (
         <button
           aria-pressed={picked}
-          className="h-7 w-24 min-w-0 cursor-grab truncate rounded-md px-1.5 text-start text-muted-foreground text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted aria-pressed:text-foreground"
+          className="h-7 w-24 min-w-0 @max-4xl/views:h-6.5 @max-md/views:h-8 @max-md/views:w-18 cursor-grab truncate rounded-md px-1.5 text-start text-muted-foreground text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted aria-pressed:text-foreground"
           onClick={choose}
           onDoubleClick={name}
           onKeyDown={keys}
@@ -1332,32 +1441,38 @@ function PatternHead({
     [length]
   );
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 pb-3">
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 p-3 @max-4xl/views:py-2">
       <PatternBar patterns={patterns} />
       <ChoiceMenu parameter={beatPreset} />
       <AddRow chosen={chosen} editor={editor} onFiles={onFiles} />
-      <div className="w-40 shrink-0" data-agent-hidden>
-        <ParameterField {...lengthField} />
-      </div>
-      <ToggleGroup
-        aria-label="Lengths at hand"
-        data-agent-hidden=""
-        deselectable={false}
-        onValueChange={choose}
-        value={[steps]}
-        variant="outline"
-      >
-        {LENGTHS.map((each) => (
-          <ToggleGroupItem dir="auto" key={each} value={String(each)}>
-            {each}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <div className="w-32 shrink-0" data-agent-hidden>
-        <ParameterField {...swingField} />
-      </div>
-      <div className="w-32 shrink-0" data-agent-hidden>
-        <ParameterField {...velocityField} />
+      <div className="contents @max-4xl/views:flex @max-4xl/views:w-full @max-4xl/views:gap-3 @max-xs/views:flex-col @max-xs/views:gap-2">
+        <div className={cn(FIELD_CLASS, "w-40")} data-agent-hidden>
+          <ParameterField {...lengthField} />
+        </div>
+        <ToggleGroup
+          aria-label="Lengths at hand"
+          className="@max-4xl/views:hidden"
+          data-agent-hidden=""
+          deselectable={false}
+          onValueChange={choose}
+          value={[steps]}
+          variant="outline"
+        >
+          {LENGTHS.map((each) => (
+            <ToggleGroupItem dir="auto" key={each} value={String(each)}>
+              {each}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <div className={cn(FIELD_CLASS, "w-32")} data-agent-hidden>
+          <ParameterField {...swingField} />
+        </div>
+        <div
+          className={cn(FIELD_CLASS, "w-32 @max-md/views:hidden")}
+          data-agent-hidden
+        >
+          <ParameterField {...velocityField} />
+        </div>
       </div>
     </div>
   );
@@ -1381,7 +1496,7 @@ function Grid({
   onFiles: (files: File[], row: string) => void;
 }) {
   const { lanes, sequencer, timeline } = useSequence(pattern);
-  const picked = useChosen(chosen);
+  const picked = useChosenRow(chosen);
   const list = useRows({ rows, tracks });
   const patternSteps = Math.round(timeline.duration / timeline.snapStep);
   const row = list.findIndex((each) => each.id === picked);
@@ -1474,18 +1589,20 @@ function Grid({
   );
   return (
     <>
-      {/* Its time runs left to right, right to left too. */}
-      <Sequencer
-        dir="ltr"
-        {...sequencer}
-        beatEvery={4}
-        className="flex-1 [&_[data-recorded]]:bg-destructive/70! [&_[data-slot=sequencer-cell]]:h-auto [&_[data-slot=sequencer-cell]]:min-h-6 [&_[data-slot=sequencer-cells]]:auto-cols-[minmax(0.625rem,1fr)] [&_[data-slot=sequencer-cells]:first-child]:flex-1 [&_[data-slot=sequencer-steps]]:self-stretch [&_[data-slot=sequencer-velocity]]:h-6"
-        renderRowLabel={strip}
-        shadeByVelocity
-        size="sm"
-        source={playhead}
-        velocityRow={row}
-      />
+      {/* Its time runs left to right, right to left too. A pattern longer than its room scrolls across under the rows' names. */}
+      <div className="ms-2 min-h-0 flex-1 overflow-auto pe-3 pb-3 @max-4xl/views:pb-2">
+        <Sequencer
+          dir="ltr"
+          {...sequencer}
+          beatEvery={4}
+          className="min-h-full w-max min-w-full @max-4xl/views:gap-1 [&_[data-recorded]]:bg-destructive/70! [&_[data-slot=sequencer-cell]]:h-auto [&_[data-slot=sequencer-cell]]:min-h-6 [&_[data-slot=sequencer-cells]]:auto-cols-[minmax(0.625rem,1fr)] @max-4xl/views:[&_[data-slot=sequencer-cells]]:auto-cols-[minmax(1rem,1fr)] @max-md/views:[&_[data-slot=sequencer-cells]]:auto-cols-[minmax(1.25rem,1fr)] [&_[data-slot=sequencer-cells]:first-child]:flex-1 [&_[data-slot=sequencer-row]]:flex-1 [&_[data-slot=sequencer-steps]]:self-stretch [&_[data-slot=sequencer-velocity]]:h-6"
+          renderRowLabel={strip}
+          shadeByVelocity
+          size="sm"
+          source={playhead}
+          velocityRow={row}
+        />
+      </div>
       {lifted
         ? createPortal(
             <div
@@ -1672,32 +1789,27 @@ export default function BlockStepSequencer() {
   ]);
 
   return (
-    <div className="cn-audio-panel flex h-full min-h-68 w-full min-w-0 flex-col overflow-hidden border bg-card">
-      <div className="@container/bar flex shrink-0 items-center justify-between gap-6 border-b px-3 py-2 @max-2xl/bar:gap-2">
-        <div className="min-w-0 flex-1" data-agent-hidden>
-          <TransportBar
-            meter={meter}
-            recording={recording}
-            shortcuts={transportSwitchKeys}
-            transport={transport}
-          />
-        </div>
-        <HistoryButtons history={history} />
-      </div>
-      {/* The pads beside the pattern, or over it where the block is narrow. */}
+    <div className="cn-audio-panel flex h-full min-h-68 w-full min-w-0 flex-col overflow-hidden border bg-background">
+      <KitBar
+        history={history}
+        meter={meter}
+        recording={recording}
+        transport={transport}
+      />
+      {/* The pads beside the pattern; where the block is narrower, a strip over it, the pattern across the whole width. */}
       <div className="@container/views flex min-h-0 flex-1 flex-col">
         <div
-          className="flex min-h-0 flex-1 @max-xl/views:flex-col @max-xl/views:overflow-y-auto"
+          className="flex min-h-0 flex-1 @max-4xl/views:flex-col @max-4xl/views:overflow-y-auto"
           ref={panel}
         >
-          <div className="flex w-76 shrink-0 flex-col overflow-y-auto border-e @max-xl/views:w-full @max-xl/views:border-e-0 @max-xl/views:border-b">
+          <div className="flex w-76 shrink-0 flex-col overflow-y-auto border-e @max-4xl/views:w-full @max-4xl/views:overflow-visible @max-4xl/views:border-e-0 @max-4xl/views:border-b">
             <KitHead
               kitPreset={kitPreset}
               listening={listening}
               midi={midi}
               onListeningChange={setListening}
             />
-            <div className="min-h-32 shrink basis-76 p-3">
+            <div className="min-h-32 shrink basis-76 p-3 @max-4xl/views:min-h-0 @max-4xl/views:shrink-0 @max-4xl/views:basis-auto @max-4xl/views:py-2">
               <Pads
                 chosen={chosen}
                 layout={layout}
@@ -1722,7 +1834,7 @@ export default function BlockStepSequencer() {
               tracks={kit.tracks}
             />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col overflow-auto p-3 @max-xl/views:flex-none">
+          <div className="flex min-w-0 flex-1 flex-col @max-4xl/views:flex-[1_0_auto]">
             <PatternHead
               beatPreset={beatPreset}
               chosen={chosen}

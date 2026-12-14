@@ -1,6 +1,7 @@
 import {
   type ReactNode,
   Suspense,
+  startTransition,
   useCallback,
   useMemo,
   useState,
@@ -267,6 +268,11 @@ function DrumSlot({
   const rack = device.rack ?? { chains: [], macros: [] };
   const [folded, setFolded] = useState(false);
   const [note, setNote] = useState(() => lowestPad(rack));
+  // Striking a pad picks it: its devices are drawn in a transition, after the pad has answered the strike.
+  const pick = useCallback(
+    (next: number) => startTransition(() => setNote(next)),
+    []
+  );
   const [macrosShown, setMacrosShown] = useState(false);
   const pad = rack.chains.find((item) => item.pad?.note === note);
   const parameters = useMemo(() => parametersOf(rackDevices(rack)), [rack]);
@@ -318,7 +324,7 @@ function DrumSlot({
         onPadSound={pads.sound}
         onRemovePad={removeChain}
         onRenamePad={pads.rename}
-        onSelectNote={setNote}
+        onSelectNote={pick}
         onUnmapMacro={unmap}
         parameters={parameters}
         rack={rack}
