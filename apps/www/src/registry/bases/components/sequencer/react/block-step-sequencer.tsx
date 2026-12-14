@@ -704,8 +704,9 @@ function RowEffects({
   const picked = String(useChosenRow(chosen));
   const row = useRows({ rows, tracks }).find((each) => each.id === picked);
   const effects = row?.devices.filter((device) => !device.instrument) ?? [];
+  // Under the pattern where the block is narrow: a pad struck that has effects never moves the grid.
   return effects.length > 0 ? (
-    <div className="flex flex-col gap-2 border-t p-2">
+    <div className="flex shrink-0 flex-col gap-2 border-t p-2 @max-4xl/views:order-last @max-4xl/views:px-3">
       {effects.map((device) => (
         <EffectFace chains={chains} device={device} key={device.id} />
       ))}
@@ -1802,7 +1803,7 @@ export default function BlockStepSequencer() {
           className="flex min-h-0 flex-1 @max-4xl/views:flex-col @max-4xl/views:overflow-y-auto"
           ref={panel}
         >
-          <div className="flex w-76 shrink-0 flex-col overflow-y-auto border-e @max-4xl/views:w-full @max-4xl/views:overflow-visible @max-4xl/views:border-e-0 @max-4xl/views:border-b">
+          <div className="flex w-76 shrink-0 flex-col overflow-y-auto border-e @max-4xl/views:contents">
             <KitHead
               kitPreset={kitPreset}
               listening={listening}
@@ -1834,7 +1835,7 @@ export default function BlockStepSequencer() {
               tracks={kit.tracks}
             />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col @max-4xl/views:flex-[1_0_auto]">
+          <div className="flex min-w-0 flex-1 flex-col @max-4xl/views:flex-[1_0_auto] @max-4xl/views:border-t">
             <PatternHead
               beatPreset={beatPreset}
               chosen={chosen}
