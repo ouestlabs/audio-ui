@@ -107,9 +107,10 @@ describe("createClipEditor", () => {
       duration: 4,
       label: "Beat's sound",
       rate: RATE,
-      tempo: 120,
       window: [0, 4],
     });
+    // Its beats at its tempo: two seconds at 120 BPM are four.
+    expect(editor.sound()?.beats(2)).toBe(4);
   });
 
   test("an edit is made by the engine and written to the clip's sound, its edges following, one step", async () => {

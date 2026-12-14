@@ -4,3 +4,15 @@ description: "What clips play, a sound or notes: their length in beats and in se
 ---
 
 <Module from="@/lib/models/sources" />
+
+## Warp markers
+
+A sound's warp markers are its tempo changes: each pins a moment of the sound, in seconds, on one of its beats (`warpMarkersOf(source)`). The sound between two markers plays at the tempo that takes it from one to the other, and its end stays on its beat.
+
+```ts
+sources.pin("loop", 1.2, 2); // 1.2 s of the sound on its beat 2, one step of undo
+sources.pin("loop", 1.25, 2); // the marker on beat 2 moved: another moment there
+sources.unpin("loop", 2); // taken away: the sound stretches evenly again
+```
+
+`tempoOfMarkers(source, markers)` gives the tempo and the tempo changes a list of markers makes, or `null` when they do not follow one another.

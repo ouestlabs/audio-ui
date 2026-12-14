@@ -4022,6 +4022,21 @@
         "summary": "The tempos a sound may be counted at, in BPM."
       },
       {
+        "kind": "interface",
+        "name": "WarpMarker",
+        "summary": "A warp marker of a sound: the moment `second` of it falls on its beat `beat`."
+      },
+      {
+        "kind": "const",
+        "name": "warpMarkersOf",
+        "summary": "A sound's warp markers, by beat: one where each tempo change of it starts, at the second of the sound it falls on."
+      },
+      {
+        "kind": "function",
+        "name": "tempoOfMarkers",
+        "summary": "The tempo and the tempo changes that put each of `markers` where it says, from the sound's start at its first beat to its end, kept on the beat it fell on: a change at each marker, the same tempo as the one before or not."
+      },
+      {
         "kind": "function",
         "name": "tempoOfWarp",
         "summary": "A sound's tempo from a warp map, each marker a second of the sound (its `source`) heard at a time of the song at `bpm` (its `target`): a tempo for each stretch between two markers, counted from the sound's own start, and the beat of the sound the first marker is at, where a clip of it starts."

@@ -142,4 +142,42 @@ export const checks: Checks = {
         `in Repitch, ${repitch.tone} Hz, a loop at 100 BPM played at 120`
       );
     },
+  "CLP-032: a warp marker put at the caret pins the sound on the nearest step, dragged it pins another moment there, and Delete takes it away":
+    async (browser) => {
+      const page = await open(browser);
+      await dropped(page);
+      const view = page.locator("[data-clip-view]");
+      const tempo = () =>
+        view.getByLabel("Tempo", { exact: true }).first().inputValue();
+      const sound = await view
+        .locator('[data-slot="waveform-control"]')
+        .boundingBox();
+      const strip = await view
+        .locator('[data-slot="waveform-markers"]')
+        .boundingBox();
+      assert(sound && strip, "the clip view shows the sound and its markers");
+      const x = (seconds: number) =>
+        sound.x + (sound.width * seconds) / SECONDS;
+      const y = strip.y + strip.height / 2;
+      // 1.25 s is beat 2.08 at 100 BPM: the marker pins it on beat 2, the first two beats slower.
+      await page.mouse.click(x(1.25), sound.y + sound.height / 2);
+      await page.keyboard.press("m");
+      await view.getByText("1.3.1", { exact: true }).waitFor();
+      assert((await tempo()) === "96.00", `pinned, ${await tempo()} BPM`);
+      // Dragged onto the click at 1.2 s, the loop's own beat 2: 100 BPM again.
+      await page.mouse.move(x(1.25), y);
+      await page.mouse.down();
+      await page.mouse.move(x(1.22), y, { steps: 4 });
+      await page.mouse.move(x(1.2), y, { steps: 4 });
+      await page.mouse.up();
+      assert((await tempo()) === "100.00", `dragged, ${await tempo()} BPM`);
+      await page.keyboard.press("Meta+KeyZ");
+      assert((await tempo()) === "96.00", `undone, ${await tempo()} BPM`);
+      await view.getByRole("slider", { name: "Markers" }).focus();
+      await page.keyboard.press("Delete");
+      await view
+        .getByText("1.3.1", { exact: true })
+        .waitFor({ state: "detached" });
+      assert((await tempo()) === "100.00", `taken away, ${await tempo()} BPM`);
+    },
 };

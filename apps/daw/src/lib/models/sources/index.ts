@@ -85,6 +85,57 @@ const refuse = (error: string) => ({ error, ok: false as const });
 /** Two times closer than this are one, in seconds or beats. */
 const NEAR = 1e-6;
 
+/** A warp marker of a sound: the moment `second` of it falls on its beat `beat`. */
+export interface WarpMarker {
+  beat: number;
+  second: number;
+}
+
+/** A sound's warp markers, by beat: one where each tempo change of it starts, at the second of the sound it falls on. Pure. */
+export const warpMarkersOf = (source: AudioSource): WarpMarker[] =>
+  (source.tempi ?? []).map(({ at }) => ({
+    beat: at,
+    second: secondsOf(source, at),
+  }));
+
+/**
+ * The tempo and the tempo changes that put each of `markers` where it says,
+ * from the sound's start at its first beat to its end, kept on the beat it
+ * fell on: a change at each marker, the same tempo as the one before or not.
+ * `null` when they do not go one after the other, in beats and in seconds.
+ * Pure.
+ */
+export function tempoOfMarkers(
+  source: AudioSource,
+  markers: readonly WarpMarker[]
+): Pick<AudioSource, "tempi" | "tempo"> | null {
+  const seconds = (source.channels[0]?.length ?? 0) / source.rate;
+  const points = [
+    { beat: 0, second: 0 },
+    ...markers.toSorted((a, b) => a.beat - b.beat),
+    { beat: beatsOf(source, seconds), second: seconds },
+  ];
+  const tempos = points.slice(1).map((point, index) => {
+    const before = points[index] as WarpMarker;
+    return ((point.beat - before.beat) * 60) / (point.second - before.second);
+  });
+  if (
+    !tempos.every(
+      (bpm) =>
+        Number.isFinite(bpm) && bpm >= TEMPO_RANGE[0] && bpm <= TEMPO_RANGE[1]
+    )
+  ) {
+    return null;
+  }
+  const tempi = markers
+    .toSorted((a, b) => a.beat - b.beat)
+    .map(({ beat }, index) => ({ at: beat, bpm: tempos[index + 1] as number }));
+  return {
+    tempo: tempos[0] as number,
+    ...(tempi.length > 0 ? { tempi } : {}),
+  };
+}
+
 /**
  * A sound's tempo from a warp map, each marker a second of the sound (its
  * `source`) heard at a time of the song at `bpm` (its `target`): a tempo for
@@ -151,6 +202,17 @@ export interface Sources {
     origin?: ChangeOrigin
   ) => ModelCallResult & { source?: string };
   /**
+   * Pins the moment `second` of a sound on its beat `beat`, with a warp marker
+   * there, or moves the one on that beat: the sound either side stretches to
+   * meet it, its other markers and its end on their beats. One step.
+   */
+  pin: (
+    id: string,
+    second: unknown,
+    beat: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /**
    * The notes a clip draws for now, in place of its source's, while they are
    * edited; none gives it its source's back. Told as a change of a gesture,
    * never committed, so no step of undo.
@@ -179,6 +241,8 @@ export interface Sources {
   subscribe: (listener: (change: ModelChange) => void) => () => void;
   /** Counts a sound's beats at another tempo, from 20 to 999 BPM, its tempo changes with it: what plays it then plays more or less of it in the same beats, in time with the song. One step. */
   tempo: (id: string, bpm: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Takes away a sound's warp marker on its beat `beat`: the sound between the markers either side stretches evenly. One step. */
+  unpin: (id: string, beat: unknown, origin?: ChangeOrigin) => ModelCallResult;
 }
 
 /**
@@ -325,6 +389,79 @@ export function createSources(options: {
     );
   };
 
+  /** A sound with other warp markers, one step; or why it takes none. */
+  const rewarp = (
+    id: string,
+    markers: (found: AudioSource) => readonly WarpMarker[] | string,
+    origin: ChangeOrigin,
+    reason: string
+  ): ModelCallResult => {
+    const found = source(id);
+    if (found?.kind !== "audio") {
+      return refuse(
+        found
+          ? `${id} is notes: it has no warp markers.`
+          : `No source is ${id}.`
+      );
+    }
+    const next = markers(found);
+    if (typeof next === "string") {
+      return refuse(next);
+    }
+    const warped = tempoOfMarkers(found, next);
+    if (!warped) {
+      return refuse(
+        `A warp marker stays between the ones either side of it, in beats and in seconds, the sound between them from ${TEMPO_RANGE[0]} to ${TEMPO_RANGE[1]} BPM.`
+      );
+    }
+    const { tempi: _was, ...rest } = found;
+    replace(
+      sources.map((each) => (each.id === id ? { ...rest, ...warped } : each)),
+      origin,
+      reason
+    );
+    return { markers: next.length, ok: true };
+  };
+
+  const pin: Sources["pin"] = (id, second, beat, origin = {}) =>
+    rewarp(
+      id,
+      (found) => {
+        if (
+          typeof second !== "number" ||
+          typeof beat !== "number" ||
+          !(second > 0 && beat > 0)
+        ) {
+          return `A warp marker pins a second of the sound after its start on a beat after its first. ${JSON.stringify([second, beat])} does not.`;
+        }
+        return [
+          ...warpMarkersOf(found).filter(
+            (marker) => Math.abs(marker.beat - beat) > NEAR
+          ),
+          { beat, second },
+        ];
+      },
+      origin,
+      "pin"
+    );
+
+  const unpin: Sources["unpin"] = (id, beat, origin = {}) =>
+    rewarp(
+      id,
+      (found) => {
+        const markers = warpMarkersOf(found);
+        const kept = markers.filter(
+          (marker) =>
+            typeof beat !== "number" || Math.abs(marker.beat - beat) > NEAR
+        );
+        return kept.length < markers.length
+          ? kept
+          : `No warp marker of ${id} is on its beat ${JSON.stringify(beat)}.`;
+      },
+      origin,
+      "unpin"
+    );
+
   const tempo: Sources["tempo"] = (id, bpm, origin = {}) => {
     const found = source(id);
     if (found?.kind !== "audio") {
@@ -443,6 +580,14 @@ export function createSources(options: {
           seconds: seconds((each.channels[0]?.length ?? 0) / each.rate),
           ...(each.edits?.length ? { edits: each.edits.length } : {}),
           ...(each.cues?.length ? { cues: each.cues.length } : {}),
+          ...(each.tempi?.length
+            ? {
+                markers: warpMarkersOf(each).map(({ beat, second }) => ({
+                  beat,
+                  second: seconds(second),
+                })),
+              }
+            : {}),
         }),
   });
 
@@ -497,15 +642,21 @@ export function createSources(options: {
   return {
     add,
     agent: {
-      actions: ["tempo"],
-      call: (action, args, origin) =>
-        action === "tempo"
-          ? tempo(String(args[0]), args[1], origin)
-          : {
-              error:
-                "A clip's notes are edited in the clip view; a sound's tempo is set by `tempo`.",
-              ok: false,
-            },
+      actions: ["tempo", "pin", "unpin"],
+      call: (action, args, origin) => {
+        switch (action) {
+          case "tempo":
+            return tempo(String(args[0]), args[1], origin);
+          case "pin":
+            return pin(String(args[0]), args[1], args[2], origin);
+          case "unpin":
+            return unpin(String(args[0]), args[1], origin);
+          default:
+            return refuse(
+              "A clip's notes are edited in the clip view; a sound's tempo is set by `tempo`, its warp markers by `pin` and `unpin`."
+            );
+        }
+      },
       component: "sources",
       read: () => {
         const chosen = new Set(sequence.selection());
@@ -530,6 +681,7 @@ export function createSources(options: {
     loopOf,
     notesOf,
     own,
+    pin,
     preview,
     reachOf,
     set,
@@ -537,6 +689,7 @@ export function createSources(options: {
     setSound,
     source,
     tempo,
+    unpin,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
