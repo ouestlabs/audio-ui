@@ -1,3 +1,5 @@
+"use no memo";
+
 import {
   useCallback,
   useEffect,
@@ -14,8 +16,8 @@ import {
   travelStepOf,
   valueAtPosition,
 } from "@/lib/engine/device";
-import { createClipHandlers } from "../arrangement/clip-drag";
-import type { TimeAxis } from "../axis";
+import type { AxisGrid, AxisState, TimeAxis } from "../axis";
+import { createClipHandlers } from "../clips/clip-drag";
 import type { DeviceEnvelope } from "../device/envelope";
 import { dragStep, viewStep } from "../gesture";
 import type { ModelHistory } from "../history";
@@ -550,36 +552,71 @@ export function useChoice(parameter: Parameter) {
   }, [onSegmentChange, onValueChange, onValueCommit, parameter, value]);
 }
 
+type AxisDrawing = Omit<AxisState, "drawn" | "zoom">;
+
+/**
+ * An axis's state without its zoom, as one snapshot: it changes with the
+ * grid, the fit or the ruler's numbers, at a few steps of a zoom only. The
+ * division is in it, since a view reads whether a drag snaps as it renders.
+ */
+function withoutZoom(axis: TimeAxis) {
+  let division: AxisGrid | undefined;
+  let last: AxisDrawing | undefined;
+  return (): AxisDrawing => {
+    const { fit, grid, lines, marks } = axis.state();
+    if (
+      !last ||
+      division !== axis.grid() ||
+      fit !== last.fit ||
+      grid !== last.grid ||
+      lines !== last.lines ||
+      marks.length !== last.marks.length
+    ) {
+      division = axis.grid();
+      last = { fit, grid, lines, marks };
+    }
+    return last;
+  };
+}
+
 /**
  * A time axis in a React view: a ref for the element it is drawn across,
  * whose width it follows, its state (the grid, the ruler's numbers) and the
- * props that bound a Timeline's zoom to it.
+ * props that bound a Timeline's zoom to it. The zoom moves at each step of a
+ * wheel outside React: the Timeline follows it through `zoomSource`, and the
+ * view renders again only when its state changes.
  */
 export function useTimeAxis(axis: TimeAxis) {
-  const state = useSyncExternalStore(axis.subscribe, axis.state, axis.state);
+  const snapshot = useMemo(() => withoutZoom(axis), [axis]);
+  const state = useSyncExternalStore(axis.subscribe, snapshot, snapshot);
   const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = frame.current;
     if (!element) {
       return;
     }
-    const measure = () => axis.measure(element.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
+    // Its first width is the observer's, read after layout: a read at once, while the page mounts, lays it out again.
+    const observer = new ResizeObserver(() =>
+      axis.measure(element.clientWidth)
+    );
     observer.observe(element);
     return () => {
       observer.disconnect();
     };
   }, [axis]);
   const onZoomChange = useCallback((zoom: number) => axis.zoomTo(zoom), [axis]);
+  const zoomSource = useMemo(
+    () => ({ getSnapshot: () => axis.state().zoom, subscribe: axis.subscribe }),
+    [axis]
+  );
   const timeline = useMemo(
     () => ({
       maxZoom: axis.maxZoom,
       minZoom: state.fit,
       onZoomChange,
-      zoom: state.zoom,
+      zoomSource,
     }),
-    [axis.maxZoom, onZoomChange, state.fit, state.zoom]
+    [axis.maxZoom, onZoomChange, state.fit, zoomSource]
   );
   return { frame, state, timeline };
 }

@@ -28,9 +28,12 @@ export function rulerStep(span: number, width: number, room = LABEL_ROOM) {
   return { parts: factor === 2 ? 4 : 5, step: factor * power };
 }
 
-/** `seconds` as `m:ss`, with the decimals the step needs. */
+/** `seconds` as `m:ss`, with the decimals the step needs, to the microsecond at most; none for a step of no length, as a window over an empty sound has. */
 export function formatTime(seconds: number, step: number) {
-  const decimals = Math.max(0, Math.ceil(-Math.log10(step) - 1e-9));
+  const decimals =
+    step > 0 && Number.isFinite(step)
+      ? Math.min(6, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)))
+      : 0;
   const scale = 10 ** decimals;
   const whole = Math.round(seconds * scale) / scale;
   const minutes = Math.floor(whole / 60);

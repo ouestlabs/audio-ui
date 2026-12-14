@@ -13,6 +13,7 @@ import {
   lockShortcuts,
 } from "@/lib/models/arrangement/grid-menu";
 import { locatorShortcuts } from "@/lib/models/arrangement/locators";
+import { noteShortcuts } from "@/lib/models/arrangement/note-menu";
 import { selectionShortcuts } from "@/lib/models/arrangement/selection-gestures";
 import {
   compShortcuts,
@@ -22,7 +23,6 @@ import { trackShortcuts } from "@/lib/models/arrangement/track-gestures";
 import { transportShortcuts } from "@/lib/models/arrangement/transport-keys";
 import { viewShortcuts } from "@/lib/models/arrangement/view-keys";
 import { historyShortcuts } from "@/lib/models/history";
-import { noteShortcuts } from "@/lib/models/note-editor/menu";
 
 /** A command and the keys that run it, alternatives apart by a space: `"Delete Backspace"`. */
 export interface Shortcut {
@@ -161,6 +161,8 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
         insertTake: "Insert a take lane",
         up: "Move up",
         down: "Move down",
+        group: "Group",
+        ungroup: "Ungroup",
         duplicate: "Duplicate",
         rename: "Rename",
         remove: "Delete",

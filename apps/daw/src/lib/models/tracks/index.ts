@@ -15,6 +15,21 @@ import {
   wearable,
 } from "../sequence";
 import type { TrackKind } from "../sources";
+import {
+  grouped,
+  groupsAround,
+  movedByStep,
+  movedToPlace,
+  nested,
+  outermost,
+  putIn,
+  tracksFoldedIn,
+  tracksIn,
+  ungrouped,
+  withTheirs,
+} from "./groups";
+
+export { groupsAround, tracksFoldedIn, tracksIn } from "./groups";
 
 /** A take lane of a track: a lane of its own in the sequence, under the track's, its name the track's own. */
 export interface Take {
@@ -40,7 +55,7 @@ export interface Track {
   color?: ClipColor | OwnColor;
   /** The devices its sound goes through, in order, before its fader: a return's reverb. */
   devices?: readonly TrackDevice[];
-  /** Folded to a thin row. */
+  /** Folded to a thin row: a group's tracks are hidden then. */
   folded?: boolean;
   /** The group track it plays into, by id: none, and it plays into the main output. */
   group?: string;
@@ -77,16 +92,24 @@ export const takeLabel = (
   take: Pick<Take, "name">
 ) => `${track.name}, ${take.name}`;
 
-/** The lanes of the sequence the tracks make: each track's, then its take lanes, hidden unless shown. */
-export const lanesFor = (list: readonly Track[]): Lane[] =>
-  list.flatMap((track) => [
-    { id: track.id, label: track.name },
+/** The lanes of the sequence the tracks make: each track's, hidden in a folded group, then its take lanes, hidden unless shown. */
+export const lanesFor = (list: readonly Track[]): Lane[] => {
+  const away = tracksFoldedIn(list);
+  return list.flatMap((track) => [
+    {
+      ...(away.has(track.id) ? { hidden: true } : {}),
+      id: track.id,
+      label: track.name,
+    },
     ...(track.takes ?? []).map((take) => ({
-      ...(track.takesShown && !track.folded ? {} : { hidden: true }),
+      ...(track.takesShown && !track.folded && !away.has(track.id)
+        ? {}
+        : { hidden: true }),
       id: take.id,
       label: takeLabel(track, take),
     })),
   ]);
+};
 
 /** A new return's name: the first letter no return's name starts with, as "B Return" after "A Reverb". */
 const returnName = (tracks: readonly Track[]) => {
@@ -113,6 +136,9 @@ const returnsLast = (tracks: readonly Track[]): readonly Track[] =>
         ...tracks.filter((track) => track.kind === "return"),
       ]
     : tracks;
+
+/** The tracks in an order they can have: each group followed by its tracks, the returns last. */
+const arranged = (tracks: readonly Track[]) => returnsLast(nested(tracks));
 
 /** A new track's kind, as it holds it: none for an audio track, the default. */
 const kindPart = (kind: unknown): Pick<Track, "kind"> =>
@@ -178,13 +204,15 @@ export const automationLabel = (
 export const automationLanesFor = (
   list: readonly Track[],
   common: readonly ParameterDescriptor[]
-): Lane[] =>
-  list.flatMap((track) => {
+): Lane[] => {
+  const away = tracksFoldedIn(list);
+  return list.flatMap((track) => {
     const own = parametersOf(track, common, sendsFor(list));
     const listed = (track.automation ?? []).flatMap((id) =>
       own.filter((each) => each.id === id)
     );
-    const shown = track.automationShown === true && !track.folded;
+    const shown =
+      track.automationShown === true && !track.folded && !away.has(track.id);
     return [...listed, ...own.filter((each) => !listed.includes(each))].map(
       (parameter) => ({
         ...(shown && listed.includes(parameter) ? {} : { hidden: true }),
@@ -195,6 +223,7 @@ export const automationLanesFor = (
       })
     );
   });
+};
 
 /** Every lane the tracks have: their own and their take lanes'. */
 export const laneIdsOf = (list: readonly Track[]) =>
@@ -240,7 +269,7 @@ export interface Tracks {
     origin?: ChangeOrigin
   ) => ModelCallResult;
   readonly confirm?: string;
-  /** Puts a copy of each track after it, with copies of its clips, in one step. */
+  /** Puts a copy of each track after it, with copies of its clips, a group's with copies of its tracks, in one step. */
   duplicate: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
   /** Closes the gesture, committing what it changed from where it began. */
   end: () => void;
@@ -257,7 +286,13 @@ export interface Tracks {
     origin?: ChangeOrigin
   ) => ModelCallResult;
   get: () => readonly Track[];
-  /** Whether a track is heard: not muted, and soloed while any is, unless it is a return, which plays what the soloed tracks send it. */
+  /** Puts the tracks in a new group, where the first of them was and in the group it was in, and selects it: a group among them goes in with its tracks, a return in none. */
+  group: (
+    which?: Which,
+    name?: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** Whether a track is heard: not muted, nor in a muted group, and soloed while any is, its group's solo or that of a track in it counting as its own, unless it is a return, which plays what the soloed tracks send it. */
   heard: (track: string) => boolean;
   readonly id: string;
   /** The track a lane is of, its own, one of its take lanes and that take, or one of its automation lanes and that parameter. */
@@ -272,7 +307,9 @@ export interface Tracks {
   /**
    * Moves the tracks, in their order, to a place from 1, or to the place of a
    * track named. `"up"` and `"down"` move each of them by one, the tracks
-   * between them staying between them.
+   * between them staying between them, into an open group beside and out of
+   * their own. A group takes its tracks along, and a track put among a group's
+   * joins it.
    */
   move: (which: Which, to: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Mutes the tracks, or unmutes them when every one is muted. */
@@ -281,7 +318,7 @@ export interface Tracks {
   parameters: (
     track: Pick<Track, "parameters">
   ) => readonly ParameterDescriptor[];
-  /** Deletes the tracks and their clips, in one step: one track at least stays. */
+  /** Deletes the tracks and their clips, a group's tracks with it, in one step: one track at least stays. */
   remove: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
   rename: (
     track: unknown,
@@ -321,6 +358,8 @@ export interface Tracks {
   subscribe: (listener: (change: ModelChange) => void) => () => void;
   /** A track, by its id or its name. */
   trackOf: (asked: unknown) => Track | undefined;
+  /** Takes the groups away, or the groups the tracks are in, their tracks going up where they were: what the group's own chain and fader did goes with it. */
+  ungroup: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
   /** Where a track's parameter stands where no automation line runs: the value it holds, else the parameter's default; none for a track or a parameter it does not have. */
   value: (track: unknown, parameter: string) => number | undefined;
 }
@@ -340,28 +379,6 @@ export const heightOf = (height: number) => {
     max,
     Math.max(min, min + Math.round((height - min) / step) * step)
   );
-};
-
-/** The tracks with each of `ids` moved by one, up or down: none goes past another of them, so what is between them stays there. */
-const movedByOne = (
-  tracks: readonly Track[],
-  ids: readonly string[],
-  by: -1 | 1
-) => {
-  const next = [...tracks];
-  const places = next.flatMap((track, place) =>
-    ids.includes(track.id) ? [place] : []
-  );
-  // The one in front first, so the next takes the place it leaves.
-  for (const place of by < 0 ? places : places.reverse()) {
-    const beside = next[place + by];
-    if (!beside) {
-      return tracks;
-    }
-    next[place + by] = next[place] as Track;
-    next[place] = beside;
-  }
-  return next;
 };
 
 /** Whether two lists say the same of the same tracks. */
@@ -420,10 +437,13 @@ export function createTracks(options: {
   /** A track's parameters: every track's, its sends to the returns there are now unless it is one, then its own. */
   const paramsOf = (track: Pick<Track, "kind" | "parameters">) =>
     parametersOf(track, common, sendsFor(tracks));
-  // A return saved among the other tracks goes after them; the sequence's lanes follow.
-  const ordered = returnsLast(tracks);
+  // A return saved among the other tracks goes after them, a group's tracks after it; the sequence's lanes follow.
+  const ordered = arranged(tracks);
   // Tracks with take lanes from the start: the sequence has them too.
-  if (ordered !== tracks || tracks.some((track) => track.takes?.length)) {
+  if (
+    ordered !== tracks ||
+    tracks.some((track) => track.takes?.length || track.kind === "group")
+  ) {
     tracks = ordered;
     sequence.setLanes(lanesFor(tracks), { reason: "lanes" });
   }
@@ -457,7 +477,7 @@ export function createTracks(options: {
     commit = true
   ) => {
     const previous = tracks;
-    const next = returnsLast(asked);
+    const next = arranged(asked);
     tracks = next;
     // The clips' lanes first, so what hears the tracks finds their clips there.
     if (lanesOf(previous) !== lanesOf(next)) {
@@ -778,16 +798,17 @@ export function createTracks(options: {
     if ("error" in found) {
       return refuse(found.error);
     }
-    const last = found.ids.at(-1);
-    const index =
-      last === undefined
-        ? tracks.length
-        : tracks.findIndex((each) => each.id === last) + 1;
-    const fresh: Track = {
-      id: freeId(),
-      ...kindPart(kind),
-      name: wanted,
-    };
+    // After a group's tracks for a group, and in the group the track it follows is in.
+    const last = trackOf(found.ids.at(-1));
+    const index = last
+      ? tracks.findIndex(
+          (each) => each.id === withTheirs(tracks, [last.id]).at(-1)
+        ) + 1
+      : tracks.length;
+    const fresh = putIn(
+      { id: freeId(), ...kindPart(kind), name: wanted },
+      kind === "return" ? undefined : last?.group
+    );
     replace(tracks.toSpliced(index, 0, fresh), toldAs(origin, "add"));
     selection?.place(selection.get().marker, fresh.id, toldAs(origin, "add"));
     return {
@@ -863,11 +884,19 @@ export function createTracks(options: {
       const copyOf = new Map<string, string>();
       const copies: string[] = [];
       let next = tracks;
-      for (const id of found.ids) {
-        const track = next.find((each) => each.id === id) as Track;
-        const copy = copyTrack(track, next, copyOf);
-        next = next.toSpliced(next.indexOf(track) + 1, 0, copy);
-        copies.push(copy.id);
+      for (const id of outermost(tracks, found.ids)) {
+        // A group with its tracks, the copies of them in its copy, after them all.
+        const theirs = withTheirs(next, [id]);
+        const last = next.findIndex((each) => each.id === theirs.at(-1));
+        const copied: Track[] = [];
+        for (const each of next.filter((track) => theirs.includes(track.id))) {
+          const copy = copyTrack(each, [...next, ...copied], copyOf);
+          copied.push(
+            each.id === id ? copy : putIn(copy, copyOf.get(each.group ?? ""))
+          );
+        }
+        next = next.toSpliced(last + 1, 0, ...copied);
+        copies.push(copied[0]?.id as string);
       }
       replace(next, told);
       // The clips and the automation's points of each lane copied, on the copy's.
@@ -892,38 +921,109 @@ export function createTracks(options: {
     });
   };
 
+  /** The clips and the automation's points of the tracks `ids`, their take lanes' too, taken away. */
+  const emptied = (
+    ids: readonly string[],
+    told: { reason: string; source: Source }
+  ) => {
+    const going = tracks.filter((track) => ids.includes(track.id));
+    const gone = new Set([
+      ...laneIdsOf(going),
+      ...going.flatMap((track) =>
+        paramsOf(track).map((each) => automationLaneId(track.id, each.id))
+      ),
+    ]);
+    return editEach(
+      (item) =>
+        gone.has(item.lane) ? [{ id: item.id, type: "remove" as const }] : [],
+      told
+    );
+  };
+
   const remove: Tracks["remove"] = (asked, origin = {}) => {
     const found = which(asked);
     if ("error" in found) {
       return refuse(found.error);
     }
-    if (found.ids.length >= tracks.length) {
+    // A group's tracks go with it.
+    const ids = withTheirs(tracks, found.ids);
+    if (ids.length >= tracks.length) {
       return refuse("An arrangement keeps one track at least.");
     }
     const told = toldAs(origin, "remove");
-    const removed = namesOf(found.ids);
-    // Their take lanes' clips and their automation go with them.
-    const removing = tracks.filter((track) => found.ids.includes(track.id));
-    const gone = new Set([
-      ...laneIdsOf(removing),
-      ...removing.flatMap((track) =>
-        paramsOf(track).map((each) => automationLaneId(track.id, each.id))
-      ),
-    ]);
+    const removed = namesOf(ids);
     return batch(() => {
-      const done = editEach(
-        (item) =>
-          gone.has(item.lane) ? [{ id: item.id, type: "remove" as const }] : [],
-        told
-      );
+      const done = emptied(ids, told);
       if (!done.ok) {
         return done;
       }
       replace(
-        tracks.filter((track) => !found.ids.includes(track.id)),
+        tracks.filter((track) => !ids.includes(track.id)),
         told
       );
       return { ok: true, removed };
+    });
+  };
+
+  const group: Tracks["group"] = (asked, name, origin = {}) => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    if (found.ids.some((id) => trackOf(id)?.kind === "return")) {
+      return refuse(
+        "A return goes in no group: it plays what every track sends it."
+      );
+    }
+    if (name !== undefined && (typeof name !== "string" || !name.trim())) {
+      return refuse(`A group's name is text. ${JSON.stringify(name)} is not.`);
+    }
+    const wanted =
+      typeof name === "string" ? name.trim() : freeName("Group", 1);
+    if (nameTaken(wanted)) {
+      return refuse(
+        `Another track is named ${wanted}: a name is a track's own.`
+      );
+    }
+    const told = toldAs(origin, "group");
+    const fresh: Track = { id: freeId("group"), kind: "group", name: wanted };
+    const put = namesOf(outermost(tracks, found.ids));
+    replace(grouped(tracks, found.ids, fresh), told);
+    selection?.place(selection.get().marker, fresh.id, told);
+    return { group: wanted, ok: true, tracks: put };
+  };
+
+  const ungroup: Tracks["ungroup"] = (asked, origin = {}) => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    // The groups named, else the group each track is in.
+    const ids = [
+      ...new Set(
+        found.ids.flatMap((id) => {
+          const track = trackOf(id);
+          return track?.kind === "group" ? [id] : [track?.group ?? []].flat();
+        })
+      ),
+    ];
+    if (ids.length === 0) {
+      return refuse(`No group: ${namesOf(found.ids).join(", ")} in none.`);
+    }
+    const told = toldAs(origin, "ungroup");
+    const groups = namesOf(ids);
+    const freed = tracks.filter((track) => ids.includes(track.group ?? ""));
+    return batch(() => {
+      const done = emptied(ids, told);
+      if (!done.ok) {
+        return done;
+      }
+      replace(ungrouped(tracks, ids), told);
+      const [first] = freed;
+      if (first) {
+        selection?.place(selection.get().marker, first.id, told);
+      }
+      return { groups, ok: true, tracks: freed.map((track) => track.name) };
     });
   };
 
@@ -935,10 +1035,11 @@ export function createTracks(options: {
     ) {
       return;
     }
-    const place = target ? tracks.indexOf(target) : (to as number) - 1;
-    const moving = tracks.filter((track) => ids.includes(track.id));
-    const rest = tracks.filter((track) => !ids.includes(track.id));
-    return rest.toSpliced(Math.min(place, rest.length), 0, ...moving);
+    return movedToPlace(
+      tracks,
+      ids,
+      target ? tracks.indexOf(target) + 1 : (to as number)
+    );
   };
 
   const move: Tracks["move"] = (asked, to, origin = {}) => {
@@ -948,7 +1049,7 @@ export function createTracks(options: {
     }
     const next =
       to === "up" || to === "down"
-        ? movedByOne(tracks, found.ids, to === "up" ? -1 : 1)
+        ? movedByStep(tracks, found.ids, to === "up" ? -1 : 1)
         : movedTo(found.ids, to);
     if (!next) {
       return refuse(
@@ -978,14 +1079,17 @@ export function createTracks(options: {
 
   const heard: Tracks["heard"] = (id) => {
     const track = tracks.find((each) => each.id === id);
-    if (!track || track.muted) {
+    const around = groupsAround(tracks, id);
+    const is = (flagged: "muted" | "soloed", ids: readonly string[]) =>
+      tracks.some((each) => each[flagged] && ids.includes(each.id));
+    if (!track || is("muted", [id, ...around])) {
       return false;
     }
-    // A return plays what the soloed tracks send it: another's solo leaves it heard.
+    // A return plays what the soloed tracks send it: another's solo leaves it heard. A group soloed lets its tracks be heard, and a track soloed its groups.
     return (
-      track.soloed === true ||
       track.kind === "return" ||
-      !tracks.some((each) => each.soloed)
+      !tracks.some((each) => each.soloed) ||
+      is("soloed", [id, ...around, ...tracksIn(tracks, id)])
     );
   };
 
@@ -1111,6 +1215,8 @@ export function createTracks(options: {
       actions: [
         "add",
         "duplicate",
+        "group",
+        "ungroup",
         "remove",
         "rename",
         "move",
@@ -1130,6 +1236,10 @@ export function createTracks(options: {
             return add(args[0], args[1], origin, args[2]);
           case "duplicate":
             return duplicate(args[0], origin);
+          case "group":
+            return group(args[0], args[1], origin);
+          case "ungroup":
+            return ungroup(args[0], origin);
           case "remove":
             return remove(args[0], origin);
           case "rename":
@@ -1174,6 +1284,9 @@ export function createTracks(options: {
           armed: track.armed === true,
           color: track.color ?? "none",
           folded: track.folded === true,
+          ...(track.group === undefined
+            ? {}
+            : { group: trackOf(track.group)?.name }),
           heard: heard(track.id),
           height: track.height ?? "auto",
           kind: track.kind ?? "audio",
@@ -1195,6 +1308,7 @@ export function createTracks(options: {
     fit: fitAll,
     fold,
     get: () => tracks,
+    group,
     heard,
     id: options.id ?? "tracks",
     kindOf: (lane) => {
@@ -1219,6 +1333,7 @@ export function createTracks(options: {
       return () => listeners.delete(listener);
     },
     trackOf,
+    ungroup,
     value,
   };
 }

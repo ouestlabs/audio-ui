@@ -1,15 +1,6 @@
-export interface Player {
-  /** How long it is, in seconds; 0 until it has something to play. */
-  readonly duration: number;
-  pause: () => void;
-  play: () => void;
-  /** Whether it is playing now. */
-  readonly playing: boolean;
-  /** Tells `listener` when `playing`, `time` or `duration` may have changed, until the returned function is called. */
-  subscribe: (listener: () => void) => () => void;
-  /** Where it is, in seconds. Set it to go elsewhere. */
-  time: number;
-}
+import type { Player } from "../transport";
+
+export type { Player } from "../transport";
 
 /** The events of an element that tell its state changed: the media element's own, and audio.js's `run` and `change`. */
 const EVENTS = [
@@ -22,12 +13,14 @@ const EVENTS = [
   "run",
   "seeked",
   "timeupdate",
+  "volumechange",
 ] as const;
 
 /** A media element, or audio.js's `<audio-sound>`, as a player. */
 interface MediaLike extends EventTarget {
   currentTime?: number;
   duration?: number;
+  muted?: boolean;
   pause: () => void;
   paused?: boolean;
   play: () => unknown;
@@ -48,6 +41,12 @@ export function playerOf(element: MediaLike): Player {
       return typeof duration === "number" && Number.isFinite(duration)
         ? duration
         : 0;
+    },
+    get muted() {
+      return Boolean(element.muted);
+    },
+    set muted(on: boolean) {
+      element.muted = on;
     },
     pause: () => element.pause(),
     play: () => {

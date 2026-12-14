@@ -104,4 +104,48 @@ export const checks: Checks = {
       );
       assert(opened > 100, `the panel opens ${opened} px tall`);
     },
+  "MIX-020: the tracks picked go in a group by Cmd+G, and folded it hides them and their channels":
+    async (browser) => {
+      const page = await open(browser);
+      const labels = () => page.locator("[data-track-label]").allTextContents();
+      const name = (track: string) =>
+        page.locator("[data-track-label]", { hasText: track });
+      await name("1 MIDI").click();
+      await name("2 MIDI").click({ modifiers: ["Shift"] });
+      await page.keyboard.press("ControlOrMeta+g");
+      await name("Group 1").waitFor();
+      assert(
+        (await labels()).slice(0, 4).join() === "Group 1,1 MIDI,2 MIDI,3 Audio",
+        `grouped, the tracks are ${(await labels()).join(", ")}`
+      );
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const channels = () =>
+        page
+          .locator('[data-slot="mixer-strip"]')
+          .evaluateAll((strips) =>
+            strips.map((strip) => [
+              strip.getAttribute("aria-label"),
+              strip.querySelector('[data-slot="mixer-group"]')?.textContent,
+            ])
+          );
+      const [group, first] = await channels();
+      assert(
+        group?.[0] === "Group 1" && first?.join() === "1 MIDI,Group 1",
+        `the first channels are ${JSON.stringify([group, first])}`
+      );
+      await page.getByRole("button", { name: "Fold Group 1" }).click();
+      await name("1 MIDI").waitFor({ state: "detached" });
+      assert(
+        !(await channels()).some(([channel]) => channel === "1 MIDI"),
+        "a folded group leaves the channels of its tracks"
+      );
+      await page.getByRole("button", { name: "Fold Group 1" }).click();
+      await name("Group 1").click();
+      await page.keyboard.press("ControlOrMeta+Shift+g");
+      await name("Group 1").waitFor({ state: "detached" });
+      assert(
+        (await labels()).slice(0, 3).join() === "1 MIDI,2 MIDI,3 Audio",
+        `ungrouped, the tracks are ${(await labels()).join(", ")}`
+      );
+    },
 };

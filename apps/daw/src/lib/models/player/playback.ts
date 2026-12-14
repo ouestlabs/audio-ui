@@ -313,13 +313,17 @@ export interface Run {
 /**
  * The notes of `notes` (in the order they start) that start in `run`, each
  * with when it starts and stops on the clock: a note held past the loop's end
- * (`loopEnd`, in beats) stops there, where the playback goes round. Pure.
+ * (`loopEnd`, in beats) stops there, where the playback goes round. None
+ * starts before `floor`, the first frame of a play whose lead steps over the
+ * place it starts from: a note due before starts then, and stops where it
+ * would have. Pure.
  */
 export function notesInRun(
   notes: readonly HeardNote[],
   run: Run,
   time: TimeMap,
-  loopEnd?: number
+  loopEnd?: number,
+  floor = Number.NEGATIVE_INFINITY
 ): { note: HeardNote; start: number; stop: number }[] {
   const first = time.beat(run.at);
   const last = time.beat(run.at + run.length);
@@ -331,15 +335,16 @@ export function notesInRun(
     if (note.start < first - NEAR) {
       continue;
     }
-    const start = run.when + time.seconds(note.start) - run.at;
+    const due = run.when + time.seconds(note.start) - run.at;
     const end =
       loopEnd !== undefined && note.start < loopEnd
         ? Math.min(note.end, loopEnd)
         : note.end;
+    const start = Math.max(due, floor);
     out.push({
       note,
       start,
-      stop: start + time.seconds(end) - time.seconds(note.start),
+      stop: Math.max(start, due + time.seconds(end) - time.seconds(note.start)),
     });
   }
   return out;
@@ -365,12 +370,14 @@ export function countInClicks(
 /**
  * The metronome's clicks in `run`, each when it comes on the clock: one a
  * beat of the signature it is in (a half note in 2/2, an eighth in 6/8, as
- * `sections` count them), the first of each bar accented. Pure.
+ * `sections` count them), the first of each bar accented; none before
+ * `floor`, as `notesInRun` takes it. Pure.
  */
 export function clicksInRun(
   sections: readonly MeterSection[],
   run: Run,
-  time: TimeMap
+  time: TimeMap,
+  floor = Number.NEGATIVE_INFINITY
 ): { accent: boolean; at: number }[] {
   const first = time.beat(run.at);
   const last = time.beat(run.at + run.length);
@@ -391,7 +398,7 @@ export function clicksInRun(
     ) {
       out.push({
         accent: count % section.beatsPerBar === 0,
-        at: run.when + time.seconds(beat) - run.at,
+        at: Math.max(floor, run.when + time.seconds(beat) - run.at),
       });
       count += 1;
     }

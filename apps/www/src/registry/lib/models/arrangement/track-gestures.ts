@@ -11,11 +11,13 @@ import {
   chevronRight,
   duplicate,
   fit,
+  group,
   mute,
   pencil,
   plus,
   solo,
   takes as takesGlyph,
+  tracks as tracksGlyph,
   trash,
 } from "@audio-ui/icons/glyphs";
 import {
@@ -31,6 +33,7 @@ import type { Selection } from "../selection";
 import type { ClipColor, OwnColor, Sequence } from "../sequence";
 import type { Takes } from "../takes";
 import { TRACK_HEIGHT, type Track, type Tracks } from "../tracks";
+import { movedByStep, withTheirs } from "../tracks/groups";
 import { showsAutomation } from "./automation-lane";
 import { hueOf } from "./clip-look";
 import {
@@ -76,12 +79,14 @@ type Command =
   | "duplicate"
   | "fit"
   | "fold"
+  | "group"
   | "insertTake"
   | "mute"
   | "remove"
   | "rename"
   | "solo"
   | "takes"
+  | "ungroup"
   | "unfoldAll"
   | "up";
 
@@ -96,12 +101,14 @@ export const trackShortcuts: Record<
   duplicate: "Mod+D",
   fit: "H",
   fold: "U",
+  group: "Mod+G",
   insertTake: "Shift+Alt+T",
   mute: "0",
   remove: "Delete Backspace",
   rename: "F2",
   solo: "S",
   takes: "Mod+Alt+U",
+  ungroup: "Mod+Shift+G",
   unfoldAll: "Alt+U",
   up: "Mod+ArrowUp",
 };
@@ -111,10 +118,21 @@ const OVER_LANES: readonly Command[] = [
   "automation",
   "fit",
   "fold",
+  "group",
   "insertTake",
   "solo",
   "takes",
+  "ungroup",
   "unfoldAll",
+];
+
+/** The commands whose track takes the keys once done: the one made, or let out of its group. */
+const MAKES: readonly Command[] = [
+  "add",
+  "addMidi",
+  "duplicate",
+  "group",
+  "ungroup",
 ];
 
 /** The header's switches: each a button with `data-track-action`, pressed with its flag. */
@@ -190,17 +208,23 @@ export const UNDER_TRACKS_CLASS =
  * start, then its row of buttons, under its name in a narrow arrangement.
  */
 export const TRACK_HEADER_CLASS =
-  "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-[var(--track-color,transparent)] flex flex-wrap content-center items-center gap-x-1 border-foreground/20 ps-1.5 pe-2 select-none data-drag-preview:shadow-lg data-drag-preview:ring-1 data-drag-preview:ring-foreground/10";
+  "before:absolute before:inset-y-0 before:start-0 before:w-1 before:bg-[var(--track-color,transparent)] flex flex-wrap content-center items-center gap-x-1 border-foreground/20 ps-[calc(0.375rem+var(--track-depth,0)*0.75rem)] pe-2 select-none data-drag-preview:shadow-lg data-drag-preview:ring-1 data-drag-preview:ring-foreground/10";
 
 /** The name in a header, the button that takes the track's keys: its focus ring goes around the header. */
 export const TRACK_NAME_CLASS =
   "min-w-0 flex-1 cursor-default truncate text-start font-medium text-sm outline-none after:pointer-events-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset @max-2xl:basis-[calc(100%-2rem)]";
 
-/** How a track's header shows its colour: what `TRACK_HEADER_CLASS` draws its bar in. */
+/** The groups deep a header is drawn at most: past it, a name would have no room. */
+const DEEPEST = 4;
+
+/** How a track's header shows its colour, what `TRACK_HEADER_CLASS` draws its bar in, and how many groups it is in, how far in it starts. */
 export const trackLook = (
-  track: Pick<Track, "color">
-): Record<string, string> =>
-  track.color ? { "--track-color": hueOf(track.color) } : {};
+  track: Pick<Track, "color">,
+  depth = 0
+): Record<string, string> => ({
+  ...(track.color ? { "--track-color": hueOf(track.color) } : {}),
+  ...(depth > 0 ? { "--track-depth": String(Math.min(depth, DEEPEST)) } : {}),
+});
 
 /** The colour a clip wears: its own, else its track's. */
 export const clipColorOn = (
@@ -219,9 +243,16 @@ const INSERT_MIDI = {
   name: "addMidi",
 } as const;
 
-/** What a track's name says it is to a screen reader: an audio or a MIDI track. */
+const KIND_LABELS = {
+  audio: "Audio track",
+  group: "Group",
+  midi: "MIDI track",
+  return: "Return track",
+} as const;
+
+/** What a track's name says it is to a screen reader: an audio or a MIDI track, a group, a return. */
 export const trackKindLabel = (track: Pick<Track, "kind">) =>
-  track.kind === "midi" ? "MIDI track" : "Audio track";
+  KIND_LABELS[track.kind ?? "audio"];
 const FIT = {
   glyph: fit,
   label: "Fit all tracks",
@@ -267,6 +298,8 @@ const ITEMS: readonly ({
   null,
   { glyph: arrowUp, label: "Move up", name: "up" },
   { glyph: arrowDown, label: "Move down", name: "down" },
+  { glyph: group, label: "Group", name: "group" },
+  { glyph: tracksGlyph, label: "Ungroup", name: "ungroup" },
   null,
   INSERT_AUDIO,
   INSERT_MIDI,
@@ -310,15 +343,17 @@ function trackMenu(
       now: {
         color: string | null;
         every: (flag: "armed" | "folded" | "muted" | "soloed") => boolean;
-        /** Whether the tracks can go up, down, and be deleted (the first goes no higher, and one track stays), have take lanes to show, or take them or automation at all. */
+        /** Whether the tracks can go up, down, in a group or out of theirs, and be deleted (the first goes no higher, and one track stays), have take lanes to show, or take them or automation at all. */
         off: Record<
           | "addAutomation"
           | "arm"
           | "automation"
           | "down"
+          | "group"
           | "insertTake"
           | "remove"
           | "takes"
+          | "ungroup"
           | "up",
           boolean
         >;
@@ -342,9 +377,11 @@ function trackMenu(
         "arm",
         "automation",
         "down",
+        "group",
         "insertTake",
         "remove",
         "takes",
+        "ungroup",
         "up",
       ] as const) {
         Object.assign(items.get(name) as HTMLElement, {
@@ -363,7 +400,7 @@ function trackMenu(
  * beside the scrollbar, over the time's row too, opens a menu that puts an
  * audio or a MIDI track at the end. A press on a header selects its track, Shift every track to it and Cmd or Ctrl that one
  * too, and gives its name the keys; dragged, it takes the tracks selected to
- * another place (`bindTrackOrder`). The buttons of each header
+ * another place (`bindTrackOrder`), a group with its tracks. The buttons of each header
  * (`data-track-action`: fold, mute, solo, arm), the keys of its name
  * (`trackShortcuts`), a double-click on the name or F2 to name it in place, and
  * a menu a right-click on the header opens, which inserts an audio or a MIDI
@@ -372,7 +409,8 @@ function trackMenu(
  * fold with Alt folds every track. Up and Down go from name to name, Shift
  * extending, and with Cmd or Ctrl move the tracks; Left folds and Right
  * unfolds. Alt with plus and minus makes the tracks taller and shorter, and H
- * fits every one in the height there is, then gives their heights back. The
+ * fits every one in the height there is, then gives their heights back. Cmd or
+ * Ctrl with G puts the tracks in a group, with Shift out of it. The
  * headers of the tracks selected wear `data-selected`, and their names are
  * pressed. Returns how to stop.
  */
@@ -527,6 +565,12 @@ export function bindTracks(
       case "duplicate":
         tracks.duplicate(asked, origin);
         break;
+      case "group":
+        tracks.group(asked, undefined, origin);
+        break;
+      case "ungroup":
+        tracks.ungroup(asked, origin);
+        break;
       case "remove":
         tracks.remove(asked, origin);
         break;
@@ -572,10 +616,7 @@ export function bindTracks(
         tracks.arm(asked, undefined, also, origin);
     }
     // A track deleted gives the keys to the one in its place, a track added or copied takes them.
-    keepFocus(
-      tracks.selected()[0],
-      command === "add" || command === "addMidi" || command === "duplicate"
-    );
+    keepFocus(tracks.selected()[0], MAKES.includes(command));
   };
 
   /** Once the menu has closed and given the focus back, so a name's field keeps it. */
@@ -859,13 +900,21 @@ export function bindTracks(
         arm: chosen.every(
           (track) => track.kind === "return" || track.kind === "group"
         ),
-        down: chosen.at(-1) === all.at(-1),
+        down: movedByStep(all, tracks.selected(), 1) === all,
+        group: chosen.some((track) => track.kind === "return"),
+        ungroup: !chosen.some(
+          (track) => track.kind === "group" || track.group !== undefined
+        ),
         addAutomation: !automation,
         automation: !automation,
-        insertTake: !takes,
-        remove: chosen.length >= all.length,
+        insertTake:
+          !takes ||
+          chosen.some(
+            (track) => track.kind === "return" || track.kind === "group"
+          ),
+        remove: withTheirs(all, tracks.selected()).length >= all.length,
         takes: !takes || withTakes.length === 0,
-        up: first === all[0],
+        up: movedByStep(all, tracks.selected(), -1) === all,
       },
       shown:
         withTakes.length > 0 &&

@@ -1,8 +1,8 @@
-import { glyphs } from "@audio-ui/icons";
+import { vinylRecord } from "@audio-ui/icons/glyphs";
 import { SAMPLE_RATE } from "@/lib/engine/analysis";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { formatFrequency } from "@/lib/engine/format";
-import { LOFI_KERNELS } from "@/lib/engine/kernels";
+import { LOFI_KERNELS } from "@/lib/engine/kernels/lofi";
 
 /**
  * A lo-fi as a device: how much the pitch drifts and wobbles, a hiss and the
@@ -13,7 +13,7 @@ import { LOFI_KERNELS } from "@/lib/engine/kernels";
 export const lofiDevice = defineDevice({
   description:
     "Ages the sound like a worn tape or a record: its pitch drifts slowly (wow) and wobbles fast (flutter), a hiss and the crackle of dust ride under it, its band narrows between a high-pass and a low-pass, and a tape drive saturates it.",
-  glyph: glyphs.vinylRecord,
+  glyph: vinylRecord,
   id: "audioui.lofi",
   name: "Lo-fi",
   parameters: [

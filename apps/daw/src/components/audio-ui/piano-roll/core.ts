@@ -67,6 +67,12 @@ export interface PositionSource {
   subscribe: (listener: () => void) => () => void;
 }
 
+/** A zoom held outside the roll, such as its timeline's: px per unit, or `null` while it fits, and a way to hear it change. */
+export interface ZoomSource {
+  getSnapshot: () => number | null;
+  subscribe: (listener: () => void) => () => void;
+}
+
 export const UNIT_PROPERTY = "--timeline-unit";
 export const OFFSET_PROPERTY = "--timeline-offset";
 export const LENGTH_PROPERTY = "--timeline-length";
@@ -149,6 +155,8 @@ export interface PianoRollPrimitiveOptions {
   value?: readonly Note[];
   /** The timeline's zoom, in px per unit; `null` while it fits its lane. */
   zoom?: number | null;
+  /** The timeline's zoom held outside, which the roll follows with no render, as a timeline's element gives it. Over `zoom`. */
+  zoomSource?: ZoomSource;
 }
 
 export interface PianoRollState {
@@ -318,6 +326,8 @@ export interface PianoRollApi {
   settleFocus: () => void;
   /** Replaces the notes as typed, or as an agent sets them: reports an `"input-change"` change and commit. */
   setValue: (value: readonly Note[], event?: Event) => void;
+  /** Follows `zoomSource` until the stop it returns, as the root does while it is in the page: a roll never shown keeps no listener on it. */
+  watchZoom: () => () => void;
 }
 
 type Slot<Props, Public = PianoRollPublicState> = SlotDefinition<
@@ -548,6 +558,44 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     };
     configure();
     context.onOptions(configure);
+    // A zoom held outside: the store takes it whenever it changes, so a zoom renders only the lanes it scales. It is followed while the root is in the page, and only then: an instance never shown, as one a render made and threw away, keeps no listener on it.
+    let zoomFollowed: ZoomSource | undefined;
+    let unfollowZoom: (() => void) | undefined;
+    let zoomWatchers = 0;
+    const followZoom = () => {
+      const source = zoomWatchers > 0 ? options().zoomSource : undefined;
+      if (source === zoomFollowed) {
+        return;
+      }
+      unfollowZoom?.();
+      zoomFollowed = source;
+      unfollowZoom = undefined;
+      if (!source) {
+        return;
+      }
+      const take = () => {
+        const zoom = source.getSnapshot();
+        if (context.store.get().zoom !== zoom) {
+          context.store.set({ zoom });
+        }
+      };
+      unfollowZoom = source.subscribe(take);
+      take();
+    };
+    const watchZoom = () => {
+      zoomWatchers += 1;
+      followZoom();
+      let stopped = false;
+      return () => {
+        if (!stopped) {
+          stopped = true;
+          zoomWatchers -= 1;
+          followZoom();
+        }
+      };
+    };
+    context.onOptions(followZoom);
+    context.onDestroy(() => unfollowZoom?.());
     // What the controller reads of the held state: the notes, the selection and what the timeline gave.
     const watched = () => {
       const held = context.store.get();
@@ -596,6 +644,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       settleFocus,
       setValue: (value: readonly Note[], event?: Event) =>
         controller.setValue(value, event),
+      watchZoom,
     };
   },
   controlled: ["value", "selection", "lanes"],
@@ -633,6 +682,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     step: "number",
     value: "value",
     zoom: "value",
+    zoomSource: "value",
   },
   slots: (slot) => {
     /** The note and the grid a gesture on a part of the note needs. */
@@ -947,6 +997,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             [ROWS_PROPERTY]: String(state.view.rows.pitches.length),
           }),
         }),
+        bind: (_el, part) => part.api.watchZoom(),
         state: (state: PianoRollState) => publicOf(state),
       }),
       row: slot({
@@ -1237,7 +1288,9 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
   state: (options: PianoRollPrimitiveOptions): PianoRollState => {
     const notes = options.value ?? options.defaultValue ?? [];
     const selection = options.selection ?? options.defaultSelection ?? [];
-    const zoom = options.zoom ?? null;
+    const zoom = options.zoomSource
+      ? options.zoomSource.getSnapshot()
+      : (options.zoom ?? null);
     const view = createPianoRollController({
       defaultValue: options.defaultValue,
       disabled: options.disabled ?? false,
@@ -1247,7 +1300,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       mode: options.mode ?? "select",
       scale: options.scale,
       selection,
-      timeline: timelineOf(options),
+      timeline: timelineOf({ ...options, zoom }),
       value: notes,
     }).getSnapshot();
     return {
@@ -1270,7 +1323,8 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       ? {}
       : { selection: options.selection }),
     source: options.source,
-    zoom: options.zoom ?? null,
+    // A zoom held outside is the store's own, which the source sets.
+    ...(options.zoomSource ? {} : { zoom: options.zoom ?? null }),
   }),
 });
 

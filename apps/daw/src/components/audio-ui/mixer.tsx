@@ -4,7 +4,12 @@ import type { ParameterDescriptor } from "@/lib/engine/device";
 import { createParameter, type Parameter } from "@/lib/models/parameter";
 import { useParameter } from "@/lib/models/react";
 import type { Levels } from "@/lib/models/signal/levels";
-import { returnOfSend, type Track, type Tracks } from "@/lib/models/tracks";
+import {
+  returnOfSend,
+  type Track,
+  type Tracks,
+  tracksFoldedIn,
+} from "@/lib/models/tracks";
 import { Fader } from "@/components/audio-ui/fader";
 import { Knob } from "@/components/audio-ui/knob";
 import { Meter } from "@/components/audio-ui/meter";
@@ -146,14 +151,18 @@ function StripLevel({ levels, volume }: { levels: Levels; volume: Parameter }) {
 
 /** A track's channel: its name, its sends, its pan, its fader beside its meter, and Solo and Mute. */
 function Strip({
+  grouped,
   levels,
   track,
   tracks,
 }: {
+  /** Whether any track is in a group: every channel keeps a line for the group it plays into. */
+  grouped: boolean;
   levels: Levels;
   track: Track;
   tracks: Tracks;
 }) {
+  const into = tracks.trackOf(track.group)?.name;
   const parameters = tracks.parameters(track);
   const sends = parameters.filter(
     (each) => returnOfSend(each.id) !== undefined
@@ -179,6 +188,15 @@ function Strip({
       <span className="w-full shrink-0 truncate text-center font-medium text-xs">
         {track.name}
       </span>
+      {grouped ? (
+        <span
+          className="-mt-2 h-4 w-full shrink-0 truncate text-center text-[0.625rem] text-muted-foreground"
+          data-slot="mixer-group"
+          title={into ? `Plays into ${into}` : undefined}
+        >
+          {into}
+        </span>
+      ) : null}
       {sends.length > 0 ? (
         // Two knobs a row, the sends by their return's letter and then the pan, nothing clipped: a value shown while one turns goes over its neighbours.
         <div
@@ -279,7 +297,8 @@ function TrackLevel({
 }
 
 /**
- * A mixing console over the models: a channel for each track, then each
+ * A mixing console over the models: a channel for each track, the group it
+ * plays into named under it and a folded group's tracks left out, then each
  * return track, with its sends to the returns, its pan, its fader beside its
  * meter, and Solo and Mute; and the main channel, its volume beside the
  * main output's meter, which stays at the right while the channels scroll
@@ -302,10 +321,14 @@ export function Mixer({
   tracks: Tracks;
 }) {
   const list = useSyncExternalStore(tracks.subscribe, tracks.get, tracks.get);
+  // The tracks of a folded group have no channel shown: they play into the group's.
+  const away = tracksFoldedIn(list);
+  const shown = list.filter((track) => !away.has(track.id));
   const ordered = [
-    ...list.filter((track) => track.kind !== "return"),
-    ...list.filter((track) => track.kind === "return"),
+    ...shown.filter((track) => track.kind !== "return"),
+    ...shown.filter((track) => track.kind === "return"),
   ];
+  const grouped = shown.some((track) => track.group !== undefined);
   return (
     <div
       aria-label="Mixer"
@@ -319,6 +342,7 @@ export function Mixer({
       >
         {ordered.map((track) => (
           <Strip
+            grouped={grouped}
             key={track.id}
             levels={levelsOf(track.id)}
             track={track}

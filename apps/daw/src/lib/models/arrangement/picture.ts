@@ -1,15 +1,15 @@
 import type { WarpMarker } from "@/lib/engine/time";
 import { pitchName } from "@/components/audio-ui/pitch";
 import type { TimelineWindow } from "@/components/audio-ui/timeline/window";
-import type { Item } from "../sequence";
-import type { Sources } from "../sources";
-import { playedLane, type Track } from "../tracks";
 import {
   audioClipsOf,
   type HeardClip,
   notesOfTrack,
   type TimeMap,
-} from "./playback";
+} from "../player/playback";
+import type { Item } from "../sequence";
+import type { Sources } from "../sources";
+import { playedLane, type Track } from "../tracks";
 
 /** A track as an agent reads it in the window: its name and kind, whether it is heard, its clips there and how loud it is across it. */
 export interface ArrangementPictureRow {

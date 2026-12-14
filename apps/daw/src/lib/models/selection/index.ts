@@ -1,10 +1,9 @@
 import type { Clipboard } from "../clipboard";
 import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
-import type { Sequence } from "../sequence";
+import { type Sequence, selectionOf } from "../sequence";
 import { type Places, POSITION_TAKES } from "../time";
 import type { Transport } from "../transport";
-import { selectionOf } from "../view";
 
 /** A place on a track, in beats. */
 export interface Place {

@@ -2,9 +2,9 @@ import { createTimeAxis, type TimeAxis } from "../axis";
 import { createGrid, type GridModel } from "../grid";
 import { createPitchAxis, type PitchAxis } from "../plane";
 import type { NoteEvent } from "../recording";
-import type { Sequence } from "../sequence";
+import { type Sequence, selectionOf } from "../sequence";
 import type { Places } from "../time";
-import { createView, selectionOf, type View } from "../view";
+import { createView, type View } from "../view";
 import { createNoteCommands, type NoteCommands } from "./commands";
 import { createNoteTools, type NoteTools } from "./tools";
 

@@ -1,6 +1,22 @@
 ---
 title: tracks
-description: "The tracks: their lanes, takes and automation lanes, their heights, names and colours, mute, solo and arm, and where each parameter stands with no automation line, as a mixer sets it."
+description: "The tracks: their groups, their lanes, takes and automation lanes, their heights, names and colours, mute, solo and arm, and where each parameter stands with no automation line, as a mixer sets it."
 ---
 
 <Module from="@/lib/models/tracks" />
+
+## Groups
+
+A group is a track of `kind: "group"` that others name as their `group`. It holds no clip: its tracks play into it, through its devices and its fader, and it goes into the main output or the group it is in.
+
+```ts
+tracks.group(["Kick", "Snare"], "Drums"); // a new group, where the first of them was
+tracks.ungroup("Drums"); // its tracks back where it was
+tracksIn(tracks.get(), id); // the tracks in a group, at any depth
+```
+
+- Each group is followed by its tracks. A list given in another order is put right, and a `group` that names no group is dropped.
+- `move`, `duplicate` and `remove` take a group's tracks along. A track moved among a group's tracks joins it, and `"up"` and `"down"` go into an open group and out of it.
+- `fold` hides a folded group's tracks from the views (`tracksFoldedIn`). They still play.
+- `heard` follows the groups: a muted group silences its tracks, a soloed one lets them be heard, and a soloed track keeps its groups heard.
+- A return goes in no group.

@@ -85,6 +85,9 @@ export interface Trigger {
   release: (target: unknown, origin?: ChangeOrigin) => TriggerResult;
   /** The key or pad `text` names, `"C4"`, `60`, a pad's id or name or its MIDI note, or `undefined`. */
   resolve: (text: unknown) => Target | undefined;
+  /** Gives a trigger of pads other pads, as what they play changes: a pad held that goes is let go. Told as a change, never committed. */
+  setPads: (pads: PadTriggerSpec["pads"], origin?: ChangeOrigin) => void;
+  /** Its keys or its pads, as they are now. */
   readonly spec: TriggerSpec;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
 }
@@ -104,9 +107,10 @@ const pitchesOf = (spec: NoteTriggerSpec) =>
  * keep it silent, and an agent plays it whether a view shows it or not.
  */
 export function createTrigger(
-  spec: TriggerSpec,
+  initial: TriggerSpec,
   options: { confirm?: string; velocity?: number } = {}
 ): Trigger {
+  let spec = initial;
   const fallback = options.velocity ?? 0.8;
   let held: readonly Held[] = [];
   const listeners = new Set<(change: ModelChange) => void>();
@@ -188,6 +192,42 @@ export function createTrigger(
   };
 
   const refused = (error: string): TriggerResult => ({ error, ok: false });
+
+  const setPads: Trigger["setPads"] = (pads, origin = {}) => {
+    if (spec.kind !== "pads") {
+      return;
+    }
+    const full = {
+      reason: origin.reason ?? "pads",
+      source: origin.source ?? "programmatic",
+    };
+    spec = { ...spec, pads };
+    // A pad that goes is let go, so what plays it stops as it would at a release.
+    for (const gone of held.filter(
+      (each) => !pads.some((pad) => pad.id === each.target)
+    )) {
+      const previous = held;
+      held = held.filter((each) => each !== gone);
+      emit(
+        {
+          ...full,
+          target: gone.target,
+          type: "off",
+          velocity: gone.velocity,
+        },
+        previous
+      );
+    }
+    for (const listener of listeners) {
+      listener({
+        ...full,
+        gesture: false,
+        previous: held,
+        type: "change",
+        value: held,
+      });
+    }
+  };
 
   const press = (
     asked: unknown,
@@ -347,7 +387,10 @@ export function createTrigger(
     press,
     release,
     resolve,
-    spec,
+    setPads,
+    get spec() {
+      return spec;
+    },
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

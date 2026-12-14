@@ -156,8 +156,47 @@ export function attachNotes(canvas: HTMLCanvasElement, view: () => NotesView) {
   // Nothing to draw on in an element that is not a canvas, or on a server.
   const context =
     typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
-  const draw = () => {
+  // Its box as its observer last gave it: a draw on every change of the window reads no layout.
+  let box: { height: number; width: number } | undefined;
+  const measure = () => {
     const { height, width } = canvas.getBoundingClientRect();
+    box = { height, width };
+    return box;
+  };
+  // Its inks as last read: read again with its size, or once a class or a style changed on it or around it, as a theme does; not on every draw.
+  let inks: { color: string; pitch: string } | undefined;
+  const readInks = () => {
+    const style = getComputedStyle(canvas);
+    inks = {
+      color: style.color,
+      pitch: style.getPropertyValue("--waveform-pitch").trim() || style.color,
+    };
+    return inks;
+  };
+  const observer =
+    typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(() => {
+          measure();
+          inks = undefined;
+          draw();
+        });
+  const page = canvas.ownerDocument?.defaultView;
+  const restyled = page?.MutationObserver
+    ? new page.MutationObserver(() => {
+        inks = undefined;
+        // Drawn again where it shows; a hidden lane reads its inks when it shows.
+        if (box && box.width > 0) {
+          draw();
+        }
+      })
+    : null;
+  for (let node: Element | null = canvas; node; node = node.parentElement) {
+    restyled?.observe(node, { attributeFilter: ["class", "style"] });
+  }
+  const draw = () => {
+    // With no observer to say when it changes, measured each time.
+    const { height, width } = (observer ? box : undefined) ?? measure();
     const ratio = globalThis.devicePixelRatio || 1;
     const pixels = [Math.round(width * ratio), Math.round(height * ratio)];
     if (canvas.width !== pixels[0] || canvas.height !== pixels[1]) {
@@ -169,9 +208,8 @@ export function attachNotes(canvas: HTMLCanvasElement, view: () => NotesView) {
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
     const { lanes, range, selection } = view();
-    const style = getComputedStyle(canvas);
-    const pitch =
-      style.getPropertyValue("--waveform-pitch").trim() || style.color;
+    // With no observer to say when they change, read each time.
+    const { color, pitch } = (restyled ? inks : undefined) ?? readInks();
     const span = Math.max(range[1] - range[0], 1e-9);
     const x = (time: number) => ((time - range[0]) / span) * width;
     for (const lane of lanes(height)) {
@@ -189,7 +227,7 @@ export function attachNotes(canvas: HTMLCanvasElement, view: () => NotesView) {
       context.beginPath();
       context.rect(0, lane.row[0], width, lane.row[1]);
       context.clip();
-      context.fillStyle = style.color;
+      context.fillStyle = color;
       drawKeys(drawing);
       for (const note of lane.notes) {
         drawNote(drawing, note, { pitch, selection });
@@ -197,8 +235,12 @@ export function attachNotes(canvas: HTMLCanvasElement, view: () => NotesView) {
       context.restore();
     }
   };
-  const observer =
-    typeof ResizeObserver === "undefined" ? null : new ResizeObserver(draw);
   observer?.observe(canvas);
-  return { destroy: () => observer?.disconnect(), draw };
+  return {
+    destroy: () => {
+      observer?.disconnect();
+      restyled?.disconnect();
+    },
+    draw,
+  };
 }

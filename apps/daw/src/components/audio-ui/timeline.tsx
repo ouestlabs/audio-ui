@@ -95,15 +95,18 @@ export interface TimelineValues {
   zoom: number | null;
 }
 
-/** The zoom as the timeline last reported it: held outside React, so a zoom does not render the timeline, only what reads it. */
+/** The zoom as the timeline last reported it, or the source that holds it: outside React, so a zoom does not render the timeline, only what reads it. */
 interface ZoomStore {
-  get: () => number | null;
+  getSnapshot: () => number | null;
   subscribe: (listener: () => void) => () => void;
 }
 const TimelineValuesContext = createContext<
   (Omit<TimelineValues, "zoom"> & { zoom: ZoomStore }) | null
 >(null);
-const neverZoomed: ZoomStore = { get: () => null, subscribe: () => noop };
+const neverZoomed: ZoomStore = {
+  getSnapshot: () => null,
+  subscribe: () => noop,
+};
 function noop() {
   /* nothing to stop */
 }
@@ -113,10 +116,22 @@ export function useTimelineValues(): TimelineValues | null {
   const context = use(TimelineValuesContext);
   const zoom = useSyncExternalStore(
     (context?.zoom ?? neverZoomed).subscribe,
-    (context?.zoom ?? neverZoomed).get,
+    (context?.zoom ?? neverZoomed).getSnapshot,
     () => null
   );
   return context ? { ...context, zoom } : null;
+}
+
+/** The same values with the zoom as the source that holds it, what a piano roll follows with no render: a zoom renders nothing that reads them. */
+export function useTimelineOptions() {
+  const context = use(TimelineValuesContext);
+  return useMemo(() => {
+    if (!context) {
+      return null;
+    }
+    const { zoom, ...values } = context;
+    return { ...values, zoomSource: zoom };
+  }, [context]);
 }
 
 /** Registers `callbacks` for the part called `name` in the timeline's registry, for as long as the part is there. */
@@ -162,12 +177,12 @@ function Timeline({
     rulers: new Set(),
     tracks: new Map(),
   });
-  // The zoom is reported to whoever reads it (a piano roll over this timeline) through a store: it is not a state, so a zoom does not render the timeline.
+  // The zoom is reported to whoever reads it (a piano roll over this timeline) through a store, or the source that holds it: it is not a state, so a zoom does not render the timeline.
   const zoomed = useRef<number | null>(zoom ?? defaultZoom ?? null);
   const listeners = useRef(new Set<() => void>());
   const zoomStore = useMemo<ZoomStore>(
     () => ({
-      get: () => zoomed.current,
+      getSnapshot: () => zoomed.current,
       subscribe: (listener) => {
         listeners.current.add(listener);
         return () => {
@@ -203,6 +218,7 @@ function Timeline({
     snapStep,
     source,
     step,
+    zoomSource,
   } = props;
   const values = useMemo(
     () => ({
@@ -213,7 +229,7 @@ function Timeline({
       snapStep,
       source,
       step,
-      zoom: zoomStore,
+      zoom: zoomSource ?? zoomStore,
     }),
     [
       duration,
@@ -223,6 +239,7 @@ function Timeline({
       snapStep,
       source,
       step,
+      zoomSource,
       zoomStore,
     ]
   );
@@ -604,10 +621,10 @@ function TimelineRegion({
         region={name}
         {...props}
       >
-        {/* Its true length against the ruler, while it is drawn wider to keep its handles apart. */}
+        {/* Its true length against the ruler, while it is drawn wider to keep its handles apart: half of it, and 32px. */}
         <span
           aria-hidden="true"
-          className="bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/region:hidden"
+          className="bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(200%-64px)] @min-[4rem]/region:hidden"
           data-slot="timeline-region-extent"
         />
         {children}
@@ -891,10 +908,7 @@ function TimelineTicks({
     scale === "time" ? TimelinePrimitive.TimeTicks : TimelinePrimitive.BarTicks;
   return (
     <Ticks
-      className={cn(
-        "text-[0.625rem] text-muted-foreground *:border-foreground/30 select-none tabular-nums *:top-auto *:bottom-0 *:h-1 *:border-s *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:ps-1 [&>[data-major]]:leading-5",
-        className
-      )}
+      className={cn("border-foreground/30 text-[0.625rem] text-muted-foreground", className)}
       data-slot="timeline-ticks"
       {...props}
     />

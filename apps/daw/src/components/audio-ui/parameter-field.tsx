@@ -1,4 +1,4 @@
-import { glyphs } from "@audio-ui/icons";
+import { minus, plus, width } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import { type ChangeDetails, sourceOf } from "@ui-sdk/core";
 import {
@@ -137,7 +137,7 @@ function detailsOf(reason: string, event?: Event) {
 
 const SCRUB_CURSOR = (
   <NumberInputScrubAreaCursor className="drop-shadow-sm">
-    <GlyphIcon className="size-5" glyph={glyphs.width} />
+    <GlyphIcon className="size-5" glyph={width} />
   </NumberInputScrubAreaCursor>
 );
 
@@ -363,7 +363,7 @@ function NumberParameterField({
               />
             }
           >
-            {stepperIcons?.decrement ?? <GlyphIcon glyph={glyphs.minus} />}
+            {stepperIcons?.decrement ?? <GlyphIcon glyph={minus} />}
           </NumberInputDecrement>
         </InputGroupAddon>
       ) : null}
@@ -390,7 +390,7 @@ function NumberParameterField({
                 />
               }
             >
-              {stepperIcons?.increment ?? <GlyphIcon glyph={glyphs.plus} />}
+              {stepperIcons?.increment ?? <GlyphIcon glyph={plus} />}
             </NumberInputIncrement>
           ) : null}
         </InputGroupAddon>

@@ -184,12 +184,16 @@ export async function addFromLibrary(
   await page.getByRole("button", { name: `Add ${device}` }).click();
 }
 
-/** The names of the devices the device view shows, on the track the selection is on. */
+/** The names of the devices the device view shows, on the track the selection is on, in the chain's order. */
 export const deviceNames = (page: Page, names: readonly string[]) =>
   page.evaluate(
     (wanted) =>
-      [...document.querySelectorAll('[role="tabpanel"] *:not(:has(*))')]
-        .map((element) => element.textContent?.trim() ?? "")
-        .filter((text) => wanted.includes(text)),
+      [
+        ...document.querySelectorAll(
+          '[role="tabpanel"] [data-slot="device-chain"] > [aria-label]'
+        ),
+      ]
+        .map((slot) => slot.getAttribute("aria-label") ?? "")
+        .filter((name) => wanted.includes(name)),
     names
   );

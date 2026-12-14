@@ -1,7 +1,7 @@
-import { glyphs } from "@audio-ui/icons";
+import { phaser as phaserGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { formatFrequency } from "@/lib/engine/format";
-import { PHASER_KERNELS } from "@/lib/engine/kernels";
+import { PHASER_KERNELS } from "@/lib/engine/kernels/phaser";
 import { DEFAULT_TEMPO, type Tempo } from "@/lib/engine/time";
 import {
   lfoRate,
@@ -22,7 +22,7 @@ const MAX_FLANGER_SWEEP_MS = 4;
 export const phaserDevice = defineDevice({
   description:
     "Sweeps notches through the sound: in phaser mode a chain of all-pass filters around a centre frequency, in classic mode 2 to 12 first-order stages swept in a straight line, in flanger mode a very short delay, moved by a slow oscillator, with feedback and a mix.",
-  glyph: glyphs.phaser,
+  glyph: phaserGlyph,
   id: "audioui.phaser",
   name: "Phaser-Flanger",
   parameters: [

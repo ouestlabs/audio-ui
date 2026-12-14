@@ -146,8 +146,12 @@ export function noteBars(
   });
 }
 
-/** Draws note bars on a 2D canvas in its text colour, a softer one quieter. */
-export function drawNotes(canvas: HTMLCanvasElement, bars: readonly NoteBar[]) {
+/** Draws note bars on a 2D canvas in its text colour, or `color` read already, a softer one quieter. */
+export function drawNotes(
+  canvas: HTMLCanvasElement,
+  bars: readonly NoteBar[],
+  color?: string
+) {
   const context = canvas.getContext("2d");
   if (!context) {
     return;
@@ -156,7 +160,7 @@ export function drawNotes(canvas: HTMLCanvasElement, bars: readonly NoteBar[]) {
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.scale(ratio, ratio);
-  context.fillStyle = getComputedStyle(canvas).color;
+  context.fillStyle = color ?? getComputedStyle(canvas).color;
   for (const bar of bars) {
     context.globalAlpha = 0.45 + 0.55 * bar.velocity;
     context.fillRect(bar.left, bar.top, bar.width, bar.height);
@@ -188,6 +192,7 @@ export function bindClipContent(
 ) {
   const { sequence, sources, tracks, view } = models;
   let painting = 0;
+  let unwatchColor: (() => void) | undefined;
   const paintSoon = () => {
     cancelAnimationFrame(painting);
     painting = requestAnimationFrame(paint);
@@ -247,17 +252,26 @@ export function bindClipContent(
   function paint() {
     const scroller =
       root.querySelector('[data-slot="timeline-viewport"]') ?? root;
-    const shown = scroller.getBoundingClientRect();
     const clips = new Map(sequence.get().map((item) => [item.id, item]));
+    // Every box and colour read before anything is written: a read after a write lays the page out again, once a clip.
+    const shown = scroller.getBoundingClientRect();
+    const read = [...root.querySelectorAll<HTMLElement>(CONTENT)].map(
+      (element) => ({
+        box: element.getBoundingClientRect(),
+        clip: clips.get(element.getAttribute("data-clip-content") ?? ""),
+        color: getComputedStyle(element).color,
+        element,
+      })
+    );
+    // Watched from the first paint, where the colours are read anyway: read at bind, while the page mounts, the colour styles it once more.
+    unwatchColor ??= watchColor(root, paintSoon);
     markLoops(clips);
-    for (const element of root.querySelectorAll<HTMLElement>(CONTENT)) {
+    for (const { box, clip, color, element } of read) {
       if (!watched.has(element)) {
         watched.add(element);
         sized?.observe(element);
       }
-      const clip = clips.get(element.getAttribute("data-clip-content") ?? "");
       const canvas = canvasIn(element);
-      const box = element.getBoundingClientRect();
       const left = Math.max(box.left, shown.left);
       const right = Math.min(box.right, shown.right);
       const kind = clip && sources.kindOf(clip);
@@ -274,7 +288,8 @@ export function bindClipContent(
       if (kind === "midi") {
         drawNotes(
           canvas,
-          noteBars(sources.notesOf(clip), beats, perBeat, box.height)
+          noteBars(sources.notesOf(clip), beats, perBeat, box.height),
+          color
         );
       } else {
         painter.paint(
@@ -292,7 +307,6 @@ export function bindClipContent(
     view.subscribe(paintSoon),
     tracks?.subscribe(paintSoon),
     watchRows(root, paintSoon),
-    watchColor(root, paintSoon),
   ];
   root.addEventListener("scroll", paintSoon, { capture: true, passive: true });
   paintSoon();
@@ -300,6 +314,7 @@ export function bindClipContent(
     cancelAnimationFrame(painting);
     root.removeEventListener("scroll", paintSoon, { capture: true });
     sized?.disconnect();
+    unwatchColor?.();
     painter.destroy();
     for (const stop of stops) {
       stop?.();

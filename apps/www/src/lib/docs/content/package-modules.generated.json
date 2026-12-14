@@ -4247,7 +4247,7 @@
       {
         "kind": "const",
         "name": "lanesFor",
-        "summary": "The lanes of the sequence the tracks make: each track's, then its take lanes, hidden unless shown."
+        "summary": "The lanes of the sequence the tracks make: each track's, hidden in a folded group, then its take lanes, hidden unless shown."
       },
       {
         "kind": "const",
@@ -4313,6 +4313,21 @@
         "kind": "function",
         "name": "createTracks",
         "summary": "The tracks of an arrangement, with no framework and no DOM: their order, their names, their colours, their heights, and whether each is folded, armed, muted or soloed."
+      },
+      {
+        "kind": "function",
+        "name": "groupsAround",
+        "summary": "The groups a track is in, the nearest first."
+      },
+      {
+        "kind": "const",
+        "name": "tracksFoldedIn",
+        "summary": "The tracks no view shows: those in a folded group."
+      },
+      {
+        "kind": "const",
+        "name": "tracksIn",
+        "summary": "The tracks in a group, at any depth, in their order: none for a track that is no group."
       }
     ],
     "from": "@/lib/models/tracks",

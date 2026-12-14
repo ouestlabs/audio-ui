@@ -111,6 +111,11 @@ import {
   nameField,
 } from "@/models/arrangement/gestures";
 import { bindGrid } from "@/models/arrangement/grid-menu";
+import {
+  GROUP_CONTENT_CLASS,
+  GROUPED_CLIP_CLASS,
+  groupedClips,
+} from "@/models/arrangement/group-content";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
 import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/arrangement/note-bar";
@@ -152,9 +157,10 @@ import {
   useTransport,
   useView,
 } from "@/models/react";
-import type { Sequence, tracksOf } from "@/models/sequence";
+import type { Item, Sequence, tracksOf } from "@/models/sequence";
 import type { Sources } from "@/models/sources";
 import {
+  groupsAround,
   playedLane,
   type Take,
   TRACK_HEIGHT,
@@ -329,6 +335,8 @@ function MarkerMark({
 
 /** One track: its header with its fold, its name, mute, solo and arm, and its lane of clips. */
 function TrackRow({
+  children,
+  depth,
   grid,
   on,
   own,
@@ -336,6 +344,10 @@ function TrackRow({
   silent,
   track,
 }: {
+  /** What a group's lane shows: its tracks' clips. */
+  children?: ReactNode;
+  /** How many groups it is in. */
+  depth: number;
   grid: number;
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
   /** What the tracks hold of it: its name, its colour, its height and its switches, which `bindTracks` presses. */
@@ -370,7 +382,7 @@ function TrackRow({
     >
       <TimelineTrackHeader
         className={TRACK_HEADER_CLASS}
-        style={trackLook(own) as CSSProperties}
+        style={trackLook(own, depth) as CSSProperties}
       >
         <button
           aria-expanded={!folded}
@@ -451,6 +463,7 @@ function TrackRow({
         gridStep={grid}
       >
         <TimelinePlayhead />
+        {children}
         <LaneClips
           clips={track.clips}
           label={own.name}
@@ -462,6 +475,30 @@ function TrackRow({
         <TimelineTrackResizeHandle aria-label={`${own.name} height`} />
       )}
     </TimelineTrack>
+  );
+}
+
+/** What the tracks of a group play, small, in the group's own lane: their clips are theirs to edit. */
+function GroupContent({
+  group,
+  items,
+  tracks,
+}: {
+  group: string;
+  items: readonly Item[];
+  tracks: readonly TrackState[];
+}) {
+  return (
+    <div aria-hidden="true" className={GROUP_CONTENT_CLASS}>
+      {groupedClips(tracks, group, items).map((clip) => (
+        <span
+          className={GROUPED_CLIP_CLASS}
+          data-muted={clip.muted ? "" : undefined}
+          key={clip.id}
+          style={clip.style as CSSProperties}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -526,6 +563,7 @@ function LaneClips({
 
 /** A take lane of a track: its header with its name, and its lane of clips, which `bindTakes` draws what the track plays from in. */
 function TakeRow({
+  depth,
   grid,
   lane,
   on,
@@ -533,6 +571,7 @@ function TakeRow({
   selection,
   take,
 }: {
+  depth: number;
   grid: number;
   lane: Track;
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
@@ -564,7 +603,7 @@ function TakeRow({
     >
       <TimelineTrackHeader
         className={TAKE_HEADER_CLASS}
-        style={trackLook(owner) as CSSProperties}
+        style={trackLook(owner, depth) as CSSProperties}
       >
         <button className={TAKE_NAME_CLASS} data-take-label="" type="button">
           {take.name}
@@ -604,10 +643,12 @@ function TakeRow({
 
 /** An automation lane of a track: its header with its parameter and its value at the position, and its lane, which `bindAutomation` draws the line in. */
 function AutomationRow({
+  depth,
   grid,
   lane,
   on,
 }: {
+  depth: number;
   grid: number;
   lane: AutomationLane;
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
@@ -634,7 +675,7 @@ function AutomationRow({
     >
       <TimelineTrackHeader
         className={AUTOMATION_HEADER_CLASS}
-        style={trackLook(lane.track) as CSSProperties}
+        style={trackLook(lane.track, depth) as CSSProperties}
       >
         <button
           aria-haspopup="menu"
@@ -1597,8 +1638,10 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
                   if (!owned) {
                     return null;
                   }
+                  const depth = groupsAround(states, owned.track.id).length;
                   const row = owned.take ? (
                     <TakeRow
+                      depth={depth}
                       grid={zoom.state.lines}
                       lane={track}
                       on={on}
@@ -1608,6 +1651,7 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
                     />
                   ) : (
                     <TrackRow
+                      depth={depth}
                       grid={zoom.state.lines}
                       on={on}
                       own={owned.track}
@@ -1618,7 +1662,15 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
                         playedLane(owned.track) !== track.id
                       }
                       track={track}
-                    />
+                    >
+                      {owned.track.kind === "group" ? (
+                        <GroupContent
+                          group={track.id}
+                          items={items}
+                          tracks={states}
+                        />
+                      ) : null}
+                    </TrackRow>
                   );
                   return (
                     <Fragment key={track.id}>
@@ -1630,6 +1682,7 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
                         automation
                       ).map((lane) => (
                         <AutomationRow
+                          depth={depth}
                           grid={zoom.state.lines}
                           key={lane.id}
                           lane={lane}
