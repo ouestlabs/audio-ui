@@ -223,6 +223,31 @@ export const checks: Checks = {
       await page.getByRole("button", { name: "Fold Delay" }).waitFor();
     },
 
+  "DEV-010: Rack, at the end of a track's chain, puts an empty rack there, one step of undo":
+    async (browser) => {
+      const page = await open(browser);
+      await showDevices(page, "3 Audio");
+      const add = page
+        .getByTestId("panel")
+        .getByRole("button", { exact: true, name: "Rack" });
+      await page
+        .getByText("Drag a device from the library here, or start with a rack.")
+        .waitFor();
+      await add.click();
+      const rack = deviceSlot(page, "Rack");
+      await rack.getByRole("button", { exact: true, name: "Macros" }).waitFor();
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll('ul[aria-label="Chains"] > li').length === 1
+      );
+      assert(
+        await add.isVisible(),
+        "Rack closes the chain once it has devices"
+      );
+      await page.keyboard.press("ControlOrMeta+z");
+      await rack.waitFor({ state: "detached" });
+    },
+
   "DEV-010 and DEV-012: a rack gets a chain, mixes it, and a macro turns the parameter it is given":
     async (browser) => {
       const page = await open(browser, {

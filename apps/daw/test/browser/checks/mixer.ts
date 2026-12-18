@@ -115,6 +115,54 @@ export const checks: Checks = {
       );
       assert(opened > 100, `the panel opens ${opened} px tall`);
     },
+  "MIX-014: with tracks selected, a channel's fader moves theirs by as much and its Mute mutes them all, one step of undo":
+    async (browser) => {
+      const page = await open(browser);
+      const name = (track: string) =>
+        page.locator("[data-track-label]", { hasText: track });
+      await name("3 Audio").click();
+      await name("4 Audio").click({ modifiers: ["Shift"] });
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const strip = (track: string) =>
+        page.locator(`[data-slot="mixer-strip"][aria-label="${track}"]`);
+      // Its fader in decibels, as it reads it out.
+      const volume = (track: string) =>
+        strip(track)
+          .getByRole("slider", { name: "Volume" })
+          .getAttribute("aria-valuetext")
+          .then((text) => Number.parseFloat(text ?? ""));
+      const [three, four, other] = [
+        await volume("3 Audio"),
+        await volume("4 Audio"),
+        await volume("1 MIDI"),
+      ];
+      await strip("3 Audio").getByRole("slider", { name: "Volume" }).focus();
+      await page.keyboard.press("PageDown");
+      const moved = (await volume("3 Audio")) - three;
+      assert(moved < 0, `the fader moved by ${moved}`);
+      const along = (await volume("4 Audio")) - four;
+      assert(
+        Math.abs(along - moved) < 0.15,
+        `the other selected moved by ${along}, not ${moved}`
+      );
+      assert((await volume("1 MIDI")) === other, "a track not selected stays");
+      await strip("3 Audio")
+        .getByRole("button", { name: "Mute 3 Audio" })
+        .click();
+      const muted = async () =>
+        [
+          await strip("3 Audio")
+            .getByRole("button", { name: "Mute 3 Audio" })
+            .getAttribute("aria-pressed"),
+          await strip("4 Audio")
+            .getByRole("button", { name: "Mute 4 Audio" })
+            .getAttribute("aria-pressed"),
+        ].join();
+      assert((await muted()) === "true,true", "Mute mutes both");
+      await page.keyboard.press("ControlOrMeta+z");
+      assert((await muted()) === "false,false", "one undo unmutes both");
+    },
+
   "MIX-020: the tracks picked go in a group by Cmd+G, and folded it hides them and their channels":
     async (browser) => {
       const page = await open(browser);
@@ -189,6 +237,40 @@ export const checks: Checks = {
       );
       await page.getByRole("button", { exact: true, name: "Stop" }).click();
       await mainReaches(page, -55, true);
+    },
+
+  "MIX-022: a track's header meters what its channel plays, and a muted one reads nothing":
+    async (browser) => {
+      const page = await open(browser);
+      await dropChord(page, '[data-track="track-1"]', "chord", 60);
+      await clipsAre(page, "track-1", "0+95");
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      // The loudest of a header's pair, once it is over (or under) `db`.
+      const headerReaches = (track: string, db: number, under = false) =>
+        page.waitForFunction(
+          ([name, limit, below]) => {
+            const levels = [
+              ...document.querySelectorAll(
+                `[role="group"][aria-label="${name}"] [data-part="track-meter"] [role="meter"]`
+              ),
+            ].map((meter) => Number(meter.getAttribute("aria-valuenow")));
+            const loudest = Math.max(...levels);
+            return (
+              levels.length === 2 && (below ? loudest < limit : loudest > limit)
+            );
+          },
+          [track, db, under] as const,
+          { timeout: 15_000 }
+        );
+      await page.getByRole("button", { exact: true, name: "Play" }).click();
+      await headerReaches("3 Audio", -30);
+      await headerReaches("4 Audio", -59, true);
+      await page
+        .getByTestId("arrangement")
+        .getByRole("button", { name: "Mute 3 Audio" })
+        .click();
+      await headerReaches("3 Audio", -55, true);
+      await page.getByRole("button", { exact: true, name: "Stop" }).click();
     },
 
   "MIX-011 and MIX-025: a channel reads its loudest sample in dB and the main the mix's loudness in LUFS, kept once the sound stops, until pressed":

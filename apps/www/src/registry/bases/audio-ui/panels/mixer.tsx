@@ -34,6 +34,41 @@ const SWITCH = "min-w-0 flex-1 shrink basis-0 px-0";
 /** Changes the strip makes to its own parameter as it follows the track: not sent back. */
 const FOLLOWING = { reason: "follow", source: "programmatic" } as const;
 
+/** The other tracks a control of `track` moves too: the ones selected with it, none when it is not selected. */
+const alongside = (tracks: Tracks, track: string) => {
+  const chosen = tracks.selected();
+  return chosen.includes(track) ? chosen.filter((each) => each !== track) : [];
+};
+
+/** Moves the other tracks selected with `track` by as much as `change` moved its parameter `id`. */
+const moveAlong = (
+  tracks: Tracks,
+  track: string,
+  id: string,
+  change: { previous: unknown; value: unknown },
+  origin: { reason: string; source: string }
+) => {
+  const step =
+    typeof change.value === "number" && typeof change.previous === "number"
+      ? change.value - change.previous
+      : 0;
+  if (step === 0) {
+    return;
+  }
+  for (const other of alongside(tracks, track)) {
+    const at = tracks.value(other, id);
+    if (at !== undefined) {
+      tracks.setValue(other, id, at + step, origin);
+    }
+  }
+};
+
+/** The tracks a switch of `track` presses: the ones selected when it is one of them, else its own. */
+const meant = (tracks: Tracks, track: string) => {
+  const chosen = tracks.selected();
+  return chosen.includes(track) ? [...chosen] : track;
+};
+
 /**
  * A track's parameter as a Parameter of its own, for a control: it starts
  * where the track holds the parameter and follows it (an undo, an agent),
@@ -85,10 +120,17 @@ function useTrackParameter(
       if (change.gesture && !open) {
         open = tracks.begin(origin);
       }
+      // The other tracks selected with it move by as much, in the same step (MIX-014).
+      const once =
+        !open && alongside(tracks, track).length > 0 && tracks.begin(origin);
       // The change is heard by all that follows the track before it is read back.
       sending = true;
       tracks.setValue(track, descriptor.id, change.value, origin);
+      moveAlong(tracks, track, descriptor.id, change, origin);
       sending = false;
+      if (once) {
+        tracks.end();
+      }
     });
     const stopsIn = [tracks.subscribe(follow), played?.subscribe(follow)];
     follow();
@@ -260,15 +302,21 @@ function Strip({
     (each) => returnOfSend(each.id) !== undefined
   );
   const solo = useCallback(
-    () => tracks.solo(track.id, undefined, false, { source: "mouse" }),
+    () =>
+      tracks.solo(meant(tracks, track.id), undefined, false, {
+        source: "mouse",
+      }),
     [track.id, tracks]
   );
   const mute = useCallback(
-    () => tracks.mute(track.id, undefined, { source: "mouse" }),
+    () => tracks.mute(meant(tracks, track.id), undefined, { source: "mouse" }),
     [track.id, tracks]
   );
   const armed = useCallback(
-    () => tracks.arm(track.id, undefined, false, { source: "mouse" }),
+    () =>
+      tracks.arm(meant(tracks, track.id), undefined, false, {
+        source: "mouse",
+      }),
     [track.id, tracks]
   );
   // A return or a group records nothing: it has no arm.
@@ -473,12 +521,13 @@ function TrackLevel({
  * A mixing console over the models: a channel for each track, the group it
  * plays into named under it and a folded group's tracks left out, then each
  * return track, with its sends to the returns, its pan, its fader beside its
- * meter, and Solo and Mute; and the main channel, its volume beside the
- * main output's meter, which stays at the right while the channels scroll
- * across. A shorter mixer gives its faders less room, never scrolling down.
- * Each control sets where the track holds the parameter (`tracks.setValue`),
- * a drag one step of undo, and follows it, so an undo or an agent moves it
- * too. Each meter draws the levels `levelsOf` gives for a track, the main
+ * meter, its loudest sample, and Solo, Mute and Arm; and the main channel, its
+ * volume beside the main output's meter, which stays at the right while the
+ * channels scroll across. A shorter mixer gives its faders less room, never
+ * scrolling down. Each control sets where the track holds the parameter
+ * (`tracks.setValue`), a drag one step of undo, and follows it, so an undo or
+ * an agent moves it too. A control of a track selected moves the others
+ * selected by as much, and a switch presses them all (MIX-014). Each meter draws the levels `levelsOf` gives for a track, the main
  * output's for `null`: a player measures them (the arrangement player's
  * `listen`).
  */

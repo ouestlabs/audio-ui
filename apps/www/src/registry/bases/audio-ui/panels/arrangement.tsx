@@ -164,6 +164,7 @@ import {
   useView,
 } from "@/models/react";
 import type { Item, Sequence, tracksOf } from "@/models/sequence";
+import type { Levels } from "@/models/signal/levels";
 import {
   type AudioSource,
   beatsOf,
@@ -180,6 +181,7 @@ import {
   takeLabel,
 } from "@/models/tracks";
 import type { Transport } from "@/models/transport";
+import { Meter } from "@/registry/bases/audio-ui/elements/meter";
 import { ParameterField } from "@/registry/bases/audio-ui/elements/parameter-field";
 import { PianoRollStrip } from "@/registry/bases/audio-ui/elements/piano-roll";
 import {
@@ -342,11 +344,38 @@ function MarkerMark({
   );
 }
 
-/** One track: its header with its fold, its name, mute, solo and arm, and its lane of clips. */
+/**
+ * What a track's channel sends on, down its header's right edge, a thin pair
+ * (MIX-022): left to the mixer to read out, so hidden from a screen reader.
+ */
+function HeaderMeter({ levels }: { levels: Levels }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-y-1 end-0.5 flex"
+      data-agent-hidden=""
+      data-part="track-meter"
+    >
+      <Meter
+        className="gap-px data-[orientation=vertical]:h-full data-[orientation=vertical]:[--meter-thickness:2px]"
+        max={6}
+        min={-60}
+        peakMarks="hidden"
+        scale="iec"
+        size="sm"
+        source={levels.source}
+        warnThreshold={-6}
+      />
+    </div>
+  );
+}
+
+/** One track: its header with its fold, its name, mute, solo and arm, its meter, and its lane of clips. */
 function TrackRow({
   children,
   depth,
   grid,
+  levels,
   on,
   own,
   selection,
@@ -358,6 +387,8 @@ function TrackRow({
   /** How many groups it is in. */
   depth: number;
   grid: number;
+  /** What its channel sends on, metered in its header. */
+  levels?: Levels;
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
   /** What the tracks hold of it: its name, its colour, its height and its switches, which `bindTracks` presses. */
   own: TrackState;
@@ -465,6 +496,7 @@ function TrackRow({
             )}
           </button>
         ))}
+        {levels ? <HeaderMeter levels={levels} /> : null}
       </TimelineTrackHeader>
       <TimelineLane
         className="h-auto flex-1 border-b-0"
@@ -1682,12 +1714,17 @@ function ClipPanel({
  * markers, the meter, the loop, the ruler and the playhead, and the clip view
  * under them. Each gesture is an edit of the models, and one step of the
  * session's history. `shortcuts` gives its commands other keys, an app's own:
- * keep the object the same between renders.
+ * keep the object the same between renders. `levelsOf` gives each track's
+ * levels, which a thin meter down its header's right edge shows: the same
+ * function for every render.
  */
 export function Arrangement({
+  levelsOf,
   session,
   shortcuts = arrangementShortcuts,
 }: {
+  /** Each track's levels, as its channel sends them on: no meter in the headers without it. */
+  levelsOf?: (track: string) => Levels;
   session: ArrangementSession;
   /** The keys of every command. @default arrangementShortcuts */
   shortcuts?: ArrangementShortcuts;
@@ -1984,6 +2021,7 @@ export function Arrangement({
                     <TrackRow
                       depth={depth}
                       grid={zoom.state.lines}
+                      levels={levelsOf?.(track.id)}
                       on={on}
                       own={owned.track}
                       selection={selection}

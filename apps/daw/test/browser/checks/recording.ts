@@ -175,6 +175,31 @@ export const checks: Checks = {
       assert(lies.startsWith("0+"), `the take lies at ${lies}`);
     },
 
+  "REC-005: two bars picked in the transport's menu switch the count-in on, and it counts back from two bars before":
+    async (browser) => {
+      const page = await open(browser);
+      await page.getByRole("button", { name: "Arm 3 Audio" }).first().click();
+      await page.getByRole("button", { name: "More" }).click();
+      await page.getByRole("menuitemradio", { name: "2 bars" }).click();
+      await page.keyboard.press("Escape");
+      assert(
+        (await page
+          .getByRole("button", { exact: true, name: "Count-in" })
+          .getAttribute("aria-pressed")) === "true",
+        "picked, the count-in is on"
+      );
+      await recordOf(page).click();
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector('output[aria-label="Position"]')
+            ?.textContent?.startsWith("-2.1"),
+        undefined,
+        { timeout: 5000 }
+      );
+      await recordOf(page).click();
+    },
+
   "REC-002: with the computer keyboard on, its keys play and record an armed MIDI track, and are no shortcuts":
     async (browser) => {
       const page = await open(browser);
