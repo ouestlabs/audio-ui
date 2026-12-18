@@ -1,11 +1,19 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { arm } from "@audio-ui/icons/glyphs";
+import { GlyphIcon } from "@audio-ui/icons/react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import type { Played } from "@/lib/models/automation/played";
 import { createParameter, type Parameter } from "@/lib/models/parameter";
 import { useParameter } from "@/lib/models/react";
-import type { Levels } from "@/lib/models/signal/levels";
+import type { Levels, LevelsFrame } from "@/lib/models/signal/levels";
 import {
   laned,
   MAIN_TRACK,
@@ -160,6 +168,64 @@ function StripMeter({ levels }: { levels: Levels }) {
   );
 }
 
+/** A reading of the levels in dB, one decimal, `-inf` for silence. */
+const decibels = (value: number) =>
+  Number.isFinite(value) ? value.toFixed(1) : "-inf";
+
+/**
+ * A reading of a channel's levels as text, under its fader: written into its
+ * own text node as the levels change, never a render. Over 0 (a sample over
+ * full scale), it is lit (`data-over`); a press clears it, and the loudness
+ * with it.
+ */
+function LevelReading({
+  label,
+  levels,
+  read,
+  unit = "",
+}: {
+  /** What it reads, for a screen reader: `"Drums, loudest"`. */
+  label: string;
+  levels: Levels;
+  read: (frame: LevelsFrame) => number | undefined;
+  unit?: string;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const value = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const text = value.current?.firstChild;
+    const write = () => {
+      const now = read(levels.source.getSnapshot()) ?? Number.NEGATIVE_INFINITY;
+      const shown = `${decibels(now)}${unit}`;
+      if (text instanceof Text && text.data !== shown) {
+        text.data = shown;
+      }
+      button.current?.toggleAttribute("data-over", now > 0);
+    };
+    write();
+    return levels.source.subscribe(write);
+  }, [levels, read, unit]);
+  const clear = useCallback(() => levels.clear(), [levels]);
+  return (
+    <button
+      className="w-full shrink-0 truncate rounded-sm text-center text-[0.625rem] text-muted-foreground tabular-nums outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-over:bg-destructive data-over:text-destructive-foreground"
+      data-part="level-reading"
+      onClick={clear}
+      ref={button}
+      title="Since it was last pressed. Press to start again."
+      type="button"
+    >
+      <span className="sr-only">{label} </span>
+      <span ref={value}>-inf</span>
+    </button>
+  );
+}
+
+/** The loudest sample of a channel since it was cleared. */
+const highestOf = (frame: LevelsFrame) => frame.highest;
+/** The mix's integrated loudness since it was cleared. */
+const loudnessOf = (frame: LevelsFrame) => frame.loudness;
+
 /** A strip's fader and its meter, side by side, as tall as the strip leaves them: a short mixer has short faders, never one under its switches. */
 function StripLevel({ levels, volume }: { levels: Levels; volume: Parameter }) {
   const { travel } = useParameter(volume);
@@ -171,7 +237,7 @@ function StripLevel({ levels, volume }: { levels: Levels; volume: Parameter }) {
   );
 }
 
-/** A track's channel: its name, its sends (a return, whether it is sent before the fader), its pan, its fader beside its meter, and Solo and Mute. */
+/** A track's channel: its name, its sends (a return, whether it is sent before the fader), its pan, its fader beside its meter, its loudest sample, and Solo, Mute and Arm. */
 function Strip({
   grouped,
   levels,
@@ -201,6 +267,12 @@ function Strip({
     () => tracks.mute(track.id, undefined, { source: "mouse" }),
     [track.id, tracks]
   );
+  const armed = useCallback(
+    () => tracks.arm(track.id, undefined, false, { source: "mouse" }),
+    [track.id, tracks]
+  );
+  // A return or a group records nothing: it has no arm.
+  const records = track.kind !== "return" && track.kind !== "group";
   const preFader = useCallback(
     (on: boolean) => tracks.preFader(track.id, on, { source: "mouse" }),
     [track.id, tracks]
@@ -291,6 +363,11 @@ function Strip({
       ) : (
         <div className="min-h-0 flex-1" />
       )}
+      <LevelReading
+        label={`${track.name}, loudest`}
+        levels={levels}
+        read={highestOf}
+      />
       <ToggleGroup
         aria-label={`${track.name} switches`}
         className="w-full min-w-0 shrink-0"
@@ -300,6 +377,7 @@ function Strip({
         value={[
           ...(track.soloed ? ["solo"] : []),
           ...(track.muted ? ["mute"] : []),
+          ...(track.armed ? ["arm"] : []),
         ]}
         variant="outline"
       >
@@ -319,6 +397,19 @@ function Strip({
         >
           M
         </ToggleGroupItem>
+        {records ? (
+          <ToggleGroupItem
+            aria-label={`Arm ${track.name}`}
+            className={cn(
+              SWITCH,
+              "[--icon-record:currentColor] aria-pressed:text-destructive"
+            )}
+            onClick={armed}
+            value="arm"
+          >
+            <GlyphIcon aria-hidden="true" className="size-3.5" glyph={arm} />
+          </ToggleGroupItem>
+        ) : null}
       </ToggleGroup>
     </div>
   );
@@ -450,6 +541,19 @@ export function Mixer({
           Main
         </ChannelName>
         <StripLevel levels={levelsOf(null)} volume={main} />
+        <LevelReading
+          label="Main, loudest"
+          levels={levelsOf(null)}
+          read={highestOf}
+        />
+        {levelsOf(null).source.getSnapshot().loudness === undefined ? null : (
+          <LevelReading
+            label="Main, integrated loudness"
+            levels={levelsOf(null)}
+            read={loudnessOf}
+            unit=" LUFS"
+          />
+        )}
       </div>
     </div>
   );

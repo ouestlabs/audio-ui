@@ -63,6 +63,7 @@ describe("Levels, measured", () => {
     const levels = output();
     expect(levels.source.getSnapshot()).toStrictEqual({
       clipped: [false, false],
+      highest: Number.NEGATIVE_INFINITY,
       levels: [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY],
       peaks: [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY],
     });
@@ -81,6 +82,8 @@ describe("Levels, measured", () => {
     levels.measure(silence, 9);
     expect(levels.source.getSnapshot()).toStrictEqual({
       clipped: [false, false],
+      // The loudest sample is kept as it was measured, in single precision.
+      highest: Math.fround(20 * Math.log10(0.5)),
       levels: [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY],
       peaks: [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY],
     });
@@ -175,6 +178,25 @@ describe("Levels, as an agent reads them", () => {
     });
     expect(result.error?.message).toBe(
       "Output level (output) is a reading: it takes no action. Read it in the snapshot."
+    );
+  });
+
+  it("MIX-011: keeps the loudest sample of any channel until cleared, over 0 dBFS when it went over full scale", () => {
+    const levels = output();
+    levels.measure(at(0.5, 1.5), 0.016);
+    levels.measure(at(0.25, 0.25), 0.016);
+    expect(levels.source.getSnapshot().highest).toBeCloseTo(
+      20 * Math.log10(1.5),
+      5
+    );
+    levels.measure(silence, 9);
+    expect(levels.source.getSnapshot().highest).toBeGreaterThan(0);
+    levels.clear();
+    expect(levels.source.getSnapshot().highest).toBe(Number.NEGATIVE_INFINITY);
+    levels.measure(at(0.5, 0.5), 0.016);
+    expect(levels.source.getSnapshot().highest).toBeCloseTo(
+      20 * Math.log10(0.5),
+      5
     );
   });
 });

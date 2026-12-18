@@ -1,4 +1,9 @@
-import { holdPeaks, peakDb } from "@/engine/analysis";
+import {
+  createLoudnessMeter,
+  holdPeaks,
+  type LoudnessMeter,
+  peakDb,
+} from "@/engine/analysis";
 import type { MeterFrame } from "@/registry/primitives/meter/levels";
 import { createSource } from "@/registry/primitives/primitive";
 import { createSignal, readLevels, type Signal } from ".";
@@ -15,12 +20,18 @@ const SILENCE_DB = -100;
 /** Each channel's level and peak in dBFS, and whether it clipped lately: what a meter of an output draws. */
 export interface LevelsFrame extends MeterFrame {
   clipped: readonly boolean[];
+  /** The loudest sample of any channel since the levels were cleared, in dBFS: over 0, the output went over full scale (MIX-011). */
+  highest: number;
   levels: readonly number[];
+  /** Its integrated loudness since the levels were cleared, in LUFS, for levels made with `loudness` (MIX-025). */
+  loudness?: number;
   peaks: readonly number[];
 }
 
 /** An output's levels: a signal a meter draws every frame and an agent reads in dB, measured from the audio. */
 export interface Levels extends Signal<LevelsFrame> {
+  /** Forgets the loudest sample and the loudness so far: what a click on a channel's reading does. */
+  clear: () => void;
   /** Measures `node`'s channels every animation frame, an analyser each, until the returned function runs, which leaves the levels silent. */
   listen: (node: AudioNode) => () => void;
   /** Takes each channel's latest samples, `elapsed` seconds after the last: what `listen` does every frame. */
@@ -30,8 +41,15 @@ export interface Levels extends Signal<LevelsFrame> {
   ) => void;
 }
 
-const silenceOf = (count: number): LevelsFrame => ({
+/** Silence on `count` channels, keeping what was the loudest and the loudness: a meter at rest still says how loud it went. */
+const silenceOf = (
+  count: number,
+  kept: Pick<LevelsFrame, "highest" | "loudness"> = {
+    highest: Number.NEGATIVE_INFINITY,
+  }
+): LevelsFrame => ({
   clipped: Array.from({ length: count }, () => false),
+  ...kept,
   levels: Array.from({ length: count }, () => Number.NEGATIVE_INFINITY),
   peaks: Array.from({ length: count }, () => Number.NEGATIVE_INFINITY),
 });
@@ -49,7 +67,9 @@ const same = <Value>(a: readonly Value[], b: readonly Value[]) =>
  * channel's loudest sample, rising with it at once and falling 20 dB in 1.7
  * s, as a digital peak meter's; its peak, held 1.5 s at the loudest, then
  * falling as the level does; its clip, lit by a sample at full scale or over
- * it and held 3 s, so it goes out by itself. They come from the audio's own
+ * it and held 3 s, so it goes out by itself; the loudest sample since they
+ * were cleared, and with `loudness` the integrated loudness since then, both
+ * kept while the sound rests. They come from the audio's own
  * samples (`listen`), and are published through a source only when they
  * change, so a meter follows them without a render and silence costs nothing.
  * An agent reads them in dB; they take no action.
@@ -59,15 +79,29 @@ export function createLevels(options: {
   channels?: readonly string[];
   id: string;
   label: string;
+  /** Measures the integrated loudness too, in LUFS, on the audio thread (`createLoudnessMeter`): what the main channel reads (MIX-025). */
+  loudness?: boolean;
 }): Levels {
   const channels = options.channels ?? ["left", "right"];
-  const source = createSource<LevelsFrame>(silenceOf(channels.length));
+  const source = createSource<LevelsFrame>(
+    silenceOf(channels.length, {
+      highest: Number.NEGATIVE_INFINITY,
+      ...(options.loudness ? { loudness: Number.NEGATIVE_INFINITY } : {}),
+    })
+  );
   const levels = new Float32Array(channels.length).fill(SILENCE_DB);
   const peaks = new Float32Array(channels.length).fill(SILENCE_DB);
   const peakHolding = new Float32Array(channels.length);
   const levelHolding = new Float32Array(channels.length);
   const clipHolding = new Float32Array(channels.length);
   const loudest = new Float32Array(channels.length);
+  let highest = Number.NEGATIVE_INFINITY;
+  let loudness = options.loudness ? Number.NEGATIVE_INFINITY : undefined;
+  let meter: LoudnessMeter | null = null;
+  const kept = () => ({
+    highest,
+    ...(loudness === undefined ? {} : { loudness }),
+  });
 
   const publish = (next: LevelsFrame) => {
     const now = source.getSnapshot();
@@ -75,7 +109,9 @@ export function createLevels(options: {
       !(
         same(now.levels, next.levels) &&
         same(now.peaks, next.peaks) &&
-        same(now.clipped, next.clipped)
+        same(now.clipped, next.clipped) &&
+        Object.is(now.highest, next.highest) &&
+        Object.is(now.loudness, next.loudness)
       )
     ) {
       source.set(next);
@@ -87,6 +123,7 @@ export function createLevels(options: {
     for (let channel = 0; channel < channels.length; channel += 1) {
       const sound = samples[channel];
       loudest[channel] = sound ? peakDb(sound) : Number.NEGATIVE_INFINITY;
+      highest = Math.max(highest, loudest[channel] ?? highest);
       clipHolding[channel] =
         (loudest[channel] ?? Number.NEGATIVE_INFINITY) >= 0
           ? CLIP_HOLD_SECONDS
@@ -102,9 +139,19 @@ export function createLevels(options: {
     });
     publish({
       clipped: Array.from(clipHolding, (left) => left > 0),
+      ...kept(),
       levels: Array.from(levels, shown),
       peaks: Array.from(peaks, shown),
     });
+  };
+
+  const clear = () => {
+    highest = Number.NEGATIVE_INFINITY;
+    if (loudness !== undefined) {
+      loudness = Number.NEGATIVE_INFINITY;
+    }
+    meter?.clear();
+    publish({ ...source.getSnapshot(), ...kept() });
   };
 
   const silence = () => {
@@ -112,7 +159,7 @@ export function createLevels(options: {
     peaks.fill(SILENCE_DB);
     peakHolding.fill(0);
     clipHolding.fill(0);
-    publish(silenceOf(channels.length));
+    publish(silenceOf(channels.length, kept()));
   };
 
   const listen = (node: AudioNode) => {
@@ -126,6 +173,21 @@ export function createLevels(options: {
     const buffers = analysers.map(
       (analyser) => new Float32Array(analyser.fftSize)
     );
+    let gone = false;
+    if (options.loudness) {
+      createLoudnessMeter(node.context, (read) => {
+        loudness = read.integrated;
+      }).then((made) => {
+        if (gone) {
+          made?.dispose();
+          return;
+        }
+        meter = made;
+        if (made) {
+          node.connect(made.input);
+        }
+      });
+    }
     let last = performance.now();
     let frame = 0;
     const tick = (now: number) => {
@@ -141,7 +203,13 @@ export function createLevels(options: {
     };
     frame = requestAnimationFrame(tick);
     return () => {
+      gone = true;
       cancelAnimationFrame(frame);
+      if (meter) {
+        node.disconnect(meter.input);
+        meter.dispose();
+        meter = null;
+      }
       node.disconnect(splitter);
       splitter.disconnect();
       silence();
@@ -156,6 +224,7 @@ export function createLevels(options: {
       read: readLevels(channels),
       source,
     }),
+    clear,
     listen,
     measure,
   };

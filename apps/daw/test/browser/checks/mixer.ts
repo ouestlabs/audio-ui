@@ -191,6 +191,50 @@ export const checks: Checks = {
       await mainReaches(page, -55, true);
     },
 
+  "MIX-011 and MIX-025: a channel reads its loudest sample in dB and the main the mix's loudness in LUFS, kept once the sound stops, until pressed":
+    async (browser) => {
+      const page = await open(browser);
+      await dropChord(page, '[data-track="track-1"]', "chord", 60);
+      await clipsAre(page, "track-1", "0+95");
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const reading = (channel: string, name: string) =>
+        page
+          .locator(
+            `[data-slot="mixer${channel === "Main" ? "-main" : "-strip"}"][aria-label="${channel}"]`
+          )
+          .getByRole("button", { name: `${channel}, ${name}` });
+      const value = async (channel: string, name: string) =>
+        Number.parseFloat(
+          ((await reading(channel, name).textContent()) ?? "").replace(
+            `${channel}, ${name} `,
+            ""
+          )
+        );
+      await page.getByRole("button", { exact: true, name: "Play" }).click();
+      await mainReaches(page, -30);
+      // The integrated loudness counts 400 ms windows: it reads once one is over.
+      await page.waitForTimeout(1500);
+      await page.getByRole("button", { exact: true, name: "Stop" }).click();
+      await mainReaches(page, -55, true);
+      const [loudest, silent, lufs] = [
+        await value("3 Audio", "loudest"),
+        await value("4 Audio", "loudest"),
+        await value("Main", "integrated loudness"),
+      ];
+      assert(
+        loudest > -30 && loudest < 0 && Number.isNaN(silent),
+        `stopped, the channel that played reads ${loudest} dB, a silent one ${silent}`
+      );
+      assert(lufs > -60 && lufs < 0, `the main reads ${lufs} LUFS`);
+      await reading("3 Audio", "loudest").click();
+      await reading("Main", "integrated loudness").click();
+      assert(
+        Number.isNaN(await value("3 Audio", "loudest")) &&
+          Number.isNaN(await value("Main", "integrated loudness")),
+        "pressed, each starts again"
+      );
+    },
+
   "MIX-016: the main track stays whole at the right of the mixer as the channels scroll beside it, one line between two channels, their faders ending level":
     async (browser) => {
       const page = await open(browser);
@@ -281,7 +325,7 @@ export const checks: Checks = {
       );
     },
 
-  "MIX-019: a channel's Solo and Mute are its track header's, each moved by the other":
+  "MIX-019: a channel's Solo, Mute and Arm are its track header's, each moved by the other":
     async (browser) => {
       const page = await open(browser);
       await page.getByRole("tab", { name: "Mixer" }).click();
@@ -309,6 +353,18 @@ export const checks: Checks = {
         (await both("Solo 1 MIDI")) === "false,false" &&
           (await both("Mute 1 MIDI")) === "true,true",
         "switched in the header, the mixer says so"
+      );
+      await channel.getByRole("button", { name: "Arm 1 MIDI" }).click();
+      assert(
+        (await both("Arm 1 MIDI")) === "true,true",
+        "armed in the mixer, the header says so"
+      );
+      assert(
+        (await page
+          .locator('[data-slot="mixer-strip"][aria-label="A Reverb"]')
+          .getByRole("button", { name: "Arm A Reverb" })
+          .count()) === 0,
+        "a return has no arm"
       );
     },
 
