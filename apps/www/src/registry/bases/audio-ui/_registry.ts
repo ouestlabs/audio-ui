@@ -818,7 +818,11 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "transport-bar",
-    registryDependencies: ["@audio-ui/transport", "@audio-ui/parameter-field"],
+    registryDependencies: [
+      "@audio-ui/transport",
+      "@audio-ui/parameter-field",
+      "@shadcn/dropdown-menu",
+    ],
     type: "registry:ui",
   },
   {

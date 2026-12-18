@@ -115,6 +115,54 @@ export const checks: Checks = {
       );
       assert(opened > 100, `the panel opens ${opened} px tall`);
     },
+  "MIX-014: with tracks selected, a channel's fader moves theirs by as much and its Mute mutes them all, one step of undo":
+    async (browser) => {
+      const page = await open(browser);
+      const name = (track: string) =>
+        page.locator("[data-track-label]", { hasText: track });
+      await name("3 Audio").click();
+      await name("4 Audio").click({ modifiers: ["Shift"] });
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const strip = (track: string) =>
+        page.locator(`[data-slot="mixer-strip"][aria-label="${track}"]`);
+      // Its fader in decibels, as it reads it out.
+      const volume = (track: string) =>
+        strip(track)
+          .getByRole("slider", { name: "Volume" })
+          .getAttribute("aria-valuetext")
+          .then((text) => Number.parseFloat(text ?? ""));
+      const [three, four, other] = [
+        await volume("3 Audio"),
+        await volume("4 Audio"),
+        await volume("1 MIDI"),
+      ];
+      await strip("3 Audio").getByRole("slider", { name: "Volume" }).focus();
+      await page.keyboard.press("PageDown");
+      const moved = (await volume("3 Audio")) - three;
+      assert(moved < 0, `the fader moved by ${moved}`);
+      const along = (await volume("4 Audio")) - four;
+      assert(
+        Math.abs(along - moved) < 0.15,
+        `the other selected moved by ${along}, not ${moved}`
+      );
+      assert((await volume("1 MIDI")) === other, "a track not selected stays");
+      await strip("3 Audio")
+        .getByRole("button", { name: "Mute 3 Audio" })
+        .click();
+      const muted = async () =>
+        [
+          await strip("3 Audio")
+            .getByRole("button", { name: "Mute 3 Audio" })
+            .getAttribute("aria-pressed"),
+          await strip("4 Audio")
+            .getByRole("button", { name: "Mute 4 Audio" })
+            .getAttribute("aria-pressed"),
+        ].join();
+      assert((await muted()) === "true,true", "Mute mutes both");
+      await page.keyboard.press("ControlOrMeta+z");
+      assert((await muted()) === "false,false", "one undo unmutes both");
+    },
+
   "MIX-020: the tracks picked go in a group by Cmd+G, and folded it hides them and their channels":
     async (browser) => {
       const page = await open(browser);

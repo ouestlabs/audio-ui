@@ -1,5 +1,16 @@
-import { type ReactNode, useMemo, useSyncExternalStore } from "react";
-import { ParameterField } from "@/components/audio-ui/parameter-field";
+import {
+  type ReactNode,
+  useCallback,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
+import {
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
 import type { Meter } from "@/lib/models/meter";
 import type { Parameter } from "@/lib/models/parameter";
@@ -11,6 +22,7 @@ import {
 } from "@/lib/models/recording";
 import type { Transport } from "@/lib/models/transport";
 import type { TransportShortcuts } from "@/components/audio-ui/transport/core";
+import { ParameterField } from "@/components/audio-ui/parameter-field";
 import { Transport as TransportView } from "@/components/audio-ui/transport";
 
 /** What a bar shows with no recording: nothing records. */
@@ -22,6 +34,35 @@ const NOT_RECORDING: RecordingState = {
 };
 const neverChanges = () => () => undefined;
 const notRecording = () => NOT_RECORDING;
+
+/** How long a count-in may be, in bars. */
+const COUNT_BARS = [1, 2, 4] as const;
+
+/** The count-in's length in the ⋯ menu: one picked switches it on (REC-005). */
+function CountInBars({
+  bars,
+  transport,
+}: {
+  bars: number;
+  transport: Transport;
+}) {
+  const pick = useCallback(
+    (value: string) => transport.countIn(Number(value), { source: "pointer" }),
+    [transport]
+  );
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>Count-in</DropdownMenuLabel>
+      <DropdownMenuRadioGroup onValueChange={pick} value={String(bars)}>
+        {COUNT_BARS.map((each) => (
+          <DropdownMenuRadioItem key={each} value={String(each)}>
+            {each === 1 ? "1 bar" : `${each} bars`}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
+  );
+}
 
 /** A parameter's field in the bar. */
 function Field({ parameter }: { parameter: Parameter }) {
@@ -37,9 +78,9 @@ function Field({ parameter }: { parameter: Parameter }) {
  * The transport bar over the models: play, the loop, the position in the
  * meter's bars, and the tempo; with a `recording`, its record button; with
  * `metronomable`, the metronome switch; with `countable`, the count-in
- * switch; with `punchable`, the punch; with `automatable`, the automation
- * arm; with a `volume`, its field beside the tempo; with a `menu`, the
- * app's own items at the end of its ⋯ menu.
+ * switch and its length in bars in the ⋯ menu; with `punchable`, the punch;
+ * with `automatable`, the automation arm; with a `volume`, its field beside
+ * the tempo; with a `menu`, the app's own items at the end of its ⋯ menu.
  */
 export function TransportBar({
   automatable = false,
@@ -92,7 +133,21 @@ export function TransportBar({
       countable={countable}
       countIn={state.countIn.on}
       loop={state.loop}
-      menu={menu}
+      menu={
+        countable ? (
+          <>
+            <CountInBars bars={state.countIn.bars} transport={transport} />
+            {menu ? (
+              <>
+                <DropdownMenuSeparator />
+                {menu}
+              </>
+            ) : null}
+          </>
+        ) : (
+          menu
+        )
+      }
       metronomable={metronomable}
       metronome={state.metronome}
       punch={state.punch}

@@ -21,9 +21,8 @@ The Record button (F9) starts playback, from the cursor, and records on every ar
 Test: apps/daw/test/browser/run.ts "REC-004"
 
 ### REC-005 Count-in
-With the count-in on, the metronome counts one bar before the cursor, and the take starts at the cursor. The transport counts it back in negative beats, -1.1 to -1.4, then shows playback.
-Status: partial: on or off; no choice of 2 or 4 bars (#999).
-Test: apps/www/src/registry/lib/models/recording/recording.test.ts "counts in, then records from the count's end"; apps/daw/test/browser/run.ts "REC-005"
+With the count-in on, the metronome counts one, two or four bars before the cursor, picked in the transport's menu, and the take starts at the cursor. The transport counts it back in negative beats, -1.1 to -1.4 for one bar, then shows playback.
+Test: apps/www/src/registry/lib/models/recording/recording.test.ts "counts in, then records from the count's end"; apps/daw/test/browser/run.ts "REC-005: with the count-in on, the transport counts back from a bar before, and the take starts at the cursor"; apps/daw/test/browser/run.ts "REC-005: two bars picked in the transport's menu switch the count-in on, and it counts back from two bars before"
 
 ### REC-006 Punch
 With the loop on, each turn of it is a take of its own, on a take lane, the track playing the last. Punch in starts a take at the loop's start, playback starting before it as a pre-roll, and punch out ends it at the loop's end, playback going on.

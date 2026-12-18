@@ -61,9 +61,8 @@ A volume, a pan or a send moved by hand glides to its new value, along a time co
 Test: none yet (#999)
 
 ### MIX-014 Several tracks at once
-With several tracks selected, moving the volume, the pan, the activator or the solo of one of them moves it on all of them.
-Status: partial: the headers' switches do; the mixer's controls move their own channel alone (#999).
-Test: apps/www/src/registry/lib/models/tracks/tracks.test.ts "solo and arm one track alone"
+With several tracks selected, moving the volume, the pan, the activator or the solo of one of them moves it on all of them, in the headers as in the mixer: a fader or a knob moves the others by as much as its own, in one step of undo.
+Test: apps/www/src/registry/lib/models/tracks/tracks.test.ts "solo and arm one track alone"; apps/daw/test/browser/run.ts "MIX-014"
 
 ### MIX-015 The mixer and the detail view take turns
 Under the arrangement, one panel shows the clip, the devices or the mixer, one at a time, chosen by the tabs of its bar (the clip view's own strip carries them while it shows a clip), by the keys, or by a device or a clip that opens it. Both at once would leave the tracks no room. Like the library on the left, the panel is always there: folded, it is its bar alone, and the whole bar opens it; open, a press anywhere on its bar outside its tabs folds it, and so does one on the library's bar, or on the clip view's strip outside its controls. The line between the arrangement and the panel is dragged, or moved with the arrow keys, to share the height, from the least each view needs to show all of it to 70 %; dragged under that least, it folds the panel. Each view comes back at the height it was given. The mixer's channels fill that height, every fader as long as the others and never under a fader's own least. The mixer's own least holds a whole channel, its sends included: each row of two sends past the first adds a row's height to it, and the panel opens at that height when a return is added, as the reference's mixer grows with its sends, so no switch is cut off on a short window. A choice of this workstation: the reference draws its mixer in another view. Picking a clip also picks its track, so the devices tab shows that track's devices, not those of a track or a return picked before the clip.
