@@ -54,6 +54,8 @@ interface ChainContext {
   chains: DeviceChains;
   onNoteOff?: (pitch: number) => void;
   onNoteOn?: (pitch: number, velocity: number) => void;
+  /** Files dropped on a drum rack's pad, or picked with its Sample button: the drum rack by its id, the pad's note. */
+  onPadFiles?: (rack: string, note: number, files: File[]) => void;
   played?: Played;
   tempo?: Tempo;
   track: string;
@@ -432,9 +434,13 @@ function DrumSlot({
   device,
   ...context
 }: ChainContext & { device: TrackDevice }) {
-  const { chains, onNoteOff, onNoteOn, track } = context;
+  const { chains, onNoteOff, onNoteOn, onPadFiles, track } = context;
   const live = useLiveDevice(context.played, track, device.id, NO_PARAMETERS);
   const rack = device.rack ?? { chains: [], macros: [] };
+  const dropped = useCallback(
+    (at: number, files: File[]) => onPadFiles?.(device.id, at, files),
+    [device.id, onPadFiles]
+  );
   const [folded, setFolded] = useState(false);
   const [note, setNote] = useState(() => lowestPad(rack));
   // Striking a pad picks it: its devices are drawn in a transition, after the pad has answered the strike.
@@ -483,6 +489,7 @@ function DrumSlot({
           enabled={device.on !== false}
           macrosShown={macrosShown}
           onChainMix={mix}
+          onDropFiles={onPadFiles ? dropped : undefined}
           onEnabledChange={toggle}
           onMacroChange={turn}
           onMacrosShownChange={setMacrosShown}
@@ -590,13 +597,15 @@ function Chain({
  * device dragged from the library onto it is added there, a slot moved or
  * removed by its header, and a control turned sets the device's state, all
  * through the chains (`createDeviceChains`), so an undo or an agent moves
- * it too. `onNoteOn` and `onNoteOff` play a drum rack's pads.
+ * it too. `onNoteOn` and `onNoteOff` play a drum rack's pads; `onPadFiles`
+ * takes the recordings dropped on one, for the app to read and put there.
  */
 export function TrackChain({
   chains,
   end,
   onNoteOff,
   onNoteOn,
+  onPadFiles,
   played,
   tempo,
   track,
@@ -606,6 +615,8 @@ export function TrackChain({
   end?: ReactNode;
   onNoteOff?: (pitch: number) => void;
   onNoteOn?: (pitch: number, velocity: number) => void;
+  /** Files dropped on a drum rack's pad, or picked with its Sample button: the drum rack by its id, the pad's note. Without it, a pad takes no file. */
+  onPadFiles?: (rack: string, note: number, files: File[]) => void;
   /** What the automation plays (`createPlayed`), which the controls follow: without it, they stay where they are set. */
   played?: Played;
   /** The tempo a time parameter syncs to. */
@@ -626,6 +637,7 @@ export function TrackChain({
       end={end}
       onNoteOff={onNoteOff}
       onNoteOn={onNoteOn}
+      onPadFiles={onPadFiles}
       place={undefined}
       played={played}
       tempo={tempo}

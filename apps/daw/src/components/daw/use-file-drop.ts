@@ -6,6 +6,7 @@ import {
   type Decoded,
   layScores,
   laySound,
+  laySoundOnPad,
   soundTiming,
 } from "@/lib/daw/lay";
 import { isScoreFile, readScore, type Score, stemOf } from "@/lib/daw/scores";
@@ -171,6 +172,20 @@ async function decodeAll(
     })
   );
   return decoded.flat();
+}
+
+/** Files dropped on a drum rack's pad: the first sound read plays there, one step of undo. */
+export async function dropOnPad(
+  session: ArrangementSession,
+  chains: DeviceChains,
+  context: BaseAudioContext,
+  pad: { note: number; rack: string; track: string },
+  files: readonly File[]
+) {
+  const [sound] = await decodeAll(context, files);
+  if (sound) {
+    laySoundOnPad(session, chains, sound, pad, context.sampleRate);
+  }
 }
 
 /** MIDI files and scores read as parts; the ones with no note to read said, and left out. */

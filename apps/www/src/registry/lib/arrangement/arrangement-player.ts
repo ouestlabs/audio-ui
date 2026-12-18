@@ -80,7 +80,10 @@ import {
   createVoicePool,
   type NotePlayer,
 } from "@/registry/lib/devices/voice-pool";
-import { createDrumRackEngine } from "@/registry/lib/drums/drum-rack";
+import {
+  createDrumRackEngine,
+  type PadRecording,
+} from "@/registry/lib/drums/drum-rack";
 import { triggerClick } from "@/registry/lib/drums/drum-synthesis";
 import { sectionsOf } from "@/registry/primitives/timeline/meter";
 
@@ -170,6 +173,8 @@ interface PlacedDevice {
   dispose: () => void;
   /** Resolves once its engines are in the graph. */
   ready: () => Promise<unknown>;
+  /** Hears again what it plays from outside its device, a drum rack's recordings, once the sounds change. */
+  refresh?: () => void;
   /** Where the key it listens to goes in, on a device that takes a sidechain. */
   sidechain?: AudioNode;
   update: (device: TrackDevice) => void;
@@ -284,19 +289,48 @@ function placeEffect(
 function placeInstrument(
   audio: BaseAudioContext,
   device: TrackDevice,
-  input: AudioNode
+  input: AudioNode,
+  recordingOf: (id: string) => PadRecording | undefined
 ): { keys: KeysPlayer; placed: PlacedDevice } | undefined {
   if (device.device === DRUM_RACK_DEVICE) {
     const drums = createDrumRackEngine(audio, libraryDevice);
     drums.output.connect(input);
-    drums.update(device.rack ?? EMPTY_RACK);
+    // The recordings its pads play, by the sound each names (DEV-013).
+    const recordingsOf = (pads: Rack) =>
+      new Map(
+        pads.chains.flatMap((chain) => {
+          const sound = chain.pad?.sound;
+          const found =
+            sound?.kind === "sample" ? recordingOf(sound.recording) : undefined;
+          return sound?.kind === "sample" && found
+            ? [[sound.recording, found] as const]
+            : [];
+        })
+      );
+    let rack = device.rack ?? EMPTY_RACK;
+    let heard = recordingsOf(rack);
+    drums.update(rack, undefined, heard);
     return {
       keys: asKeys(drums),
       placed: {
         device,
         dispose: () => drums.output.disconnect(),
         ready: () => drums.ready(),
-        update: (next) => drums.update(next.rack ?? EMPTY_RACK),
+        refresh: () => {
+          const now = recordingsOf(rack);
+          if (
+            now.size !== heard.size ||
+            [...now].some(([id, found]) => heard.get(id) !== found)
+          ) {
+            heard = now;
+            drums.update(rack, undefined, heard);
+          }
+        },
+        update: (next) => {
+          rack = next.rack ?? EMPTY_RACK;
+          heard = recordingsOf(rack);
+          drums.update(rack, undefined, heard);
+        },
       },
     };
   }
@@ -495,6 +529,21 @@ export function createArrangementPlayer(models: {
   const posted = new Set<string>();
   let made = 0;
 
+  /** A sound of the project as a drum rack's pad plays it, the same each time it is asked for. */
+  const padRecordings = new WeakMap<AudioSource, PadRecording>();
+  const padRecording = (id: string) => {
+    const source = sources.source(id);
+    if (source?.kind !== "audio") {
+      return;
+    }
+    let found = padRecordings.get(source);
+    if (!found) {
+      found = { channels: source.channels, sampleRate: source.rate };
+      padRecordings.set(source, found);
+    }
+    return found;
+  };
+
   const recordingOf = (source: AudioSource) => {
     const key = source.channels[0] ?? source;
     let id = recordingIds.get(key);
@@ -519,7 +568,9 @@ export function createArrangementPlayer(models: {
         : undefined;
     if (head) {
       const held =
-        head.on === false ? undefined : placeInstrument(audio, head, input);
+        head.on === false
+          ? undefined
+          : placeInstrument(audio, head, input, padRecording);
       if (held) {
         engines.set(head.id, held.placed);
       }
@@ -929,6 +980,11 @@ export function createArrangementPlayer(models: {
     remeter();
     retune(list);
     rekey();
+    for (const strip of strips.values()) {
+      for (const placed of strip.engines.values()) {
+        placed.refresh?.();
+      }
+    }
     patch();
     compensate(ctx);
   };
