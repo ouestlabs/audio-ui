@@ -926,6 +926,7 @@ export const audioUi: RegistryItem[] = [
       "@audio-ui/knob",
       "@audio-ui/meter",
       "@audio-ui/timeline",
+      "@audio-ui/sortable-drag",
       "@shadcn/toggle",
       "@shadcn/toggle-group",
     ],

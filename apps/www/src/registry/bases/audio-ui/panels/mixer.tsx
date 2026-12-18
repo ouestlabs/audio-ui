@@ -1,12 +1,17 @@
 import { arm } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
   useCallback,
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ParameterDescriptor } from "@/engine/device";
@@ -15,6 +20,7 @@ import { createParameter, type Parameter } from "@/models/parameter";
 import { useParameter } from "@/models/react";
 import type { Levels, LevelsFrame } from "@/models/signal/levels";
 import {
+  groupsAround,
   laned,
   MAIN_TRACK,
   returnOfSend,
@@ -26,6 +32,7 @@ import { Fader } from "@/registry/bases/audio-ui/elements/fader";
 import { Knob } from "@/registry/bases/audio-ui/elements/knob";
 import { Meter } from "@/registry/bases/audio-ui/elements/meter";
 import { SWITCH_TONES } from "@/registry/bases/audio-ui/elements/timeline";
+import { startSortableDrag } from "@/registry/lib/sortable-drag";
 import { cn } from "@/registry/lib/utils";
 
 /** A switch of a strip: an equal share of its width. */
@@ -283,6 +290,7 @@ function StripLevel({ levels, volume }: { levels: Levels; volume: Parameter }) {
 function Strip({
   grouped,
   levels,
+  moves,
   onShowDevices,
   played,
   track,
@@ -292,6 +300,8 @@ function Strip({
   grouped: boolean;
   onShowDevices?: (track: string) => void;
   levels: Levels;
+  /** How its name moves it among the others: a return's stays. */
+  moves?: ChannelMoves;
   played: Played | undefined;
   track: Track;
   tracks: Tracks;
@@ -330,12 +340,13 @@ function Strip({
   return (
     <div
       aria-label={track.name}
-      className="flex w-20 shrink-0 flex-col items-center gap-2 border-e px-2 py-2 last:border-e-0"
+      className="flex w-20 shrink-0 flex-col items-center gap-2 border-e px-2 py-2 last:border-e-0 data-picked:bg-muted data-picked:ring-2 data-picked:ring-ring data-picked:ring-inset"
       data-kind={track.kind ?? "audio"}
+      data-picked={moves?.picked === track.id ? "" : undefined}
       data-slot="mixer-strip"
       role="group"
     >
-      <ChannelName onShowDevices={onShowDevices} track={track.id}>
+      <ChannelName moves={moves} onShowDevices={onShowDevices} track={track.id}>
         {track.name}
       </ChannelName>
       {grouped ? (
@@ -466,32 +477,298 @@ function Strip({
 /** A channel's name over it: with `onShowDevices`, a button that shows its track's devices. */
 function ChannelName({
   children,
+  moves,
   onShowDevices,
   track,
 }: {
   children: string;
+  moves?: ChannelMoves;
   onShowDevices?: (track: string) => void;
   track: string;
 }) {
-  const show = useCallback(
-    () => onShowDevices?.(track),
-    [onShowDevices, track]
+  const show = useCallback(() => {
+    // A press that dragged the channel was a move, not a press.
+    if (!moves?.dragged()) {
+      onShowDevices?.(track);
+    }
+  }, [moves, onShowDevices, track]);
+  const keyDown = useCallback(
+    (event: KeyboardEvent<HTMLButtonElement>) => moves?.keyDown(track, event),
+    [moves, track]
+  );
+  const pointerDown = useCallback(
+    (event: PointerEvent<HTMLButtonElement>) =>
+      moves?.pointerDown(track, event),
+    [moves, track]
   );
   const look = "w-full shrink-0 truncate text-center font-medium text-xs";
-  return onShowDevices ? (
+  if (!(onShowDevices || moves)) {
+    return <span className={look}>{children}</span>;
+  }
+  return (
     <button
-      aria-label={`${children}, its devices`}
+      aria-description={moves ? "Space picks it up to move it" : undefined}
+      aria-label={onShowDevices ? `${children}, its devices` : children}
       className={cn(
         look,
-        "rounded-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        "rounded-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+        moves && "cursor-grab"
       )}
+      data-channel={track}
+      data-part="channel-name"
+      onBlur={moves?.blur}
       onClick={show}
+      onKeyDown={keyDown}
+      onKeyUp={moves?.keyUp}
+      onPointerDown={pointerDown}
       type="button"
     >
       {children}
     </button>
-  ) : (
-    <span className={look}>{children}</span>
+  );
+}
+
+/** The channels a mixer shows, in its order: the tracks, then the returns; a folded group's tracks have none, they play into the group's. */
+const channelsOf = (list: readonly Track[]) => {
+  const away = tracksFoldedIn(list);
+  const shown = laned(list).filter((track) => !away.has(track.id));
+  return [
+    ...shown.filter((track) => track.kind !== "return"),
+    ...shown.filter((track) => track.kind === "return"),
+  ];
+};
+
+/** The channels that move: every one but the returns'. */
+const movableOf = (list: readonly Track[]) =>
+  channelsOf(list).filter((track) => track.kind !== "return");
+
+/** Whether `track` is `id` or one of the tracks in it, a group's. */
+const takenWith = (list: readonly Track[], id: string, track: Track) =>
+  track.id === id || groupsAround(list, track.id).includes(id);
+
+/**
+ * The place from 1 that `tracks.move` takes, for the track `id` and the
+ * tracks in it put before the channel `before`, or after the last track
+ * when there is none.
+ */
+const placeOf = (
+  list: readonly Track[],
+  id: string,
+  before: string | undefined
+) => {
+  const rest = list.filter((track) => !takenWith(list, id, track));
+  return before === undefined
+    ? rest.findLastIndex((track) => track.kind !== "return") + 2
+    : rest.findIndex((track) => track.id === before) + 1;
+};
+
+/** A move of a channel picked up from the keyboard: one gesture of the tracks, so one step of undo. */
+const PICKED = { reason: "move", source: "keyboard" } as const;
+/** How far up and left of the pointer a dragged channel's name sits. */
+const NAME_LEAD = 14;
+
+/** How a mixer's channels move by their names (MIX-017). */
+interface ChannelMoves {
+  blur: () => void;
+  /** Whether the last press dragged the channel, so it was no press. */
+  dragged: () => boolean;
+  ghost: RefObject<HTMLDivElement | null>;
+  keyDown: (track: string, event: KeyboardEvent<HTMLButtonElement>) => void;
+  keyUp: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  /** The name that follows the pointer, where it starts. */
+  lifted: { left: number; name: string; top: number } | null;
+  /** What the last step said, for a screen reader. */
+  message: string;
+  /** The channel picked up from the keyboard. */
+  picked: string | null;
+  pointerDown: (track: string, event: PointerEvent<HTMLButtonElement>) => void;
+}
+
+/**
+ * A channel moved by its name: dragged, the others slide aside and it lands
+ * where it is let go; or picked up with Space, moved with the arrows, Home
+ * and End, dropped with Space or Enter and put back with Escape, each step
+ * said. A group takes its tracks along. It moves the tracks, so the
+ * arrangement's rows move with it: there is one order.
+ */
+function useChannelMoves(
+  tracks: Tracks,
+  root: RefObject<HTMLDivElement | null>
+): ChannelMoves {
+  const [picked, setPicked] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const [lifted, setLifted] = useState<ChannelMoves["lifted"]>(null);
+  const ghost = useRef<HTMLDivElement>(null);
+  const holding = useRef<string | null>(null);
+  const moving = useRef(false);
+  const draggedRef = useRef(false);
+  const where = useCallback(
+    (id: string) => {
+      const movable = movableOf(tracks.get());
+      const name = tracks.trackOf(id)?.name ?? id;
+      const place = movable.findIndex((track) => track.id === id) + 1;
+      return `${name}, place ${place} of ${movable.length}`;
+    },
+    [tracks]
+  );
+  const release = useCallback(
+    (id: string, kept: boolean) => {
+      holding.current = null;
+      setPicked(null);
+      if (kept) {
+        tracks.end();
+      } else {
+        tracks.cancel();
+      }
+      setMessage(`${where(id)}, ${kept ? "dropped" : "put back"}.`);
+    },
+    [tracks, where]
+  );
+  // A move takes the channel's name out of the page and back: its focus goes back to it.
+  const step = useCallback(
+    (id: string, to: unknown) => {
+      moving.current = true;
+      tracks.move(id, to, PICKED);
+      setMessage(`${where(id)}.`);
+      requestAnimationFrame(() => {
+        root.current
+          ?.querySelector<HTMLElement>(
+            `[data-part="channel-name"][data-channel="${CSS.escape(id)}"]`
+          )
+          ?.focus();
+        moving.current = false;
+      });
+    },
+    [root, tracks, where]
+  );
+  const keyDown = useCallback(
+    (id: string, event: KeyboardEvent<HTMLButtonElement>) => {
+      if (holding.current !== id) {
+        if (event.key === " " && tracks.begin(PICKED)) {
+          event.preventDefault();
+          holding.current = id;
+          setPicked(id);
+          setMessage(
+            `${where(id)}, picked up. The arrows move it, Space drops it, Escape puts it back.`
+          );
+        }
+        return;
+      }
+      const list = tracks.get();
+      const first = movableOf(list).find(
+        (track) => !takenWith(list, id, track)
+      );
+      const to = {
+        ArrowDown: "down",
+        ArrowLeft: "up",
+        ArrowRight: "down",
+        ArrowUp: "up",
+        End: placeOf(list, id, undefined),
+        Home: placeOf(list, id, first?.id),
+      }[event.key];
+      if (to !== undefined) {
+        event.preventDefault();
+        step(id, to);
+      } else if (event.key === " " || event.key === "Enter") {
+        event.preventDefault();
+        release(id, true);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        release(id, false);
+      }
+    },
+    [release, step, tracks, where]
+  );
+  // Space is the channel's to pick up and drop: never a press of its name.
+  const keyUp = useCallback((event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === " ") {
+      event.preventDefault();
+    }
+  }, []);
+  // Leaving the channel drops it where it is.
+  const blur = useCallback(() => {
+    if (holding.current && !moving.current) {
+      release(holding.current, true);
+    }
+  }, [release]);
+  useEffect(
+    () => () => {
+      if (holding.current) {
+        tracks.end();
+      }
+    },
+    [tracks]
+  );
+  const pointerDown = useCallback(
+    (id: string, event: PointerEvent<HTMLButtonElement>) => {
+      draggedRef.current = false;
+      const row = root.current?.querySelector<HTMLElement>(
+        '[data-slot="mixer-channels"]'
+      );
+      const list = tracks.get();
+      const movable = movableOf(list);
+      const from = movable.findIndex((track) => track.id === id);
+      if (event.button !== 0 || !row || from === -1 || movable.length < 2) {
+        return;
+      }
+      const after = movable
+        .slice(from + 1)
+        .findIndex((track) => !takenWith(list, id, track));
+      const count = after === -1 ? movable.length - from : after + 1;
+      const rest = movable.filter(
+        (_, index) => index < from || index >= from + count
+      );
+      const { clientX, clientY } = event;
+      startSortableDrag({
+        axis: "x",
+        count,
+        event: event.nativeEvent,
+        free: true,
+        from,
+        ghost: () => ghost.current,
+        items: [
+          ...row.querySelectorAll<HTMLElement>(
+            ':scope > [data-slot="mixer-strip"]:not([data-kind="return"])'
+          ),
+        ],
+        // In the frame the channels settle, the new order is there: one without it would jump.
+        onEnd: (landed) =>
+          flushSync(() => {
+            setLifted(null);
+            if (landed !== null) {
+              tracks.move(id, placeOf(list, id, rest[landed]?.id), {
+                reason: "drag",
+                source: "pointer",
+              });
+            }
+          }),
+        onLift: () => {
+          draggedRef.current = true;
+          setLifted({
+            left: clientX - NAME_LEAD,
+            name: movable[from]?.name ?? id,
+            top: clientY - NAME_LEAD,
+          });
+        },
+        scroller: row,
+      });
+    },
+    [root, tracks]
+  );
+  const dragged = useCallback(() => draggedRef.current, []);
+  return useMemo(
+    () => ({
+      blur,
+      dragged,
+      ghost,
+      keyDown,
+      keyUp,
+      lifted,
+      message,
+      picked,
+      pointerDown,
+    }),
+    [blur, dragged, keyDown, keyUp, lifted, message, picked, pointerDown]
   );
 }
 
@@ -549,19 +826,16 @@ export function Mixer({
   tracks: Tracks;
 }) {
   const list = useSyncExternalStore(tracks.subscribe, tracks.get, tracks.get);
-  // The tracks of a folded group have no channel shown: they play into the group's.
-  const away = tracksFoldedIn(list);
-  const shown = laned(list).filter((track) => !away.has(track.id));
-  const ordered = [
-    ...shown.filter((track) => track.kind !== "return"),
-    ...shown.filter((track) => track.kind === "return"),
-  ];
-  const grouped = shown.some((track) => track.group !== undefined);
+  const ordered = channelsOf(list);
+  const grouped = ordered.some((track) => track.group !== undefined);
+  const root = useRef<HTMLDivElement>(null);
+  const moves = useChannelMoves(tracks, root);
   return (
     <div
       aria-label="Mixer"
       className="flex h-full min-h-0 w-full min-w-0"
       data-slot="mixer"
+      ref={root}
       role="group"
     >
       <div
@@ -573,6 +847,7 @@ export function Mixer({
             grouped={grouped}
             key={track.id}
             levels={levelsOf(track.id)}
+            moves={track.kind === "return" ? undefined : moves}
             onShowDevices={onShowDevices}
             played={played}
             track={track}
@@ -580,6 +855,22 @@ export function Mixer({
           />
         ))}
       </div>
+      <span aria-live="polite" className="sr-only">
+        {moves.message}
+      </span>
+      {moves.lifted
+        ? createPortal(
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed z-50 flex h-7 max-w-48 items-center rounded-md border bg-popover px-2.5 font-medium text-popover-foreground text-xs shadow-lg"
+              ref={moves.ghost}
+              style={{ left: moves.lifted.left, top: moves.lifted.top }}
+            >
+              <span className="truncate">{moves.lifted.name}</span>
+            </div>,
+            document.body
+          )
+        : null}
       <div
         aria-label="Main"
         className="flex w-20 shrink-0 flex-col items-center gap-2 border-s px-2 py-2"

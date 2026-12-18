@@ -3,8 +3,7 @@
 The audio engine's state, and the line of the interface that reports it.
 
 ### ENG-001 The engine line
-A line of the interface shows the engine's state (running, suspended, closed or interrupted), its sample rate, its output latency in milliseconds, and whether the project is saved.
-Status: partial: no render load yet (#999).
+A line of the interface shows the engine's state (running, suspended, closed or interrupted), its sample rate, its output latency in milliseconds, and whether the project is saved. Where the browser measures them, it also shows the render load, the share of each render quantum's time spent rendering (`renderCapacity`), and how many times the sound went short since the engine started (`playbackStats`), lit once there is one. A browser that measures neither shows neither.
 Test: apps/daw/test/browser/run.ts "ENG-001"
 
 ### ENG-002 Waking up

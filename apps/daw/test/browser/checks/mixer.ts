@@ -239,6 +239,81 @@ export const checks: Checks = {
       await mainReaches(page, -55, true);
     },
 
+  "MIX-017: a channel moves by its name, from the keys or dragged, its row with it, one step of undo":
+    async (browser) => {
+      const page = await open(browser);
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const channels = () =>
+        page
+          .locator('[data-slot="mixer-strip"]:not([data-kind="return"])')
+          .evaluateAll((strips) =>
+            strips.map((strip) => strip.getAttribute("aria-label")).join()
+          );
+      const rows = () =>
+        page.locator("[data-track-label]").evaluateAll((labels) =>
+          labels
+            .map((label) => label.textContent)
+            .filter(
+              (text) => !(text?.includes(" Reverb") || text?.includes(" Delay"))
+            )
+            .join()
+        );
+      const name = (track: string) =>
+        page.getByRole("button", { name: `${track}, its devices` });
+      const start = "1 MIDI,2 MIDI,3 Audio,4 Audio";
+      assert(
+        (await channels()) === start,
+        `the channels start ${await channels()}`
+      );
+      await name("3 Audio").focus();
+      await page.keyboard.press("Space");
+      await page.keyboard.press("ArrowLeft");
+      const moved = "1 MIDI,3 Audio,2 MIDI,4 Audio";
+      assert((await channels()) === moved, `a step left: ${await channels()}`);
+      await page.keyboard.press("Space");
+      await page
+        .locator('[data-slot="mixer"] [aria-live]')
+        .filter({ hasText: "3 Audio, place 2 of 4, dropped." })
+        .waitFor();
+      assert((await rows()) === moved, `the rows follow: ${await rows()}`);
+      await page.keyboard.press("ControlOrMeta+z");
+      assert((await channels()) === start, "one undo puts it back");
+      await name("4 Audio").focus();
+      await page.keyboard.press("Space");
+      await page.keyboard.press("Home");
+      assert(
+        (await channels()) === "4 Audio,1 MIDI,2 MIDI,3 Audio",
+        `Home takes it first: ${await channels()}`
+      );
+      await page.keyboard.press("Escape");
+      assert((await channels()) === start, "Escape puts it back");
+      const from = await name("1 MIDI").boundingBox();
+      const to = await name("3 Audio").boundingBox();
+      assert(from && to, "the names are there");
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + to.width, to.y + to.height / 2, {
+        steps: 12,
+      });
+      await page.mouse.up();
+      await page.waitForFunction(
+        () =>
+          [
+            ...document.querySelectorAll(
+              '[data-slot="mixer-strip"]:not([data-kind="return"])'
+            ),
+          ]
+            .map((strip) => strip.getAttribute("aria-label"))
+            .join() === "2 MIDI,3 Audio,1 MIDI,4 Audio"
+      );
+      assert(
+        (await page
+          .getByRole("tab", { name: "Mixer" })
+          .getAttribute("aria-selected")) === "true",
+        "a drag shows no devices"
+      );
+    },
+
   "MIX-022: a track's header meters what its channel plays, and a muted one reads nothing":
     async (browser) => {
       const page = await open(browser);
