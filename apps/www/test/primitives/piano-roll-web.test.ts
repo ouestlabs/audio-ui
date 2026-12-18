@@ -37,6 +37,7 @@ pianoRollSuite("custom elements", async (tree: PianoRollTree) => {
     "<audio-ui-piano-roll-marquee></audio-ui-piano-roll-marquee>" +
     "</audio-ui-piano-roll-grid>" +
     "<audio-ui-piano-roll-velocity-lane></audio-ui-piano-roll-velocity-lane>" +
+    '<audio-ui-piano-roll-velocity-lane level="chance"></audio-ui-piano-roll-velocity-lane>' +
     "</audio-ui-piano-roll>";
   const root = container.querySelector("audio-ui-piano-roll") as HTMLElement & {
     source?: unknown;

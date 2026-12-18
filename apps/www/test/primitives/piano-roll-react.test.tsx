@@ -33,6 +33,15 @@ pianoRollSuite("React", async (tree) => {
             {(note) => <PianoRoll.Velocity note={note} />}
           </PianoRoll.Notes>
         </PianoRoll.VelocityLane>
+        <PianoRoll.VelocityLane level="chance">
+          <PianoRoll.VelocityResizeHandle
+            aria-label="Resize chance lane"
+            level="chance"
+          />
+          <PianoRoll.Notes>
+            {(note) => <PianoRoll.Velocity level="chance" note={note} />}
+          </PianoRoll.Notes>
+        </PianoRoll.VelocityLane>
       </PianoRoll.Root>
     );
   });

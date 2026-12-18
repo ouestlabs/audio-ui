@@ -1,6 +1,8 @@
 import { createParts } from "@ui-sdk/web";
 import {
+  barKey,
   keyCalls,
+  type NoteLevel,
   type PianoRollApi,
   type PianoRollState,
   pianoRoll,
@@ -158,14 +160,16 @@ function drawParts(
         "audio-ui-piano-roll-velocity",
         view.notes.map((note) => String(note.id)),
         (key) => {
+          const value = barKey(level as NoteLevel, key);
           const bar = part("audio-ui-piano-roll-velocity", "note", key, {
             level,
+            value,
           });
           const holder = part(
             "audio-ui-piano-roll-velocity-input",
             "note",
             key,
-            { level }
+            { level, value }
           );
           const input = document.createElement("input");
           input.setAttribute("aria-label", `Note ${key}`);

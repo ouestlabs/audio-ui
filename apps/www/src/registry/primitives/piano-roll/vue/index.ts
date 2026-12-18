@@ -1,6 +1,11 @@
 import { createParts } from "@ui-sdk/vue/primitive";
 import { defineComponent, Fragment, h } from "vue";
-import { type Note as NoteValue, pianoRoll } from "@/primitives/piano-roll";
+import {
+  barKey,
+  type NoteLevel,
+  type Note as NoteValue,
+  pianoRoll,
+} from "@/primitives/piano-roll";
 
 /** Which element each part is. */
 const parts = createParts(pianoRoll, {
@@ -87,7 +92,7 @@ const Velocity = defineComponent(
   (
     props: {
       getAriaValueText?: (velocity: number) => string;
-      level?: string;
+      level?: NoteLevel;
       note: NoteValue;
     },
     { attrs, slots }
@@ -96,7 +101,12 @@ const Velocity = defineComponent(
       const { naming, rest } = nameOf(attrs);
       return h(
         parts.Velocity,
-        { ...rest, level: props.level, note: props.note.id } as never,
+        {
+          ...rest,
+          level: props.level,
+          note: props.note.id,
+          value: barKey(props.level, props.note.id),
+        } as never,
         {
           default: (scope: object) => [
             slots.default?.(scope),
@@ -105,6 +115,7 @@ const Velocity = defineComponent(
               getAriaValueText: props.getAriaValueText,
               level: props.level,
               note: props.note.id,
+              value: barKey(props.level, props.note.id),
             } as never),
           ],
         }

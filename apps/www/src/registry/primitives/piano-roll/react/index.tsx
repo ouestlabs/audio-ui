@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Note as NoteValue } from "@/primitives/piano-roll";
-import { pianoRoll } from "@/primitives/piano-roll";
+import { barKey, pianoRoll } from "@/primitives/piano-roll";
 
 const noop = () => undefined;
 
@@ -114,7 +114,10 @@ function NoteHandle({ edge, note, ...props }: NoteHandleProps) {
   return <Handle {...props} note={note.id} />;
 }
 
-type VelocityProps = Omit<ComponentProps<typeof parts.Velocity>, "note"> &
+type VelocityProps = Omit<
+  ComponentProps<typeof parts.Velocity>,
+  "note" | "value"
+> &
   Naming & {
     children?: ReactNode;
     getAriaValueText?: (velocity: number) => string;
@@ -133,7 +136,12 @@ function Velocity({
   ...props
 }: VelocityProps) {
   return (
-    <parts.Velocity {...props} level={level} note={note.id}>
+    <parts.Velocity
+      {...props}
+      level={level}
+      note={note.id}
+      value={barKey(level, note.id)}
+    >
       {children}
       <parts.VelocityInput
         aria-describedby={describedBy}
@@ -142,6 +150,7 @@ function Velocity({
         getAriaValueText={getAriaValueText}
         level={level}
         note={note.id}
+        value={barKey(level, note.id)}
       />
     </parts.Velocity>
   );
