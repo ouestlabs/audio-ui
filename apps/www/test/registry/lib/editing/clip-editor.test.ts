@@ -7,6 +7,7 @@ import {
   type ClipEngine,
   createClipEditor,
   edgesAfter,
+  movedBy,
   type Samples,
 } from "@/registry/lib/editing/clip-editor";
 import type { WaveformEdit } from "@/registry/primitives/waveform/core";
@@ -140,6 +141,60 @@ describe("createClipEditor", () => {
     expect(samplesOf(sources.source("beat"))).toBe(4 * RATE);
     expect(sequence.get()[0]).toMatchObject({ length: 8 });
     expect(sources.source("beat")).not.toHaveProperty("edits");
+  });
+
+  test("a process of the engine's list is made over the selection, or what the clip plays, its edges scaled with what it lengthens, one step", async () => {
+    const { editor, history, sequence, sources } = setup();
+    const scripts: string[] = [];
+    // A stretch of a second made twice as long: the sound a second longer.
+    editor.connect({
+      audition: () => undefined,
+      remove: () => undefined,
+      render: (script) => {
+        scripts.push(script);
+        const longer = script.includes(".stretch(2, { at: 1, d: 1 })") ? 1 : 0;
+        return Promise.resolve({
+          channels: [new Float32Array((4 + longer) * RATE)],
+          rate: RATE,
+        });
+      },
+      scrub: () => undefined,
+    });
+    editor.selected([1, 2]);
+    expect(await editor.process("stretch", [2])).toMatchObject({ ok: true });
+    expect(scripts[0]).toEndWith(".stretch(2, { at: 1, d: 1 })");
+    expect(sources.source("beat")).toMatchObject({
+      edits: [{ label: "Stretch 2×", type: "calls" }],
+    });
+    // Four seconds become five: the clip that played them all still does.
+    expect(sequence.get()[0]).toMatchObject({ length: 10, offset: 0 });
+    // With nothing selected, what the clip plays: at its first values.
+    editor.selected(null);
+    await editor.process("reverse");
+    expect(scripts[1]).toEndWith(".reverse({ at: 0, d: 5 })");
+    expect(sequence.get()[0]).toMatchObject({ length: 10 });
+    expect(await editor.process("denoise")).toMatchObject({ ok: false });
+    history.undo();
+    history.undo();
+    expect(sequence.get()[0]).toMatchObject({ length: 8 });
+    expect(sources.source("beat")).not.toHaveProperty("edits");
+  });
+
+  test("a process that leaves the length moves nothing; one that changes it scales its stretch", () => {
+    const edit = {
+      calls: ["speed(2, { at: 1, d: 2 })"],
+      label: "Speed 2×",
+      range: [1, 3] as const,
+      track: null,
+      type: "calls" as const,
+    };
+    expect(movedBy(edit, 4, 4)).toBeNull();
+    expect(movedBy(edit, 4, 3)).toMatchObject({
+      mode: "stretch",
+      range: [1, 3],
+      to: 2,
+      type: "length",
+    });
   });
 
   test("a sound another clip plays too is copied for the clip edited, in the same step", async () => {

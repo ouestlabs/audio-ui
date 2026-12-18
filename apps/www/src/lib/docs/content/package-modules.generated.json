@@ -4028,9 +4028,14 @@
         "summary": "What a clip plays: a sound, or notes."
       },
       {
+        "kind": "interface",
+        "name": "SoundCalls",
+        "summary": "An edit of the engine's own list over a stretch of a sound: its calls, as a script of the engine writes them (`reverse({ at: 1, d: 2 })`)."
+      },
+      {
         "kind": "type",
         "name": "SoundEdit",
-        "summary": "An edit made to a sound, as a waveform asks it: a paste carries what it puts in, as a script of the engine."
+        "summary": "An edit made to a sound, as a waveform asks it or the engine's list names it: a paste carries what it puts in, as a script of the engine."
       },
       {
         "kind": "interface",

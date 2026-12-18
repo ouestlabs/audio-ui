@@ -13,6 +13,7 @@ import {
 } from "@/models/sources";
 import {
   type Audio,
+  type CallEdit,
   clipOf,
   createGuides,
   cuesBy,
@@ -20,6 +21,9 @@ import {
   edited,
   gainLineOf,
   handAfter,
+  listedEdit,
+  listedEditOf,
+  pressedValues,
 } from "@/registry/lib/editing/audio-editor";
 import {
   createAudition,
@@ -181,6 +185,28 @@ const listenedTo = ({ channels, rate }: AudioSource) => {
 };
 
 /**
+ * How an edit of the engine's list moves the sound, once made of `before`
+ * seconds into `after`: what was after its stretch comes as much sooner or
+ * later, and what was in it is scaled with it. `null` when its length stays.
+ */
+export function movedBy(
+  { range }: CallEdit,
+  before: number,
+  after: number
+): WaveformEdit | null {
+  const [start, end] = range;
+  return after === before
+    ? null
+    : {
+        mode: "stretch",
+        range,
+        to: Math.max(start, end + after - before),
+        track: null,
+        type: "length",
+      };
+}
+
+/**
  * Where a clip's edges are in its sound once `edit` is made, a sound `length`
  * seconds long then: on the same moments, a step long at least. Its offset
  * and length, in beats.
@@ -240,6 +266,8 @@ export function createClipEditor(options: {
   };
   let engine: ClipEngine | null = null;
   let making = false;
+  /** The stretch selected in the waveform, which a process is made over; `null` for none. */
+  let selection: readonly [number, number] | null = null;
   /** What was copied, as a script of the sound it was copied from. */
   let copied = "";
   const changed = new Set<() => void>();
@@ -329,7 +357,7 @@ export function createClipEditor(options: {
     using: ClipEngine,
     clip: Item,
     source: AudioSource,
-    edit: WaveformEdit,
+    edit: WaveformEdit | CallEdit,
     by: string
   ): Promise<ModelCallResult> => {
     const made: SoundEdit =
@@ -354,17 +382,27 @@ export function createClipEditor(options: {
         ok: false,
       };
     }
+    const moved =
+      edit.type === "calls"
+        ? movedBy(
+            edit,
+            durationOf(source),
+            (samples.channels[0]?.length ?? 0) / samples.rate
+          )
+        : edit;
     const done = commit(
       clip,
       source,
       {
         base,
         channels: samples.channels,
-        cues: markersAfter(source.cues ?? [], edit, durationOf(source)),
+        cues: moved
+          ? markersAfter(source.cues ?? [], moved, durationOf(source))
+          : source.cues,
         edits,
         rate: samples.rate,
       },
-      edit,
+      moved,
       by
     );
     if (done.ok) {
@@ -374,7 +412,7 @@ export function createClipEditor(options: {
   };
 
   const ask = async (
-    edit: WaveformEdit,
+    edit: WaveformEdit | CallEdit,
     by: string
   ): Promise<ModelCallResult> => {
     const now = shown();
@@ -459,10 +497,42 @@ export function createClipEditor(options: {
     return value;
   };
 
+  /** Has the engine make its list's edit `name` at `values`, its first by default, over the selection, or what the clip plays: its loop, or its stretch. */
+  const process = (
+    name: string,
+    values?: readonly (number | string)[],
+    by = "pointer"
+  ): Promise<ModelCallResult> => {
+    const asked = listedEdit(name);
+    const now = sound();
+    if (!asked || asked.learns) {
+      return Promise.resolve({
+        error: `"${name}" is no edit of the engine's list made from a menu.`,
+        ok: false,
+      });
+    }
+    if (!now) {
+      return Promise.resolve({
+        error: "The clip view shows no sound to edit.",
+        ok: false,
+      });
+    }
+    return ask(
+      listedEditOf(asked, values ?? pressedValues(asked), {
+        caret: 0,
+        channels: now.channels.length,
+        duration: now.duration,
+        selection: selection ?? now.loop ?? now.window,
+      }),
+      by
+    );
+  };
+
   let look = FIRST_LOOK;
 
   const stops = [
     clipView.subscribe(() => {
+      selection = null;
       clearMarks();
       tell();
     }),
@@ -533,6 +603,11 @@ export function createClipEditor(options: {
         engine.scrub(time, details, now.source);
       }
     },
+    process,
+    /** Keeps the stretch selected in the waveform, which a process is made over: `null` for none. */
+    selected: (range: readonly [number, number] | null) => {
+      selection = range;
+    },
     /** What the waveform draws: the clip shown's sound, its cues, its silences and its gain line, and the stretch it plays. */
     sound,
     subscribe: (listener: () => void) => {
@@ -581,6 +656,7 @@ export function editorPropsOf(editor: ClipEditor) {
       editor.turn({ frequencyScale }),
     onGuidesChange: editor.guides.set,
     onScrub: editor.scrub,
+    onSelectionChange: editor.selected,
     onSpectrogramLookChange: (spectrogramLook: WaveformSpectrogramLook) =>
       editor.turn({ spectrogramLook }),
     onViewChange: (view: WaveformViewKind) => editor.turn({ view }),
