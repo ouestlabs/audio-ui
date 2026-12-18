@@ -19,6 +19,8 @@ export const appShortcuts = {
   detailView: "",
   deviceView: "mod+alt+4",
   export: "mod+shift+r",
+  // Ctrl on every system, as the reference has it.
+  follow: "ctrl+shift+f",
   library: "mod+alt+b",
   loopSelection: "mod+l",
   midiTrack: "ctrl+shift+t",
@@ -258,6 +260,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
         detailView: "Switch between the clip view and the devices",
         mixer: "Show or hide the mixer",
         library: "Show or hide the library",
+        follow: "Follow the playhead, or stop following it",
       }),
     ],
   },

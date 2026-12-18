@@ -22,6 +22,7 @@ import { createTimeCommands } from "@/lib/models/time-commands";
 import { createTracks, lanesFor, type Track } from "@/lib/models/tracks";
 import { createTransport, type Loop, loopOf } from "@/lib/models/transport";
 import { createView } from "@/lib/models/view";
+import { createFollow } from "@/lib/models/view/follow";
 import {
   createClipEditor,
   createSoundEngine,
@@ -68,6 +69,8 @@ export function createArrangementSession(options: {
   data: ArrangementData;
   /** What each device on a track is, so its automation can be of its parameters: `describeDevice` for the library. */
   describe?: DescribeParameters;
+  /** Whether the view follows the playhead at first (TRN-014). @default false */
+  follow?: boolean;
   /** The width of the track headers in a timeline `width` px wide, what the lanes start after. */
   header?: (width: number) => number;
   /** What a recording takes in. */
@@ -281,6 +284,13 @@ export function createArrangementSession(options: {
     transport,
   });
   const made = recording;
+  // The view turns with the playhead while it plays, until a scroll or an edit by hand.
+  const follow = createFollow({
+    edited: [sequence, points],
+    on: options.follow,
+    transport,
+    view,
+  });
 
   return {
     automation,
@@ -308,6 +318,7 @@ export function createArrangementSession(options: {
     division,
     edges,
     editor,
+    follow,
     history,
     markers,
     meter,
@@ -335,6 +346,7 @@ export function createArrangementSession(options: {
         agent.register(time),
         agent.register(division),
         agent.register(view),
+        agent.register(follow),
         agent.register(tracks),
         agent.register(takes),
         agent.register(automation),

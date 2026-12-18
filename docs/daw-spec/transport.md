@@ -58,9 +58,8 @@ The position reads in bars, beats and sixteenths, from 1.
 Test: apps/www/src/registry/lib/models/meter/meter.test.ts "names the bars through a change"; apps/daw/test/browser/run.ts "TRN-001"
 
 ### TRN-014 Follow
-With Follow on, the view scrolls to keep the playhead in sight. It pauses on an edit or a scroll by hand, and comes back when playback starts or stops.
-Status: planned (#999).
-Test: none yet (#999)
+With Follow on, the view scrolls to keep the playhead in sight: once the playhead leaves the window, the window turns to put it near its start. It pauses on an edit or a scroll by hand, and comes back when playback starts or stops. Follow is on in a new session of the workstation, switched in the View menu or with Ctrl+Shift+F.
+Test: apps/www/src/registry/lib/models/view/follow.test.ts "TRN-014"; apps/daw/test/browser/run.ts "TRN-014"
 
 ### TRN-016 Metronome
 With the metronome on, a click sounds on each beat of the signature in force, the first of a bar higher, in time with the sound, and through a loop. Turning it on or off while playing takes effect at the next click. An export has none.

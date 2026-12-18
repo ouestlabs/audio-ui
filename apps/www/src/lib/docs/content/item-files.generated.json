@@ -1071,6 +1071,7 @@
   ],
   "models-view": [
     "lib/models/view/fold.ts",
+    "lib/models/view/follow.ts",
     "lib/models/view/index.ts"
   ],
   "models-vue": [
