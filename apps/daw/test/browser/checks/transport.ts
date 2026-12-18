@@ -135,9 +135,10 @@ export const checks: Checks = {
       const there = await placeOn(page, "track-4", 0);
       await page.mouse.click(there.x, there.y);
       // About a bar in view: each press shows a fifth less.
-      for (let times = 0; times < 20; times += 1) {
-        await page.keyboard.press("=");
-      }
+      await Array.from({ length: 20 }).reduce<Promise<void>>(
+        (pressed) => pressed.then(() => page.keyboard.press("=")),
+        Promise.resolve()
+      );
       await page.waitForTimeout(300);
       const viewport = page.locator("[data-slot=timeline-viewport]");
       const left = () => viewport.evaluate((view) => view.scrollLeft);
@@ -163,7 +164,7 @@ export const checks: Checks = {
       assert(held < 20, `scrolled by hand, the view moved on to ${held}`);
       await page.getByRole("button", { exact: true, name: "Stop" }).click();
       await page.getByRole("menuitem", { exact: true, name: "View" }).click();
-      const follow = page.getByRole("menuitemcheckbox", { name: /Follow/ });
+      const follow = page.getByRole("menuitemcheckbox", { name: "Follow" });
       assert(
         (await follow.getAttribute("aria-checked")) === "true",
         "Follow is on"
