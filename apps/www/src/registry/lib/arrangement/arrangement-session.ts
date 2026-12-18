@@ -7,7 +7,7 @@ import { createTimeAxis } from "@/models/axis";
 import type { DescribeParameters } from "@/models/chain/parameters";
 import { createClipView } from "@/models/clip-view";
 import { createClipboard } from "@/models/clipboard";
-import { createClips } from "@/models/clips";
+import { createClips, EDGE_FADE, withEdgeFades } from "@/models/clips";
 import { createGrid } from "@/models/grid";
 import { createModelHistory } from "@/models/history";
 import { createMarkers, type Marker } from "@/models/markers";
@@ -97,8 +97,21 @@ export function createArrangementSession(options: {
       length: data.length,
       step,
     },
-    { items: data.clips ?? [], places: meter }
+    {
+      items: data.clips ?? [],
+      // A clip of sound laid down is faded at its edges, so it starts and stops without a click.
+      laid: (item) =>
+        sources.kindOf(item as Item) === "audio"
+          ? withEdgeFades(item, edgeFade)
+          : item,
+      places: meter,
+    }
   );
+  /** The fade of an edge a clip of sound is laid down or cut with, in beats: 4 ms at the tempo there (CLP-006). */
+  const edgeFade = (at: number) => {
+    const bpm = transport.tempo.get() as number;
+    return meter.beatAtSeconds(meter.secondsAt(at, bpm) + EDGE_FADE, bpm) - at;
+  };
   const transport = createTransport({
     meter,
     returns: true,
@@ -203,6 +216,7 @@ export function createArrangementSession(options: {
     clipboard,
     loopOf: sources.loopOf,
     places: meter,
+    edgeFade,
     selection: selected,
     sequence,
     soundOf: (clip) => sources.kindOf(clip) !== "midi",

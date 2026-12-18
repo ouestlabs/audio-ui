@@ -283,6 +283,21 @@ export const checks: Checks = {
       await page.keyboard.press("ControlOrMeta+z");
       await clipsAre(page, "track-1", "0+32");
     },
+  "CLP-006: a sound laid down is faded 4 ms at each edge": async (browser) => {
+    const page = await open(browser);
+    await dropChord(page, '[data-track="track-1"]', "chord", 20);
+    await clipsAre(page, "track-1", "0+32");
+    const [into, out] = await Promise.all(
+      ["chord fade in", "chord fade out"].map(async (name) =>
+        Number(await page.getByRole("slider", { name }).inputValue())
+      )
+    );
+    // A hundredth of a beat or less, at the tempo of the set.
+    assert(
+      [into, out].every((each) => each > 0 && each < 0.02),
+      `the fades are ${into} and ${out} beats long`
+    );
+  },
   "CLP-023: a clip's fade handles sit under its name, and dragged they draw its fades over its body":
     async (browser) => {
       const page = await open(browser);
@@ -322,12 +337,11 @@ export const checks: Checks = {
       );
       await page.keyboard.press("ControlOrMeta+z");
       await page.waitForTimeout(100);
-      assert(
-        Number(
-          await page.getByRole("slider", { name: "chord fade in" }).inputValue()
-        ) === 0,
-        "one undo takes it back"
+      const back = Number(
+        await page.getByRole("slider", { name: "chord fade in" }).inputValue()
       );
+      // Laid down, it had its 4 ms (CLP-006), a hundredth of a beat or less.
+      assert(back > 0 && back < 0.02, `one undo takes it back, to ${back}`);
     },
   "CLP-024: the clip view zooms in to the samples, and still draws the sound":
     async (browser) => {

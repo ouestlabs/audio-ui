@@ -3099,6 +3099,16 @@
       },
       {
         "kind": "const",
+        "name": "EDGE_FADE",
+        "summary": "The fade a clip of sound gets at an edge laid down or cut, in seconds (CLP-006)."
+      },
+      {
+        "kind": "const",
+        "name": "withEdgeFades",
+        "summary": "A clip of sound laid down: each edge with no fade of its own gets the one `fade` gives at its place, in beats, no longer than half the clip (CLP-006)."
+      },
+      {
+        "kind": "const",
         "name": "GAIN_RANGE",
         "summary": "The gain a clip may have of its own, in dB."
       },

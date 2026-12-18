@@ -63,13 +63,24 @@ export const wearable = (wanted: unknown): wanted is ClipColor | OwnColor =>
 /**
  * The piece of a clip from `from` to `to`, two beats of the arrangement, its
  * source following the cut: a reversed one plays it from the other end. A fade
- * stays with the edge it is on.
+ * stays with the edge it is on; an edge the cut makes gets the fade `cut`
+ * gives at its place, in beats, no longer than half the piece (CLP-006), and
+ * none without it.
  */
-export function pieceOf(item: Item, from: number, to: number): Item {
+export function pieceOf(
+  item: Item,
+  from: number,
+  to: number,
+  cut?: (at: number) => number
+): Item {
   const end = item.start + item.length;
   const start = Math.max(from, item.start);
   const stop = Math.min(to, end);
   const length = stop - start;
+  const made = (at: number) =>
+    cut
+      ? { [at === start ? "fadeIn" : "fadeOut"]: Math.min(cut(at), length / 2) }
+      : {};
   const played = item.reversed ? end - stop : start - item.start;
   const { crossfade, ...rest } = item;
   return {
@@ -83,6 +94,8 @@ export function pieceOf(item: Item, from: number, to: number): Item {
     ...(item.fadeOut
       ? { fadeOut: stop < end ? 0 : Math.min(item.fadeOut, length) }
       : {}),
+    ...(start > item.start ? made(start) : {}),
+    ...(stop < end ? made(stop) : {}),
     length,
     offset: (item.offset ?? 0) + played,
     start,
@@ -340,6 +353,10 @@ export function createSequence(
     items?: readonly Item[];
     /** What tells it its places' length may have changed, as a meter's `subscribe` does: the change is told to its listeners, so a step grid draws its steps again. */
     lengthChanges?: (listener: () => void) => () => void;
+    /** What an item an edit adds becomes: a clip of sound laid down gets the fades of its edges (CLP-006). A list put in place (`set`), an undo's, is kept as it is. */
+    laid?: (
+      item: Omit<Item, "id"> & { id?: string }
+    ) => Omit<Item, "id"> & { id?: string };
     /** What names a place in bars: a meter's, through its changes. */
     places?: Places;
   } = {}
@@ -606,8 +623,17 @@ export function createSequence(
       ? { added: result.added, count: items.length, ok: true }
       : { count: items.length, ok: true };
   };
+  const { laid } = options;
   const edit = (edits: readonly Edit[], origin: ChangeOrigin = {}) =>
-    apply(edits, origin, true);
+    apply(
+      laid
+        ? edits.map((each) =>
+            each.type === "add" ? { item: laid(each.item), type: "add" } : each
+          )
+        : edits,
+      origin,
+      true
+    );
 
   /** What a clip says of itself when it is not as it came: its colour, that it is silent, backwards or joined. */
   const dressOf = (item: Item) => ({
