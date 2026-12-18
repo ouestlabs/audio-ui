@@ -33,7 +33,12 @@ export interface TimelineOptions {
 
 /** What the suite asks a framework to render, besides the timeline itself. */
 export interface TimelineTree {
-  clip?: { clip: string; defaultValue: ClipValue; label?: string };
+  clip?: {
+    clip: string;
+    defaultFade?: number;
+    defaultValue: ClipValue;
+    label?: string;
+  };
   lane?: { seekable?: boolean };
   mark?: { movable?: boolean; value: number };
   options: TimelineOptions & {
@@ -601,6 +606,48 @@ export function timelineSuite(framework: string, mount: MountTimeline) {
         await p.act(() => key(input, "Enter"));
         expect(p.clips.at(-1)?.[0].fadeInShape).toBe("fast");
         p.unmount();
+      });
+
+      test("Delete on a fade puts it back to its default, half the clip at most, and with none takes it away", async () => {
+        const p = await render(mount, {
+          clip: {
+            clip: "a",
+            defaultFade: 4,
+            defaultValue: { ...value, fadeIn: 9, fadeOut: 3 },
+            label: "Clip",
+          },
+          lane: {},
+        });
+        await p.act(() => key(p.inputOf(p.part("clipFadeInInput")), "Delete"));
+        expect(p.clips.at(-1)?.[0].fadeIn).toBe(4);
+        p.unmount();
+        const short = await render(mount, {
+          clip: {
+            clip: "a",
+            defaultFade: 4,
+            defaultValue: { ...value, fadeOut: 1, length: 6 },
+            label: "Clip",
+          },
+          lane: {},
+        });
+        await short.act(() =>
+          key(short.inputOf(short.part("clipFadeOutInput")), "Backspace")
+        );
+        expect(short.clips.at(-1)?.[0].fadeOut).toBe(3);
+        short.unmount();
+        const none = await render(mount, {
+          clip: {
+            clip: "a",
+            defaultValue: { ...value, fadeIn: 9 },
+            label: "Clip",
+          },
+          lane: {},
+        });
+        await none.act(() =>
+          key(none.inputOf(none.part("clipFadeInInput")), "Delete")
+        );
+        expect(none.clips.at(-1)?.[0].fadeIn).toBe(0);
+        none.unmount();
       });
 
       test("has an input that names it and moves it from the keyboard, and Delete asks for its removal", async () => {

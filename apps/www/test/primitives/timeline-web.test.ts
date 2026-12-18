@@ -36,7 +36,7 @@ timelineSuite("custom elements", async (tree: TimelineTree) => {
         "</audio-ui-timeline-region>"
       : "") +
     (tree.clip
-      ? `<audio-ui-timeline-clip clip='${tree.clip.clip}' default-value='${JSON.stringify(tree.clip.defaultValue)}' ${tree.clip.label ? `aria-label='${tree.clip.label}'` : ""}>` +
+      ? `<audio-ui-timeline-clip clip='${tree.clip.clip}' default-value='${JSON.stringify(tree.clip.defaultValue)}' ${tree.clip.defaultFade === undefined ? "" : `default-fade='${tree.clip.defaultFade}'`} ${tree.clip.label ? `aria-label='${tree.clip.label}'` : ""}>` +
         `<audio-ui-timeline-clip-header clip='${tree.clip.clip}'></audio-ui-timeline-clip-header>` +
         `<audio-ui-timeline-clip-fade-in clip='${tree.clip.clip}'></audio-ui-timeline-clip-fade-in>` +
         `<audio-ui-timeline-clip-fade-out clip='${tree.clip.clip}'></audio-ui-timeline-clip-fade-out>` +

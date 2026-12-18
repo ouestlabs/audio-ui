@@ -33,6 +33,10 @@ export interface Settings {
   mutedMidi: readonly string[];
   /** The audio output, by device id: empty for the system's. */
   output: string;
+  /** Whether the notes played go into the MIDI clips they are played over (REC-009). */
+  overdub: boolean;
+  /** The grid the notes recorded start on, in beats: 0 for none (REC-009). */
+  recordQuantize: number;
   /** The keys the user gave commands, only those that differ (KEY-035). */
   shortcuts: ShortcutChanges;
   /** Whether a file dropped in is warped in time with the song when its tempo can be told (CLP-019). */
@@ -45,6 +49,8 @@ const DEFAULTS: Settings = {
   latency: "interactive",
   mutedMidi: [],
   output: "",
+  overdub: false,
+  recordQuantize: 0,
   shortcuts: {},
   warpOnImport: true,
 };

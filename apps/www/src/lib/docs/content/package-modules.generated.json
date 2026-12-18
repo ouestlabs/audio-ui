@@ -3727,6 +3727,16 @@
       },
       {
         "kind": "function",
+        "name": "quantized",
+        "summary": "Notes started on the grid `step`, each as long as it was held, kept between `at` and `end`; as played with no step."
+      },
+      {
+        "kind": "function",
+        "name": "gapsOf",
+        "summary": "Notes over no clip, in the gaps between the clips starting at `starts`: a take each, from its first note to the end of the pass, or of its last note when that is later, cut where the next clip starts, so it covers none."
+      },
+      {
+        "kind": "function",
         "name": "placeOf",
         "summary": "Where a recording begun at `position` takes its passes, `beat` the beats a sample lasts: from the position, or with punch in from the loop's start, the samples up to it (or round the loop to it) passed over; each pass to the loop's end when it loops or punches out there, else on and on."
       },
@@ -4357,6 +4367,11 @@
         "kind": "const",
         "name": "sendsFor",
         "summary": "A send to each return track of `list`, in dB, off until it is raised: what every track but a return can send."
+      },
+      {
+        "kind": "const",
+        "name": "noOutput",
+        "summary": "Whether a track makes no sound of its own: a MIDI track with no instrument among its devices."
       },
       {
         "kind": "const",

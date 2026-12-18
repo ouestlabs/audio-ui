@@ -61,6 +61,8 @@ export interface ClipRef {
 export interface ClipProps extends ClipRef {
   /** Whether every press is reported, as one with Shift, Cmd or Ctrl held is. @default false */
   additive?: boolean;
+  /** Where Delete or Backspace on a fade's handle puts the fade back, in the timeline's units, half the clip at most. @default 0, which takes the fade away */
+  defaultFade?: number;
   defaultSelected?: boolean;
   defaultValue?: ClipValue;
   disabled?: boolean;
@@ -297,6 +299,7 @@ export function createClipApi(
       }
       const options = {
         additive: own.additive ?? false,
+        defaultFade: own.defaultFade,
         defaultSelected: own.defaultSelected ?? false,
         defaultValue: own.defaultValue,
         disabled: state.view.disabled || Boolean(own.disabled),
@@ -528,7 +531,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
           }
           if (controller.edgeKeyDown(target, event)) {
             event.preventDefault();
-            // Delete took the fade away: it is not for the clip, or the page, to remove anything too.
+            // Delete set the fade back: it is not for the clip, or the page, to remove anything too.
             if (
               (edge === "in" || edge === "out") &&
               (event.key === "Delete" || event.key === "Backspace")
@@ -757,6 +760,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
       props: {
         additive: "boolean",
         clip: "key",
+        defaultFade: "number",
         defaultSelected: "boolean",
         defaultValue: "value",
         disabled: "boolean",

@@ -10,6 +10,7 @@ import { createTransport } from "../transport";
 import {
   createNoteRecording,
   createRecording,
+  gapsOf,
   type NoteEvent,
   type NoteInput,
   phaseOf,
@@ -77,6 +78,10 @@ function fakeNotes() {
 }
 
 /** Eight bars: the drums an audio track, armed, the keys a MIDI one; with `notes` false, no MIDI input. */
+/** A beat to the thousandth, as a clock's steps leave it. */
+const roundedBeat = (beat: number | undefined) =>
+  Math.round((beat ?? 0) * 1000) / 1000;
+
 function song(
   options: {
     armed?: string[];
@@ -672,7 +677,9 @@ describe("recording", () => {
     expect(recording.agent.read()).toEqual({
       armed: ["Drums"],
       offset: "0 ms",
+      overdub: false,
       passes: 0,
+      quantize: 0,
       recording: false,
     });
     expect(recording.agent.call("offset", [12.5], AGENT)).toEqual({
@@ -741,6 +748,107 @@ describe("recording", () => {
     history.undo();
     expect(takeLanes("keys")).toEqual([]);
     expect(lane("keys")).toEqual([]);
+  });
+
+  it("REC-009: with record quantization, each note starts on the grid as it is written, as long as it was held", async () => {
+    const { later, notesOf, played, recording, takeLanes, transport } = song({
+      armed: ["keys"],
+    });
+    expect(recording.agent.call("quantize", [0.5], AGENT)).toMatchObject({
+      ok: true,
+      quantize: 0.5,
+    });
+    expect(recording.setQuantize(8).ok).toBe(false);
+    transport.seek(4);
+    recording.record();
+    await started();
+    later(0.15);
+    played.press(60, 0.5);
+    later(0.2);
+    played.release(60);
+    later(0.15);
+    recording.stop();
+    const [take] = takeLanes("keys");
+    expect(
+      notesOf(take as string)?.map((note) => note.map(roundedBeat))
+    ).toEqual([[60, 0.5, 0.4, 0.5]]);
+  });
+
+  it("REC-009: with overdub, the notes played go into the MIDI clip they are played over, and those over none make a take there, one step", async () => {
+    const riff: Item = {
+      id: "riff",
+      lane: "keys",
+      length: 4,
+      source: "riff-notes",
+      start: 4,
+    };
+    const {
+      history,
+      lane,
+      later,
+      played,
+      recording,
+      sources,
+      takeLanes,
+      transport,
+    } = song({ armed: ["keys"], items: [riff] });
+    sources.add({
+      id: "riff-notes",
+      kind: "midi",
+      length: 4,
+      notes: [{ id: "n1", lane: "60", length: 1, start: 0, velocity: 0.5 }],
+    });
+    expect(recording.agent.call("overdub", [true], AGENT).ok).toBe(true);
+    transport.seek(4);
+    recording.record();
+    await started();
+    later(0.5);
+    played.press(67, 0.7);
+    later(0.5);
+    played.release(67);
+    later(1.5);
+    played.press(72, 0.9);
+    later(0.25);
+    played.release(72);
+    later(0.25);
+    recording.stop();
+    const notes = () =>
+      (sources.source("riff-notes") as MidiSource).notes.map((note) =>
+        [Number(note.lane), note.start, note.length].map(roundedBeat)
+      );
+    expect(notes()).toEqual([
+      [60, 0, 1],
+      [67, 1, 1],
+    ]);
+    // The note past the clip's end is a take of its own, from where it was played to the end of the pass, the clip left whole.
+    expect(takeLanes("keys")).toHaveLength(1);
+    expect(
+      lane("keys").map(([start, length]) => [
+        roundedBeat(start as number),
+        roundedBeat(length as number),
+      ])
+    ).toEqual([
+      [4, 4],
+      [9, 1],
+    ]);
+    history.undo();
+    expect(notes()).toEqual([[60, 0, 1]]);
+    expect(takeLanes("keys")).toEqual([]);
+  });
+
+  it("REC-009: with overdub, the notes over no clip make a take in each gap, cut where the next clip starts", () => {
+    const note = (start: number, end: number) => ({
+      end,
+      pitch: 60,
+      start,
+      velocity: 1,
+    });
+    expect(
+      gapsOf([note(9, 9.5), note(1, 3), note(2, 2.5)], [2.5, 4], 10)
+    ).toEqual([
+      { at: 1, end: 2.5, notes: [note(1, 3), note(2, 2.5)] },
+      { at: 9, end: 10, notes: [note(9, 9.5)] },
+    ]);
   });
 
   it("writes nothing of a pass with no note played", async () => {

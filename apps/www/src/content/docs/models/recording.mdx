@@ -4,3 +4,14 @@ description: "Recording: the tracks armed, the count-in and the punch, the sampl
 ---
 
 <Module from="@/lib/models/recording" />
+
+## Usage
+
+```ts
+recording.setQuantize(0.25); // the notes played start on 16ths, each as long as it was held
+recording.setOverdub(true); // the notes go into the MIDI clips they are played over
+recording.record();
+```
+
+- With overdub, the notes played over a MIDI clip are added to its notes, a clip that plays a source another plays made its own first; the notes over no clip make a take of their own in each gap between the clips, so no clip is covered.
+- `setQuantize` takes a grid in beats, from 0 (none) to 4. Both apply from the next pass written, and an agent sets them with its `overdub` and `quantize` actions.

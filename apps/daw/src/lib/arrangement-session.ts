@@ -69,6 +69,8 @@ export function createArrangementSession(options: {
   data: ArrangementData;
   /** What each device on a track is, so its automation can be of its parameters: `describeDevice` for the library. */
   describe?: DescribeParameters;
+  /** The devices a new track starts with, by its id and kind: a MIDI track's instrument. @default none */
+  devicesOf?: Parameters<typeof createTracks>[0]["devicesOf"];
   /** Whether the view follows the playhead at first (TRN-014). @default false */
   follow?: boolean;
   /** The width of the track headers in a timeline `width` px wide, what the lanes start after. */
@@ -81,6 +83,8 @@ export function createArrangementSession(options: {
   parameters?: readonly ParameterDescriptor[];
   /** How a note played or edited in the clip view is heard: through its track, as a key played live. */
   play?: Parameters<typeof createClipView>[0]["play"];
+  /** Whether a MIDI track with no instrument has no output: no volume, pan or sends, their values kept (MIX-024). @default false */
+  silent?: boolean;
   /** The grid clips and points start on, in beats. @default 0.25 */
   step?: number;
 }) {
@@ -182,10 +186,12 @@ export function createArrangementSession(options: {
     automation: points,
     batch: history.batch,
     describe: options.describe,
+    devicesOf: options.devicesOf,
     initial: data.tracks,
     parameters: options.parameters,
     selection: selected,
     sequence,
+    silent: options.silent,
   });
   // The tracks before the clips and the points: an undo puts a track back before them.
   history.track(tracks);
@@ -316,6 +322,8 @@ export function createArrangementSession(options: {
       };
     },
     division,
+    /** The fade of an edge that starts at `at`, in beats: 4 ms at the tempo there, where a clip of sound is laid down with, and where Delete on its fade's handle puts it back (CLP-006). */
+    edgeFade,
     edges,
     editor,
     follow,

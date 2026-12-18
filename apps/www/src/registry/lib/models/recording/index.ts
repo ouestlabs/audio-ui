@@ -1,7 +1,7 @@
 import type { Meter } from "../meter";
 import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
-import type { Edit, Sequence } from "../sequence";
+import type { Edit, Item, Sequence } from "../sequence";
 import {
   type AudioSource,
   lengthOf,
@@ -16,6 +16,7 @@ import {
   LEAST,
   type NotePass,
   type NotePasses,
+  type PlayedNote,
 } from "./note-passes";
 
 /** Samples coming in, a channel each: what an input gives as it records. */
@@ -123,10 +124,14 @@ export interface RecordingState {
   inputLatency?: number;
   /** Milliseconds a take of sound is placed earlier than its input's latency says, for what the input does not tell; later when below 0. */
   offset: number;
+  /** Whether the notes played go into the MIDI clips they are played over, added to their notes, and not into takes of their own. @default false */
+  overdub?: boolean;
   /** The takes written by the recording going on, or the last one. */
   passes: number;
   /** What it is doing: idle, its inputs starting, counting in, waiting for the punch in, or recording. */
   phase: RecordingPhase;
+  /** The grid, in beats, the notes played start on as they are written, each as long as it was held: 0 for none. @default 0 */
+  quantize?: number;
   recording: boolean;
 }
 
@@ -150,6 +155,10 @@ export interface Recording {
   record: (origin?: ChangeOrigin) => ModelCallResult;
   /** Places the takes of sound `ms` milliseconds earlier than their input's latency says, later below 0: from the next recording on. */
   setOffset: (ms: number, origin?: ChangeOrigin) => ModelCallResult;
+  /** Adds the notes played to the MIDI clips they are played over, in place of takes of their own: the notes over none still make a take. */
+  setOverdub: (on: unknown, origin?: ChangeOrigin) => ModelCallResult;
+  /** Starts the notes played on a grid of `step` beats as they are written (a 16th is 0.25), each as long as it was held; 0 for none. */
+  setQuantize: (step: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Stops recording, the transport playing on: the take so far is written. */
   stop: (origin?: ChangeOrigin) => ModelCallResult;
   subscribe: (listener: (change: ModelChange) => void) => () => void;
@@ -159,6 +168,76 @@ export interface Recording {
 
 /** How far a take's offset goes either way, in milliseconds. */
 export const MAX_OFFSET = 500;
+/** The widest grid a recording quantizes the notes to, in beats: a bar of 4/4. */
+const MAX_QUANTIZE = 4;
+
+/** Notes started on the grid `step`, each as long as it was held, kept between `at` and `end`; as played with no step. */
+export function quantized(
+  notes: readonly PlayedNote[],
+  step: number,
+  at: number,
+  end: number
+): readonly PlayedNote[] {
+  if (step <= 0) {
+    return notes;
+  }
+  return notes.map((note) => {
+    const start = Math.max(
+      at,
+      Math.min(Math.round(note.start / step) * step, end - LEAST)
+    );
+    return { ...note, end: start + note.end - note.start, start };
+  });
+}
+
+/**
+ * Notes over no clip, in the gaps between the clips starting at `starts`: a
+ * take each, from its first note to the end of the pass, or of its last note
+ * when that is later, cut where the next clip starts, so it covers none.
+ */
+export function gapsOf(
+  notes: readonly PlayedNote[],
+  starts: readonly number[],
+  end: number
+): { at: number; end: number; notes: PlayedNote[] }[] {
+  const gaps: {
+    at: number;
+    end: number;
+    limit: number;
+    notes: PlayedNote[];
+  }[] = [];
+  for (const note of [...notes].sort((a, b) => a.start - b.start)) {
+    const last = gaps.at(-1);
+    if (last && note.start < last.limit) {
+      last.notes.push(note);
+      last.end = Math.min(last.limit, Math.max(last.end, note.end));
+      continue;
+    }
+    const limit = Math.min(
+      ...starts.filter((start) => start > note.start + LEAST)
+    );
+    gaps.push({
+      at: note.start,
+      end: Math.min(limit, Math.max(end, note.end)),
+      limit,
+      notes: [note],
+    });
+  }
+  return gaps.map(({ limit: _, ...gap }) => gap);
+}
+
+/** Where a beat of the arrangement falls in a clip's source, round the loop `loop` it plays. */
+function placeInSource(
+  clip: Item,
+  beat: number,
+  loop: readonly [number, number] | undefined
+) {
+  const at = (clip.offset ?? 0) + beat - clip.start;
+  if (!loop || at < loop[1] || loop[1] <= loop[0]) {
+    return at;
+  }
+  return loop[0] + ((at - loop[0]) % (loop[1] - loop[0]));
+}
 /** How often, in milliseconds, a recording of notes looks where the transport is: for a turn of the loop or the punch out with no note played. */
 const NOTES_TICK = 20;
 
@@ -253,8 +332,10 @@ export function createRecording(options: {
   const listeners = new Set<(change: ModelChange) => void>();
   let state: RecordingState = {
     offset: 0,
+    overdub: false,
     passes: 0,
     phase: "idle",
+    quantize: 0,
     recording: false,
   };
   let live: LiveTake | null = null;
@@ -414,8 +495,73 @@ export function createRecording(options: {
     }
   };
 
+  /**
+   * Adds the notes of a pass to the MIDI clips of each track they are played
+   * over, a clip another plays the source of made its own first; returns the
+   * notes over no clip, by track.
+   */
+  const overdub = ({ notes, origin, tracks: into }: TakenPass) => {
+    const told = { ...origin, reason: "record" };
+    return into.map((track) => {
+      const clips = sequence
+        .get()
+        .filter(
+          (item) =>
+            item.lane === track.id &&
+            !item.parts &&
+            sources.kindOf(item) === "midi"
+        );
+      const over = (note: PlayedNote) =>
+        clips.find(
+          (clip) =>
+            clip.start <= note.start + LEAST &&
+            note.start < clip.start + clip.length - LEAST
+        );
+      for (const clip of clips) {
+        const played = notes.filter((note) => over(note) === clip);
+        if (played.length === 0) {
+          continue;
+        }
+        const owned = sources.own(clip.id, told);
+        const id = owned.source ?? clip.source;
+        const own = sources.source(id);
+        if (own?.kind !== "midi") {
+          continue;
+        }
+        const loop = sources.loopOf(clip);
+        const added = played.map((note, index) => ({
+          id: `${id}-${own.notes.length + index}-${Math.round(note.start * 1000)}`,
+          lane: String(note.pitch),
+          length: note.end - note.start,
+          start: placeInSource(clip, note.start, loop),
+          velocity: note.velocity,
+        }));
+        sources.setNotes(id as string, [...own.notes, ...added], told);
+      }
+      return { notes: notes.filter((note) => !over(note)), track };
+    });
+  };
+
+  /** Writes a pass of notes, quantized: into the clips they are played over with overdub, as a take of each MIDI track otherwise, or for the notes over no clip. */
+  const writeNotes = (pass: TakenPass) => {
+    const notes = quantized(pass.notes, state.quantize ?? 0, pass.at, pass.end);
+    if (!state.overdub) {
+      writeTake({ ...pass, notes });
+      return;
+    }
+    for (const left of overdub({ ...pass, notes })) {
+      const starts = sequence
+        .get()
+        .filter((item) => item.lane === left.track.id)
+        .map((item) => item.start);
+      for (const gap of gapsOf(left.notes, starts, pass.end)) {
+        writeTake({ ...pass, ...gap, tracks: [left.track] });
+      }
+    }
+  };
+
   /** Writes a pass of notes as a take of each MIDI track it goes into: a source of its notes, a clip of it on a take lane, comped. */
-  const writeNotes = ({ at, end, notes, origin, tracks: into }: TakenPass) => {
+  const writeTake = ({ at, end, notes, origin, tracks: into }: TakenPass) => {
     const id = freeId();
     const told = { ...origin, reason: "record" };
     sources.add(
@@ -818,6 +964,34 @@ export function createRecording(options: {
     return { offset: millis(ms), ok: true };
   };
 
+  const setOverdub: Recording["setOverdub"] = (on, origin = {}) => {
+    if (typeof on !== "boolean") {
+      return {
+        error: `Overdub is on (true) or off (false). ${String(on)} is not.`,
+        ok: false,
+      };
+    }
+    if (on !== (state.overdub === true)) {
+      state = { ...state, overdub: on };
+      emit(origin, "overdub");
+    }
+    return { ok: true, overdub: on };
+  };
+
+  const setQuantize: Recording["setQuantize"] = (step, origin = {}) => {
+    if (!(typeof step === "number" && step >= 0 && step <= MAX_QUANTIZE)) {
+      return {
+        error: `The grid notes are recorded on is a number of beats from 0 (none) to ${MAX_QUANTIZE}: 0.25 for 16ths. ${String(step)} is not.`,
+        ok: false,
+      };
+    }
+    if (step !== (state.quantize ?? 0)) {
+      state = { ...state, quantize: step };
+      emit(origin, "quantize");
+    }
+    return { ok: true, quantize: step };
+  };
+
   const record: Recording["record"] = (origin = {}) => {
     if (state.recording) {
       return stop(origin);
@@ -835,8 +1009,10 @@ export function createRecording(options: {
     asked += 1;
     state = {
       offset: state.offset,
+      overdub: state.overdub,
       passes: 0,
       phase: state.phase,
+      quantize: state.quantize,
       recording: true,
     };
     emit(origin, "record");
@@ -888,13 +1064,19 @@ export function createRecording(options: {
 
   return {
     agent: {
-      actions: ["record", "stop", "offset"],
+      actions: ["record", "stop", "offset", "overdub", "quantize"],
       call: (action, args, origin) => {
         if (action === "record") {
           return record(origin);
         }
         if (action === "offset") {
           return setOffset(args[0] as number, origin);
+        }
+        if (action === "overdub") {
+          return setOverdub(args[0], origin);
+        }
+        if (action === "quantize") {
+          return setQuantize(args[0], origin);
         }
         return action === "stop"
           ? stop(origin)
@@ -912,7 +1094,9 @@ export function createRecording(options: {
           ? {}
           : { inputLatency: millis(state.inputLatency * 1000) }),
         offset: millis(state.offset),
+        overdub: state.overdub === true,
         passes: state.passes,
+        quantize: state.quantize ?? 0,
         recording: state.recording,
         ...(state.recording ? { phase: state.phase } : {}),
         ...(live
@@ -950,6 +1134,8 @@ export function createRecording(options: {
     notes: () => liveNotes,
     record,
     setOffset,
+    setOverdub,
+    setQuantize,
     stop,
     subscribe: (listener) => {
       listeners.add(listener);

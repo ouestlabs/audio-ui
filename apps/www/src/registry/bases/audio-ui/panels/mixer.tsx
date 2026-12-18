@@ -422,11 +422,18 @@ function Strip({
       ) : (
         <div className="min-h-0 flex-1" />
       )}
-      <LevelReading
-        label={`${track.name}, loudest`}
-        levels={levels}
-        read={highestOf}
-      />
+      {volumeOf ? (
+        <LevelReading
+          label={`${track.name}, loudest`}
+          levels={levels}
+          read={highestOf}
+        />
+      ) : (
+        // A track with no output reads no level: its switches stay in line with the others'.
+        <span aria-hidden="true" className="shrink-0 text-[0.625rem]">
+          {"\u00a0"}
+        </span>
+      )}
       <ToggleGroup
         aria-label={`${track.name} switches`}
         className="w-full min-w-0 shrink-0"

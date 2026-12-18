@@ -72,6 +72,8 @@ const FAR = 1e12;
 export interface ClipOptions {
   /** Whether additive selection reports every press, as one with Shift, Cmd or Ctrl does. */
   additive?: boolean;
+  /** Where Delete or Backspace puts a fade back, in the timeline's units, half the clip at most: away (0) unless given. */
+  defaultFade?: number;
   defaultSelected?: boolean;
   /** Uncontrolled starting clip. Defaults to the whole timeline. */
   defaultValue?: ClipValue;
@@ -363,7 +365,7 @@ export interface ClipController {
     reason: "click" | "keyboard",
     event: Event
   ) => void;
-  /** Keys on a fade or trim handle: arrows and Page keys move the edge, Home and End go to its limits, and Delete takes a fade away. Returns `true` when the handle takes the key. */
+  /** Keys on a fade or trim handle: arrows and Page keys move the edge, Home and End go to its limits, and Delete puts a fade back to `defaultFade`. Returns `true` when the handle takes the key. */
   edgeKeyDown: (
     target: "fade-in" | "fade-out" | "trim-start" | "trim-end",
     event: KeyboardEvent
@@ -744,12 +746,12 @@ export function createClipController(initial: ClipOptions): ClipController {
       return false;
     }
     const clip = current();
-    // Delete takes a fade away.
-    const removes =
+    // Delete puts a fade back where it starts, or takes it away.
+    const resets =
       (target === "fade-in" || target === "fade-out") &&
       (event.key === "Delete" || event.key === "Backspace");
-    const to = removes
-      ? 0
+    const to = resets
+      ? Math.min(options.defaultFade ?? 0, clip.length / 2)
       : keyTargets(
           edgeOf(clip, target),
           options.step,

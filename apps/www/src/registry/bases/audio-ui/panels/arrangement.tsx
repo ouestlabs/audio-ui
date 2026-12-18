@@ -377,11 +377,14 @@ function TrackRow({
   grid,
   levels,
   on,
+  automatable,
   own,
   selection,
   silent,
   track,
 }: {
+  /** Whether it has parameters to automate: a MIDI track with no output and no device has none, and no automation button. */
+  automatable: boolean;
   /** What a group's lane shows: its tracks' clips. */
   children?: ReactNode;
   /** How many groups it is in. */
@@ -461,19 +464,21 @@ function TrackRow({
             <GlyphIcon className="size-4 shrink-0" glyph={takesGlyph} />
           </button>
         ) : null}
-        <button
-          aria-expanded={shown.expanded}
-          aria-label={shown.label}
-          className={cn(
-            toggleVariants({ size: "sm", variant: "default" }),
-            AUTOMATION_TOGGLE_CLASS
-          )}
-          data-automation-action="toggle"
-          data-slot="toggle"
-          type="button"
-        >
-          <GlyphIcon className="size-4 shrink-0" glyph={automationGlyph} />
-        </button>
+        {automatable ? (
+          <button
+            aria-expanded={shown.expanded}
+            aria-label={shown.label}
+            className={cn(
+              toggleVariants({ size: "sm", variant: "default" }),
+              AUTOMATION_TOGGLE_CLASS
+            )}
+            data-automation-action="toggle"
+            data-slot="toggle"
+            type="button"
+          >
+            <GlyphIcon className="size-4 shrink-0" glyph={automationGlyph} />
+          </button>
+        ) : null}
         {headerSwitches(own).map((each) => (
           <button
             aria-label={each.label}
@@ -545,6 +550,8 @@ function GroupContent({
 
 /** How far each clip's edges reach in what it plays, by its id: see `reachesOf`. */
 const ClipReaches = createContext<ReadonlyMap<string, number>>(new Map());
+/** Where Delete puts a fade back, by where the clip starts: 4 ms at the tempo there (CLP-006). */
+const EdgeFade = createContext<(at: number) => number>(() => 0);
 
 /** A lane's clips, named after it: a clip with no colour of its own wears its track's; its edges held by its source while it plays it once, backwards when it is reversed; fades on a sound's alone, since notes have none. */
 function LaneClips({
@@ -560,6 +567,7 @@ function LaneClips({
   selection: readonly string[];
 }) {
   const reaches = use(ClipReaches);
+  const edgeFade = use(EdgeFade);
   const sound = (own.kind ?? "audio") === "audio";
   return clips.map((clip) => {
     const { title, ...look } = clipLook({
@@ -572,6 +580,7 @@ function LaneClips({
         aria-label={`${label}, ${title}`}
         className={CLIP_LOOK_CLASS}
         clip={clip.id}
+        defaultFade={sound ? edgeFade(clip.value.start) : undefined}
         key={clip.id}
         reversed={clip.reversed}
         selected={selection.includes(clip.id)}
@@ -1735,6 +1744,7 @@ export function Arrangement({
     clips,
     clipView,
     division,
+    edgeFade,
     edges,
     editor,
     markers,
@@ -1999,69 +2009,72 @@ export function Arrangement({
                   <TimelinePlayhead />
                 </TimelineRuler>
               </HeadRow>
-              <ClipReaches value={reaches}>
-                {tracks.map((track, index) => {
-                  const owned =
-                    states.length > 0 ? own.laneOf(track.id) : undefined;
-                  if (!owned) {
-                    return null;
-                  }
-                  const depth = groupsAround(states, owned.track.id).length;
-                  const row = owned.take ? (
-                    <TakeRow
-                      depth={depth}
-                      grid={zoom.state.lines}
-                      lane={track}
-                      on={on}
-                      owner={owned.track}
-                      selection={selection}
-                      take={owned.take}
-                    />
-                  ) : (
-                    <TrackRow
-                      depth={depth}
-                      grid={zoom.state.lines}
-                      levels={levelsOf?.(track.id)}
-                      on={on}
-                      own={owned.track}
-                      selection={selection}
-                      // Not heard, or a take of it heard alone.
-                      silent={
-                        !own.heard(track.id) ||
-                        playedLane(owned.track) !== track.id
-                      }
-                      track={track}
-                    >
-                      {owned.track.kind === "group" ? (
-                        <GroupContent
-                          group={track.id}
-                          items={items}
-                          tracks={states}
-                        />
-                      ) : null}
-                    </TrackRow>
-                  );
-                  return (
-                    <Fragment key={track.id}>
-                      {row}
-                      {automationAfter(
-                        tracks.map((each) => each.id),
-                        index,
-                        own,
-                        automation
-                      ).map((lane) => (
-                        <AutomationRow
-                          depth={depth}
-                          grid={zoom.state.lines}
-                          key={lane.id}
-                          lane={lane}
-                          on={on}
-                        />
-                      ))}
-                    </Fragment>
-                  );
-                })}
-              </ClipReaches>
+              <EdgeFade value={edgeFade}>
+                <ClipReaches value={reaches}>
+                  {tracks.map((track, index) => {
+                    const owned =
+                      states.length > 0 ? own.laneOf(track.id) : undefined;
+                    if (!owned) {
+                      return null;
+                    }
+                    const depth = groupsAround(states, owned.track.id).length;
+                    const row = owned.take ? (
+                      <TakeRow
+                        depth={depth}
+                        grid={zoom.state.lines}
+                        lane={track}
+                        on={on}
+                        owner={owned.track}
+                        selection={selection}
+                        take={owned.take}
+                      />
+                    ) : (
+                      <TrackRow
+                        automatable={own.parameters(owned.track).length > 0}
+                        depth={depth}
+                        grid={zoom.state.lines}
+                        levels={levelsOf?.(track.id)}
+                        on={on}
+                        own={owned.track}
+                        selection={selection}
+                        // Not heard, or a take of it heard alone.
+                        silent={
+                          !own.heard(track.id) ||
+                          playedLane(owned.track) !== track.id
+                        }
+                        track={track}
+                      >
+                        {owned.track.kind === "group" ? (
+                          <GroupContent
+                            group={track.id}
+                            items={items}
+                            tracks={states}
+                          />
+                        ) : null}
+                      </TrackRow>
+                    );
+                    return (
+                      <Fragment key={track.id}>
+                        {row}
+                        {automationAfter(
+                          tracks.map((each) => each.id),
+                          index,
+                          own,
+                          automation
+                        ).map((lane) => (
+                          <AutomationRow
+                            depth={depth}
+                            grid={zoom.state.lines}
+                            key={lane.id}
+                            lane={lane}
+                            on={on}
+                          />
+                        ))}
+                      </Fragment>
+                    );
+                  })}
+                </ClipReaches>
+              </EdgeFade>
               <div className={UNDER_TRACKS_CLASS} data-under-tracks="">
                 <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
                 <TimelineLane

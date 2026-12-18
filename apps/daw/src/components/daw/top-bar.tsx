@@ -19,12 +19,18 @@ import {
   MenubarGroup,
   MenubarItem,
   MenubarMenu,
+  MenubarRadioGroup,
+  MenubarRadioItem,
   MenubarSeparator,
   MenubarShortcut,
+  MenubarSub,
+  MenubarSubContent,
+  MenubarSubTrigger,
   MenubarTrigger,
 } from "@/components/ui/menubar";
 import type { ArrangementSession } from "@/lib/arrangement-session";
 import { SCORE_ACCEPT } from "@/lib/daw/scores";
+import { keepSettings } from "@/lib/daw/settings";
 import { type AppCommand, type Keymap, keysOf } from "@/lib/daw/shortcuts";
 import type { Clips } from "@/lib/models/clips";
 import type { Selection } from "@/lib/models/selection";
@@ -79,6 +85,66 @@ const CLIP_EDITS = [
     run: (clips: Clips) => clips.remove(),
   },
 ] as const;
+
+/** The grids the notes recorded start on (REC-009), in beats. */
+const QUANTIZE_GRIDS = [
+  { label: "None", value: "0" },
+  { label: "1/4", value: "1" },
+  { label: "1/8", value: "0.5" },
+  { label: "1/16", value: "0.25" },
+  { label: "1/32", value: "0.125" },
+] as const;
+
+/** How the notes played are recorded (REC-009): into the clips they are played over, and on a grid; kept for the next visit. */
+function RecordItems({ recording }: Pick<ArrangementSession, "recording">) {
+  const state = useSyncExternalStore(
+    recording.subscribe,
+    recording.get,
+    recording.get
+  );
+  const overdub = useCallback(
+    (on: boolean) => {
+      recording.setOverdub(on, { source: "mouse" });
+      keepSettings({ overdub: on });
+    },
+    [recording]
+  );
+  const quantize = useCallback(
+    (value: unknown) => {
+      const step = Number(value);
+      recording.setQuantize(step, { source: "mouse" });
+      keepSettings({ recordQuantize: step });
+    },
+    [recording]
+  );
+  return (
+    <MenubarGroup>
+      <MenubarCheckboxItem
+        checked={state.overdub === true}
+        onCheckedChange={overdub}
+      >
+        MIDI overdub
+      </MenubarCheckboxItem>
+      <MenubarSub>
+        <MenubarSubTrigger>Record quantization</MenubarSubTrigger>
+        <MenubarSubContent>
+          <MenubarGroup>
+            <MenubarRadioGroup
+              onValueChange={quantize}
+              value={String(state.quantize ?? 0)}
+            >
+              {QUANTIZE_GRIDS.map((grid) => (
+                <MenubarRadioItem key={grid.value} value={grid.value}>
+                  {grid.label}
+                </MenubarRadioItem>
+              ))}
+            </MenubarRadioGroup>
+          </MenubarGroup>
+        </MenubarSubContent>
+      </MenubarSub>
+    </MenubarGroup>
+  );
+}
 
 /** A command of the menu bar, with its icon and its keys: it runs as they do. */
 function CommandItem({
@@ -396,6 +462,8 @@ export function TopBar({
                 run={commands.loopSelection}
               />
             </MenubarGroup>
+            <MenubarSeparator />
+            <RecordItems recording={session.recording} />
           </MenubarContent>
         </MenubarMenu>
         <MenubarMenu>

@@ -37,6 +37,7 @@ chains.toggle("Bass", "compressor-1"); // off: the sound passes it by
 - `group` puts effects into a rack; `addChain`, `removeChain` and `setChain` change its chains (name, mix, an instrument rack's zone), `duplicateChain` copies one right after it (a drum rack's pad on the next note no pad answers) and `moveChain` moves it among them; `macro`, `map` and `unmap` its eight macros.
 - `pad`, `movePad` and `choke` change a drum rack's pads.
 - `keyFrom` makes a device that takes a sidechain (its description says `sidechain`) listen to another track, `keys` lists the tracks it can: every other track of clips, never a group, a return or its own. The track's sound reaches it after its devices and before its volume, so a muted kick still keys a ducker.
+- `move` moves a device in the chain that holds it, by index; with `{ rack, chain, index }` it goes into a rack's chain, and with `{ index }` onto the track's own, keeping its id and so its automation. A rack does not go inside itself, only an instrument rack or a drum rack takes an instrument, and a device out of a rack is no longer turned by its macros.
 - `begin` and `end` make a knob's drag one step.
 
 The [arrangement player](/docs/lib/arrangement-player) plays each chain as it stands.

@@ -167,6 +167,59 @@ export const checks: Checks = {
       );
     },
 
+  "DEV-004: a device dragged by its title bar over a rack goes in its chain, and out of it onto the track's, each one step of undo":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({ "track-3": [SYNTH, DELAY, RACK] }),
+      });
+      await showDevices(page, "1 MIDI");
+      await chainIs(page, "Pocket Synth, Delay, Rack");
+      const inner = deviceSlot(page, "Rack").locator(
+        '[data-slot="device-chain"]'
+      );
+      // Where it goes is measured once the device is lifted, the others closed up behind it.
+      const carry = async (
+        name: string,
+        to: () => Promise<{ x: number; y: number }>
+      ) => {
+        const from = await titleOf(page, name);
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(from.x + 40, from.y, { steps: 4 });
+        await page
+          .locator('[data-slot="device-chain-ghost"]', { hasText: name })
+          .waitFor();
+        const there = await to();
+        await page.mouse.move(there.x, there.y, { steps: 10 });
+        await page
+          .locator('[data-slot="device-chain-ghost"]', { hasText: name })
+          .waitFor();
+        await page.mouse.up();
+      };
+      // The names read in the page's order, a rack's devices after it.
+      const inRack = (here: boolean) =>
+        inner
+          .locator('[aria-label="Delay"]')
+          .first()
+          .waitFor({ state: here ? "attached" : "detached" });
+      await carry("Delay", () => titleOf(page, "Rack"));
+      await chainIs(page, "Pocket Synth, Rack, Delay");
+      await inRack(true);
+      await carry("Delay", async () => {
+        const synth = await deviceSlot(page, "Pocket Synth").boundingBox();
+        assert(synth, "the synth is drawn");
+        return { x: synth.x + synth.width - 8, y: synth.y + synth.height / 2 };
+      });
+      await chainIs(page, "Pocket Synth, Delay, Rack");
+      await inRack(false);
+      await undo(page);
+      await chainIs(page, "Pocket Synth, Rack, Delay");
+      await inRack(true);
+      await undo(page);
+      await chainIs(page, "Pocket Synth, Delay, Rack");
+      await inRack(false);
+    },
+
   "DEV-006: a press on a device's title bar folds it, its on square keeping its place, a press on the strip opens it, and a drag folds nothing":
     async (browser) => {
       const page = await open(browser, {

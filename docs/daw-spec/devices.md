@@ -18,8 +18,7 @@ Test: apps/www/src/registry/lib/models/chain/chain.test.ts "add a device at rest
 
 ### DEV-004 Moving and removing
 A device is moved by dragging its title bar: a label with its name follows the pointer, hiding nothing, the device shows dimmed where it would land, the others aside, and Escape puts it back. Dragged anywhere over a rack it goes in, and out of one the same way, keeping its automation. A device from the library drops the same way. The chain that would take it lights up, with a line where it lands, its end included; a rack does not go inside itself, and only an instrument rack takes an instrument. It is removed with Backspace or Delete when selected. Each change is one step of undo.
-Status: partial: a device does not move from its track's chain into a rack, nor out of one (#999).
-Test: apps/www/src/registry/lib/models/chain/chain.test.ts "move, switch, set and remove a device"; apps/daw/test/browser/run.ts "DEV-004"
+Test: apps/www/src/registry/lib/models/chain/chain.test.ts "move, switch, set and remove a device"; apps/www/src/registry/lib/models/chain/chain.test.ts "DEV-004"; apps/daw/test/browser/run.ts "DEV-004"
 
 ### DEV-005 Bypass
 A device switched off passes its input unchanged to the frame, and keeps the latency its settings declare (MIX-012).

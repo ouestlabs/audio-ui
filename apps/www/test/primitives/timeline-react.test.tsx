@@ -33,6 +33,7 @@ timelineSuite("React", async (tree) => {
         <Timeline.Clip
           aria-label={tree.clip.label}
           clip={tree.clip.clip}
+          defaultFade={tree.clip.defaultFade as number | undefined}
           defaultValue={tree.clip.defaultValue as never}
         >
           <Timeline.ClipHeader clip={tree.clip.clip} />

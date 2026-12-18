@@ -687,3 +687,108 @@ describe("return tracks and the sends to them", () => {
     expect(tracks.heard("drums", true)).toBe(false);
   });
 });
+
+describe("a track with no output", () => {
+  const VOLUME = {
+    default: 0,
+    id: "volume",
+    label: "Volume",
+    max: 6,
+    min: -70,
+    step: 0.1,
+    unit: "dB",
+  } as const;
+  const SYNTH = {
+    device: "synth",
+    id: "synth",
+    instrument: true,
+    state: {},
+  } as const;
+
+  function withoutInstrument() {
+    const sequence = createSequence(
+      {
+        id: "song",
+        kind: "clips",
+        label: "Song",
+        lanes: [
+          { id: "keys", label: "Keys" },
+          { id: "lead", label: "Lead" },
+          { id: "verb", label: "A Reverb" },
+        ],
+        length: 32,
+        step: 1,
+      },
+      { items: [] }
+    );
+    const points = createSequence(
+      {
+        id: "automation",
+        kind: "points",
+        label: "Automation",
+        length: 32,
+        step: 0.25,
+      },
+      {
+        items: [
+          { id: "fade", lane: "lead/volume", length: 0, start: 4, value: -12 },
+        ],
+      }
+    );
+    const tracks = createTracks({
+      automation: points,
+      devicesOf: (track) =>
+        track.kind === "midi" ? [{ ...SYNTH, id: `${track.id}-synth` }] : [],
+      initial: [
+        { devices: [SYNTH], id: "keys", kind: "midi" },
+        {
+          automation: ["volume"],
+          automationShown: true,
+          id: "lead",
+          kind: "midi",
+          values: { volume: -6 },
+        },
+        { id: "verb", kind: "return" },
+      ],
+      parameters: [VOLUME],
+      sequence,
+      silent: true,
+    });
+    return { points, tracks };
+  }
+  const ids = (tracks: Tracks, track: string) =>
+    tracks
+      .parameters(
+        tracks.trackOf(track) as NonNullable<ReturnType<Tracks["trackOf"]>>
+      )
+      .map((each) => each.id);
+
+  it("MIX-024: a MIDI track with no instrument has no volume, pan or sends, its values and points kept for when it has one again", () => {
+    const { points, tracks } = withoutInstrument();
+    expect(ids(tracks, "keys")).toEqual(["volume", "send:verb"]);
+    expect(ids(tracks, "lead")).toEqual([]);
+    expect(tracks.setValue("lead", "volume", -3).ok).toBe(false);
+    // Its points stay in a lane, hidden, so nothing shows of them.
+    expect(points.lanes().some((lane) => lane.id === "lead/volume")).toBe(
+      false
+    );
+    expect(
+      points.lanes({ hidden: true }).some((lane) => lane.id === "lead/volume")
+    ).toBe(true);
+    expect(points.get().map((point) => point.id)).toEqual(["fade"]);
+    tracks.setDevices("lead", [{ ...SYNTH, id: "lead-synth" }]);
+    expect(ids(tracks, "lead")).toEqual(["volume", "send:verb"]);
+    expect(tracks.value("lead", "volume")).toBe(-6);
+    expect(points.lanes().some((lane) => lane.id === "lead/volume")).toBe(true);
+  });
+
+  it("MIX-024: a new MIDI track holds what it is given to start with, an instrument", () => {
+    const { tracks } = withoutInstrument();
+    tracks.add("Pad", undefined, undefined, "midi");
+    const pad = tracks.trackOf("Pad");
+    expect(pad?.devices?.[0]?.instrument).toBe(true);
+    expect(ids(tracks, "Pad")).toContain("volume");
+    tracks.add("Voice", undefined, undefined, "audio");
+    expect(tracks.trackOf("Voice")?.devices).toBeUndefined();
+  });
+});

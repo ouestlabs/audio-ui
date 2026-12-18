@@ -30,7 +30,7 @@ player.setInstrument("organ"); // what the MIDI tracks play through, from now on
 player.dispose();
 ```
 
-- Each audio track's clips play through `clip-player`. A MIDI track's notes play through the instrument at the head of its [chain](/docs/models/chain): a drum rack, its pads each a note; an instrument rack, its chains in layers; an instrument of the library, a voice per note. A MIDI track with none plays through `keys-instrument` (the electric piano unless told).
+- Each audio track's clips play through `clip-player`. A MIDI track's notes play through the instrument at the head of its [chain](/docs/models/chain): a drum rack, its pads each a note; an instrument rack, its chains in layers; an instrument of the library, a voice per note. A MIDI track with none plays through `keys-instrument` (the electric piano unless told), or nothing with `instrument: null`.
 - Every track goes through its low-pass, gain, pan and room send as its automation, mute and solo say, gliding there. A parameter of its devices, or a rack's macro, that has a line plays where the line stands, read every 25 ms and smoothed by the device, in a render too.
 - `monitorInput(node, tracks)` plays a node of the same context, a microphone, on audio tracks, through their devices and faders, the transport stopped or playing. [`record-input`](/docs/lib/record-input) binds it to the armed tracks.
 - With the transport's metronome on, a click a beat; before a recording, the count-in's clicks, the metronome on or off.

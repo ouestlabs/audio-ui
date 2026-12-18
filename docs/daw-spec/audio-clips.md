@@ -25,8 +25,7 @@ Test: apps/www/test/primitives/timeline-suite.ts (the registry's timeline/clip.t
 
 ### CLP-006 Fades on clip edges
 A clip laid down gets a fade of 4 ms at each edge (or half its length when shorter), which can be edited, and a cut gives an audio clip one each side of it. Delete or Backspace on a fade's handle sets it back to 4 ms; dragged to nothing, it stays at nothing. It applies to clips made from now on: a project already saved keeps its fades.
-Status: partial: Delete or Backspace on a fade's handle takes it to nothing, not back to 4 ms (#999).
-Test: apps/www/test/registry/lib/arrangement/arrangement-session.test.ts "CLP-006"; apps/daw/test/browser/run.ts "CLP-006"
+Test: apps/www/test/registry/lib/arrangement/arrangement-session.test.ts "CLP-006"; apps/www/test/primitives/timeline-suite.ts "Delete on a fade puts it back to its default"; apps/daw/test/browser/run.ts "CLP-006"
 
 ### CLP-007 Loop
 A looped clip plays from where it starts in its recording to the loop's end, then the loop again and again, for as long as the clip lasts. Each pass starts on the frame after the last one of the pass before.

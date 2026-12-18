@@ -202,19 +202,31 @@ export const sendsFor = (list: readonly Track[]): ParameterDescriptor[] =>
       unit: "dB",
     }));
 
-/** What a track's automation can be of: the parameters every track has, its sends unless it is a return, its own, then its devices', when `describe` says what they are. */
+/** Whether a track makes no sound of its own: a MIDI track with no instrument among its devices. */
+export const noOutput = (track: Pick<Track, "devices" | "kind">) =>
+  track.kind === "midi" && !track.devices?.some((each) => each.instrument);
+
+/** The parameters every track has and its sends, unless it is a return: what a track with no output has none of. */
+const sharedOf = (
+  track: Pick<Track, "kind">,
+  common: readonly ParameterDescriptor[],
+  sends: readonly ParameterDescriptor[]
+) => [
+  ...common,
+  ...(track.kind === "return" || track.kind === "main" ? [] : sends),
+];
+
+/** What a track's automation can be of: the parameters every track has, its sends unless it is a return, its own, then its devices', when `describe` says what they are. With `silent`, a track with no output has only its own and its devices'. */
 export const parametersOf = (
   track: Pick<Track, "devices" | "kind" | "parameters">,
   common: readonly ParameterDescriptor[],
   sends: readonly ParameterDescriptor[] = [],
-  describe?: DescribeParameters
+  describe?: DescribeParameters,
+  silent = false
 ): readonly ParameterDescriptor[] => {
-  const shared = [
-    ...common,
-    ...(track.kind === "return" || track.kind === "main" ? [] : sends),
-  ];
+  const shared = sharedOf(track, common, sends);
   return [
-    ...shared,
+    ...(silent && noOutput(track) ? [] : shared),
     ...(track.parameters ?? []).filter(
       (own) => !shared.some((each) => each.id === own.id)
     ),
@@ -247,25 +259,33 @@ export const automationLabel = (
 export const automationLanesFor = (
   list: readonly Track[],
   common: readonly ParameterDescriptor[],
-  describe?: DescribeParameters
+  describe?: DescribeParameters,
+  silent = false
 ): Lane[] => {
   const away = tracksFoldedIn(list);
   return list.flatMap((track) => {
-    const own = parametersOf(track, common, sendsFor(list), describe);
+    const sends = sendsFor(list);
+    const own = parametersOf(track, common, sends, describe, silent);
+    // A track with no output keeps the points of its volume, pan and sends in hidden lanes, there again once it has an instrument.
+    const kept = parametersOf(track, common, sends, describe).filter(
+      (each) => !own.includes(each)
+    );
     const listed = (track.automation ?? []).flatMap((id) =>
       own.filter((each) => each.id === id)
     );
     const shown =
       track.automationShown === true && !track.folded && !away.has(track.id);
-    return [...listed, ...own.filter((each) => !listed.includes(each))].map(
-      (parameter) => ({
-        ...(shown && listed.includes(parameter) ? {} : { hidden: true }),
-        id: automationLaneId(track.id, parameter.id),
-        label: automationLabel(track, parameter),
-        of: track.id,
-        parameter,
-      })
-    );
+    return [
+      ...listed,
+      ...own.filter((each) => !listed.includes(each)),
+      ...kept,
+    ].map((parameter) => ({
+      ...(shown && listed.includes(parameter) ? {} : { hidden: true }),
+      id: automationLaneId(track.id, parameter.id),
+      label: automationLabel(track, parameter),
+      of: track.id,
+      parameter,
+    }));
   });
 };
 
@@ -466,6 +486,8 @@ export function createTracks(options: {
   id?: string;
   /** What each track starts with beside its lane: its colour, its switches. */
   initial?: readonly (Partial<Track> & { id: string })[];
+  /** The devices a track `add` makes starts with, by its id and kind: a MIDI track's instrument. @default none */
+  devicesOf?: (track: Pick<Track, "id" | "kind">) => readonly TrackDevice[];
   label?: string;
   /** The parameters every track's automation can be of: a track's own `parameters` come after. */
   parameters?: readonly ParameterDescriptor[];
@@ -473,8 +495,11 @@ export function createTracks(options: {
   selection?: Pick<Selection, "get" | "place">;
   /** The clips: its lanes are the tracks. */
   sequence: Sequence;
+  /** Whether a MIDI track with no instrument has no output (`noOutput`): none of the parameters every track has nor sends, their values and points kept for when it has one again. @default false */
+  silent?: boolean;
 }): Tracks {
   const { automation, describe, selection, sequence } = options;
+  const silent = options.silent ?? false;
   const common = options.parameters ?? [];
   const exclusive = options.exclusive ?? true;
   const batch = options.batch ?? (<T>(run: () => T) => run());
@@ -503,7 +528,13 @@ export function createTracks(options: {
     if (kept?.tracks === tracks) {
       return kept.parameters;
     }
-    const parameters = parametersOf(track, common, sendsFor(tracks), describe);
+    const parameters = parametersOf(
+      track,
+      common,
+      sendsFor(tracks),
+      describe,
+      silent
+    );
     described.set(track, { parameters, tracks });
     return parameters;
   };
@@ -517,7 +548,7 @@ export function createTracks(options: {
     tracks = ordered;
     sequence.setLanes(lanesFor(tracks), { reason: "lanes" });
   }
-  automation?.setLanes(automationLanesFor(tracks, common, describe), {
+  automation?.setLanes(automationLanesFor(tracks, common, describe, silent), {
     reason: "lanes",
   });
   let made = 0;
@@ -554,7 +585,7 @@ export function createTracks(options: {
       sequence.setLanes(lanesFor(next), told);
     }
     if (automation) {
-      const lanes = automationLanesFor(next, common, describe);
+      const lanes = automationLanesFor(next, common, describe, silent);
       if (
         signatureOf(lanes) !== signatureOf(automation.lanes({ hidden: true }))
       ) {
@@ -859,6 +890,13 @@ export function createTracks(options: {
       ? returnName(tracks)
       : freeName("Track", tracks.length + 1);
 
+  /** A track `add` makes: its id, its kind, its name and the devices it starts with. */
+  const newTrack = (kind: unknown, name: string): Track => {
+    const fresh = { id: freeId(), ...kindPart(kind) };
+    const devices = options.devicesOf?.(fresh) ?? [];
+    return { ...fresh, ...(devices.length > 0 ? { devices } : {}), name };
+  };
+
   const add: Tracks["add"] = (name, after, from, kind) => {
     const origin = from ?? {};
     if (name !== undefined && (typeof name !== "string" || !name.trim())) {
@@ -888,7 +926,7 @@ export function createTracks(options: {
         ) + 1
       : tracks.length;
     const fresh = putIn(
-      { id: freeId(), ...kindPart(kind), name: wanted },
+      newTrack(kind, wanted),
       kind === "return" ? undefined : last?.group
     );
     replace(tracks.toSpliced(index, 0, fresh), toldAs(origin, "add"));

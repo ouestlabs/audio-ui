@@ -7,6 +7,7 @@
  * reader is told what was left out.
  */
 import type { ArrangementData } from "@/lib/arrangement-session";
+import { deviceAt, NEW_INSTRUMENT } from "@/lib/daw/project";
 import type { Scale } from "@/lib/engine/pitch";
 import type { TrackDevice } from "@/lib/models/chain/rack";
 import { GAIN_RANGE, TRANSPOSE_RANGE } from "@/lib/models/clips";
@@ -140,10 +141,18 @@ function trackOf(
     lost.add("sends taken before a track's volume");
   }
   const values = valuesOf(track);
+  // A MIDI track with no instrument played through the keys' then: it gets a new MIDI track's (MIX-024).
+  const devices =
+    kind === "midi" && !track.devices?.some((each) => each.instrument)
+      ? [
+          deviceAt(`${track.id}-instrument`, NEW_INSTRUMENT),
+          ...(track.devices ?? []),
+        ]
+      : track.devices;
   return {
     ...(automated.length > 0 ? { automation: automated } : {}),
     color: colorOf(track.color),
-    ...(track.devices?.length ? { devices: track.devices } : {}),
+    ...(devices?.length ? { devices } : {}),
     ...(track.group ? { group: track.group } : {}),
     id: track.id,
     kind,
