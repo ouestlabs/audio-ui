@@ -14,8 +14,7 @@ Test: apps/www/src/registry/lib/models/tracks/tracks.test.ts; apps/daw/test/brow
 
 ### MIX-003 Pan
 The pan runs from 50 left to 50 right, centred by default, and follows a constant-power law with sine curves: 0 dB on both channels at the centre, +3 dB on the side it is turned to and silence on the other at either end. Each channel of a stereo signal is set by its own gain: nothing of the left channel moves into the right.
-Status: partial: true of the engine's `mixer`, which the arrangement player does not use: its panner moves one channel into the other (#999).
-Test: apps/www/src/registry/lib/engine/playback/mixer.test.ts "MIX-003"
+Test: apps/www/src/registry/lib/engine/playback/mixer.test.ts "MIX-003"; apps/www/test/browser/arrangement-render.check.ts "MIX-003"
 
 ### MIX-004 Track activator
 A track switched off sends nothing to its output and nothing through its post-fader sends; its pre-fader sends still feed their returns.
@@ -45,13 +44,11 @@ Test: apps/www/src/registry/lib/models/tracks/tracks.test.ts "give every track b
 ### MIX-009 The main track
 Every track and return goes to the main track, which has a device chain and a volume, no sends, and goes to the audio output. Nothing limits it: a mix that goes over full scale is shown by the meters, not hidden.
 The main channel's name, in the mixer, shows its devices in the device view.
-Status: partial: at 0 dB the mix plays at 0.8, and the safety limiter of `master-bus` holds its peaks (#999).
-Test: apps/www/src/registry/lib/models/tracks/main.test.ts "MIX-009"; apps/daw/test/dawproject.test.ts "MIX-009"; apps/daw/test/browser/run.ts "MIX-009"
+Test: apps/www/src/registry/lib/models/tracks/main.test.ts "MIX-009"; apps/daw/test/dawproject.test.ts "MIX-009"; apps/daw/test/browser/run.ts "MIX-009"; apps/www/test/browser/arrangement-render.check.ts "MIX-009, MIX-010 and EXP-007"
 
 ### MIX-010 No clipping inside
 Between devices and tracks the signal is floating point: a level over 0 dBFS passes through and comes back down without distortion. Only the output and an export to whole-number samples can clip.
-Status: partial: between the tracks, yes; the main output has a limiter (MIX-009, #999).
-Test: none yet (#999)
+Test: apps/www/test/browser/arrangement-render.check.ts "MIX-009, MIX-010 and EXP-007"
 
 ### MIX-011 Meters
 Each channel of the mixer meters its level beside its fader, the main track's too, and rests when the sound stops.
@@ -61,8 +58,8 @@ Test: apps/daw/test/browser/run.ts "MIX-011"
 
 ### MIX-012 Delay compensation
 Whatever the latency its devices declare, every path (each track, each send, each return) reaches the main track lined up to the frame. A bypassed device keeps the latency its settings declare, so bypassing it moves nothing.
-Status: planned (#999): the arrangement player lines nothing up yet; the test is the engine's `mixer`.
-Test: apps/www/src/registry/lib/engine/playback/mixer.test.ts "MIX-012"
+The whole mix comes out that much later, and the arrangement plays that much ahead, so what is heard stays on the playhead.
+Test: apps/www/src/registry/lib/engine/playback/mixer.test.ts "MIX-012"; apps/www/test/browser/arrangement-render.check.ts "MIX-012"
 
 ### MIX-013 Changes without zipper
 A volume, a pan or a send moved by hand glides to its new value, along a time constant of 15 ms, instead of jumping.
@@ -83,8 +80,7 @@ Test: apps/www/src/registry/lib/models/tracks/groups.test.ts "MIX-020"; apps/daw
 
 ### MIX-021 Delay compensation through groups
 Wherever paths meet, at a group, a return or the main track, they meet on the same frame: a track waits for the slowest of its group's tracks, a group for the slowest of the groups it meets, and each send waits on its own for the slowest send into the same return, whatever depth it leaves from.
-Status: planned (#999): the arrangement player lines nothing up yet; the test is the engine's `mixer`.
-Test: apps/www/src/registry/lib/engine/playback/mixer.test.ts "MIX-021"
+Test: apps/www/src/registry/lib/engine/playback/mixer.test.ts "MIX-021" (the arrangement player lines its paths up with the same `routedCompensation`)
 
 ### MIX-022 A meter in each track's header
 A track's header meters what its channel sends on, after its volume, pan and switch, down its right edge, as a thin pair: a track that plays reads a level, and a silent or muted one reads none.

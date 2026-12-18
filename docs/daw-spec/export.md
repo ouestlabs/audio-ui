@@ -29,8 +29,7 @@ Test: none yet (#999)
 
 ### EXP-007 Neutral export
 Rendered at 32-bit float with no non-neutral operation (CLP-001), a clip's recording comes out bit-identical.
-Status: partial: the clip is, its way out is not: the main output turns the mix to 0.8 and has a limiter (MIX-009, #999).
-Test: apps/www/src/registry/lib/engine/playback/render.test.ts "CLP-001"
+Test: apps/www/src/registry/lib/engine/playback/render.test.ts "CLP-001"; apps/www/test/browser/arrangement-render.check.ts "MIX-009, MIX-010 and EXP-007"
 
 ### EXP-008 Progress and cancel
 The render shows its progress and can be cancelled, which leaves no file.

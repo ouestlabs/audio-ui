@@ -1,7 +1,8 @@
 import type { AudioSource, MidiSource } from "@/models/sources";
+import { limiterDevice } from "@/registry/bases/devices/limiter/device";
 import { renderArrangement } from "@/registry/lib/arrangement/arrangement-player";
 import { createArrangementSession } from "@/registry/lib/arrangement/arrangement-session";
-import { assert, check } from "./harness.ts";
+import { assert, check, firstDifference } from "./harness.ts";
 
 const RATE = 48_000;
 
@@ -104,3 +105,157 @@ check("EXP-008: a render stops when its signal aborts", async () => {
   );
   assert(outcome === "Canceled.", `the render ended with ${outcome}`);
 });
+
+/** Two seconds of a stereo sound: a tone on the left, silence on the right. */
+const LEFT_ONLY: AudioSource = {
+  channels: [TONE.channels[0] as Float32Array, new Float32Array(RATE)],
+  id: "left",
+  kind: "audio",
+  name: "Left",
+  rate: RATE,
+  tempo: 120,
+};
+
+/** One audio track playing `LEFT_ONLY` from the start, its pan at `pan`. */
+const pannedOf = (pan: number) =>
+  createArrangementSession({
+    context: () => null,
+    parameters: [
+      {
+        anchor: 0,
+        default: 0,
+        id: "pan",
+        label: "Pan",
+        max: 50,
+        min: -50,
+        step: 1,
+      },
+    ],
+    data: {
+      bpm: 120,
+      clips: [
+        { id: "left-1", lane: "one", length: 2, source: "left", start: 0 },
+      ],
+      length: 4,
+      sources: [LEFT_ONLY],
+      tracks: [{ id: "one", name: "One", values: { pan } }],
+    },
+    input: { start: () => Promise.reject(new Error("No input here.")) },
+    notes: { start: () => Promise.reject(new Error("No notes here.")) },
+  });
+
+check(
+  "MIX-009, MIX-010 and EXP-007: at 0 dB and centred, the render is the clip's recording, sample for sample",
+  async () => {
+    const [left, right] = await renderArrangement(pannedOf(0), {
+      from: 0,
+      rate: RATE,
+      to: 2,
+    });
+    const recorded = LEFT_ONLY.channels[0] as Float32Array;
+    const at = firstDifference(left ?? [], recorded);
+    assert(at === -1, `the left channel differs at sample ${at}`);
+    assert(
+      right?.every((value) => value === 0),
+      "the right channel stays silent"
+    );
+  }
+);
+
+check(
+  "MIX-003: a pan sets each channel by its own gain, nothing of one moving into the other",
+  async () => {
+    const [toRight, leftOfRight] = await renderArrangement(pannedOf(50), {
+      from: 0,
+      rate: RATE,
+      to: 2,
+    }).then((sides) => sides.map((side) => rms(side, 0.1, 0.9)));
+    assert(
+      toRight < 1e-6 && leftOfRight < 1e-6,
+      `turned right, a sound on the left is gone: ${toRight}, ${leftOfRight}`
+    );
+    const [left] = await renderArrangement(pannedOf(-50), {
+      from: 0,
+      rate: RATE,
+      to: 2,
+    });
+    const louder = rms(left, 0.1, 0.9) / rms(TONE.channels[0], 0.1, 0.9);
+    assert(
+      Math.abs(20 * Math.log10(louder) - 3.01) < 0.05,
+      `turned left, the left side is ${20 * Math.log10(louder)} dB up`
+    );
+  }
+);
+
+/** A tick on a sample of its own, a quarter of a second in, in a second of silence. */
+const TICK: AudioSource = {
+  channels: [
+    Float32Array.from({ length: RATE }, (_, at) => (at === RATE / 4 ? 0.1 : 0)),
+  ],
+  id: "tick",
+  kind: "audio",
+  name: "Tick",
+  rate: RATE,
+  tempo: 120,
+};
+
+/** Where the tick comes out, in frames, from the track `heard` of two: one through a limiter that looks ahead, one with no device. */
+async function tickOf(heard: "fast" | "slow") {
+  const [left] = await renderArrangement(
+    createArrangementSession({
+      context: () => null,
+      data: {
+        bpm: 120,
+        clips: ["fast", "slow"].map((lane) => ({
+          id: `${lane}-tick`,
+          lane,
+          length: 2,
+          source: "tick",
+          start: 0,
+        })),
+        length: 4,
+        sources: [TICK],
+        tracks: [
+          { id: "fast", muted: heard !== "fast", name: "Fast" },
+          {
+            devices: [
+              {
+                device: "audioui.limiter",
+                id: "limiter",
+                state: { ...limiterDevice.defaults(), enabled: true },
+              },
+            ],
+            id: "slow",
+            muted: heard !== "slow",
+            name: "Slow",
+          },
+        ],
+      },
+      input: { start: () => Promise.reject(new Error("No input here.")) },
+      notes: { start: () => Promise.reject(new Error("No notes here.")) },
+    }),
+    { from: 0, rate: RATE, to: 2 }
+  );
+  let loudest = 0;
+  if (!left) {
+    return loudest;
+  }
+  for (const [at, value] of left.entries()) {
+    if (Math.abs(value) > Math.abs(left[loudest] ?? 0)) {
+      loudest = at;
+    }
+  }
+  return loudest;
+}
+
+check(
+  "MIX-012: a track with no device waits for one whose limiter looks ahead, and the render starts that much ahead, so both come out on time to the frame",
+  async () => {
+    const fast = await tickOf("fast");
+    const slow = await tickOf("slow");
+    assert(
+      fast === RATE / 4 && slow === RATE / 4,
+      `the plain track's tick at ${fast}, the limited one's at ${slow}, due at ${RATE / 4}`
+    );
+  }
+);

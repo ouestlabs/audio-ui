@@ -23,7 +23,6 @@ Test: apps/www/src/registry/lib/models/chain/chain.test.ts "move, switch, set an
 
 ### DEV-005 Bypass
 A device switched off passes its input unchanged to the frame, and keeps the latency its settings declare (MIX-012).
-Status: partial: the latency it declares delays nothing yet (MIX-012).
 Test: apps/www/test/registry/lib/devices/latency.test.ts (the latency); none yet for the switch (#999)
 
 ### DEV-006 Folding
@@ -46,7 +45,6 @@ Test: apps/www/src/registry/lib/models/chain/chain.test.ts "group effects into a
 
 ### DEV-011 A rack's delay
 Chains that delay the sound differently meet on the same frame: each waits for the slowest. The rack delays the track by its slowest chain, which the track's delay compensation counts.
-Status: partial: the chains meet; the track's delay compensation is to come (MIX-012, #999).
 Test: none yet (#999)
 
 ### DEV-012 Macros
