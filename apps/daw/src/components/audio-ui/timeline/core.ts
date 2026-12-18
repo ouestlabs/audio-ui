@@ -1440,7 +1440,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           type: "range",
           value: String(api.position.get()),
         }),
-        // The input follows the position outside any render, like the playhead.
+        // The input follows the position outside any render, like the playhead, its value only as often as the words it reads: a range's value lays its thumb out again.
         bind: (el, part) => {
           const input = el as HTMLInputElement;
           const follow = () => {
@@ -1451,8 +1451,8 @@ export const timeline: TimelinePrimitive = definePrimitive({
             );
             if (input.getAttribute("aria-valuetext") !== text) {
               input.setAttribute("aria-valuetext", text);
+              input.value = String(value);
             }
-            input.value = String(value);
           };
           follow();
           return part.api.position.subscribe(follow);

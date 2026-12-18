@@ -6,7 +6,12 @@ import {
   type MeterFrame,
   type MeterSource,
   meter,
+  SAY_EVERY,
 } from "@/registry/primitives/meter/core.ts";
+
+/** Waits until a channel may say its level again. */
+const untilSaid = () =>
+  new Promise((resolve) => setTimeout(resolve, SAY_EVERY + 20));
 
 const one =
   '<root aria-label="Master"><channel index="0"><indicator/><peak/><value>x</value></channel></root>';
@@ -191,7 +196,7 @@ describe("what a channel shows for a level", () => {
 });
 
 describe("a live source", () => {
-  it("paints each frame onto the channel's elements, without a render", () => {
+  it("paints each frame onto the channel's elements, without a render", async () => {
     const feed = source({ levels: [-60], peaks: [-60] });
     const view = mount(
       meter,
@@ -203,6 +208,7 @@ describe("a live source", () => {
       const channel = view.part("channel");
       feed.push({ levels: [-30], peaks: [-15] });
       expect(indicator?.style.transform).toBe("scaleY(0.5)");
+      await untilSaid();
       expect(channel?.getAttribute("aria-valuenow")).toBe("-30");
       expect(view.part("value", "0")?.textContent).toBe("-30");
       expect(view.part("peak", "0")?.style.bottom).toBe("75%");
@@ -252,7 +258,27 @@ describe("a live source", () => {
     }
   });
 
-  it("keeps aria-valuenow inside the range on a live frame, silence and a level past the top said by their text", () => {
+  it("says its level at most every 250 ms, and always the last one, while the indicator follows every frame", async () => {
+    const feed = source({ levels: [-60] });
+    const view = mount(meter, { max: 0, min: -60, source: feed.live }, one);
+    try {
+      const channel = view.part("channel");
+      const indicator = view.part("indicator", "0");
+      await untilSaid();
+      feed.push({ levels: [-30] });
+      expect(channel?.getAttribute("aria-valuenow")).toBe("-30");
+      feed.push({ levels: [-15] });
+      expect(indicator?.style.transform).toBe("scaleY(0.75)");
+      expect(channel?.getAttribute("aria-valuenow")).toBe("-30");
+      await untilSaid();
+      expect(channel?.getAttribute("aria-valuenow")).toBe("-15");
+      expect(channel?.getAttribute("aria-valuetext")).toBe("-15");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("keeps aria-valuenow inside the range on a live frame, silence and a level past the top said by their text", async () => {
     const feed = source({ levels: [-12] });
     const view = mount(
       meter,
@@ -262,9 +288,11 @@ describe("a live source", () => {
     try {
       const channel = view.part("channel");
       feed.push({ levels: [Number.NEGATIVE_INFINITY] });
+      await untilSaid();
       expect(channel?.getAttribute("aria-valuenow")).toBe("-60");
       expect(channel?.getAttribute("aria-valuetext")).toBe("-∞");
       feed.push({ levels: [2.5] });
+      await untilSaid();
       expect(channel?.getAttribute("aria-valuenow")).toBe("0");
       expect(channel?.getAttribute("aria-valuetext")).toBe("2.5");
     } finally {

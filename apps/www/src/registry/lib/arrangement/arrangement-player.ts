@@ -91,8 +91,15 @@ import { sectionsOf } from "@/registry/primitives/timeline/meter";
 const LEAD = 0.02;
 /** The most the first play waits for the page's audio, in seconds: what is ready plays then. */
 const PATIENCE = 1;
-/** How far ahead the notes are scheduled, and how often the scheduler wakes, in seconds and milliseconds. */
-const AHEAD = 0.12;
+/**
+ * How far ahead the notes are scheduled, and how often the scheduler wakes, in
+ * seconds and milliseconds. The page wakes it, so a task that keeps the page
+ * busy longer than `AHEAD` less a tick makes the notes after it late: 200 ms
+ * rides out what a page does on a slow machine (tasks of 80 to 190 ms at a
+ * quarter of the speed), and a note put just ahead of the playhead is heard
+ * from the next time round.
+ */
+const AHEAD = 0.2;
 const TICK = 25;
 /**
  * How the player keeps time with its audio: how far ahead of the audio's

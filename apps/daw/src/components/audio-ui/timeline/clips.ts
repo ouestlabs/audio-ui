@@ -445,9 +445,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
       if (focus === "own") {
         focusInput(el);
       } else {
-        focusClip(
-          el.closest<HTMLElement>('[data-slot="timeline-clip"]') ?? el
-        );
+        focusClip(el.closest<HTMLElement>('[data-slot="timeline-clip"]') ?? el);
       }
       controller.press(target, event, el, laneOf(el));
     };
