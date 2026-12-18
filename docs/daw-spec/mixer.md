@@ -48,10 +48,8 @@ Between devices and tracks the signal is floating point: a level over 0 dBFS pas
 Test: apps/www/test/browser/arrangement-render.check.ts "MIX-009, MIX-010 and EXP-007"
 
 ### MIX-011 Meters
-Each channel of the mixer meters its level beside its fader, the main track's too, and rests when the sound stops.
-To come: each channel's loudest sample in dB, red over 0 dBFS until clicked, as the reference draws it on every track (OBS-013, version 10.1).
-Status: partial: the levels move; no peak in dB, no mark over 0 dBFS (#999).
-Test: apps/daw/test/browser/run.ts "MIX-011"
+Each channel of the mixer meters its level beside its fader, the main track's too, and rests when the sound stops. Under its fader it reads its loudest sample in dB since it was last pressed, lit red over 0 dBFS, kept once the sound stops; a press starts it again.
+Test: apps/daw/test/browser/run.ts "MIX-011"; apps/daw/test/browser/run.ts "MIX-011 and MIX-025"; apps/www/src/registry/lib/models/signal/levels.test.ts "MIX-011"
 
 ### MIX-012 Delay compensation
 Whatever the latency its devices declare, every path (each track, each send, each return) reaches the main track lined up to the frame. A bypassed device keeps the latency its settings declare, so bypassing it moves nothing.
@@ -98,8 +96,7 @@ A click on a clip's title bar, not a drag of it, shows the clip in the clip view
 Test: apps/daw/test/browser/run.ts "MIX-018"
 
 ### MIX-019 A channel's switches
-A channel's Solo and Mute are the same switches as its track's header: one moved, the other shows it.
-Status: partial: no Arm on a channel (#999).
+A channel's Solo, Mute and Arm are the same switches as its track's header: one moved, the other shows it. A return and a group record nothing and have no Arm.
 Test: apps/daw/test/browser/run.ts "MIX-019"
 
 ### MIX-023 A channel's knobs turn by a vertical drag
@@ -114,8 +111,7 @@ Test: none yet (#999)
 ### MIX-025 The loudness of the mix
 The main track's channel reads the mix's integrated loudness in LUFS (ITU-R BS.1770), under its fader, since it was last clicked: every 400 ms of the main track's sound after its volume, the quiet passages gated out (-70 LUFS, then 10 LU under the rest), so it agrees with the loudness an export of the same passage measures (EXP-010). It goes on while the transport is stopped, where silence counts for nothing.
 Deviation: not in the reference manual's mixer. It reads the mix in the unit the export normalizes to (EXP-005).
-Status: planned (#999): the engine measures it (`createLoudnessReader`), the mixer does not show it.
-Test: apps/www/src/registry/lib/engine/analysis/loudness.test.ts "createLoudnessReader" (the measure)
+Test: apps/www/src/registry/lib/engine/analysis/loudness.test.ts "createLoudnessReader" (the measure); apps/daw/test/browser/run.ts "MIX-011 and MIX-025"
 
 ### MIX-026 A device listens to another track
 A device that takes a sidechain, the Ducker or the Gate, has a Key from list in its title bar: its own sound, or any other track of clips. Picked, it follows that track's sound after its devices and before its volume and switch, so a kick muted to be heard only by the ducker still keys it, and the pad it is on turns down while the kick plays; on a gate, the kick opens it. A group, a return and its own track are not offered: none of them could key it without its sound feeding itself. One step of undo.

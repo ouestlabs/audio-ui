@@ -164,6 +164,8 @@ function levelsBook(tracks: Tracks) {
       found = createLevels({
         id: `${track ?? "main"}-level`,
         label: `${name} level`,
+        // The main output reads the mix's loudness too (MIX-025).
+        loudness: track === null,
       });
       byTrack.set(track, found);
     }
