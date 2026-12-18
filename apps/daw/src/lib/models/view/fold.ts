@@ -1,3 +1,10 @@
+/**
+ * A bar's row that folds its last items into a ⋯ popover while it has no room
+ * for them, and unfolds them once it has, the same in every view: the view
+ * marks its row's head and its items, and places them where `bindFold` says.
+ */
+
+/** Marks what a row keeps whatever its width, a child of it: the instrument's name. */
 export const FOLD_HEAD = "data-fold-head";
 /** Marks an item of a row that folds, a child of it, by its place among them: `data-fold-item="0"`. */
 export const FOLD_ITEM = "data-fold-item";

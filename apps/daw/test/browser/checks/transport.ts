@@ -129,6 +129,53 @@ export const checks: Checks = {
       );
     },
 
+  "TRN-014: zoomed in, the view turns with the playhead as it plays, stops turning once scrolled by hand, and Follow is in the View menu":
+    async (browser) => {
+      const page = await open(browser);
+      const there = await placeOn(page, "track-4", 0);
+      await page.mouse.click(there.x, there.y);
+      // About a bar in view: each press shows a fifth less.
+      for (let times = 0; times < 20; times += 1) {
+        await page.keyboard.press("=");
+      }
+      await page.waitForTimeout(300);
+      const viewport = page.locator("[data-slot=timeline-viewport]");
+      const left = () => viewport.evaluate((view) => view.scrollLeft);
+      await page.getByRole("button", { exact: true, name: "Play" }).click();
+      // Playing from the start marker, the view shows it first.
+      await page.waitForTimeout(200);
+      const before = await left();
+      assert(before < 20, `playing from the start, the view is at ${before}`);
+      await page.waitForFunction(
+        (from) =>
+          (document.querySelector("[data-slot=timeline-viewport]")
+            ?.scrollLeft ?? 0) >
+          from + 10,
+        before,
+        { timeout: 15_000 }
+      );
+      // Scrolled back by hand: it stays there while it plays on.
+      await viewport.evaluate((view) => {
+        view.scrollLeft = 0;
+      });
+      await page.waitForTimeout(1500);
+      const held = await left();
+      assert(held < 20, `scrolled by hand, the view moved on to ${held}`);
+      await page.getByRole("button", { exact: true, name: "Stop" }).click();
+      await page.getByRole("menuitem", { exact: true, name: "View" }).click();
+      const follow = page.getByRole("menuitemcheckbox", { name: /Follow/ });
+      assert(
+        (await follow.getAttribute("aria-checked")) === "true",
+        "Follow is on"
+      );
+      // A switch of the menu leaves it open, showing it changed.
+      await follow.click();
+      assert(
+        (await follow.getAttribute("aria-checked")) === "false",
+        "pressed, it is off"
+      );
+    },
+
   "TRN-017: a held note sounds on while the loop is dragged and the count-in switched":
     async (browser) => {
       const page = await heldNote(browser);

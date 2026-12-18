@@ -287,6 +287,8 @@ export function Daw({
         context: () => webAudio.getContext(),
         data: initial,
         describe: describeDevice,
+        // The view turns with the playhead as it plays (TRN-014).
+        follow: true,
         header: headerWidth,
         input: mic,
         notes: noteInputOf(() => keys),
@@ -588,6 +590,7 @@ export function Daw({
     detailView: switchDetail,
     deviceView: () => togglePanel("devices"),
     export: openExport,
+    follow: () => session.follow.set(undefined, BY_KEYBOARD),
     library: () => setLibraryOpen((open) => !open),
     loopSelection: () => loopSelection(session),
     midiTrack: () => tracks.add(undefined, undefined, BY_KEYBOARD, "midi"),

@@ -14,6 +14,7 @@ import { selectProps } from "@/components/audio-ui/menu-select";
 import { TransportBar } from "@/components/audio-ui/transport-bar";
 import {
   Menubar,
+  MenubarCheckboxItem,
   MenubarContent,
   MenubarGroup,
   MenubarItem,
@@ -252,7 +253,16 @@ export function TopBar({
     },
     [onImport]
   );
-  const { clips, history, selected } = session;
+  const { clips, follow, history, selected } = session;
+  const following = useSyncExternalStore(
+    follow.subscribe,
+    () => follow.get().on,
+    () => false
+  );
+  const followed = useCallback(
+    (on: boolean) => follow.set(on, { source: "pointer" }),
+    [follow]
+  );
   const undoable = useSyncExternalStore(
     history.subscribe,
     history.canUndo,
@@ -441,6 +451,20 @@ export function TopBar({
                 label="Mixer"
                 run={commands.mixer}
               />
+            </MenubarGroup>
+            <MenubarSeparator />
+            <MenubarGroup>
+              <MenubarCheckboxItem
+                checked={following}
+                onCheckedChange={followed}
+              >
+                Follow
+                {keymap.app.follow ? (
+                  <MenubarShortcut>
+                    {formatShortcut(keymap.app.follow.split(" ")[0] ?? "")}
+                  </MenubarShortcut>
+                ) : null}
+              </MenubarCheckboxItem>
             </MenubarGroup>
           </MenubarContent>
         </MenubarMenu>

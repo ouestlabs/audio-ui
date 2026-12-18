@@ -755,8 +755,8 @@ export const MODELS_MODULES: Record<string, LibModule> = {
   view: {
     dependencies: [],
     description:
-      "The arrangement's view: the stretch of time and the tracks shown, the zoom, the tracks folded, and the clip it follows.",
-    files: ["fold.ts", "index.ts"],
+      "The arrangement's view: the stretch of time and the tracks shown, the zoom, the tracks folded, the clip it follows, and whether it follows the playhead.",
+    files: ["fold.ts", "follow.ts", "index.ts"],
     modules: ["model", "parameter", "sequence", "time"],
   },
   vue: {
