@@ -35,6 +35,7 @@ let { tree }: { tree: Record<string, any> } = $props();
     <Timeline.Clip
       aria-label={tree.clip.label}
       clip={tree.clip.clip}
+      defaultFade={tree.clip.defaultFade}
       defaultValue={tree.clip.defaultValue}
     >
       <Timeline.ClipHeader clip={tree.clip.clip} />

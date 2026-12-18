@@ -36,6 +36,19 @@ tracks.parameterGroups(track); // its devices', by device, a rack's holding thos
 - `setValue` sets the device itself, and a lane with no line shows where the device stands.
 - A device taken off the chain takes its lines with it, in the same step of undo.
 
+## A track with no output
+
+With `silent`, a MIDI track with no instrument among its devices (`noOutput(track)`) makes no sound, so it has none of the parameters every track has and no sends: no volume, pan or send in `parameters(track)`, and only its devices' to automate. Its values and points are kept, there again once it has an instrument. `devicesOf` gives a new track its devices, a MIDI track's instrument.
+
+```ts
+const tracks = createTracks({
+  devicesOf: (track) => (track.kind === "midi" ? [synth(track.id)] : []),
+  parameters: [VOLUME, PAN],
+  sequence,
+  silent: true,
+});
+```
+
 ## The main track
 
 Every track plays into the main track, through its devices, then to the output. It is a track of `kind: "main"` and id `MAIN_TRACK`, made with its first device, and it has no lane, no level of its own and no send.

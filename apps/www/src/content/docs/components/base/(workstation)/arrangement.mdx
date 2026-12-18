@@ -734,7 +734,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `onTrackHeightChange`, `onTrackHeightCommitted` | `(height, details) => void` | | A track's resize handle asks for a height, `undefined` to give it up. |
 | `onMarkChange`, `onMarkCommitted` | `(value, details) => void` | | A movable mark moved. |
 
-A Clip takes `clip`, `value` or `defaultValue` (`{ start, length, offset, fadeIn, fadeOut }`, with the fade shapes), `selected`, `movable`, `minLength` and `sourceLength`. A Region takes `region`, `value`, `drawable`, `movable`, `minLength` and `minDrawnWidth`. A Track takes `track`, `height`, `minHeight`, `maxHeight`, `step`, `largeStep` and `selected`. A Lane takes `seekable`.
+A Clip takes `clip`, `value` or `defaultValue` (`{ start, length, offset, fadeIn, fadeOut }`, with the fade shapes), `selected`, `movable`, `minLength`, `sourceLength` and `defaultFade`, where Delete or Backspace on a fade's handle puts it back (half the clip at most, away with none). A Region takes `region`, `value`, `drawable`, `movable`, `minLength` and `minDrawnWidth`. A Track takes `track`, `height`, `minHeight`, `maxHeight`, `step`, `largeStep` and `selected`. A Lane takes `seekable`.
 
 ### What a change reports
 

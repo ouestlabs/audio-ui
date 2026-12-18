@@ -232,6 +232,42 @@ export function moveDevice(
   return sameItems(next, devices) ? devices : next;
 }
 
+/** A chain whose racks' macros turn only the devices in them: a device moved out of a rack is no longer turned by its macros. */
+function mappedWithin(devices: readonly TrackDevice[]): readonly TrackDevice[] {
+  return mapRacks(devices, (rack) => {
+    const inside = new Set(rackDevices(rack).map((each) => each.id));
+    const macros = rack.macros.map((macro) => {
+      const mappings = macro.mappings.filter((each) => inside.has(each.device));
+      return mappings.length === macro.mappings.length
+        ? macro
+        : { ...macro, mappings };
+    });
+    return sameItems(macros, rack.macros) ? rack : { ...rack, macros };
+  });
+}
+
+/** A chain with every rack in it changed, down the racks within; the same chain when none changed. */
+function mapRacks(
+  devices: readonly TrackDevice[],
+  change: (rack: Rack) => Rack
+): readonly TrackDevice[] {
+  const next = devices.map((device) => {
+    if (!device.rack) {
+      return device;
+    }
+    const chains = device.rack.chains.map((chain) => {
+      const inside = mapRacks(chain.devices, change);
+      return inside === chain.devices ? chain : { ...chain, devices: inside };
+    });
+    const within = sameItems(chains, device.rack.chains)
+      ? device.rack
+      : { ...device.rack, chains };
+    const rack = change(within);
+    return rack === device.rack ? device : { ...device, rack };
+  });
+  return sameItems(next, devices) ? devices : next;
+}
+
 /** A rack with the chain `id` changed. */
 export const withChain = (
   rack: Rack,
@@ -438,7 +474,7 @@ export interface DeviceChains extends Model {
     mapping: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
-  /** Moves a device to `to` in the chain that holds it, the track's or a rack's: an effect stays after the instrument. */
+  /** Moves a device to `to` in the chain that holds it, the track's or a rack's: an effect stays after the instrument. With `{ rack, chain, index }` it goes into a rack's chain, and with `{ index }` onto the track's chain, out of the rack it was in, keeping its automation; a rack does not go inside itself, and only an instrument rack or a drum rack takes an instrument. */
   move: (
     track: unknown,
     id: unknown,
@@ -711,16 +747,82 @@ export function createDeviceChains(options: {
     return write(found.track, next, origin, "remove");
   };
 
+  /** A track's chain `without` the device, with it in the chain `chain` of the rack `rack` at `index`, or why it cannot go there. */
+  const intoRack = (
+    track: Track,
+    without: readonly TrackDevice[],
+    device: TrackDevice,
+    at: { chain?: unknown; rack?: unknown },
+    index: number | undefined
+  ): readonly TrackDevice[] | { error: string } => {
+    const name = nameOf(device.device);
+    const holder = findDevice(without, String(at.rack));
+    if (!holder?.rack) {
+      return {
+        error:
+          at.rack === device.id || findDevice([device], String(at.rack))
+            ? `${name} does not go inside itself.`
+            : `${track.name} has no rack ${JSON.stringify(at.rack)}.`,
+      };
+    }
+    if (!holder.rack.chains.some((each) => each.id === at.chain)) {
+      return { error: `The rack has no chain ${JSON.stringify(at.chain)}.` };
+    }
+    if (device.instrument && holder.device === RACK_DEVICE) {
+      return {
+        error: `${name} plays notes: an effect rack's chains take effects.`,
+      };
+    }
+    return mapDevice(without, holder.id, (each) => ({
+      ...each,
+      rack: withChain(each.rack as Rack, String(at.chain), (chain) => ({
+        ...chain,
+        devices: placeDevice(chain.devices, device, index),
+      })),
+    }));
+  };
+
+  /** Moves the device `device` into a rack's chain, `{ rack, chain, index }`, or onto the track's, `{ index }`. */
+  const moveAcross = (
+    track: Track,
+    device: TrackDevice,
+    to: object,
+    origin: ChangeOrigin
+  ): ModelCallResult => {
+    const at = to as { chain?: unknown; index?: unknown; rack?: unknown };
+    const index =
+      typeof at.index === "number" && Number.isFinite(at.index)
+        ? Math.round(at.index)
+        : undefined;
+    const without = dropDevice(track.devices ?? [], device.id);
+    const name = nameOf(device.device);
+    if (at.rack === undefined && device.instrument && track.kind !== "midi") {
+      return refuse(`${name} plays notes: ${track.name} is not a MIDI track.`);
+    }
+    const next =
+      at.rack === undefined
+        ? placeDevice(without, device, index)
+        : intoRack(track, without, device, at, index);
+    if ("error" in next) {
+      return refuse(next.error);
+    }
+    return write(track, mappedWithin(next), origin, "move", { device: name });
+  };
+
   const move: DeviceChains["move"] = (asked, id, to, origin = {}) => {
     const found = trackFor(asked);
     if (!found.ok) {
       return found;
     }
     const devices = found.track.devices ?? [];
-    if (!findDevice(devices, String(id))) {
+    const device = findDevice(devices, String(id));
+    if (!device) {
       return refuse(
         `${found.track.name}'s chain has no device ${JSON.stringify(id)}.`
       );
+    }
+    if (typeof to === "object" && to !== null) {
+      return moveAcross(found.track, device, to, origin);
     }
     if (typeof to !== "number" || !Number.isFinite(to)) {
       return refuse(

@@ -246,6 +246,79 @@ export const checks: Checks = {
       );
     },
 
+  "REC-009: MIDI overdub and record quantization are set in Edit and kept in the settings, and notes over no clip still make a take":
+    async (browser) => {
+      const page = await open(browser);
+      await page.keyboard.press("ControlOrMeta+Shift+Comma");
+      const settings = page.getByRole("dialog", { name: "Settings" });
+      await settings.getByRole("tab", { name: "MIDI" }).click();
+      await settings
+        .getByRole("switch", { name: "Play with the computer keyboard" })
+        .click();
+      await page.keyboard.press("Escape");
+      await settings.waitFor({ state: "hidden" });
+      const edit = page.getByRole("menuitem", { exact: true, name: "Edit" });
+      await edit.click();
+      await page
+        .getByRole("menuitemcheckbox", { name: "MIDI overdub" })
+        .click();
+      const grids = page.getByRole("menuitem", { name: "Record quantization" });
+      // A checkbox item may leave its menu open.
+      if (!(await grids.isVisible())) {
+        await edit.click();
+      }
+      await grids.hover();
+      await page.getByRole("menuitemradio", { name: "1/16" }).click();
+      // The menus closed, the keys go to the workstation again.
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await page.getByRole("menu").waitFor({ state: "detached" });
+      await page.getByRole("button", { name: "Arm 1 MIDI" }).click();
+      const lane = await page.locator("[data-track]").first().boundingBox();
+      assert(lane, "the lanes are there");
+      await page.mouse.click(lane.x + 600, lane.y + lane.height / 2);
+      const strike = async (key: string) => {
+        await page.keyboard.down(key);
+        await page.waitForTimeout(120);
+        await page.keyboard.up(key);
+      };
+      const take = page.locator("[data-slot=timeline-clip-header]", {
+        hasText: "1 MIDI take",
+      });
+      const recordOn = recordOf(page).and(
+        page.locator('[aria-pressed="true"]')
+      );
+      await page.keyboard.press("F9");
+      await recordOn.waitFor();
+      await strike("a");
+      await strike("s");
+      await page.waitForTimeout(600);
+      await page.keyboard.press("Space");
+      await take.first().waitFor();
+      const takes = page.locator("[data-take-label]");
+      await takes.first().waitFor();
+      assert(
+        (await takes.count()) === 1,
+        "with no clip under it, what is played is a take"
+      );
+      // Kept for the next visit.
+      await page.reload();
+      await edit.click();
+      assert(
+        (await page
+          .getByRole("menuitemcheckbox", { name: "MIDI overdub" })
+          .getAttribute("aria-checked")) === "true",
+        "overdub stays on"
+      );
+      await page.getByRole("menuitem", { name: "Record quantization" }).hover();
+      assert(
+        (await page
+          .getByRole("menuitemradio", { name: "1/16" })
+          .getAttribute("aria-checked")) === "true",
+        "the grid stays 1/16"
+      );
+    },
+
   "REC-003: with Monitor input on, an armed audio track plays its input through its strip, stopped, and shares it with a take":
     async (browser) => {
       const context = await browser.newContext({

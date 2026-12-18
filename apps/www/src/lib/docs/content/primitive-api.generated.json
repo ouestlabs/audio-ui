@@ -1809,6 +1809,7 @@
         "props": {
           "additive": "boolean",
           "clip": "key",
+          "defaultFade": "number",
           "defaultSelected": "boolean",
           "defaultValue": "value",
           "disabled": "boolean",

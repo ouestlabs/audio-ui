@@ -20,7 +20,7 @@ import type { ParameterDescriptor, ParameterValue } from "@/lib/engine/device";
 import type { Tempo } from "@/lib/engine/time";
 import { valueOfNumber } from "@/lib/models/automation/line";
 import type { Played } from "@/lib/models/automation/played";
-import type { DeviceChains } from "@/lib/models/chain";
+import { type DeviceChains, findDevice } from "@/lib/models/chain";
 import { deviceParameterId } from "@/lib/models/chain/parameters";
 import {
   type ChainZone,
@@ -544,9 +544,24 @@ function Chain({
 }) {
   const { chains, track } = context;
   const order = useMemo(() => devices.map((device) => device.id), [devices]);
-  const { add, move, remove } = useMemo(() => {
+  const { add, canReceive, move, receive, remove } = useMemo(() => {
     const by = { source: "pointer" };
     return {
+      // A device of another chain of the track: a rack not into itself, an instrument only where it plays.
+      canReceive: (id: string) => {
+        const device = findDevice(chains.devices(track), id);
+        if (!device || (device.instrument && place && !place.instruments)) {
+          return false;
+        }
+        return !(place && findDevice([device], place.rack));
+      },
+      receive: (id: string, index: number) =>
+        chains.move(
+          track,
+          id,
+          place ? { chain: place.chain, index, rack: place.rack } : { index },
+          by
+        ),
       add: (device: string, index: number) => {
         // An effect rack's chain takes no instrument.
         if (
@@ -569,10 +584,12 @@ function Chain({
   }, [chains, place, track]);
   return (
     <DeviceChain
+      canReceive={canReceive}
       className={className}
       flat
       onAdd={add}
       onMove={move}
+      onReceive={receive}
       onRemove={remove}
       order={order}
     >

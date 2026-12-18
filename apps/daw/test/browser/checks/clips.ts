@@ -283,21 +283,35 @@ export const checks: Checks = {
       await page.keyboard.press("ControlOrMeta+z");
       await clipsAre(page, "track-1", "0+32");
     },
-  "CLP-006: a sound laid down is faded 4 ms at each edge": async (browser) => {
-    const page = await open(browser);
-    await dropChord(page, '[data-track="track-1"]', "chord", 20);
-    await clipsAre(page, "track-1", "0+32");
-    const [into, out] = await Promise.all(
-      ["chord fade in", "chord fade out"].map(async (name) =>
-        Number(await page.getByRole("slider", { name }).inputValue())
-      )
-    );
-    // A hundredth of a beat or less, at the tempo of the set.
-    assert(
-      [into, out].every((each) => each > 0 && each < 0.02),
-      `the fades are ${into} and ${out} beats long`
-    );
-  },
+  "CLP-006: a sound laid down is faded 4 ms at each edge, and Delete on a fade's handle puts it back there":
+    async (browser) => {
+      const page = await open(browser);
+      await dropChord(page, '[data-track="track-1"]', "chord", 20);
+      await clipsAre(page, "track-1", "0+32");
+      const [into, out] = await Promise.all(
+        ["chord fade in", "chord fade out"].map(async (name) =>
+          Number(await page.getByRole("slider", { name }).inputValue())
+        )
+      );
+      // A hundredth of a beat or less, at the tempo of the set.
+      assert(
+        [into, out].every((each) => each > 0 && each < 0.02),
+        `the fades are ${into} and ${out} beats long`
+      );
+      const fade = page.getByRole("slider", { name: "chord fade in" });
+      await fade.focus();
+      await page.keyboard.press("End");
+      const long = Number(await fade.inputValue());
+      assert(long > 1, `End takes the fade to ${long} beats`);
+      await page.keyboard.press("Delete");
+      await page.waitForTimeout(100);
+      const reset = Number(await fade.inputValue());
+      assert(
+        Math.abs(reset - into) < 1e-6,
+        `Delete puts it back to ${reset}, not ${into}`
+      );
+      await clipsAre(page, "track-1", "0+32");
+    },
   "CLP-023: a clip's fade handles sit under its name, and dragged they draw its fades over its body":
     async (browser) => {
       const page = await open(browser);

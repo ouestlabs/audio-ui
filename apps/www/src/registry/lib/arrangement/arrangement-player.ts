@@ -467,8 +467,8 @@ export function createArrangementPlayer(models: {
   clock?: PlayerClock;
   /** The audio context it plays on, asked for on the first play or key, in the gesture that starts it: `() => webAudio.getContext()` for the page's own. Disposed, the player leaves it running. */
   context: () => BaseAudioContext | null;
-  /** What the MIDI tracks play through. @default "electric-piano" */
-  instrument?: KeysInstrumentId;
+  /** What the MIDI tracks with no instrument of their own play through; with `null`, they play nothing (MIX-024). @default "electric-piano" */
+  instrument?: KeysInstrumentId | null;
   meter: Pick<Meter, "get" | "subscribe">;
   sequence: Pick<Sequence, "get" | "subscribe">;
   sources: Pick<Sources, "notesOf" | "source" | "subscribe">;
@@ -498,7 +498,10 @@ export function createArrangementPlayer(models: {
   let time: TimeMap = timeMapOf(transport.state().bpm, meter.get().tempi);
   const strips = new Map<string, Strip>();
   const notes = new Map<string, HeardNote[]>();
-  let instrument = models.instrument ?? DEFAULT_KEYS_INSTRUMENT;
+  let instrument =
+    models.instrument === undefined
+      ? DEFAULT_KEYS_INSTRUMENT
+      : models.instrument;
   // The notes begun whose end is not told yet: told once it comes within the scheduler's reach.
   let offs: BegunNote[] = [];
   // The clicks scheduled and not over, the metronome's and the count-in's: a stop takes back those not heard yet.
@@ -584,7 +587,12 @@ export function createArrangementPlayer(models: {
       return { keys: held?.keys, own: true };
     }
     if (track.kind === "midi") {
-      return { keys: createKeysPlayer(audio, instrument, input), own: false };
+      return {
+        keys: instrument
+          ? createKeysPlayer(audio, instrument, input)
+          : undefined,
+        own: false,
+      };
     }
     if (players && (track.kind ?? "audio") === "audio") {
       const player = createClipPlayer(audio);
@@ -1647,8 +1655,8 @@ export function createArrangementPlayer(models: {
     patch();
   };
 
-  /** Plays the MIDI tracks through another instrument, from now on. */
-  const setInstrument = (next: KeysInstrumentId) => {
+  /** Plays the MIDI tracks with no instrument of their own through another instrument, from now on; with `null`, they play nothing. */
+  const setInstrument = (next: KeysInstrumentId | null) => {
     if (next === instrument) {
       return;
     }
@@ -1657,13 +1665,16 @@ export function createArrangementPlayer(models: {
       return;
     }
     for (const strip of strips.values()) {
-      if (strip.keys && !strip.ownInstrument) {
-        const old = strip.keys;
+      if (strip.kind !== "midi" || strip.ownInstrument) {
+        continue;
+      }
+      const old = strip.keys;
+      if (old) {
         old.release(ctx.currentTime);
         offs = offs.filter((off) => off.keys !== old);
         old.dispose();
-        strip.keys = createKeysPlayer(ctx, next, strip.input);
       }
+      strip.keys = next ? createKeysPlayer(ctx, next, strip.input) : undefined;
     }
   };
 

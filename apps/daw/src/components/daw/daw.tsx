@@ -37,6 +37,7 @@ import {
 import { createComputerKeys, mergeNotes } from "@/lib/daw/computer-keys";
 import { canUseFolders } from "@/lib/daw/folder";
 import { layScores } from "@/lib/daw/lay";
+import { deviceAt, NEW_INSTRUMENT } from "@/lib/daw/project";
 import { playOn, readSettings } from "@/lib/daw/settings";
 import { describeDevice } from "@/lib/device-library";
 import type { ParameterDescriptor } from "@/lib/engine/device";
@@ -323,6 +324,11 @@ export function Daw({
         context: () => webAudio.getContext(),
         data: initial,
         describe: describeDevice,
+        // A new MIDI track holds an instrument; one with none has no output (MIX-024).
+        devicesOf: (track) =>
+          track.kind === "midi"
+            ? [deviceAt(`${track.id}-instrument`, NEW_INSTRUMENT)]
+            : [],
         // The view turns with the playhead as it plays (TRN-014).
         follow: true,
         header: headerWidth,
@@ -330,10 +336,17 @@ export function Daw({
         notes: noteInputOf(() => keys),
         parameters: TRACK_PARAMETERS,
         play: (into, event) => played.current?.(into, event),
+        silent: true,
       }),
     [initial, keys, mic]
   );
   useEffect(() => session.mount(), [session]);
+  // How the notes played are recorded, as the settings keep it (REC-009).
+  useEffect(() => {
+    const { overdub, recordQuantize } = readSettings();
+    session.recording.setOverdub(overdub);
+    session.recording.setQuantize(recordQuantize);
+  }, [session]);
   const { automation, meter, recording, sequence, sources, tracks, transport } =
     session;
   const volume = useMemo(() => {
@@ -420,6 +433,8 @@ export function Daw({
     const made = createArrangementPlayer({
       automation,
       context: () => webAudio.getContext(),
+      // A MIDI track with no instrument plays nothing (MIX-024).
+      instrument: null,
       meter,
       sequence,
       sources,

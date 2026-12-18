@@ -36,6 +36,7 @@ timelineSuite("Vue", async (tree) => {
           {
             "aria-label": tree.clip.label,
             clip: tree.clip.clip,
+            defaultFade: tree.clip.defaultFade,
             defaultValue: tree.clip.defaultValue,
           } as never,
           () => {

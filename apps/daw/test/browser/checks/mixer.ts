@@ -562,6 +562,54 @@ export const checks: Checks = {
       );
     },
 
+  "MIX-024: a MIDI track with no instrument has no fader, pan, sends or peak, nor automation, and a new MIDI track holds an instrument":
+    async (browser) => {
+      const page = await open(browser);
+      await showDevices(page, "1 MIDI");
+      await page.getByRole("button", { name: "Fold Pocket Synth" }).focus();
+      await page.keyboard.press("Delete");
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const strip = (name: string) =>
+        page.locator(`[data-slot="mixer-strip"][aria-label="${name}"]`);
+      const controls = (name: string) =>
+        strip(name).locator('input, [data-part="level-reading"]');
+      await strip("1 MIDI")
+        .getByRole("button", { name: "Mute 1 MIDI" })
+        .waitFor();
+      assert(
+        (await controls("1 MIDI").count()) === 0,
+        "a track with no instrument has no fader, pan, send or peak"
+      );
+      assert(
+        (await controls("2 MIDI").count()) > 0,
+        "a track with one has them"
+      );
+      await strip("1 MIDI")
+        .getByRole("button", { name: "Mute 1 MIDI" })
+        .waitFor();
+      assert(
+        (await page
+          .getByRole("button", { name: "Automation of 1 MIDI" })
+          .count()) === 0 &&
+          (await page
+            .getByRole("button", { name: "Automation of 2 MIDI" })
+            .count()) === 1,
+        "only the track with an output has an automation button"
+      );
+      const before = await page
+        .locator('[data-slot="mixer-strip"][data-kind="midi"]')
+        .count();
+      await page.keyboard.press("Control+Shift+t");
+      const added = page
+        .locator('[data-slot="mixer-strip"][data-kind="midi"]')
+        .nth(before);
+      await added.waitFor();
+      assert(
+        (await added.locator("input").count()) > 0,
+        "a new MIDI track holds an instrument, so it has a fader"
+      );
+    },
+
   "MIX-007: a return's Pre takes what each track sends it before the fader, one step of undo":
     async (browser) => {
       const page = await open(browser);

@@ -37,9 +37,8 @@ An audio take is moved earlier by the input's latency plus the output's, as the 
 Test: apps/www/src/registry/lib/models/recording/recording.test.ts "places a take as early as its input's latency says"
 
 ### REC-009 A MIDI take
-A MIDI take becomes one clip of the notes played, each where and as long as it was held, with its velocity.
-Status: partial: no overdub into a clip, no record quantization (#999).
-Test: apps/www/src/registry/lib/models/recording/recording.test.ts "records the notes played into each armed MIDI track"; apps/daw/test/browser/run.ts "REC-002"
+A MIDI take becomes one clip of the notes played, each where and as long as it was held, with its velocity. With MIDI overdub on (in Edit), the notes played over a MIDI clip go into it, added to its notes, and those over no clip make a take there, covering no clip. Record quantization (in Edit) starts each note on its grid, 1/4 to 1/32, as long as it was held. Both are kept in the settings.
+Test: apps/www/src/registry/lib/models/recording/recording.test.ts "records the notes played into each armed MIDI track"; apps/www/src/registry/lib/models/recording/recording.test.ts "REC-009"; apps/daw/test/browser/run.ts "REC-002"; apps/daw/test/browser/run.ts "REC-009"
 
 ### REC-010 Undo
 One undo takes a whole take away, with the clips it cut; one redo brings it back.

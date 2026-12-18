@@ -15,7 +15,7 @@ import {
 import { gateDevice } from "@/components/audio-ui/devices/gate/device";
 import { limiterDevice } from "@/components/audio-ui/devices/limiter/device";
 import type { ArrangementData } from "@/lib/arrangement-session";
-import { deviceAt } from "@/lib/daw/project";
+import { deviceAt, NEW_INSTRUMENT } from "@/lib/daw/project";
 import { sampleFileName } from "@/lib/daw/project-file";
 import { describeDevice } from "@/lib/device-library";
 import type { ParameterValue } from "@/lib/engine/device";
@@ -1046,7 +1046,7 @@ function readTrack(
     .filter((device): device is TrackDevice => device !== null);
   if (kind === "midi" && !devices.some((device) => device.instrument)) {
     // A MIDI track that comes with no instrument of ours gets a new MIDI track's.
-    devices.unshift(deviceAt(`${id}-instrument`, "audioui.pocket-synth"));
+    devices.unshift(deviceAt(`${id}-instrument`, NEW_INSTRUMENT));
   }
   const volume = valueIn(kid(channel, "Volume"), "linear");
   const pan = kid(channel, "Pan");

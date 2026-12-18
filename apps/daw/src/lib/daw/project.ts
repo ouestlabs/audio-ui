@@ -2,6 +2,9 @@ import type { ArrangementData } from "@/lib/arrangement-session";
 import { describeDevice } from "@/lib/device-library";
 import type { TrackDevice } from "@/lib/models/chain/rack";
 
+/** What a new MIDI track plays through. */
+export const NEW_INSTRUMENT = "audioui.pocket-synth";
+
 /** A new project's length: 64 bars of 4/4. */
 const START_BEATS = 64 * 4;
 
@@ -25,13 +28,13 @@ export function newProject(): ArrangementData {
     loop: { end: 16, on: false, start: 0 },
     tracks: [
       {
-        devices: [deviceAt("device-1", "audioui.pocket-synth")],
+        devices: [deviceAt("device-1", NEW_INSTRUMENT)],
         id: "track-1",
         kind: "midi",
         name: "1 MIDI",
       },
       {
-        devices: [deviceAt("device-2", "audioui.pocket-synth")],
+        devices: [deviceAt("device-2", NEW_INSTRUMENT)],
         id: "track-2",
         kind: "midi",
         name: "2 MIDI",

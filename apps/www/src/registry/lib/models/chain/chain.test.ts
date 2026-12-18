@@ -201,6 +201,59 @@ describe("the device chains of the tracks", () => {
     expect(chains.remove("drums", "compressor-2").ok).toBe(false);
   });
 
+  it("DEV-004: a device goes into a rack's chain from its track's and out of it, keeping its id, each one step of undo", () => {
+    const { chains, history } = setup();
+    chains.add("drums", "audioui.compressor");
+    const grouped = chains.group("drums", ["compressor-1"]);
+    const rackId = String((grouped as Record<string, unknown>).id);
+    const rack = () =>
+      chains.devices("drums").find((each) => each.id === rackId)?.rack;
+    const inside = () => ids(rack()?.chains[0]?.devices ?? []);
+    const chain = rack()?.chains[0]?.id;
+    chains.map("drums", rackId, 0, {
+      device: "compressor-1",
+      parameter: "threshold",
+    });
+    chains.add("drums", "audioui.ducker");
+    const delay = String(chains.devices("drums")[1]?.id);
+    expect(
+      chains.move("drums", delay, { chain, index: 0, rack: rackId }, AGENT).ok
+    ).toBe(true);
+    expect(ids(chains.devices("drums"))).toEqual([rackId]);
+    expect(inside()).toEqual([delay, "compressor-1"]);
+    expect(chains.move("drums", "compressor-1", { index: 0 }).ok).toBe(true);
+    expect(ids(chains.devices("drums"))).toEqual(["compressor-1", rackId]);
+    expect(inside()).toEqual([delay]);
+    // Out of the rack, its macros turn it no more.
+    expect(rack()?.macros[0]?.mappings).toEqual([]);
+    history.undo();
+    expect(inside()).toEqual([delay, "compressor-1"]);
+    expect(rack()?.macros[0]?.mappings).toHaveLength(1);
+    history.undo();
+    expect(ids(chains.devices("drums"))).toEqual([rackId, delay]);
+    expect(
+      chains.move("drums", rackId, { chain, index: 0, rack: rackId }).ok
+    ).toBe(false);
+    expect(
+      chains.move("drums", delay, { chain: "nowhere", rack: rackId }).ok
+    ).toBe(false);
+    chains.add("keys", "audioui.poly-synth");
+    chains.add("keys", "audioui.compressor");
+    const keysRack = String(
+      (
+        chains.group("keys", [String(chains.devices("keys")[1]?.id)]) as Record<
+          string,
+          unknown
+        >
+      ).id
+    );
+    const effects = chains.devices("keys").find((each) => each.id === keysRack)
+      ?.rack?.chains[0]?.id;
+    expect(
+      chains.move("keys", "poly-synth-3", { chain: effects, rack: keysRack }).ok
+    ).toBe(false);
+  });
+
   it("group effects into a rack, whose chains, macros and mappings change one at a time", () => {
     const { chains } = setup();
     chains.add("drums", "audioui.compressor");
