@@ -3,8 +3,12 @@ import { webAudio } from "@/lib/web-audio";
 
 /** The page's audio context as the engine line shows it. */
 export interface EngineStatus {
+  /** How many times the sound went short since the context started, where the browser counts them (`playbackStats`). */
+  dropouts?: number;
   /** From the frame rendered to the sound leaving the speakers, in seconds. */
   latency: number;
+  /** The share of each render quantum's time spent rendering, 0 to 1, where the browser measures it (`renderCapacity`). */
+  load?: number;
   sampleRate: number;
   /** The context's state, as the browser names it: `running`, `suspended`, `closed`, or `interrupted` on some. */
   state: AudioContextState | "interrupted" | "unavailable";
@@ -16,7 +20,20 @@ const UNAVAILABLE: EngineStatus = {
   state: "unavailable",
 };
 
-/** The page's audio context, followed as it wakes, sleeps or is interrupted. */
+/** What some browsers measure of a context's rendering, not yet in the DOM's types. */
+interface Measured {
+  playbackStats?: { underrunEvents: number };
+  renderCapacity?: EventTarget & {
+    start: (options: { updateInterval: number }) => void;
+    stop: () => void;
+  };
+}
+
+/** The same status when a reading changed nothing it shows, so it renders nothing. */
+const changed = (status: EngineStatus, next: EngineStatus) =>
+  JSON.stringify(status) === JSON.stringify(next) ? status : next;
+
+/** The page's audio context, followed as it wakes, sleeps or is interrupted, with its render load and its dropouts where the browser measures them. */
 export function useEngineStatus(): EngineStatus {
   const [status, setStatus] = useState(UNAVAILABLE);
   useEffect(() => {
@@ -24,18 +41,41 @@ export function useEngineStatus(): EngineStatus {
     if (!context) {
       return;
     }
+    const { playbackStats, renderCapacity } = context as Measured;
+    let load: number | undefined;
     const read = () =>
-      setStatus({
-        latency: context.baseLatency + (context.outputLatency || 0),
-        sampleRate: context.sampleRate,
-        state: context.state as EngineStatus["state"],
-      });
+      setStatus((before) =>
+        changed(before, {
+          latency: context.baseLatency + (context.outputLatency || 0),
+          sampleRate: context.sampleRate,
+          state: context.state as EngineStatus["state"],
+          ...(load === undefined ? {} : { load }),
+          ...(playbackStats ? { dropouts: playbackStats.underrunEvents } : {}),
+        })
+      );
+    const measured = (event: Event) => {
+      load = (event as Event & { averageLoad: number }).averageLoad;
+      read();
+    };
     read();
     context.addEventListener("statechange", read);
-    return () => context.removeEventListener("statechange", read);
+    renderCapacity?.addEventListener("update", measured);
+    renderCapacity?.start({ updateInterval: 1 });
+    // The dropouts are counted, never announced: read once a second.
+    const every = playbackStats ? setInterval(read, 1000) : undefined;
+    return () => {
+      context.removeEventListener("statechange", read);
+      renderCapacity?.removeEventListener("update", measured);
+      renderCapacity?.stop();
+      clearInterval(every);
+    };
   }, []);
   return status;
 }
+
+/** "1 dropout", "3 dropouts". */
+const dropoutsSaid = (count: number) =>
+  `${count} ${count === 1 ? "dropout" : "dropouts"}`;
 
 const STATES: Record<EngineStatus["state"], string> = {
   closed: "Closed",
@@ -45,7 +85,7 @@ const STATES: Record<EngineStatus["state"], string> = {
   unavailable: "No audio in this browser",
 };
 
-/** The engine line (ENG-001): its sample rate, how late its sound is, and whether it runs. */
+/** The engine line (ENG-001): its sample rate, how late its sound is, its render load and dropouts where the browser measures them, and whether it runs. */
 export function EngineLine({
   saved,
   status,
@@ -75,6 +115,17 @@ export function EngineLine({
         <>
           <span>{(status.sampleRate / 1000).toFixed(1)} kHz</span>
           <span>{(status.latency * 1000).toFixed(1)} ms out</span>
+          {status.load === undefined ? null : (
+            <span>{Math.round(status.load * 100)} % load</span>
+          )}
+          {status.dropouts === undefined ? null : (
+            <span
+              className={status.dropouts > 0 ? "text-warning" : undefined}
+              title="Times the sound went short since the engine started"
+            >
+              {dropoutsSaid(status.dropouts)}
+            </span>
+          )}
         </>
       ) : null}
       <span className="ms-auto">{saved}</span>

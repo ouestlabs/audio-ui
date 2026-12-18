@@ -85,9 +85,8 @@ In the mixer, the main track stays whole at the right edge, apart from the chann
 Test: apps/daw/test/browser/run.ts "MIX-016"
 
 ### MIX-017 Moving a channel
-A track's channel moves by its name: dragged, it takes its place among the others as it moves, a group with its tracks; or picked up with Space or Enter, moved with the arrows, Home and End, dropped with Space or Enter and put back with Escape, each step announced. Its row in the arrangement moves with it: there is one order. Returns and the main track stay where they are.
-Status: planned (#999).
-Test: none yet (#999)
+A track's channel moves by its name: dragged, it takes its place among the others as it moves, a group with its tracks; or picked up with Space, moved with the arrows, Home and End, dropped with Space or Enter and put back with Escape, each step announced. Enter on a name not picked up still shows the track's devices, and a press that dragged shows nothing. The move is one step of undo. Its row in the arrangement moves with it: there is one order. Returns and the main track stay where they are.
+Test: apps/daw/test/browser/run.ts "MIX-017"
 
 ### MIX-018 A clip's title bar shows it
 A click on a clip's title bar, not a drag of it, shows the clip in the clip view, a panel of its own: the mixer stays where it is. It opens by a double-click on the clip, by Enter on it, or by its bar.

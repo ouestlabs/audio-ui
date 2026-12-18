@@ -2391,7 +2391,8 @@
     "usedBy": [
       "block-audio-editor",
       "block-step-sequencer",
-      "device-chain"
+      "device-chain",
+      "mixer"
     ]
   },
   {
