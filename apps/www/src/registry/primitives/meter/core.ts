@@ -174,7 +174,39 @@ interface ChannelNodes {
   ) => string;
   indicator?: HTMLElement;
   peak?: HTMLElement;
+  /** The words due on the channel and when it last said any, while it waits to say them. */
+  said?: number;
+  saying?: ReturnType<typeof setTimeout>;
   value?: HTMLElement;
+}
+
+/** How often a channel says its level at most, in milliseconds: each attribute written restyles it, and a screen reader is not helped by a level that changes every frame. */
+export const SAY_EVERY = 250;
+
+/** Writes a channel's value and its words: at once, then at most every `SAY_EVERY`, the last level always said. */
+function say(nodes: ChannelNodes, valueNow: string, text: string) {
+  const { channel } = nodes;
+  if (!channel) {
+    return;
+  }
+  const write = () => {
+    nodes.said = performance.now();
+    nodes.saying = undefined;
+    if (channel.getAttribute("aria-valuenow") !== valueNow) {
+      channel.setAttribute("aria-valuenow", valueNow);
+    }
+    if (channel.getAttribute("aria-valuetext") !== text) {
+      channel.setAttribute("aria-valuetext", text);
+    }
+  };
+  clearTimeout(nodes.saying);
+  const wait =
+    (nodes.said ?? Number.NEGATIVE_INFINITY) + SAY_EVERY - performance.now();
+  if (wait <= 0) {
+    write();
+  } else {
+    nodes.saying = setTimeout(write, wait);
+  }
 }
 
 /** Sets `attribute` on `node` as an empty attribute, or removes it. */
@@ -238,13 +270,7 @@ function paintChannel(
     const text =
       nodes.getAriaValueText?.(view.text, view.valueNow, index) ?? view.text;
     // Inside the range, as the server writes it: a level past either end, or silence, is said by its text.
-    const valueNow = String(Math.min(max, Math.max(min, view.valueNow)));
-    if (channel.getAttribute("aria-valuenow") !== valueNow) {
-      channel.setAttribute("aria-valuenow", valueNow);
-    }
-    if (channel.getAttribute("aria-valuetext") !== text) {
-      channel.setAttribute("aria-valuetext", text);
-    }
+    say(nodes, String(Math.min(max, Math.max(min, view.valueNow))), text);
     setPresence(channel, "data-clipping", view.clipping);
     setPresence(channel, "data-warning", view.warning);
     paintClip(channel, view);
@@ -465,7 +491,10 @@ export const meter: MeterPrimitive = definePrimitive({
           const view = channelView(state, index, state.source.getSnapshot());
           paintChannel(resolve(nodes), view, index, state);
         }
-        return () => part.api.channels.delete(index);
+        return () => {
+          clearTimeout(nodes.saying);
+          part.api.channels.delete(index);
+        };
       },
       // A formatter, read for its result: "callback" would make it an event in Vue.
       props: { getAriaValueText: "value", index: "key" },

@@ -260,6 +260,8 @@ export function meterSuite(
       await m.act(() => source.set({ levels: [-15], peaks: [-6] }));
       expect(transformOf(m.indicators[0])).toBe("scaleY(0.75)");
       expect(styleOf(m.peaks[0] as HTMLElement)).toContain("bottom: 90%");
+      // The level is said at most every quarter second: the last one always.
+      await new Promise((resolve) => setTimeout(resolve, 270));
       expect(m.channels[0]?.getAttribute("aria-valuenow")).toBe("-15");
       expect(m.values[0]?.textContent?.trim()).toBe("-15");
       m.unmount();
