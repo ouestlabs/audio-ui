@@ -1,15 +1,18 @@
 /** The checks of docs/daw-spec/transport.md. */
-import type { Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
+import { writeMidiFile } from "@/lib/engine/files";
 import {
   assert,
   type Checks,
   clipsAre,
   drag,
   dropChord,
+  dropFile,
   open,
   pickClip,
   placeOn,
 } from "../helpers";
+import { forgetOutput, outputHeard, recordOutput } from "../recorder";
 
 const PLACE = /^\d+\.\d+\.\d+$/;
 
@@ -23,23 +26,162 @@ const position = (page: Page) =>
     PLACE.source
   );
 
+/** Puts the start marker at `beat` with a click on a bare lane. */
+async function marker(page: Page, beat: number) {
+  const there = await placeOn(page, "track-3", beat);
+  await page.mouse.click(there.x, there.y);
+  await page.waitForTimeout(100);
+}
+
+/** The workstation playing out loud, a note held from the start for 64 bars on a MIDI track. */
+async function heldNote(browser: Browser) {
+  const context = await browser.newContext({
+    viewport: { height: 1000, width: 1440 },
+  });
+  const shared = await context.newPage();
+  await recordOutput(shared);
+  const page = await open(browser, { shared });
+  await dropFile(page, '[data-track="track-3"]', {
+    bytes: writeMidiFile(
+      [{ id: 1, length: 256, pitch: 57, start: 0, velocity: 0.8 }],
+      { bpm: 120 }
+    ),
+    name: "Held.mid",
+    type: "audio/midi",
+  });
+  await page.waitForTimeout(1500);
+  return page;
+}
+
+/** The quietest moment of what was heard, a hundredth of a second at a time, as a share of its usual level. */
+function quietest({ rate, samples }: { rate: number; samples: Float32Array }) {
+  const size = Math.round(rate / 100);
+  const levels: number[] = [];
+  for (let at = 0; at + size <= samples.length; at += size) {
+    let sum = 0;
+    for (const value of samples.subarray(at, at + size)) {
+      sum += value * value;
+    }
+    levels.push(Math.sqrt(sum / size));
+  }
+  const usual = levels.toSorted((a, b) => a - b)[levels.length >> 1] ?? 0;
+  return usual > 0 ? Math.min(...levels) / usual : 0;
+}
+
 export const checks: Checks = {
-  "TRN-001: Play moves the position on, and Pause holds it where it is": async (
-    browser
-  ) => {
+  "TRN-001: Space plays from the start marker, and Stop goes back there":
+    async (browser) => {
+      const page = await open(browser);
+      await marker(page, 8);
+      assert(
+        (await position(page)) === "3.1.1",
+        `stopped, it waits at the marker: ${await position(page)}`
+      );
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(1200);
+      const moved = await position(page);
+      assert(moved !== "3.1.1", `it plays on from the marker: ${moved}`);
+      await page.getByRole("button", { exact: true, name: "Stop" }).click();
+      await page.getByRole("button", { exact: true, name: "Play" }).waitFor();
+      assert(
+        (await position(page)) === "3.1.1",
+        `Stop goes back to the marker: ${await position(page)}`
+      );
+    },
+
+  "TRN-002: Shift+Space plays on from where it stopped": async (browser) => {
     const page = await open(browser);
-    const start = await position(page);
-    await page.getByRole("button", { exact: true, name: "Play" }).click();
-    await page.waitForTimeout(1500);
-    const moved = await position(page);
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(2200);
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Shift+Space");
+    await page.waitForTimeout(100);
+    const resumed = await position(page);
     assert(
-      moved && moved !== start,
-      `the position moves on from ${start}: ${moved}`
+      resumed !== undefined && resumed >= "2.1.1",
+      `it goes on from about the second bar: ${resumed}`
     );
-    await page.getByRole("button", { exact: true, name: "Pause" }).click();
-    const held = await position(page);
-    await page.waitForTimeout(800);
-    assert((await position(page)) === held, "it holds where it was paused");
+    await page.keyboard.press("Space");
+    assert(
+      (await position(page)) === "1.1.1",
+      `a stop still goes back to the marker: ${await position(page)}`
+    );
+  },
+
+  "TRN-003: the marker moved while it plays is where the next play starts, and Home puts it at the start":
+    async (browser) => {
+      const page = await open(browser);
+      await page.keyboard.press("Space");
+      await marker(page, 16);
+      await page.waitForTimeout(300);
+      await page.keyboard.press("Space");
+      assert(
+        (await position(page)) === "5.1.1",
+        `a stop goes to the marker moved while it played: ${await position(page)}`
+      );
+      await page.keyboard.press("Home");
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(300);
+      await page.keyboard.press("Space");
+      assert(
+        (await position(page)) === "1.1.1",
+        `after Home, a stop goes to the start: ${await position(page)}`
+      );
+    },
+
+  "TRN-017: a held note sounds on while the loop is dragged and the count-in switched":
+    async (browser) => {
+      const page = await heldNote(browser);
+      const loop = page.getByRole("button", { exact: true, name: "Loop" });
+      if ((await loop.getAttribute("aria-pressed")) !== "true") {
+        await loop.click();
+      }
+      await page.getByRole("button", { exact: true, name: "Play" }).click();
+      await page.waitForTimeout(1500);
+      await forgetOutput(page);
+      await page.waitForTimeout(500);
+      const end = await page
+        .locator(
+          "#arrangement [data-slot=timeline-region] [data-slot=timeline-region-end]"
+        )
+        .first()
+        .boundingBox();
+      assert(end, "the loop's end is drawn");
+      const y = end.y + end.height / 2;
+      await page.mouse.move(end.x + end.width / 2, y);
+      await page.mouse.down();
+      // Slowly, as a hand drags: the loop changes on every move.
+      await Array.from({ length: 10 }, (_, step) => step + 1).reduce(
+        async (done, step) => {
+          await done;
+          await page.mouse.move(end.x + step * 20, y);
+          await page.waitForTimeout(80);
+        },
+        Promise.resolve()
+      );
+      await page.mouse.up();
+      await page.getByRole("button", { exact: true, name: "Count-in" }).click();
+      await page.waitForTimeout(800);
+      const quiet = quietest(await outputHeard(page));
+      assert(
+        quiet > 0.6,
+        `the note drops to ${Math.round(quiet * 100)}% of its level`
+      );
+    },
+
+  "MID-003: a jump into a held note plays the rest of it": async (browser) => {
+    const page = await heldNote(browser);
+    await page.getByRole("button", { exact: true, name: "Play" }).click();
+    await page.waitForTimeout(2500);
+    await page.keyboard.press("Home");
+    await page.waitForTimeout(300);
+    await forgetOutput(page);
+    await page.waitForTimeout(1000);
+    const quiet = quietest(await outputHeard(page));
+    assert(
+      quiet > 0.6,
+      `after the jump it drops to ${Math.round(quiet * 100)}%`
+    );
   },
 
   "TRN-007: Cmd+L puts the loop around the time selected or the clips selected, and turns it on":
@@ -79,7 +221,7 @@ export const checks: Checks = {
     await tempo.fill("240");
     await tempo.press("Enter");
     await page.getByRole("button", { exact: true, name: "Play" }).click();
-    await page.getByRole("button", { exact: true, name: "Pause" }).waitFor();
+    await page.getByRole("button", { exact: true, name: "Stop" }).waitFor();
     await page
       .getByRole("button", { exact: true, name: "Play" })
       .waitFor({ timeout: 8000 });

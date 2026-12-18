@@ -1,4 +1,8 @@
-import type { InstrumentEngine, NoteTiming } from "@/engine/device";
+import {
+  createToldVoices,
+  type InstrumentEngine,
+  type NoteTiming,
+} from "@/engine/device";
 import {
   attackSeconds,
   decaySeconds,
@@ -49,6 +53,8 @@ interface OperatorNodes {
 interface Voice {
   algorithm: FmAlgorithm;
   amp: GainNode;
+  /** When it was let go, on the audio clock. */
+  end?: number;
   frequency: number;
   id: NoteTiming["id"];
   operators: Record<FmOperator, OperatorNodes>;
@@ -141,6 +147,7 @@ export function createFmSynthEngine(
   };
 
   const release = (held: Voice, time: number, fall?: number) => {
+    held.end = time;
     const seconds = fall ?? releaseSeconds(state.release);
     for (const operator of FM_OPERATORS) {
       const { envelope } = held.operators[operator];
@@ -226,6 +233,11 @@ export function createFmSynthEngine(
     return held;
   };
 
+  const told = createToldVoices<Voice>(ctx, {
+    cut: (held) => held.amp.disconnect(),
+    letGo: (held, at) => release(held, at),
+  });
+
   return {
     dispose: () => {
       if (voice) {
@@ -253,8 +265,13 @@ export function createFmSynthEngine(
         release(voice, time, RESTRIKE);
       }
       voice = strike(note, id, time);
+      told.add(voice);
     },
     output,
+    release: (at) => {
+      told.release(when(at));
+      voice = null;
+    },
     update: (next) => {
       const previous = state;
       state = next;

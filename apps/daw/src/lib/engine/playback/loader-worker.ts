@@ -1,3 +1,9 @@
+/**
+ * The loader of streamed recordings as it runs in a Worker: `createRecordingLoader`
+ * over the origin private file system. It is not imported by the package:
+ * `bun run worklet:build` bundles it into `RECORDING_LOADER_WORKER`, the
+ * source a page starts the worker from.
+ */
 import { createRecordingLoader, type RecordingFile } from "./loader";
 import type { RecordingLoaderMessage, RecordingLoaderReply } from "./protocol";
 

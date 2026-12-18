@@ -4,6 +4,7 @@ import {
   continuesFrom,
   heardFrame,
   type PlaybackState,
+  partsAt,
   playbackRuns,
   rescaled,
   startsInWindow,
@@ -96,5 +97,23 @@ describe("the transport", () => {
     const before = playing(0);
     expect(continuesFrom(before, playing(1000, 1000, [0, 4000]))).toBe(true);
     expect(continuesFrom(before, playing(3000, 1000))).toBe(false);
+  });
+
+  test("TRN-017: a loop changed while it plays parts from the last where one comes round and the other does not", () => {
+    const before = playing(0, 0, [0, 4000]);
+    // Its end dragged later, then sooner: what comes before the first of the two ends is the same.
+    expect(partsAt(before, playing(1000, 1000, [0, 6000]))).toBe(4000);
+    expect(partsAt(before, playing(1000, 1000, [0, 3000]))).toBe(3000);
+    expect(partsAt(before, playing(1000, 1000))).toBe(4000);
+    // Its start only: it parts where it comes round.
+    expect(partsAt(before, playing(1000, 1000, [500, 4000]))).toBe(4000);
+    expect(partsAt(before, playing(1000, 1000, [0, 4000]))).toBe(
+      Number.POSITIVE_INFINITY
+    );
+    // Left behind the playhead, it is never reached.
+    expect(partsAt(playing(0), playing(1000, 1000, [0, 800]))).toBe(
+      Number.POSITIVE_INFINITY
+    );
+    expect(partsAt(before, playing(3000, 1000, [0, 4000]))).toBe(1000);
   });
 });

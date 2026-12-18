@@ -24,16 +24,16 @@ Test: apps/www/src/registry/lib/engine/playback/transport.test.ts "MID-002"
 
 ### MID-003 Chase
 Playback started inside a note plays that note from there to its end.
-Status: planned (#999): a play started inside a note does not play it.
-Test: none yet (#999)
+A drum, struck before, is not struck again.
+Test: apps/www/src/registry/lib/models/player/playback.test.ts "a play started inside a note"; apps/daw/test/browser/run.ts "MID-003"
 
 ### MID-004 Notes that do not play
 A muted note, or one of a deactivated clip, plays nothing. A note's chance is rolled once per pass, and its velocity strays by its deviation.
 Test: apps/www/src/registry/lib/models/player/playback.test.ts "plays no deactivated note"; apps/www/src/registry/lib/models/player/playback.test.ts "puts each clip's notes where it is"
 
 ### MID-005 Stop and jump release the notes
-A stop or a jump ends every sounding note at once, through its instrument's release.
-Test: none yet (#999)
+A stop or a jump ends every sounding note at once, through its instrument's release, and takes back the notes told ahead that have not begun.
+Test: apps/www/test/browser/instrument-release.check.ts "MID-005"; apps/www/src/registry/lib/engine/device/voices.test.ts
 
 ### MID-006 Looped MIDI clips
 A looped MIDI clip plays the notes of its loop on every pass, each pass on the arrangement's frames.

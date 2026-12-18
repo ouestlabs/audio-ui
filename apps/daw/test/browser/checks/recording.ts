@@ -118,7 +118,7 @@ export const checks: Checks = {
         "Space ended the take, and Record is off"
       );
       await page.keyboard.press("Space");
-      await page.getByRole("button", { exact: true, name: "Pause" }).waitFor();
+      await page.getByRole("button", { exact: true, name: "Stop" }).waitFor();
       await page.waitForTimeout(500);
       assert(
         (await page.locator(TAKE).count()) === 0,

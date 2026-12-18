@@ -1,3 +1,9 @@
+/**
+ * The clip player as it runs in an AudioWorklet: the processor around
+ * `TrackRenderer`. It is not imported by the package: `bun run worklet:build`
+ * bundles it into `CLIP_PLAYER_WORKLET`, the source a context loads with
+ * `audioWorklet.addModule`.
+ */
 import {
   CLIP_PLAYER_PROCESSOR,
   type ClipPlayerMessage,

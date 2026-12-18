@@ -45,6 +45,8 @@ export interface InstrumentEngine<State, Note>
   readonly output: AudioNode;
   /** Resolves once what it loads is in the graph. */
   readonly ready?: Promise<boolean>;
+  /** Lets go of every note at `at` on the audio clock, or now, and takes back those told to begin from then on: what a stop or a jump asks of notes told ahead. A host lets go of the notes one by one where an engine has none. */
+  release?: (at?: number) => void;
   /** The points of its graph its device names in `signals`, for a host to listen to. */
   readonly taps?: DeviceTaps;
 }

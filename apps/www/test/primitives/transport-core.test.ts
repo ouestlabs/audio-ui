@@ -248,6 +248,24 @@ describe("the transport's record button", () => {
     }
   });
 
+  it("says Stop on play while it plays, given stops", () => {
+    const player = createSilentPlayer(16);
+    const view = mount(
+      transport,
+      { player, stops: true },
+      '<root aria-label="Transport"><play/></root>'
+    );
+    try {
+      const play = view.root.querySelector('[data-slot="transport-play"]');
+      expect(play?.getAttribute("aria-label")).toBe("Play");
+      (play as HTMLElement | null)?.click();
+      expect(player.playing).toBe(true);
+      expect(play?.getAttribute("aria-label")).toBe("Stop");
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("blinks while the recording the caller holds waits to begin, and only then", () => {
     for (const recordWaiting of [true, false]) {
       const view = mount(

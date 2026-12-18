@@ -107,6 +107,8 @@ export function createMonoSynthEngine(
   const held: { frequency: number; id: NoteTiming["id"] }[] = [];
   let amp: Curve = { from: 0, start: 0, target: 0, tau: 1 };
   let contour: Curve = { from: 0, start: 0, target: 0, tau: 1 };
+  /** Every pair of curves told, the one in force now first: a release goes on from the one in force then. */
+  let told = [{ amp, contour }];
 
   const smooth = (param: AudioParam, value: number) =>
     param.setTargetAtTime(value, ctx.currentTime, SMOOTHING);
@@ -180,6 +182,16 @@ export function createMonoSynthEngine(
     }
   };
 
+  const follow = () => {
+    schedule(gate.gain, amp);
+    schedule(filter.detune, contour);
+    const next = told.findIndex((curves) => curves.amp.start > ctx.currentTime);
+    told = [
+      ...told.slice(next === -1 ? -1 : Math.max(0, next - 1)),
+      { amp, contour },
+    ];
+  };
+
   /** The envelope opens the amplifier and the filter together, from where they are, to `level`. */
   const open = (level: number, time: number) => {
     const attack = attackSeconds(state.attack);
@@ -194,8 +206,7 @@ export function createMonoSynthEngine(
     });
     amp = curve(amp, level);
     contour = curve(contour, contourCents(state.contour));
-    schedule(gate.gain, amp);
-    schedule(filter.detune, contour);
+    follow();
   };
 
   const close = (time: number) => {
@@ -208,8 +219,7 @@ export function createMonoSynthEngine(
     });
     amp = curve(amp);
     contour = curve(contour);
-    schedule(gate.gain, amp);
-    schedule(filter.detune, contour);
+    follow();
   };
 
   return {
@@ -259,6 +269,18 @@ export function createMonoSynthEngine(
       }
     },
     output,
+    release: (at) => {
+      const time = when(at);
+      held.length = 0;
+      const now = told.findLast((curves) => curves.amp.start <= time);
+      if (now) {
+        ({ amp, contour } = now);
+      }
+      told = [{ amp, contour }];
+      oscillator.frequency.cancelScheduledValues(time);
+      sub.frequency.cancelScheduledValues(time);
+      close(time);
+    },
     update: (next) => {
       const previous = state;
       state = next;

@@ -30,7 +30,9 @@ class FakeNode {
   connect<T>(destination: T): T {
     return destination;
   }
+  disconnected = 0;
   disconnect() {
+    this.disconnected += 1;
     return this;
   }
 }
@@ -154,9 +156,22 @@ describe("createDrumSynthEngine", () => {
     const level = (velocity: number) => {
       const { ctx, made } = fakeContext();
       createDrumSynthEngine(ctx, drumSynthPreset("snare")).noteOn({ velocity });
-      return made.gains[1]?.gain.set[0]?.value ?? 0;
+      // Its output, the gain of the hit, then the levels of its parts.
+      return made.gains[2]?.gain.set[0]?.value ?? 0;
     };
     expect(level(0.3)).toBeLessThan(level(1) / 2);
+  });
+
+  test("a stop takes back the hits told from then on, and leaves what rings", () => {
+    const { ctx, made } = fakeContext();
+    const engine = createDrumSynthEngine(ctx, drumSynthPreset("kick"));
+    engine.noteOn({ velocity: 1 }, { at: 1.1 });
+    const [, first] = made.gains;
+    const before = made.gains.length;
+    engine.noteOn({ velocity: 1 }, { at: 1.3 });
+    engine.release?.(1.2);
+    expect(first?.disconnected).toBe(0);
+    expect(made.gains[before]?.disconnected).toBe(1);
   });
 
   test("a hit at no velocity makes nothing, and a note off lets nothing go", () => {

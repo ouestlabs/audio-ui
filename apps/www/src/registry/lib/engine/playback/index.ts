@@ -59,6 +59,7 @@ export {
   heardFrame,
   type PlaybackRun,
   type PlaybackState,
+  partsAt,
   playbackRuns,
   rescaled,
   STOPPED,

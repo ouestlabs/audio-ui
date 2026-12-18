@@ -115,7 +115,7 @@ export const checks: Checks = {
       };
       await turn(10);
       await page
-        .getByRole("button", { exact: true, name: "Pause" })
+        .getByRole("button", { exact: true, name: "Stop" })
         .first()
         .click();
       assert(seen.size > 3, `the gain was seen at ${[...seen].join(", ")}`);

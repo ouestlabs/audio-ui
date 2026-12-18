@@ -53,8 +53,10 @@ describe("KEY rules the list holds", () => {
   test("KEY-001 Space plays or stops", () => {
     expect(keysNamed("Transport", "Play or stop")).toContain("Space");
   });
-  test("KEY-002 Shift+Space plays on from where it stopped, as Space does", () => {
-    expect(keysNamed("Transport", "Play or stop")).toContain("Shift+Space");
+  test("KEY-002 Shift+Space plays on from where it stopped", () => {
+    expect(keysNamed("Transport", "Play on from where it stopped")).toContain(
+      "Shift+Space"
+    );
   });
   test("KEY-003 Home goes to the start", () => {
     expect(keysNamed("Transport", "Go to the start")).toBe("Home");

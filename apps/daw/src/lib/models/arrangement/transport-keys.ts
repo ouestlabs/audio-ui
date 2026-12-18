@@ -13,6 +13,7 @@ export const transportShortcuts = {
   metronome: "N",
   play: "Space",
   record: "F9",
+  resume: "Shift+Space",
   start: "Home",
 } as const;
 
@@ -133,8 +134,9 @@ export function bindPageKeys(
 
 /**
  * The transport's keys anywhere in the page `root` is in, through
- * `bindPageKeys`: Space plays and pauses, Home goes to the start and End to
- * the arrangement's end, F9 records and stops (with a `recording`), L
+ * `bindPageKeys`: Space plays and stops, Shift+Space plays on from where it
+ * stopped, Home goes to the start, the start marker with it, and End to the
+ * arrangement's end, F9 records and stops (with a `recording`), L
  * switches the loop, N the metronome, Shift+N the count-in and Shift+A the
  * automation arm; Space stops a count-in as it stops a play.
  * `shortcuts.transport` gives them other keys. Returns how to stop.
@@ -164,7 +166,16 @@ export function bindTransportKeys(
         ? transport.stop(origin)
         : transport.play(origin);
     },
-    [shortcuts.start]: () => transport.seek(0, origin),
+    [shortcuts.resume]: () => {
+      const { counting, playing } = transport.state();
+      return playing || counting
+        ? transport.stop(origin)
+        : transport.play(origin, { resume: true });
+    },
+    [shortcuts.start]: () => {
+      transport.mark(0, origin);
+      return transport.state().playing ? transport.seek(0, origin) : undefined;
+    },
     [shortcuts.end]: () => transport.seek(meter.length(), origin),
     ...(recording
       ? { [shortcuts.record]: () => recording.record(origin) }

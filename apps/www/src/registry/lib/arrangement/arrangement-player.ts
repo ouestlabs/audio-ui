@@ -3,6 +3,7 @@ import type { ParameterDescriptor, ParameterValue } from "@/engine/device";
 import {
   arrangementFrame,
   type PlaybackState,
+  partsAt,
   playbackRuns,
   playedClip,
   STOPPED,
@@ -25,9 +26,11 @@ import {
   audioClipsOf,
   clicksInRun,
   countInClicks,
+  endOfNote,
   type HeardNote,
   heardOnce,
   mixAt,
+  notesHeldAt,
   notesInRun,
   notesOfTrack,
   type Run,
@@ -47,6 +50,7 @@ import {
   type Tracks,
 } from "@/models/tracks";
 import type { Countdown, Transport } from "@/models/transport";
+import { drumSynthDevice } from "@/registry/bases/devices/drum-synth/device";
 import {
   type ClipPlayer,
   createClipPlayer,
@@ -122,6 +126,8 @@ const wake = (ctx: BaseAudioContext | undefined) => {
   }
 };
 
+/** The switches of the transport that leave where it plays, and whether it does, as they are. */
+const SWITCHES = ["automationArm", "countIn", "metronome", "punch"] as const;
 /** How fast a level follows the mix: a time constant, in seconds. */
 const GLIDE = 0.015;
 /** How loud the whole mix plays at a main volume of 0 dB, before the limiter. */
@@ -160,6 +166,24 @@ interface PlacedDevice {
   ready: () => Promise<unknown>;
   update: (device: TrackDevice) => void;
 }
+
+/** A note begun and not told its end yet: the note, its id and player, and its end, in beats and on the context's clock. */
+interface BegunNote {
+  at: number;
+  end: number;
+  id: string;
+  keys: KeysPlayer;
+  note: HeardNote;
+}
+
+/** Clicks told, each with when it comes on the context's clock. */
+type Clicks = Map<AudioScheduledSourceNode, number>;
+
+/** The instruments that are struck: a drum rings by itself, so one struck before a play starts is not struck again. */
+const STRUCK: ReadonlySet<string> = new Set([
+  DRUM_RACK_DEVICE,
+  drumSynthDevice.id,
+]);
 
 /** No automation of a device. */
 const NOTHING: ReadonlyMap<string, ParameterValue> = new Map();
@@ -404,26 +428,25 @@ export function createArrangementPlayer(models: {
   const notes = new Map<string, HeardNote[]>();
   let instrument = models.instrument ?? DEFAULT_KEYS_INSTRUMENT;
   // The notes begun whose end is not told yet: told once it comes within the scheduler's reach.
-  let offs: { at: number; id: string; keys: KeysPlayer }[] = [];
+  let offs: BegunNote[] = [];
   // The clicks scheduled and not over, the metronome's and the count-in's: a stop takes back those not heard yet.
-  const clicks = new Set<AudioScheduledSourceNode>();
-  const counts = new Set<AudioScheduledSourceNode>();
-  const takeBack = (set: Set<AudioScheduledSourceNode>) => {
-    for (const each of set) {
-      each.disconnect();
+  const clicks: Clicks = new Map();
+  const counts: Clicks = new Map();
+  /** Takes back the clicks that come from `from` on, all of them unless told. */
+  const takeBack = (ahead: Clicks, from = Number.NEGATIVE_INFINITY) => {
+    for (const [each, at] of ahead) {
+      if (at >= from) {
+        each.disconnect();
+        ahead.delete(each);
+      }
     }
-    set.clear();
   };
-  const click = (
-    into: Set<AudioScheduledSourceNode>,
-    at: number,
-    accent: boolean
-  ) => {
+  const click = (into: Clicks, at: number, accent: boolean) => {
     if (!bus) {
       return;
     }
     const made = triggerClick(bus.input, at, accent);
-    into.add(made);
+    into.set(made, at);
     made.onended = () => into.delete(made);
   };
   /** The output's gain for the main volume. */
@@ -873,15 +896,15 @@ export function createArrangementPlayer(models: {
     }
   };
 
-  /** Lets go of every note, those not begun yet too, and takes back the clicks. */
-  const silence = () => {
-    if (!ctx) {
+  /** Lets go of every note, those not begun yet too, and takes back the clicks: now, or from `from` on, on the context's clock. */
+  const silence = (from = ctx?.currentTime) => {
+    if (from === undefined) {
       return;
     }
-    takeBack(clicks);
-    takeBack(counts);
+    takeBack(clicks, from);
+    takeBack(counts, from);
     for (const strip of strips.values()) {
-      strip.keys?.release(ctx.currentTime);
+      strip.keys?.release(from);
     }
     offs = [];
   };
@@ -896,6 +919,40 @@ export function createArrangementPlayer(models: {
     offs = offs.filter((off) => off.at > until);
   };
 
+  /** Begins a note at `start`, its chance met or not and its velocity strayed each time round, its end told later. */
+  const begin = (
+    keys: KeysPlayer,
+    { note, start: at, stop }: ReturnType<typeof notesInRun>[number],
+    loopEnd: number | undefined
+  ) => {
+    const heard = heardOnce(note, Math.random);
+    if (!heard) {
+      return;
+    }
+    told += 1;
+    const id = String(told);
+    keys.noteOn(heard, id, at);
+    offs.push({ at: stop, end: endOfNote(note, loopEnd), id, keys, note });
+  };
+
+  /** Plays the rest of the notes held at `from`, in seconds of the arrangement, as the context's clock comes to `when`; not the drums struck before. */
+  const chase = (from: number, when: number, loopEnd: number | undefined) => {
+    for (const track of tracks.get()) {
+      const keys = strips.get(track.id)?.keys;
+      const head = track.devices?.find((each) => each.instrument);
+      if (!keys || (head && STRUCK.has(head.device))) {
+        continue;
+      }
+      for (const note of notesHeldAt(
+        notes.get(track.id) ?? [],
+        time.beat(from)
+      )) {
+        const stop = when + time.seconds(endOfNote(note, loopEnd)) - from;
+        begin(keys, { note, start: when, stop }, loopEnd);
+      }
+    }
+  };
+
   /** Begins the notes of each MIDI track that start in `run`, none before `floor`, their ends told later. */
   const playRun = (run: Run, loopEnd: number | undefined, floor?: number) => {
     for (const [track, list] of notes) {
@@ -903,22 +960,8 @@ export function createArrangementPlayer(models: {
       if (!keys) {
         continue;
       }
-      for (const { note, start, stop } of notesInRun(
-        list,
-        run,
-        time,
-        loopEnd,
-        floor
-      )) {
-        // Each time round: its chance met or not, its velocity strayed.
-        const heard = heardOnce(note, Math.random);
-        if (!heard) {
-          continue;
-        }
-        told += 1;
-        const id = String(told);
-        keys.noteOn(heard, id, start);
-        offs.push({ at: stop, id, keys });
+      for (const each of notesInRun(list, run, time, loopEnd, floor)) {
+        begin(keys, each, loopEnd);
       }
     }
   };
@@ -1025,12 +1068,24 @@ export function createArrangementPlayer(models: {
       length: Math.min(length, left),
       when: scheduled - length,
     };
+    chase(at, run.when, loopEnd);
     playRun(run, loopEnd, scheduled);
     playClicks(run, scheduled);
   };
 
   /** The frame a play told ahead, while its count-in goes on, starts at by itself. */
   let foretold: number | undefined;
+
+  /** The transport's loop in frames of the arrangement, while it is on. */
+  const loopIn = (rate: number): PlaybackState["loop"] => {
+    const { loop } = transport.state();
+    return loop.on && loop.end > loop.start
+      ? [
+          toFrames(time.seconds(loop.start), rate),
+          toFrames(time.seconds(loop.end), rate),
+        ]
+      : null;
+  };
 
   /** Has the players play from `position`, in seconds, as the context's clock comes to `when`, or stand there, in place of what they were told. */
   const place = (
@@ -1040,16 +1095,9 @@ export function createArrangementPlayer(models: {
     when: number
   ) => {
     const rate = on.sampleRate;
-    const { loop } = transport.state();
     state = {
       at: toFrames(when, rate),
-      loop:
-        loop.on && loop.end > loop.start
-          ? [
-              toFrames(time.seconds(loop.start), rate),
-              toFrames(time.seconds(loop.end), rate),
-            ]
-          : null,
+      loop: loopIn(rate),
       playing,
       position: toFrames(position, rate),
     };
@@ -1089,11 +1137,64 @@ export function createArrangementPlayer(models: {
     silence();
     place(ctx, playing, from, ctx.currentTime + clock.lead);
     mix();
-    if (waits) {
-      tick();
-    } else if (playing) {
-      playSteppedOver(ahead, state.loop ? loop.end : undefined);
+    if (!playing) {
+      return;
     }
+    const loopEnd = state.loop ? loop.end : undefined;
+    if (waits) {
+      chase(from, state.at / ctx.sampleRate, loopEnd);
+      tick();
+    } else {
+      playSteppedOver(ahead, loopEnd);
+    }
+  };
+
+  /**
+   * Takes a new loop over while it plays: the sound goes on from the frame it
+   * is at, with no fade, and the notes held stay held. Only what was told
+   * ahead past the place where the new loop leads elsewhere is told again.
+   */
+  const reloop = () => {
+    if (!(ctx && state.playing)) {
+      return;
+    }
+    const rate = ctx.sampleRate;
+    const { loop } = transport.state();
+    const at = Math.max(toFrames(ctx.currentTime + clock.lead, rate), state.at);
+    const next: PlaybackState = {
+      at,
+      loop: loopIn(rate),
+      playing: true,
+      position: arrangementFrame(state, at),
+    };
+    const [, end = Number.POSITIVE_INFINITY] = next.loop ?? [];
+    if (next.position >= end && transport.beat() < loop.end) {
+      // The loop's end now comes within the lead: round it at once.
+      sync();
+      return;
+    }
+    const parts = partsAt(state, next);
+    state = next;
+    for (const strip of strips.values()) {
+      strip.player?.schedule(state);
+    }
+    const loopEnd = next.position < end && next.loop ? loop.end : undefined;
+    if (parts / rate >= scheduled) {
+      offs = offs.map((off) => {
+        const ends = endOfNote(off.note, loopEnd);
+        const later = time.seconds(ends) - time.seconds(off.end);
+        return { ...off, at: off.at + later, end: ends };
+      });
+      return;
+    }
+    silence(parts / rate);
+    scheduled = parts / rate;
+    const from = arrangementFrame(state, parts);
+    if (from === next.position + parts - at) {
+      // It goes on past the end it had: so do the notes held there.
+      chase(from / rate, scheduled, loopEnd);
+    }
+    tick();
   };
 
   /** Tells the play a count-in leads to ahead, to start by itself on the beat it counts: it cannot wait as another does. */
@@ -1216,24 +1317,34 @@ export function createArrangementPlayer(models: {
     }
     if (playing && foretold !== undefined && !retimed) {
       foretold = undefined;
+      // A loop moved while it was counted.
+      reloop();
       return;
     }
     sync();
   };
 
-  // The metronome switched while it plays changes nothing else: the notes held go on. Each change is told twice, as it is made and committed, with the same state.
-  let switched = transport.state();
+  // Each change is told twice, as it is made and committed, with the same state.
+  let heard = transport.state();
   const stops = [
     transport.subscribe(() => {
       const now = transport.state();
-      if (now.metronome !== switched.metronome || now === switched) {
-        switched = now;
-        if (!now.metronome) {
-          takeBack(clicks);
-        }
+      const before = heard;
+      heard = now;
+      if (now === before) {
         return;
       }
-      switched = now;
+      if (before.metronome && !now.metronome) {
+        takeBack(clicks);
+      }
+      // A switch that moves nothing, such as the metronome or the count-in: what plays goes on.
+      if (SWITCHES.some((each) => now[each] !== before[each])) {
+        return;
+      }
+      if (now.playing && before.playing && now.loop !== before.loop) {
+        reloop();
+        return;
+      }
       if (now.counting || now.playing) {
         // In the gesture that plays, or records: the page's audio may start only now.
         start();

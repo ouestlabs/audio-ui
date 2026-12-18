@@ -1,3 +1,10 @@
+/**
+ * The rules of a parameter, read from its description alone: whether a value
+ * fits, the value it is brought to, its place along a control's travel and
+ * back, the text a readout prints and the text a person types, its detents
+ * and marks, and what it takes in a sentence. A device's values and a
+ * parameter's model follow the same rules.
+ */
 import {
   clamp,
   decimalsOf,

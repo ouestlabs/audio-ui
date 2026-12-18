@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { bindPageKeys } from "./transport-keys";
+import { createTransport } from "../transport";
+import { bindPageKeys, bindTransportKeys } from "./transport-keys";
 
 const press = (
   target: EventTarget,
@@ -118,5 +119,31 @@ describe("the page's keys", () => {
     button.dispatchEvent(release);
     expect(ran).toStrictEqual(["play", "loop"]);
     expect(release.defaultPrevented).toBe(true);
+  });
+});
+
+describe("the transport's keys", () => {
+  it("TRN-002 and TRN-003: Space stops at the start marker, Shift+Space plays on from the stop, Home puts the marker at the start", () => {
+    let now = 0;
+    const transport = createTransport({ clock: () => now, returns: true });
+    const root = document.createElement("div");
+    document.body.appendChild(root);
+    const stop = bindTransportKeys(root, {
+      meter: { length: () => 64 },
+      transport,
+    });
+    transport.seek(4);
+    press(document.body, " ");
+    now += 1;
+    press(document.body, " ");
+    expect(transport.beat()).toBe(4);
+    press(document.body, " ", { shiftKey: true });
+    expect(transport.beat()).toBe(6);
+    press(document.body, "Home");
+    now += 1;
+    press(document.body, " ");
+    expect(transport.beat()).toBe(0);
+    stop();
+    root.remove();
   });
 });

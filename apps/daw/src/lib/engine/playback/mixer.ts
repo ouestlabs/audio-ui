@@ -1,3 +1,15 @@
+/**
+ * The mixer's arithmetic: how a pan sets two gains, which tracks a solo lets
+ * through, and how long each path waits so that every one reaches the main
+ * track at the same frame. No audio in it: a host's engine applies it.
+ */
+
+/**
+ * The gains of the left and right channels for a pan from -1 (left) to 1
+ * (right): a constant-power law on sine curves, with both channels at unity
+ * in the centre and the side it is turned to at +3 dB at either end. Each
+ * channel has its own gain, so nothing of one moves into the other.
+ */
 export function panGains(pan: number): readonly [left: number, right: number] {
   const clamped = Number.isFinite(pan) ? Math.max(-1, Math.min(1, pan)) : 0;
   const angle = ((clamped + 1) * Math.PI) / 4;

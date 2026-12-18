@@ -128,6 +128,8 @@ export interface TransportPrimitiveOptions {
   recordWaiting?: boolean;
   /** The seconds from the start to `beats`: what `beatsAt` gives, turned round. Defaults to `tempo`. */
   secondsAt?: (beats: number) => number;
+  /** Whether a press of play while it plays stops it, the position going back to where it started, as the player does it: the button says Stop, not Pause. @default false */
+  stops?: boolean;
   /** Beats a minute. @default 120 */
   tempo?: number;
 }
@@ -147,6 +149,8 @@ export interface TransportState {
   recording: boolean;
   /** Whether the recording asked waits to begin: what makes the record button blink. */
   recordWaiting: boolean;
+  /** Whether play stops while it plays, and does not pause. */
+  stops: boolean;
   /** Where the player is, in seconds, to the hundredth: read with `position`. */
   time: number;
 }
@@ -163,6 +167,7 @@ export interface TransportPublicState {
   punchOut: boolean;
   recording: boolean;
   recordWaiting: boolean;
+  stops: boolean;
 }
 
 interface PartProps {
@@ -268,6 +273,14 @@ export interface TransportPrimitive {
 /** How often an agent's position is read while the player plays, in milliseconds. */
 const READ_EVERY = 250;
 
+/** What the play button does, said: it stops, or pauses, while it plays. */
+const playLabel = (state: TransportState) => {
+  if (!state.playing) {
+    return "Play";
+  }
+  return state.stops ? "Stop" : "Pause";
+};
+
 const publicOf = (state: TransportState): TransportPublicState => ({
   automationArm: state.automationArm,
   countIn: state.countIn,
@@ -279,6 +292,7 @@ const publicOf = (state: TransportState): TransportPublicState => ({
   punchOut: state.punch.out,
   recording: state.recording,
   recordWaiting: state.recordWaiting,
+  stops: state.stops,
 });
 
 const stateAttrs = (state: TransportState) => ({
@@ -609,6 +623,7 @@ export const transport: TransportPrimitive = definePrimitive({
     recordWaiting: "boolean",
     metronomeBeats: "value",
     secondsAt: "value",
+    stops: "boolean",
     tempo: "number",
   },
   slots: (slot) => ({
@@ -662,7 +677,7 @@ export const transport: TransportPrimitive = definePrimitive({
     play: slot<PartProps, TransportPublicState>({
       attrs: (state: TransportState) => ({
         ...stateAttrs(state),
-        "aria-label": state.playing ? "Pause" : "Play",
+        "aria-label": playLabel(state),
         type: "button",
       }),
       press: ({ api }) => api.toggle(),
@@ -815,6 +830,7 @@ export const transport: TransportPrimitive = definePrimitive({
     punch: options.punch ?? options.defaultPunch ?? NO_PUNCH,
     recording: options.recording ?? options.defaultRecording ?? false,
     recordWaiting: options.recordWaiting ?? false,
+    stops: options.stops ?? false,
     time: 0,
   }),
   // A loop, a punch, a metronome, a count-in, the automation arm and a recording the caller holds are read again when they change; what plays is the player's.
@@ -834,5 +850,6 @@ export const transport: TransportPrimitive = definePrimitive({
     ...(options.recordWaiting === undefined
       ? {}
       : { recordWaiting: options.recordWaiting }),
+    ...(options.stops === undefined ? {} : { stops: options.stops }),
   }),
 });

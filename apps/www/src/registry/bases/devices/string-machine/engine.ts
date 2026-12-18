@@ -1,4 +1,8 @@
-import type { InstrumentEngine, NoteTiming } from "@/engine/device";
+import {
+  createToldVoices,
+  type InstrumentEngine,
+  type NoteTiming,
+} from "@/engine/device";
 import {
   attackSeconds,
   cutoffHertz,
@@ -50,6 +54,8 @@ export type StringMachineEngine = InstrumentEngine<
 interface Voice {
   amp: GainNode;
   attack: number;
+  /** When it was let go, on the audio clock. */
+  end?: number;
   filter: BiquadFilterNode;
   id: NoteTiming["id"];
   level: number;
@@ -114,6 +120,7 @@ export function createStringMachineEngine(
   merger.connect(wet).connect(output);
 
   const release = (held: Voice, time: number, fall?: number) => {
+    held.end = time;
     const seconds = fall ? fall * 4 : releaseSeconds(state.release);
     const elapsed = time - held.start;
     const reached =
@@ -177,6 +184,11 @@ export function createStringMachineEngine(
     return { amp, attack, filter, id, level, levels, oscillators, start: time };
   };
 
+  const told = createToldVoices<Voice>(ctx, {
+    cut: (held) => held.amp.disconnect(),
+    letGo: (held, at) => release(held, at),
+  });
+
   return {
     dispose: () => {
       for (const oscillator of voice?.oscillators ?? []) {
@@ -204,8 +216,13 @@ export function createStringMachineEngine(
         release(voice, time, RESTRIKE);
       }
       voice = strike(note, id, time);
+      told.add(voice);
     },
     output,
+    release: (at) => {
+      told.release(when(at));
+      voice = null;
+    },
     update: (next) => {
       state = next;
       smooth(output.gain, volumeGain(next.volume) * VOICE_GAIN);

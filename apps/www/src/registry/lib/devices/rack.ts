@@ -37,7 +37,7 @@ export type LibraryEngine = Omit<
   Partial<
     Pick<
       InstrumentEngine<AnyDeviceState, Record<string, number>>,
-      "noteOff" | "noteOn"
+      "noteOff" | "noteOn" | "release"
     >
   >;
 

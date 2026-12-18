@@ -8,8 +8,10 @@ import {
   clicksBefore,
   clicksInRun,
   countInClicks,
+  endOfNote,
   heardOnce,
   mixAt,
+  notesHeldAt,
   notesInRun,
   notesOfTrack,
   startOf,
@@ -335,6 +337,23 @@ describe("how a track is heard", () => {
 });
 
 describe("the clock's schedule", () => {
+  it("a play started inside a note finds it, and not one that begins or ends there", () => {
+    const note = (start: number, end: number) => ({
+      end,
+      pitch: 60,
+      start,
+      velocity: 1,
+    });
+    const held = note(0, 4);
+    expect(notesHeldAt([held, note(1, 2), note(2, 3), note(3, 4)], 2)).toEqual([
+      held,
+    ]);
+    // Held past the loop's end it stops there, unless it began after it.
+    expect(endOfNote(held, 3)).toBe(3);
+    expect(endOfNote(held, 6)).toBe(4);
+    expect(endOfNote(note(5, 8), 3)).toBe(8);
+  });
+
   const notes = [
     { end: 2, pitch: 60, start: 1, velocity: 1 },
     { end: 6, pitch: 62, start: 3, velocity: 1 },

@@ -101,6 +101,7 @@ export function createArrangementSession(options: {
   );
   const transport = createTransport({
     meter,
+    returns: true,
     tempo: { ...DEFAULT_TEMPO, bpm: data.bpm ?? DEFAULT_TEMPO.bpm },
   });
   if (data.loop) {

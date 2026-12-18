@@ -234,6 +234,8 @@ export function createDrumSynthEngine(
   let state = initial;
   const output = ctx.createGain();
   output.gain.value = volumeGain(initial.volume);
+  /** The hits told and not begun yet, each through a gain of its own: what a stop takes back. */
+  let ahead: { gain: GainNode; time: number }[] = [];
 
   return {
     dispose: () => output.disconnect(),
@@ -244,7 +246,12 @@ export function createDrumSynthEngine(
       if (velocity <= 0) {
         return;
       }
-      VOICES[state.voice](ctx, output, Math.max(ctx.currentTime, at ?? 0), {
+      const time = Math.max(ctx.currentTime, at ?? 0);
+      const gain = ctx.createGain();
+      gain.connect(output);
+      ahead = ahead.filter((hit) => hit.time > ctx.currentTime);
+      ahead.push({ gain, time });
+      VOICES[state.voice](ctx, gain, time, {
         decay: decaySeconds(state.voice, state.decay),
         snap: state.snap / 10,
         tone: toneRatio(state.tone),
@@ -253,6 +260,15 @@ export function createDrumSynthEngine(
       });
     },
     output,
+    // What rings plays out: the hits from then on are not heard.
+    release: (at = ctx.currentTime) => {
+      for (const hit of ahead) {
+        if (hit.time >= at) {
+          hit.gain.disconnect();
+        }
+      }
+      ahead = [];
+    },
     update: (next) => {
       state = next;
       output.gain.setTargetAtTime(

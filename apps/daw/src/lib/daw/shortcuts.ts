@@ -36,8 +36,7 @@ export type AppCommand = keyof typeof appShortcuts;
 /**
  * The keys of every command, before the user's changes: the arrangement's as
  * its parts declare them, but where a page of its own can answer more. Cmd+R
- * renames where F2 does (KEY-009), and Shift+Space plays on from where it
- * stopped as Space does (KEY-002).
+ * renames where F2 does (KEY-009).
  */
 const DEFAULT_KEYS = {
   ...arrangementShortcuts,
@@ -46,7 +45,7 @@ const DEFAULT_KEYS = {
   history: historyShortcuts,
   takes: { ...arrangementShortcuts.takes, rename: "F2 Mod+R" },
   tracks: { ...arrangementShortcuts.tracks, rename: "F2 Mod+R" },
-  transport: { ...arrangementShortcuts.transport, play: "Space Shift+Space" },
+  transport: arrangementShortcuts.transport,
 } as const;
 
 type Group = keyof typeof DEFAULT_KEYS;
@@ -141,6 +140,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     shortcuts: [
       ...named("transport", {
         play: "Play or stop",
+        resume: "Play on from where it stopped",
         start: "Go to the start",
         end: "Go to the end",
         record: "Record",

@@ -405,7 +405,8 @@
     "lib/engine/device/measure.ts",
     "lib/engine/device/parameter.ts",
     "lib/engine/device/scale.ts",
-    "lib/engine/device/tools.ts"
+    "lib/engine/device/tools.ts",
+    "lib/engine/device/voices.ts"
   ],
   "engine-dsp": [
     "lib/engine/dsp/index.ts"

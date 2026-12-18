@@ -1,3 +1,9 @@
+/**
+ * Racks: a device that holds chains of devices in parallel, sums them, and
+ * turns parameters of the devices inside with eight macros. The rack's own
+ * description is the `rack` of its track device; this lib reads it, plans it
+ * and plays it.
+ */
 import type {
   Device,
   DeviceContext,
@@ -31,7 +37,7 @@ export type LibraryEngine = Omit<
   Partial<
     Pick<
       InstrumentEngine<AnyDeviceState, Record<string, number>>,
-      "noteOff" | "noteOn"
+      "noteOff" | "noteOn" | "release"
     >
   >;
 

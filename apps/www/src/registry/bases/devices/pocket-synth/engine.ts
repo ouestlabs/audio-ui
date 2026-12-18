@@ -1,4 +1,8 @@
-import type { InstrumentEngine, NoteTiming } from "@/engine/device";
+import {
+  createToldVoices,
+  type InstrumentEngine,
+  type NoteTiming,
+} from "@/engine/device";
 import type {
   PocketSynthNote,
   PocketSynthState,
@@ -18,6 +22,8 @@ export type PocketSynthEngine = InstrumentEngine<
 >;
 
 interface Voice {
+  /** When it was let go, on the audio clock. */
+  end?: number;
   envelope: GainNode;
   filter: BiquadFilterNode;
   /** The note it plays, as `noteOn` named it. */
@@ -60,6 +66,19 @@ export function createPocketSynthEngine(
   const levelAt = (held: Voice, time: number) =>
     held.peak * Math.min(1, Math.max(0, (time - held.start) / ATTACK_SECONDS));
 
+  const letGo = (held: Voice, time: number) => {
+    const { envelope, oscillator } = held;
+    held.end = time;
+    envelope.gain.cancelScheduledValues(time);
+    envelope.gain.setValueAtTime(levelAt(held, time), time);
+    envelope.gain.linearRampToValueAtTime(0, time + RELEASE_SECONDS);
+    oscillator.stop(time + RELEASE_SECONDS + RAMP_SECONDS);
+  };
+  const told = createToldVoices<Voice>(ctx, {
+    cut: (held) => held.envelope.disconnect(),
+    letGo,
+  });
+
   return {
     dispose: () => {
       voice?.oscillator.stop();
@@ -73,12 +92,7 @@ export function createPocketSynthEngine(
       ) {
         return;
       }
-      const { envelope, oscillator } = voice;
-      const time = when(at);
-      envelope.gain.cancelScheduledValues(time);
-      envelope.gain.setValueAtTime(levelAt(voice, time), time);
-      envelope.gain.linearRampToValueAtTime(0, time + RELEASE_SECONDS);
-      oscillator.stop(time + RELEASE_SECONDS + RAMP_SECONDS);
+      letGo(voice, when(at));
       voice = null;
     },
     noteOn: (note, { at, id } = {}) => {
@@ -108,8 +122,13 @@ export function createPocketSynthEngine(
       };
       oscillator.start(time);
       voice = { envelope, filter, id, oscillator, peak, start: time };
+      told.add(voice);
     },
     output,
+    release: (at) => {
+      told.release(when(at));
+      voice = null;
+    },
     update: (next) => {
       state = next;
       follow(output.gain, next.volume * LEVEL);

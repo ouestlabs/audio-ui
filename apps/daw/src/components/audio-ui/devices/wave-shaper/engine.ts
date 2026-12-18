@@ -1,4 +1,8 @@
-import type { InstrumentEngine, NoteTiming } from "@/lib/engine/device";
+import {
+  createToldVoices,
+  type InstrumentEngine,
+  type NoteTiming,
+} from "@/lib/engine/device";
 import {
   type WaveShaperNote,
   type WaveShaperState,
@@ -24,6 +28,8 @@ export type WaveShaperEngine = InstrumentEngine<
 interface Voice {
   detuned: OscillatorNode;
   dry: GainNode;
+  /** When it was let go, on the audio clock. */
+  end?: number;
   envelope: GainNode;
   filter: BiquadFilterNode;
   /** The note it plays, as `noteOn` named it. */
@@ -78,6 +84,20 @@ export function createWaveShaperEngine(
 
   const levels = (mix: number) => ({ dry: (100 - mix) / 100, wet: mix / 100 });
 
+  const letGo = (held: Voice, time: number) => {
+    const { detuned, envelope, main } = held;
+    held.end = time;
+    envelope.gain.cancelScheduledValues(time);
+    envelope.gain.setValueAtTime(levelAt(held, time), time);
+    envelope.gain.linearRampToValueAtTime(0, time + RELEASE_SECONDS);
+    main.stop(time + RELEASE_SECONDS + RAMP_SECONDS);
+    detuned.stop(time + RELEASE_SECONDS + RAMP_SECONDS);
+  };
+  const told = createToldVoices<Voice>(ctx, {
+    cut: (held) => held.envelope.disconnect(),
+    letGo,
+  });
+
   return {
     dispose: () => {
       voice?.main.stop();
@@ -92,13 +112,7 @@ export function createWaveShaperEngine(
       ) {
         return;
       }
-      const { detuned, envelope, main } = voice;
-      const time = when(at);
-      envelope.gain.cancelScheduledValues(time);
-      envelope.gain.setValueAtTime(levelAt(voice, time), time);
-      envelope.gain.linearRampToValueAtTime(0, time + RELEASE_SECONDS);
-      main.stop(time + RELEASE_SECONDS + RAMP_SECONDS);
-      detuned.stop(time + RELEASE_SECONDS + RAMP_SECONDS);
+      letGo(voice, when(at));
       voice = null;
     },
     noteOn: (note, { at, id } = {}) => {
@@ -171,8 +185,13 @@ export function createWaveShaperEngine(
         start: now,
         wet,
       };
+      told.add(voice);
     },
     output,
+    release: (at) => {
+      told.release(when(at));
+      voice = null;
+    },
     update: (next) => {
       state = next;
       follow(output.gain, next.volume * LEVEL);

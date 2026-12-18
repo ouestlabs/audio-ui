@@ -113,6 +113,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "parameter.ts",
       "scale.ts",
       "tools.ts",
+      "voices.ts",
     ],
     modules: ["time", "worklet"],
   },

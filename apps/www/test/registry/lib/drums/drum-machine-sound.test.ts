@@ -165,33 +165,4 @@ describe("the kit's sound", () => {
     expect(count("createBufferSource")).toBe(1);
     sound.dispose();
   });
-
-  test("a stop silences the hits told after it as they come, and the next hit opens its pad again", () => {
-    const { ctx, set } = fakeContext();
-    const sound = createKitSound(KIT, { context: () => ctx });
-    sound.strike("kit-kick", 0.5, 1);
-    sound.strike("kit-kick", 0.5, 2);
-    // The pad's own gain opens at each hit told.
-    const opened = set
-      .filter((each) => each.value === 1 && each.time === 1)
-      .map((each) => each.param);
-    expect(opened.length).toBeGreaterThan(0);
-    const closedAt = (time: number) =>
-      set.some(
-        (each) =>
-          each.value === 0 && each.time === time && opened.includes(each.param)
-      );
-    expect(closedAt(1)).toBe(false);
-    sound.hush();
-    // Closed as the first hit told after the stop comes.
-    expect(closedAt(1)).toBe(true);
-    sound.strike("kit-kick", 0.5, 3);
-    expect(
-      set.some(
-        (each) =>
-          each.value === 1 && each.time === 3 && opened.includes(each.param)
-      )
-    ).toBe(true);
-    sound.dispose();
-  });
 });
