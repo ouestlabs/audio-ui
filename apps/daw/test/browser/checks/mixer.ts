@@ -239,6 +239,40 @@ export const checks: Checks = {
       await mainReaches(page, -55, true);
     },
 
+  "MIX-022: a track's header meters what its channel plays, and a muted one reads nothing":
+    async (browser) => {
+      const page = await open(browser);
+      await dropChord(page, '[data-track="track-1"]', "chord", 60);
+      await clipsAre(page, "track-1", "0+95");
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      // The loudest of a header's pair, once it is over (or under) `db`.
+      const headerReaches = (track: string, db: number, under = false) =>
+        page.waitForFunction(
+          ([name, limit, below]) => {
+            const levels = [
+              ...document.querySelectorAll(
+                `[role="group"][aria-label="${name}"] [data-part="track-meter"] [role="meter"]`
+              ),
+            ].map((meter) => Number(meter.getAttribute("aria-valuenow")));
+            const loudest = Math.max(...levels);
+            return (
+              levels.length === 2 && (below ? loudest < limit : loudest > limit)
+            );
+          },
+          [track, db, under] as const,
+          { timeout: 15_000 }
+        );
+      await page.getByRole("button", { exact: true, name: "Play" }).click();
+      await headerReaches("3 Audio", -30);
+      await headerReaches("4 Audio", -59, true);
+      await page
+        .getByTestId("arrangement")
+        .getByRole("button", { name: "Mute 3 Audio" })
+        .click();
+      await headerReaches("3 Audio", -55, true);
+      await page.getByRole("button", { exact: true, name: "Stop" }).click();
+    },
+
   "MIX-011 and MIX-025: a channel reads its loudest sample in dB and the main the mix's loudness in LUFS, kept once the sound stops, until pressed":
     async (browser) => {
       const page = await open(browser);

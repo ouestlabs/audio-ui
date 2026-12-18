@@ -862,6 +862,7 @@ export const audioUi: RegistryItem[] = [
       "@audio-ui/waveform",
       "@audio-ui/piano-roll",
       "@audio-ui/note-roll",
+      "@audio-ui/meter",
       "@audio-ui/arrangement-session",
       "@audio-ui/clip-editor",
       "@audio-ui/parameter-field",

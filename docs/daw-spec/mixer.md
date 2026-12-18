@@ -77,9 +77,8 @@ Wherever paths meet, at a group, a return or the main track, they meet on the sa
 Test: apps/www/src/registry/lib/engine/playback/mixer.test.ts "MIX-021" (the arrangement player lines its paths up with the same `routedCompensation`)
 
 ### MIX-022 A meter in each track's header
-A track's header meters what its channel sends on, after its volume, pan and switch, down its right edge, as a thin pair: a track that plays reads a level, and a silent or muted one reads none.
-Status: planned (#999).
-Test: none yet (#999)
+A track's header meters what its channel sends on, after its volume, pan and switch, down its right edge, as a thin pair: a track that plays reads a level, and a silent or muted one reads none. The mixer reads it out; the header's pair is hidden from a screen reader.
+Test: apps/daw/test/browser/run.ts "MIX-022"
 
 ### MIX-016 The main track stays in sight
 In the mixer, the main track stays whole at the right edge, apart from the channels by a line. One line parts two channels, returns included: no gap and no double line. The channels scroll beside it, never under it. Every fader fills the height its channel leaves it: the channels' faders end level, the main's, which has no send over it, is taller. The return tracks follow the tracks' channels and scroll with them.

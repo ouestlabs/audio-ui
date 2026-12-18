@@ -649,6 +649,7 @@ export function Daw({
                 >
                   <div className="absolute inset-0">
                     <Arrangement
+                      levelsOf={levelsOf}
                       session={session}
                       shortcuts={shortcuts.keymap}
                     />
