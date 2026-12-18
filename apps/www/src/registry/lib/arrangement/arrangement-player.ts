@@ -79,7 +79,7 @@ import { triggerClick } from "@/registry/lib/drums/drum-synthesis";
 import { sectionsOf } from "@/registry/primitives/timeline/meter";
 
 /** How far ahead a play starts, so every player has heard of it before its first frame, in seconds. */
-const LEAD = 0.03;
+const LEAD = 0.02;
 /** The most the first play waits for the page's audio, in seconds: what is ready plays then. */
 const PATIENCE = 1;
 /** How far ahead the notes are scheduled, and how often the scheduler wakes, in seconds and milliseconds. */
@@ -88,7 +88,7 @@ const TICK = 25;
 /**
  * How the player keeps time with its audio: how far ahead of the audio's
  * time a play starts, and what wakes its scheduler while it plays. The page's
- * clock starts a play 30 ms ahead, so every player has heard of it before its
+ * clock starts a play 20 ms ahead, so every player has heard of it before its
  * first frame, and wakes it every 25 ms; a render drives it by the audio's
  * own time, from the first frame (`renderArrangement`).
  */
@@ -367,7 +367,7 @@ export type ArrangementPlayer = ReturnType<typeof createArrangementPlayer>;
 
 export function createArrangementPlayer(models: {
   automation: Pick<Automation, "held" | "points" | "subscribe">;
-  /** How it keeps time with its audio. @default the page's: a play 30 ms ahead, the scheduler woken every 25 ms */
+  /** How it keeps time with its audio. @default the page's: a play 20 ms ahead, the scheduler woken every 25 ms */
   clock?: PlayerClock;
   /** The audio context it plays on, asked for on the first play or key, in the gesture that starts it: `() => webAudio.getContext()` for the page's own. Disposed, the player leaves it running. */
   context: () => BaseAudioContext | null;

@@ -408,6 +408,13 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
     el
       ?.querySelector<HTMLInputElement>('input[type="range"]')
       ?.focus({ preventScroll: true });
+  /** The clip's own input, which moves it, rather than that of a handle drawn before it. */
+  const focusClip = (el: HTMLElement) =>
+    (
+      el.querySelector<HTMLInputElement>(
+        'input[data-slot="timeline-clip-input"], [data-slot="timeline-clip-input"] input'
+      ) ?? el.querySelector<HTMLInputElement>('input[type="range"]')
+    )?.focus({ preventScroll: true });
 
   /** A drag of `target` from a part of the clip: the press stops here, so the lane underneath takes none. */
   const press =
@@ -438,9 +445,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
       if (focus === "own") {
         focusInput(el);
       } else {
-        focusInput(
-          el.closest<HTMLElement>('[data-slot="timeline-clip"]') ?? el
-        );
+        focusClip(el.closest<HTMLElement>('[data-slot="timeline-clip"]') ?? el);
       }
       controller.press(target, event, el, laneOf(el));
     };
@@ -746,7 +751,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
           if (lane) {
             api.controller.pressSeek(event, el, lane);
           }
-          focusInput(el);
+          focusClip(el);
         },
       },
       props: {

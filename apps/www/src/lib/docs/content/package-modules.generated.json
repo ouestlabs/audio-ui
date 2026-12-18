@@ -2749,6 +2749,11 @@
       },
       {
         "kind": "function",
+        "name": "moveMarker",
+        "summary": "A marker moved by its view: the markers can refuse it, and a drag is one gesture, which `markers.end` closes at its commit."
+      },
+      {
+        "kind": "function",
         "name": "createArrangementHandlers",
         "summary": "What an arrangement does with what a view reports, with no framework and no DOM: the clips, the selection, the loop, the markers and the track heights, each through its model, so a React, a Vue and a custom-element view move them the same way and the agent, Undo and the guard see one kind of change."
       },

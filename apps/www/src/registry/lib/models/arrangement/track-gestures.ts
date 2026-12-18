@@ -15,6 +15,7 @@ import {
   mute,
   pencil,
   plus,
+  send,
   solo,
   takes as takesGlyph,
   tracks as tracksGlyph,
@@ -74,6 +75,7 @@ type Command =
   | "add"
   | "addAutomation"
   | "addMidi"
+  | "addReturn"
   | "arm"
   | "automation"
   | "down"
@@ -93,7 +95,7 @@ type Command =
 
 /** The keys of the tracks, over a header; the lanes answer the ones of `OVER_LANES`, for the tracks selected. */
 export const trackShortcuts: Record<
-  Exclude<Command, "add" | "addAutomation" | "addMidi">,
+  Exclude<Command, "add" | "addAutomation" | "addMidi" | "addReturn">,
   string
 > = {
   arm: "C",
@@ -131,6 +133,7 @@ const OVER_LANES: readonly Command[] = [
 const MAKES: readonly Command[] = [
   "add",
   "addMidi",
+  "addReturn",
   "duplicate",
   "group",
   "ungroup",
@@ -243,6 +246,14 @@ const INSERT_MIDI = {
   label: "Insert MIDI track",
   name: "addMidi",
 } as const;
+const INSERT_RETURN = {
+  glyph: send,
+  label: "Insert return track",
+  name: "addReturn",
+} as const;
+/** What the kind of a track to add is named by: the command that adds it. */
+const ADDS = { add: "audio", addMidi: "midi", addReturn: "return" } as const;
+type Add = keyof typeof ADDS;
 
 const KIND_LABELS = {
   audio: "Audio track",
@@ -305,6 +316,7 @@ const ITEMS: readonly ({
   null,
   INSERT_AUDIO,
   INSERT_MIDI,
+  INSERT_RETURN,
   { glyph: duplicate, label: "Duplicate", name: "duplicate" },
   { glyph: trash, label: "Delete", name: "remove" },
 ];
@@ -564,12 +576,8 @@ export function bindTracks(
         return;
       case "add":
       case "addMidi":
-        tracks.add(
-          undefined,
-          asked?.at(-1),
-          origin,
-          command === "addMidi" ? "midi" : "audio"
-        );
+      case "addReturn":
+        tracks.add(undefined, asked?.at(-1), origin, ADDS[command]);
         break;
       case "duplicate":
         tracks.duplicate(asked, origin);
@@ -642,7 +650,7 @@ export function bindTracks(
   /** The one of the column under the last track. */
   const under = pointerMenu("Tracks", () => keepFocus(tracks.selected()[0]));
   /** A track of the kind `command` says, at the end. */
-  const atEnd = (command: "add" | "addMidi", source: Source) =>
+  const atEnd = (command: Add, source: Source) =>
     run(
       command,
       tracks.get().map((track) => track.id),
@@ -656,6 +664,11 @@ export function bindTracks(
   under.content.appendChild(
     itemOf(INSERT_MIDI, "", "under-add-midi", () =>
       later(() => atEnd("addMidi", "mouse"))
+    )
+  );
+  under.content.appendChild(
+    itemOf(INSERT_RETURN, "", "under-add-return", () =>
+      later(() => atEnd("addReturn", "mouse"))
     )
   );
   under.content.appendChild(
@@ -682,6 +695,9 @@ export function bindTracks(
     ),
     itemOf({ glyph: addMidiTrack, label: "MIDI track" }, "", "add-midi", () =>
       later(() => atEnd("addMidi", keyed ? "keyboard" : "mouse"))
+    ),
+    itemOf({ glyph: send, label: "Return track" }, "", "add-return", () =>
+      later(() => atEnd("addReturn", keyed ? "keyboard" : "mouse"))
     ),
   ]);
   kinds.setAttribute("aria-label", "Add track");

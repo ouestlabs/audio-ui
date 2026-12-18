@@ -11,7 +11,7 @@ The settings' Shortcuts section, which the menu's Keyboard shortcuts opens, rebi
 ## Kept by the browser
 
 A page cannot take Cmd+T, Cmd+Shift+T, Cmd+N or Cmd+W in Chrome: they open and close tabs and windows before the page hears them. For those the app answers Ctrl+T, Ctrl+Shift+T and Ctrl+N instead, on every system, and the menus show those.
-Status: partial: which other keys Chrome and Safari keep is checked by hand (`apps/daw/test/shortcuts.md`).
+Status: partial: which other keys Chrome and Safari keep is checked by hand.
 
 ## Phase 1
 

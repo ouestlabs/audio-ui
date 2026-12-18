@@ -32,14 +32,24 @@ Fix: the registry's parts take a key map, so the app rebinds them and keeps what
 Status: fixed: every binding of the arrangement, its panel, the undo buttons and the transport's hints take their keys (`arrangementShortcuts` in `@/lib/models/arrangement/shortcuts`), and the settings rebind each command (`lib/daw/shortcuts.ts`, `components/daw/shortcuts-section.tsx`, `test/shortcuts.test.ts`). Shift+Space continues (KEY-002) and Cmd+R renames (KEY-009); the switch between the clip view and the devices (KEY-022) has no key until the user gives it one, Shift+Tab moving the focus. = and - zoom, the browser keeping Cmd+= (KEY-017).
 
 ### G-040 The browser suite checks the older screen
-`apps/daw/test/browser` drives the screen of the previous version, so most of its checks fail on the workstation over the models, and the performance harness, built on the previous engine, is gone.
+`apps/daw/test/browser` drove the screen of the previous version, so most of its checks failed on the workstation over the models, and the performance harness, built on the previous engine, was gone.
 Fix: the checks rewritten over the registry's parts, a spec file at a time; the harness over the arrangement player.
-Status: partial: the suite drives the workstation over the models again, 41 checks (ARR-005 twice, ARR-006, ARR-009, ARR-026, TRN-001, CLP-019 with CLP-015, CLP-032, AUT-001, AUT-003, AUT-006 twice, DEV-003, MID-008 twice, MID-009 to MID-011, MIX-001, MIX-002, MIX-009, MIX-015, MIX-020, PRJ-001, PRJ-006 and PRJ-007, PRJ-008, PRJ-009, PRJ-011, EXP-002 and EXP-003, EXP-004 with EXP-005 and EXP-010, EXP-008, KEY-002 with KEY-009, KEY-004 and KEY-021, KEY-006 to KEY-008, KEY-022, KEY-035 four times, REC-002, REC-003). A rule whose Test still names a browser check of the previous screen has none yet, and the performance harness is to write again.
+Status: fixed: the suite drives the workstation over the models, 91 checks, and `test/perf/run.ts` takes the measures of [performance.md](performance.md) again. Every **Test** of the spec names a test there is (`apps/daw/test/spec.test.ts`), or says there is none yet. What the checks found was fixed with them: a pressed clip did not take the focus, so a copy made by Cmd+D did not follow the last one; a locator dragged was several steps of undo; Escape left the clip before the menu or the sound; a refused take said nothing.
 
 ### G-041 No line shows where a dropped file lands
 Files dropped on the arrangement land at the time under the pointer, but nothing shows where while they are carried over a track. Breaks ARR-005 in part.
 Fix: the place a drop would land drawn over the arrangement.
 Status: fixed in the app: a line with its time while files are carried over a lane, snapped to the grid while snapping is on, and an outline named after them while they are read (ARR-026), drawn over the arrangement panel (`components/daw/drop-overlay.tsx`).
+
+### G-042 What the workstation on the models does not do yet
+The spec read again rule by rule at the end of #931 found rules the previous version held and this one does not: the mixer lines nothing up when a device delays its sound (MIX-012), the main output is not neutral (MIX-009), recordings are held in memory (CLP-025), and others of the mixer, the racks and the clip view. Some were hidden by tests of functions of the engine that the arrangement player does not call.
+Fix: #999 lists them, each rule's Status says what is missing. #996 is the clicks when the loop or the position changes while it plays, #997 the start marker.
+Status: open.
+
+### G-043 No return track from the Add track button
+The arrangement's Add track button and its right-click menus made audio and MIDI tracks only: a return came from the workstation's Track menu.
+Fix: Return track in each of them (ARR-028).
+Status: fixed. A sequencer track joins them with #998.
 
 ### G-006 Automation is a share of the song
 A track's automation is only its volume and pan, and its points are fractions of the arrangement's length: `set-duration` stretches every envelope, and `insert-time` and `remove-time` move the clips but leave the envelopes where they were.

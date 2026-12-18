@@ -1,6 +1,6 @@
 import type { Automation } from "../automation";
 import { createClipHandlers } from "../clips/clip-drag";
-import { dragStep } from "../gesture";
+import { dragStep, viewStep } from "../gesture";
 import type { Markers } from "../markers";
 import type { ModelCallResult } from "../model";
 import type { Item, Sequence } from "../sequence";
@@ -93,6 +93,24 @@ export function keyOnMarker(
   return true;
 }
 
+/** A marker moved by its view: the markers can refuse it, and a drag is one gesture, which `markers.end` closes at its commit. */
+export function moveMarker(
+  markers: Markers,
+  marker: string,
+  at: number,
+  details: Details
+) {
+  const origin = { reason: details.reason, source: details.source };
+  const move = () => markers.move(marker, at, origin);
+  const kept =
+    details.reason === "drag" || details.reason === "cancel"
+      ? viewStep(markers, origin, move)
+      : move().ok;
+  if (!kept) {
+    details.cancel();
+  }
+}
+
 /**
  * What an arrangement does with what a view reports, with no framework and no
  * DOM: the clips, the selection, the loop, the markers and the track heights,
@@ -165,15 +183,10 @@ export function createArrangementHandlers(models: {
     /** The loop's drag let go: its one step of undo. */
     onLoopCommit: () => loop?.end(),
     /** A marker moved: the markers can refuse it. */
-    onMarkMove: (marker: string, at: number, details: Details) => {
-      const moved = markers.move(marker, at, {
-        reason: details.reason,
-        source: details.source,
-      });
-      if (!moved.ok) {
-        details.cancel();
-      }
-    },
+    onMarkMove: (marker: string, at: number, details: Details) =>
+      moveMarker(markers, marker, at, details),
+    /** A marker's drag let go: its one step of undo. */
+    onMarkMoved: () => markers.end(),
     /**
      * A track's height as its edge is dragged: the tracks selected take it with
      * the one dragged when it is one of them, and every track does with Alt.

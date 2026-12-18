@@ -1,13 +1,71 @@
 /** The checks of docs/daw-spec/devices.md. */
+import type { Page } from "playwright-core";
 import {
   addFromLibrary,
   assert,
   type Checks,
   deviceNames,
+  deviceSlot,
+  dropChord,
+  mainReaches,
   open,
+  showDevices,
+  songWith,
+  waitSaved,
 } from "../helpers";
 
-const NAMES = ["Pocket Synth", "Delay"];
+const NAMES = ["Pocket Synth", "Delay", "Reverb", "Rack"];
+
+const SYNTH = {
+  device: "audioui.pocket-synth",
+  id: "synth",
+  instrument: true,
+  state: { volume: 0.5 },
+};
+const DELAY = { device: "audioui.delay", id: "delay", state: {} };
+const UTILITY = { device: "audioui.utility", id: "utility", state: {} };
+const REVERB = { device: "audioui.reverb", id: "reverb", state: {} };
+/** Eight macros at rest. */
+const macros = Array.from({ length: 8 }, () => ({ mappings: [], value: 0 }));
+/** A rack of the kind `device`, over `chains`. */
+const rackOf = (device: string, chains: readonly unknown[]) => ({
+  device,
+  id: "rack",
+  instrument: device !== "audioui.rack",
+  rack: { chains, macros },
+  state: {},
+});
+/** An effect rack with one empty chain. */
+const RACK = rackOf("audioui.rack", [
+  { devices: [], id: "chain-1", name: "Chain 1" },
+]);
+
+/** Waits until the track's own chain holds the devices named, in that order. */
+async function chainIs(page: Page, wanted: string) {
+  const settled = async (left: number): Promise<string> => {
+    const now = (await deviceNames(page, NAMES)).join(", ");
+    if (now === wanted || left === 0) {
+      return now;
+    }
+    await page.waitForTimeout(50);
+    return settled(left - 1);
+  };
+  const now = await settled(40);
+  assert(now === wanted, `the chain reads "${now}", not "${wanted}"`);
+}
+
+/** The middle of a device's title bar, clear of its buttons. */
+async function titleOf(page: Page, name: string) {
+  const bar = await deviceSlot(page, name)
+    .locator('[data-slot="device-header"]')
+    .first()
+    .boundingBox();
+  assert(bar, `${name} has a title bar`);
+  return { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 };
+}
+
+const undo = (page: Page) =>
+  page.getByRole("button", { exact: true, name: "Undo" }).click();
 
 export const checks: Checks = {
   "DEV-003: a device picked in the library goes on the selected track, after its instrument, and undo takes it off":
@@ -31,6 +89,318 @@ export const checks: Checks = {
           !document
             .querySelector('[role="tabpanel"]')
             ?.textContent?.includes("Delay")
+      );
+    },
+
+  "DEV-004: a device dragged by its title bar shows where it lands, Escape puts it back, and its keys move and remove it":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({ "track-3": [SYNTH, DELAY, REVERB] }),
+      });
+      await showDevices(page, "1 MIDI");
+      await chainIs(page, "Pocket Synth, Delay, Reverb");
+      const carry = async () => {
+        const from = await titleOf(page, "Reverb");
+        const delay = await deviceSlot(page, "Delay").boundingBox();
+        assert(delay, "the delay is drawn");
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(from.x - 40, from.y, { steps: 4 });
+        await page.mouse.move(delay.x + 20, from.y, { steps: 10 });
+        await page
+          .locator('[data-slot="device-chain-ghost"]', { hasText: "Reverb" })
+          .waitFor();
+      };
+      await carry();
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+      await page
+        .locator('[data-slot="device-chain-ghost"]')
+        .waitFor({ state: "detached" });
+      await chainIs(page, "Pocket Synth, Delay, Reverb");
+      await carry();
+      await page.mouse.up();
+      await chainIs(page, "Pocket Synth, Reverb, Delay");
+      await undo(page);
+      await chainIs(page, "Pocket Synth, Delay, Reverb");
+      await page.getByRole("button", { name: "Fold Reverb" }).focus();
+      await page.keyboard.press("ArrowLeft");
+      await chainIs(page, "Pocket Synth, Reverb, Delay");
+      await page.keyboard.press("Delete");
+      await chainIs(page, "Pocket Synth, Delay");
+      await undo(page);
+      await chainIs(page, "Pocket Synth, Reverb, Delay");
+    },
+
+  "DEV-004: a device held from the library over a rack lights the rack's chain, not the track's, and goes in it":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({ "track-3": [SYNTH, DELAY, RACK] }),
+      });
+      await showDevices(page, "1 MIDI");
+      await chainIs(page, "Pocket Synth, Delay, Rack");
+      const inner = deviceSlot(page, "Rack").locator(
+        '[data-slot="device-chain"]'
+      );
+      await page
+        .getByRole("button", { exact: true, name: "Space" })
+        .first()
+        .click();
+      await page.getByRole("option", { name: "Reverb" }).first().hover();
+      await page.mouse.down();
+      const over = await titleOf(page, "Rack");
+      // A native drag takes a first move to start, and shows over what the next ones reach.
+      await page.mouse.move(over.x, over.y, { steps: 6 });
+      await page.mouse.move(over.x + 4, over.y + 2, { steps: 3 });
+      await inner.and(page.locator("[data-over]")).waitFor();
+      assert(
+        (await page
+          .locator('[data-slot="device-chain"][data-over]')
+          .count()) === 1,
+        "one chain alone is lit"
+      );
+      await page.mouse.up();
+      await inner.locator('[aria-label="Reverb"]').first().waitFor();
+      assert(
+        (await deviceSlot(page, "Reverb").count()) === 1,
+        "the track's own chain takes none"
+      );
+    },
+
+  "DEV-006: a press on a device's title bar folds it, its on square keeping its place, a press on the strip opens it, and a drag folds nothing":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({ "track-3": [SYNTH, DELAY, REVERB] }),
+      });
+      await showDevices(page, "1 MIDI");
+      const delay = deviceSlot(page, "Delay");
+      await delay
+        .getByRole("slider", { exact: true, name: "Feedback" })
+        .waitFor();
+      const square = async (name: string) => {
+        const slot = await delay.boundingBox();
+        const own = await delay
+          .getByRole("button", { exact: true, name })
+          .boundingBox();
+        assert(slot && own, "the device has its on square");
+        return [own.x - slot.x, own.y - slot.y, own.width, own.height];
+      };
+      const opened = await square("On");
+      const title = await titleOf(page, "Delay");
+      await page.mouse.click(title.x, title.y);
+      await page.getByRole("button", { name: "Unfold Delay" }).waitFor();
+      const folded = await square("Delay on");
+      assert(
+        opened.every(
+          (each, index) => Math.abs(each - (folded[index] ?? 0)) <= 2
+        ),
+        `the on square went from ${opened.join(", ")} to ${folded.join(", ")}`
+      );
+      const strip = await delay.boundingBox();
+      assert(
+        strip && strip.width < 48,
+        `folded, it is ${strip?.width} px wide`
+      );
+      // Dragged, the strip moves and stays folded.
+      const reverb = await deviceSlot(page, "Reverb").boundingBox();
+      assert(reverb, "the reverb is drawn");
+      const middle = {
+        x: strip.x + strip.width / 2,
+        y: strip.y + strip.height / 2,
+      };
+      await page.mouse.move(middle.x, middle.y);
+      await page.mouse.down();
+      await page.mouse.move(middle.x + 20, middle.y, { steps: 4 });
+      await page.mouse.move(reverb.x + reverb.width - 10, middle.y, {
+        steps: 10,
+      });
+      await page.mouse.up();
+      await chainIs(page, "Pocket Synth, Reverb, Delay");
+      await page.getByRole("button", { name: "Unfold Delay" }).waitFor();
+      const there = await delay.boundingBox();
+      assert(there, "the strip is there");
+      await page.mouse.click(there.x + 16, there.y + there.height / 2);
+      await page.getByRole("button", { name: "Fold Delay" }).waitFor();
+    },
+
+  "DEV-010 and DEV-012: a rack gets a chain, mixes it, and a macro turns the parameter it is given":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({
+          "track-1": [
+            rackOf("audioui.rack", [
+              { devices: [UTILITY], id: "chain-1", name: "Chain 1" },
+            ]),
+          ],
+        }),
+      });
+      await dropChord(page, '[data-track="track-1"]', "chord", 60);
+      await showDevices(page, "3 Audio");
+      const rack = deviceSlot(page, "Rack");
+      await rack.getByRole("button", { name: "Add a chain" }).click();
+      const chains = rack
+        .getByRole("list", { name: "Chains" })
+        .getByRole("listitem");
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll('ul[aria-label="Chains"] > li').length === 2
+      );
+      const second = rack.getByRole("button", { name: "Solo Chain 2" });
+      await second.click();
+      assert(
+        (await second.getAttribute("aria-pressed")) === "true",
+        "the second chain is soloed"
+      );
+      await rack.getByRole("button", { name: "Remove Chain 2" }).click();
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll('ul[aria-label="Chains"] > li').length === 1
+      );
+      assert((await chains.count()) === 1, "one chain is left");
+      await rack.getByRole("button", { exact: true, name: "Chain 1" }).click();
+      await rack.getByRole("button", { exact: true, name: "Macros" }).click();
+      await rack.getByRole("button", { name: "Macro 1: 0 mapped" }).click();
+      await page.getByRole("menuitem", { name: "Map a parameter" }).hover();
+      await page.getByRole("menuitem", { exact: true, name: "Gain" }).click();
+      await rack.getByRole("button", { name: "Macro 1: 1 mapped" }).waitFor();
+      // The macro at 0 puts the gain at the bottom of its travel, 35 dB down, and at 1 at its top.
+      await page.getByRole("button", { exact: true, name: "Play" }).click();
+      const sounds = async (key: string, db: number, under: boolean) => {
+        await page.getByRole("tab", { name: "Devices" }).click();
+        await rack.getByRole("slider", { name: "Macro 1" }).press(key);
+        await page.getByRole("tab", { name: "Mixer" }).click();
+        await mainReaches(page, db, under);
+      };
+      await sounds("End", -20, false);
+      await sounds("Home", -35, true);
+    },
+
+  "DEV-013: a drum rack's pad plays when it is struck, and a voice picked on an empty pad makes one, which stays with the project":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({
+          "track-3": [
+            rackOf("audioui.drum-rack", [
+              {
+                devices: [],
+                id: "kick",
+                name: "Kick",
+                pad: {
+                  note: 36,
+                  sound: { decay: 1.5, kind: "synth", tune: 0, voice: "kick" },
+                },
+              },
+            ]),
+          ],
+        }),
+      });
+      await showDevices(page, "1 MIDI");
+      const rack = deviceSlot(page, "Drum rack");
+      const pad = (name: string) =>
+        rack.getByRole("button", { exact: true, name });
+      await pad("Empty D2").click();
+      await rack
+        .getByRole("group", { name: "Pad D2" })
+        .getByRole("button", { exact: true, name: "Snare" })
+        .click();
+      await pad("Snare D2").waitFor();
+      await waitSaved(page);
+      await open(browser, { shared: page });
+      await showDevices(page, "1 MIDI");
+      await pad("Snare D2").waitFor();
+      await pad("Kick C2").click();
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      await mainReaches(page, -50);
+    },
+
+  "DEV-014: an instrument let go on a chain of an instrument rack takes the place of the one at its head":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({
+          "track-3": [
+            rackOf("audioui.instrument-rack", [
+              { devices: [SYNTH, DELAY], id: "chain-1", name: "Chain 1" },
+            ]),
+          ],
+        }),
+      });
+      await showDevices(page, "1 MIDI");
+      const inner = deviceSlot(page, "Instrument rack").locator(
+        '[data-slot="device-chain"]'
+      );
+      await inner.locator('[aria-label="Delay"]').first().waitFor();
+      await page
+        .getByRole("searchbox", { name: "Search the devices" })
+        .or(page.getByLabel("Search the devices"))
+        .first()
+        .fill("Organ");
+      await page
+        .getByRole("option", { name: "Organ" })
+        .first()
+        .dragTo(inner.locator('[aria-label="Delay"]').first());
+      await inner
+        .locator('[data-slot="device-chain-slot"][aria-label="Organ"]')
+        .waitFor();
+      const held = await inner
+        .locator('[data-slot="device-chain-slot"]')
+        .evaluateAll((slots) =>
+          slots.map((slot) => slot.getAttribute("aria-label"))
+        );
+      assert(
+        held.join() === "Organ,Delay",
+        `the chain holds ${held.join(", ")}`
+      );
+    },
+
+  "DEV-015: an instrument rack's Zones switch shows each chain's keys and velocities, and a key moved sets its zone":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({
+          "track-3": [
+            rackOf("audioui.instrument-rack", [
+              {
+                devices: [SYNTH],
+                id: "low",
+                name: "Low",
+                zone: { keys: [0, 59], velocity: [0, 1] },
+              },
+              {
+                devices: [{ ...SYNTH, id: "synth-2" }],
+                id: "high",
+                name: "High",
+              },
+            ]),
+          ],
+        }),
+      });
+      await showDevices(page, "1 MIDI");
+      const rack = deviceSlot(page, "Instrument rack");
+      await rack.getByRole("button", { exact: true, name: "Zones" }).click();
+      const zones = rack
+        .getByRole("list", { name: "Zones" })
+        .getByRole("listitem");
+      const said = async (index: number) =>
+        (await zones.nth(index).textContent()) ?? "";
+      assert(
+        (await said(0)).includes("C-1 to B3") &&
+          (await said(1)).includes("C-1 to G9"),
+        `the zones read ${await said(0)} and ${await said(1)}`
+      );
+      await rack
+        .getByRole("group", { name: "Low keys" })
+        .getByRole("slider")
+        .last()
+        .press("ArrowRight");
+      await page.waitForFunction(() =>
+        document
+          .querySelector('ul[aria-label="Zones"] > li')
+          ?.textContent?.includes("C-1 to C4")
+      );
+      await undo(page);
+      await page.waitForFunction(() =>
+        document
+          .querySelector('ul[aria-label="Zones"] > li')
+          ?.textContent?.includes("C-1 to B3")
       );
     },
 };

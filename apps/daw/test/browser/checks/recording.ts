@@ -1,22 +1,14 @@
 /** The checks of docs/daw-spec/recording.md. */
 import type { Page } from "playwright-core";
-import { assert, type Checks, open } from "../helpers";
-
-/** The main output's level, in dB, until it is over `db`, or under it with `under`. */
-const mainReaches = (page: Page, db: number, under = false) =>
-  page.waitForFunction(
-    ([limit, below]) => {
-      const levels = [
-        ...document.querySelectorAll('[data-slot="mixer-main"] [role="meter"]'),
-      ].map((meter) => Number(meter.getAttribute("aria-valuenow")));
-      return (
-        levels.length > 0 &&
-        levels.every((level) => (below ? level < limit : level > limit))
-      );
-    },
-    [db, under] as const,
-    { timeout: 15_000 }
-  );
+import {
+  assert,
+  type Checks,
+  clipsAre,
+  clipsOf,
+  dropChord,
+  mainReaches,
+  open,
+} from "../helpers";
 
 /** Switches Monitor input in the settings, and closes them. */
 async function switchMonitor(page: Page) {
@@ -28,7 +20,161 @@ async function switchMonitor(page: Page) {
   await settings.waitFor({ state: "hidden" });
 }
 
+/** The Record button, and whether it is on. */
+const recordOf = (page: Page) =>
+  page.getByRole("button", { exact: true, name: "Record" });
+
+/** The take drawn on a track as it records. */
+const TAKE = "[data-recording-take]";
+
 export const checks: Checks = {
+  "REC-001: arming a track disarms the others, unless Cmd is held, and a return has no Arm button":
+    async (browser) => {
+      const page = await open(browser);
+      const arm = (name: string) =>
+        page.getByRole("button", { name: `Arm ${name}` }).first();
+      const armed = () =>
+        page
+          .locator(
+            '[data-track-name] button[aria-label^="Arm "][aria-pressed="true"]'
+          )
+          .evaluateAll((buttons) =>
+            buttons.map((button) => button.getAttribute("aria-label")).join()
+          );
+      await arm("1 MIDI").click();
+      await arm("3 Audio").click();
+      assert((await armed()) === "Arm 3 Audio", `armed: ${await armed()}`);
+      await arm("4 Audio").click({ modifiers: ["ControlOrMeta"] });
+      assert(
+        (await armed()) === "Arm 3 Audio,Arm 4 Audio",
+        `armed with Cmd: ${await armed()}`
+      );
+      assert(
+        (await page.getByRole("button", { name: "Arm A Reverb" }).count()) ===
+          0,
+        "a return cannot be armed"
+      );
+    },
+
+  "REC-004, REC-007, REC-010 and REC-011: a take is drawn as it records, lays a clip over the one under it, plays back, and goes in one undo":
+    async (browser) => {
+      const page = await open(browser);
+      await dropChord(page, '[data-track="track-1"]', "under", 20);
+      await clipsAre(page, "track-1", "0+32");
+      await page.getByRole("button", { name: "Arm 3 Audio" }).first().click();
+      await page
+        .getByRole("button", { exact: true, name: "Back to the start" })
+        .click();
+      await recordOf(page).click();
+      const take = page.locator(`[data-track="track-1"] ${TAKE}`);
+      await take.waitFor();
+      const width = () =>
+        take.evaluate((element) => element.getBoundingClientRect().width);
+      const early = await width();
+      await page.waitForTimeout(1500);
+      assert((await width()) > early, "the take grows as it records");
+      const drawn = await take.locator("canvas").evaluate((canvas) => {
+        const { height, width: across } = canvas as HTMLCanvasElement;
+        const { data } =
+          (canvas as HTMLCanvasElement)
+            .getContext("2d")
+            ?.getImageData(0, 0, across, height) ?? {};
+        return data?.some((value) => value > 0);
+      });
+      assert(drawn, "the take draws the sound that comes in");
+      await recordOf(page).click();
+      await take.waitFor({ state: "detached" });
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll(
+            '[data-track="track-1"] [data-slot="timeline-clip"]'
+          ).length === 2
+      );
+      const [first, rest] = (await clipsOf(page, "track-1")).split(" ");
+      const taken = Number(first?.split("+")[1]);
+      const [from, left] = (rest ?? "").split("+").map(Number);
+      assert(
+        taken > 2 &&
+          Math.abs((from ?? 0) - taken) < 0.02 &&
+          Math.abs((from ?? 0) + (left ?? 0) - 32) < 0.02,
+        `the take and what is left under it lie at ${first} ${rest}`
+      );
+      await page.getByRole("button", { exact: true, name: "Undo" }).click();
+      await clipsAre(page, "track-1", "0+32");
+      await page.getByRole("button", { exact: true, name: "Redo" }).click();
+      await clipsAre(page, "track-1", `${first} ${rest}`);
+    },
+
+  "REC-004: Space ends a take Record just started, the button focused, and Space again plays without recording":
+    async (browser) => {
+      const page = await open(browser);
+      await page.getByRole("button", { name: "Arm 3 Audio" }).first().click();
+      await recordOf(page).click();
+      await page.locator(TAKE).waitFor();
+      await page.keyboard.press("Space");
+      await page.locator(TAKE).waitFor({ state: "detached" });
+      assert(
+        (await recordOf(page).getAttribute("aria-pressed")) === "false",
+        "Space ended the take, and Record is off"
+      );
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { exact: true, name: "Pause" }).waitFor();
+      await page.waitForTimeout(500);
+      assert(
+        (await page.locator(TAKE).count()) === 0,
+        "Space again plays, and records nothing"
+      );
+    },
+
+  "REC-004: a take whose input is refused says so, and Record goes off": async (
+    browser
+  ) => {
+    const page = await open(browser);
+    // No MIDI input is allowed here, and the computer keyboard is off.
+    await page.getByRole("button", { name: "Arm 1 MIDI" }).first().click();
+    await recordOf(page).click();
+    await page.getByText("The MIDI input did not start").waitFor();
+    assert(
+      (await recordOf(page).getAttribute("aria-pressed")) === "false",
+      "Record is off"
+    );
+  },
+
+  "REC-005: with the count-in on, the transport counts back from a bar before, and the take starts at the cursor":
+    async (browser) => {
+      const page = await open(browser);
+      await page.getByRole("button", { name: "Arm 3 Audio" }).first().click();
+      await page.getByRole("button", { exact: true, name: "Count-in" }).click();
+      const says = (start: string) =>
+        page.waitForFunction(
+          (text) =>
+            document
+              .querySelector('output[aria-label="Position"]')
+              ?.textContent?.startsWith(text),
+          start,
+          { timeout: 5000 }
+        );
+      await recordOf(page).click();
+      await says("-1.2");
+      assert(
+        (await page.locator(TAKE).count()) === 0,
+        "nothing is recorded while it counts"
+      );
+      await says("-1.4");
+      await says("1.1");
+      await page.locator(TAKE).waitFor();
+      await page.waitForTimeout(800);
+      await recordOf(page).click();
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll(
+            '[data-track="track-1"] [data-slot="timeline-clip"]'
+          ).length === 1
+      );
+      const lies = await clipsOf(page, "track-1");
+      assert(lies.startsWith("0+"), `the take lies at ${lies}`);
+    },
+
   "REC-002: with the computer keyboard on, its keys play and record an armed MIDI track, and are no shortcuts":
     async (browser) => {
       const page = await open(browser);

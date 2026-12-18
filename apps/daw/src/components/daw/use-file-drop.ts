@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { ArrangementSession } from "@/lib/arrangement-session";
 import {
@@ -24,6 +24,17 @@ const isAudio = (file: File) =>
 /** Files are being dragged, as a drop zone accepts them. */
 const carriesFiles = (event: DragEvent) =>
   event.dataTransfer?.types.includes("Files") ?? false;
+
+/** Files let go where nothing takes them are refused: the browser would open them, in place of the workstation (ARR-025). */
+function refuseElsewhere(event: DragEvent) {
+  if (event.defaultPrevented || !carriesFiles(event)) {
+    return;
+  }
+  event.preventDefault();
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = "none";
+  }
+}
 
 /** Where a drop would land, drawn over the arrangement: a line at its time on the lane under the pointer, in px from the element that takes the drops. */
 export interface DropLine {
@@ -239,7 +250,8 @@ async function layFiles(
  * file or a MusicXML score is read as parts and laid as `layScores` does
  * (MID-008): on a MIDI track, a clip of each, else a MIDI track for each
  * part; an audio track takes none. While they are read, an outline says so
- * where they will land (ARR-026). What it gives: a ref for the element that
+ * where they will land (ARR-026). Let go anywhere else on the page, they are
+ * refused (ARR-025). What it gives: a ref for the element that
  * takes the drops, and the line and the outline to draw over it.
  */
 export function useFileDrop(session: ArrangementSession, chains: DeviceChains) {
@@ -292,5 +304,13 @@ export function useFileDrop(session: ArrangementSession, chains: DeviceChains) {
     },
     [chains, session]
   );
+  useEffect(() => {
+    document.addEventListener("dragover", refuseElsewhere);
+    document.addEventListener("drop", refuseElsewhere);
+    return () => {
+      document.removeEventListener("dragover", refuseElsewhere);
+      document.removeEventListener("drop", refuseElsewhere);
+    };
+  }, []);
   return { dropsOn, line, reading };
 }

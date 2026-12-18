@@ -9,26 +9,27 @@ Test: apps/daw/test/browser/run.ts "PRJ-001"
 
 ### PRJ-002 The project keeps its files
 An audio file dropped in is copied into the project's storage once: the project still plays after the original file is moved or deleted.
-Test: apps/daw/test/project.test.ts "PRJ-002"
+Test: apps/daw/test/folder.test.ts "a project saved to a folder opens again from it"; apps/daw/test/browser/run.ts "PRJ-001"
 
 ### PRJ-003 Undo does not outlive the page
 The undo history starts empty when the project is opened again, as in the reference.
-Test: apps/daw/test/project.test.ts "PRJ-003"
+Test: none yet (#999)
 
 ### PRJ-004 Out of room
 When the browser refuses to store more, the app says how much the project holds and keeps playing what is loaded; nothing already saved is lost.
-Test: apps/daw/test/project.test.ts "PRJ-004"
+Status: partial: the line under the panels says the project is not saved, and why; not how much it holds (#999).
+Test: none yet (#999)
 
 ### PRJ-005 Opening sets of the reference DAW
 **Withdrawn**: a project is made in the app, from audio files dropped on it; another program's set files are not read.
 
 ### PRJ-006 The project folder
 A project on disk is a folder named after it: `<name>.audioui`, the document, and `Samples/`, the audio files it plays, as they were dropped in. The document is UTF-8 JSON with a `format` and a `version` at its top, and names each sample by its path in `Samples/`; a version it does not know is refused with a message, never half read. The decoded audio the engine streams from (G-013) is a cache in the browser's storage, made again from the recording's file when it is missing. A project opened gives its recordings new ids, so they never meet those the page already played; when the page opens again, the caches and files of recordings the project no longer has are let go.
-Test: apps/daw/test/project-file.test.ts "PRJ-006"; apps/daw/test/browser/run.ts "PRJ-006 and PRJ-007"
+Test: apps/daw/test/folder.test.ts "PRJ-006 and PRJ-007"; apps/daw/test/project-file.test.ts "a file of another kind or version is refused"; apps/daw/test/browser/run.ts "PRJ-006 and PRJ-007"
 
 ### PRJ-007 Open and save on disk
 Cmd+O opens a project folder, Cmd+S saves to the folder the project came from (asking for one the first time), Cmd+Shift+S saves a copy to another folder, which the project then belongs to. A save writes the document and only the samples the folder lacks. Saving to disk is for browsers that can write a folder the user picks (Chromium); elsewhere the project stays in the browser's storage and can be exported, and these keys stay the browser's. The folder is remembered across reloads; the first save after one asks the browser's leave to write there again. Opening a folder replaces the project in the browser's storage: the one there before is not kept anywhere else unless it was saved.
-Test: apps/daw/test/project-file.test.ts "PRJ-007"; apps/daw/test/browser/run.ts "PRJ-006 and PRJ-007"
+Test: apps/daw/test/folder.test.ts "PRJ-006 and PRJ-007"; apps/daw/test/browser/run.ts "PRJ-006 and PRJ-007"
 
 ### PRJ-008 Projects of other DAWs, through DAWproject
 A project goes out as a `.dawproject` file (the open exchange format: a zip of `project.xml`, `metadata.xml` and the audio) and one comes in from it: tracks, clips with their fades and warp, alias clips that play another clip's content, notes, the tempo and time signatures, the mix, sends, and the automation of volume, pan and sends. Its equalizer, compressor, gate and limiter become ours with their settings; any other device is left out, and a report says what was, by track. A reversed clip, a clip's gain and the loop have no place in the format: an export says so. A MIDI track that comes in with no instrument gets the one a new MIDI track gets. Times go out in beats, as the arrangement counts them, a sound in a warp map from its beats to its seconds, and come in in beats or seconds; the tempo's changes go out and come in with them.
@@ -45,4 +46,4 @@ Test: checked by hand in the production build, on a browser with nothing kept.
 
 ### PRJ-011 Projects of the previous version
 A project the version before the models kept, in the browser or in a folder, opens in this one: its time counted in beats at its tempo, each track's mix and sends as its values in dB, its notes as sources, its recordings decoded, its volume and pan envelopes as automation. What the models have no place for (warp markers, an audio clip's transposition, the main track's devices, the automation of devices) is left out, and the app says which. The project is kept in the new format at once; the older files stay where they were.
-Test: apps/daw/test/older-project.test.ts "PRJ-011", apps/daw/test/folder.test.ts "PRJ-006 and PRJ-007"
+Test: apps/daw/test/older-project.test.ts "PRJ-011"; apps/daw/test/folder.test.ts "PRJ-006 and PRJ-007"; apps/daw/test/browser/run.ts "PRJ-011"

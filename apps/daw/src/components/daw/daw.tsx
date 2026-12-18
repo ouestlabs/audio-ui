@@ -120,12 +120,21 @@ const NONE: readonly string[] = [];
 
 const BY_KEYBOARD = { source: "keyboard" } as const;
 
-/** Cmd+L (KEY-004): the loop over the stretch selected, on; with none, the loop switched on or off where it is. */
-function loopSelection({ selected, transport }: ArrangementSession) {
+/** Cmd+L (KEY-004): the loop over the stretch selected, or around the clips selected, on; with neither, the loop switched on or off where it is. */
+function loopSelection({ selected, sequence, transport }: ArrangementSession) {
   const { range } = selected.get();
   const { loop } = transport.state();
   if (range) {
     return transport.loop(range[0], range[1], BY_KEYBOARD);
+  }
+  const picked = sequence.selection();
+  const clips = sequence.get().filter((clip) => picked.includes(clip.id));
+  if (clips.length > 0) {
+    return transport.loop(
+      Math.min(...clips.map((clip) => clip.start)),
+      Math.max(...clips.map((clip) => clip.start + clip.length)),
+      BY_KEYBOARD
+    );
   }
   return loop.on
     ? transport.loop(false, undefined, BY_KEYBOARD)
@@ -285,7 +294,8 @@ export function Daw({
     [initial, keys, mic]
   );
   useEffect(() => session.mount(), [session]);
-  const { automation, meter, sequence, sources, tracks, transport } = session;
+  const { automation, meter, recording, sequence, sources, tracks, transport } =
+    session;
   const volume = useMemo(() => {
     const made = createParameter(MAIN_VOLUME);
     made.set(mainVolume, { source: "programmatic" });
@@ -422,6 +432,17 @@ export function Daw({
     };
   }, [mic, monitorInput, player, tracks]);
   const reopenInput = useCallback(() => inputMonitor.current?.reopen(), []);
+  // A take whose input was refused says why it did not start.
+  useEffect(() => {
+    let { error } = recording.get();
+    return recording.subscribe(() => {
+      const now = recording.get().error;
+      if (now && now !== error) {
+        toast(now);
+      }
+      error = now;
+    });
+  }, [recording]);
   // The page's agent reaches the chains, the main volume and the input's monitoring, beside the session's models.
   useEffect(() => {
     const agent = pageAgent();

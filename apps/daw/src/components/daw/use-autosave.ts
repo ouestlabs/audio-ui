@@ -46,7 +46,10 @@ export function useAutosave(
     );
     let timer: ReturnType<typeof setTimeout> | undefined;
     let queue = Promise.resolve();
+    /** How many saves were asked for: the last one alone can say all is saved. */
+    let asked = 0;
     const save = async () => {
+      const writing = asked;
       const kept = sounds(session);
       const changed = kept.filter(
         (sound) => written.get(sound.id) !== sound.channels
@@ -59,9 +62,13 @@ export function useAutosave(
       }
       await saveDocument(writeProject(session.data(), Number(volume.get())));
       await pruneSamples(new Set(kept.map((sound) => sound.id)));
-      setSaid("Saved");
+      // A change made meanwhile waits for its own save.
+      if (writing === asked) {
+        setSaid("Saved");
+      }
     };
     const schedule = () => {
+      asked += 1;
       setSaid("Saving…");
       clearTimeout(timer);
       timer = setTimeout(() => {
