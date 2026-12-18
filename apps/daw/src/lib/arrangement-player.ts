@@ -3,9 +3,11 @@ import type { ParameterDescriptor, ParameterValue } from "@/lib/engine/device";
 import {
   arrangementFrame,
   type PlaybackState,
+  panGains,
   partsAt,
   playbackRuns,
   playedClip,
+  routedCompensation,
   STOPPED,
   toFrames,
 } from "@/lib/engine/playback";
@@ -73,7 +75,7 @@ import {
   createMasterBus,
   type MasterBus,
 } from "@/lib/master-bus";
-import { createRackEngine } from "@/lib/rack";
+import { createRackEngine, deviceLatency } from "@/lib/rack";
 import {
   createVoicePool,
   type NotePlayer,
@@ -130,8 +132,6 @@ const wake = (ctx: BaseAudioContext | undefined) => {
 const SWITCHES = ["automationArm", "countIn", "metronome", "punch"] as const;
 /** How fast a level follows the mix: a time constant, in seconds. */
 const GLIDE = 0.015;
-/** How loud the whole mix plays at a main volume of 0 dB, before the limiter. */
-const VOLUME = 0.8;
 /** How long the room rings, in seconds, and how much of a track it gets when it is on. */
 const ROOM_SECONDS = 1.6;
 const ROOM_SEND = 0.45;
@@ -139,6 +139,8 @@ const ROOM_SEND = 0.45;
 interface Strip {
   /** The values its devices' automation gave them last, by parameter: what they play in place of their own. */
   automated: ReadonlyMap<string, ParameterValue>;
+  /** Its pan, a gain for each channel, into `pan`, where the strip comes out. */
+  balance: readonly [left: GainNode, right: GainNode];
   /** Its chain as it was made: the devices that play, in order. A change makes the strip again. */
   chain: string;
   cutoff?: BiquadFilterNode;
@@ -149,13 +151,15 @@ interface Strip {
   /** A MIDI track's instrument. */
   keys?: KeysPlayer;
   kind: Track["kind"];
+  /** What it waits on its way to where it plays into, so it meets the slower paths there (MIX-012). */
+  out: DelayNode;
   /** Whether its notes play through an instrument of its own chain, and not the keys' instrument. */
   ownInstrument: boolean;
-  pan: StereoPannerNode;
+  pan: ChannelMergerNode;
   player?: ClipPlayer;
   room?: GainNode;
-  /** What it sends to each return track, by its id, after its fader. */
-  sends: Map<string, GainNode>;
+  /** What it sends to each return track, by its id, after its fader, each after a wait of its own. */
+  sends: Map<string, { gain: GainNode; wait: DelayNode }>;
 }
 
 /** A device placed on a strip: what it was made with last, how it hears a change, and how it is let go. */
@@ -330,7 +334,16 @@ function placeInstrument(
   };
 }
 
-/** A track's effects in series from `input`, each placed into `engines`: a device switched off is passed by, and the instrument plays into the input. Returns where the sound comes out. */
+/** The longest a path waits to line up with the others, in seconds. */
+const MAX_WAIT = 1;
+
+/** How long a track's effects delay its sound, in seconds, those switched off too: a device passed by waits as long as it would take (MIX-012). */
+const chainLatency = (devices: readonly TrackDevice[], rate: number) =>
+  devices
+    .filter((each) => !each.instrument)
+    .reduce((sum, each) => sum + deviceLatency(each, libraryDevice, rate), 0);
+
+/** A track's effects in series from `input`, each placed into `engines`: a device switched off is passed by, waiting as long as it would delay the sound, and the instrument plays into the input. Returns where the sound comes out. */
 function placeEffects(
   audio: BaseAudioContext,
   devices: readonly TrackDevice[],
@@ -339,10 +352,16 @@ function placeEffects(
 ): AudioNode {
   let last: AudioNode = input;
   for (const each of devices) {
-    const placed =
-      each.on === false || each.instrument
-        ? undefined
-        : placeEffect(audio, each);
+    if (each.on === false && !each.instrument) {
+      const waits = deviceLatency(each, libraryDevice, audio.sampleRate);
+      if (waits > 0) {
+        const wait = audio.createDelay(MAX_WAIT);
+        wait.delayTime.value = Math.min(MAX_WAIT, waits);
+        last = last.connect(wait);
+      }
+      continue;
+    }
+    const placed = each.instrument ? undefined : placeEffect(audio, each);
     if (placed) {
       last.connect(placed.input);
       last = placed.output;
@@ -456,7 +475,7 @@ export function createArrangementPlayer(models: {
       volume && "min" in volume.descriptor
         ? volume.descriptor.min
         : Number.NEGATIVE_INFINITY;
-    return db <= floor ? 0 : VOLUME * dbToGain(db);
+    return db <= floor ? 0 : dbToGain(db);
   };
   let told = 0;
   // A recording's id for each sound's samples: an edit makes new samples, so a new recording.
@@ -513,7 +532,16 @@ export function createArrangementPlayer(models: {
       parameters.some((parameter) => parameter.id === id);
     const input = audio.createGain();
     const gain = audio.createGain();
-    const pan = audio.createStereoPanner();
+    // A mono sound comes out on both sides; each side is then set by its own gain (MIX-003).
+    gain.channelCount = 2;
+    gain.channelCountMode = "explicit";
+    const sides = audio.createChannelSplitter(2);
+    const balance = [audio.createGain(), audio.createGain()] as const;
+    const pan = audio.createChannelMerger(2);
+    const out = audio.createDelay(MAX_WAIT);
+    for (const [side, each] of balance.entries()) {
+      sides.connect(each, side).connect(pan, 0, side);
+    }
     const engines = new Map<string, PlacedDevice>();
     let last = placeEffects(audio, track.devices ?? [], input, engines);
     let cutoff: BiquadFilterNode | undefined;
@@ -524,7 +552,7 @@ export function createArrangementPlayer(models: {
       last = last.connect(cutoff);
     }
     // Where it plays into is wired once every strip is made: the main output, its group or nowhere yet.
-    last.connect(gain).connect(pan);
+    last.connect(gain).connect(sides);
     let send: GainNode | undefined;
     if (room && has("room")) {
       send = audio.createGain();
@@ -533,6 +561,7 @@ export function createArrangementPlayer(models: {
     const sound = soundOf(audio, track, input, engines);
     return {
       automated: NOTHING,
+      balance,
       cutoff,
       gain,
       input,
@@ -543,6 +572,7 @@ export function createArrangementPlayer(models: {
       room: send,
       sends: new Map(),
       engines,
+      out,
       ownInstrument: sound.own,
       chain: chainOf(track),
     };
@@ -559,12 +589,20 @@ export function createArrangementPlayer(models: {
     }
     strip.player?.dispose();
     strip.keys?.dispose();
-    for (const node of [strip.input, strip.cutoff, strip.gain, strip.pan]) {
+    for (const node of [
+      strip.input,
+      strip.cutoff,
+      strip.gain,
+      ...strip.balance,
+      strip.pan,
+      strip.out,
+    ]) {
       node?.disconnect();
     }
     strip.room?.disconnect();
     for (const send of strip.sends.values()) {
-      send.disconnect();
+      send.gain.disconnect();
+      send.wait.disconnect();
     }
     for (const placed of strip.engines.values()) {
       placed.dispose();
@@ -618,7 +656,8 @@ export function createArrangementPlayer(models: {
     out: AudioNode
   ) => {
     strip.pan.disconnect();
-    strip.pan.connect(destinationOf(track, strip, out));
+    strip.out.disconnect();
+    strip.pan.connect(strip.out).connect(destinationOf(track, strip, out));
     if (strip.room && room) {
       strip.pan.connect(strip.room);
       strip.room.connect(room);
@@ -632,19 +671,57 @@ export function createArrangementPlayer(models: {
           });
     for (const [to, send] of strip.sends) {
       if (!wanted.some((each) => each.id === to)) {
-        send.disconnect();
+        send.gain.disconnect();
+        send.wait.disconnect();
         strip.sends.delete(to);
       }
     }
     for (const { id, into } of wanted) {
       let send = strip.sends.get(id);
       if (!send) {
-        send = audio.createGain();
-        send.gain.value = 0;
+        send = { gain: audio.createGain(), wait: audio.createDelay(MAX_WAIT) };
+        send.gain.gain.value = 0;
         strip.sends.set(id, send);
       }
-      send.disconnect();
-      strip.pan.connect(send).connect(into.input);
+      send.gain.disconnect();
+      send.wait.disconnect();
+      strip.pan.connect(send.wait).connect(send.gain).connect(into.input);
+    }
+  };
+
+  /** How late the whole mix comes out for its paths to line up, in seconds. */
+  let late = 0;
+  /** Every path waits for the slowest it meets, at a group, a return or the main track (MIX-012, MIX-021). */
+  const compensate = (audio: BaseAudioContext) => {
+    const rate = audio.sampleRate;
+    const list = tracks.get();
+    const framesOf = (track: Track) =>
+      Math.round(chainLatency(track.devices ?? [], rate) * rate);
+    const returns = list.filter((track) => track.kind === "return");
+    const { out, sends, total } = routedCompensation(
+      list
+        .filter((track) => track.kind !== "return" && track.kind !== "main")
+        .map((track) => ({
+          group: track.group ?? null,
+          id: track.id,
+          latency: framesOf(track),
+          sends: returns.map((each) => each.id),
+        })),
+      returns.map((track) => ({ id: track.id, latency: framesOf(track) }))
+    );
+    const main = list.find((track) => track.kind === "main");
+    late = (total + (main ? framesOf(main) : 0)) / rate;
+    const wait = (param: AudioParam, frames = 0) => {
+      const seconds = Math.min(MAX_WAIT, frames / rate);
+      if (param.value !== seconds) {
+        param.value = seconds;
+      }
+    };
+    for (const [id, strip] of strips) {
+      wait(strip.out.delayTime, out.get(id));
+      for (const [to, send] of strip.sends) {
+        wait(send.wait.delayTime, sends.get(id)?.get(to));
+      }
     }
   };
   /** Every strip wired, again only when a group or the returns change. */
@@ -680,6 +757,9 @@ export function createArrangementPlayer(models: {
           placed.device = each;
         }
       }
+    }
+    if (ctx) {
+      compensate(ctx);
     }
   };
 
@@ -790,6 +870,7 @@ export function createArrangementPlayer(models: {
     remeter();
     retune(list);
     patch();
+    compensate(ctx);
   };
 
   /** What each track plays: its clips to its player, its notes to the scheduler. */
@@ -867,6 +948,8 @@ export function createArrangementPlayer(models: {
       }
     }
   };
+  /** The strips leveled once: the others start where their levels are. */
+  const leveled = new WeakSet<Strip>();
   /** A strip's gain, pan, low-pass, room and sends where its parameters stand at `beat`. */
   const level = (
     strip: Strip,
@@ -883,16 +966,27 @@ export function createArrangementPlayer(models: {
       beat,
       automation.held
     );
-    strip.gain.gain.setTargetAtTime(levels.gain, now, GLIDE);
-    strip.pan.pan.setTargetAtTime(levels.pan, now, GLIDE);
+    // A strip made now starts where its levels are, so nothing leaks before it glides there.
+    const glide = leveled.has(strip)
+      ? (param: AudioParam, value: number) =>
+          param.setTargetAtTime(value, now, GLIDE)
+      : (param: AudioParam, value: number) => param.setValueAtTime(value, now);
+    leveled.add(strip);
+    glide(strip.gain.gain, levels.gain);
+    for (const [side, value] of panGains(levels.pan).entries()) {
+      const balance = strip.balance[side];
+      if (balance) {
+        glide(balance.gain, value);
+      }
+    }
     if (strip.cutoff && levels.cutoff !== undefined) {
-      strip.cutoff.frequency.setTargetAtTime(levels.cutoff, now, GLIDE);
+      glide(strip.cutoff.frequency, levels.cutoff);
     }
     if (strip.room && levels.room !== undefined) {
-      strip.room.gain.setTargetAtTime(levels.room * ROOM_SEND, now, GLIDE);
+      glide(strip.room.gain, levels.room * ROOM_SEND);
     }
     for (const [to, send] of strip.sends) {
-      send.gain.setTargetAtTime(levels.sends?.[to] ?? 0, now, GLIDE);
+      glide(send.gain.gain, levels.sends?.[to] ?? 0);
     }
   };
 
@@ -1129,7 +1223,7 @@ export function createArrangementPlayer(models: {
       awaited = true;
       return;
     }
-    const lag = clock.lead + latencyOf(ctx);
+    const lag = clock.lead + latencyOf(ctx) + late;
     // A play that begins waits there for the speakers to play it, and is heard whole. One on its way is played a little ahead, so what the speakers play lines up with the playhead.
     const waits = playing && transport.hold?.(lag) === true;
     const ahead = playing && !waits ? lag : 0;
@@ -1230,7 +1324,8 @@ export function createArrangementPlayer(models: {
       return;
     }
     ctx = audio;
-    bus = createMasterBus(audio, levelOf());
+    // Nothing limits the main output: a mix over full scale shows on the meters (MIX-009).
+    bus = createMasterBus(audio, levelOf(), { limit: false });
     room = roomOf(audio);
     room.connect(bus.input);
     build();

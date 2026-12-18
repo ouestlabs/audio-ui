@@ -42,8 +42,8 @@ Fix: the place a drop would land drawn over the arrangement.
 Status: fixed in the app: a line with its time while files are carried over a lane, snapped to the grid while snapping is on, and an outline named after them while they are read (ARR-026), drawn over the arrangement panel (`components/daw/drop-overlay.tsx`).
 
 ### G-042 What the workstation on the models does not do yet
-The spec read again rule by rule at the end of #931 found rules the previous version held and this one does not: the mixer lines nothing up when a device delays its sound (MIX-012), the main output is not neutral (MIX-009), recordings are held in memory (CLP-025), and others of the mixer, the racks and the clip view. Some were hidden by tests of functions of the engine that the arrangement player does not call.
-Fix: #999 lists them, each rule's Status says what is missing. The clicks when the loop or the position changed while it played (#996) and the start marker (#997) are fixed.
+The spec read again rule by rule at the end of #931 found rules the previous version held and this one does not: the mixer lined nothing up when a device delayed its sound (MIX-012), the main output was not neutral (MIX-009), the pan moved one channel into the other (MIX-003), recordings are held in memory (CLP-025), and others of the mixer, the racks and the clip view. Some were hidden by tests of functions of the engine that the arrangement player does not call.
+Fix: #999 lists them, each rule's Status says what is missing. The clicks when the loop or the position changed while it played (#996) and the start marker (#997) are fixed, and so are the pan, the main output and delay compensation in the arrangement player.
 Status: open.
 
 ### G-043 No return track from the Add track button
@@ -136,7 +136,7 @@ Status: fixed. The user's longest set, 17 stems of 11 min 48 s (4.6 GB decoded),
 
 ### G-014 The master bus hides a limiter
 `use-master-bus` ends in a compressor set as a limiter, so a mix over full scale is squashed instead of shown, and a render cannot match playback. Breaks MIX-009, EXP-006.
-Status: the arrangement engine's main track has no limiter; `use-master-bus` keeps one for the demos that use it.
+Status: the arrangement player's main track has no limiter (`createMasterBus` with `limit: false`); `use-master-bus` keeps one for the demos that use it.
 
 
 ### G-015 A change of tempo moved what every recording plays
