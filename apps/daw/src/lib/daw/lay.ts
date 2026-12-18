@@ -4,7 +4,7 @@ import { partInstrument, scoreSource } from "@/lib/daw/scores";
 import { drumKit } from "@/lib/drum-kit";
 import { analyzeBeat, autoWarp } from "@/lib/engine/analysis";
 import type { DeviceChains } from "@/lib/models/chain";
-import { DRUM_RACK_DEVICE } from "@/lib/models/chain/rack";
+import { DRUM_RACK_DEVICE, SAMPLE_DECAY } from "@/lib/models/chain/rack";
 import { lengthenTo } from "@/lib/models/meter";
 import type { ChangeOrigin } from "@/lib/models/parameter";
 import type { Item } from "@/lib/models/sequence";
@@ -97,6 +97,35 @@ export function soundTiming(
   return found
     ? { ...tempoOfWarp(found.warp, song.bpm), warp: "beats" }
     : { offset: 0, tempo: song.bpm };
+}
+
+/** A sound of the project played by the pad of `note` on a drum rack (DEV-013), one step of undo with it. */
+export function laySoundOnPad(
+  session: ArrangementSession,
+  chains: DeviceChains,
+  sound: Decoded,
+  pad: { note: number; rack: string; track: string },
+  rate: number
+) {
+  const source: AudioSource = {
+    channels: sound.channels,
+    id: shortId("sound"),
+    kind: "audio",
+    name: sound.name,
+    rate,
+    tempo: session.transport.state().bpm,
+  };
+  session.history.batch(() => {
+    session.sources.add(source, BY_POINTER);
+    chains.pad(
+      pad.track,
+      pad.rack,
+      pad.note,
+      { decay: SAMPLE_DECAY, kind: "sample", recording: source.id, tune: 0 },
+      sound.name,
+      BY_POINTER
+    );
+  });
 }
 
 /** A sound of the project, and its clip from `at` on `track`; what the clip lasts, in beats. */

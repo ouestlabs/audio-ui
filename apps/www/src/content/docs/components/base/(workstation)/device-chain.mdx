@@ -175,7 +175,7 @@ Over an engine of your own, keep the same list and send it the order and the sta
 
 ## A track's devices
 
-`track-chain` (`npx shadcn@latest add @audio-ui/track-chain`) is the chain of one track of the models: each device on its own panel, racks with their macros, chains and zones, a drum rack with its pads, and a device dropped from the library where it lands. Every change goes through the track's [chain](/docs/models/chain) (`createDeviceChains`), one step of undo, and an agent reaches the same actions.
+`track-chain` (`npx shadcn@latest add @audio-ui/track-chain`) is the chain of one track of the models: each device on its own panel, racks with their macros, chains and zones, a drum rack with its pads, a device dropped from the library where it lands, and a ducker's or a gate's Key list, the track it listens to. Every change goes through the track's [chain](/docs/models/chain) (`createDeviceChains`), one step of undo, and an agent reaches the same actions.
 
 ```tsx
 import { TrackChain } from "@/components/audio-ui/track-chain";
@@ -189,6 +189,7 @@ const chains = createDeviceChains({ describe: describeDevice, tracks });
   end={<Button onClick={() => chains.add("bass", "audioui.rack")}>Rack</Button>} // after the last device
   onNoteOff={(pitch) => {}} // a drum rack's pad let go
   onNoteOn={(pitch, velocity) => {}} // a drum rack's pad struck
+  onPadFiles={(rack, note, files) => {}} // recordings dropped on a pad: read one, add it as a sound, then chains.pad(...)
   played={played} // what the automation plays (createPlayed): the knobs move with it
   track="bass"
 />;

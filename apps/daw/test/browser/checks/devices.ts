@@ -338,6 +338,35 @@ export const checks: Checks = {
       await mainReaches(page, -50);
     },
 
+  "DEV-013: a recording dropped on an empty pad fills it, plays when it is struck, and is kept with the project, one step of undo":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({ "track-3": [rackOf("audioui.drum-rack", [])] }),
+      });
+      await showDevices(page, "1 MIDI");
+      const rack = deviceSlot(page, "Drum rack");
+      const pad = (name: string) =>
+        rack.getByRole("button", { exact: true, name });
+      await pad("Empty D2").waitFor();
+      await dropChord(
+        page,
+        '[data-slot="device-chain-slot"][aria-label="Drum rack"] [aria-label="Empty D2"]',
+        "hit",
+        1
+      );
+      await pad("hit D2").waitFor();
+      await page.keyboard.press("ControlOrMeta+z");
+      await pad("Empty D2").waitFor();
+      await page.keyboard.press("ControlOrMeta+Shift+z");
+      await pad("hit D2").waitFor();
+      await waitSaved(page);
+      await open(browser, { shared: page });
+      await showDevices(page, "1 MIDI");
+      await pad("hit D2").click();
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      await mainReaches(page, -50);
+    },
+
   "DEV-014: an instrument let go on a chain of an instrument rack takes the place of the one at its head":
     async (browser) => {
       const page = await open(browser, {

@@ -60,7 +60,7 @@ import { useAppKeys } from "./use-app-keys";
 import { useAutosave } from "./use-autosave";
 import { useDawproject } from "./use-dawproject";
 import { createMainOutput, type MainOutput, useExport } from "./use-export";
-import { readScores, useFileDrop } from "./use-file-drop";
+import { dropOnPad, readScores, useFileDrop } from "./use-file-drop";
 import { type OpenedProject, useProjectFolder } from "./use-project-folder";
 import { useSavedState } from "./use-saved-view";
 import { useShortcuts } from "./use-shortcuts";
@@ -526,6 +526,22 @@ export function Daw({
     },
     [chained, chains]
   );
+  // A recording dropped on a drum rack's pad plays there (DEV-013).
+  const padFiles = useCallback(
+    (drums: string, note: number, dropped: File[]) => {
+      const context = webAudio.getContext();
+      if (chained && context) {
+        dropOnPad(
+          session,
+          chains,
+          context,
+          { note, rack: drums, track: chained.id },
+          dropped
+        );
+      }
+    },
+    [chained, chains, session]
+  );
   const bpm = useSyncExternalStore(
     transport.subscribe,
     () => transport.state().bpm,
@@ -728,6 +744,7 @@ export function Daw({
                             end={<AddRack chains={chains} track={chained.id} />}
                             onNoteOff={noteOff}
                             onNoteOn={noteOn}
+                            onPadFiles={padFiles}
                             played={automated}
                             tempo={tempo}
                             track={chained.id}
