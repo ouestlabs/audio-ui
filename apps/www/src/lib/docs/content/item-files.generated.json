@@ -943,6 +943,7 @@
     "lib/models/arrangement/picture.ts",
     "lib/models/arrangement/recording-take.ts",
     "lib/models/arrangement/selection-gestures.ts",
+    "lib/models/arrangement/shortcuts.ts",
     "lib/models/arrangement/take-gestures.ts",
     "lib/models/arrangement/track-gestures.ts",
     "lib/models/arrangement/track-order.ts",

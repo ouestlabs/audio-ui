@@ -19,6 +19,7 @@ import type { ChangeOrigin } from "../parameter";
 import type { Selected, Selection } from "../selection";
 import {
   bindHeldPress,
+  type KeysFor,
   laneAt,
   revealTrack,
   sayKeys,
@@ -110,7 +111,8 @@ export function gridLineFrom(at: number, direction: -1 | 1, step: number) {
  * one. Focused, the marker moves by grid line (the left and right arrows), by
  * track (up and down), by clip edge (Page Up and Page Down) and to the ends
  * (Home and End), Shift extending. `root` holds the lanes, each with its
- * track's id in `data-track`; the selection is drawn in them. Returns how to
+ * track's id in `data-track`; the selection is drawn in them.
+ * `shortcuts.selection` gives Select all and Escape other keys. Returns how to
  * stop.
  */
 export function bindSelection(
@@ -120,7 +122,12 @@ export function bindSelection(
     /** Places that pull harder than the grid: clips' edges, locators. */
     points?: () => readonly number[];
     step: () => number;
-  }
+  },
+  {
+    selection: shortcuts = selectionShortcuts,
+  }: {
+    selection?: KeysFor<typeof selectionShortcuts>;
+  } = {}
 ) {
   const { meter, selection } = models;
   const nodes = new Map<string, HTMLElement>();
@@ -643,10 +650,10 @@ export function bindSelection(
     let taken =
       (onMarker && markerKey(event)) ||
       (onEdge ? edgeKey(onEdge, event) : false);
-    if (!taken && matchesShortcut(event, selectionShortcuts.all)) {
+    if (!taken && matchesShortcut(event, shortcuts.all)) {
       selection.selectAll(origin);
       taken = true;
-    } else if (!taken && matchesShortcut(event, selectionShortcuts.clear)) {
+    } else if (!taken && matchesShortcut(event, shortcuts.clear)) {
       // With nothing to put down, Escape is whatever is around it.
       taken = selection.clear(origin).ok;
     }
@@ -656,7 +663,7 @@ export function bindSelection(
     }
   };
 
-  sayKeys(root, selectionShortcuts);
+  const unsay = sayKeys(root, shortcuts);
   // A finger held still opens the menu a right-click would.
   const stopHeld = bindHeldPress(root);
   root.addEventListener("pointerdown", press, true);
@@ -686,6 +693,7 @@ export function bindSelection(
       // A drag the view stops in the middle of: what it did is put back.
       dropDrag("cancel");
       stopHeld();
+      unsay();
       root.removeEventListener("pointerdown", press, true);
       root.removeEventListener("keydown", key, true);
       for (const stop of stops) {

@@ -17,7 +17,7 @@ import "@ui-sdk/web/tooltip";
 import type { Automation } from "../automation";
 import type { TimeAxis } from "../axis";
 import { DIVISIONS, divisionName, type GridModel } from "../grid";
-import { sayKeys } from "./gestures";
+import { type KeysFor, sayKeys } from "./gestures";
 import {
   glyphOf,
   HINT_CLASS,
@@ -56,14 +56,17 @@ const GLYPHS: Record<Command, Glyph> = {
   wider: widerGrid,
 };
 
-const shortcutOf = (name: Command) =>
+const shortcutOf = (keys: string) =>
   make("span", "ms-auto ps-6 text-muted-foreground text-xs", [
-    formatShortcut(gridShortcuts[name]),
+    formatShortcut(keys),
   ]);
 const line = () => make("ui-menu-separator", "-mx-1 my-1 block h-px bg-border");
 
-/** The grid's items, wherever its menu opens: its divisions, narrower and wider, triplets and the snap, each a pick of the pointer's. Returns them, and how to show the grid as it is. */
-export function gridItems(grid: GridModel) {
+/** The grid's items, wherever its menu opens: its divisions, narrower and wider, triplets and the snap, each a pick of the pointer's, with its key of `shortcuts`. Returns them, and how to show the grid as it is. */
+export function gridItems(
+  grid: GridModel,
+  shortcuts: KeysFor<typeof gridShortcuts> = gridShortcuts
+) {
   const pick = { source: "mouse" as const };
   const divisions = make("ui-menu-radio-group", "");
   for (const division of DIVISIONS) {
@@ -83,7 +86,7 @@ export function gridItems(grid: GridModel) {
     const item = make("ui-menu-item", ITEM_CLASS, [
       glyphOf(GLYPHS[command]),
       text,
-      shortcutOf(command),
+      shortcutOf(shortcuts[command]),
     ]);
     item.setAttribute("value", command);
     item.setAttribute("close-on-select", "false");
@@ -94,7 +97,7 @@ export function gridItems(grid: GridModel) {
     const item = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
       glyphOf(GLYPHS[command]),
       text,
-      shortcutOf(command),
+      shortcutOf(shortcuts[command]),
       indicator(),
     ]);
     item.setAttribute("value", command);
@@ -134,8 +137,9 @@ export function gridItems(grid: GridModel) {
  * a take lane comps it; and a padlock beside the button locks its points
  * where they are as clips move, as Mod+Shift+L does. `options` give its
  * button other classes (`button`), the grid another name (`label`), and its
- * keys a time they are the grid's (`active`, always when left out). Returns
- * how to stop.
+ * keys a time they are the grid's (`active`, always when left out);
+ * `shortcuts` give the commands other keys, the grid's (`grid`), the draw
+ * mode's (`draw`) and the lock's (`lock`). Returns how to stop.
  */
 export function bindGrid(
   root: HTMLElement,
@@ -145,7 +149,16 @@ export function bindGrid(
     Automation,
     "draw" | "drawing" | "lock" | "locked" | "subscribe"
   >,
-  options: { active?: () => boolean; button?: string; label?: string } = {}
+  options: { active?: () => boolean; button?: string; label?: string } = {},
+  {
+    draw: drawKeys = drawShortcuts,
+    grid: gridKeys = gridShortcuts,
+    lock: lockKeys = lockShortcuts,
+  }: {
+    draw?: KeysFor<typeof drawShortcuts>;
+    grid?: KeysFor<typeof gridShortcuts>;
+    lock?: KeysFor<typeof lockShortcuts>;
+  } = {}
 ) {
   const pick = { source: "mouse" as const };
   const label = options.label ?? "Grid";
@@ -163,13 +176,11 @@ export function bindGrid(
   button.appendChild(name);
   const trigger = make("ui-menu-trigger", "flex grow", [button]);
 
-  const listed = gridItems(grid);
+  const listed = gridItems(grid, gridKeys);
   const draw = make("ui-menu-checkbox-item", `${ITEM_CLASS} pe-8`, [
     glyphOf(pencil),
     "Draw mode",
-    make("span", "ms-auto ps-6 text-muted-foreground text-xs", [
-      formatShortcut(drawShortcuts.draw),
-    ]),
+    shortcutOf(drawKeys.draw),
     indicator(),
   ]);
   draw.setAttribute("value", "draw");
@@ -191,10 +202,7 @@ export function bindGrid(
   );
   padlock.setAttribute("type", "button");
   padlock.setAttribute("aria-label", "Lock automation");
-  padlock.setAttribute(
-    "aria-keyshortcuts",
-    ariaKeyshortcuts(lockShortcuts.lock)
-  );
+  padlock.setAttribute("aria-keyshortcuts", ariaKeyshortcuts(lockKeys.lock));
   padlock.setAttribute("data-automation-lock", "");
   padlock.setAttribute("data-agent-hidden", "");
   padlock.addEventListener("click", (event) =>
@@ -211,7 +219,7 @@ export function bindGrid(
       make("ui-tooltip-shortcut", HINT_SHORTCUT_CLASS),
     ]),
   ]);
-  hinted.setAttribute("shortcut", lockShortcuts.lock);
+  hinted.setAttribute("shortcut", lockKeys.lock);
   root
     .querySelector(`[${GRID_HOST}]`)
     ?.replaceChildren(menu, ...(automation ? [hinted] : []));
@@ -247,20 +255,20 @@ export function bindGrid(
     ) {
       return;
     }
-    if (automation && matchesShortcut(event, drawShortcuts.draw)) {
+    if (automation && matchesShortcut(event, drawKeys.draw)) {
       event.preventDefault();
       event.stopPropagation();
       automation.draw(undefined, { source: "keyboard" });
       return;
     }
-    if (automation && matchesShortcut(event, lockShortcuts.lock)) {
+    if (automation && matchesShortcut(event, lockKeys.lock)) {
       event.preventDefault();
       event.stopPropagation();
       automation.lock(undefined, { source: "keyboard" });
       return;
     }
     const command = (Object.keys(gridShortcuts) as Command[]).find((each) =>
-      matchesShortcut(event, gridShortcuts[each])
+      matchesShortcut(event, gridKeys[each])
     );
     if (!command) {
       return;
@@ -274,14 +282,13 @@ export function bindGrid(
       grid[command](origin);
     }
   };
-  sayKeys(root, gridShortcuts);
-  if (automation) {
-    sayKeys(root, drawShortcuts);
-    sayKeys(root, lockShortcuts);
-  }
+  const said = [
+    sayKeys(root, gridKeys),
+    ...(automation ? [sayKeys(root, drawKeys), sayKeys(root, lockKeys)] : []),
+  ];
   root.addEventListener("keydown", key, true);
   // The axis says the step too: a zoom changes it; the automation, the draw mode.
-  const stops = [axis.subscribe(show), automation?.subscribe(show)];
+  const stops = [axis.subscribe(show), automation?.subscribe(show), ...said];
   return () => {
     for (const stop of stops) {
       stop?.();

@@ -1,4 +1,4 @@
-import { ariaKeyshortcuts } from "@ui-sdk/core";
+import { ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
 import {
   scrollParent,
   seenRows,
@@ -133,17 +133,60 @@ export function heightStepOf(event: KeyboardEvent): -1 | 0 | 1 {
   return SHORTER.has(event.key) ? -1 : 0;
 }
 
-/** Says the keys something answers over the arrangement, beside the ones already said, each once. */
+/**
+ * Keys an app gives a map's commands in place of its own: `"Mod+K"`,
+ * alternatives apart by a space, none when empty.
+ */
+export type KeysFor<Shortcuts> = Readonly<Record<keyof Shortcuts, string>>;
+
+/** The keys said on each element, a list for each who says some. */
+const saidOn = new WeakMap<HTMLElement, Set<readonly string[]>>();
+
+/** Says the keys something answers over the arrangement, beside the ones already said, each once. Returns how to take them back. */
 export function sayKeys(
   root: HTMLElement,
   shortcuts: Readonly<Record<string, string>>
 ) {
-  const said = root.getAttribute("aria-keyshortcuts")?.split(" ") ?? [];
-  const keys = ariaKeyshortcuts(Object.values(shortcuts).join(" ")).split(" ");
-  root.setAttribute(
-    "aria-keyshortcuts",
-    [...new Set([...said, ...keys])].join(" ")
-  );
+  const said = saidOn.get(root) ?? new Set();
+  saidOn.set(root, said);
+  const keys = ariaKeyshortcuts(Object.values(shortcuts).join(" "))
+    .split(" ")
+    .filter(Boolean);
+  const write = () => {
+    const all = new Set([...said].flat());
+    if (all.size > 0) {
+      root.setAttribute("aria-keyshortcuts", [...all].join(" "));
+    } else {
+      root.removeAttribute("aria-keyshortcuts");
+    }
+  };
+  said.add(keys);
+  write();
+  return () => {
+    said.delete(keys);
+    write();
+  };
+}
+
+/** Whether a key is one a command had, `own`, and has no more, its keys being `now`. */
+export const isFreed = (event: KeyboardEvent, own: string, now: string) =>
+  matchesShortcut(event, own) && !matchesShortcut(event, now);
+
+/**
+ * Keeps a key from what is under the element hearing it, and gives it to the
+ * page: a key a primitive answers by itself, once its command has another.
+ */
+export function passToPage(event: KeyboardEvent) {
+  event.stopPropagation();
+  const page = (event.currentTarget as Node).ownerDocument;
+  if (
+    !(
+      event.defaultPrevented ||
+      page?.dispatchEvent(new KeyboardEvent(event.type, event))
+    )
+  ) {
+    event.preventDefault();
+  }
 }
 
 /**

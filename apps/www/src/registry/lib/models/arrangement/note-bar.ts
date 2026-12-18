@@ -23,8 +23,14 @@ import {
   scaleNameOf,
 } from "../note-editor";
 import type { ChangeOrigin } from "../parameter";
-import { sayKeys } from "./gestures";
-import { bindGrid, drawShortcuts, GRID_HOST, gridItems } from "./grid-menu";
+import { type KeysFor, passToPage, sayKeys } from "./gestures";
+import {
+  bindGrid,
+  drawShortcuts,
+  GRID_HOST,
+  gridItems,
+  gridShortcuts,
+} from "./grid-menu";
 import {
   glyphOf,
   HINT_CLASS,
@@ -52,7 +58,7 @@ const MENU = '[role="menu"], ui-menu-content, ui-menu-sub-content';
 /** The roll's grid and notes, which take its own keys first. */
 const ROLL = '[data-slot="piano-roll-grid"], [data-slot="piano-roll-note"]';
 /** The notes' commands the roll has keys for on its notes. */
-const ROLLS_OWN = new Set<KeyedNoteCommand>(["duplicate", "quantize"]);
+const ROLLS_OWN: readonly KeyedNoteCommand[] = ["duplicate", "quantize"];
 /** px the head's title keeps beside the tools before they fold into the ⋯ menu. */
 const TITLE_ROOM = 144;
 
@@ -220,13 +226,23 @@ function laneItems(tools: NoteTools) {
  * children, they fold into a ⋯ menu that holds every one, and unfold once it
  * has. Each one switches `editor.tools` or `editor.notesGrid`, or runs a
  * command of `editor.commands`, which an agent does too. `shown` says whether
- * the panel shows the notes now: their keys are theirs only then. Returns
- * how to stop.
+ * the panel shows the notes now: their keys are theirs only then. `shortcuts`
+ * gives the commands other keys, the notes' (`notes`), Draw's (`draw`) and the
+ * grid's (`grid`). Returns how to stop.
  */
 export function bindNoteTools(
   panel: HTMLElement,
   editor: NoteEditor,
-  shown: () => boolean
+  shown: () => boolean,
+  {
+    draw: drawKeys = drawShortcuts,
+    grid: gridKeys = gridShortcuts,
+    notes: noteKeys = noteShortcuts,
+  }: {
+    draw?: KeysFor<typeof drawShortcuts>;
+    grid?: KeysFor<typeof gridShortcuts>;
+    notes?: KeysFor<typeof noteShortcuts>;
+  } = {}
 ) {
   const { commands, notes, notesAxis, notesGrid, tools } = editor;
   const host = panel.querySelector<HTMLElement>(`[${NOTE_TOOLS_HOST}]`);
@@ -240,7 +256,7 @@ export function bindNoteTools(
   });
   const draw = toolOf(SWITCH, pencil, "Draw");
   draw.setAttribute("aria-label", "Draw mode");
-  draw.setAttribute("aria-keyshortcuts", ariaKeyshortcuts(drawShortcuts.draw));
+  draw.setAttribute("aria-keyshortcuts", ariaKeyshortcuts(drawKeys.draw));
   draw.addEventListener("click", (event) => tools.mode(undefined, by(event)));
   // Its hint says what it does, and its key.
   const drawHinted = make("ui-tooltip", "contents", [
@@ -250,7 +266,7 @@ export function bindNoteTools(
       make("ui-tooltip-shortcut", HINT_SHORTCUT_CLASS),
     ]),
   ]);
-  drawHinted.setAttribute("shortcut", drawShortcuts.draw);
+  drawHinted.setAttribute("shortcut", drawKeys.draw);
 
   const fold = toolOf(SWITCH, foldGlyph, "Fold");
   fold.setAttribute("aria-label", "Fold rows");
@@ -280,7 +296,7 @@ export function bindNoteTools(
   const gridHost = make("div", "flex");
   gridHost.setAttribute(GRID_HOST, "");
   const scaleLit = () => tools.get().scale !== null;
-  const noted = noteCommandItems(commands, notes, scaleLit);
+  const noted = noteCommandItems(commands, notes, scaleLit, noteKeys);
   const notesMenu = menuOf(
     toolOf(TOOL, midiNotes, "Notes"),
     "Notes",
@@ -301,7 +317,7 @@ export function bindNoteTools(
     "Draw mode",
     "draw",
     () => tools.mode(undefined, PICK),
-    drawShortcuts.draw
+    drawKeys.draw
   );
   const foldItem = checkOf("Fold rows", "fold", () =>
     tools.fold(undefined, PICK)
@@ -311,8 +327,8 @@ export function bindNoteTools(
   );
   const moreScale = scaleItems(tools);
   const moreLanes = laneItems(tools);
-  const moreGrid = gridItems(notesGrid);
-  const moreNotes = noteCommandItems(commands, notes, scaleLit);
+  const moreGrid = gridItems(notesGrid, gridKeys);
+  const moreNotes = noteCommandItems(commands, notes, scaleLit, noteKeys);
   const lanesSaid = make("span", SAID);
   const gridSaid = make("span", SAID);
   const notesSaid = make("span", SAID);
@@ -332,11 +348,14 @@ export function bindNoteTools(
   ]);
   more.hidden = true;
   host.replaceChildren(row, more);
-  const unbindGrid = bindGrid(panel, notesGrid, notesAxis, undefined, {
-    active: shown,
-    button: TOOL,
-    label: "Notes grid",
-  });
+  const unbindGrid = bindGrid(
+    panel,
+    notesGrid,
+    notesAxis,
+    undefined,
+    { active: shown, button: TOOL, label: "Notes grid" },
+    { grid: gridKeys }
+  );
 
   const show = () => {
     const now = tools.get();
@@ -416,7 +435,7 @@ export function bindNoteTools(
     if (
       target?.closest(TYPED) ||
       target?.closest(MENU) ||
-      !matchesShortcut(event, drawShortcuts.draw) ||
+      !matchesShortcut(event, drawKeys.draw) ||
       !shown()
     ) {
       return;
@@ -437,9 +456,20 @@ export function bindNoteTools(
       return;
     }
     const name = (Object.keys(noteShortcuts) as KeyedNoteCommand[]).find(
-      (each) => matchesShortcut(event, noteShortcuts[each])
+      (each) => matchesShortcut(event, noteKeys[each])
     );
-    if (!name || (ROLLS_OWN.has(name) && target?.closest(ROLL))) {
+    // A key the roll has itself on its notes: its own while it is the command's, nothing's there once the command has another.
+    const own = target?.closest(ROLL)
+      ? ROLLS_OWN.find((each) => matchesShortcut(event, noteShortcuts[each]))
+      : undefined;
+    if (own && own === name) {
+      return;
+    }
+    if (own && !name) {
+      passToPage(event);
+      return;
+    }
+    if (!name) {
       return;
     }
     event.preventDefault();
@@ -449,14 +479,14 @@ export function bindNoteTools(
       source: "keyboard",
     });
   };
-  sayKeys(panel, drawShortcuts);
-  sayKeys(panel, noteShortcuts);
+  const said = [sayKeys(panel, drawKeys), sayKeys(panel, noteKeys)];
   panel.addEventListener("keydown", key, true);
   panel.addEventListener("keydown", command, true);
   const stops = [
     tools.subscribe(show),
     notesAxis.subscribe(show),
     notes.subscribe(showNotes),
+    ...said,
   ];
   return () => {
     for (const stop of stops) {

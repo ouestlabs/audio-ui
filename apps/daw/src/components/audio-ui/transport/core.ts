@@ -34,16 +34,18 @@ export interface TransportPunch {
   out: boolean;
 }
 
-/** The keys an app answers for the bar's switches, said in their hints as Play says Space: `{ record: "F9" }`. */
+/** The keys an app answers for the bar's buttons, said in their hints: `{ record: "F9" }`. Play says Space and rewind Home unless given others. */
 export type TransportShortcuts = Partial<
   Record<
     | "automation-arm"
     | "count-in"
     | "loop"
     | "metronome"
+    | "play"
     | "punch-in"
     | "punch-out"
-    | "record",
+    | "record"
+    | "rewind",
     string
   >
 >;
@@ -182,6 +184,8 @@ export interface TransportApi {
   countdown: () => string | undefined;
   /** How long the player is, in seconds. */
   duration: () => number;
+  /** Hears the player until the stop it returns, as the root does while it is in the page: a transport hears none before, so one never shown leaves it alone. */
+  hear: () => () => void;
   /** Stops, where it is. */
   pause: () => void;
   /** Plays, from where it is. */
@@ -305,6 +309,22 @@ const inField = (target: EventTarget | null) =>
   target instanceof HTMLSelectElement ||
   (target instanceof HTMLElement && target.isContentEditable);
 
+const TEXT_NODE = 3;
+
+/** Writes `text` in `el`'s one text node, kept from one change to the next: a node put in place of another restyles more of the page than its text. */
+function writeText(el: HTMLElement, text: string) {
+  const node = el.firstChild;
+  // By its type, not `instanceof Text`: an element in a frame has the frame's Text.
+  if (node?.nodeType === TEXT_NODE && node === el.lastChild) {
+    const written = node as Text;
+    if (written.data !== text) {
+      written.data = text;
+    }
+    return;
+  }
+  el.textContent = text;
+}
+
 /**
  * The transport: play and pause, the position in bars and in time, a seek,
  * and a loop, over whatever plays. It holds no sound and no clock: it reads a
@@ -385,17 +405,37 @@ export const transport: TransportPrimitive = definePrimitive({
     };
     let unsubscribe: (() => void) | undefined;
     let attached: Player | undefined;
+    // The player is heard while the root is in the page, and only then: an instance never shown, as one a render made and threw away, never moves it round a loop it no longer holds.
+    let hearing = 0;
     const attach = () => {
-      const held = player();
+      const held = hearing > 0 ? player() : undefined;
       if (held === attached) {
         return;
       }
       unsubscribe?.();
       attached = held;
       unsubscribe = held?.subscribe(heard);
-      heard();
+      if (held) {
+        heard();
+      } else if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
     };
-    attach();
+    const hear = () => {
+      hearing += 1;
+      attach();
+      let stopped = false;
+      return () => {
+        if (!stopped) {
+          stopped = true;
+          hearing -= 1;
+          attach();
+        }
+      };
+    };
+    // Where the player is at the start, read once: a server render shows it too.
+    read();
     // A player given after the start, like a property set on a connected element, is heard from then on.
     context.onOptions(() => {
       attach();
@@ -421,6 +461,7 @@ export const transport: TransportPrimitive = definePrimitive({
         return count && countdownText(count);
       },
       duration: () => player()?.duration ?? 0,
+      hear,
       pause: () => {
         player()?.pause();
       },
@@ -632,10 +673,7 @@ export const transport: TransportPrimitive = definePrimitive({
       attrs: () => ({ "aria-label": "Position", "aria-live": "off" }),
       bind: (el, part) =>
         part.api.watch(() => {
-          const text = part.api.countdown() ?? part.api.bar(part.api.beats());
-          if (el.textContent !== text) {
-            el.textContent = text;
-          }
+          writeText(el, part.api.countdown() ?? part.api.bar(part.api.beats()));
         }),
     }),
     "punch-in": slot<PartProps, object>({
@@ -675,9 +713,7 @@ export const transport: TransportPrimitive = definePrimitive({
         role: "group",
         style: css({ "touch-action": "manipulation" }),
       }),
-      bind: (_el, part) => {
-        part.api.attach();
-      },
+      bind: (_el, part) => part.api.hear(),
       on: {
         // Space plays and pauses, Home goes back to the start, unless a field has the key.
         keydown: (event, { api }) => {
@@ -719,21 +755,30 @@ export const transport: TransportPrimitive = definePrimitive({
         input.addEventListener("pointerdown", down);
         input.addEventListener("pointerup", up);
         input.addEventListener("input", move);
+        // What each frame wrote last: an attribute written again restyles the range, so only a change is.
+        let max = "";
+        let played = "";
+        let text = "";
         const stop = part.api.watch(() => {
           const total = part.api.duration();
           input.disabled = !total;
-          input.max = String(total);
+          if (String(total) !== max) {
+            max = String(total);
+            input.max = max;
+          }
           if (!held) {
             input.value = String(part.api.time());
           }
-          input.style.setProperty(
-            "--transport-played",
-            `${total ? (Number(input.value) / total) * 100 : 0}%`
-          );
-          input.setAttribute(
-            "aria-valuetext",
-            `${part.api.clock(part.api.time())} of ${part.api.clock(total)}`
-          );
+          const share = `${total ? (Number(input.value) / total) * 100 : 0}%`;
+          if (share !== played) {
+            played = share;
+            input.style.setProperty("--transport-played", share);
+          }
+          const words = `${part.api.clock(part.api.time())} of ${part.api.clock(total)}`;
+          if (words !== text) {
+            text = words;
+            input.setAttribute("aria-valuetext", words);
+          }
         });
         return () => {
           stop();
@@ -749,12 +794,12 @@ export const transport: TransportPrimitive = definePrimitive({
       bind: (el, part) =>
         part.api.watch(() => {
           const total = part.api.duration();
-          const text = total
-            ? `${part.api.clock(part.api.time())} / ${part.api.clock(total)}`
-            : part.api.clock(part.api.time());
-          if (el.textContent !== text) {
-            el.textContent = text;
-          }
+          writeText(
+            el,
+            total
+              ? `${part.api.clock(part.api.time())} / ${part.api.clock(total)}`
+              : part.api.clock(part.api.time())
+          );
         }),
     }),
   }),

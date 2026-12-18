@@ -66,6 +66,7 @@ import {
 import { hueOf } from "./clip-look";
 import {
   heightStepOf,
+  type KeysFor,
   nameBeside,
   revealTrack,
   sayKeys,
@@ -279,7 +280,9 @@ function written(element: Element, attributes: Record<string, string | null>) {
  * lanes hidden. On the button, Delete hides the lane, Mod with Delete clears
  * it, Up and Down go to the name beside, Left hides the lanes and goes back to
  * the track; over the whole row, Alt with plus or minus makes it a step taller
- * or shorter. Returns how to stop.
+ * or shorter. `shortcuts` gives the commands other keys, the lanes'
+ * (`automation`) and a stretch's (`stretch`); the menu says the tracks'
+ * (`tracks`) for what their headers do too. Returns how to stop.
  */
 export function bindAutomation(
   root: HTMLElement,
@@ -289,13 +292,23 @@ export function bindAutomation(
     tracks: Tracks;
     transport: Transport;
   },
-  place: { nameOf: (beat: number) => string; step: () => number }
+  place: { nameOf: (beat: number) => string; step: () => number },
+  {
+    automation: laneKeys = automationShortcuts,
+    stretch: stretchKeys = stretchShortcuts,
+    tracks: trackKeys = { automation: "A" },
+  }: {
+    automation?: KeysFor<typeof automationShortcuts>;
+    stretch?: KeysFor<typeof stretchShortcuts>;
+    tracks?: { readonly automation: string };
+  } = {}
 ) {
   const { automation, selection, tracks, transport } = models;
   const gestures = bindAutomationGestures(
     root,
     { automation, selection },
-    place
+    place,
+    { stretch: stretchKeys }
   );
   const stopControls = bindAutomationControls(root, automation, () =>
     transport.beat()
@@ -497,7 +510,7 @@ export function bindAutomation(
     }
   };
 
-  const keys = ariaKeyshortcuts(Object.values(automationShortcuts).join(" "));
+  const keys = ariaKeyshortcuts(Object.values(laneKeys).join(" "));
   const valueKeys = ariaKeyshortcuts(automationValueShortcuts.value);
   /** A lane's value as a slider over its travel, named by its lane. */
   const sayValue = (element: HTMLElement) => {
@@ -672,13 +685,13 @@ export function bindAutomation(
     ),
     clear: itemOf(
       { glyph: trash, label: "Clear automation" },
-      automationShortcuts.clear.split(" ")[0] ?? "",
+      laneKeys.clear,
       "automation-clear",
       () => later(() => opened && run("clear", opened, "mouse"))
     ),
     hide: itemOf(
       { glyph: minus, label: "Hide lane" },
-      automationShortcuts.hide.split(" ")[0] ?? "",
+      laneKeys.hide,
       "automation-hide",
       () => later(() => opened && run("hide", opened, "mouse"))
     ),
@@ -690,7 +703,7 @@ export function bindAutomation(
     ),
     hideAll: itemOf(
       { glyph: automationGlyph, label: "Hide automation" },
-      "A",
+      trackKeys.automation,
       "automation-hide-all",
       () => later(() => opened && run("hideAll", opened, "mouse"))
     ),
@@ -698,20 +711,16 @@ export function bindAutomation(
   const stretchItems = new Map(
     STRETCH_ITEMS.map((each) => [
       each.name,
-      itemOf(
-        each,
-        stretchShortcuts[each.name].split(" ")[0] ?? "",
-        `automation-${each.name}`,
-        () =>
-          later(() => {
-            runStretch(automation, each.name, "mouse", selection);
-            // The keys go on with the stretch, on the selection's band.
-            root
-              .querySelector<HTMLElement>(
-                `${AUTOMATION_ROW} [data-slot="timeline-time-selection"][tabindex]`
-              )
-              ?.focus({ preventScroll: true });
-          })
+      itemOf(each, stretchKeys[each.name], `automation-${each.name}`, () =>
+        later(() => {
+          runStretch(automation, each.name, "mouse", selection);
+          // The keys go on with the stretch, on the selection's band.
+          root
+            .querySelector<HTMLElement>(
+              `${AUTOMATION_ROW} [data-slot="timeline-time-selection"][tabindex]`
+            )
+            ?.focus({ preventScroll: true });
+        })
       ),
     ])
   );
@@ -1019,10 +1028,10 @@ export function bindAutomation(
       return;
     }
     taken ||= arrowKey(event, lane);
-    if (!taken && matchesShortcut(event, automationShortcuts.clear)) {
+    if (!taken && matchesShortcut(event, laneKeys.clear)) {
       run("clear", lane, "keyboard");
       taken = true;
-    } else if (!taken && matchesShortcut(event, automationShortcuts.hide)) {
+    } else if (!taken && matchesShortcut(event, laneKeys.hide)) {
       run("hide", lane, "keyboard");
       taken = true;
     }
@@ -1032,8 +1041,7 @@ export function bindAutomation(
     }
   };
 
-  sayKeys(root, automationShortcuts);
-  sayKeys(root, stretchShortcuts);
+  const said = [sayKeys(root, laneKeys), sayKeys(root, stretchKeys)];
   root.addEventListener("click", press);
   root.addEventListener("keydown", key, true);
   root.addEventListener("contextmenu", open, true);
@@ -1042,6 +1050,7 @@ export function bindAutomation(
     automation.subscribe(paintSoon),
     transport.subscribe(heard),
     watchRows(root, paint),
+    ...said,
   ];
   return () => {
     for (const stop of stops) {

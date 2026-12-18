@@ -396,6 +396,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "picture.ts",
       "recording-take.ts",
       "selection-gestures.ts",
+      "shortcuts.ts",
       "take-gestures.ts",
       "track-gestures.ts",
       "track-order.ts",

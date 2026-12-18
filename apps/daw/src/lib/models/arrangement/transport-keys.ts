@@ -2,7 +2,7 @@ import { matchesShortcut } from "@ui-sdk/core";
 import type { Meter } from "../meter";
 import type { Recording } from "../recording";
 import type { Transport } from "../transport";
-import { sayKeys } from "./gestures";
+import { type KeysFor, sayKeys } from "./gestures";
 
 /** The transport's keys over the whole page: one name for what answers them, what says them and the bar's hints. */
 export const transportShortcuts = {
@@ -43,10 +43,7 @@ const inField = (target: EventTarget | null) =>
       (target instanceof HTMLElement && target.isContentEditable);
 
 /** The keys a control of a value keeps, to go to its ends. */
-const ENDS = new Set<string>([
-  transportShortcuts.start,
-  transportShortcuts.end,
-]);
+const ENDS = new Set(["Home", "End"]);
 
 /**
  * Keys answered anywhere in the page `root` is in, as a desk of sound answers
@@ -61,7 +58,7 @@ export function bindPageKeys(
   root: HTMLElement,
   actions: Readonly<Record<string, () => unknown>>
 ) {
-  sayKeys(
+  const unsay = sayKeys(
     root,
     Object.fromEntries(Object.keys(actions).map((keys) => [keys, keys]))
   );
@@ -80,19 +77,19 @@ export function bindPageKeys(
   const focused = (event: FocusEvent) => {
     byPointer = lastInput === "pointer" ? event.target : null;
   };
-  /** Whether the element the keys are on answers `keys` itself. */
-  const keeps = (keys: string, target: EventTarget | null) => {
+  /** Whether the element the keys are on answers the one pressed itself. */
+  const keeps = ({ key, target }: KeyboardEvent) => {
     if (!(target instanceof Element)) {
       return false;
     }
-    if (keys === transportShortcuts.play) {
+    if (key === " ") {
       const control = target.closest(PRESSED_BY_SPACE);
       return (
         control !== null &&
         (control.closest(PICKS_WITH_SPACE) !== null || target !== byPointer)
       );
     }
-    return ENDS.has(keys) && target.closest(VALUED) !== null;
+    return ENDS.has(key) && target.closest(VALUED) !== null;
   };
   const down = (event: KeyboardEvent) => {
     if (event.defaultPrevented || inField(event.target)) {
@@ -101,11 +98,11 @@ export function bindPageKeys(
     const keys = Object.keys(actions).find((each) =>
       matchesShortcut(event, each)
     );
-    if (keys === undefined || keeps(keys, event.target)) {
+    if (keys === undefined || keeps(event)) {
       return;
     }
     event.preventDefault();
-    if (keys === transportShortcuts.play) {
+    if (event.key === " ") {
       space = "taken";
     }
     if (!event.repeat) {
@@ -125,6 +122,7 @@ export function bindPageKeys(
   page.addEventListener("keydown", down);
   page.addEventListener("keyup", up);
   return () => {
+    unsay();
     page.removeEventListener("pointerdown", pointed, true);
     page.removeEventListener("keydown", typed, true);
     page.removeEventListener("focusin", focused);
@@ -138,8 +136,8 @@ export function bindPageKeys(
  * `bindPageKeys`: Space plays and pauses, Home goes to the start and End to
  * the arrangement's end, F9 records and stops (with a `recording`), L
  * switches the loop, N the metronome, Shift+N the count-in and Shift+A the
- * automation arm; Space stops a count-in as it stops a play. Returns how to
- * stop.
+ * automation arm; Space stops a count-in as it stops a play.
+ * `shortcuts.transport` gives them other keys. Returns how to stop.
  */
 export function bindTransportKeys(
   root: HTMLElement,
@@ -151,29 +149,32 @@ export function bindTransportKeys(
     meter: Pick<Meter, "length">;
     recording?: Pick<Recording, "record">;
     transport: Transport;
-  }
+  },
+  {
+    transport: shortcuts = transportShortcuts,
+  }: {
+    transport?: KeysFor<typeof transportShortcuts>;
+  } = {}
 ) {
   const origin = { reason: "keyboard", source: "keyboard" } as const;
   return bindPageKeys(root, {
-    [transportShortcuts.play]: () => {
+    [shortcuts.play]: () => {
       const { counting, playing } = transport.state();
       return playing || counting
         ? transport.stop(origin)
         : transport.play(origin);
     },
-    [transportShortcuts.start]: () => transport.seek(0, origin),
-    [transportShortcuts.end]: () => transport.seek(meter.length(), origin),
+    [shortcuts.start]: () => transport.seek(0, origin),
+    [shortcuts.end]: () => transport.seek(meter.length(), origin),
     ...(recording
-      ? { [transportShortcuts.record]: () => recording.record(origin) }
+      ? { [shortcuts.record]: () => recording.record(origin) }
       : {}),
-    [transportShortcuts.loop]: () => {
+    [shortcuts.loop]: () => {
       const { loop } = transport.state();
       return transport.loop(loop.on ? false : loop.start, loop.end, origin);
     },
-    [transportShortcuts.metronome]: () =>
-      transport.metronome(undefined, origin),
-    [transportShortcuts.countIn]: () => transport.countIn(undefined, origin),
-    [transportShortcuts.automationArm]: () =>
-      transport.automationArm(undefined, origin),
+    [shortcuts.metronome]: () => transport.metronome(undefined, origin),
+    [shortcuts.countIn]: () => transport.countIn(undefined, origin),
+    [shortcuts.automationArm]: () => transport.automationArm(undefined, origin),
   });
 }

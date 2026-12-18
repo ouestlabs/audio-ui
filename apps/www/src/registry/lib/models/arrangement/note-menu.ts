@@ -28,6 +28,7 @@ import {
 import type { NoteCommands } from "../note-editor";
 import type { ChangeOrigin } from "../parameter";
 import { rollNotesOf, type Sequence } from "../sequence";
+import type { KeysFor } from "./gestures";
 import {
   glyphOf,
   ITEM_CLASS,
@@ -214,7 +215,7 @@ const PICKED = { source: "mouse" } as const;
 /**
  * The items of the notes' menu, wherever it opens, the same in every view:
  * the commands of `commands` on the notes selected, else every
- * note, each with its key, and Select, which finds notes. Returns them, and
+ * note, each with its key of `shortcuts`, and Select, which finds notes. Returns them, and
  * how to show them as the notes are: Activate in place of Deactivate while
  * every note it takes is off, the time's items off while no note is
  * selected, Fit to scale off while `lit` says no scale is lit, every item off
@@ -223,7 +224,8 @@ const PICKED = { source: "mouse" } as const;
 export function noteCommandItems(
   commands: NoteCommands,
   notes: Sequence,
-  lit: () => boolean
+  lit: () => boolean,
+  shortcuts: KeysFor<typeof noteShortcuts> = noteShortcuts
 ) {
   const every: HTMLElement[] = [];
   let fit: HTMLElement | undefined;
@@ -232,7 +234,7 @@ export function noteCommandItems(
   const itemFor = (entry: Entry, value: string) => {
     const item = itemOf(
       entry,
-      entry.shortcut ? noteShortcuts[entry.shortcut] : "",
+      entry.shortcut ? shortcuts[entry.shortcut] : "",
       value,
       () => entry.run(commands, PICKED)
     );

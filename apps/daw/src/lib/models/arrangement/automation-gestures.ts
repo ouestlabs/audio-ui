@@ -29,6 +29,7 @@ import type { Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
 import type { Selection } from "../selection";
 import type { Item } from "../sequence";
+import type { KeysFor } from "./gestures";
 
 /** Where a lane's line is drawn, the lane's id in it: its points, its line's wide stroke, its range input and the value written as a point goes are in it. */
 const DRAWN = "[data-automation-lane]";
@@ -219,12 +220,18 @@ export function strokeOf(width: number | undefined, length: number) {
  * Right moves it a step of the grid, Alt with Up or Down bends the segment
  * leaving it (Shift more), Alt with Delete straightens it, Enter puts a point
  * at the insert marker, Delete takes one off, `mod+Delete` clears the lane. The point the keys are
- * on is the model's (`edit`), which an agent reads. Returns how to stop.
+ * on is the model's (`edit`), which an agent reads. `stretch` gives the
+ * commands of a stretch other keys. Returns how to stop.
  */
 export function bindAutomationGestures(
   root: HTMLElement,
   models: { automation: Automation; selection: Selection },
-  place: { nameOf: (beat: number) => string; step: () => number }
+  place: { nameOf: (beat: number) => string; step: () => number },
+  {
+    stretch: stretchKeys = stretchShortcuts,
+  }: {
+    stretch?: KeysFor<typeof stretchShortcuts>;
+  } = {}
 ) {
   const { automation, selection } = models;
 
@@ -872,7 +879,7 @@ export function bindAutomationGestures(
   /** A stretch's keys, on the selection's band of an automation lane. */
   const stretchKey = (event: KeyboardEvent) => {
     const command = (Object.keys(stretchShortcuts) as StretchCommand[]).find(
-      (name) => matchesShortcut(event, stretchShortcuts[name])
+      (name) => matchesShortcut(event, stretchKeys[name])
     );
     if (command) {
       event.preventDefault();

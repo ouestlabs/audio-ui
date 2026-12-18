@@ -457,6 +457,22 @@ The block above, `@audio-ui/block-timeline`, is an arrangement over the [models]
 - `@audio-ui/arrangement` draws them: `<Arrangement session={session} />` is the track headers, the lanes, the ruler and the clip view, each gesture an edit of the models.
 - [arrangement-player](/docs/lib/arrangement-player) plays them on the audio clock: each track's clips, its instrument and devices, its mix and its sends.
 
+Every key it answers is in `arrangementShortcuts`, by what it acts on (`clips`, `tracks`, `transport`, `view`…), and `shortcuts` gives the commands others: alternatives are apart by a space, and an empty string leaves a command with none. Its menus, hints and `aria-keyshortcuts` say the keys given. Declare the map outside the component, or memoize it:
+
+```tsx
+import { Arrangement } from "@/components/audio-ui/arrangement";
+import { arrangementShortcuts } from "@/lib/models/arrangement/shortcuts";
+
+const shortcuts = {
+  ...arrangementShortcuts,
+  clips: { ...arrangementShortcuts.clips, rename: "F2 Mod+R", split: "Mod+K" },
+};
+
+<Arrangement session={session} shortcuts={shortcuts} />;
+```
+
+`HistoryButtons` takes `shortcuts` for undo and redo the same way. The bindings the arrangement is made of (`bindClips`, `bindTracks`, `bindTransportKeys`…) take the same map as their last argument, each reading the groups it answers.
+
 The sound of an audio clip is edited by [clip-editor](/docs/lib/clip-editor), through audio.js. The tracks are mixed in the [Mixer](/docs/components/base/mixer), and their devices are a [device chain](/docs/components/base/device-chain).
 
 </ForFrameworks>

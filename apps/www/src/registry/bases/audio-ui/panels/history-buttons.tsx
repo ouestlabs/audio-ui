@@ -73,6 +73,9 @@ function Named({ glyph, name }: { glyph: ReactNode; name: string }) {
   );
 }
 
+/** The keys of undo and redo: alternatives apart by a space, none when empty. */
+type HistoryKeys = Readonly<Record<keyof typeof historyShortcuts, string>>;
+
 /** A button's hint: its name and its key. */
 function Hint({
   children,
@@ -81,6 +84,7 @@ function Hint({
 }: {
   children: ReactElement;
   label: string;
+  /** Its keys, the first said; none when empty. */
   shortcut: string;
 }) {
   return (
@@ -88,7 +92,7 @@ function Hint({
       <TooltipTrigger render={children} />
       <TooltipContent>
         {label}
-        <Kbd>{formatShortcut(shortcut.split(" ")[0] ?? shortcut)}</Kbd>
+        {shortcut ? <Kbd>{formatShortcut(shortcut)}</Kbd> : null}
       </TooltipContent>
     </Tooltip>
   );
@@ -103,17 +107,20 @@ function Hint({
 export function HistoryButtons({
   history,
   revertable = true,
+  shortcuts = historyShortcuts,
 }: {
   history: ModelHistory;
   /** Shows Revert the agent, after redo: what the agent did, taken back at once. */
   revertable?: boolean;
+  /** Other keys for undo and redo. @default historyShortcuts */
+  shortcuts?: HistoryKeys;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const { canRedo, canUndo, fromAgent } = useHistoryState(history);
   useEffect(() => {
     const element = root.current;
-    return element ? bindHistoryKeys(element, history) : undefined;
-  }, [history]);
+    return element ? bindHistoryKeys(element, history, shortcuts) : undefined;
+  }, [history, shortcuts]);
   const undo = useCallback(
     (event: MouseEvent) => history.undo(sourceOf(event)),
     [history]
@@ -128,7 +135,7 @@ export function HistoryButtons({
   );
   return (
     <div className="flex shrink-0 gap-2 @max-2xl/bar:gap-1" ref={root}>
-      <Hint label="Undo" shortcut={historyShortcuts.undo}>
+      <Hint label="Undo" shortcut={shortcuts.undo}>
         <Button
           aria-label="Undo"
           disabled={!canUndo}
@@ -140,7 +147,7 @@ export function HistoryButtons({
           <GlyphIcon aria-hidden="true" className="size-4" glyph={undoGlyph} />
         </Button>
       </Hint>
-      <Hint label="Redo" shortcut={historyShortcuts.redo}>
+      <Hint label="Redo" shortcut={shortcuts.redo}>
         <Button
           aria-label="Redo"
           disabled={!canRedo}
@@ -183,10 +190,13 @@ export function HistoryButtons({
 export function HistoryMenuItems({
   history,
   revertable = true,
+  shortcuts = historyShortcuts,
 }: {
   history: ModelHistory;
   /** Shows Revert the agent, after redo. */
   revertable?: boolean;
+  /** Other keys for undo and redo, as given to the buttons. @default historyShortcuts */
+  shortcuts?: HistoryKeys;
 }) {
   const { canRedo, canUndo, fromAgent } = useHistoryState(history);
   const undo = useCallback(
@@ -207,14 +217,14 @@ export function HistoryMenuItems({
         <GlyphIcon aria-hidden="true" className="size-4" glyph={undoGlyph} />
         Undo
         <DropdownMenuShortcut>
-          {formatShortcut(historyShortcuts.undo.split(" ")[0] ?? "")}
+          {formatShortcut(shortcuts.undo)}
         </DropdownMenuShortcut>
       </DropdownMenuItem>
       <DropdownMenuItem disabled={!canRedo} onSelect={redo}>
         <GlyphIcon aria-hidden="true" className="size-4" glyph={redoGlyph} />
         Redo
         <DropdownMenuShortcut>
-          {formatShortcut(historyShortcuts.redo.split(" ")[0] ?? "")}
+          {formatShortcut(shortcuts.redo)}
         </DropdownMenuShortcut>
       </DropdownMenuItem>
       {revertable ? (

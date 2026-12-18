@@ -252,21 +252,25 @@ const inField = (target: EventTarget | null) =>
 /**
  * Undo and redo by their keys anywhere in the page `root` is in
  * (`historyShortcuts`), held down to go on, each with the source `keyboard`; a
- * text field keeps its own. Returns how to stop.
+ * text field keeps its own. `shortcuts` gives them other keys. Returns how to
+ * stop.
  */
-export function bindHistoryKeys(root: Element, history: ModelHistory) {
+export function bindHistoryKeys(
+  root: Element,
+  history: ModelHistory,
+  shortcuts: Readonly<
+    Record<keyof typeof historyShortcuts, string>
+  > = historyShortcuts
+) {
   const page = root.ownerDocument;
   const down = (event: KeyboardEvent) => {
     if (event.defaultPrevented || inField(event.target)) {
       return;
     }
-    if (matchesShortcut(event, historyShortcuts.undo) && history.canUndo()) {
+    if (matchesShortcut(event, shortcuts.undo) && history.canUndo()) {
       event.preventDefault();
       history.undo("keyboard");
-    } else if (
-      matchesShortcut(event, historyShortcuts.redo) &&
-      history.canRedo()
-    ) {
+    } else if (matchesShortcut(event, shortcuts.redo) && history.canRedo()) {
       event.preventDefault();
       history.redo("keyboard");
     }

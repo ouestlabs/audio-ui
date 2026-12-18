@@ -1,3 +1,4 @@
+import type { ShortcutChanges } from "@/lib/daw/shortcuts";
 import { webAudio } from "@/lib/web-audio";
 
 /** How the audio context trades latency for steadiness: what the browser makes it with. */
@@ -32,6 +33,8 @@ export interface Settings {
   mutedMidi: readonly string[];
   /** The audio output, by device id: empty for the system's. */
   output: string;
+  /** The keys the user gave commands, only those that differ (KEY-035). */
+  shortcuts: ShortcutChanges;
   /** Whether a file dropped in is warped in time with the song when its tempo can be told (CLP-019). */
   warpOnImport: boolean;
 }
@@ -42,6 +45,7 @@ const DEFAULTS: Settings = {
   latency: "interactive",
   mutedMidi: [],
   output: "",
+  shortcuts: {},
   warpOnImport: true,
 };
 const KEPT = "audio-ui-daw:settings";

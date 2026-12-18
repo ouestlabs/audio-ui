@@ -1,43 +1,11 @@
-import { formatShortcut } from "@ui-sdk/core";
+import {
+  ariaKeyshortcuts,
+  formatShortcut,
+  matchesShortcut,
+} from "@ui-sdk/core";
 import { automationValueShortcuts } from "@/lib/models/arrangement/automation-control";
-import { stretchShortcuts } from "@/lib/models/arrangement/automation-gestures";
-import { automationShortcuts } from "@/lib/models/arrangement/automation-lane";
-import {
-  clipShortcuts,
-  timeShortcuts,
-} from "@/lib/models/arrangement/clip-gestures";
-import { clipViewShortcuts } from "@/lib/models/arrangement/clip-panel";
-import {
-  drawShortcuts,
-  gridShortcuts,
-  lockShortcuts,
-} from "@/lib/models/arrangement/grid-menu";
-import { locatorShortcuts } from "@/lib/models/arrangement/locators";
-import { noteShortcuts } from "@/lib/models/arrangement/note-menu";
-import { selectionShortcuts } from "@/lib/models/arrangement/selection-gestures";
-import {
-  compShortcuts,
-  takeShortcuts,
-} from "@/lib/models/arrangement/take-gestures";
-import { trackShortcuts } from "@/lib/models/arrangement/track-gestures";
-import { transportShortcuts } from "@/lib/models/arrangement/transport-keys";
-import { viewShortcuts } from "@/lib/models/arrangement/view-keys";
+import { arrangementShortcuts } from "@/lib/models/arrangement/shortcuts";
 import { historyShortcuts } from "@/lib/models/history";
-
-/** A command and the keys that run it, alternatives apart by a space: `"Delete Backspace"`. */
-export interface Shortcut {
-  keys: string;
-  name: string;
-}
-
-/** Commands of one kind, as the list of shortcuts shows them. */
-export interface ShortcutGroup {
-  name: string;
-  shortcuts: readonly Shortcut[];
-}
-
-/** The timeline's zoom keys, which take no Cmd or Ctrl: the browser keeps Cmd+= for its own zoom. */
-const zoomShortcuts = { in: "= +", out: "- _" } as const;
 
 /**
  * The workstation's own keys, beside the arrangement's: each command's keys
@@ -47,6 +15,8 @@ const zoomShortcuts = { in: "= +", out: "- _" } as const;
 export const appShortcuts = {
   audioTrack: "ctrl+t",
   clipView: "mod+alt+3",
+  // Shift+Tab in the reference (KEY-022), which moves the focus back here: none until the user gives it some.
+  detailView: "",
   deviceView: "mod+alt+4",
   export: "mod+shift+r",
   library: "mod+alt+b",
@@ -63,34 +33,113 @@ export const appShortcuts = {
 /** A command of the workstation's own. */
 export type AppCommand = keyof typeof appShortcuts;
 
+/**
+ * The keys of every command, before the user's changes: the arrangement's as
+ * its parts declare them, but where a page of its own can answer more. Cmd+R
+ * renames where F2 does (KEY-009), and Shift+Space plays on from where it
+ * stopped as Space does (KEY-002).
+ */
+const DEFAULT_KEYS = {
+  ...arrangementShortcuts,
+  app: appShortcuts,
+  clips: { ...arrangementShortcuts.clips, rename: "F2 Mod+R" },
+  history: historyShortcuts,
+  takes: { ...arrangementShortcuts.takes, rename: "F2 Mod+R" },
+  tracks: { ...arrangementShortcuts.tracks, rename: "F2 Mod+R" },
+  transport: { ...arrangementShortcuts.transport, play: "Space Shift+Space" },
+} as const;
+
+type Group = keyof typeof DEFAULT_KEYS;
+
+/** The keys of every command as the user has them, by group: alternatives apart by a space, none when empty. */
+export type Keymap = {
+  readonly [G in Group]: Readonly<
+    Record<keyof (typeof DEFAULT_KEYS)[G], string>
+  >;
+};
+
+/** A command, by its group and its name in it: `clips.split`. */
+export type CommandId = {
+  [G in Group]: `${G}.${Extract<keyof (typeof DEFAULT_KEYS)[G], string>}`;
+}[Group];
+
+/** The keys the user gave commands in place of theirs, by their ids: what the settings keep. */
+export type ShortcutChanges = Readonly<Partial<Record<CommandId, string>>>;
+
+/** The keys of every command, with the user's changes. */
+export const keymapWith = (changes: ShortcutChanges) =>
+  Object.fromEntries(
+    Object.entries(DEFAULT_KEYS).map(([group, commands]) => [
+      group,
+      Object.fromEntries(
+        Object.entries(commands).map(([command, keys]) => [
+          command,
+          changes[`${group}.${command}` as CommandId] ?? keys,
+        ])
+      ),
+    ])
+  ) as Keymap;
+
+const groupOf = (id: CommandId) => id.split(".")[0] as Group;
+
+/** The keys a map gives a command. */
+export function keysFor(keymap: Keymap, id: CommandId) {
+  const [group, command] = id.split(".") as [Group, string];
+  return (keymap[group] as Readonly<Record<string, string>>)[command] ?? "";
+}
+
+/** The keys of every command with none changed. */
+export const DEFAULTS = keymapWith({});
+
+/** The changes once a command has `keys`: one given its own again is no change. */
+export function changed(
+  changes: ShortcutChanges,
+  id: CommandId,
+  keys: string
+): ShortcutChanges {
+  const { [id]: _was, ...others } = changes;
+  return keys === keysFor(DEFAULTS, id) ? others : { ...others, [id]: keys };
+}
+
+/** A row of the list: a command, whose keys the user can change, or a part's own keys. */
+export type Shortcut =
+  | { id: CommandId; keys?: undefined; name: string }
+  | { id?: undefined; keys: string; name: string };
+
+/** Commands of one kind, as the list of shortcuts shows them. */
+export interface ShortcutGroup {
+  name: string;
+  shortcuts: readonly Shortcut[];
+}
+
 /** Some of the workstation's commands with their names, in the names' order. */
 const own = (names: Partial<Record<AppCommand, string>>): Shortcut[] =>
-  Object.entries(names).map(([id, name]) => ({
-    keys: appShortcuts[id as AppCommand],
-    name: name as string,
+  Object.entries(names).map(([command, name]) => ({
+    id: `app.${command as AppCommand}`,
+    name,
   }));
 
-/** Each command of a map with its name, in the names' order: every command of the map needs one. */
-function named<K extends string>(
-  map: Readonly<Record<K, string>>,
-  names: Readonly<Record<K, string>>
-): Shortcut[] {
-  return (Object.keys(names) as K[]).map((id) => ({
-    keys: map[id],
-    name: names[id],
+/** Each command of a group with its name, in the names' order: every command of the group needs one. */
+const named = <G extends Group>(
+  group: G,
+  names: Readonly<Record<keyof (typeof DEFAULT_KEYS)[G], string>>
+): Shortcut[] =>
+  Object.entries<string>(names).map(([command, name]) => ({
+    id: `${group}.${command}` as CommandId,
+    name,
   }));
-}
 
 /**
  * Every key the workstation answers, by what it does: the arrangement's, as
  * its parts declare them, and the workstation's own. What the list of
- * shortcuts in the settings shows (KEY-035).
+ * shortcuts in the settings shows (KEY-035): a row with an `id` is a command
+ * the user can give other keys, one with `keys` a part's own, always these.
  */
 export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     name: "Transport",
     shortcuts: [
-      ...named(transportShortcuts, {
+      ...named("transport", {
         play: "Play or stop",
         start: "Go to the start",
         end: "Go to the end",
@@ -106,8 +155,8 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     name: "Edit",
     shortcuts: [
-      ...named(historyShortcuts, { undo: "Undo", redo: "Redo" }),
-      ...named(selectionShortcuts, {
+      ...named("history", { undo: "Undo", redo: "Redo" }),
+      ...named("selection", {
         all: "Select all",
         clear: "Clear the selection",
       }),
@@ -115,7 +164,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   },
   {
     name: "Clips",
-    shortcuts: named(clipShortcuts, {
+    shortcuts: named("clips", {
       cut: "Cut",
       copy: "Copy",
       paste: "Paste",
@@ -132,7 +181,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   },
   {
     name: "Time",
-    shortcuts: named(timeShortcuts, {
+    shortcuts: named("time", {
       cut: "Cut the time",
       copy: "Copy the time",
       paste: "Paste the time",
@@ -149,7 +198,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
         midiTrack: "New MIDI track",
         returnTrack: "New return track",
       }),
-      ...named(trackShortcuts, {
+      ...named("tracks", {
         arm: "Arm",
         solo: "Solo",
         mute: "Mute",
@@ -172,19 +221,19 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     name: "Grid",
     shortcuts: [
-      ...named(gridShortcuts, {
+      ...named("grid", {
         narrower: "Narrow the grid",
         wider: "Widen the grid",
         triplets: "Triplets",
         snap: "Snap to the grid",
       }),
-      ...named(drawShortcuts, { draw: "Draw mode" }),
-      ...named(lockShortcuts, { lock: "Lock the automation to its place" }),
+      ...named("draw", { draw: "Draw mode" }),
+      ...named("lock", { lock: "Lock the automation to its place" }),
     ],
   },
   {
     name: "Locators",
-    shortcuts: named(locatorShortcuts, {
+    shortcuts: named("locators", {
       mark: "Add a locator",
       previous: "Previous locator",
       next: "Next locator",
@@ -193,18 +242,20 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     name: "View",
     shortcuts: [
-      ...named(zoomShortcuts, { in: "Zoom in", out: "Zoom out" }),
-      ...named(viewShortcuts, {
+      { keys: "= +", name: "Zoom in" },
+      { keys: "- _", name: "Zoom out" },
+      ...named("view", {
         selection: "Zoom to the selection",
         back: "Zoom back",
       }),
-      ...named(clipViewShortcuts, {
+      ...named("clipView", {
         open: "Open the clip view",
         back: "Close the clip view",
       }),
       ...own({
         clipView: "Show or hide the clip view",
         deviceView: "Show or hide the devices",
+        detailView: "Switch between the clip view and the devices",
         mixer: "Show or hide the mixer",
         library: "Show or hide the library",
       }),
@@ -212,7 +263,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   },
   {
     name: "Notes",
-    shortcuts: named(noteShortcuts, {
+    shortcuts: named("notes", {
       quantize: "Quantize",
       split: "Split",
       join: "Join",
@@ -227,15 +278,15 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     name: "Automation",
     shortcuts: [
-      ...named(automationValueShortcuts, { value: "Change the value" }),
-      ...named(stretchShortcuts, {
+      { keys: automationValueShortcuts.value, name: "Change the value" },
+      ...named("stretch", {
         cut: "Cut the points",
         copy: "Copy the points",
         paste: "Paste the points",
         duplicate: "Duplicate the points",
         erase: "Erase the points",
       }),
-      ...named(automationShortcuts, {
+      ...named("automation", {
         clear: "Clear the lane",
         hide: "Hide the lane",
       }),
@@ -244,7 +295,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     name: "Takes",
     shortcuts: [
-      ...named(takeShortcuts, {
+      ...named("takes", {
         audition: "Audition",
         up: "Move up",
         down: "Move down",
@@ -252,7 +303,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
         rename: "Rename",
         remove: "Delete",
       }),
-      ...named(compShortcuts, {
+      ...named("comp", {
         comp: "Comp the selection",
         previous: "Previous take",
         next: "Next take",
@@ -270,6 +321,173 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     }),
   },
 ];
+
+/** Where a command's keys are heard: two commands are apart when no place hears both. */
+type Place =
+  | "automation lanes"
+  | "automation names"
+  | "clip view"
+  | "lanes"
+  | "names"
+  | "take names";
+
+const ARRANGEMENT: readonly Place[] = [
+  "automation lanes",
+  "automation names",
+  "lanes",
+  "names",
+  "take names",
+];
+const PAGE: readonly Place[] = [...ARRANGEMENT, "clip view"];
+
+const PLACES: Readonly<Record<Group, readonly Place[]>> = {
+  app: PAGE,
+  automation: ["automation names"],
+  clips: ["lanes"],
+  clipView: ["clip view", "lanes"],
+  comp: ["lanes"],
+  draw: PAGE,
+  grid: PAGE,
+  history: PAGE,
+  locators: ARRANGEMENT,
+  lock: ARRANGEMENT,
+  notes: ["clip view"],
+  selection: ARRANGEMENT,
+  stretch: ["automation lanes"],
+  takes: ["take names"],
+  time: ["automation lanes", "lanes"],
+  tracks: ["lanes", "names"],
+  transport: PAGE,
+  view: ARRANGEMENT,
+};
+
+/** The commands of a track heard on its name alone, where the others are heard over its lane too. */
+const ON_NAMES: ReadonlySet<CommandId> = new Set([
+  "tracks.down",
+  "tracks.duplicate",
+  "tracks.mute",
+  "tracks.remove",
+  "tracks.rename",
+  "tracks.up",
+]);
+
+const placesOf = ({ id }: Shortcut): readonly Place[] => {
+  if (id === undefined) {
+    return PAGE;
+  }
+  return ON_NAMES.has(id) ? ["names"] : PLACES[groupOf(id)];
+};
+
+/** Each alternative of a shortcut, as the keys it is on this platform. */
+const chords = (keys: string) =>
+  keys
+    .split(" ")
+    .filter(Boolean)
+    .map((each) => ariaKeyshortcuts(each));
+
+const meet = (keys: string, others: string) => {
+  const held = new Set(chords(others));
+  return chords(keys).some((each) => held.has(each));
+};
+
+/**
+ * The command that already answers `keys` where `id` is heard, or none. Two
+ * that answer the same keys from the start take turns, as Enter does: they
+ * are not in each other's way.
+ */
+export function takenBy(
+  keymap: Keymap,
+  id: CommandId,
+  keys: string
+): Shortcut | undefined {
+  const places = new Set(placesOf({ id, name: "" }));
+  return SHORTCUT_GROUPS.flatMap((group) => group.shortcuts).find(
+    (other) =>
+      other.id !== id &&
+      placesOf(other).some((place) => places.has(place)) &&
+      meet(keys, other.id ? keysFor(keymap, other.id) : other.keys) &&
+      !(
+        other.id &&
+        meet(keys, keysFor(DEFAULTS, other.id)) &&
+        meet(keys, keysFor(DEFAULTS, id))
+      )
+  );
+}
+
+/** Keys held with another, which are no shortcut alone. */
+const HELD = new Set([
+  "Alt",
+  "AltGraph",
+  "CapsLock",
+  "Control",
+  "Dead",
+  "Fn",
+  "Meta",
+  "Shift",
+]);
+/** Keys that move the focus, the cursor or what is selected, alone or with Shift: no command's. */
+const MOVES = new Set([
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "Enter",
+  "PageDown",
+  "PageUp",
+]);
+/** The character on a key of punctuation, by where the key sits: Shift and Option write another. */
+const PUNCTUATION: Readonly<Record<string, string>> = {
+  Backquote: "`",
+  Backslash: "\\",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Comma: ",",
+  Equal: "=",
+  Minus: "-",
+  Period: ".",
+  Quote: "'",
+  Semicolon: ";",
+  Slash: "/",
+};
+const LETTER_OR_DIGIT = /^(?:Key|Digit)(\w)$/;
+
+/**
+ * The shortcut a key pressed is, as a command takes it (`"Mod+Shift+K"`):
+ * `null` for one no command can have, and nothing while only keys held with
+ * another are down.
+ */
+export function keysPressed(event: KeyboardEvent): string | null | undefined {
+  const { altKey, code, ctrlKey, key, metaKey, shiftKey } = event;
+  if (HELD.has(key)) {
+    return;
+  }
+  const modified = altKey || ctrlKey || metaKey;
+  if (!modified && (MOVES.has(key) || (key === "Tab" && !shiftKey))) {
+    return null;
+  }
+  const apple = ariaKeyshortcuts("Mod") === "Meta";
+  const held = [
+    ...((apple ? metaKey : ctrlKey) ? ["Mod"] : []),
+    ...(apple && ctrlKey ? ["Ctrl"] : []),
+    ...(!apple && metaKey ? ["Meta"] : []),
+    ...(altKey ? ["Alt"] : []),
+  ];
+  const names = [
+    LETTER_OR_DIGIT.exec(code)?.[1],
+    PUNCTUATION[code],
+    key === " " ? "Space" : key,
+  ].filter((name) => name !== undefined);
+  // The first that this very press answers, by where it sits, then by what it writes: that depends on the layout.
+  return (
+    names
+      .map((name) => (name.length === 1 ? name.toUpperCase() : name))
+      .flatMap((name) => [
+        [...held, ...(shiftKey ? ["Shift"] : []), name].join("+"),
+        [...held, name].join("+"),
+      ])
+      .find((keys) => matchesShortcut(event, keys)) ?? null
+  );
+}
 
 /** The keys of a shortcut, each alternative as this platform writes it: ⌘ on a Mac, Ctrl elsewhere. */
 export const keysOf = (keys: string) =>
