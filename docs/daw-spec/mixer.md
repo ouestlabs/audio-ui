@@ -112,5 +112,4 @@ Test: apps/www/src/registry/lib/engine/analysis/loudness.test.ts "createLoudness
 
 ### MIX-026 A device listens to another track
 A device that takes a sidechain, the Ducker or the Gate, has a Key from list in its title bar: its own sound, or any other track of clips. Picked, it follows that track's sound after its devices and before its volume and switch, so a kick muted to be heard only by the ducker still keys it, and the pad it is on turns down while the kick plays; on a gate, the kick opens it. A group, a return and its own track are not offered: none of them could key it without its sound feeding itself. One step of undo.
-Status: planned (#999): the chain holds the track a device listens to, nothing plays it yet.
-Test: none yet (#999)
+Test: apps/www/src/registry/lib/models/chain/chain.test.ts "MIX-026: a device that takes a sidechain listens to another track of clips, one step of undo"; apps/www/test/browser/arrangement-render.check.ts "MIX-026"; apps/daw/test/browser/run.ts "MIX-026"

@@ -36,7 +36,7 @@ export const DEVICE_DRAG_TYPE = "application/x-audio-ui-device";
 /** Where a press starts a drag of the whole device: its title bar, outside the controls in it. */
 const HEADER = '[data-slot="device-header"], [data-slot="device-chain-strip"]';
 const CONTROL =
-  'a, button, input, select, textarea, [role="slider"], [role="switch"]';
+  'a, button, input, select, textarea, [role="slider"], [role="switch"], [role="menu"], [role="listbox"]';
 
 interface DeviceChainContextValue {
   /** The slot being dragged, if one is. */

@@ -32,6 +32,8 @@ export interface ChainDeviceDescription {
   sanitize: (
     state: Readonly<Record<string, unknown>>
   ) => Readonly<Record<string, ParameterValue>>;
+  /** Whether it takes a sidechain: it can listen to another track (`keyFrom`). @default false */
+  sidechain?: boolean;
 }
 
 /** The chain of a track with no devices, the same each time, so a view reading it again finds nothing changed. */
@@ -411,6 +413,15 @@ export interface DeviceChains extends Model {
     ids: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Makes a device that takes a sidechain listen to the track `from`, its sound after its devices and before its volume, or to its own sound again with none. */
+  keyFrom: (
+    track: unknown,
+    id: unknown,
+    from?: unknown,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /** The tracks a device on `track` can listen to: every other track of clips, never a group, a return or its own, whose sound would feed itself. */
+  keys: (track: unknown) => readonly Pick<Track, "id" | "name">[];
   /** Sets a rack's macro `index`, 0 to 1: what it turns follows. */
   macro: (
     track: unknown,
@@ -723,6 +734,39 @@ export function createDeviceChains(options: {
       "move"
     );
   };
+
+  const keys: DeviceChains["keys"] = (asked) => {
+    const own = tracks.trackOf(asked);
+    return tracks
+      .get()
+      .filter(
+        (track) =>
+          track.id !== own?.id &&
+          (track.kind === "audio" ||
+            track.kind === "midi" ||
+            track.kind === undefined)
+      );
+  };
+
+  const keyFrom: DeviceChains["keyFrom"] = (asked, id, from, origin = {}) =>
+    changing(asked, id, origin, "key", (device) => {
+      if (!describe(device.device)?.sidechain) {
+        return { error: `${nameOf(device.device)} takes no sidechain.` };
+      }
+      if (from === undefined || from === null || from === "") {
+        const { key: _, ...own } = device;
+        return device.key === undefined ? device : own;
+      }
+      const track = keys(asked).find(
+        (each) => each.id === from || each.name === from
+      );
+      if (!track) {
+        return {
+          error: `${nameOf(device.device)} listens to another track of clips, not ${JSON.stringify(from)}.`,
+        };
+      }
+      return device.key === track.id ? device : { ...device, key: track.id };
+    });
 
   const toggle: DeviceChains["toggle"] = (asked, id, on, origin = {}) =>
     changing(asked, id, origin, "toggle", (device) => {
@@ -1088,6 +1132,7 @@ export function createDeviceChains(options: {
       device: nameOf(device.device),
       id: device.id,
       on: device.on !== false,
+      ...(device.key ? { key: tracks.trackOf(device.key)?.name } : {}),
       ...(device.rack
         ? {
             chains: device.rack.chains.map((chain) => ({
@@ -1107,6 +1152,7 @@ export function createDeviceChains(options: {
       "move",
       "toggle",
       "set",
+      "keyFrom",
       "group",
       "addChain",
       "removeChain",
@@ -1132,6 +1178,8 @@ export function createDeviceChains(options: {
           return move(a, b, c, origin);
         case "toggle":
           return toggle(a, b, c, origin);
+        case "keyFrom":
+          return keyFrom(a, b, c, origin);
         case "set":
           return set(a, b, typeof c === "string" ? { [c]: d } : c, origin);
         case "group":
@@ -1187,6 +1235,8 @@ export function createDeviceChains(options: {
     end: () => tracks.end(),
     group,
     id: options.id ?? "device-chains",
+    keyFrom,
+    keys,
     label: options.label ?? "Device chains",
     macro,
     map,

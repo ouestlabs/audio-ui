@@ -8,6 +8,14 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { ParameterDescriptor, ParameterValue } from "@/engine/device";
 import type { Tempo } from "@/engine/time";
 import { valueOfNumber } from "@/models/automation/line";
@@ -29,6 +37,7 @@ import {
   DeviceChainSlot,
   DeviceChainSlotControls,
 } from "@/registry/bases/audio-ui/elements/device-chain";
+import { MenuCaret } from "@/registry/bases/audio-ui/panels/choice-menu";
 import { DrumRackPanel } from "@/registry/bases/audio-ui/panels/drum-rack-panel";
 import {
   type LiveValues,
@@ -150,7 +159,65 @@ const lowestPad = (rack: Rack) =>
     rack.chains.some((item) => item.pad) ? 127 : 36
   );
 
-/** A device of the library on a chain: its own panel, its switch and fold, and its state set as it is turned. */
+/** What the Key list holds for a device's own sound. */
+const OWN_KEY = "own";
+
+/**
+ * The track a device that takes a sidechain listens to, in its title bar
+ * (MIX-026): its own sound, or another track of clips, that track's sound
+ * after its devices and before its volume, so a muted kick still keys it.
+ */
+function KeyFrom({
+  chains,
+  device,
+  track,
+}: {
+  chains: DeviceChains;
+  device: TrackDevice;
+  track: string;
+}) {
+  const keys = chains.keys(track);
+  const chosen = keys.find((each) => each.id === device.key)?.name;
+  const pick = useCallback(
+    (value: string) =>
+      chains.keyFrom(track, device.id, value === OWN_KEY ? undefined : value, {
+        source: "pointer",
+      }),
+    [chains, device.id, track]
+  );
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Key from: ${chosen ?? "its own sound"}`}
+        className="h-6 max-w-28 px-1.5 text-xs"
+        data-agent-hidden=""
+        data-part="key-from"
+        render={<Button size="xs" variant="outline" />}
+      >
+        <span className="text-muted-foreground">Key</span>
+        <span className="truncate">{chosen ?? "own"}</span>
+        <MenuCaret />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent aria-label="Key from" data-agent-hidden="">
+        <DropdownMenuRadioGroup
+          onValueChange={pick}
+          value={device.key ?? OWN_KEY}
+        >
+          <DropdownMenuRadioItem closeOnSelect value={OWN_KEY}>
+            Its own sound
+          </DropdownMenuRadioItem>
+          {keys.map((each) => (
+            <DropdownMenuRadioItem closeOnSelect key={each.id} value={each.id}>
+              {each.name}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** A device of the library on a chain: its own panel, its switch and fold, its key when it takes a sidechain, and its state set as it is turned. */
 function Slot({ device, ...context }: ChainContext & { device: TrackDevice }) {
   const { chains, tempo, track } = context;
   const face = devicePanel(device.device);
@@ -212,6 +279,9 @@ function Slot({ device, ...context }: ChainContext & { device: TrackDevice }) {
       <Suspense fallback={null}>
         <LiveValuesProvider value={live}>
           <face.Panel onValueChange={change} tempo={tempo} value={drawn}>
+            {entry.device.sidechain ? (
+              <KeyFrom chains={chains} device={device} track={track} />
+            ) : null}
             <DeviceChainSlotControls />
           </face.Panel>
         </LiveValuesProvider>
