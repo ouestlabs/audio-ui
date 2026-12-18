@@ -141,6 +141,8 @@ interface Strip {
   automated: ReadonlyMap<string, ParameterValue>;
   /** Its pan, a gain for each channel, into `pan`, where the strip comes out. */
   balance: readonly [left: GainNode, right: GainNode];
+  /** Its sound after its devices, before its fader, pan and switch: what a pre-fader send takes. */
+  beforeFader: AudioNode;
   /** Its chain as it was made: the devices that play, in order. A change makes the strip again. */
   chain: string;
   cutoff?: BiquadFilterNode;
@@ -158,8 +160,8 @@ interface Strip {
   pan: ChannelMergerNode;
   player?: ClipPlayer;
   room?: GainNode;
-  /** What it sends to each return track, by its id, after its fader, each after a wait of its own. */
-  sends: Map<string, { gain: GainNode; wait: DelayNode }>;
+  /** What it sends to each return track, by its id, after its fader or before it (`from`), each after a wait of its own. */
+  sends: Map<string, { from?: AudioNode; gain: GainNode; wait: DelayNode }>;
 }
 
 /** A device placed on a strip: what it was made with last, how it hears a change, and how it is let go. */
@@ -333,6 +335,13 @@ function placeInstrument(
     },
   };
 }
+
+/** How a strip's levels move at `now`: at once the `first` time, so nothing leaks before it glides there, else gliding. */
+const glider =
+  (now: number, first: boolean) => (param: AudioParam, value: number) =>
+    first
+      ? param.setValueAtTime(value, now)
+      : param.setTargetAtTime(value, now, GLIDE);
 
 /** The longest a path waits to line up with the others, in seconds. */
 const MAX_WAIT = 1;
@@ -562,6 +571,7 @@ export function createArrangementPlayer(models: {
     return {
       automated: NOTHING,
       balance,
+      beforeFader: last,
       cutoff,
       gain,
       input,
@@ -647,7 +657,7 @@ export function createArrangementPlayer(models: {
     const main = strips.get(MAIN_TRACK);
     return main && main !== strip ? main.input : out;
   };
-  /** A strip into where it plays, its group's strip, the main track's or `out`; its room send into the room; and, unless it is a return, a send after its fader into each return's strip, silent until the mix raises it. */
+  /** A strip into where it plays, its group's strip, the main track's or `out`; its room send into the room; and, unless it is a return, a send into each return's strip, after its fader or before it as the return says, silent until the mix raises it. */
   const wireStrip = (
     audio: BaseAudioContext,
     track: Track,
@@ -667,25 +677,43 @@ export function createArrangementPlayer(models: {
         ? []
         : returns.flatMap((each) => {
             const into = strips.get(each.id);
-            return into ? [{ id: each.id, into }] : [];
+            return into
+              ? [
+                  {
+                    from: each.preFader ? strip.beforeFader : strip.pan,
+                    id: each.id,
+                    into,
+                  },
+                ]
+              : [];
           });
+    // The pan's connections went above; one before the fader goes on its own.
+    const untap = (send: { from?: AudioNode; wait: DelayNode }) => {
+      if (send.from === strip.beforeFader) {
+        strip.beforeFader.disconnect(send.wait);
+      }
+      send.from = undefined;
+    };
     for (const [to, send] of strip.sends) {
       if (!wanted.some((each) => each.id === to)) {
+        untap(send);
         send.gain.disconnect();
         send.wait.disconnect();
         strip.sends.delete(to);
       }
     }
-    for (const { id, into } of wanted) {
+    for (const { from, id, into } of wanted) {
       let send = strip.sends.get(id);
       if (!send) {
         send = { gain: audio.createGain(), wait: audio.createDelay(MAX_WAIT) };
         send.gain.gain.value = 0;
         strip.sends.set(id, send);
       }
+      untap(send);
       send.gain.disconnect();
       send.wait.disconnect();
-      strip.pan.connect(send.wait).connect(send.gain).connect(into.input);
+      send.from = from;
+      from.connect(send.wait).connect(send.gain).connect(into.input);
     }
   };
 
@@ -730,7 +758,7 @@ export function createArrangementPlayer(models: {
     const returns = list.filter((track) => track.kind === "return");
     const routing = JSON.stringify([
       list.map((track) => [track.id, track.group ?? ""]),
-      returns.map((track) => track.id),
+      returns.map((track) => [track.id, track.preFader === true]),
     ]);
     if (routing === wired) {
       return;
@@ -966,11 +994,7 @@ export function createArrangementPlayer(models: {
       beat,
       automation.held
     );
-    // A strip made now starts where its levels are, so nothing leaks before it glides there.
-    const glide = leveled.has(strip)
-      ? (param: AudioParam, value: number) =>
-          param.setTargetAtTime(value, now, GLIDE)
-      : (param: AudioParam, value: number) => param.setValueAtTime(value, now);
+    const glide = glider(now, !leveled.has(strip));
     leveled.add(strip);
     glide(strip.gain.gain, levels.gain);
     for (const [side, value] of panGains(levels.pan).entries()) {
@@ -985,8 +1009,14 @@ export function createArrangementPlayer(models: {
     if (strip.room && levels.room !== undefined) {
       glide(strip.room.gain, levels.room * ROOM_SEND);
     }
+    // A send before the fader hears what the fader's switch silences, a mute, but not what a solo elsewhere does.
+    const early = tracks.heard(track.id, true) ? 1 : 0;
     for (const [to, send] of strip.sends) {
-      glide(send.gain.gain, levels.sends?.[to] ?? 0);
+      const sent = levels.sends?.[to] ?? 0;
+      glide(
+        send.gain.gain,
+        send.from === strip.beforeFader ? sent * early : sent
+      );
     }
   };
 

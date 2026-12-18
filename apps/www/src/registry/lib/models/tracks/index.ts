@@ -82,6 +82,8 @@ export interface Track {
   name: string;
   /** Parameters of its own, beside the ones every track has: what its device gives, which a copy keeps. */
   parameters?: readonly ParameterDescriptor[];
+  /** A return's: what the tracks send it is taken before each one's fader, pan and switch, so a track muted still feeds it. After them otherwise. */
+  preFader?: boolean;
   /** While one track is soloed, only the soloed ones are heard. */
   soloed?: boolean;
   /** Its take lanes, in their order: what is copied from them into its lane is what it plays. */
@@ -334,8 +336,8 @@ export interface Tracks {
     name?: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
-  /** Whether a track is heard: not muted, nor in a muted group, and soloed while any is, its group's solo or that of a track in it counting as its own, unless it is a return, which plays what the soloed tracks send it. */
-  heard: (track: string) => boolean;
+  /** Whether a track is heard: not muted, nor in a muted group, and soloed while any is, its group's solo or that of a track in it counting as its own, unless it is a return, which plays what the soloed tracks send it. `beforeFader`: whether what it sends before its fader is, which its mute and its groups' let through, a solo elsewhere not. */
+  heard: (track: string, beforeFader?: boolean) => boolean;
   readonly id: string;
   /** The track a lane is of, its own, one of its take lanes and that take, or one of its automation lanes and that parameter. */
   /** What a lane takes, its track's kind: none for a lane the tracks do not have. */
@@ -364,6 +366,12 @@ export interface Tracks {
   parameters: (
     track: Pick<Track, "devices" | "kind" | "parameters">
   ) => readonly ParameterDescriptor[];
+  /** Takes what the tracks send these returns before each one's fader, pan and switch, or after them again when every one already takes it before: a return's alone. */
+  preFader: (
+    which?: Which,
+    on?: boolean,
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
   /** Deletes the tracks and their clips, a group's tracks with it, in one step: one track at least stays. */
   remove: (which?: Which, origin?: ChangeOrigin) => ModelCallResult;
   rename: (
@@ -416,7 +424,7 @@ const refuse = (error: string) => ({ error, ok: false as const });
 const TRAILING_NUMBER = / \d+$/;
 
 /** The switches, each a flag of a track that a press turns on and off. */
-type Flag = "armed" | "folded" | "muted" | "soloed";
+type Flag = "armed" | "folded" | "muted" | "preFader" | "soloed";
 
 /** A height held to `TRACK_HEIGHT`'s limits and step: a track's, a take lane's or an automation lane's. */
 export const heightOf = (height: number) => {
@@ -1167,12 +1175,12 @@ export function createTracks(options: {
     return { ok: true };
   };
 
-  const heard: Tracks["heard"] = (id) => {
+  const heard: Tracks["heard"] = (id, beforeFader = false) => {
     const track = tracks.find((each) => each.id === id);
     const around = groupsAround(tracks, id);
     const is = (flagged: "muted" | "soloed", ids: readonly string[]) =>
       tracks.some((each) => each[flagged] && ids.includes(each.id));
-    if (!track || is("muted", [id, ...around])) {
+    if (!track || (!beforeFader && is("muted", [id, ...around]))) {
       return false;
     }
     if (track.kind === "main") {
@@ -1356,6 +1364,19 @@ export function createTracks(options: {
         );
   };
 
+  const preFader: Tracks["preFader"] = (asked, on, origin = {}) => {
+    const found = which(asked);
+    if ("error" in found) {
+      return refuse(found.error);
+    }
+    const ids = found.ids.filter((id) => trackOf(id)?.kind === "return");
+    return ids.length > 0
+      ? flag("preFader", ids, on, false, origin)
+      : refuse(
+          "Only a return takes what it is sent before the fader: name a return track."
+        );
+  };
+
   const all = () => tracks.map((track) => track.id);
 
   return {
@@ -1377,6 +1398,7 @@ export function createTracks(options: {
         "mute",
         "solo",
         "arm",
+        "preFader",
         "setValue",
       ],
       call: (action, args, origin) => {
@@ -1407,6 +1429,8 @@ export function createTracks(options: {
             return fold(args[0] ?? all(), false, origin);
           case "mute":
             return mute(args[0], args[1] as boolean | undefined, origin);
+          case "preFader":
+            return preFader(args[0], args[1] as boolean | undefined, origin);
           case "setValue":
             return setValue(args[0], args[1], args[2], origin);
           case "solo":
@@ -1441,6 +1465,9 @@ export function createTracks(options: {
           kind: track.kind ?? "audio",
           muted: track.muted === true,
           name: track.name,
+          ...(track.kind === "return"
+            ? { preFader: track.preFader === true }
+            : {}),
           soloed: track.soloed === true,
           ...valuesRead(track),
         })),
@@ -1470,6 +1497,7 @@ export function createTracks(options: {
     mute,
     parameterGroups: (track) => groupsOf(track, describe),
     parameters: (track) => paramsOf(track),
+    preFader,
     remove,
     rename,
     resize,

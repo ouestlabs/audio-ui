@@ -259,3 +259,58 @@ check(
     );
   }
 );
+
+/** How loud the return plays a track sending it the tone at 0 dB, the track muted and its fader at its bottom, with the return taking its sends before the fader or after it. */
+async function returnHears(preFader: boolean) {
+  const [left] = await renderArrangement(
+    createArrangementSession({
+      context: () => null,
+      data: {
+        bpm: 120,
+        clips: [
+          { id: "tone-1", lane: "one", length: 2, source: "tone", start: 0 },
+        ],
+        length: 4,
+        sources: [TONE],
+        tracks: [
+          {
+            id: "one",
+            muted: true,
+            name: "One",
+            values: { "send:verb": 0, volume: -70 },
+          },
+          { id: "verb", kind: "return", name: "A Reverb", preFader },
+        ],
+      },
+      input: { start: () => Promise.reject(new Error("No input here.")) },
+      notes: { start: () => Promise.reject(new Error("No notes here.")) },
+      parameters: [
+        {
+          default: 0,
+          id: "volume",
+          label: "Volume",
+          max: 6,
+          min: -70,
+          step: 0.1,
+          unit: "dB",
+        },
+      ],
+    }),
+    { from: 0, rate: RATE, to: 2 }
+  );
+  return rms(left, 0.1, 0.9);
+}
+
+check(
+  "MIX-001, MIX-004 and MIX-007: a send before the fader feeds its return from a track muted and faded out, one after it does not",
+  async () => {
+    const before = await returnHears(true);
+    const after = await returnHears(false);
+    const tone = rms(TONE.channels[0], 0.1, 0.9);
+    assert(
+      Math.abs(before / tone - 1) < 1e-3,
+      `before the fader, the return plays ${before}, the tone is ${tone}`
+    );
+    assert(after < 1e-6, `after the fader, the return plays ${after}`);
+  }
+);

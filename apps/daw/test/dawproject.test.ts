@@ -121,6 +121,7 @@ const SONG: ArrangementData = {
       id: "reverb",
       kind: "return",
       name: "Reverb",
+      preFader: true,
     },
   ],
 };
@@ -160,6 +161,12 @@ describe("PRJ-008 DAWproject", () => {
       volume: -3,
     });
     expect(mainVolume).toBe(-3);
+  });
+
+  test("MIX-007: a return sent before the fader writes its sends as pre, and comes back so", () => {
+    const { read, written } = roundTrip();
+    expect(written.project).toContain('type="pre"');
+    expect(trackNamed(read.data, "Reverb")?.preFader).toBe(true);
   });
 
   test("the four devices the format describes come back with their settings; the others are said", () => {

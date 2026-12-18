@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import type { Played } from "@/lib/models/automation/played";
@@ -170,7 +171,7 @@ function StripLevel({ levels, volume }: { levels: Levels; volume: Parameter }) {
   );
 }
 
-/** A track's channel: its name, its sends, its pan, its fader beside its meter, and Solo and Mute. */
+/** A track's channel: its name, its sends (a return, whether it is sent before the fader), its pan, its fader beside its meter, and Solo and Mute. */
 function Strip({
   grouped,
   levels,
@@ -200,6 +201,10 @@ function Strip({
     () => tracks.mute(track.id, undefined, { source: "mouse" }),
     [track.id, tracks]
   );
+  const preFader = useCallback(
+    (on: boolean) => tracks.preFader(track.id, on, { source: "mouse" }),
+    [track.id, tracks]
+  );
   const volumeOf = parameters.find((each) => each.id === "volume");
   const panOf = parameters.find((each) => each.id === "pan");
   return (
@@ -221,6 +226,20 @@ function Strip({
         >
           {into}
         </span>
+      ) : null}
+      {track.kind === "return" ? (
+        <Toggle
+          aria-label={`${track.name} is sent before each track's fader`}
+          className="w-full shrink-0 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+          data-part="pre-fader"
+          onPressedChange={preFader}
+          pressed={track.preFader === true}
+          size="sm"
+          title="Pre-fader: what each track sends it is taken before its fader, pan and mute"
+          variant="outline"
+        >
+          Pre
+        </Toggle>
       ) : null}
       {sends.length > 0 ? (
         // Two knobs a row, the sends by their return's letter and then the pan, nothing clipped: a value shown while one turns goes over its neighbours.

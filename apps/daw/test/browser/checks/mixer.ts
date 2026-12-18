@@ -312,6 +312,31 @@ export const checks: Checks = {
       );
     },
 
+  "MIX-007: a return's Pre takes what each track sends it before the fader, one step of undo":
+    async (browser) => {
+      const page = await open(browser);
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const pre = page
+        .locator('[data-slot="mixer-strip"][aria-label="A Reverb"]')
+        .getByRole("button", {
+          name: "A Reverb is sent before each track's fader",
+        });
+      const pressed = () => pre.getAttribute("aria-pressed");
+      assert((await pressed()) === "false", "a return starts after the fader");
+      assert(
+        (await page
+          .locator(
+            '[data-slot="mixer-strip"][aria-label="3 Audio"] [data-part="pre-fader"]'
+          )
+          .count()) === 0,
+        "a track has no Pre of its own"
+      );
+      await pre.click();
+      assert((await pressed()) === "true", "pressed, it takes them before");
+      await page.keyboard.press("ControlOrMeta+z");
+      assert((await pressed()) === "false", "an undo takes it back");
+    },
+
   "MIX-023: a channel's pan and sends turn by a drag up and down, and a drag across moves nothing":
     async (browser) => {
       const page = await open(browser);
