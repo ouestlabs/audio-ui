@@ -12,6 +12,7 @@ import {
   punchOut as punchOutGlyph,
   record,
   skipBack,
+  stop,
 } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
@@ -146,6 +147,7 @@ const ICONS = {
   "punch-out": punchOutGlyph,
   record,
   rewind: skipBack,
+  stop,
 };
 
 const NEEDLE = {
@@ -153,6 +155,20 @@ const NEEDLE = {
     className: transportParts["transport-needle"],
     "data-slot": "transport-needle",
   },
+};
+
+/** What the play button says: Stop or Pause while it plays, as `stops` says. */
+const playLabel = (playing: boolean, stops: boolean) => {
+  if (!playing) {
+    return "Play";
+  }
+  return stops ? "Stop" : "Pause";
+};
+const playGlyph = (playing: boolean, stops: boolean) => {
+  if (!playing) {
+    return "play";
+  }
+  return stops ? "stop" : "pause";
 };
 
 /** A glyph of the transport's buttons: the metronome's with its needle, which swings while it clicks. */
@@ -417,7 +433,7 @@ export type TransportProps = Omit<
 };
 
 /**
- * A transport bar over a player: back to the start, play and pause, a loop,
+ * A transport bar over a player: back to the start, play and pause (or stop, with `stops`), a loop,
  * the position in bars, the time and a seek. Give it `player` (a native
  * `<audio>` or audio.js's `<audio-sound>` through `playerOf`, an engine of
  * your own through `usePlayer`), `tempo` and `beatsPerBar`; Space plays and
@@ -450,6 +466,7 @@ export function Transport({
         playing,
         punchIn,
         punchOut,
+        stops,
       }) => (
         <>
           <Hint
@@ -463,13 +480,13 @@ export function Transport({
             </TransportPrimitive.Rewind>
           </Hint>
           <Hint
-            label={playing ? "Pause" : "Play"}
+            label={playLabel(playing, stops)}
             shortcut={shortcuts?.play ?? "Space"}
           >
             <TransportPrimitive.Play
               className={transportParts["transport-play"]}
             >
-              {playing ? <Glyph name="pause" /> : <Glyph name="play" />}
+              <Glyph name={playGlyph(playing, stops)} />
             </TransportPrimitive.Play>
           </Hint>
           {recordable ? (

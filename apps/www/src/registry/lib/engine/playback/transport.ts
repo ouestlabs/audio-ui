@@ -128,6 +128,30 @@ export function continuesFrom(
   );
 }
 
+/** The frame of the audio clock a state next comes round its loop at, from `frame` on: never, when it does not loop. */
+function turnsAt(state: PlaybackState, frame: number): number {
+  const loop = loops(state) ? loopOf(state) : null;
+  return loop
+    ? frame + loop[1] - arrangementFrame(state, frame)
+    : Number.POSITIVE_INFINITY;
+}
+
+/**
+ * The first frame of the audio clock, from `after.at` on, where two states
+ * that both play stop playing the same: where one comes round its loop and the
+ * other does not. What a host told ahead under `before` holds until then, so a
+ * loop dragged far from the playhead leaves it all as it is (`Infinity`).
+ */
+export function partsAt(before: PlaybackState, after: PlaybackState): number {
+  if (!continuesFrom(before, after)) {
+    return after.at;
+  }
+  const one = turnsAt(before, after.at);
+  const other = turnsAt(after, after.at);
+  const same = one === other && before.loop?.[0] === after.loop?.[0];
+  return same ? Number.POSITIVE_INFINITY : Math.min(one, other);
+}
+
 /**
  * The frame of the audio clock heard at the speakers at `contextTime`, the
  * context's time of what is heard now (`getOutputTimestamp().contextTime`, or

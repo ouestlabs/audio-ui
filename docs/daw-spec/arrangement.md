@@ -16,8 +16,8 @@ Test: apps/www/src/registry/lib/engine/playback/render.test.ts "ARR-003"
 
 ### ARR-004 Edits while playing
 Adding, moving, trimming or removing a clip while playing changes what plays within one render quantum of the engine receiving it, without stopping or restarting playback.
-Status: partial: an edit is heard at once; a change of the loop or of the position while it plays clicks (#996).
-Test: none yet (#996)
+A change of the loop while it plays carries on without a break (TRN-017).
+Test: apps/daw/test/browser/run.ts "TRN-017"
 
 ### ARR-005 Files dropped on a track
 Audio files dropped on an audio track become one clip each, laid one after the other from the time under the pointer (snapped to the grid when snapping is on). While a file is carried over the track, a line with that time shows where it would land. A clip takes its file's name, without the extension.

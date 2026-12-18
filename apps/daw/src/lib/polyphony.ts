@@ -4,6 +4,7 @@ import type { NoteTiming } from "@/lib/engine/device";
 export interface VoiceEngine<Note> {
   noteOff?: (timing?: NoteTiming) => void;
   noteOn?: (note: Note, timing?: NoteTiming) => void;
+  release?: (at?: number) => void;
 }
 
 /** Notes played as chords on engines that hold one note each, every note by an id its note off gives again. */
@@ -16,7 +17,7 @@ export interface Polyphony<Note> {
    * held longest, whose note is let go first.
    */
   noteOn: (note: Note, id: string, at?: number) => void;
-  /** Lets go of every note held, as a stop does. */
+  /** Lets go of every note, as a stop does, and takes back those told to begin from `at` on. A voice that cannot lets go of the note it holds, one not begun yet as it begins. */
   release: (at?: number) => void;
 }
 
@@ -29,10 +30,9 @@ export interface Polyphony<Note> {
 export function createPolyphony<Note>(
   engines: readonly VoiceEngine<Note>[]
 ): Polyphony<Note> {
-  /** The note each voice holds, by its index, and when it came. */
-  const holding: ({ id: string; order: number } | null)[] = engines.map(
-    () => null
-  );
+  /** The note each voice holds, by its index, when it came and when it begins. */
+  const holding: ({ at?: number; id: string; order: number } | null)[] =
+    engines.map(() => null);
   let came = 0;
   const timing = (id: string, at?: number): NoteTiming =>
     at === undefined ? { id } : { at, id };
@@ -84,13 +84,17 @@ export function createPolyphony<Note>(
       engine.noteOn?.(note, timing(id, at));
       if (held?.id !== id) {
         came += 1;
-        holding[index] = { id, order: came };
+        holding[index] = { at, id, order: came };
       }
     },
     release: (at) => {
-      for (const held of holding) {
-        if (held) {
-          noteOff(held.id, at);
+      for (const [index, engine] of engines.entries()) {
+        const held = holding[index];
+        if (engine.release) {
+          engine.release(at);
+          holding[index] = null;
+        } else if (held) {
+          noteOff(held.id, at === undefined ? at : Math.max(at, held.at ?? at));
         }
       }
     },

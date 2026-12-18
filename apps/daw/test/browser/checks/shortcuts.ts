@@ -247,7 +247,7 @@ export const checks: Checks = {
       const page = await open(browser);
       const clip = await clipWithCursor(page);
       await page.keyboard.press("Shift+Space");
-      await page.getByRole("button", { name: "Pause" }).waitFor();
+      await page.getByRole("button", { name: "Stop" }).waitFor();
       await page.keyboard.press("Space");
       await page.getByRole("button", { exact: true, name: "Play" }).waitFor();
       await clip.locator("[data-slot=timeline-clip-header]").click();

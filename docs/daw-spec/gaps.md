@@ -43,7 +43,7 @@ Status: fixed in the app: a line with its time while files are carried over a la
 
 ### G-042 What the workstation on the models does not do yet
 The spec read again rule by rule at the end of #931 found rules the previous version held and this one does not: the mixer lines nothing up when a device delays its sound (MIX-012), the main output is not neutral (MIX-009), recordings are held in memory (CLP-025), and others of the mixer, the racks and the clip view. Some were hidden by tests of functions of the engine that the arrangement player does not call.
-Fix: #999 lists them, each rule's Status says what is missing. #996 is the clicks when the loop or the position changes while it plays, #997 the start marker.
+Fix: #999 lists them, each rule's Status says what is missing. The clicks when the loop or the position changed while it played (#996) and the start marker (#997) are fixed.
 Status: open.
 
 ### G-043 No return track from the Add track button

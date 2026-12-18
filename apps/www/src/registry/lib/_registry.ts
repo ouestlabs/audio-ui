@@ -215,6 +215,7 @@ const items: RegistryItem[] = [
       "@audio-ui/clip-player",
       "@audio-ui/device-library",
       "@audio-ui/drum-rack",
+      "@audio-ui/drum-synth-device",
       "@audio-ui/drum-synthesis",
       "@audio-ui/instrument-rack",
       "@audio-ui/keys-instrument",

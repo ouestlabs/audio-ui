@@ -2190,6 +2190,13 @@
         "type": "(beats: number) => number"
       },
       {
+        "default": "false",
+        "description": "Whether a press of play while it plays stops it, the position going back to where it started, as the player does it: the button says Stop, not Pause.",
+        "name": "stops",
+        "optional": true,
+        "type": "boolean"
+      },
+      {
         "default": "120",
         "description": "Beats a minute.",
         "name": "tempo",

@@ -1,5 +1,9 @@
-import type { NoteTiming } from "@/lib/engine/device";
-import { type InstrumentEngine, noiseBuffer } from "@/lib/engine/device";
+import {
+  createToldVoices,
+  type InstrumentEngine,
+  type NoteTiming,
+  noiseBuffer,
+} from "@/lib/engine/device";
 import {
   attackSeconds,
   contourCents,
@@ -39,6 +43,8 @@ export type PolySynthEngine = InstrumentEngine<PolySynthState, PolySynthNote>;
 
 interface Voice {
   amp: GainNode;
+  /** When it was let go, on the audio clock. */
+  end?: number;
   filter: BiquadFilterNode;
   frequency: number;
   id: NoteTiming["id"];
@@ -148,6 +154,7 @@ export function createPolySynthEngine(
   lfo.start();
 
   const release = (held: Voice, time: number) => {
+    held.end = time;
     const seconds = releaseSeconds(state.release);
     const elapsed = time - held.start;
     const reached = envelopeAt(state, 1, elapsed);
@@ -250,6 +257,11 @@ export function createPolySynthEngine(
     };
   };
 
+  const told = createToldVoices<Voice>(ctx, {
+    cut: (held) => held.amp.disconnect(),
+    letGo: (held, at) => release(held, at),
+  });
+
   return {
     dispose: () => {
       if (voice) {
@@ -292,8 +304,13 @@ export function createPolySynthEngine(
         return;
       }
       voice = start(note, id, time);
+      told.add(voice);
     },
     output,
+    release: (at) => {
+      told.release(when(at));
+      voice = null;
+    },
     update: (next) => {
       const previous = state;
       state = next;

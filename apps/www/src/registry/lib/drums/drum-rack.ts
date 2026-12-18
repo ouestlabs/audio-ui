@@ -99,8 +99,7 @@ interface PadPlayer {
  * let go with its note off, or else the pad's sound, through a gain as loud as
  * the velocity, ringing for its decay whatever the note's length. Every pad
  * sounds through a gain of its own, which a hit on another pad of its choke
- * group closes, and which a stop closes as each hit told after it comes. A
- * pad's chain is built when it is first played or metered, a soloed one at
+ * group closes. A pad's chain is built when it is first played or metered, a soloed one at
  * once, and the others one an idle moment after an update; `ready` builds
  * them all. Devices are made with `find`.
  */
@@ -116,8 +115,6 @@ export function createDrumRackEngine(
   const awake = new Set<string>();
   let idling = false;
   let disposed = false;
-  /** The times of the hits told to each pad's instrument and not heard yet, which a stop silences as they come. */
-  const told = new Map<string, number[]>();
   let recordings: ReadonlyMap<string, PadRecording> = new Map();
   const buffers = new WeakMap<object, AudioBuffer>();
   let pending: { gain: GainNode; time: number }[] = [];
@@ -300,7 +297,7 @@ export function createDrumRackEngine(
 
   const cancel = (time: number) => {
     for (const hit of pending) {
-      if (hit.time > time) {
+      if (hit.time >= time) {
         hit.gain.disconnect();
       }
     }
@@ -312,14 +309,6 @@ export function createDrumRackEngine(
     for (const gain of padGains.values()) {
       gain.gain.cancelScheduledValues(time);
     }
-    // An instrument's hit told for after the stop is silenced as it comes: the pad closes then, and its next hit opens it.
-    for (const [chain, times] of told) {
-      const next = Math.min(...times.filter((at) => at > time));
-      if (Number.isFinite(next)) {
-        padGains.get(chain)?.gain.setValueAtTime(0, next);
-      }
-    }
-    told.clear();
   };
 
   /** Cuts short the other pads of `chain`'s choke group at `time`. */
@@ -357,10 +346,6 @@ export function createDrumRackEngine(
           time,
           `${id}:${chain.id}`
         );
-        told.set(chain.id, [
-          ...(told.get(chain.id) ?? []).filter((at) => at > ctx.currentTime),
-          time,
-        ]);
       } else if (chain.pad.sound) {
         const gain = ctx.createGain();
         gain.gain.value = Math.min(1, velocity);

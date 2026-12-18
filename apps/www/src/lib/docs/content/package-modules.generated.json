@@ -763,6 +763,21 @@
         "kind": "const",
         "name": "NOTE_DURATION",
         "summary": "How long a note lasts when a call does not say, and the shortest and longest it may ask for, in seconds."
+      },
+      {
+        "kind": "function",
+        "name": "createToldVoices",
+        "summary": "Keeps the notes an instrument's engine is told ahead of the audio clock, so a stop or a jump can take them back."
+      },
+      {
+        "kind": "interface",
+        "name": "ToldVoice",
+        "summary": "A note an instrument's engine was told: when it begins and, once let go, when that is, on the audio clock."
+      },
+      {
+        "kind": "interface",
+        "name": "ToldVoices",
+        "summary": "The notes an engine was told and that have not ended: what its `release` lets go of and takes back."
       }
     ],
     "from": "@/lib/engine/device",
@@ -1890,6 +1905,11 @@
         "kind": "interface",
         "name": "PlaybackState",
         "summary": "What the transport does from a frame of the audio clock on."
+      },
+      {
+        "kind": "function",
+        "name": "partsAt",
+        "summary": "The first frame of the audio clock, from `after.at` on, where two states that both play stop playing the same: where one comes round its loop and the other does not."
       },
       {
         "kind": "function",

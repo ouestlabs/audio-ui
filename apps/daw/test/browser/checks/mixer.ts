@@ -187,7 +187,7 @@ export const checks: Checks = {
         playing > -30 && silent <= -60,
         `the channel that plays reads ${playing} dB, a silent one ${silent} dB`
       );
-      await page.getByRole("button", { exact: true, name: "Pause" }).click();
+      await page.getByRole("button", { exact: true, name: "Stop" }).click();
       await mainReaches(page, -55, true);
     },
 

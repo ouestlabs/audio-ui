@@ -85,6 +85,8 @@ export function transportOptionsOf(
     },
     player: playerOfTransport(transport, { length: meter.length, meter }),
     secondsAt: (beats: number) => meter.secondsAt(beats, bpm()),
+    // A transport that goes back to its start marker stops, and does not pause.
+    stops: transport.returns === true,
   };
   return {
     held: () => {

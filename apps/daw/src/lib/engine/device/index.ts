@@ -75,3 +75,4 @@ export {
   type JsonSchema,
   NOTE_DURATION,
 } from "./tools";
+export { createToldVoices, type ToldVoice, type ToldVoices } from "./voices";

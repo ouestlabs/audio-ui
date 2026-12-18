@@ -1,4 +1,8 @@
-import type { InstrumentEngine, NoteTiming } from "@/engine/device";
+import {
+  createToldVoices,
+  type InstrumentEngine,
+  type NoteTiming,
+} from "@/engine/device";
 import {
   bodyDecibels,
   decaySeconds,
@@ -26,8 +30,12 @@ export type GuitarEngine = InstrumentEngine<GuitarState, GuitarNote>;
 
 interface Voice {
   amp: GainNode;
+  /** When it was let go, on the audio clock. */
+  end?: number;
   id: NoteTiming["id"];
   source: AudioBufferSourceNode;
+  /** When the string was picked, on the audio clock. */
+  start: number;
 }
 
 /**
@@ -115,6 +123,7 @@ export function createGuitarEngine(
   bus.connect(body).connect(tone).connect(output);
 
   const release = (held: Voice, time: number) => {
+    held.end = time;
     held.amp.gain.cancelScheduledValues(time);
     held.amp.gain.setTargetAtTime(0, time, RELEASE);
     held.source.stop(time + RELEASE * 8);
@@ -142,8 +151,13 @@ export function createGuitarEngine(
       amp.disconnect();
     };
     source.start(time);
-    return { amp, id, source };
+    return { amp, id, source, start: time };
   };
+
+  const told = createToldVoices<Voice>(ctx, {
+    cut: (held) => held.amp.disconnect(),
+    letGo: (held, at) => release(held, at),
+  });
 
   return {
     dispose: () => {
@@ -167,8 +181,13 @@ export function createGuitarEngine(
         release(voice, time);
       }
       voice = pick(note, id, time);
+      told.add(voice);
     },
     output,
+    release: (at) => {
+      told.release(when(at));
+      voice = null;
+    },
     update: (next) => {
       state = next;
       smooth(output.gain, volumeGain(next.volume) * VOICE_GAIN);

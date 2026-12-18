@@ -57,6 +57,21 @@ describe("createPolyphony", () => {
     ]);
   });
 
+  test("release takes back a note told for later: each voice is asked when it can, else lets go as the note begins", () => {
+    const asked: unknown[] = [];
+    const polyphony = createPolyphony<string>([
+      { noteOff: () => asked.push("off"), release: (at) => asked.push(at) },
+    ]);
+    polyphony.noteOn("C", "a", 5);
+    polyphony.noteOff("a", 6);
+    polyphony.release(2);
+    expect(asked).toEqual(["off", 2]);
+    const { logs, polyphony: plain } = voices(1);
+    plain.noteOn("C", "a", 5);
+    plain.release(2);
+    expect(logs).toEqual([["on C a@5", "off a@5"]]);
+  });
+
   test("with no voices, a note plays nowhere", () => {
     const polyphony = createPolyphony<string>([]);
     expect(() => polyphony.noteOn("C", "a")).not.toThrow();

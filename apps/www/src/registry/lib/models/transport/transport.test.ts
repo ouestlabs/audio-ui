@@ -36,6 +36,42 @@ describe("Transport, its position", () => {
     expect(t.beat()).toBe(4);
   });
 
+  it("TRN-001 and TRN-002: returning, a stop goes back to the start marker, and resume plays on from where it stopped", () => {
+    let now = 0;
+    const t = createTransport({ clock: () => now, returns: true });
+    t.seek(2);
+    t.play();
+    now += 1;
+    t.stop();
+    expect(t.beat()).toBe(2);
+    t.play();
+    now += 1;
+    // The marker moved while it plays: the stop goes back there.
+    t.mark(8);
+    expect(t.beat()).toBe(4);
+    t.stop();
+    expect(t.beat()).toBe(8);
+    t.play({}, { resume: true });
+    expect(t.beat()).toBe(4);
+    t.stop();
+    // Moved while stopped, the position is the marker.
+    t.mark(1);
+    expect(t.beat()).toBe(1);
+    t.play();
+    expect(t.beat()).toBe(1);
+  });
+
+  it("not returning, a stop holds where it is, and a mark while it plays waits for the next play's start only when stopped", () => {
+    let now = 0;
+    const t = createTransport({ clock: () => now });
+    t.play();
+    now += 1;
+    t.mark(8);
+    t.stop();
+    expect(t.beat()).toBe(2);
+    expect(t.returns).toBe(false);
+  });
+
   it("says where its play began while it plays, and where it stands while stopped", () => {
     const { later, transport: t } = transport();
     t.seek(2);

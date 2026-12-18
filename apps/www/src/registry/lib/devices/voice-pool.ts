@@ -29,7 +29,7 @@ export interface NotePlayer {
   noteOn: (note: PlayedNote, time: number, id: string) => void;
   /** Resolves once its engines are in the graph. */
   ready: () => Promise<void>;
-  /** Lets go of every note, and takes back what starts after `time`, as a stop does. */
+  /** Lets go of every note, and takes back what starts from `time` on, as a stop does. */
   release: (time: number) => void;
 }
 
@@ -64,7 +64,8 @@ function createMonoPlayer(
 ): VoicePool {
   const engine = entry.create(ctx, values, context);
   engine.output.connect(output);
-  const held = new Set<string>();
+  /** The notes held, each with when it begins. */
+  const held = new Map<string, number>();
   return {
     dispose: () => engine.dispose(),
     entry,
@@ -74,15 +75,19 @@ function createMonoPlayer(
       }
     },
     noteOn: (note, time, id) => {
-      held.add(id);
+      held.set(id, time);
       engine.noteOn?.(noteParameters(entry, note), { at: time, id });
     },
     ready: async () => {
       await engine.ready;
     },
     release: (time) => {
-      for (const id of held) {
-        engine.noteOff?.({ at: time, id });
+      if (engine.release) {
+        engine.release(time);
+      } else {
+        for (const [id, start] of held) {
+          engine.noteOff?.({ at: Math.max(time, start), id });
+        }
       }
       held.clear();
     },

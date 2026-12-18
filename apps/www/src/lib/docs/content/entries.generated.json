@@ -44,6 +44,7 @@
       "clip-player",
       "device-library",
       "drum-rack",
+      "drum-synth-device",
       "drum-synthesis",
       "instrument-rack",
       "keys-instrument",

@@ -1,3 +1,14 @@
+/**
+ * Recordings read from pages instead of whole arrays, for sets too long to
+ * decode into memory. Every streamed recording of a context shares one pool
+ * of pages, each `pageFrames` frames of every channel; a recording's
+ * directory says which slot of the pool holds each of its pages, or -1. A
+ * loader fills slots ahead of playback (`PageCache`) and the player reads
+ * them (`streamedSample`); both can sit on either side of a worker or a
+ * worklet, since the pool and the directories may live in shared memory.
+ */
+
+/** How many frames a page holds: about 0.7 s at 48 kHz. */
 export const PAGE_FRAMES = 32_768;
 
 /** The slots every streamed recording of a context reads from. */

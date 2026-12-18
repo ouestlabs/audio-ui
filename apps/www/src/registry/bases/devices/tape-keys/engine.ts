@@ -1,5 +1,9 @@
-import type { NoteTiming } from "@/engine/device";
-import { type InstrumentEngine, noiseBuffer } from "@/engine/device";
+import {
+  createToldVoices,
+  type InstrumentEngine,
+  type NoteTiming,
+  noiseBuffer,
+} from "@/engine/device";
 import {
   speedCents,
   TAPE_KEYS_HIGHEST,
@@ -60,6 +64,8 @@ interface Voice {
   amp: GainNode;
   /** The oscillators the capstan and the speed bend: they let go of them when the voice ends. */
   bent: OscillatorNode[];
+  /** When it was let go, on the audio clock. */
+  end?: number;
   id: NoteTiming["id"];
   level: number;
   nodes: AudioNode[];
@@ -167,6 +173,7 @@ export function createTapeKeysEngine(
   }
 
   const release = (held: Voice, time: number) => {
+    held.end = time;
     held.amp.gain.cancelScheduledValues(time);
     held.amp.gain.setValueAtTime(levelAt(held, time - held.start), time);
     held.amp.gain.setTargetAtTime(0, time, RELEASE);
@@ -306,6 +313,11 @@ export function createTapeKeysEngine(
     return { amp, bent, id, level, nodes, sources, start: time, track };
   };
 
+  const told = createToldVoices<Voice>(ctx, {
+    cut: (held) => held.amp.disconnect(),
+    letGo: (held, at) => release(held, at),
+  });
+
   return {
     dispose: () => {
       for (const source of voice?.sources ?? []) {
@@ -338,8 +350,13 @@ export function createTapeKeysEngine(
         return;
       }
       voice = run(key, id, time);
+      told.add(voice);
     },
     output,
+    release: (at) => {
+      told.release(when(at));
+      voice = null;
+    },
     update: (next) => {
       state = next;
       smooth(output.gain, volumeGain(next.volume) * VOICE_GAIN);

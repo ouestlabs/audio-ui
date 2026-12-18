@@ -320,6 +320,25 @@ export interface Run {
   when: number;
 }
 
+/** Where a note ends as it is played, in beats: at the loop's end (`loopEnd`) when it is held past it, where the playback goes round. Pure. */
+export const endOfNote = (note: HeardNote, loopEnd?: number) =>
+  loopEnd !== undefined && note.start < loopEnd
+    ? Math.min(note.end, loopEnd)
+    : note.end;
+
+/**
+ * The notes of `notes` (in the order they start) held at the beat `from`,
+ * begun before it: what a play that starts there plays the rest of. Pure.
+ */
+export function notesHeldAt(
+  notes: readonly HeardNote[],
+  from: number
+): HeardNote[] {
+  return notes.filter(
+    (note) => note.start < from - NEAR && note.end > from + NEAR
+  );
+}
+
 /**
  * The notes of `notes` (in the order they start) that start in `run`, each
  * with when it starts and stops on the clock: a note held past the loop's end
@@ -346,10 +365,7 @@ export function notesInRun(
       continue;
     }
     const due = run.when + time.seconds(note.start) - run.at;
-    const end =
-      loopEnd !== undefined && note.start < loopEnd
-        ? Math.min(note.end, loopEnd)
-        : note.end;
+    const end = endOfNote(note, loopEnd);
     const start = Math.max(due, floor);
     out.push({
       note,

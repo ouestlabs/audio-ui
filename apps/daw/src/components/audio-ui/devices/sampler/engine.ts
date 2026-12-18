@@ -1,4 +1,8 @@
-import type { InstrumentEngine, NoteTiming } from "@/lib/engine/device";
+import {
+  createToldVoices,
+  type InstrumentEngine,
+  type NoteTiming,
+} from "@/lib/engine/device";
 import {
   cutoffHertz,
   releaseSeconds,
@@ -260,6 +264,8 @@ export interface SamplerEngine
 }
 
 interface Voice {
+  /** When it was let go, on the audio clock. */
+  end?: number;
   env: GainNode;
   id: NoteTiming["id"];
   source: AudioBufferSourceNode;
@@ -317,6 +323,7 @@ export function createSamplerEngine(
   const ready = fetch(initial.sample);
 
   const stop = (held: Voice, time: number, fall: number) => {
+    held.end = time;
     const elapsed = time - held.start;
     const level = held.velocity * Math.min(1, Math.max(0, elapsed / ATTACK));
     held.env.gain.cancelScheduledValues(time);
@@ -357,6 +364,18 @@ export function createSamplerEngine(
     return { env, id, source, start: time, velocity };
   };
 
+  /** Struck, a slice plays to its end; gated, it closes over the release. */
+  const letGo = (held: Voice, time: number) => {
+    held.end = time;
+    if (state.gate) {
+      stop(held, time, releaseSeconds(state.release));
+    }
+  };
+  const told = createToldVoices<Voice>(ctx, {
+    cut: (held) => held.env.disconnect(),
+    letGo,
+  });
+
   return {
     dispose: () => {
       voice?.source.stop();
@@ -373,10 +392,7 @@ export function createSamplerEngine(
       ) {
         return;
       }
-      // Struck, a slice plays to its end; gated, it closes over the release.
-      if (state.gate) {
-        stop(voice, when(at), releaseSeconds(state.release));
-      }
+      letGo(voice, when(at));
       voice = null;
     },
     noteOn: (note, { at, id } = {}) => {
@@ -385,9 +401,16 @@ export function createSamplerEngine(
         stop(voice, time, CHOKE * 4);
       }
       voice = play(note, id, time);
+      if (voice) {
+        told.add(voice);
+      }
     },
     output,
     ready,
+    release: (at) => {
+      told.release(when(at));
+      voice = null;
+    },
     update: (next) => {
       state = next;
       smooth(filter.frequency, cutoffHertz(next.cutoff));

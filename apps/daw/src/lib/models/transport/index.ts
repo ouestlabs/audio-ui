@@ -151,6 +151,8 @@ export interface Transport {
     end?: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Puts the start marker at a position: where a play starts and, on a transport that `returns`, where a stop goes back to. Stopped, the position goes there; playing, it plays on. */
+  mark: (position: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Switches the metronome: `on` given, or the other way round. */
   metronome: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** Moves the loop's edges, in beats, on or off as it is: what a time command and an undo do. */
@@ -167,11 +169,13 @@ export interface Transport {
    * Plays from the position, or from the start at the arrangement's end;
    * `endless` plays on past the end, as a recording does, until it stops.
    * With `countIn`, the count-in first when it is on: the transport waits,
-   * `counting`, and plays when it ends, from the moment it was due.
+   * `counting`, and plays when it ends, from the moment it was due. With
+   * `resume`, it plays from where the last play stopped instead, on a
+   * transport that `returns`.
    */
   play: (
     origin?: ChangeOrigin,
-    options?: { countIn?: boolean; endless?: boolean }
+    options?: { countIn?: boolean; endless?: boolean; resume?: boolean }
   ) => ModelCallResult;
   /** Where its play began while it plays, or where it stands while stopped: what a player starts from, the moment before it heard of the play included. */
   playedFrom: () => number;
@@ -181,6 +185,8 @@ export interface Transport {
     on?: unknown,
     origin?: ChangeOrigin
   ) => ModelCallResult;
+  /** Whether a stop goes back to the start marker (`createTransport`'s `returns`). */
+  readonly returns?: boolean;
   seek: (position: unknown, origin?: ChangeOrigin) => ModelCallResult;
   state: () => TransportState;
   stop: (origin?: ChangeOrigin) => ModelCallResult;
@@ -208,6 +214,8 @@ export function createTransport(
     label?: string;
     /** The song's signatures and tempo changes: positions are named in its bars and run through its tempi. */
     meter?: Pick<Meter, "get" | "signatureAt" | "subscribe"> & Places;
+    /** A stop goes back to the start marker, as an arrangement plays: where the position was put while stopped, or `mark` put it. Without it, a stop holds where it is. */
+    returns?: boolean;
     tempo?: Tempo;
   } = {}
 ): Transport {
@@ -229,6 +237,14 @@ export function createTransport(
   /** Stopped, counting in or playing: the one thing the play button, the position and the count-in read. */
   let run: TransportRun = STOPPED;
   let anchor = { beat: 0, time: clock() };
+  /** The start marker, and where the last play stopped. */
+  let marker = 0;
+  let stoppedAt = 0;
+  /** Where a stop at `at` leaves the position. */
+  const stopsAt = (at: number) => {
+    stoppedAt = at;
+    return options.returns ? marker : at;
+  };
   let loop: Loop = { end: signature.beatsPerBar * 4, on: false, start: 0 };
   let punch: Punch = { in: false, out: false };
   let metronome = false;
@@ -337,7 +353,7 @@ export function createTransport(
       watchEnd();
       return;
     }
-    anchor = { beat: end, time: clock() };
+    anchor = { beat: run.endless ? end : stopsAt(end), time: clock() };
     run = runAtEnd(run);
     emit({ reason: "end", source: "programmatic" }, "end");
   };
@@ -425,10 +441,13 @@ export function createTransport(
 
   const play = (
     origin: ChangeOrigin = {},
-    how: { countIn?: boolean; endless?: boolean } = {}
+    how: { countIn?: boolean; endless?: boolean; resume?: boolean } = {}
   ) => {
     const was = run;
     const endless = how.endless === true;
+    if (was.kind === "stopped" && how.resume) {
+      anchor = { ...anchor, beat: stoppedAt };
+    }
     // Played from the end, it starts again from the start; endless, from where it is.
     const end = endless ? undefined : endOf();
     const from =
@@ -457,7 +476,7 @@ export function createTransport(
       run = STOPPED;
       emit(origin, "stop");
     } else if (run.kind === "playing") {
-      anchor = { beat: beat(), time: clock() };
+      anchor = { beat: stopsAt(beat()), time: clock() };
       run = STOPPED;
       emit(origin, "stop");
     }
@@ -474,7 +493,7 @@ export function createTransport(
     const end = endOf();
     if (run.kind === "playing" && end !== undefined && now >= end - AT_END) {
       // Past the end already, as a recording goes: it stops there, where it is.
-      anchor = { beat: now, time: clock() };
+      anchor = { beat: stopsAt(now), time: clock() };
       run = STOPPED;
       emit(origin, "stop");
     } else {
@@ -529,9 +548,23 @@ export function createTransport(
     if (to === undefined) {
       return { error: positionError(position), ok: false as const };
     }
+    if (run.kind === "stopped") {
+      marker = to;
+    }
     anchor = { beat: to, time: clock() };
     begin(origin, "seek");
     return where();
+  };
+
+  const mark = (position: unknown, origin: ChangeOrigin = {}) => {
+    const to = parse(position);
+    if (to === undefined) {
+      return { error: positionError(position), ok: false as const };
+    }
+    marker = to;
+    return run.kind === "stopped" && to !== anchor.beat
+      ? seek(to, origin)
+      : where();
   };
 
   const setLoop = (
@@ -754,6 +787,8 @@ export function createTransport(
     id: options.id ?? "transport",
     label: options.label ?? "Transport",
     loop: setLoop,
+    mark,
+    returns: options.returns === true,
     metronome: setMetronome,
     moveLoop,
     nameOf,

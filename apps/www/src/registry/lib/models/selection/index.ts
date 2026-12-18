@@ -103,7 +103,8 @@ const SAME_PLACE = 1e-6;
  * What is selected in an arrangement, with no framework and no DOM: the
  * insert marker, a stretch of time through the tracks, or clips, which are the
  * sequence's own. One takes the place of the other, whoever selects: a person
- * on the lanes or an agent. Stopped, the transport waits at the insert marker.
+ * on the lanes or an agent. The insert marker is the transport's start marker:
+ * stopped, the transport waits there.
  * The marker and a stretch of time are on the tracks, or on the automation
  * lanes shown, never on both: what is drawn on a lane is that lane's.
  */
@@ -119,7 +120,8 @@ export function createSelection(options: {
   points?: Sequence;
   /** The clips, and their tracks. */
   sequence: Sequence;
-  transport?: Pick<Transport, "seek" | "state">;
+  transport?: Pick<Transport, "seek" | "state"> &
+    Partial<Pick<Transport, "mark">>;
 }): Selection {
   const { places, points, sequence, transport } = options;
   const { nameOf, parse } = places;
@@ -194,10 +196,13 @@ export function createSelection(options: {
     source: origin.source ?? ("programmatic" as Source),
   });
 
-  /** The transport waits where the marker is; playing, it plays on. */
+  /** The transport's start marker is the insert marker: stopped, it waits there; playing, it plays on, and starts there next. */
   const bringTransport = (origin: ChangeOrigin) => {
-    if (transport && !transport.state().playing) {
-      transport.seek(value.marker, { reason: "marker", source: origin.source });
+    const told = { reason: "marker", source: origin.source };
+    if (transport?.mark) {
+      transport.mark(value.marker, told);
+    } else if (transport && !transport.state().playing) {
+      transport.seek(value.marker, told);
     }
   };
 

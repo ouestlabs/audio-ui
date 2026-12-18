@@ -529,6 +529,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter; the pl
 | `defaultRecording` | `boolean` | `false` | Whether it records at first. |
 | `onRecordingChange` | `(recording, details) => void` | | The record button was pressed. |
 | `recordWaiting` | `boolean` | `false` | Whether the recording asked waits to begin: the record button blinks. |
+| `stops` | `boolean` | `false` | Whether a press of play while it plays stops it, the player going back to where it started: the button says Stop, not Pause. |
 
 ### What a change reports
 
@@ -537,7 +538,7 @@ Each change gets the new value and `details`: a `reason` (`"press"`, or `"impera
 ### States to style from
 
 - On the Root and every button: `data-playing`, `data-loop`, `data-metronome`, `data-count-in`, `data-counting`, `data-punch-in`, `data-punch-out`, `data-automation-arm`, `data-recording` and `data-record-waiting`, each while it is so.
-- On a switch: `aria-pressed`. On Play: its `aria-label`, Play or Pause.
+- On a switch: `aria-pressed`. On Play: its `aria-label`, Play, then Pause, or Stop with `stops`.
 - On the metronome, while it clicks: `--transport-swing`, the angle its needle leans to on the beat.
 - On the seek: `--transport-played`, how much of the sound is played, a percentage, to fill its track to.
 

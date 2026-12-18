@@ -1,4 +1,8 @@
-import type { InstrumentEngine, NoteTiming } from "@/lib/engine/device";
+import {
+  createToldVoices,
+  type InstrumentEngine,
+  type NoteTiming,
+} from "@/lib/engine/device";
 import {
   driveGain,
   type ElectricPianoNote,
@@ -30,6 +34,8 @@ export type ElectricPianoEngine = InstrumentEngine<
 
 interface Voice {
   amp: GainNode;
+  /** When it was let go, on the audio clock. */
+  end?: number;
   id: NoteTiming["id"];
   /** The level it was struck at. */
   level: number;
@@ -112,6 +118,7 @@ export function createElectricPianoEngine(
   };
 
   const release = (held: Voice, time: number, fall: number) => {
+    held.end = time;
     held.amp.gain.cancelScheduledValues(time);
     held.amp.gain.setValueAtTime(levelAt(held, time), time);
     held.amp.gain.setTargetAtTime(0, time, fall);
@@ -166,6 +173,11 @@ export function createElectricPianoEngine(
     return { amp, id, level, oscillators, ring, start: time };
   };
 
+  const told = createToldVoices<Voice>(ctx, {
+    cut: (held) => held.amp.disconnect(),
+    letGo: (held, at) => release(held, at, RELEASE / 3),
+  });
+
   return {
     dispose: () => {
       if (voice) {
@@ -194,8 +206,13 @@ export function createElectricPianoEngine(
         release(voice, time, RESTRIKE);
       }
       voice = strike(note, id, time);
+      told.add(voice);
     },
     output,
+    release: (at) => {
+      told.release(when(at));
+      voice = null;
+    },
     update: (next) => {
       state = next;
       smooth(output.gain, volumeGain(next.volume));
