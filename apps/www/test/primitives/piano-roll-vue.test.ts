@@ -34,6 +34,16 @@ pianoRollSuite("Vue", async (tree) => {
               h(PianoRoll.Velocity, { note } as never),
           }),
         ]),
+        h(PianoRoll.VelocityLane, { level: "chance" }, () => [
+          h(PianoRoll.VelocityResizeHandle, {
+            "aria-label": "Resize chance lane",
+            level: "chance",
+          }),
+          h(PianoRoll.Notes, null, {
+            default: ({ note }: { note: never }) =>
+              h(PianoRoll.Velocity, { level: "chance", note } as never),
+          }),
+        ]),
       ]),
   });
   app.mount(container);

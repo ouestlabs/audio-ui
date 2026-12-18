@@ -283,7 +283,13 @@ export function keyCalls(controller: PianoRollController) {
 export interface VelocityProps extends NoteRef {
   getAriaValueText?: (velocity: number) => string;
   level?: NoteLevel;
+  /** What the bar is known by, its level and its note (`barKey`): a velocity bar and a chance bar of one note are two parts. The adapters write it. */
+  value?: string;
 }
+
+/** What a bar of a lane is known by: its level and its note, so that the bars of two lanes never share a part. */
+export const barKey = (level: NoteLevel | undefined, note: NoteId) =>
+  `${level ?? "velocity"}:${note}`;
 
 export interface VelocityLaneProps extends PartProps {
   level?: NoteLevel;
@@ -1120,7 +1126,12 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             );
           },
         },
-        props: { getAriaValueText: "value", level: "string", note: "key" },
+        props: {
+          getAriaValueText: "value",
+          level: "string",
+          note: "string",
+          value: "string",
+        },
         state: (
           state: PianoRollState,
           { props }: { props: VelocityProps }
@@ -1194,7 +1205,12 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }
           },
         },
-        props: { getAriaValueText: "value", level: "string", note: "key" },
+        props: {
+          getAriaValueText: "value",
+          level: "string",
+          note: "string",
+          value: "string",
+        },
       }),
       // A lane for the notes' velocities, or their chances: a press between the bars paints in draw mode.
       "velocity-lane": slot({
@@ -1239,7 +1255,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }
           },
         },
-        props: { level: "string" },
+        props: { level: "key" },
         state: (
           state: PianoRollState,
           { props }: { props: VelocityLaneProps }
@@ -1274,7 +1290,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }
           },
         },
-        props: { level: "string" },
+        props: { level: "key" },
         state: (state: PianoRollState, { api, props }) => ({
           ...publicOf(state),
           level: props.level ?? "velocity",

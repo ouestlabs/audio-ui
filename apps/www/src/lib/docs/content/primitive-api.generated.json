@@ -1109,21 +1109,22 @@
         "props": {
           "getAriaValueText": "value",
           "level": "string",
-          "note": "key"
+          "note": "string",
+          "value": "string"
         }
       },
       {
         "element": "div",
         "name": "VelocityLane",
         "props": {
-          "level": "string"
+          "level": "key"
         }
       },
       {
         "element": "button",
         "name": "VelocityResizeHandle",
         "props": {
-          "level": "string"
+          "level": "key"
         }
       }
     ],

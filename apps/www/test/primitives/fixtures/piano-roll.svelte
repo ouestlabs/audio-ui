@@ -40,4 +40,17 @@ let { tree }: { tree: Record<string, any> } = $props();
       {/snippet}
     </PianoRoll.Notes>
   </PianoRoll.VelocityLane>
+  <PianoRoll.VelocityLane level="chance">
+    <PianoRoll.VelocityResizeHandle
+      aria-label="Resize chance lane"
+      level="chance"
+    />
+    <PianoRoll.Notes>
+      {#snippet children(
+        note
+      )}
+        <PianoRoll.Velocity level="chance" {note} />
+      {/snippet}
+    </PianoRoll.Notes>
+  </PianoRoll.VelocityLane>
 </PianoRoll.Root>

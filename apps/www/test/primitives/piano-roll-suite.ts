@@ -9,6 +9,7 @@ import { key, mockRect, pointer } from "./helpers.ts";
  */
 
 interface Note {
+  chance?: number;
   id: number | string;
   length: number;
   pitch: number;
@@ -138,6 +139,9 @@ async function render(mount: MountPianoRoll, options: PianoRollOptions = {}) {
     selections,
   };
 }
+
+/** A bar of a velocity lane, to find in one lane of several. */
+const VELOCITY_BAR = '[data-slot="piano-roll-velocity"]';
 
 const styleOf = (element: HTMLElement | undefined) =>
   element?.getAttribute("style") ?? "";
@@ -400,13 +404,47 @@ export function pianoRollSuite(framework: string, mount: MountPianoRoll) {
       const p = await render(mount, {
         defaultValue: [{ ...NOTES[0], velocity: 0.5 }, NOTES[1]],
       });
-      const bars = p.all("velocity");
+      const bars = [...p.lane.querySelectorAll<HTMLElement>(VELOCITY_BAR)];
       expect(bars).toHaveLength(2);
       expect(styleOf(bars[0])).toContain("--piano-roll-level: 0.5");
       const input = bars[0]?.querySelector("input") as HTMLInputElement;
       expect(input.getAttribute("aria-valuetext")).toBe("50%");
       await p.act(() => key(input, "ArrowUp"));
       expect(p.changes.at(-1)?.[0][0]?.velocity).toBeGreaterThan(0.5);
+      p.unmount();
+    });
+
+    test("a chance lane beside the velocity lane has bars of its own: each reads and sets its own level", async () => {
+      const p = await render(mount, {
+        defaultValue: [{ ...NOTES[0], chance: 0.25, velocity: 0.5 }, NOTES[1]],
+      });
+      const [velocityLane, chanceLane] = p.all("velocityLane");
+      const velocityBar =
+        velocityLane?.querySelector<HTMLElement>(VELOCITY_BAR);
+      const chanceBar = chanceLane?.querySelector<HTMLElement>(VELOCITY_BAR);
+      expect(styleOf(velocityBar ?? undefined)).toContain(
+        "--piano-roll-level: 0.5"
+      );
+      expect(styleOf(chanceBar ?? undefined)).toContain(
+        "--piano-roll-level: 0.25"
+      );
+      await p.act(() =>
+        key(velocityBar?.querySelector("input") as HTMLElement, "ArrowUp")
+      );
+      const [raised] = p.changes.at(-1)?.[0] ?? [];
+      expect(raised?.velocity).toBeGreaterThan(0.5);
+      expect(raised?.chance).toBe(0.25);
+      await p.act(() =>
+        key(chanceBar?.querySelector("input") as HTMLElement, "ArrowUp")
+      );
+      const [likelier] = p.changes.at(-1)?.[0] ?? [];
+      expect(likelier?.chance).toBeGreaterThan(0.25);
+      expect(likelier?.velocity).toBe(raised?.velocity);
+      expect(
+        p
+          .all("velocityResizeHandle")
+          .map((handle) => handle.getAttribute("aria-label"))
+      ).toStrictEqual(["Resize velocity lane", "Resize chance lane"]);
       p.unmount();
     });
 
