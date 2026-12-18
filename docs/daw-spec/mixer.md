@@ -4,8 +4,7 @@ What each track does to its sound on the way to the main output, the sends and t
 
 ### MIX-001 Signal flow
 In a track, the clips (or the instrument) feed the device chain, left to right, then the volume, then the pan, then the track activator, then the track's output. A send set to post-fader taps the signal after the activator; one set to pre-fader taps it before the pan, the volume and the activator.
-Status: partial: every send is after the fader (#999).
-Test: apps/www/src/registry/lib/models/tracks/tracks.test.ts "each send is heard as a gain after the fader"; apps/daw/test/browser/run.ts "MIX-001"
+Test: apps/www/src/registry/lib/models/tracks/tracks.test.ts "each send is heard as a gain after the fader"; apps/daw/test/browser/run.ts "MIX-001"; apps/www/test/browser/arrangement-render.check.ts "MIX-001, MIX-004 and MIX-007"
 
 ### MIX-002 Volume
 The volume runs from silence to +6 dB, 0 dB by default; a double-click sets it back to 0 dB. A track's volume and pan are its mixer channel's: its header in the arrangement keeps its name, solo, mute and arm. Each send knob is labeled with its return's letter, and the pan knob with Pan.
@@ -19,8 +18,7 @@ Test: apps/www/src/registry/lib/engine/playback/mixer.test.ts "MIX-003"; apps/ww
 ### MIX-004 Track activator
 A track switched off sends nothing to its output and nothing through its post-fader sends; its pre-fader sends still feed their returns.
 Deviation: the reference's activator is a numbered button, lit while the track is on, and it has no mute. Here the switch is a Mute (M), lit while the track is muted: the same effect in the opposite sense, kept because the header's and the mixer's Solo, Mute and Arm are one group of switches.
-Status: partial: there is no pre-fader send (#999).
-Test: apps/www/src/registry/lib/models/player/playback.test.ts "is its volume as a gain, nothing when it is not heard"
+Test: apps/www/src/registry/lib/models/player/playback.test.ts "is its volume as a gain, nothing when it is not heard"; apps/www/test/browser/arrangement-render.check.ts "MIX-001, MIX-004 and MIX-007"
 
 ### MIX-005 Solo
 Soloing a track silences every track that is not soloed and that does not feed a soloed one. One track is soloed at a time; Cmd adds a track to the solo. Soloed tracks keep their pan.
@@ -32,10 +30,9 @@ Checked against the reference: solo in place is on by default (OBS-005).
 Test: apps/www/src/registry/lib/engine/playback/mixer.test.ts "MIX-006"
 
 ### MIX-007 Sends
-Each track has a send per return track, from silence to +6 dB, silent by default, after the fader.
+Each track has a send per return track, from silence to +6 dB, silent by default, after the fader. A return's Pre switch, in its channel, takes what every track sends it before their faders instead, one step of undo, kept with the project and in a DAWproject's sends.
 Deviation: the reference's sends stop at 0.0 dB, and start at -inf (OBS-004).
-Status: partial: no pre-fader send (#999).
-Test: apps/www/src/registry/lib/models/tracks/tracks.test.ts "each send is heard as a gain after the fader"
+Test: apps/www/src/registry/lib/models/tracks/tracks.test.ts "each send is heard as a gain after the fader"; apps/www/src/registry/lib/models/tracks/tracks.test.ts "MIX-004 and MIX-007"; apps/daw/test/browser/run.ts "MIX-007"; apps/daw/test/dawproject.test.ts "MIX-007"; apps/www/test/browser/arrangement-render.check.ts "MIX-001, MIX-004 and MIX-007"
 
 ### MIX-008 Return tracks
 A return track has a device chain, a volume, a pan, an activator and a solo, and plays no clips. Its own sends are off until turned on, so nothing feeds back by default.

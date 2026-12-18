@@ -245,7 +245,7 @@ const sendVolumeId = (track: string, to: string) =>
 function writeTrack(
   track: Track,
   role: Role,
-  returns: readonly string[],
+  returns: readonly Pick<Track, "id" | "preFader">[],
   report: string[],
   inner: readonly string[] = []
 ): string {
@@ -260,7 +260,7 @@ function writeTrack(
     return written ? [written] : [];
   });
   const sends = returns.filter(
-    (to) => (values[sendId(to)] ?? SEND_OFF) > SEND_OFF
+    (to) => (values[sendId(to.id)] ?? SEND_OFF) > SEND_OFF
   );
   let destination: string | undefined;
   if (role !== "master") {
@@ -294,15 +294,15 @@ function writeTrack(
                 element(
                   "Send",
                   {
-                    destination: channelId(to),
-                    id: `send-${track.id}-${to}`,
-                    type: "post",
+                    destination: channelId(to.id),
+                    id: `send-${track.id}-${to.id}`,
+                    type: to.preFader ? "pre" : "post",
                   },
                   [
                     real(
                       "Volume",
-                      sendVolumeId(track.id, to),
-                      gainOf(values[sendId(to)] ?? SEND_OFF),
+                      sendVolumeId(track.id, to.id),
+                      gainOf(values[sendId(to.id)] ?? SEND_OFF),
                       "linear",
                       { max: 2, min: 0 }
                     ),
@@ -614,12 +614,11 @@ export function writeDawproject(
     (track) => track.kind !== "return" && track.kind !== "main"
   );
   const ids = new Set(played.map((track) => track.id));
-  const returnIds = returns.map((track) => track.id);
   const nested = (track: Track): string =>
     writeTrack(
       track,
       track.kind === "group" ? "submix" : "regular",
-      returnIds,
+      returns,
       report,
       played.filter((each) => each.group === track.id).map(nested)
     );
@@ -1107,6 +1106,10 @@ function readSends(
   for (const send of sends) {
     const to = byChannel.get(send.getAttribute("destination") ?? "");
     if (to?.kind === "return") {
+      // The format says it of each send; here a return takes all it is sent one way, so one sent before the fader makes it so.
+      if (send.getAttribute("type") === "pre") {
+        Object.assign(to, { preFader: true });
+      }
       const volume = kid(send, "Volume");
       values[sendId(to.id)] = round(decibelsOf(valueIn(volume, "linear") ?? 0));
       const id = volume?.getAttribute("id");

@@ -908,7 +908,7 @@ export const audioUi: RegistryItem[] = [
     categories: ["mixer", "fader", "meter", "knob"],
     dependencies: [],
     description:
-      "A mixing console over the models: a channel for each track, then each return, with its sends, its pan, its fader beside its meter, and Solo and Mute, and the main channel at the right. Each control sets where the track holds the parameter, a drag one step of undo, and follows it, so an undo or an agent moves it too.",
+      "A mixing console over the models: a channel for each track, then each return, with its sends, a return's Pre switch, its pan, its fader beside its meter, and Solo and Mute, and the main channel at the right. Each control sets where the track holds the parameter, a drag one step of undo, and follows it, so an undo or an agent moves it too.",
     files: [
       {
         path: "audio-ui/panels/mixer.tsx",
@@ -921,6 +921,7 @@ export const audioUi: RegistryItem[] = [
       "@audio-ui/knob",
       "@audio-ui/meter",
       "@audio-ui/timeline",
+      "@shadcn/toggle",
       "@shadcn/toggle-group",
     ],
     type: "registry:ui",

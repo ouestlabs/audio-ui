@@ -665,4 +665,25 @@ describe("return tracks and the sends to them", () => {
       mixAt(off ?? { id: "drums" }, parameters, () => [], true, 0).sends?.verb
     ).toBe(0);
   });
+
+  it("MIX-004 and MIX-007: take a return's sends before the fader, which a mute lets through and a solo elsewhere does not", () => {
+    const { tracks } = withReturn();
+    expect(tracks.preFader("drums").ok).toBe(false);
+    expect(tracks.preFader("A Reverb")).toMatchObject({
+      ok: true,
+      preFader: true,
+    });
+    expect(tracks.trackOf("verb")?.preFader).toBe(true);
+    expect(
+      tracks.agent.call("preFader", ["A Reverb", false], AGENT)
+    ).toMatchObject({
+      preFader: false,
+    });
+    tracks.mute("drums", true);
+    expect(tracks.heard("drums")).toBe(false);
+    expect(tracks.heard("drums", true)).toBe(true);
+    tracks.add("Bass");
+    tracks.solo("Bass", true);
+    expect(tracks.heard("drums", true)).toBe(false);
+  });
 });
