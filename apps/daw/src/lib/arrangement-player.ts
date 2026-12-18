@@ -170,6 +170,8 @@ interface PlacedDevice {
   dispose: () => void;
   /** Resolves once its engines are in the graph. */
   ready: () => Promise<unknown>;
+  /** Where the key it listens to goes in, on a device that takes a sidechain. */
+  sidechain?: AudioNode;
   update: (device: TrackDevice) => void;
 }
 
@@ -267,6 +269,7 @@ function placeEffect(
     input: engine.input,
     output: engine.output,
     ready: () => engine.ready ?? Promise.resolve(true),
+    sidechain: engine.sidechain,
     update: (next) =>
       engine.update(found.device.sanitize(next.state) as AnyDeviceState),
   };
@@ -791,6 +794,34 @@ export function createArrangementPlayer(models: {
     }
   };
 
+  /** The keys connected: the sound of a strip before its fader into a device's sidechain. */
+  let keyed: { from: Strip; to: AudioNode }[] = [];
+  /** Each device that listens to another track hears that track's sound after its devices, before its volume and switch (MIX-026): again when a strip is made anew. */
+  const rekey = () => {
+    const wanted = tracks.get().flatMap((track) =>
+      (track.devices ?? []).flatMap((each) => {
+        const from = each.key === undefined ? undefined : strips.get(each.key);
+        const to = strips.get(track.id)?.engines.get(each.id)?.sidechain;
+        return from && to && each.key !== track.id ? [{ from, to }] : [];
+      })
+    );
+    const same = (one: (typeof keyed)[number], other: (typeof keyed)[number]) =>
+      one.from === other.from && one.to === other.to;
+    // A strip dropped took its connections with it.
+    const live = new Set(strips.values());
+    for (const old of keyed) {
+      if (live.has(old.from) && !wanted.some((each) => same(each, old))) {
+        old.from.beforeFader.disconnect(old.to);
+      }
+    }
+    for (const each of wanted) {
+      if (!keyed.some((old) => same(old, each))) {
+        each.from.beforeFader.connect(each.to);
+      }
+    }
+    keyed = wanted;
+  };
+
   // What each track's automation can move, read again when its points, its hands or the tracks change.
   let moved = new Map<string, PlayedParameters>();
   const playedOf = (track: Track): PlayedParameters => {
@@ -897,6 +928,7 @@ export function createArrangementPlayer(models: {
     wire(ctx);
     remeter();
     retune(list);
+    rekey();
     patch();
     compensate(ctx);
   };

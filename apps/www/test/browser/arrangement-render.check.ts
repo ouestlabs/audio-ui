@@ -1,4 +1,5 @@
 import type { AudioSource, MidiSource } from "@/models/sources";
+import { duckerDevice } from "@/registry/bases/devices/ducker/device";
 import { limiterDevice } from "@/registry/bases/devices/limiter/device";
 import { renderArrangement } from "@/registry/lib/arrangement/arrangement-player";
 import { createArrangementSession } from "@/registry/lib/arrangement/arrangement-session";
@@ -312,5 +313,62 @@ check(
       `before the fader, the return plays ${before}, the tone is ${tone}`
     );
     assert(after < 1e-6, `after the fader, the return plays ${after}`);
+  }
+);
+
+/** How loud a pad plays the tone through a ducker, before a muted kick comes in and while it plays, with the ducker keyed from the kick or from its own sound. */
+async function duckedBy(key: string | undefined) {
+  const [left] = await renderArrangement(
+    createArrangementSession({
+      context: () => null,
+      data: {
+        bpm: 120,
+        clips: [
+          { id: "pad-1", lane: "pad", length: 2, source: "tone", start: 0 },
+          { id: "kick-1", lane: "kick", length: 1, source: "tone", start: 1 },
+        ],
+        length: 4,
+        sources: [TONE],
+        tracks: [
+          {
+            devices: [
+              {
+                device: "audioui.ducker",
+                id: "ducker",
+                ...(key ? { key } : {}),
+                state: {
+                  ...duckerDevice.defaults(),
+                  enabled: true,
+                  thresholdDb: -30,
+                },
+              },
+            ],
+            id: "pad",
+            name: "Pad",
+          },
+          { id: "kick", muted: true, name: "Kick" },
+        ],
+      },
+      input: { start: () => Promise.reject(new Error("No input here.")) },
+      notes: { start: () => Promise.reject(new Error("No notes here.")) },
+    }),
+    { from: 0, rate: RATE, to: 2 }
+  );
+  return { alone: rms(left, 0.2, 0.45), keyed: rms(left, 0.75, 0.95) };
+}
+
+check(
+  "MIX-026: a ducker keyed from a muted kick turns its pad down while the kick plays, and follows its own sound with no key",
+  async () => {
+    const keyed = await duckedBy("kick");
+    const own = await duckedBy(undefined);
+    assert(
+      keyed.keyed < keyed.alone * 0.6,
+      `keyed from the kick, the pad plays ${keyed.alone} before it and ${keyed.keyed} under it`
+    );
+    assert(
+      Math.abs(own.keyed / own.alone - 1) < 0.05,
+      `with no key, the pad plays ${own.alone} then ${own.keyed}`
+    );
   }
 );

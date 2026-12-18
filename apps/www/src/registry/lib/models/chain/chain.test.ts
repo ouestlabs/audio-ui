@@ -31,6 +31,13 @@ const LIBRARY: Record<string, ChainDeviceDescription> = {
       threshold: Math.min(0, Math.max(-60, Number(state.threshold ?? -18))),
     }),
   },
+  "audioui.ducker": {
+    defaults: () => ({ depth: 12 }),
+    instrument: false,
+    name: "Ducker",
+    sanitize: (state) => ({ depth: Number(state.depth ?? 12) }),
+    sidechain: true,
+  },
   "audioui.poly-synth": {
     defaults: () => ({ cutoff: 2000 }),
     instrument: true,
@@ -146,6 +153,24 @@ describe("the device chains of the tracks", () => {
       "compressor-2",
     ]);
     expect(chains.add("Keys", "audioui.nothing").ok).toBe(false);
+  });
+
+  it("MIX-026: a device that takes a sidechain listens to another track of clips, one step of undo", () => {
+    const { chains, history } = setup();
+    chains.add("keys", "audioui.ducker");
+    chains.add("keys", "audioui.compressor");
+    expect(chains.keys("keys").map((track) => track.id)).toEqual(["drums"]);
+    expect(chains.keyFrom("keys", "ducker-1", "Drums", AGENT).ok).toBe(true);
+    expect(chains.devices("keys")[0]?.key).toBe("drums");
+    expect(chains.keyFrom("keys", "ducker-1", "Keys").ok).toBe(false);
+    expect(chains.keyFrom("keys", "compressor-2", "drums").ok).toBe(false);
+    expect(chains.agent.read()).toMatchObject({
+      tracks: [{}, { devices: [{ key: "Drums" }, {}] }],
+    });
+    chains.keyFrom("keys", "ducker-1");
+    expect(chains.devices("keys")[0]?.key).toBeUndefined();
+    history.undo();
+    expect(chains.devices("keys")[0]?.key).toBe("drums");
   });
 
   it("make a drum rack with its starting kit, three pads", () => {

@@ -9,7 +9,10 @@ import {
   open,
   placeOn,
   showClip,
+  showDevices,
+  songWith,
   times,
+  waitSaved,
 } from "../helpers";
 
 export const checks: Checks = {
@@ -312,6 +315,40 @@ export const checks: Checks = {
           .getAttribute("aria-selected")) === "true",
         "a drag shows no devices"
       );
+    },
+
+  "MIX-026: a ducker's Key from list offers the other tracks of clips, and the track picked is kept with the project, one step of undo":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({
+          "track-2": [{ device: "audioui.ducker", id: "ducker", state: {} }],
+        }),
+      });
+      await showDevices(page, "4 Audio");
+      await page
+        .getByRole("button", { name: "Key from: its own sound" })
+        .click();
+      const offered = await page
+        .getByRole("menu", { name: "Key from" })
+        .getByRole("menuitemradio")
+        .allTextContents();
+      assert(
+        offered.join() === "Its own sound,1 MIDI,2 MIDI,3 Audio",
+        `the list offers ${offered.join()}`
+      );
+      const own = page.getByRole("button", { name: "Key from: its own sound" });
+      const keyed = page.getByRole("button", { name: "Key from: 3 Audio" });
+      await page.getByRole("menuitemradio", { name: "3 Audio" }).click();
+      await keyed.waitFor();
+      await page.keyboard.press("ControlOrMeta+z");
+      await own.waitFor();
+      await own.click();
+      await page.getByRole("menuitemradio", { name: "3 Audio" }).click();
+      await keyed.waitFor();
+      await waitSaved(page);
+      await open(browser, { shared: page });
+      await showDevices(page, "4 Audio");
+      await keyed.waitFor();
     },
 
   "MIX-022: a track's header meters what its channel plays, and a muted one reads nothing":

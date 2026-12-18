@@ -221,6 +221,7 @@ export function describeDevice(id: string): ChainDeviceDescription | undefined {
       name: found.device.name,
       parameters: found.device.parameters,
       sanitize: (state) => found.device.sanitize(state) as AnyDeviceState,
+      sidechain: found.device.sidechain,
     }
   );
 }
