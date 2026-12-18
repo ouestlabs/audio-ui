@@ -4,7 +4,7 @@ How the notes of MIDI clips reach the instruments. Editing notes is the piano ro
 
 ### MID-001 Notes go to the track's instrument
 Each MIDI track plays its notes through the instrument of its device chain. A MIDI track with no instrument plays nothing.
-Test: apps/daw/test/midi.test.ts "MID-001"
+Test: apps/daw/test/browser/run.ts "REC-002"
 
 ### MID-007 The roll's keyboard
 The keys down the side of the piano roll are black and white, and a pressed key takes the accent color, the pointer still over it.
@@ -24,30 +24,31 @@ Test: apps/www/src/registry/lib/engine/playback/transport.test.ts "MID-002"
 
 ### MID-003 Chase
 Playback started inside a note plays that note from there to its end.
-Test: apps/www/test/arrangement-playback.test.ts "MID-003"
+Status: planned (#999): a play started inside a note does not play it.
+Test: none yet (#999)
 
 ### MID-004 Notes that do not play
 A muted note, or one of a deactivated clip, plays nothing. A note's chance is rolled once per pass, and its velocity strays by its deviation.
-Test: apps/www/test/arrangement-playback.test.ts "MID-004"
+Test: apps/www/src/registry/lib/models/player/playback.test.ts "plays no deactivated note"; apps/www/src/registry/lib/models/player/playback.test.ts "puts each clip's notes where it is"
 
 ### MID-005 Stop and jump release the notes
 A stop or a jump ends every sounding note at once, through its instrument's release.
-Test: apps/www/test/arrangement-playback.test.ts "MID-005"
+Test: none yet (#999)
 
 ### MID-006 Looped MIDI clips
 A looped MIDI clip plays the notes of its loop on every pass, each pass on the arrangement's frames.
-Test: apps/www/test/arrangement.test.ts (playedNotes)
+Test: apps/www/src/registry/lib/models/sources/sources.test.ts "past its loop's end plays the loop again and again"
 
 ### MID-010 A clip's scale
 A MIDI clip's Scale menu, in the bar over its notes, picks a root and a scale and turns it on: on, the roll marks the scale's rows and Fold keeps those rows as well as the ones with notes. Its menu offers the three keys the song is likeliest in, read from every MIDI clip but the drums' and from the sound of every audio clip, moved by its transposition: one picked sets the scale and turns it on. The clip keeps its scale, lit again each time it is shown and kept with the project, and a consolidated clip takes the first one's. Off, the clip has none: turned on again, it lights the last scale picked. On, the scale's rows are clear and the others shaded, in place of the black keys, and the root's rows carry an edge in the accent color, so a scale shows even in C major, whose rows are the white keys. Each pick is one step of undo, and undo leaves the clip open. A drum clip has no Scale menu.
 Deviation: the reference keeps one scale for the whole song beside each clip's; here it is the clip's alone, and the key is offered, not set. A scale turned off is not kept on the clip.
-Test: apps/www/test/registry/base/audio/scale-menu.test.tsx "detectKeys"; apps/www/src/registry/lib/models/clip-view/clip-view.test.ts "lights the scale"; apps/daw/test/browser/checks/midi.ts "MID-010"
+Test: apps/www/src/registry/lib/engine/pitch/key.test.ts; apps/www/src/registry/lib/models/clip-view/clip-view.test.ts "lights the scale"; apps/daw/test/browser/run.ts "MID-010"
 
 ### MID-011 Editing in the scale
 With a clip's scale on, Up and Down in Notes > Pitch move the selected notes, or every note, by steps of the scale: from E in D minor, Up goes to F, and a note out of the scale goes to the next one in it. Off, they move a semitone. Octave up and Octave down stay octaves. Fit to scale, in the same menu, moves the notes out of the scale onto its nearest pitch, the lower of two as near; it is off while the scale is. One step of undo each.
-Test: apps/www/test/primitives/piano-roll-edits.test.ts "stepping notes"; apps/www/src/registry/lib/models/clip-view/commands.test.ts "MID-011"; apps/daw/test/browser/checks/midi.ts "MID-011"
+Test: apps/www/test/primitives/piano-roll-edits.test.ts "stepping notes"; apps/www/src/registry/lib/models/clip-view/commands.test.ts "MID-011"; apps/daw/test/browser/run.ts "MID-011"
 
 ### MID-012 A clip's swing
 A MIDI clip's Swing, in the bar over its notes, from 0 to 100%, plays the notes on the off-beats late, by up to a third of a step at 100%, as in a triplet; the menu beside it swings sixteenths, the default, or eighths. The notes stay where they are written: only what plays moves, on the song's grid, and a note's end moves with it, so no two notes change places. It is heard in the arrangement and in an export, kept with the project, and a consolidated clip takes the first one's. Each change is one step of undo. A clip of sound has no swing.
-Test: apps/www/src/registry/lib/models/player/playback.test.ts "swung"; apps/www/src/registry/lib/models/clips/clips.test.ts "MID-012"; apps/daw/test/browser/checks/midi.ts "MID-010"
+Test: apps/www/src/registry/lib/models/player/playback.test.ts "swung"; apps/www/src/registry/lib/models/clips/clips.test.ts "MID-012"; apps/daw/test/browser/run.ts "MID-010"
 

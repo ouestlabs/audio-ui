@@ -87,8 +87,7 @@ const PANEL = "[data-clip-view]";
 const TOGGLE = '[data-clip-view-action="toggle"]';
 const CLIP = '[data-slot="timeline-clip"]';
 /** A menu open in the clip view, or the button it opened from: Escape closes it. */
-const MENU =
-  '[role="menu"], [aria-haspopup="menu"][aria-expanded="true"]';
+const MENU = '[role="menu"], [aria-haspopup="menu"][aria-expanded="true"]';
 /** A stretch of the sound selected there: Escape lets it go first. */
 const SOUND_SELECTED = `${PANEL} [data-slot="waveform-selection"]:not([hidden])`;
 /** The parts of a clip that are not its body: a double-click there is theirs. */

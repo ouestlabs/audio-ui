@@ -831,4 +831,41 @@ export const checks: Checks = {
         "its start stays"
       );
     },
+
+  "ARR-028: the Add track button adds an audio, a MIDI or a return track, the return last, each one step of undo":
+    async (browser) => {
+      const page = await open(browser);
+      const add = async (kind: string) => {
+        await page
+          .getByRole("button", { exact: true, name: "Add track" })
+          .click();
+        await page.getByRole("menuitem", { exact: true, name: kind }).click();
+      };
+      const lanesAre = (count: number) =>
+        page.waitForFunction(
+          (wanted) =>
+            document.querySelectorAll("[data-track]").length === wanted,
+          count
+        );
+      await add("Return track");
+      await lanesAre(TEST_LANES.length + 1);
+      const last = (await laneIds(page)).at(-1);
+      assert(
+        last && !TEST_LANES.includes(last),
+        `the new return is last: ${last}`
+      );
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      await page
+        .locator('[data-slot="mixer-strip"][aria-label="C Return"]')
+        .waitFor();
+      await page.keyboard.press("ControlOrMeta+z");
+      await lanesAre(TEST_LANES.length);
+      await add("Audio track");
+      await add("MIDI track");
+      await lanesAre(TEST_LANES.length + 2);
+      assert(
+        (await laneIds(page)).slice(-2).join() === "return-1,return-2",
+        "the returns stay last"
+      );
+    },
 };

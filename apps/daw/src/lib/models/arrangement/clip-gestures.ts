@@ -49,6 +49,8 @@ const LANE = "[data-track]";
 /** An automation lane's row's lane. */
 const AUTOMATION_LANE = "[data-automation-of] [data-timeline-lane]";
 const CLIP = '[data-slot="timeline-clip"]';
+/** How many frames the focus waits for a clip just made to be drawn. */
+const FOLLOW_FRAMES = 30;
 /** The clip's own input, which holds its focus. */
 const CLIP_INPUT = '[data-slot="timeline-clip-input"]';
 const CLIP_HEADER = '[data-slot="timeline-clip-header"]';
@@ -298,10 +300,14 @@ export function bindClips(
   const nodeOf = (id: string) =>
     root.querySelector<HTMLElement>(`${CLIP}[data-clip="${CSS.escape(id)}"]`);
 
+  /** The clip a command went on from, until the focus has followed the selection it made: a key meanwhile means the selection. */
+  let left: string | undefined;
+
   /** The clips meant: none given is what is selected. */
   const meant = (target: Element | null) => {
     const clip = clipAt(target);
     return clip &&
+      clip.id !== left &&
       !sequence.selection().includes(clip.id) &&
       !selection.get().range
       ? [clip.id]
@@ -365,17 +371,38 @@ export function bindClips(
     );
   };
 
-  /** The focus goes with the selection: a copy made from the clip focused is the clip the next key means. */
-  const followSelection = () =>
-    requestAnimationFrame(() => {
-      const focused = clipAt(document.activeElement);
+  /** The focus goes with the selection, once what it holds now is drawn: a copy made from the clip focused is the clip the next key means. */
+  const followSelection = () => {
+    const from = clipAt(document.activeElement)?.id;
+    const following = left !== undefined;
+    left =
+      from !== undefined &&
+      sequence.selection().length > 0 &&
+      !sequence.selection().includes(from)
+        ? from
+        : undefined;
+    if (left === undefined || following) {
+      return;
+    }
+    let frames = FOLLOW_FRAMES;
+    const follow = () => {
       const [first] = sequence.selection();
-      if (focused && first && !sequence.selection().includes(focused.id)) {
-        nodeOf(first)
-          ?.querySelector<HTMLElement>(CLIP_INPUT)
-          ?.focus({ preventScroll: true });
+      // The focus taken elsewhere since, or the selection let go.
+      if (first === undefined || clipAt(document.activeElement)?.id !== left) {
+        left = undefined;
+        return;
       }
-    });
+      const input = nodeOf(first)?.querySelector<HTMLElement>(CLIP_INPUT);
+      frames -= 1;
+      if (input || frames === 0) {
+        left = undefined;
+        input?.focus({ preventScroll: true });
+      } else {
+        requestAnimationFrame(follow);
+      }
+    };
+    requestAnimationFrame(follow);
+  };
 
   const run = (
     command: Command,

@@ -4,7 +4,7 @@ What `apps/daw` must do, written as rules it can be tested against. The app exis
 
 ## On the models
 
-Since 2026-12-10 `apps/daw` is the registry's arrangement over the models: an `arrangement-session` opened on the project, the `arrangement`, `mixer` and `track-chain` panels and the transport bar over it, played by the `arrangement-player`. The rules it does not meet yet on the models are listed in [gaps.md](gaps.md), G-035 onwards, and the browser suite is rewritten over the registry's parts a spec file at a time.
+Since 2026-12-10 `apps/daw` is the registry's arrangement over the models: an `arrangement-session` opened on the project, the `arrangement`, `mixer` and `track-chain` panels and the transport bar over it, played by the `arrangement-player`. A rule it does not meet yet says so in its **Status**; what the previous version did and this one does not is listed in #999.
 
 ## Where the rules come from
 
@@ -23,7 +23,7 @@ Test: apps/www/src/registry/lib/engine/playback/render.test.ts "CLP-003"
 ```
 
 - The id is the chapter's prefix and a number that never changes. A rule that goes keeps its number, marked **Withdrawn**.
-- **Test** says what proves it: a unit test (its name starts with the rule id), a browser check (`apps/daw/test/`), or a measurement.
+- **Test** says what proves it: a unit test (its file, and its name or a part of it), a browser check (`apps/daw/test/browser/run.ts` and the rule's id), or a measurement; `none yet`, with the issue to write one in. `apps/daw/test/spec.test.ts` fails on one that names a test there is not.
 - **Status**, when the rule does not hold yet: `planned (phase n)` or `partial: <what is missing>`.
 
 ## Chapters
@@ -48,4 +48,4 @@ Later phases add their chapters here before they start: editing (3), warping (4)
 
 ## Fixtures
 
-Tests use sets made for them or generated: sines, clicks at known frames, noise bursts, and a load set of long stereo stems generated on demand (`apps/daw/scripts/fixtures.ts`), never committed. No file from the reference DAW's installation, its packs or its user library enters the repository.
+Tests use sets made for them or generated: sines, clicks at known frames, noise bursts, and a load set of long stereo stems generated on demand (`apps/daw/test/perf/load-set.ts`), never committed. No file from the reference DAW's installation, its packs or its user library enters the repository.

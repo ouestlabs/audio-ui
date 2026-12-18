@@ -32,6 +32,39 @@ export const checks: Checks = {
     await page.waitForFunction(hasDelay);
   },
 
+  "PRJ-001: a change made while the project is being written is said saved once it is written too":
+    async (browser) => {
+      const context = await browser.newContext({
+        viewport: { height: 1000, width: 1440 },
+      });
+      const shared = await context.newPage();
+      // A slow disk: each file takes a second and a half to open.
+      await shared.addInitScript(() => {
+        const { createWritable } = FileSystemFileHandle.prototype;
+        FileSystemFileHandle.prototype.createWritable = async function slow(
+          options
+        ) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          return createWritable.call(this, options);
+        };
+      });
+      const page = await open(browser, { shared });
+      await waitSaved(page);
+      const before = (await laneIds(page)).length;
+      await page.keyboard.press("Control+t");
+      // Past the wait before a save: it is being written.
+      await page.waitForTimeout(1200);
+      await page.keyboard.press("Control+t");
+      await waitSaved(page);
+      await page.reload();
+      await page.waitForSelector("[data-track]");
+      const after = (await laneIds(page)).length;
+      assert(
+        after === before + 2,
+        `${after - before} of the two tracks came back`
+      );
+    },
+
   "PRJ-006 and PRJ-007: Save writes a folder of the disk, and Open reads it again":
     async (browser) => {
       const context = await browser.newContext({

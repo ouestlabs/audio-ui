@@ -13,6 +13,7 @@ import { checks as arrangement } from "./checks/arrangement";
 import { checks as automation } from "./checks/automation";
 import { checks as clips } from "./checks/clips";
 import { checks as devices } from "./checks/devices";
+import { checks as engine } from "./checks/engine";
 import { checks as exportChecks } from "./checks/export";
 import { checks as main } from "./checks/main";
 import { checks as midi } from "./checks/midi";
@@ -30,6 +31,7 @@ const checks: Checks = {
   ...main,
   ...transport,
   ...devices,
+  ...engine,
   ...midi,
   ...mixer,
   ...project,

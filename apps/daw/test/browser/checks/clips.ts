@@ -376,6 +376,30 @@ export const checks: Checks = {
       await pickClip(page, "track-2", 0);
       await view.getByRole("button", { name: "View: Spectrogram" }).waitFor();
     },
+  "KEY-014: Cmd+D pressed again before a copy is drawn copies that copy, one after the other":
+    async (browser) => {
+      const page = await open(browser);
+      await dropChord(page, '[data-track="track-1"]', "chord", 5);
+      await clipsAre(page, "track-1", "0+8");
+      await pickClip(page, "track-1", 0);
+      await page.evaluate(() => {
+        const mac = navigator.platform.startsWith("Mac");
+        for (let press = 0; press < 3; press += 1) {
+          document.activeElement?.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              bubbles: true,
+              cancelable: true,
+              code: "KeyD",
+              ctrlKey: !mac,
+              key: "d",
+              metaKey: mac,
+            })
+          );
+        }
+      });
+      await clipsAre(page, "track-1", "0+8 8+8 16+8 24+8");
+    },
+
   "CLP-027: twenty clips each draw their waveform": async (browser) => {
     const page = await open(browser);
     await dropChord(page, '[data-track="track-1"]', "chord", 5);
