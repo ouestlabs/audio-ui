@@ -33,6 +33,30 @@ describe("the markers", () => {
     expect(markers.get().at(-1)?.at).toBe(20);
   });
 
+  it("move as a drag does in one commit, and go back where it began when it is dropped", () => {
+    const markers = song();
+    const commits: unknown[] = [];
+    markers.subscribe((change) => {
+      if (change.type === "commit") {
+        commits.push(change.previous);
+      }
+    });
+    const before = markers.get();
+    const verse = before[1]?.id;
+    expect(markers.begin({ reason: "drag", source: "mouse" })).toBe(true);
+    expect(markers.begin()).toBe(false);
+    markers.move(verse, 9);
+    markers.move(verse, 10);
+    expect(commits).toHaveLength(0);
+    markers.end();
+    expect(commits).toStrictEqual([before]);
+    markers.begin();
+    markers.move(verse, 12);
+    markers.cancel();
+    expect(markers.get()[1]?.at).toBe(10);
+    expect(commits).toHaveLength(1);
+  });
+
   it("refuse a marker with no name, and one off the song", () => {
     const markers = song();
     expect(markers.add("  ", "2.1")).toMatchObject({

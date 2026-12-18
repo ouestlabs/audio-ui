@@ -86,6 +86,11 @@ export const clipViewShortcuts = { back: "Escape", open: "Enter" } as const;
 const PANEL = "[data-clip-view]";
 const TOGGLE = '[data-clip-view-action="toggle"]';
 const CLIP = '[data-slot="timeline-clip"]';
+/** A menu open in the clip view, or the button it opened from: Escape closes it. */
+const MENU =
+  '[role="menu"], [aria-haspopup="menu"][aria-expanded="true"]';
+/** A stretch of the sound selected there: Escape lets it go first. */
+const SOUND_SELECTED = `${PANEL} [data-slot="waveform-selection"]:not([hidden])`;
 /** The parts of a clip that are not its body: a double-click there is theirs. */
 const NOT_BODY =
   '[data-slot="timeline-clip-header"], [data-slot="timeline-clip-fade-in-handle"], [data-slot="timeline-clip-fade-out-handle"], [data-slot="timeline-clip-trim-start"], [data-slot="timeline-clip-trim-end"]';
@@ -299,11 +304,13 @@ export function bindClipView(
     }
   };
 
-  /** Escape in the clip view, before its notes take it: with none selected, the keys go back to the clip. */
+  /** Escape in the clip view, before its notes take it: with none selected, nor a stretch of its sound, the keys go back to the clip; in a menu it is the menu's. */
   const back = (event: KeyboardEvent) => {
     const target = event.target as Element | null;
     if (
       !(target?.closest(PANEL) && matchesShortcut(event, shortcuts.back)) ||
+      target.closest(MENU) ||
+      root.querySelector(SOUND_SELECTED) ||
       clipView.notes.selection().length > 0
     ) {
       return;

@@ -49,6 +49,8 @@ const LANE = "[data-track]";
 /** An automation lane's row's lane. */
 const AUTOMATION_LANE = "[data-automation-of] [data-timeline-lane]";
 const CLIP = '[data-slot="timeline-clip"]';
+/** The clip's own input, which holds its focus. */
+const CLIP_INPUT = '[data-slot="timeline-clip-input"]';
 const CLIP_HEADER = '[data-slot="timeline-clip-header"]';
 const FADE_HANDLES =
   '[data-slot="timeline-clip-fade-in-handle"], [data-slot="timeline-clip-fade-out-handle"]';
@@ -363,6 +365,18 @@ export function bindClips(
     );
   };
 
+  /** The focus goes with the selection: a copy made from the clip focused is the clip the next key means. */
+  const followSelection = () =>
+    requestAnimationFrame(() => {
+      const focused = clipAt(document.activeElement);
+      const [first] = sequence.selection();
+      if (focused && first && !sequence.selection().includes(focused.id)) {
+        nodeOf(first)
+          ?.querySelector<HTMLElement>(CLIP_INPUT)
+          ?.focus({ preventScroll: true });
+      }
+    });
+
   const run = (
     command: Command,
     asked: readonly string[] | undefined,
@@ -386,6 +400,7 @@ export function bindClips(
       }
     });
     keepFocus();
+    followSelection();
   };
 
   const runTime = (command: TimeCommand, source: "keyboard" | "mouse") => {

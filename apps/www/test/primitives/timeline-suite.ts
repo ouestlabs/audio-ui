@@ -538,6 +538,25 @@ export function timelineSuite(framework: string, mount: MountTimeline) {
         p.unmount();
       });
 
+      test("takes the focus on its own input once pressed, not on a handle's, so the arrows move it", async () => {
+        const p = await render(mount, {
+          clip: { clip: "a", defaultValue: value, label: "Take 1" },
+          lane: {},
+        });
+        const own = p.inputOf(p.part("clipInput"));
+        const pressed = async (part: HTMLElement) => {
+          own.blur();
+          await p.act(() => {
+            pointer(part, "pointerdown", { clientX: 15, pointerId: 1 });
+            pointer(part, "pointerup", { clientX: 15, pointerId: 1 });
+          });
+          return document.activeElement;
+        };
+        expect(await pressed(p.clip)).toBe(own);
+        expect(await pressed(p.part("clipHeader"))).toBe(own);
+        p.unmount();
+      });
+
       test("is trimmed by an edge: the end shortens it, the start moves where in the source it begins", async () => {
         const p = await render(mount, {
           clip: { clip: "a", defaultValue: value },

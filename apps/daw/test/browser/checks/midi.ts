@@ -216,4 +216,47 @@ export const checks: Checks = {
         `up a step of C major: ${stepped.join()}`
       );
     },
+
+  "MID-007: the roll's keys are black and white, and a pressed one takes the accent color":
+    async (browser) => {
+      const page = await open(browser);
+      await dropFile(page, "[data-add-track]", CHORDS);
+      const clip = page.locator('[data-slot="timeline-clip"]', {
+        hasText: "Chords",
+      });
+      await clip.waitFor();
+      const box = await clip.boundingBox();
+      assert(box, "the MIDI file has a clip");
+      await page.mouse.click(box.x + 12, box.y + 6);
+      const view = page.locator("[data-clip-view]");
+      if ((await view.getAttribute("data-open")) === null) {
+        await page.locator('[data-clip-view-action="toggle"]').click();
+      }
+      const keyboard = view.locator('[data-slot="piano-roll-keys"]');
+      await keyboard.waitFor();
+      const fill = (name: string) =>
+        keyboard
+          .getByRole("button", { exact: true, name })
+          .evaluate((each) => getComputedStyle(each).backgroundColor);
+      const [white, black] = [await fill("C4"), await fill("C#4")];
+      assert(white !== black, `black and white keys are both ${white}`);
+      const key = keyboard.getByRole("button", { exact: true, name: "C#4" });
+      await key.hover();
+      await page.mouse.down();
+      await page.waitForTimeout(250);
+      const pressed = await fill("C#4");
+      const accent = await page.evaluate(() => {
+        const probe = document.createElement("i");
+        probe.className = "bg-primary";
+        document.body.append(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      });
+      await page.mouse.up();
+      assert(
+        pressed === accent && pressed !== black,
+        `pressed, a black key is ${pressed}, the accent ${accent}`
+      );
+    },
 };

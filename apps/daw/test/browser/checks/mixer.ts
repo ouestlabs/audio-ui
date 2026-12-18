@@ -1,5 +1,16 @@
 /** The checks of docs/daw-spec/mixer.md. */
-import { assert, type Checks, open } from "../helpers";
+import {
+  assert,
+  type Checks,
+  clipsAre,
+  drag,
+  dropChord,
+  mainReaches,
+  open,
+  placeOn,
+  showClip,
+  times,
+} from "../helpers";
 
 export const checks: Checks = {
   "MIX-001: the mixer has a channel for each track, the returns after them, then the main output":
@@ -146,6 +157,190 @@ export const checks: Checks = {
       assert(
         (await labels()).slice(0, 3).join() === "1 MIDI,2 MIDI,3 Audio",
         `ungrouped, the tracks are ${(await labels()).join(", ")}`
+      );
+    },
+
+  "MIX-011: each channel's meter moves with what it plays, the main's too, and rests when the sound stops":
+    async (browser) => {
+      const page = await open(browser);
+      await dropChord(page, '[data-track="track-1"]', "chord", 60);
+      await clipsAre(page, "track-1", "0+95");
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const level = (channel: string) =>
+        page
+          .locator(`[data-slot="mixer-strip"][aria-label="${channel}"]`)
+          .getByRole("meter")
+          .evaluateAll((meters) =>
+            Math.max(
+              ...meters.map((meter) =>
+                Number(meter.getAttribute("aria-valuenow"))
+              )
+            )
+          );
+      await page.getByRole("button", { exact: true, name: "Play" }).click();
+      await mainReaches(page, -30);
+      const [playing, silent] = [
+        await level("3 Audio"),
+        await level("4 Audio"),
+      ];
+      assert(
+        playing > -30 && silent <= -60,
+        `the channel that plays reads ${playing} dB, a silent one ${silent} dB`
+      );
+      await page.getByRole("button", { exact: true, name: "Pause" }).click();
+      await mainReaches(page, -55, true);
+    },
+
+  "MIX-016: the main track stays whole at the right of the mixer as the channels scroll beside it, one line between two channels, their faders ending level":
+    async (browser) => {
+      const page = await open(browser);
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const lane = await placeOn(page, "track-1", 4);
+      await page.mouse.click(lane.x, lane.y);
+      await times(12, () => page.keyboard.press("Control+t"));
+      const read = (to: "end" | "start") =>
+        page.evaluate((side) => {
+          const channels = document.querySelector(
+            '[data-slot="mixer-channels"]'
+          ) as HTMLElement;
+          channels.scrollLeft = side === "end" ? channels.scrollWidth : 0;
+          const mixer = document.querySelector('[data-slot="mixer"]');
+          const main = document.querySelector('[data-slot="mixer-main"]');
+          const right = (element: Element | null) =>
+            element?.getBoundingClientRect().right ?? 0;
+          return {
+            channels: right(channels),
+            main: main?.getBoundingClientRect().left ?? 0,
+            mainEnd: right(main),
+            mixer: right(mixer),
+            scrolls: channels.scrollWidth > channels.clientWidth,
+          };
+        }, to);
+      const start = await read("start");
+      assert(start.scrolls, "the channels scroll");
+      assert(
+        Math.abs(start.mainEnd - start.mixer) <= 1 &&
+          start.channels <= start.main + 1,
+        `the main is whole at the right: ${JSON.stringify(start)}`
+      );
+      const end = await read("end");
+      assert(end.main === start.main, "scrolled, the main has not moved");
+      const strips = await page
+        .locator('[data-slot="mixer-strip"]')
+        .evaluateAll((all) =>
+          all.map((strip, index) => {
+            const style = getComputedStyle(strip);
+            const next = all[index + 1]?.getBoundingClientRect().left;
+            return {
+              gap:
+                next === undefined
+                  ? 0
+                  : next - strip.getBoundingClientRect().right,
+              lines:
+                Number.parseFloat(style.borderInlineStartWidth) +
+                Number.parseFloat(style.borderInlineEndWidth),
+            };
+          })
+        );
+      assert(
+        strips.every(({ gap, lines }) => Math.abs(gap) < 0.5 && lines <= 1),
+        `between the channels: ${JSON.stringify(strips)}`
+      );
+      const ends = await page
+        .locator('[data-slot="mixer-channels"] [data-slot="fader-control"]')
+        .evaluateAll((faders) => [
+          ...new Set(
+            faders.map((fader) =>
+              Math.round(fader.getBoundingClientRect().bottom)
+            )
+          ),
+        ]);
+      assert(ends.length === 1, `the faders end at ${ends.join(", ")}`);
+    },
+
+  "MIX-018: a click on a clip's title bar shows it in the clip view, the mixer staying where it is":
+    async (browser) => {
+      const page = await open(browser);
+      await dropChord(page, '[data-track="track-1"]', "first", 5);
+      await clipsAre(page, "track-1", "0+8");
+      await dropChord(page, '[data-track="track-2"]', "second", 5);
+      await clipsAre(page, "track-2", "0+8");
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const view = await showClip(page, "track-1", 0);
+      const named = (name: string) =>
+        page.locator("[data-clip-view]", { hasText: name }).waitFor();
+      await named("first");
+      await showClip(page, "track-2", 0);
+      await named("second");
+      assert((await view.count()) === 1, "one clip view");
+      assert(
+        (await page
+          .getByRole("tab", { name: "Mixer" })
+          .getAttribute("aria-selected")) === "true",
+        "the mixer stays"
+      );
+    },
+
+  "MIX-019: a channel's Solo and Mute are its track header's, each moved by the other":
+    async (browser) => {
+      const page = await open(browser);
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const channel = page.locator(
+        '[data-slot="mixer-strip"][aria-label="1 MIDI"]'
+      );
+      const header = page.locator('[data-track-name="track-3"]');
+      const both = async (name: string) =>
+        [
+          await channel
+            .getByRole("button", { name })
+            .getAttribute("aria-pressed"),
+          await header
+            .getByRole("button", { name })
+            .getAttribute("aria-pressed"),
+        ].join();
+      await channel.getByRole("button", { name: "Solo 1 MIDI" }).click();
+      assert(
+        (await both("Solo 1 MIDI")) === "true,true",
+        "soloed in the mixer, the header says so"
+      );
+      await header.getByRole("button", { name: "Solo 1 MIDI" }).click();
+      await header.getByRole("button", { name: "Mute 1 MIDI" }).click();
+      assert(
+        (await both("Solo 1 MIDI")) === "false,false" &&
+          (await both("Mute 1 MIDI")) === "true,true",
+        "switched in the header, the mixer says so"
+      );
+    },
+
+  "MIX-023: a channel's pan and sends turn by a drag up and down, and a drag across moves nothing":
+    async (browser) => {
+      const page = await open(browser);
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const channel = page.locator(
+        '[data-slot="mixer-strip"][aria-label="3 Audio"]'
+      );
+      const turns = async (name: string) => {
+        const knob = channel.getByRole("slider", { name });
+        const box = await knob.boundingBox();
+        assert(box, `${name} is drawn`);
+        const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        const rest = await knob.inputValue();
+        await drag(page, at, { x: at.x + 60, y: at.y });
+        assert(
+          (await knob.inputValue()) === rest,
+          `${name} moved by a drag across`
+        );
+        await drag(page, at, { x: at.x, y: at.y - 40 });
+        assert(
+          Number(await knob.inputValue()) > Number(rest),
+          `${name} stays at ${rest} after a drag up`
+        );
+      };
+      await turns("Pan");
+      await turns("Send A Reverb");
+      assert(
+        (await channel.getByRole("slider", { name: "Send" }).count()) === 2,
+        "every send is shown"
       );
     },
 };

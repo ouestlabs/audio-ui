@@ -52,6 +52,7 @@ import {
   createArrangementHandlers,
   keyOnMarker,
   markerOnLane,
+  moveMarker,
 } from "@/models/arrangement";
 import {
   AUTOMATION_HEADER_CLASS,
@@ -280,8 +281,9 @@ function MarkerName({
 
 /**
  * A marker on its lane. A drag moves it, and so do the arrows (a beat, a bar
- * with Shift); a double-click or Enter names it; Delete takes it away. The
- * markers can refuse each of those, and say who made them.
+ * with Shift), a drag one step of undo; a double-click or Enter names it;
+ * Delete takes it away. The markers can refuse each of those, and say who made
+ * them.
  */
 function MarkerMark({
   marker,
@@ -297,17 +299,11 @@ function MarkerMark({
     (
       value: number,
       details: { cancel: () => void; reason: string; source?: string }
-    ) => {
-      const moved = markers.move(marker.id, value, {
-        reason: details.reason,
-        source: details.source,
-      });
-      if (!moved.ok) {
-        details.cancel();
-      }
-    },
+    ) => moveMarker(markers, marker.id, value, details),
     [marker.id, markers]
   );
+  // A drag let go is one step of undo.
+  const onValueCommit = useCallback(() => markers.end(), [markers]);
   const startNaming = useCallback(() => setNaming(true), []);
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) =>
@@ -336,6 +332,7 @@ function MarkerMark({
       onDoubleClick={onDoubleClick}
       onKeyDown={onKeyDown}
       onValueChange={onValueChange}
+      onValueCommit={onValueCommit}
       role="button"
       tabIndex={0}
       value={marker.at}

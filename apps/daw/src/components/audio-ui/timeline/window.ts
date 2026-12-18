@@ -1,3 +1,6 @@
+/** The stretch of the timeline the viewport shows, and the arithmetic that moves it: pure. */
+
+/** A stretch of the timeline, in its units. */
 export type TimelineWindow = readonly [number, number];
 
 /** How the viewport is scrolled and zoomed, as last laid out. */

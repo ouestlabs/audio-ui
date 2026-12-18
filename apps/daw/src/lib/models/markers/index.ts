@@ -15,7 +15,13 @@ export interface Markers {
   /** Names a marker at the place given, in bars: `"3.1"`. A name is the marker's own unless it is taken. */
   add: (name: unknown, at: unknown, origin?: ChangeOrigin) => ModelCallResult;
   readonly agent: AgentFace;
+  /** Opens a gesture, a drag: it commits once, at `end`. Says whether it opened one: `false` when one was open. */
+  begin: (origin?: ChangeOrigin) => boolean;
+  /** Closes the gesture, the markers back where it found them: told as a change, never committed. */
+  cancel: () => void;
   readonly confirm?: string;
+  /** Closes the gesture, and commits it when a marker moved. */
+  end: () => void;
   /** The markers in order, a new list after each change. */
   get: () => readonly Marker[];
   /** Puts the transport on the next marker. */
@@ -91,20 +97,54 @@ export function createMarkers(
   const { nameOf, parse } = places;
   const length = () => places.length?.() ?? options.length;
 
+  /** The gesture open, a drag: where it began, and who began it. */
+  let gesture: { origin: ChangeOrigin; start: readonly Marker[] } | undefined;
+
   const emit = (
     previous: readonly Marker[],
     origin: ChangeOrigin,
-    reason: string
+    reason: string,
+    { change = true, commit = !gesture } = {}
   ) => {
-    const change = {
+    const told = {
       previous,
       reason: origin.reason ?? reason,
       source: origin.source ?? ("programmatic" as Source),
       value: items,
     };
     for (const listener of listeners) {
-      listener({ ...change, gesture: false, type: "change" });
-      listener({ ...change, type: "commit" });
+      if (change) {
+        listener({ ...told, gesture: gesture !== undefined, type: "change" });
+      }
+      if (commit) {
+        listener({ ...told, type: "commit" });
+      }
+    }
+  };
+
+  const begin: Markers["begin"] = (origin = {}) => {
+    if (gesture) {
+      return false;
+    }
+    gesture = { origin, start: items };
+    return true;
+  };
+  const end: Markers["end"] = () => {
+    const ended = gesture;
+    gesture = undefined;
+    if (ended && ended.start !== items) {
+      emit(ended.start, ended.origin, "move", { change: false });
+    }
+  };
+  const cancel: Markers["cancel"] = () => {
+    const ended = gesture;
+    gesture = undefined;
+    if (ended && ended.start !== items) {
+      const previous = items;
+      items = ended.start;
+      emit(previous, { ...ended.origin, reason: "cancel" }, "cancel", {
+        commit: false,
+      });
     }
   };
 
@@ -329,7 +369,10 @@ export function createMarkers(
         })),
       }),
     },
+    begin,
+    cancel,
     confirm: options.confirm,
+    end,
     get: () => items,
     goNext,
     goPrevious,

@@ -197,3 +197,218 @@ export const deviceNames = (page: Page, names: readonly string[]) =>
         .filter((name) => wanted.includes(name)),
     names
   );
+
+/** The clips drawn, each with its track, its name, and where it lies, in beats. */
+export const clipsShown = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-slot=timeline-clip]")]
+      .map((clip) => ({
+        length: Number(clip.style.getPropertyValue("--timeline-length")),
+        name:
+          clip
+            .querySelector("[data-slot=timeline-clip-title]")
+            ?.textContent?.trim() ?? "",
+        start: Number(clip.style.getPropertyValue("--timeline-offset")),
+        track: clip.closest("[data-track]")?.getAttribute("data-track") ?? "",
+      }))
+      .toSorted((a, b) => a.start - b.start)
+  );
+
+/** The clips of `track`, as "start+length" in beats. */
+export const clipsOf = async (page: Page, track: string) =>
+  (await clipsShown(page))
+    .filter((clip) => clip.track === track)
+    .map(({ length, start }) => `${+start.toFixed(2)}+${+length.toFixed(2)}`)
+    .join(" ");
+
+/** Waits until the clips of `track` lie as `wanted` says (`clipsOf`). */
+export async function clipsAre(page: Page, track: string, wanted: string) {
+  const settled = async (left: number): Promise<string> => {
+    const now = await clipsOf(page, track);
+    if (now === wanted || left === 0) {
+      return now;
+    }
+    await page.waitForTimeout(50);
+    return settled(left - 1);
+  };
+  const now = await settled(40);
+  assert(now === wanted, `the clips lie at "${now}", not "${wanted}"`);
+}
+
+/** Where `beat` is on the lane of `track`, on the page, `down` px from its top. */
+export async function placeOn(
+  page: Page,
+  track: string,
+  beat: number,
+  down?: number
+) {
+  const place = await page.evaluate(
+    ({ at, id }) => {
+      const lane = document.querySelector<HTMLElement>(`[data-track="${id}"]`);
+      const box = lane?.getBoundingClientRect();
+      const units = Number(
+        lane?.style
+          .getPropertyValue("--timeline-unit")
+          .split("/")
+          .at(-1)
+          ?.replace(")", "")
+      );
+      return (
+        box && {
+          height: box.height,
+          x: box.left + (box.width * at) / units,
+          y: box.top,
+        }
+      );
+    },
+    { at: beat, id: track }
+  );
+  assert(place, `the lane of ${track} is there`);
+  return { x: place.x, y: place.y + (down ?? place.height / 2) };
+}
+
+/** Drags from one place of the page to another, `modifier` held from the press to the drop. */
+export async function drag(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  modifier?: "Alt" | "ControlOrMeta" | "Shift"
+) {
+  await page.mouse.move(from.x, from.y);
+  if (modifier) {
+    await page.keyboard.down(modifier);
+  }
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 6 });
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+  if (modifier) {
+    await page.keyboard.up(modifier);
+  }
+}
+
+/** The stretch of time selected, "start to end" in beats, or nothing. */
+export const stretch = (page: Page) =>
+  page.evaluate(() => {
+    const band = [
+      ...document.querySelectorAll<HTMLElement>(
+        "[data-track] [data-slot=timeline-time-selection]"
+      ),
+    ].find(
+      (each) => Number(each.style.getPropertyValue("--timeline-length")) > 0
+    );
+    const start = Number(band?.style.getPropertyValue("--timeline-offset"));
+    return band
+      ? `${start} to ${start + Number(band.style.getPropertyValue("--timeline-length"))}`
+      : "";
+  });
+
+/** Picks the clip that starts at `beat` on `track` by its title bar, off its edges. */
+export async function pickClip(page: Page, track: string, beat: number) {
+  const { x, y } = await placeOn(page, track, beat, 8);
+  await page.mouse.click(x + 12, y);
+}
+
+/** The clip that starts at `beat` on `track` in the clip view, open. */
+export async function showClip(page: Page, track: string, beat: number) {
+  await pickClip(page, track, beat);
+  const view = page.locator("[data-clip-view]");
+  if ((await view.getAttribute("data-open")) === null) {
+    await page.locator('[data-clip-view-action="toggle"]').click();
+  }
+  await page.locator("[data-clip-view][data-open]").waitFor();
+  return view;
+}
+
+/** What is drawn in a box of the page, as it shows: the columns of its picture whose colors differ down them, a share of them all, and its picture, to tell two apart. */
+export async function pictureOf(
+  page: Page,
+  box: { height: number; width: number; x: number; y: number }
+) {
+  const bytes = [...(await page.screenshot({ clip: box }))];
+  return page.evaluate(async (png) => {
+    const bitmap = await createImageBitmap(new Blob([new Uint8Array(png)]));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext(
+      "2d"
+    ) as OffscreenCanvasRenderingContext2D;
+    context.drawImage(bitmap, 0, 0);
+    const { data, height, width } = context.getImageData(
+      0,
+      0,
+      bitmap.width,
+      bitmap.height
+    );
+    const dark = (x: number, y: number) => {
+      const at = (y * width + x) * 4;
+      return (
+        (data[at] as number) +
+        (data[at + 1] as number) +
+        (data[at + 2] as number)
+      );
+    };
+    let drawn = 0;
+    let sum = 0;
+    for (let x = 0; x < width; x += 1) {
+      let low = 765;
+      let high = 0;
+      for (let y = 0; y < height; y += 1) {
+        const value = dark(x, y);
+        low = Math.min(low, value);
+        high = Math.max(high, value);
+        sum = (sum * 31 + value) % 4_294_967_296;
+      }
+      drawn += high - low > 60 ? 1 : 0;
+    }
+    return { drawn: drawn / width, sum };
+  }, bytes);
+}
+
+/** Waits, the mixer shown, until the main output's level is over `db`, or under it with `under`. */
+export const mainReaches = (page: Page, db: number, under = false) =>
+  page.waitForFunction(
+    ([limit, below]) => {
+      const levels = [
+        ...document.querySelectorAll('[data-slot="mixer-main"] [role="meter"]'),
+      ].map((meter) => Number(meter.getAttribute("aria-valuenow")));
+      return (
+        levels.length > 0 &&
+        levels.every((level) => (below ? level < limit : level > limit))
+      );
+    },
+    [db, under] as const,
+    { timeout: 15_000 }
+  );
+
+/** The test project with `devices` on its tracks, by the track's id, as a project of the previous version holds them. */
+export function songWith(devices: Record<string, readonly unknown[]>) {
+  const song = JSON.parse(FIXTURE) as {
+    doc: { tracks: { devices?: readonly unknown[]; id: string }[] };
+  };
+  for (const track of song.doc.tracks) {
+    track.devices = devices[track.id] ?? track.devices;
+  }
+  return JSON.stringify(song);
+}
+
+/** Shows the devices of the track named `name`. */
+export async function showDevices(page: Page, name: string) {
+  await page.locator("[data-track-label]", { hasText: name }).click();
+  await page.getByRole("tab", { name: "Devices" }).click();
+}
+
+/** The device of the device view named `name`. */
+export const deviceSlot = (page: Page, name: string) =>
+  page.locator(`[data-slot="device-chain-slot"][aria-label="${name}"]`);
+
+/** Does `step` so many times over, each once the one before is done. */
+export async function times(
+  count: number,
+  step: (index: number) => Promise<void>,
+  index = 0
+): Promise<void> {
+  if (index < count) {
+    await step(index);
+    await times(count, step, index + 1);
+  }
+}
