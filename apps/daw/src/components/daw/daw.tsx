@@ -1,3 +1,5 @@
+import { plus } from "@audio-ui/icons/glyphs";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   useCallback,
   useEffect,
@@ -15,6 +17,7 @@ import { EngineLine, useEngineStatus } from "@/components/daw/engine-line";
 import { LibraryPanel } from "@/components/daw/library-panel";
 import { PanelBar, type PanelView } from "@/components/daw/panel-strip";
 import { TopBar } from "@/components/daw/top-bar";
+import { Button } from "@/components/ui/button";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -41,7 +44,8 @@ import { createMidiInput } from "@/lib/engine/midi";
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
 import { pageAgent } from "@/lib/models/agent";
 import { createPlayed } from "@/lib/models/automation/played";
-import { createDeviceChains } from "@/lib/models/chain";
+import { createDeviceChains, type DeviceChains } from "@/lib/models/chain";
+import { RACK_DEVICE } from "@/lib/models/chain/rack";
 import { createParameter } from "@/lib/models/parameter";
 import { createLevels, type Levels } from "@/lib/models/signal/levels";
 import { MAIN_TRACK, type Tracks } from "@/lib/models/tracks";
@@ -151,6 +155,38 @@ function toggleClipView({ clipView }: ArrangementSession) {
 /** What an export renders, said (EXP-002): the stretch selected, or the song. */
 function rangeSaid({ selected }: ArrangementSession) {
   return selected.get().range ? "The stretch selected" : "The song";
+}
+
+/**
+ * What closes a track's chain, after its last device: a press puts an empty
+ * rack there (DEV-010). A track with no devices says where one comes from.
+ */
+function AddRack({ chains, track }: { chains: DeviceChains; track: string }) {
+  const emptyNow = useCallback(
+    () => chains.devices(track).length === 0,
+    [chains, track]
+  );
+  const empty = useSyncExternalStore(chains.subscribe, emptyNow, emptyNow);
+  const add = useCallback(
+    () => chains.add(track, RACK_DEVICE, undefined, { source: "pointer" }),
+    [chains, track]
+  );
+  const button = (
+    <Button onClick={add} size="sm" variant="outline">
+      <GlyphIcon aria-hidden="true" className="size-4" glyph={plus} />
+      Rack
+    </Button>
+  );
+  return empty ? (
+    <div className="mx-auto flex flex-col items-center gap-2 self-center">
+      <p className="text-muted-foreground text-sm">
+        Drag a device from the library here, or start with a rack.
+      </p>
+      {button}
+    </div>
+  ) : (
+    <div className="mx-3 self-center">{button}</div>
+  );
 }
 
 /** Each track's levels, made the first time a meter asks, and the main output's under `null`. */
@@ -689,6 +725,7 @@ export function Daw({
                         {chained ? (
                           <TrackChain
                             chains={chains}
+                            end={<AddRack chains={chains} track={chained.id} />}
                             onNoteOff={noteOff}
                             onNoteOn={noteOn}
                             played={automated}
