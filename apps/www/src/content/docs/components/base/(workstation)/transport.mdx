@@ -301,7 +301,7 @@ const player = useMemo(() => playerOf(audioElement), [audioElement]);
 
 `transportTime(tempo, { rhythm, signatures })` counts the bar in an engine's `Tempo` (`{ bpm, beatsPerBar, beatUnit }`), through its signature changes: a 6/8 bar reads `1.6.2`, and the metronome's needle swings on the clicks of `rhythm`. `TransportTempo` is the tempo field and the time signature, `TransportRhythm` how often the metronome clicks.
 
-The bar shows back to the start, play, the loop, the position, the seek and the time. `recordable`, `punchable`, `metronomable`, `countable` and `automatable` add the record button, punch in and out, the metronome, the count-in and the automation arm. `shortcuts` names the keys your app answers for them, said in their hints.
+The bar shows back to the start, play, the loop, the position, the seek and the time. `recordable`, `punchable`, `metronomable`, `countable` and `automatable` add the record button, punch in and out, the metronome, the count-in and the automation arm. `shortcuts` names the keys your app answers for them, said in their hints; `play` and `rewind` replace Space and Home there.
 
 </ForFrameworks>
 
@@ -489,7 +489,7 @@ From anywhere in the transport, unless a field has the key:
 | `automatable` | `boolean` | `false` | Shows the automation arm, after the count-in. |
 | `extra` | `string` | | Names the children, "Tempo": a bar too narrow for them folds them into its menu under that name. |
 | `menu` | `ReactNode` | | Items of your own at the end of the ⋯ menu, in a `DropdownMenuGroup`: given, the ⋯ is always there. |
-| `shortcuts` | `Partial<Record<string, string>>` | | The keys your app answers for the switches, said in their hints: `{ record: "R" }`. |
+| `shortcuts` | `Partial<Record<string, string>>` | | The keys your app answers for the buttons, said in their hints: `{ record: "R" }`. `play` is Space and `rewind` Home unless given. |
 | `children` | `ReactNode` | | What sits at the end of the bar, before its ⋯. |
 
 `usePlayer({ duration, pause, play, playing, seek, source })` returns a player of an engine's state, and tells the transport when `playing` or `duration` change. `transportTime(tempo, { rhythm, signatures })` returns `tempo`, `beatsPerBar`, `nameOf` and `metronomeBeats` for an engine's `Tempo`. `TransportTempo` takes `tempo` and `onTempoChange`, `TransportRhythm` takes `rhythm`, `onRhythmChange` and `tempo`.

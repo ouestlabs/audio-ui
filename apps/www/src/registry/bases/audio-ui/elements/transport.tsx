@@ -412,7 +412,7 @@ export type TransportProps = Omit<
   recordable?: boolean;
   /** Shows the seek between the position and the time: a bar over an arrangement, whose ruler seeks, can leave it out. @default true */
   seekable?: boolean;
-  /** The keys the app answers for the switches, said in their hints. */
+  /** The keys the app answers for the buttons, said in their hints: Play says Space and rewind Home unless given others. */
   shortcuts?: TransportShortcuts;
 };
 
@@ -452,14 +452,20 @@ export function Transport({
         punchOut,
       }) => (
         <>
-          <Hint label="Back to the start" shortcut="Home">
+          <Hint
+            label="Back to the start"
+            shortcut={shortcuts?.rewind ?? "Home"}
+          >
             <TransportPrimitive.Rewind
               className={transportParts["transport-rewind"]}
             >
               <Glyph name="rewind" />
             </TransportPrimitive.Rewind>
           </Hint>
-          <Hint label={playing ? "Pause" : "Play"} shortcut="Space">
+          <Hint
+            label={playing ? "Pause" : "Play"}
+            shortcut={shortcuts?.play ?? "Space"}
+          >
             <TransportPrimitive.Play
               className={transportParts["transport-play"]}
             >

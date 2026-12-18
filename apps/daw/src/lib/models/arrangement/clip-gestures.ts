@@ -23,7 +23,14 @@ import type { Selection } from "../selection";
 import type { Sequence } from "../sequence";
 import type { Kinds } from "../sources";
 import type { TimeCommand, TimeCommands } from "../time-commands";
-import { laneAt, nameField, sayKeys } from "./gestures";
+import {
+  isFreed,
+  type KeysFor,
+  laneAt,
+  nameField,
+  passToPage,
+  sayKeys,
+} from "./gestures";
 import {
   colorChoice,
   glyphOf,
@@ -158,7 +165,9 @@ function clipMenu(
   color: (wanted: string) => void,
   runTime: (command: TimeCommand) => void,
   loop: () => void,
-  closed: () => void
+  closed: () => void,
+  clipKeys: KeysFor<typeof clipShortcuts>,
+  timeKeys: KeysFor<typeof timeShortcuts>
 ) {
   const { content, element, openAt } = pointerMenu("Clip", closed);
   const items = new Map<Command, HTMLElement>();
@@ -167,7 +176,7 @@ function clipMenu(
       content.appendChild(separator());
       continue;
     }
-    const item = itemOf(each, clipShortcuts[each.name], each.name, () =>
+    const item = itemOf(each, clipKeys[each.name], each.name, () =>
       run(each.name)
     );
     items.set(each.name, item);
@@ -186,7 +195,7 @@ function clipMenu(
       TIME_ITEMS.map((each) => {
         const item = itemOf(
           each,
-          timeShortcuts[each.name],
+          timeKeys[each.name],
           `time-${each.name}`,
           () => runTime(each.name)
         );
@@ -257,7 +266,9 @@ function clipMenu(
  * focused and not selected is the one meant. A double-click on a clip's title
  * bar, or F2, names it in place. The time commands have their keys
  * (`timeShortcuts`) and the menu's Time, through every track. With `kinds`, a
- * clip held passes over the tracks of the other kind. Returns how to stop.
+ * clip held passes over the tracks of the other kind. `shortcuts` gives the
+ * commands other keys, the clips' (`clips`) and the time's (`time`). Returns
+ * how to stop.
  */
 export function bindClips(
   root: HTMLElement,
@@ -267,7 +278,14 @@ export function bindClips(
     selection: Selection;
     sequence: Sequence;
     time: TimeCommands;
-  }
+  },
+  {
+    clips: clipKeys = clipShortcuts,
+    time: timeKeys = timeShortcuts,
+  }: {
+    clips?: KeysFor<typeof clipShortcuts>;
+    time?: KeysFor<typeof timeShortcuts>;
+  } = {}
 ) {
   const { clips, kinds, selection, sequence, time } = models;
 
@@ -392,7 +410,9 @@ export function bindClips(
     (wanted) => clips.color(wanted, undefined, { source: "mouse" }),
     (command) => later(() => runTime(command, "mouse")),
     () => later(() => clips.loop(undefined, undefined, { source: "mouse" })),
-    keepFocus
+    keepFocus,
+    clipKeys,
+    timeKeys
   );
   placeOver(root, menu.element, menu.picker);
 
@@ -407,7 +427,7 @@ export function bindClips(
       return;
     }
     const timed = (Object.keys(timeShortcuts) as TimeCommand[]).find((name) =>
-      matchesShortcut(event, timeShortcuts[name])
+      matchesShortcut(event, timeKeys[name])
     );
     if (timed) {
       event.preventDefault();
@@ -419,8 +439,18 @@ export function bindClips(
       return;
     }
     const command = (Object.keys(clipShortcuts) as Command[]).find((name) =>
-      matchesShortcut(event, clipShortcuts[name])
+      matchesShortcut(event, clipKeys[name])
     );
+    // The timeline deletes a clip by its own Delete, which does nothing here once the key is another.
+    if (
+      !command &&
+      target.closest(CLIP) &&
+      !target.closest(FADE_HANDLES) &&
+      isFreed(event, clipShortcuts.remove, clipKeys.remove)
+    ) {
+      passToPage(event);
+      return;
+    }
     // A locator, a change of the meter and a fade have their own Delete and their own names.
     if (!command || (command === "remove" && target.closest(FADE_HANDLES))) {
       return;
@@ -510,14 +540,16 @@ export function bindClips(
     }
   };
 
-  sayKeys(root, clipShortcuts);
-  sayKeys(root, timeShortcuts);
+  const said = [sayKeys(root, clipKeys), sayKeys(root, timeKeys)];
   root.addEventListener("keydown", key, true);
   root.addEventListener("contextmenu", open, true);
   root.addEventListener("pointerdown", pressed, true);
   root.addEventListener("click", clicked);
   root.addEventListener("dblclick", doubleClick, true);
   return () => {
+    for (const unsay of said) {
+      unsay();
+    }
     root.removeEventListener("keydown", key, true);
     root.removeEventListener("contextmenu", open, true);
     root.removeEventListener("pointerdown", pressed, true);

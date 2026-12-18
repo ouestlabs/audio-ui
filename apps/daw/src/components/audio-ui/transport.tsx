@@ -1,4 +1,18 @@
-import { glyphs } from "@audio-ui/icons";
+import {
+  automationArm as automationArmGlyph,
+  chevronDown,
+  countIn as countInGlyph,
+  ellipsis,
+  faders,
+  loop as loopGlyph,
+  metronome as metronomeGlyph,
+  pause,
+  play,
+  punchIn as punchInGlyph,
+  punchOut as punchOutGlyph,
+  record,
+  skipBack,
+} from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ComponentProps,
@@ -11,7 +25,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { selectProps } from "@/components/audio-ui/menu-select";
 import { buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -88,7 +101,10 @@ export const transportParts = Object.freeze({
   ),
   "transport-needle":
     "origin-[12.1px_15.1px] [transform-box:view-box] motion-safe:in-data-metronome:in-data-playing:rotate-(--transport-swing)",
-  "transport-play": buttonVariants({ size: "icon-sm", variant: "default" }),
+  "transport-play": cn(
+    buttonVariants({ size: "icon-sm", variant: "default" }),
+    "[--icon-accent:currentColor]"
+  ),
   "transport-punch-in": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
     "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
@@ -101,7 +117,7 @@ export const transportParts = Object.freeze({
     "w-16 shrink-0 font-mono text-sm tabular-nums in-data-counting:text-destructive",
   "transport-record": cn(
     buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background! motion-safe:data-counting:animate-pulse motion-safe:data-record-waiting:animate-pulse"
+    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background! aria-pressed:[--icon-record:currentColor] motion-safe:data-counting:animate-pulse motion-safe:data-record-waiting:animate-pulse"
   ),
   "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
   "transport-seek":
@@ -118,18 +134,18 @@ const MORE_CLASS = cn(
 
 /** The glyphs of the transport's buttons, by the name of the part they draw. */
 const ICONS = {
-  "automation-arm": glyphs.automationArm,
-  controls: glyphs.faders,
-  "count-in": glyphs.countIn,
-  loop: glyphs.loop,
-  metronome: glyphs.metronome,
-  more: glyphs.ellipsis,
-  pause: glyphs.pause,
-  play: glyphs.play,
-  "punch-in": glyphs.punchIn,
-  "punch-out": glyphs.punchOut,
-  record: glyphs.record,
-  rewind: glyphs.skipBack,
+  "automation-arm": automationArmGlyph,
+  controls: faders,
+  "count-in": countInGlyph,
+  loop: loopGlyph,
+  metronome: metronomeGlyph,
+  more: ellipsis,
+  pause,
+  play,
+  "punch-in": punchInGlyph,
+  "punch-out": punchOutGlyph,
+  record,
+  rewind: skipBack,
 };
 
 const NEEDLE = {
@@ -218,8 +234,7 @@ function foldExtra(bar: HTMLElement) {
     }
     bar.toggleAttribute("data-extra-folded", bar.clientWidth < needed);
   };
-  look();
-  // Looked at again on the next frame, outside the layout pass that resized it: folding the bar there lays it out again, which the browser reports as a ResizeObserver loop.
+  // Looked at on the frame after the observer first sees the bar, and after each resize, outside the layout pass: folding the bar there lays it out again, which the browser reports as a ResizeObserver loop. Not at once: a read while the page mounts lays it out again.
   let frame = 0;
   const observer = new ResizeObserver(() => {
     cancelAnimationFrame(frame);
@@ -359,7 +374,7 @@ function More({
           />
         ))}
         {extra && folded ? (
-          <DropdownMenuItem {...selectProps(show)}>
+          <DropdownMenuItem onSelect={show}>
             <Glyph name="controls" />
             {extra}
           </DropdownMenuItem>
@@ -397,7 +412,7 @@ export type TransportProps = Omit<
   recordable?: boolean;
   /** Shows the seek between the position and the time: a bar over an arrangement, whose ruler seeks, can leave it out. @default true */
   seekable?: boolean;
-  /** The keys the app answers for the switches, said in their hints. */
+  /** The keys the app answers for the buttons, said in their hints: Play says Space and rewind Home unless given others. */
   shortcuts?: TransportShortcuts;
 };
 
@@ -437,14 +452,20 @@ export function Transport({
         punchOut,
       }) => (
         <>
-          <Hint label="Back to the start" shortcut="Home">
+          <Hint
+            label="Back to the start"
+            shortcut={shortcuts?.rewind ?? "Home"}
+          >
             <TransportPrimitive.Rewind
               className={transportParts["transport-rewind"]}
             >
               <Glyph name="rewind" />
             </TransportPrimitive.Rewind>
           </Hint>
-          <Hint label={playing ? "Pause" : "Play"} shortcut="Space">
+          <Hint
+            label={playing ? "Pause" : "Play"}
+            shortcut={shortcuts?.play ?? "Space"}
+          >
             <TransportPrimitive.Play
               className={transportParts["transport-play"]}
             >
@@ -766,11 +787,7 @@ export function TransportRhythm({
         render={<button type="button" />}
       >
         {rhythmName(rhythm, tempo)}
-        <GlyphIcon
-          aria-hidden="true"
-          className="size-4"
-          glyph={glyphs.chevronDown}
-        />
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={chevronDown} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-40">
         <DropdownMenuGroup>

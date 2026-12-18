@@ -4,7 +4,9 @@ The reference's keyboard, Mac keys. Each command also lives in the command menu,
 
 ## How the keys are held
 
-Every command's keys are declared once, as TanStack Hotkeys app hotkeys (`apps/daw/src/lib/daw/shortcuts.ts`): an id, a name, a group and a default, with second keys beside some (Cmd+Y for redo, Backspace for delete). The settings' Shortcuts section, which the menu's Keyboard shortcuts opens, the menus and the tooltips show them from there, named for the platform (⌘ on a Mac, Ctrl elsewhere), so a key rebound by the user shows as it is. The settings' Shortcuts section rebinds a command by recording the keys pressed, and refuses keys another command answers. What the user rebinds is kept in this browser, only what differs from the defaults. A key the workstation takes first (typing, the computer's keyboard, Escape, the time selected, the cursor) is not a shortcut too, and a key two chords match runs once.
+Every command's keys are declared once: the arrangement's by the registry (`arrangementShortcuts`, `historyShortcuts`), the workstation's own beside them (`apps/daw/src/lib/daw/shortcuts.ts`), with second keys beside some (Cmd+Y for redo, Backspace for delete). One map holds them all as the user has them: the parts are given it, and the menus, the hints and the settings show it, named for the platform (⌘ on a Mac, Ctrl elsewhere), so a key rebound by the user shows as it is.
+
+The settings' Shortcuts section, which the menu's Keyboard shortcuts opens, rebinds a command by recording the keys pressed, and refuses keys another command answers in the same place: a note's and a clip's may be the same, a clip's and the transport's may not. What the user rebinds is kept in this browser, only what differs from the defaults, and each command or all of them go back to theirs. Escape, Enter, Tab, the arrows and Page Up and Page Down alone, which move about, are no shortcut the user can give; a key a command gave up does nothing there any more, the timeline's and the piano roll's own included. The keys of a value (an automation lane's, the zoom's) are always the same.
 
 ## Kept by the browser
 
@@ -16,7 +18,7 @@ Status: partial: which other keys Chrome and Safari keep is checked by hand (`ap
 | Rule | Keys | Command |
 | --- | --- | --- |
 | KEY-001 | Space | Play from the start marker, or stop |
-| KEY-002 | Shift+Space | Continue from where playback stopped |
+| KEY-002 | Shift+Space | Continue from where playback stopped, as Space does |
 | KEY-034 | F9 | Record on the armed tracks, or end the take (REC-004) |
 | KEY-003 | Home, Fn+Left | Start marker to the start |
 | KEY-004 | Cmd+L | Loop the selection, or turn the loop on or off |
@@ -24,7 +26,7 @@ Status: partial: which other keys Chrome and Safari keep is checked by hand (`ap
 | KEY-006 | Cmd+T (Ctrl+T) | New audio track |
 | KEY-007 | Cmd+Shift+T (Ctrl+Shift+T) | New MIDI track |
 | KEY-008 | Cmd+Option+T | New return track |
-| KEY-009 | Cmd+R | Rename the selected track or clip |
+| KEY-009 | Cmd+R, F2 | Rename the selected track, take or clip; elsewhere the browser keeps Cmd+R |
 | KEY-010 | S | Solo the selected tracks |
 | KEY-011 | 0 | Deactivate the selected clips or tracks |
 | KEY-012 | Delete, Backspace | Delete what is selected: clips, a track, a device |
@@ -37,7 +39,7 @@ Status: partial: which other keys Chrome and Safari keep is checked by hand (`ap
 | KEY-019 | U, Option+U | Fold or unfold the selected tracks, unfold all |
 | KEY-020 | Cmd+Option+M | Show or hide the mixer |
 | KEY-021 | Cmd+Option+B | Show or hide the browser |
-| KEY-022 | Shift+Tab | Switch the detail view between the clip and the devices |
+| KEY-022 | None, the reference's Shift+Tab once given | Switch the detail view between the clip and the devices. Shift+Tab moves the focus back, which the keyboard needs: the user gives it to the command in the settings |
 | KEY-023 | Cmd+Option+3, Cmd+Option+4 | Show or hide the clip view, the device view |
 | KEY-024 | Cmd+Shift+R | Export audio |
 | KEY-025 | Cmd+I | Insert silence at the selection |

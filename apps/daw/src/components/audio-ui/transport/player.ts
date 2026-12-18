@@ -1,3 +1,8 @@
+/**
+ * What a transport reads of whatever plays, and asks of it: a subset of the
+ * web's own media element, so a native `<audio>`, audio.js's `<audio-sound>`
+ * or an engine of an app's own all fit it with no framework involved.
+ */
 export interface Player {
   /** How long it is, in seconds; 0 until it has something to play. */
   readonly duration: number;

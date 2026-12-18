@@ -123,6 +123,10 @@ import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/arrangement/note-bar";
 import { bindRecordingTake } from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
+  type ArrangementShortcuts,
+  arrangementShortcuts,
+} from "@/models/arrangement/shortcuts";
+import {
   AUDITION_CLASS,
   auditionToggle,
   bindTakes,
@@ -1503,6 +1507,7 @@ function ClipPanel({
   clipView,
   editor,
   sequence,
+  shortcuts,
   sources,
   transport,
 }: {
@@ -1510,6 +1515,7 @@ function ClipPanel({
   clipView: ClipView;
   editor: ClipEditor;
   sequence: Sequence;
+  shortcuts: ArrangementShortcuts;
   sources: Sources;
   transport: Transport;
 }) {
@@ -1536,11 +1542,14 @@ function ClipPanel({
   useEffect(() => {
     const element = panel.current;
     return element
-      ? bindNoteTools(element, clipView, () =>
-          clipNotesShown(clipView, sources)
+      ? bindNoteTools(
+          element,
+          clipView,
+          () => clipNotesShown(clipView, sources),
+          shortcuts
         )
       : undefined;
-  }, [clipView, sources]);
+  }, [clipView, shortcuts, sources]);
   const loopTo = useCallback(
     (value: readonly [number, number], details: { reason?: string }) => {
       loopFromRegion(clipView, sources, value, details);
@@ -1675,9 +1684,17 @@ function ClipPanel({
  * and their lanes of clips, with their takes and automation lanes, the
  * markers, the meter, the loop, the ruler and the playhead, and the clip view
  * under them. Each gesture is an edit of the models, and one step of the
- * session's history.
+ * session's history. `shortcuts` gives its commands other keys, an app's own:
+ * keep the object the same between renders.
  */
-export function Arrangement({ session }: { session: ArrangementSession }) {
+export function Arrangement({
+  session,
+  shortcuts = arrangementShortcuts,
+}: {
+  session: ArrangementSession;
+  /** The keys of every command. @default arrangementShortcuts */
+  shortcuts?: ArrangementShortcuts;
+}) {
   const {
     automation,
     axis,
@@ -1768,23 +1785,31 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
       return;
     }
     const stops = [
-      bindLocators(root, markers, transport),
-      bindViewKeys(root, view),
-      bindGrid(root, division, axis, automation),
-      bindClips(root, {
-        clips,
-        kinds: { clip: sources.kindOf, lane: own.kindOf },
-        selection: selected,
-        sequence,
-        time,
-      }),
-      bindTracks(root, {
-        automation,
-        selection: selected,
-        sequence,
-        takes,
-        tracks: own,
-      }),
+      bindLocators(root, markers, transport, shortcuts),
+      bindViewKeys(root, view, shortcuts),
+      bindGrid(root, division, axis, automation, undefined, shortcuts),
+      bindClips(
+        root,
+        {
+          clips,
+          kinds: { clip: sources.kindOf, lane: own.kindOf },
+          selection: selected,
+          sequence,
+          time,
+        },
+        shortcuts
+      ),
+      bindTracks(
+        root,
+        {
+          automation,
+          selection: selected,
+          sequence,
+          takes,
+          tracks: own,
+        },
+        shortcuts
+      ),
       bindTakes(
         root,
         {
@@ -1797,20 +1822,22 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
         {
           nameOf: meter.nameOf,
           step: () => axis.snapStep(sequence.spec.step),
-        }
+        },
+        shortcuts
       ),
       bindClipContent(root, { sequence, sources, tracks: own, view }),
       bindRecordingTake(root, recording),
-      bindTransportKeys(root, { meter, recording, transport }),
+      bindTransportKeys(root, { meter, recording, transport }, shortcuts),
       // Over the arrangement and the clip view beside it.
-      bindClipView(root.parentElement ?? root, clipView),
+      bindClipView(root.parentElement ?? root, clipView, shortcuts),
       bindAutomation(
         root,
         { automation, selection: selected, tracks: own, transport },
         {
           nameOf: meter.nameOf,
           step: () => axis.snapStep(sequence.spec.step),
-        }
+        },
+        shortcuts
       ),
       bindSelection(
         root,
@@ -1818,7 +1845,8 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
         {
           points: () => snapPointsOf(sequence, markers),
           step: () => axis.snapStep(sequence.spec.step),
-        }
+        },
+        shortcuts
       ).stop,
     ];
     return () => {
@@ -1838,6 +1866,7 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
     recording,
     selected,
     sequence,
+    shortcuts,
     sources,
     takes,
     time,
@@ -2031,6 +2060,7 @@ export function Arrangement({ session }: { session: ArrangementSession }) {
         clipView={clipView}
         editor={editor}
         sequence={sequence}
+        shortcuts={shortcuts}
         sources={sources}
         transport={transport}
       />

@@ -12,7 +12,7 @@ import {
   sourcePlaceIn,
 } from "../sources";
 import { positionSourceOf, type Transport } from "../transport";
-import { sayKeys } from "./gestures";
+import { type KeysFor, sayKeys } from "./gestures";
 
 /** The clip view under an arrangement: its bar always, what it shows under it once open. */
 export const CLIP_PANEL_CLASS =
@@ -258,9 +258,18 @@ export function trimFromRegion(
  * own. A double-click on a clip's body or Enter on a clip opens it on that
  * clip and gives it the keys; its bar (`data-clip-view-action="toggle"`)
  * opens and closes it; Escape there, with no note selected, gives the keys
- * back to the clip. Returns how to stop.
+ * back to the clip. `shortcuts.clipView` gives them other keys. Returns how to
+ * stop.
  */
-export function bindClipView(root: HTMLElement, clipView: ClipView) {
+export function bindClipView(
+  root: HTMLElement,
+  clipView: ClipView,
+  {
+    clipView: shortcuts = clipViewShortcuts,
+  }: {
+    clipView?: KeysFor<typeof clipViewShortcuts>;
+  } = {}
+) {
   /** Once the view has drawn what it shows: the keys to its notes, or to the start of a sound's stretch. */
   const focusIn = () =>
     requestAnimationFrame(() =>
@@ -294,9 +303,7 @@ export function bindClipView(root: HTMLElement, clipView: ClipView) {
   const back = (event: KeyboardEvent) => {
     const target = event.target as Element | null;
     if (
-      !(
-        target?.closest(PANEL) && matchesShortcut(event, clipViewShortcuts.back)
-      ) ||
+      !(target?.closest(PANEL) && matchesShortcut(event, shortcuts.back)) ||
       clipView.notes.selection().length > 0
     ) {
       return;
@@ -322,7 +329,7 @@ export function bindClipView(root: HTMLElement, clipView: ClipView) {
       event.defaultPrevented ||
       !clip ||
       !target?.matches('[data-slot="timeline-clip-input"]') ||
-      !matchesShortcut(event, clipViewShortcuts.open)
+      !matchesShortcut(event, shortcuts.open)
     ) {
       return;
     }
@@ -345,12 +352,13 @@ export function bindClipView(root: HTMLElement, clipView: ClipView) {
     }
   };
 
-  sayKeys(root, clipViewShortcuts);
+  const unsay = sayKeys(root, shortcuts);
   root.addEventListener("dblclick", doubleClick);
   root.addEventListener("keydown", back, true);
   root.addEventListener("keydown", open);
   root.addEventListener("click", toggle);
   return () => {
+    unsay();
     root.removeEventListener("dblclick", doubleClick);
     root.removeEventListener("keydown", back, true);
     root.removeEventListener("keydown", open);

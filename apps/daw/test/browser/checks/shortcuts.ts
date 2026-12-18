@@ -1,9 +1,72 @@
 /** The checks of docs/daw-spec/shortcuts.md. */
-import { assert, type Checks, laneIds, open } from "../helpers";
+import type { Page } from "playwright-core";
+import { writeMidiFile } from "@/lib/engine/files";
+import {
+  assert,
+  type Checks,
+  clipNames,
+  dropChord,
+  dropFile,
+  laneIds,
+  open,
+} from "../helpers";
+
+/** A MIDI file of one note, off the grid's lines. */
+const OFF_GRID = {
+  bytes: writeMidiFile(
+    [{ id: 1, length: 60, pitch: 60, start: 4.4, velocity: 0.8 }],
+    { bpm: 120 }
+  ),
+  name: "Late.mid",
+  type: "audio/midi",
+};
+
+/** The buttons that give a command its own keys again. */
+const RESETS = /^Reset the keys of/;
 
 /** Whether the transport's loop is on, as its switch says. */
-const loopOn = (page: Awaited<ReturnType<typeof open>>) =>
+const loopOn = (page: Page) =>
   page.locator('button[aria-label="Loop"]').getAttribute("aria-pressed");
+
+/** The settings on their list of shortcuts. */
+async function openShortcuts(page: Page) {
+  await page.keyboard.press("ControlOrMeta+Shift+Comma");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.waitFor();
+  await settings.getByRole("tab", { name: "Shortcuts" }).click();
+  return {
+    /** Closes the settings. */
+    close: async () => {
+      await page.keyboard.press("Escape");
+      await settings.waitFor({ state: "hidden" });
+    },
+    /** Presses `keys` as the command's new ones. */
+    give: async (group: string, name: string, keys: string) => {
+      await settings
+        .getByRole("region", { exact: true, name: group })
+        .getByRole("button", { name: new RegExp(`^${name}: `) })
+        .click();
+      await page.keyboard.press(keys);
+    },
+    settings,
+  };
+}
+
+/** A clip of twenty seconds on track-1, its middle pressed: the cursor there, and the keys over the lanes. */
+async function clipWithCursor(page: Page) {
+  await dropChord(page, '[data-track="track-1"]', "chord", 20);
+  const clip = page
+    .locator('[data-track="track-1"] [data-slot="timeline-clip"]')
+    .first();
+  await clip.waitFor();
+  const box = await clip.boundingBox();
+  assert(box, "the clip is drawn");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 12);
+  return clip;
+}
+
+const clipsOn = (page: Page, track: string) =>
+  page.locator(`[data-track="${track}"] [data-slot="timeline-clip"]`).count();
 
 export const checks: Checks = {
   "KEY-006 to KEY-008: Ctrl+T, Ctrl+Shift+T and Cmd+Option+T make an audio, a MIDI and a return track":
@@ -63,6 +126,168 @@ export const checks: Checks = {
           () => !document.documentElement.classList.contains("dark")
         ),
         "and light again"
+      );
+    },
+
+  "KEY-035: a command is given the keys pressed, refused when another has them, kept through a reload and reset":
+    async (browser) => {
+      const page = await open(browser);
+      const list = await openShortcuts(page);
+      await list.give("Clips", "Split at the cursor", "ControlOrMeta+j");
+      await list.settings.getByText('taken by "Consolidate"').waitFor();
+      await page.keyboard.press("ControlOrMeta+k");
+      await list.settings
+        .getByRole("button", { name: "Reset the keys of Split at the cursor" })
+        .waitFor();
+      await list.close();
+      await clipWithCursor(page);
+      await page.keyboard.press("ControlOrMeta+e");
+      await page.waitForTimeout(300);
+      assert((await clipsOn(page, "track-1")) === 1, "Cmd+E splits no more");
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll(
+            '[data-track="track-1"] [data-slot="timeline-clip"]'
+          ).length === 2
+      );
+      await page.reload();
+      await page.waitForSelector("[data-track]");
+      const again = await openShortcuts(page);
+      await again.settings
+        .getByRole("button", { name: "Reset the keys of Split at the cursor" })
+        .click();
+      assert(
+        (await again.settings.getByRole("button", { name: RESETS }).count()) ===
+          0,
+        "nothing differs any more"
+      );
+    },
+
+  "KEY-035: a key a command gave up does what it was given to, over a clip too":
+    async (browser) => {
+      const page = await open(browser);
+      const list = await openShortcuts(page);
+      await list.give("View", "Zoom to the selection", "w");
+      await list.give("Transport", "Loop on or off", "z");
+      await list.give("Clips", "Delete", "Shift+Delete");
+      await list.close();
+      const clip = await clipWithCursor(page);
+      const width = async () => (await clip.boundingBox())?.width ?? 0;
+      const drawn = await width();
+      const before = await loopOn(page);
+      await page.keyboard.press("z");
+      await page.waitForFunction(
+        (was) =>
+          document
+            .querySelector('button[aria-label="Loop"]')
+            ?.getAttribute("aria-pressed") !== was,
+        before
+      );
+      assert(Math.abs((await width()) - drawn) < 1, "Z zooms no more");
+      await clip.locator("[data-slot=timeline-clip-header]").click();
+      await page.keyboard.press("Delete");
+      await page.waitForTimeout(300);
+      assert((await clipsOn(page, "track-1")) === 1, "Delete deletes no more");
+      await page.keyboard.press("w");
+      await page.waitForFunction(
+        (was) =>
+          (document
+            .querySelector('[data-track="track-1"] [data-slot="timeline-clip"]')
+            ?.getBoundingClientRect().width ?? 0) >
+          was * 1.5,
+        drawn
+      );
+      await page.keyboard.press("Shift+Delete");
+      await page.waitForFunction(
+        () =>
+          !document.querySelector(
+            '[data-track="track-1"] [data-slot="timeline-clip"]'
+          )
+      );
+    },
+
+  "KEY-035: a key the notes gave up leaves them as they are, over the piano roll too":
+    async (browser) => {
+      const page = await open(browser);
+      const list = await openShortcuts(page);
+      await list.give("Notes", "Quantize", "w");
+      await list.give("Transport", "Metronome on or off", "q");
+      await list.close();
+      await dropFile(page, "[data-add-track]", OFF_GRID);
+      const clip = page.locator('[data-slot="timeline-clip"]', {
+        hasText: "Late",
+      });
+      await clip.locator("[data-slot=timeline-clip-header]").click();
+      const view = page.locator("[data-clip-view]");
+      if ((await view.getAttribute("data-open")) === null) {
+        await page.locator('[data-clip-view-action="toggle"]').click();
+      }
+      const note = view.locator('[data-slot="piano-roll-note"]');
+      await note.click();
+      const start = async () => (await note.boundingBox())?.x ?? 0;
+      const played = await start();
+      await page.keyboard.press("q");
+      await page
+        .locator('button[aria-label="Metronome"][aria-pressed="true"]')
+        .waitFor();
+      assert((await start()) === played, "Q quantizes no more");
+      await page.keyboard.press("w");
+      await page.waitForFunction(
+        (was) =>
+          (document
+            .querySelector('[data-slot="piano-roll-note"]')
+            ?.getBoundingClientRect().x ?? was) < was,
+        played
+      );
+    },
+
+  "KEY-002 and KEY-009: Shift+Space plays, Cmd+R renames the clip selected":
+    async (browser) => {
+      const page = await open(browser);
+      const clip = await clipWithCursor(page);
+      await page.keyboard.press("Shift+Space");
+      await page.getByRole("button", { name: "Pause" }).waitFor();
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { exact: true, name: "Play" }).waitFor();
+      await clip.locator("[data-slot=timeline-clip-header]").click();
+      await page.keyboard.press("ControlOrMeta+r");
+      await page.getByRole("textbox", { name: "Clip name" }).fill("Verse");
+      await page.keyboard.press("Enter");
+      await page.waitForFunction(() =>
+        document
+          .querySelector('[data-track="track-1"] [data-slot="timeline-clip"]')
+          ?.textContent?.includes("Verse")
+      );
+      assert((await clipNames(page)).includes("Verse"), "the clip is named");
+    },
+
+  "KEY-022: once given Shift+Tab, it switches between the clip view and the devices":
+    async (browser) => {
+      const page = await open(browser);
+      const list = await openShortcuts(page);
+      await list.give(
+        "View",
+        "Switch between the clip view and the devices",
+        "Shift+Tab"
+      );
+      await list.close();
+      await clipWithCursor(page);
+      const shown = page.locator("[data-clip-view][data-open]");
+      const was = await shown.count();
+      await page.keyboard.press("Shift+Tab");
+      await page.waitForFunction(
+        (count) =>
+          document.querySelectorAll("[data-clip-view][data-open]").length !==
+          count,
+        was
+      );
+      await page.keyboard.press("Shift+Tab");
+      await page.waitForFunction(
+        (count) =>
+          document.querySelectorAll("[data-clip-view][data-open]").length ===
+          count,
+        was
       );
     },
 };

@@ -59,6 +59,7 @@ import { createMainOutput, type MainOutput, useExport } from "./use-export";
 import { readScores, useFileDrop } from "./use-file-drop";
 import { type OpenedProject, useProjectFolder } from "./use-project-folder";
 import { useSavedState } from "./use-saved-view";
+import { useShortcuts } from "./use-shortcuts";
 
 /** Neither panel scrolls: the arrangement and the views scroll inside themselves. */
 const UNSCROLLED = { overflow: "hidden" } as const;
@@ -547,9 +548,21 @@ export function Daw({
     },
     [folded, setFolded, setShown, shown]
   );
+  // The clip view and the devices in turn, one in place of the other (KEY-022).
+  const switchDetail = () => {
+    if (session.clipView.get().open) {
+      session.clipView.close(BY_KEYBOARD);
+      pickView("devices");
+    } else {
+      session.clipView.open(undefined, BY_KEYBOARD);
+      setFolded(true);
+    }
+  };
+  const shortcuts = useShortcuts();
   const appCommands = {
     audioTrack: () => tracks.add(undefined, undefined, BY_KEYBOARD, "audio"),
     clipView: () => toggleClipView(session),
+    detailView: switchDetail,
     deviceView: () => togglePanel("devices"),
     export: openExport,
     library: () => setLibraryOpen((open) => !open),
@@ -563,7 +576,7 @@ export function Daw({
       ? { open: files.open, save: files.save, saveAs: files.saveAs }
       : {}),
   };
-  useAppKeys(appCommands);
+  useAppKeys(appCommands, shortcuts.keymap.app);
 
   return (
     <>
@@ -571,6 +584,7 @@ export function Daw({
         <TopBar
           commands={appCommands}
           exporting={exporter.exporting}
+          keymap={shortcuts.keymap}
           onExport={openExport}
           onExportProject={exchange.exportProject}
           onImport={importScores}
@@ -608,7 +622,10 @@ export function Daw({
                   ref={drops.dropsOn}
                 >
                   <div className="absolute inset-0">
-                    <Arrangement session={session} />
+                    <Arrangement
+                      session={session}
+                      shortcuts={shortcuts.keymap}
+                    />
                   </div>
                   <DropOverlay line={drops.line} reading={drops.reading} />
                 </div>
@@ -683,6 +700,7 @@ export function Daw({
         onSectionChange={pickSection}
         open={settings.open}
         section={settings.section}
+        shortcuts={shortcuts}
         status={status}
       />
       <ExportDialog

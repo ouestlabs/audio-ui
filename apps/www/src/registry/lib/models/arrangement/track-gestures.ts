@@ -39,6 +39,7 @@ import { hueOf } from "./clip-look";
 import {
   HEIGHT_SHORTCUTS,
   heightStepOf,
+  type KeysFor,
   nameBeside,
   nameField,
   revealTrack,
@@ -312,7 +313,8 @@ const ITEMS: readonly ({
 function trackMenu(
   run: (command: Command) => void,
   color: (wanted: string) => void,
-  closed: () => void
+  closed: () => void,
+  shortcuts: KeysFor<typeof trackShortcuts>
 ) {
   const { content, element, openAt } = pointerMenu("Track", closed);
   const items = new Map<Command, HTMLElement>();
@@ -322,7 +324,7 @@ function trackMenu(
       continue;
     }
     const keys =
-      (trackShortcuts as Partial<Record<Command, string>>)[each.name] ?? "";
+      (shortcuts as Partial<Record<Command, string>>)[each.name] ?? "";
     const item = itemOf(each, keys, `track-${each.name}`, () => run(each.name));
     items.set(each.name, item);
     content.appendChild(item);
@@ -413,7 +415,8 @@ function trackMenu(
  * fits every one in the height there is, then gives their heights back. Cmd or
  * Ctrl with G puts the tracks in a group, with Shift out of it. The
  * headers of the tracks selected wear `data-selected`, and their names are
- * pressed. Returns how to stop.
+ * pressed. `shortcuts.tracks` gives the commands other keys. Returns how to
+ * stop.
  */
 export function bindTracks(
   root: HTMLElement,
@@ -425,7 +428,12 @@ export function bindTracks(
     /** The automation lanes, which the keys and the menu show, hide and add. */
     automation?: Automation;
     tracks: Tracks;
-  }
+  },
+  {
+    tracks: shortcuts = trackShortcuts,
+  }: {
+    tracks?: KeysFor<typeof trackShortcuts>;
+  } = {}
 ) {
   const { automation, selection, sequence, takes, tracks } = models;
 
@@ -628,7 +636,8 @@ export function bindTracks(
   const menu = trackMenu(
     (command) => later(() => run(command, tracks.selected(), "mouse")),
     (wanted) => tracks.color(wanted, undefined, { source: "mouse" }),
-    () => keepFocus(tracks.trackOf(opened)?.id ?? tracks.selected()[0])
+    () => keepFocus(tracks.trackOf(opened)?.id ?? tracks.selected()[0]),
+    shortcuts
   );
   /** The one of the column under the last track. */
   const under = pointerMenu("Tracks", () => keepFocus(tracks.selected()[0]));
@@ -650,7 +659,7 @@ export function bindTracks(
     )
   );
   under.content.appendChild(
-    itemOf(FIT, trackShortcuts.fit, "under-fit", () =>
+    itemOf(FIT, shortcuts.fit, "under-fit", () =>
       run("fit", undefined, "mouse")
     )
   );
@@ -850,7 +859,7 @@ export function bindTracks(
         Object.keys(trackShortcuts) as (keyof typeof trackShortcuts)[]
       )
         .filter((name) => header || OVER_LANES.includes(name))
-        .find((name) => matchesShortcut(event, trackShortcuts[name]));
+        .find((name) => matchesShortcut(event, shortcuts[name]));
       if (command) {
         run(command, ids, "keyboard");
         taken = true;
@@ -925,7 +934,7 @@ export function bindTracks(
     });
   };
 
-  sayKeys(root, { ...trackShortcuts, ...HEIGHT_SHORTCUTS });
+  const unsay = sayKeys(root, { ...shortcuts, ...HEIGHT_SHORTCUTS });
   root.addEventListener("pointerdown", hold, true);
   root.addEventListener("click", press);
   root.addEventListener("dblclick", named);
@@ -945,6 +954,7 @@ export function bindTracks(
       stop();
     }
     order.stop();
+    unsay();
     root.removeEventListener("pointerdown", hold, true);
     root.removeEventListener("click", press);
     root.removeEventListener("dblclick", named);

@@ -24,11 +24,8 @@ import {
 } from "@/components/ui/menubar";
 import type { ArrangementSession } from "@/lib/arrangement-session";
 import { SCORE_ACCEPT } from "@/lib/daw/scores";
-import { type AppCommand, appShortcuts } from "@/lib/daw/shortcuts";
-import { clipShortcuts } from "@/lib/models/arrangement/clip-gestures";
-import { transportSwitchKeys } from "@/lib/models/arrangement/transport-keys";
+import { type AppCommand, type Keymap, keysOf } from "@/lib/daw/shortcuts";
 import type { Clips } from "@/lib/models/clips";
-import { historyShortcuts } from "@/lib/models/history";
 import type { Selection } from "@/lib/models/selection";
 
 /** A glyph of the package in a menu item: the menus draw only the package's own. */
@@ -122,10 +119,12 @@ const noop = () => undefined;
 function EditItem({
   clips,
   edit,
+  keys,
   selected,
 }: {
   clips: Clips;
   edit: (typeof CLIP_EDITS)[number];
+  keys: string;
   selected: Pick<Selection, "acrossStretches">;
 }) {
   const run = useCallback(
@@ -133,12 +132,7 @@ function EditItem({
     [clips, edit, selected]
   );
   return (
-    <CommandItem
-      icon={edit.icon}
-      keys={clipShortcuts[edit.name]}
-      label={edit.label}
-      run={run}
-    />
+    <CommandItem icon={edit.icon} keys={keys} label={edit.label} run={run} />
   );
 }
 
@@ -167,6 +161,20 @@ function useActivity({ recording, transport }: ArrangementSession) {
   return playing ? "play" : false;
 }
 
+/** The keys the transport's buttons say in their hints, the first each has. */
+const transportKeysOf = ({ transport }: Keymap) => {
+  const said = (keys: string) => keysOf(keys)[0] ?? "";
+  return {
+    "automation-arm": said(transport.automationArm),
+    "count-in": said(transport.countIn),
+    loop: said(transport.loop),
+    metronome: said(transport.metronome),
+    play: said(transport.play),
+    record: said(transport.record),
+    rewind: said(transport.start),
+  };
+};
+
 /**
  * The workstation's one bar: the brand, the transport over the session's
  * models (play, the loop, the position, the tempo, recording and the
@@ -177,6 +185,7 @@ function useActivity({ recording, transport }: ArrangementSession) {
 export function TopBar({
   commands,
   exporting = false,
+  keymap,
   onExport,
   onExportProject,
   onImport,
@@ -193,6 +202,8 @@ export function TopBar({
   commands: Partial<Record<AppCommand, () => void>>;
   /** Whether an export runs: another waits for it. */
   exporting?: boolean;
+  /** The keys of every command, as the user has them. */
+  keymap: Keymap;
   /** Opens the export's dialog. */
   onExport: () => void;
   /** Writes the project as a `.dawproject` file. */
@@ -279,19 +290,19 @@ export function TopBar({
                 <MenubarGroup>
                   <CommandItem
                     icon={glyph("folderOpen")}
-                    keys={appShortcuts.open}
+                    keys={keymap.app.open}
                     label="Open project…"
                     run={onOpen}
                   />
                   <CommandItem
                     icon={glyph("save")}
-                    keys={appShortcuts.save}
+                    keys={keymap.app.save}
                     label="Save"
                     run={onSave}
                   />
                   <CommandItem
                     icon={glyph("saveAs")}
-                    keys={appShortcuts.saveAs}
+                    keys={keymap.app.saveAs}
                     label="Save as…"
                     run={onSaveAs}
                   />
@@ -314,7 +325,7 @@ export function TopBar({
               <CommandItem
                 disabled={exporting}
                 icon={glyph("exportAudio")}
-                keys={appShortcuts.export}
+                keys={keymap.app.export}
                 label="Export…"
                 run={onExport}
               />
@@ -328,7 +339,7 @@ export function TopBar({
             <MenubarGroup>
               <CommandItem
                 icon={glyph("slidersHorizontal")}
-                keys={appShortcuts.settings}
+                keys={keymap.app.settings}
                 label="Settings…"
                 run={onSettings}
               />
@@ -342,14 +353,14 @@ export function TopBar({
               <CommandItem
                 disabled={!undoable}
                 icon={glyph("undo")}
-                keys={historyShortcuts.undo}
+                keys={keymap.history.undo}
                 label="Undo"
                 run={history.undo}
               />
               <CommandItem
                 disabled={!redoable}
                 icon={glyph("redo")}
-                keys={historyShortcuts.redo}
+                keys={keymap.history.redo}
                 label="Redo"
                 run={history.redo}
               />
@@ -361,6 +372,7 @@ export function TopBar({
                   clips={clips}
                   edit={edit}
                   key={edit.name}
+                  keys={keymap.clips[edit.name]}
                   selected={selected}
                 />
               ))}
@@ -369,7 +381,7 @@ export function TopBar({
             <MenubarGroup>
               <CommandItem
                 icon={glyph("loop")}
-                keys={appShortcuts.loopSelection}
+                keys={keymap.app.loopSelection}
                 label="Loop selection"
                 run={commands.loopSelection}
               />
@@ -382,19 +394,19 @@ export function TopBar({
             <MenubarGroup>
               <CommandItem
                 icon={glyph("addAudioTrack")}
-                keys={appShortcuts.audioTrack}
+                keys={keymap.app.audioTrack}
                 label="New audio track"
                 run={commands.audioTrack}
               />
               <CommandItem
                 icon={glyph("addMidiTrack")}
-                keys={appShortcuts.midiTrack}
+                keys={keymap.app.midiTrack}
                 label="New MIDI track"
                 run={commands.midiTrack}
               />
               <CommandItem
                 icon={glyph("send")}
-                keys={appShortcuts.returnTrack}
+                keys={keymap.app.returnTrack}
                 label="New return track"
                 run={commands.returnTrack}
               />
@@ -407,25 +419,25 @@ export function TopBar({
             <MenubarGroup>
               <CommandItem
                 icon={glyph("panelLeft")}
-                keys={appShortcuts.library}
+                keys={keymap.app.library}
                 label="Library"
                 run={commands.library}
               />
               <CommandItem
                 icon={glyph("clip")}
-                keys={appShortcuts.clipView}
+                keys={keymap.app.clipView}
                 label="Clip view"
                 run={commands.clipView}
               />
               <CommandItem
                 icon={glyph("rack")}
-                keys={appShortcuts.deviceView}
+                keys={keymap.app.deviceView}
                 label="Devices"
                 run={commands.deviceView}
               />
               <CommandItem
                 icon={glyph("faders")}
-                keys={appShortcuts.mixer}
+                keys={keymap.app.mixer}
                 label="Mixer"
                 run={commands.mixer}
               />
@@ -455,12 +467,12 @@ export function TopBar({
           punchable
           recording={session.recording}
           seekable={false}
-          shortcuts={transportSwitchKeys}
+          shortcuts={transportKeysOf(keymap)}
           transport={session.transport}
         />
       </div>
       <div className="flex shrink-0 items-stretch border-s [&>div]:gap-0 [&_[data-slot=button]]:min-w-11 [&_[data-slot=button]]:h-full [&_[data-slot=button]]:rounded-none [&_[data-slot=button]]:border-0 [&_[data-slot=button]]:bg-transparent [&_[data-slot=button]]:shadow-none [&_[data-slot=button]]:px-3 [&_[data-slot=button]]:hover:bg-muted [&_[data-slot=button-group]]:h-full">
-        <HistoryButtons history={session.history} />
+        <HistoryButtons history={session.history} shortcuts={keymap.history} />
       </div>
       <input
         accept={SCORE_ACCEPT}

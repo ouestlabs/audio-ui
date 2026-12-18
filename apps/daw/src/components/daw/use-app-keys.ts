@@ -1,6 +1,6 @@
 import { matchesShortcut } from "@ui-sdk/core";
 import { useEffect, useRef } from "react";
-import { type AppCommand, appShortcuts } from "@/lib/daw/shortcuts";
+import type { AppCommand, Keymap } from "@/lib/daw/shortcuts";
 
 /**
  * Whether a shortcut with Shift and the comma was pressed, read by where the
@@ -19,21 +19,37 @@ const commaPressed = (event: KeyboardEvent, keys: string) =>
     );
   });
 
+const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
+
+/** Whether a key writes in a field, rather than being held with Cmd or Ctrl. */
+const typed = (event: KeyboardEvent) =>
+  !(event.metaKey || event.ctrlKey) &&
+  event.target instanceof Element &&
+  event.target.closest(TYPED) !== null;
+
 /**
- * The workstation's own keys over the whole page, as `appShortcuts` declares
- * them: a command with a handler runs, the browser's own action prevented; a
- * command with none leaves its keys to the browser. One listener, which
- * reads the handlers given last.
+ * The workstation's own keys over the whole page, as `shortcuts` gives them:
+ * a command with a handler runs, the browser's own action prevented; a
+ * command with none leaves its keys to the browser. A field keeps what is
+ * typed in it, and a key answered already is done with. One listener, which
+ * reads the handlers and the keys given last.
  */
-export function useAppKeys(handlers: Partial<Record<AppCommand, () => void>>) {
-  const latest = useRef(handlers);
+export function useAppKeys(
+  handlers: Partial<Record<AppCommand, () => void>>,
+  shortcuts: Keymap["app"]
+) {
+  const latest = useRef({ handlers, shortcuts });
   useEffect(() => {
-    latest.current = handlers;
+    latest.current = { handlers, shortcuts };
   });
   useEffect(() => {
     const pressed = (event: KeyboardEvent) => {
-      for (const [command, keys] of Object.entries(appShortcuts)) {
-        const run = latest.current[command as AppCommand];
+      if (event.defaultPrevented || typed(event)) {
+        return;
+      }
+      const now = latest.current;
+      for (const [command, keys] of Object.entries(now.shortcuts)) {
+        const run = now.handlers[command as AppCommand];
         if (
           run &&
           (matchesShortcut(event, keys) || commaPressed(event, keys))

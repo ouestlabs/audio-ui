@@ -1,4 +1,8 @@
-import { glyphs } from "@audio-ui/icons";
+import {
+  redo as redoGlyph,
+  rotateCcw,
+  undo as undoGlyph,
+} from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import { formatShortcut } from "@ui-sdk/core";
 import {
@@ -10,7 +14,6 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { selectProps } from "@/components/audio-ui/menu-select";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenuGroup,
@@ -31,7 +34,7 @@ import {
 import type { Source } from "@/lib/models/model";
 
 /** As wide as it is tall, as an icon button, while its glyph is alone: as tall as the bar's fields and toggles. */
-const SQUARE_CLASS = "@max-2xl/bar:size-8 @max-2xl/bar:px-0";
+const SQUARE_CLASS = "@max-2xl/bar:aspect-square @max-2xl/bar:px-0";
 
 /** A press by the keys reports `keyboard`, one by the pointer `mouse`. */
 const sourceOf = (event: { detail?: number }): Source =>
@@ -70,6 +73,9 @@ function Named({ glyph, name }: { glyph: ReactNode; name: string }) {
   );
 }
 
+/** The keys of undo and redo: alternatives apart by a space, none when empty. */
+type HistoryKeys = Readonly<Record<keyof typeof historyShortcuts, string>>;
+
 /** A button's hint: its name and its key. */
 function Hint({
   children,
@@ -78,6 +84,7 @@ function Hint({
 }: {
   children: ReactElement;
   label: string;
+  /** Its keys, the first said; none when empty. */
   shortcut: string;
 }) {
   return (
@@ -85,7 +92,7 @@ function Hint({
       <TooltipTrigger render={children} />
       <TooltipContent>
         {label}
-        <Kbd>{formatShortcut(shortcut.split(" ")[0] ?? shortcut)}</Kbd>
+        {shortcut ? <Kbd>{formatShortcut(shortcut)}</Kbd> : null}
       </TooltipContent>
     </Tooltip>
   );
@@ -100,17 +107,20 @@ function Hint({
 export function HistoryButtons({
   history,
   revertable = true,
+  shortcuts = historyShortcuts,
 }: {
   history: ModelHistory;
   /** Shows Revert the agent, after redo: what the agent did, taken back at once. */
   revertable?: boolean;
+  /** Other keys for undo and redo. @default historyShortcuts */
+  shortcuts?: HistoryKeys;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const { canRedo, canUndo, fromAgent } = useHistoryState(history);
   useEffect(() => {
     const element = root.current;
-    return element ? bindHistoryKeys(element, history) : undefined;
-  }, [history]);
+    return element ? bindHistoryKeys(element, history, shortcuts) : undefined;
+  }, [history, shortcuts]);
   const undo = useCallback(
     (event: MouseEvent) => history.undo(sourceOf(event)),
     [history]
@@ -125,7 +135,7 @@ export function HistoryButtons({
   );
   return (
     <div className="flex shrink-0 gap-2 @max-2xl/bar:gap-1" ref={root}>
-      <Hint label="Undo" shortcut={historyShortcuts.undo}>
+      <Hint label="Undo" shortcut={shortcuts.undo}>
         <Button
           aria-label="Undo"
           disabled={!canUndo}
@@ -134,14 +144,10 @@ export function HistoryButtons({
           size="icon"
           variant="outline"
         >
-          <GlyphIcon
-            aria-hidden="true"
-            className="size-4"
-            glyph={glyphs.undo}
-          />
+          <GlyphIcon aria-hidden="true" className="size-4" glyph={undoGlyph} />
         </Button>
       </Hint>
-      <Hint label="Redo" shortcut={historyShortcuts.redo}>
+      <Hint label="Redo" shortcut={shortcuts.redo}>
         <Button
           aria-label="Redo"
           disabled={!canRedo}
@@ -150,11 +156,7 @@ export function HistoryButtons({
           size="icon"
           variant="outline"
         >
-          <GlyphIcon
-            aria-hidden="true"
-            className="size-4"
-            glyph={glyphs.redo}
-          />
+          <GlyphIcon aria-hidden="true" className="size-4" glyph={redoGlyph} />
         </Button>
       </Hint>
       {revertable ? (
@@ -169,7 +171,7 @@ export function HistoryButtons({
               <GlyphIcon
                 aria-hidden="true"
                 className="size-4"
-                glyph={glyphs.rotateCcw}
+                glyph={rotateCcw}
               />
             }
             name="Revert the agent"
@@ -188,10 +190,13 @@ export function HistoryButtons({
 export function HistoryMenuItems({
   history,
   revertable = true,
+  shortcuts = historyShortcuts,
 }: {
   history: ModelHistory;
   /** Shows Revert the agent, after redo. */
   revertable?: boolean;
+  /** Other keys for undo and redo, as given to the buttons. @default historyShortcuts */
+  shortcuts?: HistoryKeys;
 }) {
   const { canRedo, canUndo, fromAgent } = useHistoryState(history);
   const undo = useCallback(
@@ -208,27 +213,23 @@ export function HistoryMenuItems({
   );
   return (
     <DropdownMenuGroup>
-      <DropdownMenuItem disabled={!canUndo} {...selectProps(undo)}>
-        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.undo} />
+      <DropdownMenuItem disabled={!canUndo} onSelect={undo}>
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={undoGlyph} />
         Undo
         <DropdownMenuShortcut>
-          {formatShortcut(historyShortcuts.undo.split(" ")[0] ?? "")}
+          {formatShortcut(shortcuts.undo)}
         </DropdownMenuShortcut>
       </DropdownMenuItem>
-      <DropdownMenuItem disabled={!canRedo} {...selectProps(redo)}>
-        <GlyphIcon aria-hidden="true" className="size-4" glyph={glyphs.redo} />
+      <DropdownMenuItem disabled={!canRedo} onSelect={redo}>
+        <GlyphIcon aria-hidden="true" className="size-4" glyph={redoGlyph} />
         Redo
         <DropdownMenuShortcut>
-          {formatShortcut(historyShortcuts.redo.split(" ")[0] ?? "")}
+          {formatShortcut(shortcuts.redo)}
         </DropdownMenuShortcut>
       </DropdownMenuItem>
       {revertable ? (
-        <DropdownMenuItem disabled={!fromAgent} {...selectProps(revert)}>
-          <GlyphIcon
-            aria-hidden="true"
-            className="size-4"
-            glyph={glyphs.rotateCcw}
-          />
+        <DropdownMenuItem disabled={!fromAgent} onSelect={revert}>
+          <GlyphIcon aria-hidden="true" className="size-4" glyph={rotateCcw} />
           Revert the agent
         </DropdownMenuItem>
       ) : null}

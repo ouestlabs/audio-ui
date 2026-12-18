@@ -34,16 +34,18 @@ export interface TransportPunch {
   out: boolean;
 }
 
-/** The keys an app answers for the bar's switches, said in their hints as Play says Space: `{ record: "F9" }`. */
+/** The keys an app answers for the bar's buttons, said in their hints: `{ record: "F9" }`. Play says Space and rewind Home unless given others. */
 export type TransportShortcuts = Partial<
   Record<
     | "automation-arm"
     | "count-in"
     | "loop"
     | "metronome"
+    | "play"
     | "punch-in"
     | "punch-out"
-    | "record",
+    | "record"
+    | "rewind",
     string
   >
 >;

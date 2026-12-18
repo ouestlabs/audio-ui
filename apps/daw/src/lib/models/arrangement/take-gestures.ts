@@ -32,6 +32,7 @@ import { hueOf } from "./clip-look";
 import {
   HEIGHT_SHORTCUTS,
   heightStepOf,
+  type KeysFor,
   nameBeside,
   nameField,
   revealTrack,
@@ -40,6 +41,7 @@ import {
 } from "./gestures";
 import { itemOf, make, placeOver, pointerMenu, separator } from "./menu-parts";
 import { gridLineFrom } from "./selection-gestures";
+import { trackShortcuts } from "./track-gestures";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 /** Two places closer than this are one, in beats. */
@@ -188,14 +190,6 @@ const ITEMS: readonly ({
   { glyph: trash, label: "Delete all take lanes", name: "removeAll" },
 ];
 
-/** The keys an item of the menu says. */
-const KEYS: Partial<Record<Command, string>> = {
-  ...takeShortcuts,
-  comp: compShortcuts.comp,
-  hide: "Mod+Alt+U",
-  insert: "Shift+Alt+T",
-};
-
 /**
  * The take lanes of an arrangement, whatever draws it: their headers, a row
  * each with `data-take-of` its track's id and its name's button
@@ -218,7 +212,9 @@ const KEYS: Partial<Record<Command, string>> = {
  * height is its own (`Take.height`): Alt with plus or minus on its name or
  * over its lane makes the take lanes meant a step taller or shorter; its
  * edge, the timeline's resize handle, goes through the arrangement's
- * `onResize`. Returns how to stop.
+ * `onResize`. `shortcuts` gives the commands other keys, the take lanes'
+ * (`takes`) and the comp's (`comp`); the menu says the tracks' (`tracks`) for
+ * what their headers do too. Returns how to stop.
  */
 export function bindTakes(
   root: HTMLElement,
@@ -235,7 +231,16 @@ export function bindTakes(
     nameOf?: (beat: number) => string;
     /** The grid an edge goes by, in beats. */
     step: () => number;
-  } = { step: () => models.sequence.spec.step }
+  } = { step: () => models.sequence.spec.step },
+  {
+    comp: compKeys = compShortcuts,
+    takes: takeKeys = takeShortcuts,
+    tracks: trackKeys = trackShortcuts,
+  }: {
+    comp?: KeysFor<typeof compShortcuts>;
+    takes?: KeysFor<typeof takeShortcuts>;
+    tracks?: KeysFor<typeof trackShortcuts>;
+  } = {}
 ) {
   const { automation, selection, sequence, takes, tracks } = models;
 
@@ -499,14 +504,24 @@ export function bindTakes(
   const { content, element, openAt } = pointerMenu("Take lane", () =>
     keepFocus(opened)
   );
+  /** The keys an item says: its own, the comp's or the tracks'. */
+  const itemKeys: Partial<Record<Command, string>> = {
+    ...takeKeys,
+    comp: compKeys.comp,
+    hide: trackKeys.takes,
+    insert: trackKeys.insertTake,
+  };
   const items = new Map<Command, HTMLElement>();
   for (const each of ITEMS) {
     if (!each) {
       content.appendChild(separator());
       continue;
     }
-    const item = itemOf(each, KEYS[each.name] ?? "", `take-${each.name}`, () =>
-      later(() => run(each.name, meant(labelOf(opened)), "mouse"))
+    const item = itemOf(
+      each,
+      itemKeys[each.name] ?? "",
+      `take-${each.name}`,
+      () => later(() => run(each.name, meant(labelOf(opened)), "mouse"))
     );
     items.set(each.name, item);
     content.appendChild(item);
@@ -785,7 +800,7 @@ export function bindTakes(
     }
     const command = (
       Object.keys(takeShortcuts) as (keyof typeof takeShortcuts)[]
-    ).find((name) => matchesShortcut(event, takeShortcuts[name]));
+    ).find((name) => matchesShortcut(event, takeKeys[name]));
     if (command) {
       run(command, meant(target), "keyboard");
     }
@@ -796,22 +811,22 @@ export function bindTakes(
   const laneKey = (event: KeyboardEvent, target: Element) => {
     const origin = { reason: "keyboard", source: "keyboard" as const };
     const take = takeAt(target);
-    if (take !== undefined && matchesShortcut(event, takeShortcuts.audition)) {
+    if (take !== undefined && matchesShortcut(event, takeKeys.audition)) {
       return takes.audition(take, undefined, origin).ok;
     }
     if (take !== undefined && heightKey(event, target)) {
       return true;
     }
-    if (matchesShortcut(event, compShortcuts.comp)) {
+    if (matchesShortcut(event, compKeys.comp)) {
       const done = takes.comp(undefined, undefined, undefined, origin);
       if (done.ok) {
         announce("Copied to the track");
       }
       return done.ok;
     }
-    const direction = matchesShortcut(event, compShortcuts.next)
+    const direction = matchesShortcut(event, compKeys.next)
       ? 1
-      : matchesShortcut(event, compShortcuts.previous) && -1;
+      : matchesShortcut(event, compKeys.previous) && -1;
     if (!direction) {
       return false;
     }
@@ -886,7 +901,11 @@ export function bindTakes(
     openAt(event);
   };
 
-  sayKeys(root, { ...takeShortcuts, ...compShortcuts, ...HEIGHT_SHORTCUTS });
+  const unsay = sayKeys(root, {
+    ...takeKeys,
+    ...compKeys,
+    ...HEIGHT_SHORTCUTS,
+  });
   root.addEventListener("pointerdown", dragEdge, true);
   root.addEventListener("pointerdown", hold, true);
   root.addEventListener("pointerdown", pressToComp, true);
@@ -917,6 +936,7 @@ export function bindTakes(
     for (const stop of stops) {
       stop();
     }
+    unsay();
     cancelAnimationFrame(painting);
     if (stopDrag) {
       stopDrag();

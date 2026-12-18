@@ -15,7 +15,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
   Select,
   SelectContent,
@@ -36,10 +35,11 @@ import {
   playOn,
   readSettings,
 } from "@/lib/daw/settings";
-import { keysOf, SHORTCUT_GROUPS } from "@/lib/daw/shortcuts";
 import type { MidiInput } from "@/lib/engine/midi";
 import type { Parameter } from "@/lib/models/parameter";
 import type { EngineStatus } from "./engine-line";
+import { ShortcutsSection } from "./shortcuts-section";
+import type { Shortcuts } from "./use-shortcuts";
 
 /** A section of the settings, as their tabs name it. */
 export type SettingsSection = "audio" | "general" | "midi" | "shortcuts";
@@ -506,38 +506,10 @@ function MidiSection({
   );
 }
 
-/** Every key the workstation answers, by what it does, as this platform writes them. */
-function ShortcutsSection() {
-  return SHORTCUT_GROUPS.map((group) => (
-    <section aria-label={group.name} className="pb-3" key={group.name}>
-      <h3 className="pt-1 pb-1 font-medium text-muted-foreground text-xs">
-        {group.name}
-      </h3>
-      <dl className="flex flex-col">
-        {group.shortcuts.map((shortcut) => (
-          <div
-            className="flex items-center justify-between gap-4 py-1 text-sm"
-            key={shortcut.name}
-          >
-            <dt>{shortcut.name}</dt>
-            <dd>
-              <KbdGroup>
-                {keysOf(shortcut.keys).map((keys) => (
-                  <Kbd key={keys}>{keys}</Kbd>
-                ))}
-              </KbdGroup>
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  ));
-}
-
 /**
  * The workstation's own settings, kept in this browser, not in a project:
  * the theme, the audio output, input and latency, the MIDI devices heard, and every
- * key it answers (KEY-035).
+ * key it answers, each command's changed here (KEY-035).
  */
 export function SettingsDialog({
   computer,
@@ -548,6 +520,7 @@ export function SettingsDialog({
   onSectionChange,
   open,
   section,
+  shortcuts,
   status,
 }: {
   computer: ComputerKeys;
@@ -560,6 +533,8 @@ export function SettingsDialog({
   onSectionChange: (section: SettingsSection) => void;
   open: boolean;
   section: SettingsSection;
+  /** The keys of every command, and how to change them. */
+  shortcuts: Shortcuts;
   status: EngineStatus;
 }) {
   const pick = useCallback(
@@ -605,7 +580,7 @@ export function SettingsDialog({
               <MidiSection computer={computer} midi={midi} />
             </TabsContent>
             <TabsContent value="shortcuts">
-              <ShortcutsSection />
+              <ShortcutsSection shortcuts={shortcuts} />
             </TabsContent>
           </div>
         </Tabs>
