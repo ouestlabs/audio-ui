@@ -24,6 +24,22 @@ export const WARP_MODES = ["repitch", "beats", "tones"] as const;
 /** How far a clip may be transposed, in semitones. */
 export const TRANSPOSE_RANGE = [-48, 48] as const;
 
+/** The fade a clip of sound gets at an edge laid down or cut, in seconds (CLP-006). */
+export const EDGE_FADE = 0.004;
+
+/** A clip of sound laid down: each edge with no fade of its own gets the one `fade` gives at its place, in beats, no longer than half the clip (CLP-006). */
+export const withEdgeFades = <
+  T extends Pick<Item, "fadeIn" | "fadeOut" | "length" | "start">,
+>(
+  clip: T,
+  fade: (at: number) => number
+): T => ({
+  ...clip,
+  fadeIn: clip.fadeIn ?? Math.min(fade(clip.start), clip.length / 2),
+  fadeOut:
+    clip.fadeOut ?? Math.min(fade(clip.start + clip.length), clip.length / 2),
+});
+
 /** The gain a clip may have of its own, in dB. */
 export const GAIN_RANGE = [-70, 24] as const;
 
@@ -160,18 +176,19 @@ function replaced(item: Item, pieces: readonly Item[]): Edit[] {
     : [{ id: item.id, type: "remove" }];
 }
 
-/** A clip cut around a stretch of it, `change` saying what that stretch becomes: none, and it is taken off. */
+/** A clip cut around a stretch of it, `change` saying what that stretch becomes: none, and it is taken off. `cut` fades the edges it makes. */
 function around(
   { from, item, to }: Stretch,
-  change: (piece: Item) => Item | undefined
+  change: (piece: Item) => Item | undefined,
+  cut?: (at: number) => number
 ): Edit[] {
-  const inside = change(pieceOf(item, from, to));
+  const inside = change(pieceOf(item, from, to, cut));
   return replaced(
     item,
     [
-      from > item.start ? pieceOf(item, item.start, from) : undefined,
+      from > item.start ? pieceOf(item, item.start, from, cut) : undefined,
       inside,
-      to < endOf(item) ? pieceOf(item, to, endOf(item)) : undefined,
+      to < endOf(item) ? pieceOf(item, to, endOf(item), cut) : undefined,
     ].filter((each) => each !== undefined)
   );
 }
@@ -203,6 +220,8 @@ export function createClips(options: {
   places: Places;
   selection: Selection;
   sequence: Sequence;
+  /** The fade an edge a cut makes in a clip of sound gets at a place, in beats (CLP-006): none without it. */
+  edgeFade?: (at: number) => number;
   /** Whether a clip plays a sound, which alone fades and reverses: notes do neither. Without it, every clip does. */
   soundOf?: (clip: Item) => boolean;
 }): Clips {
@@ -210,6 +229,11 @@ export function createClips(options: {
   const { nameOf, parse } = places;
   const loopOf = options.loopOf ?? ((clip: Item) => clip.loop ?? undefined);
   const soundOf = options.soundOf ?? (() => true);
+  /** What fades the edges a cut makes in a clip: one of sound only. */
+  const fadeOf = (item: Item) => (soundOf(item) ? options.edgeFade : undefined);
+  /** The piece of a clip from `from` to `to`, a clip of sound faded at the edges the cut makes. */
+  const cutOf = (item: Item, from: number, to: number) =>
+    pieceOf(item, from, to, fadeOf(item));
 
   /** The clips named, whole. */
   const named = (
@@ -314,7 +338,7 @@ export function createClips(options: {
       ? clips
       : make(
           type,
-          clips.found.flatMap((each) => around(each, how)),
+          clips.found.flatMap((each) => around(each, how, fadeOf(each.item))),
           clips.found,
           origin
         );
@@ -366,7 +390,7 @@ export function createClips(options: {
           item,
           edges
             .slice(1)
-            .map((to, index) => pieceOf(item, edges[index] as number, to))
+            .map((to, index) => cutOf(item, edges[index] as number, to))
         );
       }),
       whole(cut),
@@ -386,7 +410,7 @@ export function createClips(options: {
     const to = time?.[1] ?? Math.max(...clips.found.map((each) => each.to));
     const copies = clips.found
       .map((each) => {
-        const piece = pieceOf(each.item, each.from, each.to);
+        const piece = cutOf(each.item, each.from, each.to);
         const moved = { ...piece, start: piece.start + to - from };
         return moved.start < end ? pieceOf(moved, moved.start, end) : undefined;
       })
@@ -444,17 +468,22 @@ export function createClips(options: {
         continue;
       }
       joined.push(...under);
-      edits.push(...under.flatMap((each) => around(each, () => undefined)), {
-        item: {
-          ...keptOf(first.item),
-          lane,
-          length: to - from,
-          name: first.item.name ?? "Clip",
-          parts,
-          start: from,
-        },
-        type: "add",
-      });
+      edits.push(
+        ...under.flatMap((each) =>
+          around(each, () => undefined, fadeOf(each.item))
+        ),
+        {
+          item: {
+            ...keptOf(first.item),
+            lane,
+            length: to - from,
+            name: first.item.name ?? "Clip",
+            parts,
+            start: from,
+          },
+          type: "add",
+        }
+      );
     }
     const result = make("consolidate", edits, joined, origin);
     if (result.ok && !time) {
@@ -524,7 +553,11 @@ export function createClips(options: {
       : make(
           "reverse",
           clips.found.flatMap((each) =>
-            around(each, (piece) => ({ ...piece, reversed: !piece.reversed }))
+            around(
+              each,
+              (piece) => ({ ...piece, reversed: !piece.reversed }),
+              fadeOf(each.item)
+            )
           ),
           clips.found,
           origin
@@ -680,7 +713,7 @@ export function createClips(options: {
     return {
       copy: {
         clips: clips.found.map((each) => {
-          const piece = pieceOf(each.item, each.from, each.to);
+          const piece = cutOf(each.item, each.from, each.to);
           return { ...piece, start: piece.start - from };
         }),
         length: to - from,
@@ -716,7 +749,9 @@ export function createClips(options: {
     }
     const result = make(
       "cut",
-      held.found.flatMap((each) => around(each, () => undefined)),
+      held.found.flatMap((each) =>
+        around(each, () => undefined, fadeOf(each.item))
+      ),
       held.found,
       origin
     );

@@ -108,4 +108,47 @@ describe("createArrangementSession", () => {
     session.history.redo();
     expect(session.data().bpm).toBe(140);
   });
+
+  test("CLP-006: a clip of sound laid down or cut is faded 4 ms at its edges, one of notes and the clips it was given not", () => {
+    const session = sessionOf(DATA);
+    // 4 ms at 100 bpm.
+    const edge = (100 / 60) * 0.004;
+    const clip = (id: string) =>
+      session.sequence.get().find((each) => each.id === id);
+    session.sequence.edit([
+      {
+        item: {
+          id: "laid",
+          lane: "drums",
+          length: 4,
+          source: "beat",
+          start: 8,
+        },
+        type: "add",
+      },
+      {
+        item: {
+          id: "notes",
+          lane: "keys",
+          length: 4,
+          source: "chords",
+          start: 8,
+        },
+        type: "add",
+      },
+    ]);
+    expect(clip("laid")?.fadeIn).toBeCloseTo(edge, 9);
+    expect(clip("laid")?.fadeOut).toBeCloseTo(edge, 9);
+    expect(clip("notes")?.fadeIn).toBeUndefined();
+    expect(clip("beat-1")?.fadeIn).toBeUndefined();
+    session.clips.split(2, ["beat-1"]);
+    const [left, right] = session.sequence
+      .get()
+      .filter((each) => each.lane === "drums" && each.start < 4);
+    expect(left?.fadeOut).toBeCloseTo(edge, 9);
+    expect(right?.fadeIn).toBeCloseTo(edge, 9);
+    session.history.undo();
+    expect(clip("beat-1")?.fadeOut).toBeUndefined();
+    expect(clip("laid")?.fadeIn).toBeCloseTo(edge, 9);
+  });
 });
