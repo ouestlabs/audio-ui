@@ -107,10 +107,10 @@ The clip view zooms in past the detail of a recording's peaks, down to about 16 
 A stereo recording is drawn in one row, or a row a channel with Split channels, in the clip view's bar.
 Test: apps/daw/test/browser/run.ts "CLP-024"
 
-### CLP-025 A streamed recording on the GPU
-A recording streamed from its cache file is drawn on the GPU without being read whole: its leaves, the lowest and highest sample, the sum of squares and the count of every 256 frames, of its mix, each channel and its three bands, are made as it is written and kept beside it (`cache/<id>.leaves`), or made once from its samples for a cache made before them. Zoomed out the waveform is drawn from them; once a leaf is wider than a device pixel the view reads the frames it shows, 65536 at a time, and lets go of the oldest it no longer shows.
-Status: planned (#999): the app holds its recordings decoded, in memory.
-Test: none yet (#999)
+### CLP-025 A streamed recording
+A sound of a minute or more, kept in the browser's storage, is read from its file as it plays, in pages loaded ahead of the playhead, and from where a play would start while stopped; a shorter one, a loop or a hit, is read from memory and starts at once. Each version of a sound's samples is a file of its own: an edit writes a new file, and the file of a version the project no longer holds is removed once nothing reads it, so a file read as it plays never changes. An export reads every sound from memory. Drawn zoomed out, a recording is drawn on the GPU from its leaves, the lowest and highest sample, the sum of squares and the count of every 256 frames, made as it is written and kept beside it.
+Status: partial (#999): the app still holds each recording decoded in memory, beside its file, and draws it from its samples, not from leaves.
+Test: apps/daw/test/browser/run.ts "CLP-025"; apps/daw/test/storage.test.ts
 
 ### CLP-026 The source's views
 The clip view's View menu, in its bar, draws the source as its wave, its spectrogram with its frequency axis, or the notes heard in it; the view stays from clip to clip.

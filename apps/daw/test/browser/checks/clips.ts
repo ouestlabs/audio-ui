@@ -1,5 +1,5 @@
 /** The checks of docs/daw-spec/audio-clips.md. */
-import type { Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import {
   assert,
   type Checks,
@@ -14,7 +14,9 @@ import {
   placeOn,
   showClip,
   times,
+  waitSaved,
 } from "../helpers";
+import { forgetOutput, outputHeard, recordOutput } from "../recorder";
 
 const RATE = 48_000;
 /** How long the loop lasts: two bars at 100 BPM. */
@@ -163,6 +165,52 @@ async function shownChord(page: Page) {
       { x: sound.x + (sound.width * to) / 20, y: sound.y + sound.height / 2 }
     );
   return { reads, select, sound, value, view };
+}
+
+/** The files of samples the browser's storage holds. */
+const samplesKept = (page: Page) =>
+  page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const folder = await (
+      await root.getDirectoryHandle("daw")
+    ).getDirectoryHandle("samples");
+    const names: string[] = [];
+    for await (const name of folder.keys()) {
+      names.push(name);
+    }
+    return names;
+  });
+
+/** The workstation listened to, with a sound of 70 seconds on the first audio track, kept in the storage. */
+async function keptLong(browser: Browser) {
+  const context = await browser.newContext({
+    viewport: { height: 1000, width: 1440 },
+  });
+  const shared = await context.newPage();
+  await recordOutput(shared);
+  const page = await open(browser, { shared });
+  await dropChord(page, '[data-track="track-1"]', "long", 70);
+  await page
+    .locator('[data-slot="timeline-clip"]', { hasText: "long" })
+    .waitFor({ timeout: 30_000 });
+  await page.waitForTimeout(1200);
+  await waitSaved(page);
+  return page;
+}
+
+/** Waits until the storage holds one file of samples, another than `not`. */
+async function keptOnce(page: Page, not?: string, left = 60): Promise<string> {
+  const names = await samplesKept(page);
+  const [name] = names;
+  if ((names.length === 1 && name !== not) || left === 0) {
+    assert(
+      names.length === 1 && name && name !== not,
+      `the storage holds ${names.join(", ") || "nothing"}`
+    );
+    return name;
+  }
+  await page.waitForTimeout(250);
+  return keptOnce(page, not, left - 1);
 }
 
 export const checks: Checks = {
@@ -454,6 +502,36 @@ export const checks: Checks = {
     });
     assert(drawn > 0.8, `${drawn} of them is drawn`);
   },
+  "CLP-025: a long recording kept in the storage plays from its file after a reload, and an edit of it is kept in a file of its own":
+    async (browser) => {
+      const page = await keptLong(browser);
+      const first = await keptOnce(page);
+      assert(first.includes("~"), `the samples are kept in ${first}`);
+      await page.reload();
+      await page
+        .locator('[data-slot="timeline-clip"]', { hasText: "long" })
+        .waitFor({ timeout: 30_000 });
+      const workers: string[] = [];
+      page.on("worker", (worker) => workers.push(worker.url()));
+      await forgetOutput(page);
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(2500);
+      await page.keyboard.press("Space");
+      const { samples } = await outputHeard(page);
+      let peak = 0;
+      for (const sample of samples) {
+        peak = Math.max(peak, Math.abs(sample));
+      }
+      assert(workers.length > 0, "no loader reads the file");
+      assert(peak > 0.05, `the sound plays at ${peak.toFixed(3)}`);
+      // An edit makes new samples: kept in a new file, the old one let go.
+      const view = await showClip(page, "track-1", 0);
+      await view.getByRole("button", { exact: true, name: "Process" }).click();
+      await page
+        .getByRole("menuitem", { exact: true, name: "Reverse" })
+        .click();
+      await keptOnce(page, first);
+    },
   "CLP-029: the right-click fades the selection in and makes it louder or quieter, each one step of undo":
     async (browser) => {
       const page = await open(browser);

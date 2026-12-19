@@ -12,7 +12,11 @@ import {
   type OlderSound,
 } from "@/lib/daw/older-project";
 import { newProject } from "@/lib/daw/project";
-import { openSources, readProject } from "@/lib/daw/project-file";
+import {
+  openSources,
+  type ProjectSample,
+  readProject,
+} from "@/lib/daw/project-file";
 import { configureAudio } from "@/lib/daw/settings";
 import {
   clearProject,
@@ -29,8 +33,8 @@ export const Route = createFileRoute("/")({
 });
 
 type Opened = OpenedProject & {
-  /** The sounds whose samples the browser's storage holds as they are. */
-  storedSounds?: readonly string[];
+  /** The file of each sound's samples the browser's storage holds as they are. */
+  storedSounds?: readonly ProjectSample[];
 };
 
 const message = (error: unknown) =>
@@ -87,9 +91,19 @@ async function openProject(): Promise<Opened> {
   if (text) {
     try {
       const document = readProject(text);
+      // Each version of a sound's samples in a file of its own; before, a file by sound.
+      const fileOf = (id: string) =>
+        document.samples?.find((sample) => sample.id === id)?.path ?? id;
+      const loaded: ProjectSample[] = [];
       const { missing, sources } = await openSources(
         document.data.sources,
-        loadSamples
+        async (id, count) => {
+          const channels = await loadSamples(fileOf(id), count);
+          if (channels) {
+            loaded.push({ id, path: fileOf(id) });
+          }
+          return channels;
+        }
       );
       return {
         initial: { ...document.data, sources },
@@ -98,9 +112,7 @@ async function openProject(): Promise<Opened> {
           missing.length > 0
             ? `These sounds are gone and play silence: ${missing.join(", ")}.`
             : undefined,
-        storedSounds: sources
-          .filter((source) => source.kind === "audio")
-          .map((source) => source.id),
+        storedSounds: loaded,
       };
     } catch (error) {
       return {

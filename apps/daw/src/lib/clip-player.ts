@@ -267,4 +267,11 @@ export function forgetRecording(
       type: "forget",
     } satisfies ClipPlayerMessage);
   }
+  // A streamed recording's file is closed too, and its pages freed: it can be removed.
+  if (streamer?.streams.delete(id)) {
+    streamer.worker.postMessage({
+      id,
+      type: "forget",
+    } satisfies RecordingLoaderMessage);
+  }
 }
