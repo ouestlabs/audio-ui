@@ -34,15 +34,17 @@ import {
   type ArrangementSession,
   createArrangementSession,
 } from "@/lib/arrangement-session";
+import type { SoundNames } from "@/lib/clip-editor";
 import { createComputerKeys, mergeNotes } from "@/lib/daw/computer-keys";
 import { canUseFolders } from "@/lib/daw/folder";
 import { layScores } from "@/lib/daw/lay";
 import { deviceAt, NEW_INSTRUMENT } from "@/lib/daw/project";
-import type { ProjectSample } from "@/lib/daw/project-file";
+import type { ProjectSample, SavedName } from "@/lib/daw/project-file";
 import { playOn, readSettings } from "@/lib/daw/settings";
 import {
   canStore,
   createStoredSounds,
+  keeperOf,
   keepsInFile,
   loadSamples,
   samplesPath,
@@ -143,6 +145,7 @@ const OPEN_SHARE = 25;
 const PANEL_VIEWS: readonly PanelView[] = ["devices", "mixer"];
 
 const NONE: readonly ProjectSample[] = [];
+const NO_NAMES: readonly SavedName[] = [];
 
 const BY_KEYBOARD = { source: "keyboard" } as const;
 
@@ -287,10 +290,14 @@ export interface DawProps {
   initial: ArrangementData;
   /** The main output's volume it opens with, in dB. @default 0 */
   mainVolume?: number;
+  /** The sounds the edits of the sounds of `initial` open by name, in memory, as a project folder brings them. */
+  names?: SoundNames;
   /** Asks for an empty project in this one's place. */
   onNew: () => void;
   /** A project opened from a folder, in this one's place. */
   onOpen: (opened: OpenedProject) => void;
+  /** The file of each sound the edits of the sounds of `initial` open by name, in the browser's storage. */
+  storedNames?: readonly SavedName[];
   /** The file of each sound of `initial` whose samples the browser's storage holds as they are. */
   storedSounds?: readonly ProjectSample[];
 }
@@ -306,7 +313,9 @@ export function Daw({
   initial,
   mainVolume = 0,
   onNew,
+  names,
   onOpen,
+  storedNames = NO_NAMES,
   storedSounds = NONE,
 }: DawProps) {
   // The input picked in the settings, read as each take starts.
@@ -348,8 +357,11 @@ export function Daw({
         made.hold(source, kept.path);
       }
     }
+    for (const saved of storedNames) {
+      made.holdName(saved);
+    }
     return made;
-  }, [initial, storedSounds]);
+  }, [initial, storedNames, storedSounds]);
   const session = useMemo(
     () =>
       createArrangementSession({
@@ -365,19 +377,26 @@ export function Daw({
         follow: true,
         header: headerWidth,
         input: mic,
-        // A long sound kept in the storage is read from its file when it is edited (CLP-025).
-        load: (source) => {
+        // The first sound of a sound edited is kept in the storage, a long one read from its file when an edit needs it (CLP-025).
+        keeper: keeperOf(stored),
+        // A long sound kept in the storage is read from its file when it is edited (CLP-025): those samples are that file's.
+        load: async (source) => {
           const file = stored.fileOf(source);
-          return file
-            ? loadSamples(file, channelCountOf(source))
-            : Promise.resolve(null);
+          const channels = file
+            ? await loadSamples(file, channelCountOf(source))
+            : null;
+          if (file && channels) {
+            stored.hold({ channels }, file);
+          }
+          return channels;
         },
+        names,
         notes: noteInputOf(() => keys),
         parameters: TRACK_PARAMETERS,
         play: (into, event) => played.current?.(into, event),
         silent: true,
       }),
-    [initial, keys, mic, stored]
+    [initial, keys, mic, names, stored]
   );
   useEffect(() => session.mount(), [session]);
   // How the notes played are recorded, as the settings keep it (REC-009).

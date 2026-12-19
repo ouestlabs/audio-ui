@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { SoundSamples } from "@/engine/sound";
 import { createClipView } from "@/models/clip-view";
 import { createModelHistory } from "@/models/history";
 import { createSequence, type Item } from "@/models/sequence";
@@ -14,8 +15,11 @@ import {
   createClipEditor,
   edgesAfter,
   movedBy,
+  namesOf,
   type Samples,
+  type SoundKeeper,
 } from "@/registry/lib/editing/clip-editor";
+import type { WaveformAudition } from "@/registry/primitives/waveform/audition";
 import type { WaveformEdit } from "@/registry/primitives/waveform/core";
 
 /** Four seconds at a thousand samples a second, counted at 120 bpm: eight beats. */
@@ -55,7 +59,7 @@ function fakeEngine(wait?: Promise<unknown>) {
   return { engine, scripts };
 }
 
-const setup = (items?: Item[]) => {
+const setup = (items?: Item[], keeper?: SoundKeeper) => {
   const sequence = createSequence(
     {
       id: "arrangement",
@@ -90,6 +94,7 @@ const setup = (items?: Item[]) => {
   const editor = createClipEditor({
     batch: history.batch,
     clipView,
+    keeper,
     sequence,
     sources,
   });
@@ -318,6 +323,62 @@ describe("createClipEditor", () => {
       ok: false,
     });
     expect(samplesOf(sources.source("beat"))).toBe(4 * RATE);
+  });
+
+  test("a first sound the keeper keeps is let go between edits and read back for the next, heard once it is, and its name is no other sound's", async () => {
+    const kept = new Map<string, SoundSamples>();
+    const reads: string[] = [];
+    const keeper: SoundKeeper = {
+      frees: (name) => kept.has(name),
+      has: (name) => kept.has(name),
+      read: (name) => {
+        reads.push(name);
+        return Promise.resolve(kept.get(name) ?? null);
+      },
+    };
+    const { editor, sources } = setup(undefined, keeper);
+    const { engine, scripts } = fakeEngine();
+    const heard: (WaveformAudition | null)[] = [];
+    editor.connect({ ...engine, audition: (each) => heard.push(each) });
+    await editor.ask(removed(1, 2), "agent");
+    // Not kept yet, it stays.
+    editor.letGo();
+    const first = editor.names["beat.wav"];
+    expect(first?.channels).toBe(CHANNELS);
+    expect(namesOf(sources.source("beat") as AudioSource)).toEqual([
+      "beat.wav",
+    ]);
+    kept.set("beat.wav", first as SoundSamples);
+    editor.letGo();
+    expect("beat.wav" in editor.names).toBe(false);
+    // An edit heard as it is made waits for it, then plays.
+    const stretch: WaveformAudition = {
+      edit: removed(0, 1),
+      range: [0, 1],
+      time: 0,
+      track: null,
+    };
+    editor.audition(stretch);
+    expect(heard).toEqual([]);
+    await Bun.sleep(0);
+    expect(heard).toEqual([stretch]);
+    expect("beat.wav" in editor.names).toBe(true);
+    editor.audition(null);
+    expect("beat.wav" in editor.names).toBe(false);
+    // The next edit reads it back, and lets it go once made.
+    expect(await editor.ask(removed(0, 1), "agent")).toMatchObject({
+      ok: true,
+    });
+    expect(reads).toEqual(["beat.wav", "beat.wav"]);
+    expect(scripts[1]?.match(REMOVED)).toHaveLength(2);
+    expect("beat.wav" in editor.names).toBe(false);
+    // Another editor, its names empty as after a reload: a sound never edited is given a name the keeper does not keep.
+    const fresh = setup(undefined, keeper);
+    fresh.editor.connect(fakeEngine().engine);
+    await fresh.editor.ask(removed(1, 2), "agent");
+    expect(fresh.sources.source("beat")).toMatchObject({
+      base: "audio('beat-2.wav')",
+    });
   });
 
   test("a paste puts in what was copied, as the sound was then", async () => {

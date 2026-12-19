@@ -66,6 +66,20 @@ describe("PRJ-001 a project as a document", () => {
     ]);
   });
 
+  test("the first sounds an edited sound opens by name are written with their files, and none when there are none (CLP-025)", () => {
+    const named = {
+      channels: 2,
+      frames: 3,
+      name: "kick.wav",
+      path: "kick~a1",
+      rate: 48_000,
+    };
+    expect(readProject(writeProject(DATA, 0, [], [named])).names).toEqual([
+      named,
+    ]);
+    expect(writeProject(DATA, 0, [], [])).not.toContain('"names"');
+  });
+
   test("a sound kept in a file is written as it was and opens kept, its samples not read (CLP-025)", async () => {
     const kept = keptOf(CHANNELS);
     const text = writeProject(

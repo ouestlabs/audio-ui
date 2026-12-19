@@ -5,7 +5,9 @@
  * each version of them. One project for now, in a folder of its own: what an
  * older version kept beside it stays where it was.
  */
+import type { SoundKeeper } from "@/lib/clip-editor";
 import { type AudioSource, type KeptSound, LEAF } from "@/lib/models/sources";
+import type { SavedName } from "./project-file";
 
 const FOLDER = "daw";
 const DOCUMENT = "project.json";
@@ -80,7 +82,8 @@ export const samplesPath = (file: string): readonly string[] => [
  * file for each version of them (CLP-025): an edit makes new samples, written
  * to a new file, so a file read as it plays never changes under it. A file
  * the document no longer names goes, and is never named again: samples back
- * from an undo are written again.
+ * from an undo are written again. The sounds the edits open by name, their
+ * first ones, are kept by name, each in a file too.
  */
 export function createStoredSounds() {
   const files = new WeakMap<object, string>();
@@ -91,6 +94,8 @@ export function createStoredSounds() {
     channels ?? kept;
   let named = new Set<string>();
   let made = 0;
+  /** The sounds the edits open by name that are kept, by name. */
+  const opened = new Map<string, SavedName>();
   return {
     /** The file of a sound's samples as they are, or nothing while they are not written. */
     fileOf: (sound: Pick<AudioSource, "channels" | "kept">) => {
@@ -107,6 +112,12 @@ export function createStoredSounds() {
         recent.add(file);
       }
     },
+    /** Says the sound opened by `saved.name` is kept in `saved.path`. */
+    holdName: (saved: SavedName) => {
+      opened.set(saved.name, saved);
+      named.add(saved.path);
+      recent.add(saved.path);
+    },
     /** Whether `file` is one of the project's, as it is. */
     keeps: (file: string) => named.has(file),
     /** A file name for a new version of the samples of the sound `id`. */
@@ -114,6 +125,9 @@ export function createStoredSounds() {
       made += 1;
       return `${id}~${Date.now().toString(36)}${made}`;
     },
+    /** Every sound opened by name that is kept, or the one of `name`. */
+    named: () => [...opened.values()],
+    namedOf: (name: string) => opened.get(name),
     /** Lets go of every file but `names` and those held since the last time. */
     only: (names: ReadonlySet<string>) => {
       named = new Set([...names, ...recent]);
@@ -123,6 +137,23 @@ export function createStoredSounds() {
 }
 
 export type StoredSounds = ReturnType<typeof createStoredSounds>;
+
+/** What keeps the sounds the clip view's edits open by name in the storage: a long one is read from its file when an edit needs it, not held in memory (CLP-025). */
+export const keeperOf = (stored: StoredSounds): SoundKeeper => ({
+  frees: (name) => {
+    const saved = stored.namedOf(name);
+    return (
+      saved !== undefined &&
+      keepsInFile(saved.channels, saved.frames, saved.rate)
+    );
+  },
+  has: (name) => stored.namedOf(name) !== undefined,
+  read: async (name) => {
+    const saved = stored.namedOf(name);
+    const channels = saved && (await loadSamples(saved.path, saved.channels));
+    return saved && channels ? { channels, sampleRate: saved.rate } : null;
+  },
+});
 
 /** Keeps a sound's samples, its channels one after the other, in `file`. */
 export async function saveSamples(

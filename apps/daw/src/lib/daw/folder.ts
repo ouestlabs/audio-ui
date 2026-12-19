@@ -7,7 +7,9 @@
  * reloads; writing to it again asks the browser's leave once per visit.
  */
 import type { ArrangementData } from "@/lib/arrangement-session";
+import { namesOf, type SoundNames } from "@/lib/clip-editor";
 import { decodeAudioChannels, encodeAudio } from "@/lib/engine/files";
+import type { SoundSamples } from "@/lib/engine/sound";
 import type { AudioSource } from "@/lib/models/sources";
 import {
   fromOlderDocument,
@@ -20,6 +22,7 @@ import {
   type ProjectSample,
   readProject,
   SAMPLES,
+  type SavedName,
   sampleFileName,
   writeProject,
 } from "./project-file";
@@ -132,27 +135,34 @@ async function documentOf(folder: FileSystemDirectoryHandle): Promise<string> {
   return found;
 }
 
-/** The files the folder's document already names, by sound. */
-async function savedSamples(
-  folder: FileSystemDirectoryHandle
-): Promise<Map<string, string>> {
+/** The files the folder's document already names: by sound, and by the name the edits open a sound with. */
+async function savedSamples(folder: FileSystemDirectoryHandle): Promise<{
+  names: Map<string, string>;
+  sounds: Map<string, string>;
+}> {
   try {
     const document = readProject(
       await readText(folder, `${folder.name}${PROJECT_EXTENSION}`)
     );
-    return new Map(
-      (document.samples ?? []).map((sample) => [sample.id, sample.path])
-    );
+    return {
+      names: new Map(
+        (document.names ?? []).map((saved) => [saved.name, saved.path])
+      ),
+      sounds: new Map(
+        (document.samples ?? []).map((sample) => [sample.id, sample.path])
+      ),
+    };
   } catch {
-    return new Map();
+    return { names: new Map(), sounds: new Map() };
   }
 }
 
 /**
  * Saves the project to its folder: `<folder>.audioui`, and in `Samples/` a
- * WAV file of each sound. A sound whose file already holds the same bytes
- * keeps it, so saving again writes no copy. A sound's samples are read by
- * `samplesOf`, one sound at a time (those it holds, by default).
+ * WAV file of each sound, and of each sound the edits open by name, its first
+ * one. A file that already holds the same bytes is kept, so saving again
+ * writes no copy. A sound's samples are read by `samplesOf`, one sound at a
+ * time (those it holds, by default), a named one's by `namedOf`.
  */
 export async function saveToFolder(
   folder: FileSystemDirectoryHandle,
@@ -161,11 +171,36 @@ export async function saveToFolder(
   samplesOf: (
     source: AudioSource
   ) => Promise<readonly Float32Array[] | null> = (source) =>
-    Promise.resolve(source.channels ?? null)
+    Promise.resolve(source.channels ?? null),
+  namedOf: (name: string) => Promise<SoundSamples | null> = () =>
+    Promise.resolve(null)
 ): Promise<void> {
   const before = await savedSamples(folder);
   const samples = await folder.getDirectoryHandle(SAMPLES, { create: true });
   const taken = new Set(await Array.fromAsync(samples.keys()));
+  /** Where `channels` are written: the file `kept` when it holds the same bytes, or a new one named after `name`. */
+  const writeSound = async (
+    channels: readonly Float32Array[],
+    rate: number,
+    name: string,
+    kept: string | undefined
+  ) => {
+    const bytes = await (
+      await encodeAudio(channels, {
+        bitDepth: 32,
+        format: "wav",
+        sampleRate: rate,
+      })
+    ).arrayBuffer();
+    const keptBytes = kept ? await bytesAt(folder, kept) : null;
+    if (kept && keptBytes && sameBytes(keptBytes, bytes)) {
+      return kept;
+    }
+    const file = sampleFileName(name, "wav", taken);
+    await writeFile(samples, file, bytes);
+    taken.add(file);
+    return `${SAMPLES}/${file}`;
+  };
   const sounds = (data.sources ?? []).filter(
     (source): source is AudioSource => source.kind === "audio"
   );
@@ -177,38 +212,58 @@ export async function saveToFolder(
       if (!channels) {
         return list;
       }
-      const bytes = await (
-        await encodeAudio(channels, {
-          bitDepth: 32,
-          format: "wav",
-          sampleRate: sound.rate,
-        })
-      ).arrayBuffer();
-      const kept = before.get(sound.id);
-      const keptBytes = kept ? await bytesAt(folder, kept) : null;
-      if (kept && keptBytes && sameBytes(keptBytes, bytes)) {
-        return [...list, { id: sound.id, path: kept }];
-      }
-      const file = sampleFileName(sound.name ?? sound.id, "wav", taken);
-      await writeFile(samples, file, bytes);
-      taken.add(file);
-      return [...list, { id: sound.id, path: `${SAMPLES}/${file}` }];
+      const path = await writeSound(
+        channels,
+        sound.rate,
+        sound.name ?? sound.id,
+        before.sounds.get(sound.id)
+      );
+      return [...list, { id: sound.id, path }];
     },
     Promise.resolve([])
   );
+  const named = await [...new Set(sounds.flatMap(namesOf))].reduce<
+    Promise<SavedName[]>
+  >(async (done, name) => {
+    const list = await done;
+    const sound = await namedOf(name);
+    if (!sound) {
+      return list;
+    }
+    const path = await writeSound(
+      sound.channels,
+      sound.sampleRate,
+      name.replace(WAV, ""),
+      before.names.get(name)
+    );
+    return [
+      ...list,
+      {
+        channels: sound.channels.length,
+        frames: sound.channels[0]?.length ?? 0,
+        name,
+        path,
+        rate: sound.sampleRate,
+      },
+    ];
+  }, Promise.resolve([]));
   await writeFile(
     folder,
     `${folder.name}${PROJECT_EXTENSION}`,
-    writeProject(data, mainVolume, written)
+    writeProject(data, mainVolume, written, named)
   );
 }
 
-/** A project folder opened: its data, its main volume, the sounds it lacks, and what the previous version had that this one has no place for. */
+/** The ending of a sound's name the edits open it by. */
+const WAV = /\.wav$/;
+
+/** A project folder opened: its data, its main volume, the sounds its edits open by name, the sounds it lacks, and what the previous version had that this one has no place for. */
 export interface OpenedFolder {
   data: ArrangementData;
   lost: string[];
   mainVolume: number;
   missing: string[];
+  names?: SoundNames;
 }
 
 /** A folder of the previous version: its document, and each recording's file, decoded. */
@@ -271,6 +326,24 @@ export async function openFolder(
       return decodeAudioChannels(context, bytes);
     }
   );
+  // What the edits are made over, decoded too: a sound edited before is edited again.
+  // One at a time: each is decoded whole.
+  const names = await (document.names ?? []).reduce<Promise<SoundNames>>(
+    async (done, saved) => {
+      const known = await done;
+      const bytes = await bytesAt(folder, saved.path);
+      return bytes
+        ? {
+            ...known,
+            [saved.name]: {
+              channels: await decodeAudioChannels(context, bytes),
+              sampleRate: context.sampleRate,
+            },
+          }
+        : known;
+    },
+    Promise.resolve({})
+  );
   return {
     data: {
       ...document.data,
@@ -284,6 +357,7 @@ export async function openFolder(
     lost: [],
     mainVolume: document.main.volume,
     missing,
+    names,
   };
 }
 

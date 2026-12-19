@@ -198,6 +198,39 @@ async function keptLong(browser: Browser) {
   return page;
 }
 
+/** Waits until the project kept has a sound with `count` edits, and gives the files of the first sounds its document names. */
+async function editsKept(
+  page: Page,
+  count: number,
+  left = 60
+): Promise<string[]> {
+  const kept = await page.evaluate(async () => {
+    try {
+      const root = await navigator.storage.getDirectory();
+      const file = await (await root.getDirectoryHandle("daw")).getFileHandle(
+        "project.json"
+      );
+      return JSON.parse(await (await file.getFile()).text()) as {
+        data: { sources: { edits?: unknown[] }[] };
+        names?: { path: string }[];
+      };
+    } catch {
+      // Not written yet.
+      return { data: { sources: [] } };
+    }
+  });
+  const done = kept.data.sources.some(
+    (source) => source.edits?.length === count
+  );
+  if (done || left === 0) {
+    assert(done, `no sound kept has ${count} edits`);
+    assert(kept.names?.length, "the document names no first sound");
+    return kept.names.map((saved) => saved.path);
+  }
+  await page.waitForTimeout(250);
+  return editsKept(page, count, left - 1);
+}
+
 /** Waits until the storage holds `count` files of samples, each with the leaves that draw it beside it. */
 async function keptFiles(
   page: Page,
@@ -605,6 +638,40 @@ export const checks: Checks = {
       assert(back > 0.05, `the sound undone plays at ${back.toFixed(3)}`);
       // A redo can still bring the edit back: both files stay.
       await keptFiles(page, 2);
+    },
+  "CLP-025: a sound edited before a reload is edited again, its first sound kept in a file of the project":
+    async (browser) => {
+      const page = await open(browser);
+      const { reads, view } = await shownChord(page);
+      const reverse = async () => {
+        await view
+          .getByRole("button", { exact: true, name: "Process" })
+          .click();
+        await page
+          .getByRole("menuitem", { exact: true, name: "Reverse" })
+          .click();
+      };
+      await reverse();
+      await reads("Clip end", 20, 0.3);
+      const named = await editsKept(page, 1);
+      const files = await samplesKept(page);
+      assert(
+        named.every((path) => files.includes(path)),
+        `the first sound is kept in ${named.join(", ")}`
+      );
+      await page.reload();
+      await page.waitForSelector("[data-track]", { timeout: 30_000 });
+      const again = await showClip(page, "track-1", 0);
+      await again
+        .locator('[data-slot="waveform-control"]')
+        .waitFor({ timeout: 10_000 });
+      await again.getByRole("button", { exact: true, name: "Process" }).click();
+      await page
+        .getByRole("menuitem", { exact: true, name: "Reverse" })
+        .click();
+      await editsKept(page, 2);
+      const said = await again.locator('[aria-live="polite"]').textContent();
+      assert(!said, `the bar says "${said}"`);
     },
   "CLP-029: the right-click fades the selection in and makes it louder or quieter, each one step of undo":
     async (browser) => {

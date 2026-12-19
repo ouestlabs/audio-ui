@@ -4,6 +4,7 @@ import type {
   ArrangementData,
   ArrangementSession,
 } from "@/lib/arrangement-session";
+import type { SoundNames } from "@/lib/clip-editor";
 import {
   mayWrite,
   openFolder,
@@ -20,6 +21,8 @@ export interface OpenedProject {
   folder?: FileSystemDirectoryHandle | null;
   initial: ArrangementData;
   mainVolume?: number;
+  /** The sounds the edits of its sounds open by name, in memory. */
+  names?: SoundNames;
   /** What the reader is told once it shows: what it lacks, as it was opened. */
   notice?: string;
 }
@@ -70,7 +73,8 @@ export function useProjectFolder({
           target,
           session.data(),
           Number(volume.get()),
-          (source) => session.sources.samples(source.id)
+          (source) => session.sources.samples(source.id),
+          session.editor.namedSamples
         );
         await rememberFolder(target);
         setFolder(target);
@@ -104,6 +108,7 @@ export function useProjectFolder({
         folder: picked,
         initial: opened.data,
         mainVolume: opened.mainVolume,
+        names: opened.names,
         notice: noticeOf(opened),
       });
     } catch (error) {

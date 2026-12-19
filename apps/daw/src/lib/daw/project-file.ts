@@ -36,6 +36,17 @@ export type SavedSound = Omit<AudioSource, "channels" | "kept"> & {
 
 export type SavedSource = MidiSource | SavedSound;
 
+/** A sound the edits of a sound open by name, its first one (`audio('beat.wav')`): where its samples are, and how many. */
+export interface SavedName {
+  channels: number;
+  frames: number;
+  name: string;
+  /** Its file: in the browser's storage, or in a project folder, such as `Samples/beat.wav`. */
+  path: string;
+  /** Samples a second. */
+  rate: number;
+}
+
 export interface ProjectDocument {
   data: Omit<ArrangementData, "sources"> & {
     sources: readonly SavedSource[];
@@ -43,6 +54,8 @@ export interface ProjectDocument {
   format: typeof PROJECT_FORMAT;
   /** The main output's volume, in dB. */
   main: { volume: number };
+  /** The sounds the edits of its sounds open by name: what an edit is made over (CLP-025). */
+  names?: readonly SavedName[];
   /** In a project folder, the file of each sound's samples. */
   samples?: readonly ProjectSample[];
   version: typeof PROJECT_VERSION;
@@ -58,11 +71,12 @@ function savedOf(source: AudioSource): SavedSound {
   };
 }
 
-/** The document of a project, as text: its sounds named, their samples left to be kept beside it, in the files `samples` names when there are some. */
+/** The document of a project, as text: its sounds named, their samples left to be kept beside it, in the files `samples` names when there are some, and the files of the sounds their edits open by name in `names`. */
 export function writeProject(
   data: ArrangementData,
   mainVolume: number,
-  samples?: readonly ProjectSample[]
+  samples?: readonly ProjectSample[],
+  names?: readonly SavedName[]
 ): string {
   const document: ProjectDocument = {
     data: {
@@ -73,6 +87,7 @@ export function writeProject(
     },
     format: PROJECT_FORMAT,
     main: { volume: mainVolume },
+    ...(names?.length ? { names } : {}),
     ...(samples ? { samples } : {}),
     version: PROJECT_VERSION,
   };
