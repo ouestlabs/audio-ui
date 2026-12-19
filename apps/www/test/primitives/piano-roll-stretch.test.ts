@@ -26,7 +26,7 @@ function rollAt(zoom: number | null) {
       zoomSource: source,
     },
     `<root aria-label="Melody">
-      <grid aria-label="Notes"><notes><note note="a"/></notes></grid>
+      <grid aria-label="Notes"><div data-lane-stretch></div><notes><note note="a"/></notes></grid>
       <velocity-lane><notes/></velocity-lane>
     </root>`
   );
@@ -39,8 +39,14 @@ function rollAt(zoom: number | null) {
     box.style.transform
       ? [box.style.width, box.style.transform]
       : [box.style.width || "covers", ""];
+  const grid = view.part("grid") as HTMLElement;
   return {
     bars: () => said(boxIn("velocity-lane")),
+    /** What else the grid stretches, such as its lines: as its notes, and on a layer while the zoom goes on. */
+    lines: () => {
+      const lines = grid.querySelector<HTMLElement>("[data-lane-stretch]");
+      return lines ? [...said(lines), lines.style.willChange] : [];
+    },
     notes: () => said(boxIn("grid")),
     unit: () => boxIn("grid").style.getPropertyValue("--timeline-unit"),
     unmount: () => view.unmount(),
@@ -59,6 +65,7 @@ describe("the notes of a roll that zooms", () => {
       // Its notes are placed in it as they were in the lane, whatever unit the lane has now.
       expect(roll.unit()).toBe(`calc(100% / ${DURATION})`);
       expect(roll.bars()).toEqual(["2000px", "scaleX(1.1)"]);
+      expect(roll.lines()).toEqual(["2000px", "scaleX(1.1)", "transform"]);
       jest.advanceTimersByTime(100);
       roll.zoomTo(21);
       jest.advanceTimersByTime(100);
@@ -66,6 +73,7 @@ describe("the notes of a roll that zooms", () => {
       jest.advanceTimersByTime(30);
       expect(roll.notes()).toEqual(["covers", ""]);
       expect(roll.bars()).toEqual(["covers", ""]);
+      expect(roll.lines()).toEqual(["covers", "", ""]);
       expect(roll.unit()).toBe("");
     } finally {
       roll.unmount();

@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { scaleMarks } from "@/primitives/piano-roll";
+import { type Note, type NoteLevel, scaleMarks } from "@/primitives/piano-roll";
 import {
   NOTE_HANDLE,
   pianoRollParts,
@@ -151,8 +151,8 @@ type PianoRollKeysProps = Omit<
     names?: Readonly<Record<number, string>>;
   };
 
-/** The keyboard down the side, one key per row: press one to hear it, Shift selects its row. */
-function PianoRollKeys({
+/** Draws the keys: see `PianoRollKeys`. */
+function PianoRollKeysOf({
   className,
   names,
   size,
@@ -211,6 +211,9 @@ function PianoRollKeys({
   );
 }
 
+/** The keyboard down the side, one key per row: press one to hear it, Shift selects its row. It follows the roll alone: a render of the editor around it, as the zoom changes its grid's lines, draws no key again. */
+const PianoRollKeys = memo(PianoRollKeysOf);
+
 type PianoRollGridProps = Omit<
   ComponentProps<typeof PianoRollPrimitive.Grid>,
   "children" | "className" | "style"
@@ -250,28 +253,60 @@ function gridLines(
   };
 }
 
+/** The grid's rows, which follow the roll alone: lines that change with the zoom draw none of them again. */
+const GridRows = memo(() => (
+  <PianoRollPrimitive.Rows>
+    {(pitch) => (
+      <PianoRollPrimitive.Row
+        className={pianoRollParts["piano-roll-row"]}
+        key={pitch}
+        pitch={pitch}
+      />
+    )}
+  </PianoRollPrimitive.Rows>
+));
+
+/** Draws a note of the grid, with its handles. */
+const drawNote = (note: Note) => (
+  <PianoRollPrimitive.Note
+    className={pianoRollParts["piano-roll-note"]}
+    key={note.id}
+    note={note}
+  >
+    <PianoRollPrimitive.NoteHandle
+      className={NOTE_HANDLE}
+      edge="start"
+      note={note}
+    />
+    <PianoRollPrimitive.NoteHandle
+      className={NOTE_HANDLE}
+      edge="end"
+      note={note}
+    />
+  </PianoRollPrimitive.Note>
+);
+
+type LinesProps = {
+  accentStep: number | undefined;
+  gridStep: number | undefined;
+};
+
 /** The grid's notes, which follow the roll alone: lines that change with the zoom draw none of them again. */
 const GridNotes = memo(() => (
-  <PianoRollPrimitive.Notes>
-    {(note) => (
-      <PianoRollPrimitive.Note
-        className={pianoRollParts["piano-roll-note"]}
-        key={note.id}
-        note={note}
-      >
-        <PianoRollPrimitive.NoteHandle
-          className={NOTE_HANDLE}
-          edge="start"
-          note={note}
-        />
-        <PianoRollPrimitive.NoteHandle
-          className={NOTE_HANDLE}
-          edge="end"
-          note={note}
-        />
-      </PianoRollPrimitive.Note>
-    )}
-  </PianoRollPrimitive.Notes>
+  <PianoRollPrimitive.Notes>{drawNote}</PianoRollPrimitive.Notes>
+));
+
+/**
+ * A lane's lines, under its rows, on a layer the lane stretches through a zoom
+ * as it does its notes: on the lane, they would be painted again at each step.
+ */
+const Lines = memo(({ accentStep, gridStep }: LinesProps) => (
+  <div
+    aria-hidden="true"
+    className="pointer-events-none absolute inset-0 -z-10 origin-top-left"
+    data-lane-stretch=""
+    style={gridLines(gridStep, accentStep)}
+  />
 ));
 
 /** The notes, on their rows. Anything placed on the timeline, such as a `TimelinePlayhead`, goes in `children`. */
@@ -293,18 +328,11 @@ function PianoRollGrid({
       )}
       data-size={size ?? "default"}
       data-slot="piano-roll-grid"
-      style={{ ...gridLines(gridStep, accentStep), ...style }}
+      style={style}
       {...props}
     >
-      <PianoRollPrimitive.Rows>
-        {(pitch) => (
-          <PianoRollPrimitive.Row
-            className={pianoRollParts["piano-roll-row"]}
-            key={pitch}
-            pitch={pitch}
-          />
-        )}
-      </PianoRollPrimitive.Rows>
+      <Lines accentStep={accentStep} gridStep={gridStep} />
+      <GridRows />
       <PianoRollSelectionSpan />
       <GridNotes />
       <PianoRollPrimitive.Marquee
@@ -315,27 +343,30 @@ function PianoRollGrid({
   );
 }
 
+/** Draws a bar of a lane, by the level it shows. */
+const barOf = (level: NoteLevel) => (note: Note) => (
+  <PianoRollPrimitive.Velocity
+    className={pianoRollParts["piano-roll-velocity"]}
+    key={note.id}
+    level={level}
+    note={note}
+  >
+    {/* How far the velocity may stray each time it plays, above the bar or into it. */}
+    {level === "velocity" && note.deviation ? (
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-0 bg-primary/40"
+        style={DEVIATION_BAND}
+      />
+    ) : null}
+  </PianoRollPrimitive.Velocity>
+);
+
+const DRAW_BAR = { chance: barOf("chance"), velocity: barOf("velocity") };
+
 /** A lane's bars, which follow the roll alone, as the grid's notes do. */
-const VelocityBars = memo(({ level }: { level: "chance" | "velocity" }) => (
-  <PianoRollPrimitive.Notes>
-    {(note) => (
-      <PianoRollPrimitive.Velocity
-        className={pianoRollParts["piano-roll-velocity"]}
-        key={note.id}
-        level={level}
-        note={note}
-      >
-        {/* How far the velocity may stray each time it plays, above the bar or into it. */}
-        {level === "velocity" && note.deviation ? (
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-0 bg-primary/40"
-            style={DEVIATION_BAND}
-          />
-        ) : null}
-      </PianoRollPrimitive.Velocity>
-    )}
-  </PianoRollPrimitive.Notes>
+const VelocityBars = memo(({ level }: { level: NoteLevel }) => (
+  <PianoRollPrimitive.Notes>{DRAW_BAR[level]}</PianoRollPrimitive.Notes>
 ));
 
 type PianoRollVelocityProps = Omit<
@@ -370,9 +401,10 @@ function PianoRollVelocity({
       className={cn(pianoRollParts["piano-roll-velocity-lane"], className)}
       data-slot="piano-roll-velocity-lane"
       level={level}
-      style={{ ...gridLines(gridStep, accentStep), ...style }}
+      style={style}
       {...props}
     >
+      <Lines accentStep={accentStep} gridStep={gridStep} />
       <PianoRollPrimitive.VelocityResizeHandle
         aria-label={
           level === "chance" ? "Resize chance lane" : "Resize velocity lane"

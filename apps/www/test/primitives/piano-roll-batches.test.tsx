@@ -93,4 +93,18 @@ describe("the notes of a roll that opens, in React", () => {
       roll.unmount();
     }
   });
+
+  it("draws none of its notes again for a list of the same notes", async () => {
+    const notes = Array.from({ length: LONG }, (_, at) => noteAt(at));
+    const roll = await rollOf(notes);
+    try {
+      drawn.length = 0;
+      await roll.give([...notes]);
+      expect(drawn).toEqual([]);
+      await roll.give([...notes.slice(1), notes[0] as Note]);
+      expect(drawn.length).toBeGreaterThan(0);
+    } finally {
+      roll.unmount();
+    }
+  });
 });
