@@ -29,6 +29,7 @@ export const appShortcuts = {
   returnTrack: "mod+alt+t",
   save: "mod+s",
   saveAs: "mod+shift+s",
+  sequencerTrack: "ctrl+alt+shift+t",
   settings: "mod+shift+,",
 } as const;
 
@@ -167,6 +168,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     name: "Clips",
     shortcuts: named("clips", {
+      insertNotes: "Insert a MIDI clip",
       cut: "Cut",
       copy: "Copy",
       paste: "Paste",
@@ -198,6 +200,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       ...own({
         audioTrack: "New audio track",
         midiTrack: "New MIDI track",
+        sequencerTrack: "New sequencer track",
         returnTrack: "New return track",
       }),
       ...named("tracks", {

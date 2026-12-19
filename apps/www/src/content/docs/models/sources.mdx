@@ -1,6 +1,6 @@
 ---
 title: sources
-description: "What clips play, a sound or notes: their length in beats and in seconds at the tempo, where a looped clip turns, and the notes a clip plays."
+description: "What clips play, a sound or notes: their length in beats and in seconds at the tempo, where a looped clip turns, the notes a clip plays, and a sequencer track's patterns of steps, each row of its own length."
 ---
 
 <Module from="@/lib/models/sources" />
@@ -36,3 +36,21 @@ const samples = await sources.samples("take"); // read by `load`, for an edit
 - `peakIn(source, from, to)` gives the loudest sample between two frames, from the samples or from the leaves.
 - An edit that gives a sound samples (`setSound` with `channels`) holds them in memory: the sound is no longer kept.
 - `keepIn(list, channels, kept)` gives the list with each sound that holds `channels` kept in their place. A session's `keep` runs it over every step of its history once the file is written, so the samples are let go.
+
+## Patterns of steps
+
+A sequencer track's clips play patterns: MIDI sources whose notes start on steps of a sixteenth (`PATTERN_STEP`), a row per pitch, each pitch a pad of the track's drum rack. Every clip that names a pattern plays it, so an edit of the pattern changes them all; `own(clip)` gives a clip a copy of its own. A row can loop at a length of its own, fewer steps than the pattern's, kept in the source's `rows` by pitch: its notes are written to the pattern's end, so whatever plays notes plays it as it is.
+
+```ts
+import { patternGridOf } from "@/lib/models/sources";
+
+const pads = [36, 38, 42]; // the drum rack's pads, the rows
+const { pattern, velocities, steps } = patternGridOf(source, pads); // what a Sequencer shows
+sources.setPattern(source.id, pads, { pattern: edited }); // one step of undo
+sources.setPattern(source.id, [42], { rows: { 42: 3 } }); // the hats loop every 3 steps
+sources.setPattern(source.id, [], { steps: 32 }); // two bars, the new steps off
+```
+
+- `patternWith(source, pitches, change)` is the same change as a pure function: the notes and rows it gives.
+- `insert(lane, from, to, { length, name })` makes an empty clip of notes over a stretch, playing a new source of its own, looped across it: one step.
+- An agent sets a row's steps with `steps` (a source, a pitch, the steps on from 0 and a velocity), the length with `patternLength` and a row's with `rowLength`, and makes a clip with `insert`.

@@ -1,5 +1,6 @@
 import type { MidiInput } from "@/engine/midi";
 import type { NoteEvent, NoteInput } from "@/models/recording";
+import { playsNotes } from "@/models/sources";
 import type { Tracks } from "@/models/tracks";
 import type { Transport } from "@/models/transport";
 
@@ -133,7 +134,7 @@ export function bindMonitor({
   const armed = () =>
     tracks
       .get()
-      .filter((track) => track.armed && track.kind === "midi")
+      .filter((track) => track.armed && playsNotes(track.kind))
       .map((track) => track.id);
   let stop: (() => void) | undefined;
   // The keys held, let go when it stops listening, so none rings on.

@@ -11,7 +11,21 @@ import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
 import type { Edit, Item, Sequence } from "../sequence";
 import { noteValueOf, type Places, placesOf } from "../time";
+import { type PatternChange, patternWith, rowStepsOf } from "./pattern";
 import { type NoteShown, notesIn, playedIn, sourceIdOf } from "./played";
+
+export {
+  PATTERN_LENGTHS,
+  PATTERN_ROW_LENGTHS,
+  PATTERN_STEP,
+  type PatternChange,
+  type PatternGrid,
+  patternGridOf,
+  patternRowCopied,
+  patternStepsOf,
+  patternWith,
+  rowStepsOf,
+} from "./pattern";
 
 export {
   loopTurns,
@@ -88,6 +102,8 @@ export interface MidiSource {
   length: number;
   name?: string;
   notes: readonly Item[];
+  /** As a pattern of steps (a sequencer track's): how many steps a row plays before it starts again, by its pitch, when it plays fewer than the pattern's. */
+  rows?: Readonly<Record<string, number>>;
 }
 
 export type ClipSource = AudioSource | MidiSource;
@@ -314,6 +330,20 @@ export interface Sources {
   readonly confirm?: string;
   get: () => readonly ClipSource[];
   readonly id: string;
+  /**
+   * A clip of notes from `from` to `to` on `lane`, in beats, playing a new
+   * MIDI source of its own, empty: `length` beats of it, the clip's length
+   * unless told, looped across the clip. Named `name`, "Clip" unless told,
+   * its id `id` when no source has it.
+   * One step.
+   */
+  insert: (
+    lane: string,
+    from: unknown,
+    to: unknown,
+    made?: { id?: string; length?: number; name?: string },
+    origin?: ChangeOrigin
+  ) => ModelCallResult & { clip?: string; source?: string };
   /** What a clip plays, `audio` or `midi`: its source's kind, a joined clip's parts', or none for a clip with no source given. */
   kindOf: (clip: Item) => SourceKind | undefined;
   readonly label: string;
@@ -353,6 +383,17 @@ export interface Sources {
   setNotes: (
     id: string,
     notes: readonly Item[],
+    origin?: ChangeOrigin
+  ) => ModelCallResult;
+  /**
+   * A pattern of steps after a change, for its rows of `pitches` (a drum
+   * rack's pads): their steps, its length in steps, a row's own length. Every
+   * clip that plays it plays the change. One step.
+   */
+  setPattern: (
+    id: string,
+    pitches: readonly number[],
+    change: PatternChange,
     origin?: ChangeOrigin
   ) => ModelCallResult;
   /** A sound's samples, and what they were made with, in place of the ones it had: one step. */
@@ -518,6 +559,60 @@ export function createSources(options: {
     );
   };
 
+  const setPattern: Sources["setPattern"] = (
+    id,
+    pitches,
+    change,
+    origin = {}
+  ) => {
+    const found = source(id);
+    if (found?.kind !== "midi") {
+      return refuse(
+        found ? `${id} is a sound: it has no steps.` : `No source is ${id}.`
+      );
+    }
+    const { rows: _was, ...rest } = found;
+    return replace(
+      sources.map((each) =>
+        each.id === id
+          ? { ...rest, ...patternWith(found, pitches, change) }
+          : each
+      ),
+      origin,
+      "pattern"
+    );
+  };
+
+  /** An agent's `steps`: the row of a pitch in a pattern, the steps it names on (from 0) and the others off, at a velocity when it gives one. */
+  const stepsOn = (args: readonly unknown[], origin: ChangeOrigin) => {
+    const [id, pitch, on, velocity] = args;
+    if (
+      !(
+        typeof pitch === "number" &&
+        Array.isArray(on) &&
+        on.every((step) => Number.isInteger(step) && step >= 0)
+      )
+    ) {
+      return refuse(
+        "Steps are a source, a pitch and the steps on, counted from 0."
+      );
+    }
+    const found = source(String(id));
+    const steps = found?.kind === "midi" ? rowStepsOf(found, pitch) : on.length;
+    const cells = Array.from({ length: steps }, (_, at) => on.includes(at));
+    // Without a velocity, the steps keep theirs.
+    const velocities =
+      typeof velocity === "number"
+        ? [cells.map(() => Math.min(1, Math.max(0.01, velocity)))]
+        : undefined;
+    return setPattern(
+      String(id),
+      [pitch],
+      { pattern: [cells], velocities },
+      origin
+    );
+  };
+
   /** A sound with other warp markers, one step; or why it takes none. */
   const rewarp = (
     id: string,
@@ -669,6 +764,50 @@ export function createSources(options: {
     return `${base}-${count}`;
   };
 
+  const insert: Sources["insert"] = (
+    lane,
+    from,
+    to,
+    made = {},
+    origin = {}
+  ) => {
+    const start = typeof from === "number" ? from : places.parse(from);
+    const end = typeof to === "number" ? to : places.parse(to);
+    if (start === undefined || end === undefined || end <= start || start < 0) {
+      return refuse("A clip goes from a place to a later one.");
+    }
+    const length = made.length ?? end - start;
+    if (!(length > 0)) {
+      return refuse("A clip's notes last some beats.");
+    }
+    const name = made.name ?? "Clip";
+    const id =
+      made.id && !source(made.id)
+        ? made.id
+        : freeId(`${lane}-${name.toLowerCase().replace(SPACES, "-")}`);
+    return batch(() => {
+      replace(
+        [...sources, { id, kind: "midi", length, name, notes: [] }],
+        origin,
+        "insert"
+      );
+      const done = sequence.edit(
+        [
+          {
+            item: { lane, length: end - start, name, source: id, start },
+            type: "add",
+          },
+        ],
+        {
+          reason: origin.reason ?? "insert",
+          source: origin.source ?? "programmatic",
+        }
+      );
+      const { added } = done as { added?: readonly string[] };
+      return done.ok ? { clip: added?.[0], ok: true, source: id } : done;
+    });
+  };
+
   const own: Sources["own"] = (asked, origin = {}) => {
     const clip = sequence.get().find((item) => item.id === asked);
     if (!clip) {
@@ -708,7 +847,10 @@ export function createSources(options: {
     length: noteValueOf(lengthOf(each), DEFAULT_TEMPO),
     ...(each.name ? { name: each.name } : {}),
     ...(each.kind === "midi"
-      ? { notes: each.notes.length }
+      ? {
+          notes: each.notes.length,
+          ...(each.rows ? { rows: each.rows } : {}),
+        }
       : {
           channels: channelCountOf(each),
           seconds: seconds(framesOf(each) / each.rate),
@@ -776,9 +918,43 @@ export function createSources(options: {
   return {
     add,
     agent: {
-      actions: ["tempo", "pin", "unpin"],
+      actions: [
+        "tempo",
+        "pin",
+        "unpin",
+        "insert",
+        "steps",
+        "patternLength",
+        "rowLength",
+      ],
       call: (action, args, origin) => {
         switch (action) {
+          case "insert":
+            return insert(
+              String(args[0]),
+              args[1],
+              args[2],
+              typeof args[3] === "string" ? { name: args[3] } : {},
+              origin
+            );
+          case "steps":
+            return stepsOn(args, origin);
+          case "patternLength":
+            return typeof args[1] === "number" && args[1] >= 1
+              ? setPattern(String(args[0]), [], { steps: args[1] }, origin)
+              : refuse("A pattern lasts a number of steps, 1 or more.");
+          case "rowLength":
+            return typeof args[1] === "number" &&
+              (typeof args[2] === "number" || args[2] === null)
+              ? setPattern(
+                  String(args[0]),
+                  [args[1]],
+                  { rows: { [String(args[1])]: args[2] } },
+                  origin
+                )
+              : refuse(
+                  "A row's length is a pitch and a number of steps, or null for the pattern's."
+                );
           case "tempo":
             return tempo(String(args[0]), args[1], origin);
           case "pin":
@@ -787,7 +963,7 @@ export function createSources(options: {
             return unpin(String(args[0]), args[1], origin);
           default:
             return refuse(
-              "A clip's notes are edited in the clip view; a sound's tempo is set by `tempo`, its warp markers by `pin` and `unpin`."
+              "A clip's notes are edited in the clip view; a clip of notes of its own is made by `insert`, a pattern's steps are set by `steps`, its length by `patternLength`, a row's by `rowLength`; a sound's tempo is set by `tempo`, its warp markers by `pin` and `unpin`."
             );
         }
       },
@@ -810,6 +986,7 @@ export function createSources(options: {
     confirm: options.confirm,
     get: () => sources,
     id: options.id ?? "sources",
+    insert,
     kindOf,
     label: options.label ?? "Sources",
     loopOf,
@@ -830,6 +1007,7 @@ export function createSources(options: {
       return options.load ? options.load(found) : Promise.resolve(null);
     },
     setNotes,
+    setPattern,
     setSound,
     source,
     tempo,
@@ -841,11 +1019,22 @@ export function createSources(options: {
   };
 }
 
+/** The spaces of a name, which its slug writes as dashes. */
+const SPACES = /\s+/g;
+
 /** The number a copy's id ends with, which the next copy's replaces. */
 const TRAILING_COPY = /-\d+$/;
 
-/** What a track holds: sounds, notes, the tracks of a group, or what the others send it. */
-export type TrackKind = SourceKind | "group" | "main" | "return";
+/** What a track holds: sounds, notes, notes as steps (a sequencer's patterns), the tracks of a group, or what the others send it. */
+export type TrackKind = SourceKind | "group" | "main" | "return" | "sequencer";
+
+/** Whether a track of `kind` plays notes through its instrument: a MIDI track, or a sequencer track, whose clips are patterns of steps. */
+export const playsNotes = (kind: TrackKind | undefined) =>
+  kind === "midi" || kind === "sequencer";
+
+/** What a clip plays that a track of `kind` takes: a sequencer track's patterns are notes. */
+export const takenBy = (kind: TrackKind) =>
+  kind === "sequencer" ? "midi" : kind;
 
 const KIND_NAMES: Record<TrackKind, string> = {
   audio: "an audio track",
@@ -853,6 +1042,7 @@ const KIND_NAMES: Record<TrackKind, string> = {
   main: "the main track",
   midi: "a MIDI track",
   return: "a return track",
+  sequencer: "a sequencer track",
 };
 const PLAYS: Record<SourceKind, string> = {
   audio: "plays a sound",
@@ -889,7 +1079,7 @@ export function holdKinds(sequence: Sequence, kinds: Kinds) {
       }
       const lane = kinds.lane(item.lane);
       const clip = kinds.clip(item);
-      if (lane && clip && lane !== clip) {
+      if (lane && clip && takenBy(lane) !== clip) {
         details.cancel(
           `${sequence.laneName(item.lane)} is ${KIND_NAMES[lane]}, and ${item.name ?? "the clip"} ${PLAYS[clip]}.`
         );

@@ -483,6 +483,12 @@ export function TopBar({
                 run={commands.midiTrack}
               />
               <CommandItem
+                icon={glyph("sequencer")}
+                keys={keymap.app.sequencerTrack}
+                label="New sequencer track"
+                run={commands.sequencerTrack}
+              />
+              <CommandItem
                 icon={glyph("send")}
                 keys={keymap.app.returnTrack}
                 label="New return track"

@@ -49,6 +49,21 @@ const tracks = createTracks({
 });
 ```
 
+## Sequencer tracks
+
+A track of `kind: "sequencer"` plays notes as a MIDI track does (`playsNotes(kind)`), and takes the same clips, but its clips are patterns of steps: a row for each pad of the drum rack it holds (see [sources](/docs/models/sources#patterns-of-steps)). Its channels are the rack's pads, set through the [device chains](/docs/models/chain). `devicesOf` gives a new one its drum rack:
+
+```ts
+const tracks = createTracks({
+  devicesOf: (track) =>
+    track.kind === "sequencer"
+      ? [{ device: DRUM_RACK_DEVICE, id: `${track.id}-drum-rack`, instrument: true, rack: drumKit(track.id), state: {} }]
+      : [],
+  sequence,
+});
+tracks.add(undefined, undefined, {}, "sequencer");
+```
+
 ## The main track
 
 Every track plays into the main track, through its devices, then to the output. It is a track of `kind: "main"` and id `MAIN_TRACK`, made with its first device, and it has no lane, no level of its own and no send.

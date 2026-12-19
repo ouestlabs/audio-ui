@@ -6,6 +6,7 @@ import {
   type AudioSource,
   lengthOf,
   type NoteShown,
+  playsNotes,
   type Sources,
 } from "../sources";
 import type { Takes } from "../takes";
@@ -420,7 +421,7 @@ export function createRecording(options: {
   /** The armed MIDI tracks, when the recording has notes to hear. */
   const armedMidi = () =>
     options.notes
-      ? tracks.get().filter((track) => track.armed && track.kind === "midi")
+      ? tracks.get().filter((track) => track.armed && playsNotes(track.kind))
       : [];
 
   /** The tempo a take from `at` is counted at, and the song's changes after it, from its start: a ramp it began in goes on in it. */

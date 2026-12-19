@@ -3485,6 +3485,7 @@
     "package": "@audio-ui/models-parameter",
     "usedBy": [
       "arrangement-player",
+      "arrangement-session",
       "audio-editor",
       "drum-machine",
       "drum-machine-sound",
@@ -4145,7 +4146,17 @@
       {
         "kind": "type",
         "name": "TrackKind",
-        "summary": "What a track holds: sounds, notes, the tracks of a group, or what the others send it."
+        "summary": "What a track holds: sounds, notes, notes as steps (a sequencer's patterns), the tracks of a group, or what the others send it."
+      },
+      {
+        "kind": "const",
+        "name": "playsNotes",
+        "summary": "Whether a track of `kind` plays notes through its instrument: a MIDI track, or a sequencer track, whose clips are patterns of steps."
+      },
+      {
+        "kind": "const",
+        "name": "takenBy",
+        "summary": "What a clip plays that a track of `kind` takes: a sequencer track's patterns are notes."
       },
       {
         "kind": "interface",
@@ -4156,6 +4167,56 @@
         "kind": "function",
         "name": "holdKinds",
         "summary": "Refuses a clip put on a lane of the other kind: a sound on a MIDI track, notes on an audio one, whoever puts it there, a drag, a paste, a comp or an agent, saying why."
+      },
+      {
+        "kind": "const",
+        "name": "PATTERN_LENGTHS",
+        "summary": "A pattern's lengths at hand, in steps: one to four bars."
+      },
+      {
+        "kind": "const",
+        "name": "PATTERN_ROW_LENGTHS",
+        "summary": "A row's own lengths at hand, in steps: a row of three or five plays across the beat."
+      },
+      {
+        "kind": "const",
+        "name": "PATTERN_STEP",
+        "summary": "A pattern's step, in beats: a sixteenth."
+      },
+      {
+        "kind": "interface",
+        "name": "PatternChange",
+        "summary": "What a change of a pattern sets: its rows' steps, as the grid shows them, how long it lasts, how long a row plays."
+      },
+      {
+        "kind": "interface",
+        "name": "PatternGrid",
+        "summary": "A pattern as a step grid shows it: a row per pitch, each as long as it plays before it loops."
+      },
+      {
+        "kind": "function",
+        "name": "patternGridOf",
+        "summary": "The step grid of a pattern of notes, a row for each of `pitches`: a step is on where a note of the row's pitch starts on it, its velocity the note's."
+      },
+      {
+        "kind": "function",
+        "name": "patternRowCopied",
+        "summary": "A pattern of notes after a row's steps are copied onto another pitch's row, which takes its length too."
+      },
+      {
+        "kind": "const",
+        "name": "patternStepsOf",
+        "summary": "How many steps a pattern of notes lasts."
+      },
+      {
+        "kind": "function",
+        "name": "patternWith",
+        "summary": "A pattern of notes after a change, for the rows of `pitches`: each row's steps, as long as the row plays, are played again to the pattern's end, so a row with a length of its own loops at it, whichever rows change."
+      },
+      {
+        "kind": "function",
+        "name": "rowStepsOf",
+        "summary": "How many steps the row of `pitch` plays before it starts again: its own length, or the pattern's."
       },
       {
         "kind": "function",
@@ -4199,7 +4260,8 @@
       "arrangement-player",
       "arrangement-session",
       "clip-editor",
-      "demo-arrangement"
+      "demo-arrangement",
+      "note-input"
     ]
   },
   {
@@ -4416,7 +4478,7 @@
       {
         "kind": "const",
         "name": "noOutput",
-        "summary": "Whether a track makes no sound of its own: a MIDI track with no instrument among its devices."
+        "summary": "Whether a track makes no sound of its own: a track of notes with no instrument among its devices."
       },
       {
         "kind": "const",

@@ -10,6 +10,7 @@ import {
   secondsOf,
   sourceIdOf,
   sourcePlaceIn,
+  type TrackKind,
 } from "../sources";
 import { positionSourceOf, type Transport } from "../transport";
 import { type KeysFor, sayKeys } from "./gestures";
@@ -94,10 +95,11 @@ const SOUND_SELECTED = `${PANEL} [data-slot="waveform-selection"]:not([hidden])`
 const NOT_BODY =
   '[data-slot="timeline-clip-header"], [data-slot="timeline-clip-fade-in-handle"], [data-slot="timeline-clip-fade-out-handle"], [data-slot="timeline-clip-trim-start"], [data-slot="timeline-clip-trim-end"]';
 
-/** What the clip view's bar says and what it shows, the same in every view. */
+/** What the clip view's bar says and what it shows, the same in every view. `kinds` gives each lane's track kind: a clip on a sequencer track shows its pattern's steps then. */
 export function clipPanelOf(
   clipView: Pick<ClipView, "get" | "shown" | "window">,
-  sources: Pick<Sources, "kindOf" | "loopOf">
+  sources: Pick<Sources, "kindOf" | "loopOf">,
+  kinds?: (lane: string) => TrackKind | undefined
 ) {
   const clip = clipView.shown();
   const kind = clip ? sources.kindOf(clip) : undefined;
@@ -109,8 +111,15 @@ export function clipPanelOf(
   } else if (!kind) {
     message = `${clip.name ?? "The clip"} has no source to show.`;
   }
+  const steps =
+    message === undefined &&
+    kind === "midi" &&
+    clip !== undefined &&
+    kinds?.(clip.lane) === "sequencer";
   let detail = "";
-  if (kind === "midi") {
+  if (steps) {
+    detail = "Pattern";
+  } else if (kind === "midi") {
     detail = "MIDI";
   } else if (kind === "audio") {
     detail = "Audio";
@@ -123,10 +132,12 @@ export function clipPanelOf(
     /** Whether the clip shown loops, which its Loop switch says; none with no clip shown. */
     looped: clip ? sources.loopOf(clip) !== undefined : undefined,
     /** Whether it shows the clip's notes, in a piano roll. */
-    notes: message === undefined && kind === "midi",
+    notes: message === undefined && kind === "midi" && !steps,
     message,
     /** Whether it shows the clip's sound, in a waveform: `clipSoundOf` says what. */
     sound: message === undefined && kind === "audio",
+    /** Whether it shows the steps of the pattern the clip plays, a row per pad of its track's drum rack. */
+    steps,
     open: clipView.get().open,
     title: clip ? (clip.name ?? "Clip") : "Clip",
     /** The stretch of its source the clip shown plays, in beats, which its region over its notes marks while it plays once. */
@@ -137,9 +148,10 @@ export function clipPanelOf(
 /** Whether the clip view shows notes now, open on a MIDI clip it can edit: the keys of its notes' tools are theirs then. */
 export function clipNotesShown(
   clipView: Pick<ClipView, "get" | "shown" | "window">,
-  sources: Pick<Sources, "kindOf" | "loopOf">
+  sources: Pick<Sources, "kindOf" | "loopOf">,
+  kinds?: (lane: string) => TrackKind | undefined
 ) {
-  const said = clipPanelOf(clipView, sources);
+  const said = clipPanelOf(clipView, sources, kinds);
   return said.open && said.notes;
 }
 
