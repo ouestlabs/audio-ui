@@ -19,3 +19,5 @@ history.redo();
 ```
 
 `replace(id, from, to)` puts a model's value `to` in place of `from` in every step that holds it, no step of its own: what a model keeps beside its value, such as the step a script's sound is heard up to, then goes back and forth with it through undo and redo.
+
+`rewrite(id, update)` puts `update`'s answer in place of each value of a model: in every step, in every commit `entries()` lists, and the model's own, no step of its own. The same value gets the same answer. A value in another form that stands for the same thing, such as a sound kept in a file in place of its samples, takes the old one's place through undo and redo, and the old one is let go. `values(id)` gives every value of a model that the steps hold, those undo and redo reach.

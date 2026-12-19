@@ -47,6 +47,10 @@ A `WaveLook` says how it is drawn:
 
 A `SpectrogramLook` says how it is drawn: `depth`, the dB from the loudest down to the floor; `gamma`, under 1 to show the quiet parts brighter; `map`, `"grey"`, `"magma"`, `"inferno"`, `"viridis"` or `"temperature"` (`colormapCss` writes a map as a CSS gradient, for a legend); `method`, `"frames"`, `"bands"` or `"reassigned"`; and `size`, the FFT size, `null` to fit it to the view.
 
+## Many clips on one context
+
+`createSharedWaveform` draws the waves of many small canvases, such as the clips of an arrangement, on one WebGL context that no page shows, and copies each into its own canvas. It keeps a wave for each channel it drew. `keepOnly(lanes)` lets go of every wave but those of `lanes`, the samples or the leaves of the sounds still there, so a sound that no clip can draw is not kept in memory or on the GPU.
+
 ## A painter of your own
 
 `paint` is a contract, not this module: a `wave` or a `spectrogram` function takes the canvas and what to draw, and returns an object with `show`, `wear` and `destroy` (and `read` for a spectrogram). A painter on a 2D canvas, or one of your own engine's, works as well as this one.

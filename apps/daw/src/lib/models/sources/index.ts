@@ -129,6 +129,30 @@ export const keptOf = (channels: readonly ArrayLike<number>[]): KeptSound => ({
   leaves: channels.map(leavesOf),
 });
 
+/**
+ * A list of sources with each sound that holds `channels` kept in a file in
+ * their place, `kept` what is known of them: the same sound in another form.
+ * The list itself when no sound of it holds them. Pure.
+ */
+export function keepIn(
+  list: readonly ClipSource[],
+  channels: readonly Float32Array[],
+  kept: KeptSound
+): readonly ClipSource[] {
+  if (
+    !list.some((each) => each.kind === "audio" && each.channels === channels)
+  ) {
+    return list;
+  }
+  return list.map((each) => {
+    if (!(each.kind === "audio" && each.channels === channels)) {
+      return each;
+    }
+    const { channels: _held, ...rest } = each;
+    return { ...rest, kept };
+  });
+}
+
 /** The loudest sample of a sound between two of its frames, `reads` of its samples at most, or its leaves when it is kept. */
 export function peakIn(
   source: AudioSource,

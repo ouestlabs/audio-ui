@@ -6,6 +6,7 @@ import type { Item, Sequence } from "@/lib/models/sequence";
 import {
   type AudioSource,
   beatsOf,
+  type ClipSource,
   type KeptSound,
   type SoundEdit,
   type Sources,
@@ -312,11 +313,11 @@ export function createClipEditor(options: {
     return script;
   };
 
-  /** The samples read of the sound kept in a file that is shown: the last one read only. */
+  /** The samples read of the sound kept in a file that is shown, while it is. */
   let read: { channels: readonly Float32Array[]; kept: KeptSound } | undefined;
   let reading: KeptSound | undefined;
   const heldSources = new WeakMap<AudioSource, HeldSource>();
-  /** A sound with its samples: those it holds, or, kept in a file, those read; none while they are read, which it starts. */
+  /** A sound with its samples: those it holds, or, kept in a file, those read; none while they are read, which it starts while the view is open. */
   const held = (source: AudioSource): HeldSource | undefined => {
     if (isHeld(source)) {
       return source;
@@ -334,7 +335,8 @@ export function createClipEditor(options: {
       heldSources.set(source, made);
       return made;
     }
-    if (reading !== kept) {
+    // Read while the view is open only: closed, it holds no samples.
+    if (reading !== kept && clipView.get().open) {
       reading = kept;
       sources
         .samples(source.id)
@@ -348,6 +350,22 @@ export function createClipEditor(options: {
           }
         })
         .catch(() => undefined);
+    }
+  };
+
+  /** Keeps the samples of the sound shown as read once it is kept in a file in their place, as `before` held them. */
+  const keptShown = (before: readonly ClipSource[]) => {
+    const clip = clipView.shown();
+    const id = clip && !clip.parts ? sourceIdOf(clip) : undefined;
+    const was = before.find((each) => each.id === id);
+    const now = sources.source(id);
+    if (
+      was?.kind === "audio" &&
+      was.channels &&
+      now?.kind === "audio" &&
+      now.kept
+    ) {
+      read = { channels: was.channels, kept: now.kept };
     }
   };
 
@@ -581,10 +599,20 @@ export function createClipEditor(options: {
     clipView.subscribe(() => {
       selection = null;
       clearMarks();
+      // The samples read of a sound no longer shown, or of the view closed, are let go.
+      const clip = clipView.get().open ? clipView.shown() : undefined;
+      const now =
+        clip && !clip.parts ? sources.source(sourceIdOf(clip)) : undefined;
+      if (read && !(now?.kind === "audio" && now.kept === read.kept)) {
+        read = undefined;
+      }
       tell();
     }),
     sources.subscribe((change) => {
-      if (change.type === "commit") {
+      // A sound kept in a file in place of its samples is the same sound: its samples stay read while it is shown.
+      if (change.reason === "rewrite") {
+        keptShown(change.previous as readonly ClipSource[]);
+      } else if (change.type === "commit") {
         clearMarks();
       }
       tell();

@@ -16,7 +16,14 @@ import { timeMapOf } from "@/lib/models/player/playback";
 import { createRecording, type Recording } from "@/lib/models/recording";
 import { createSelection } from "@/lib/models/selection";
 import { createSequence, type Item } from "@/lib/models/sequence";
-import { type ClipSource, createSources, holdKinds } from "@/lib/models/sources";
+import {
+  type AudioSource,
+  type ClipSource,
+  createSources,
+  holdKinds,
+  type KeptSound,
+  keepIn,
+} from "@/lib/models/sources";
 import { createTakes } from "@/lib/models/takes";
 import { createTimeCommands } from "@/lib/models/time-commands";
 import { createTracks, lanesFor, type Track } from "@/lib/models/tracks";
@@ -331,6 +338,16 @@ export function createArrangementSession(options: {
     editor,
     follow,
     history,
+    /**
+     * Has the sounds that hold `channels` kept in a file in their place,
+     * `kept` what is known of them, now and in every step of undo: once their
+     * file is written, their samples are let go. A change of no step: what
+     * an undo or a redo brings back is the same sound, read from its file.
+     */
+    keep: (channels: readonly Float32Array[], kept: KeptSound) =>
+      history.rewrite(sources.id, (list) =>
+        keepIn(list as readonly ClipSource[], channels, kept)
+      ),
     markers,
     meter,
     /**
@@ -385,6 +402,15 @@ export function createArrangementSession(options: {
     recording: made,
     selected,
     sequence,
+    /** Every sound the arrangement plays or an undo or a redo can bring back, once each. */
+    soundsHeld: (): AudioSource[] => [
+      ...new Set(
+        history
+          .values(sources.id)
+          .flatMap((list) => list as readonly ClipSource[])
+          .filter((each): each is AudioSource => each.kind === "audio")
+      ),
+    ],
     sources,
     takes,
     time,

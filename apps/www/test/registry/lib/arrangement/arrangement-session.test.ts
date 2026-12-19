@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ParameterDescriptor } from "@/engine/device";
-import type { AudioSource, MidiSource } from "@/models/sources";
+import { type AudioSource, keptOf, type MidiSource } from "@/models/sources";
 import {
   type ArrangementData,
   createArrangementSession,
@@ -97,6 +97,29 @@ describe("createArrangementSession", () => {
     expect(session.data().clips).toHaveLength(3);
     session.history.undo();
     expect(session.data().clips).toHaveLength(2);
+  });
+
+  test("CLP-025: a sound whose file is written is kept in it, now and in each step of undo, a change of no step", () => {
+    const session = sessionOf(DATA);
+    const before = BEAT.channels as readonly Float32Array[];
+    const louder = [new Float32Array(2000).fill(0.5)];
+    session.sources.setSound("beat", { channels: louder });
+    const kept = keptOf(louder);
+    session.keep(louder, kept);
+    const now = session.sources.source("beat") as AudioSource;
+    expect(now.kept).toBe(kept);
+    expect(now).not.toHaveProperty("channels");
+    // The sound before the edit is one an undo brings back: it is held too.
+    expect(
+      session.soundsHeld().map((each) => each.channels ?? each.kept)
+    ).toEqual([before, kept]);
+    session.history.undo();
+    expect((session.sources.source("beat") as AudioSource).channels).toBe(
+      before
+    );
+    session.history.redo();
+    expect((session.sources.source("beat") as AudioSource).kept).toBe(kept);
+    expect(session.history.canRedo()).toBe(false);
   });
 
   test("a change of tempo is one step of its history", () => {

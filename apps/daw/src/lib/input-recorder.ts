@@ -11,14 +11,17 @@ const PROCESSOR = "audioui-input-recorder";
 /**
  * The recorder's processor: while it records, it copies each block of its
  * input with the block's first frame on the audio clock and posts it out. It
- * has no output, so what it records is never heard through it.
+ * has no output, so what it records is never heard through it. Disposed, it
+ * ends, so its node can go.
  */
 const WORKLET = `class InputRecorder extends AudioWorkletProcessor {
   constructor() {
     super();
     this.recording = false;
+    this.alive = true;
     this.port.onmessage = (event) => {
       this.recording = event.data === "start";
+      this.alive = event.data !== "dispose";
       if (event.data === "stop") {
         this.port.postMessage({ stopped: true });
       }
@@ -33,7 +36,7 @@ const WORKLET = `class InputRecorder extends AudioWorkletProcessor {
         channels.map((channel) => channel.buffer)
       );
     }
-    return true;
+    return this.alive;
   }
 }
 registerProcessor("${PROCESSOR}", InputRecorder);`;
@@ -85,6 +88,10 @@ export async function createInputRecorder(
   return {
     dispose: () => {
       settle?.();
+      // What it kept is let go, and its processor ends: a node still running keeps what its port hears.
+      blocks = [];
+      node.port.onmessage = null;
+      node.port.postMessage("dispose");
       node.port.close();
       node.disconnect();
     },

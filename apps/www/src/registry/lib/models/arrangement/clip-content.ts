@@ -305,6 +305,22 @@ export function bindClipContent(
   const stops = [
     sequence.subscribe(paintSoon),
     sources.subscribe(paintSoon),
+    // A sound gone, or kept in a file in place of its samples, has its wave let go.
+    sources.subscribe((change) => {
+      if (change.type === "commit") {
+        painter.keepOnly(
+          new Set(
+            sources
+              .get()
+              .flatMap((each) =>
+                each.kind === "audio"
+                  ? (each.kept?.leaves ?? each.channels ?? [])
+                  : []
+              )
+          )
+        );
+      }
+    }),
     view.subscribe(paintSoon),
     tracks?.subscribe(paintSoon),
     watchRows(root, paintSoon),

@@ -4084,6 +4084,11 @@
       },
       {
         "kind": "function",
+        "name": "keepIn",
+        "summary": "A list of sources with each sound that holds `channels` kept in a file in their place, `kept` what is known of them: the same sound in another form."
+      },
+      {
+        "kind": "function",
         "name": "peakIn",
         "summary": "The loudest sample of a sound between two of its frames, `reads` of its samples at most, or its leaves when it is kept."
       },

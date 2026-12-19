@@ -35,6 +35,13 @@ export interface WaveformStretch {
 export interface SharedWaveform {
   destroy: () => void;
   /**
+   * Lets go of the wave of each channel drawn but `lanes`, the samples or the
+   * leaves of the sounds still there: a sound no clip can draw any more is
+   * not kept in memory for it, nor on the graphics card. Drawn again, it is
+   * made again.
+   */
+  keepOnly: (lanes: ReadonlySet<ArrayLike<number>>) => void;
+  /**
    * Draws stretches of sounds on `target`, a 2D canvas whose size is set,
    * in its text colour, in `look`: what was on it is replaced. Before
    * `gl-waveform` has loaded, it draws nothing and says so.
@@ -190,6 +197,14 @@ export function createSharedWaveform(
         wave.destroy();
       }
       waves.clear();
+    },
+    keepOnly: (lanes) => {
+      for (const [lane, wave] of waves) {
+        if (!lanes.has(lane)) {
+          wave.destroy();
+          waves.delete(lane);
+        }
+      }
     },
     paint: (target, stretches, look) => {
       const context = target.getContext("2d");

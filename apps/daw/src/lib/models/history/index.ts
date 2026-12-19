@@ -178,6 +178,43 @@ export function createModelHistory(options: { limit?: number } = {}) {
         state[id] === from ? { ...state, [id]: to } : state
       );
     },
+    /**
+     * Puts `update`'s answer in place of each value of the model `id`: in
+     * every step, in every commit `entries` lists, and the model's own, a
+     * change of no step. The same value gets the same answer. What stands
+     * for the same thing in another form, as a sound's samples once they are
+     * kept in a file, takes its place back and forth through undo and redo.
+     */
+    rewrite: (id: string, update: (value: unknown) => unknown) => {
+      const answers = new Map<unknown, unknown>();
+      const answer = (value: unknown) => {
+        if (!answers.has(value)) {
+          answers.set(value, update(value));
+        }
+        return answers.get(value);
+      };
+      stack.map((state) =>
+        id in state && answer(state[id]) !== state[id]
+          ? { ...state, [id]: answer(state[id]) }
+          : state
+      );
+      for (const entry of log) {
+        if (entry.id === id) {
+          entry.previous = answer(entry.previous);
+          entry.value = answer(entry.value);
+        }
+      }
+      const model = models.get(id);
+      const now = model?.get();
+      if (model && answer(now) !== now) {
+        restoring = true;
+        try {
+          model.set(answer(now), { reason: "rewrite", source: "programmatic" });
+        } finally {
+          restoring = false;
+        }
+      }
+    },
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -200,6 +237,17 @@ export function createModelHistory(options: { limit?: number } = {}) {
     },
     undo: (source: Source = "programmatic") =>
       restore(stack.undo(), { reason: "undo", source }),
+    /** Every value of the model `id` its steps hold, those undo and redo reach, the one it has now among them; once each. */
+    values: (id: string): unknown[] => {
+      const found = new Set<unknown>();
+      stack.map((state) => {
+        if (id in state) {
+          found.add(state[id]);
+        }
+        return state;
+      });
+      return [...found];
+    },
     /**
      * Takes back what `of` did: each model it changed goes back to the last
      * value another source gave it, or to where it started. One step, which
