@@ -17,6 +17,7 @@ input.connect(recorder.input); // only listened to, never heard
 recorder.start();
 // … the take …
 const blocks = await recorder.stop(); // each { channels, frame }
+recorder.dispose(); // lets go of the blocks, and its processor ends
 ```
 
 [record-input](/docs/lib/record-input) records a take from the microphone with it, and the [Transport](/docs/components/base/transport) shows Record, count-in and Punch; what is recorded and when is the host's.

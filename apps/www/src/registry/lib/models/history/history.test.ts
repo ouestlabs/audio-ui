@@ -56,6 +56,34 @@ describe("the models' history", () => {
     expect(parameter.get()).toBe(1600);
   });
 
+  it("rewrites a model's values in every step, every entry and the model, a change of no step", () => {
+    const history = createModelHistory();
+    const parameter = cutoff();
+    history.track(parameter);
+    parameter.set(1500);
+    parameter.set(3000);
+    const asked: unknown[] = [];
+    history.rewrite("cutoff", (value) => {
+      asked.push(value);
+      return value === 1000 ? value : Number(value) + 1;
+    });
+    // Each value is asked once, however many places hold it.
+    expect(asked.toSorted()).toEqual([1000, 1500, 3000]);
+    expect(parameter.get()).toBe(3001);
+    expect(history.entries()).toHaveLength(2);
+    expect(history.entries().map((entry) => entry.value)).toEqual([1501, 3001]);
+    expect(history.values("cutoff").toSorted()).toEqual([1000, 1501, 3001]);
+    expect(history.undo()).toBe(true);
+    expect(parameter.get()).toBe(1501);
+    expect(history.undo()).toBe(true);
+    expect(parameter.get()).toBe(1000);
+    expect(history.redo()).toBe(true);
+    expect(history.redo()).toBe(true);
+    expect(parameter.get()).toBe(3001);
+    // Rewritten, the model was told no step.
+    expect(history.canRedo()).toBe(false);
+  });
+
   it("joins what follows a commit to its step: one undo takes back both, one redo puts both back", () => {
     const history = createModelHistory();
     const first = cutoff();

@@ -2,7 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { createClipView } from "@/models/clip-view";
 import { createModelHistory } from "@/models/history";
 import { createSequence, type Item } from "@/models/sequence";
-import { type AudioSource, createSources, keptOf } from "@/models/sources";
+import {
+  type AudioSource,
+  type ClipSource,
+  createSources,
+  keepIn,
+  keptOf,
+} from "@/models/sources";
 import {
   type ClipEngine,
   createClipEditor,
@@ -198,7 +204,7 @@ describe("createClipEditor", () => {
     });
   });
 
-  test("a sound kept in a file is read once shown, and an edit holds its samples in memory", async () => {
+  test("a sound kept in a file is read once shown, an edit holds its samples until its file is written, and they are let go once it is not shown", async () => {
     const sequence = createSequence(
       {
         id: "arrangement",
@@ -259,6 +265,20 @@ describe("createClipEditor", () => {
     const edited = sources.source("beat") as AudioSource;
     expect(samplesOf(edited)).toBe(3 * RATE);
     expect(edited).not.toHaveProperty("kept");
+    // Its file written, the edit is kept in it: shown, it is not read again.
+    const made = edited.channels as readonly Float32Array[];
+    history.rewrite(sources.id, (list) =>
+      keepIn(list as readonly ClipSource[], made, keptOf(made))
+    );
+    expect(sources.source("beat")).not.toHaveProperty("channels");
+    expect(editor.sound()?.channels).toBe(made);
+    expect(reads).toEqual(["beat"]);
+    // Shown no more, its samples are let go: shown again, they are read.
+    clipView.close();
+    clipView.open("Beat");
+    expect(editor.sound()).toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(reads).toEqual(["beat", "beat"]);
   });
 
   test("a sound another clip plays too is copied for the clip edited, in the same step", async () => {

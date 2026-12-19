@@ -76,4 +76,21 @@ describe("createInputRecorder", () => {
     recorder.dispose();
     expect(await stopping).toEqual([block]);
   });
+
+  test("disposed, it hears no more blocks and its processor is told to end", async () => {
+    const heard: unknown[] = [];
+    const recorder = await createInputRecorder(context(), (each) =>
+      heard.push(each)
+    );
+    const [node] = nodes;
+    if (!(recorder && node)) {
+      throw new Error("no recorder");
+    }
+    recorder.start();
+    node.answer(block);
+    recorder.dispose();
+    node.answer(block);
+    expect(heard).toEqual([block]);
+    expect(node.told.at(-1)).toBe("dispose");
+  });
 });

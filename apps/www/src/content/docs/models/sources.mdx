@@ -35,3 +35,4 @@ const samples = await sources.samples("take"); // read by `load`, for an edit
 - `framesOf(source)` and `channelCountOf(source)` answer for a sound in memory or kept.
 - `peakIn(source, from, to)` gives the loudest sample between two frames, from the samples or from the leaves.
 - An edit that gives a sound samples (`setSound` with `channels`) holds them in memory: the sound is no longer kept.
+- `keepIn(list, channels, kept)` gives the list with each sound that holds `channels` kept in their place. A session's `keep` runs it over every step of its history once the file is written, so the samples are let go.

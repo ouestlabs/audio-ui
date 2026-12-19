@@ -8,6 +8,7 @@ import {
   createSources,
   framesOf,
   holdKinds,
+  keepIn,
   keptOf,
   LEAF,
   leavesOf,
@@ -448,5 +449,33 @@ describe("a sound kept in a file", () => {
     expect(now.channels).toEqual([samples]);
     expect(now).not.toHaveProperty("kept");
     expect(await sources.samples("stem")).toEqual([samples]);
+  });
+
+  test("keepIn puts it in place of each sound that holds its samples, the list kept when none does", () => {
+    const channels = [samples, samples];
+    const held: AudioSource = { ...kept, channels, kept: undefined };
+    const copy: AudioSource = { ...held, id: "stem-2" };
+    const other: AudioSource = { ...held, channels: [samples], id: "other" };
+    const list = [held, copy, other];
+    const next = keepIn(
+      list,
+      channels,
+      kept.kept as NonNullable<AudioSource["kept"]>
+    );
+    expect(next.map((each) => (each as AudioSource).kept)).toEqual([
+      kept.kept,
+      kept.kept,
+      undefined,
+    ]);
+    expect(next[0]).not.toHaveProperty("channels");
+    expect(next[0]).toMatchObject({ id: "stem", rate: 300, tempo: 120 });
+    expect(next[2]).toBe(other);
+    expect(
+      keepIn([other], channels, kept.kept as NonNullable<AudioSource["kept"]>)
+    ).toEqual([other]);
+    const none = [other];
+    expect(
+      keepIn(none, channels, kept.kept as NonNullable<AudioSource["kept"]>)
+    ).toBe(none);
   });
 });

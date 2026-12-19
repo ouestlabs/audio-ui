@@ -12,7 +12,12 @@ import {
 } from "@/lib/daw/storage";
 import type { ModelChange } from "@/lib/models/model";
 import type { Parameter } from "@/lib/models/parameter";
-import { type AudioSource, framesOf, keptOf } from "@/lib/models/sources";
+import {
+  type AudioSource,
+  framesOf,
+  type KeptSound,
+  keptOf,
+} from "@/lib/models/sources";
 
 /** How long after the last edit the project is written: a drag writes once it is let go. */
 const WAIT = 500;
@@ -25,9 +30,10 @@ const sounds = (session: ArrangementSession) =>
 /**
  * Keeps the project in the browser's storage (PRJ-001): once it opens, then
  * half a second after each edit, its document, and the samples of a sound
- * that changed, in a file of their own. `stored` knows the file of each
- * sound's samples the storage already holds. What it says is the engine
- * line's: saved, saving, or why it cannot.
+ * that changed, in a file of their own, those an undo can bring back too. A
+ * long sound written is kept in its file from then on, its samples let go.
+ * `stored` knows the file of each sound's samples the storage already holds.
+ * What it says is the engine line's: saved, saving, or why it cannot.
  */
 export function useAutosave(
   session: ArrangementSession,
@@ -45,13 +51,45 @@ export function useAutosave(
     let queue = Promise.resolve();
     /** How many saves were asked for: the last one alone can say all is saved. */
     let asked = 0;
+    /** What is known of the samples of each long sound written, made as they were. */
+    const written = new WeakMap<readonly Float32Array[], KeptSound>();
+    /**
+     * Lets go of the samples of each long sound written to its file, a take
+     * or an edit, now and in every step of undo: it is read from its file
+     * from then on (CLP-025). Not while the transport plays: what plays a
+     * sound goes on with it.
+     */
+    const letGo = () => {
+      const { counting, playing } = session.transport.state();
+      if (counting || playing) {
+        return;
+      }
+      const done = new Set<readonly Float32Array[]>();
+      for (const sound of session.soundsHeld()) {
+        const { channels } = sound;
+        const file = channels && stored.fileOf(sound);
+        if (
+          !(channels && file) ||
+          done.has(channels) ||
+          !keepsInFile(channels.length, framesOf(sound), sound.rate)
+        ) {
+          continue;
+        }
+        done.add(channels);
+        const kept = written.get(channels) ?? keptOf(channels);
+        stored.hold({ kept }, file);
+        session.keep(channels, kept);
+      }
+    };
     const save = async () => {
       const writing = asked;
-      const kept = sounds(session);
+      const current = sounds(session);
+      // What an undo or a redo can bring back is kept too.
+      const held = session.soundsHeld();
       // Samples not written as they are, once each: sounds may share them. A
       // sound kept in a file is always written already.
       const fresh = new Map(
-        kept.flatMap((sound) =>
+        held.flatMap((sound) =>
           sound.channels && !stored.fileOf(sound)
             ? [[sound.channels, { ...sound, channels: sound.channels }]]
             : []
@@ -62,21 +100,24 @@ export function useAutosave(
         await before;
         const file = stored.nameOf(sound.id);
         await saveSamples(file, sound.channels);
-        // What draws a long sound once it opens kept in its file.
+        // What draws a long sound once it is kept in its file.
         if (keepsInFile(sound.channels.length, framesOf(sound), sound.rate)) {
-          await saveLeaves(file, keptOf(sound.channels).leaves);
+          const kept = keptOf(sound.channels);
+          written.set(sound.channels, kept);
+          await saveLeaves(file, kept.leaves);
         }
         stored.hold(sound, file);
       }, Promise.resolve());
-      const samples = kept.flatMap((sound) => {
+      const samples = current.flatMap((sound) => {
         const path = stored.fileOf(sound);
         return path ? [{ id: sound.id, path }] : [];
       });
       await saveDocument(
         writeProject(session.data(), Number(volume.get()), samples)
       );
-      stored.only(new Set(samples.map((sample) => sample.path)));
+      stored.only(new Set(held.flatMap((sound) => stored.fileOf(sound) ?? [])));
       await pruneSamples(stored.keeps);
+      letGo();
       // A change made meanwhile waits for its own save.
       if (writing === asked) {
         setSaid("Saved");
@@ -105,6 +146,8 @@ export function useAutosave(
     schedule();
     const stops = [
       session.history.subscribe(schedule),
+      // What was written while it played is let go once it stops.
+      session.transport.subscribe(letGo),
       session.transport.tempo.subscribe(committed),
       volume.subscribe(committed),
     ];

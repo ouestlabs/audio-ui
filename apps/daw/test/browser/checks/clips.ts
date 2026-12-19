@@ -198,22 +198,24 @@ async function keptLong(browser: Browser) {
   return page;
 }
 
-/** Waits until the storage holds one file of samples, another than `not`, and the leaves that draw it beside it. */
-async function keptOnce(page: Page, not?: string, left = 60): Promise<string> {
+/** Waits until the storage holds `count` files of samples, each with the leaves that draw it beside it. */
+async function keptFiles(
+  page: Page,
+  count: number,
+  left = 60
+): Promise<string[]> {
   const names = await samplesKept(page);
   const files = names.filter((each) => !each.endsWith(".leaves"));
-  const [name] = files;
   const done =
-    files.length === 1 &&
-    name !== not &&
-    names.length === 2 &&
-    names.includes(`${name}.leaves`);
+    files.length === count &&
+    names.length === 2 * count &&
+    files.every((name) => names.includes(`${name}.leaves`));
   if (done || left === 0) {
-    assert(done && name, `the storage holds ${names.join(", ") || "nothing"}`);
-    return name;
+    assert(done, `the storage holds ${names.join(", ") || "nothing"}`);
+    return files;
   }
   await page.waitForTimeout(250);
-  return keptOnce(page, not, left - 1);
+  return keptFiles(page, count, left - 1);
 }
 
 /** How much of the long sound's clip is drawn. */
@@ -552,7 +554,7 @@ export const checks: Checks = {
   "CLP-025: a long recording is kept in a file, not in memory: drawn from its leaves, played from its file after a reload, exported, and an edit of it kept in a file of its own":
     async (browser) => {
       const page = await keptLong(browser);
-      const first = await keptOnce(page);
+      const [first = ""] = await keptFiles(page, 1);
       assert(first.includes("~"), `the samples are kept in ${first}`);
       const drawn = await longDrawn(page);
       assert(drawn > 0.5, `${drawn} of its clip is drawn from its leaves`);
@@ -578,13 +580,31 @@ export const checks: Checks = {
       assert(peak > 0.05, `the sound plays at ${peak.toFixed(3)}`);
       const exported = await exportedPeak(page, 3);
       assert(exported > 0.05, `it is exported at ${exported.toFixed(3)}`);
-      // An edit makes new samples: kept in a new file, the old one let go.
+      // An edit makes new samples, kept in a file of their own; the sound before stays in its file, which an undo reads.
       const view = await showClip(page, "track-1", 0);
       await view.getByRole("button", { exact: true, name: "Process" }).click();
       await page
         .getByRole("menuitem", { exact: true, name: "Reverse" })
         .click();
-      await keptOnce(page, first);
+      const files = await keptFiles(page, 2);
+      assert(files.includes(first), `${first} is kept for an undo`);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("ControlOrMeta+z");
+      await page.waitForTimeout(800);
+      const undone = await longDrawn(page);
+      assert(undone > 0.5, `${undone} of its clip is drawn once undone`);
+      await forgetOutput(page);
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(2500);
+      await page.keyboard.press("Space");
+      const played = await outputHeard(page);
+      let back = 0;
+      for (const sample of played.samples) {
+        back = Math.max(back, Math.abs(sample));
+      }
+      assert(back > 0.05, `the sound undone plays at ${back.toFixed(3)}`);
+      // A redo can still bring the edit back: both files stay.
+      await keptFiles(page, 2);
     },
   "CLP-029: the right-click fades the selection in and makes it louder or quieter, each one step of undo":
     async (browser) => {
