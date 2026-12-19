@@ -330,6 +330,20 @@ export interface Sources {
   readonly confirm?: string;
   get: () => readonly ClipSource[];
   readonly id: string;
+  /**
+   * A clip of notes from `from` to `to` on `lane`, in beats, playing a new
+   * MIDI source of its own, empty: `length` beats of it, the clip's length
+   * unless told, looped across the clip. Named `name`, "Clip" unless told,
+   * its id `id` when no source has it.
+   * One step.
+   */
+  insert: (
+    lane: string,
+    from: unknown,
+    to: unknown,
+    made?: { id?: string; length?: number; name?: string },
+    origin?: ChangeOrigin
+  ) => ModelCallResult & { clip?: string; source?: string };
   /** What a clip plays, `audio` or `midi`: its source's kind, a joined clip's parts', or none for a clip with no source given. */
   kindOf: (clip: Item) => SourceKind | undefined;
   readonly label: string;
@@ -750,6 +764,50 @@ export function createSources(options: {
     return `${base}-${count}`;
   };
 
+  const insert: Sources["insert"] = (
+    lane,
+    from,
+    to,
+    made = {},
+    origin = {}
+  ) => {
+    const start = typeof from === "number" ? from : places.parse(from);
+    const end = typeof to === "number" ? to : places.parse(to);
+    if (start === undefined || end === undefined || end <= start || start < 0) {
+      return refuse("A clip goes from a place to a later one.");
+    }
+    const length = made.length ?? end - start;
+    if (!(length > 0)) {
+      return refuse("A clip's notes last some beats.");
+    }
+    const name = made.name ?? "Clip";
+    const id =
+      made.id && !source(made.id)
+        ? made.id
+        : freeId(`${lane}-${name.toLowerCase().replace(SPACES, "-")}`);
+    return batch(() => {
+      replace(
+        [...sources, { id, kind: "midi", length, name, notes: [] }],
+        origin,
+        "insert"
+      );
+      const done = sequence.edit(
+        [
+          {
+            item: { lane, length: end - start, name, source: id, start },
+            type: "add",
+          },
+        ],
+        {
+          reason: origin.reason ?? "insert",
+          source: origin.source ?? "programmatic",
+        }
+      );
+      const { added } = done as { added?: readonly string[] };
+      return done.ok ? { clip: added?.[0], ok: true, source: id } : done;
+    });
+  };
+
   const own: Sources["own"] = (asked, origin = {}) => {
     const clip = sequence.get().find((item) => item.id === asked);
     if (!clip) {
@@ -860,9 +918,25 @@ export function createSources(options: {
   return {
     add,
     agent: {
-      actions: ["tempo", "pin", "unpin", "steps", "patternLength", "rowLength"],
+      actions: [
+        "tempo",
+        "pin",
+        "unpin",
+        "insert",
+        "steps",
+        "patternLength",
+        "rowLength",
+      ],
       call: (action, args, origin) => {
         switch (action) {
+          case "insert":
+            return insert(
+              String(args[0]),
+              args[1],
+              args[2],
+              typeof args[3] === "string" ? { name: args[3] } : {},
+              origin
+            );
           case "steps":
             return stepsOn(args, origin);
           case "patternLength":
@@ -889,7 +963,7 @@ export function createSources(options: {
             return unpin(String(args[0]), args[1], origin);
           default:
             return refuse(
-              "A clip's notes are edited in the clip view; a pattern's steps are set by `steps`, its length by `patternLength`, a row's by `rowLength`; a sound's tempo is set by `tempo`, its warp markers by `pin` and `unpin`."
+              "A clip's notes are edited in the clip view; a clip of notes of its own is made by `insert`, a pattern's steps are set by `steps`, its length by `patternLength`, a row's by `rowLength`; a sound's tempo is set by `tempo`, its warp markers by `pin` and `unpin`."
             );
         }
       },
@@ -912,6 +986,7 @@ export function createSources(options: {
     confirm: options.confirm,
     get: () => sources,
     id: options.id ?? "sources",
+    insert,
     kindOf,
     label: options.label ?? "Sources",
     loopOf,
@@ -943,6 +1018,9 @@ export function createSources(options: {
     },
   };
 }
+
+/** The spaces of a name, which its slug writes as dashes. */
+const SPACES = /\s+/g;
 
 /** The number a copy's id ends with, which the next copy's replaces. */
 const TRAILING_COPY = /-\d+$/;

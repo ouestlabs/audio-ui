@@ -2,10 +2,12 @@ import { DRUM_RACK_DEVICE, type RackChain } from "../chain/rack";
 import type { ClipView } from "../clip-view";
 import type { ModelCallResult } from "../model";
 import type { ChangeOrigin } from "../parameter";
+import type { Selection } from "../selection";
 import type { Item, Sequence } from "../sequence";
 import {
   type MidiSource,
   PATTERN_STEP,
+  playsNotes,
   type Sources,
   sourceIdOf,
   sourcePlaceIn,
@@ -37,23 +39,39 @@ export function trackPadsOf(
   };
 }
 
-/** The patterns a track's clips play, once each, in the order the clips first play them. */
+/** The patterns of a track: the ones its clips play, once each, in the order the clips first play them, then the ones made for it that no clip plays now, by name. */
 export function trackPatternsOf(
   track: string,
   clips: readonly Item[],
   tracks: Pick<Tracks, "laneOf">,
-  sources: Pick<Sources, "source">
+  sources: Pick<Sources, "get" | "source">
 ): MidiSource[] {
-  const ids = new Set(
+  const played = new Set(
     clips
       .filter((clip) => tracks.laneOf(clip.lane)?.track.id === track)
       .toSorted((a, b) => a.start - b.start)
       .flatMap((clip) => sourceIdOf(clip) ?? [])
   );
-  return [...ids].flatMap((id) => {
-    const found = sources.source(id);
-    return found?.kind === "midi" ? [found] : [];
-  });
+  const made = sources
+    .get()
+    .filter(
+      (each): each is MidiSource =>
+        each.kind === "midi" &&
+        !played.has(each.id) &&
+        each.id.startsWith(`${track}-pattern-`)
+    )
+    .toSorted((a, b) =>
+      (a.name ?? a.id).localeCompare(b.name ?? b.id, undefined, {
+        numeric: true,
+      })
+    );
+  return [
+    ...[...played].flatMap((id) => {
+      const found = sources.source(id);
+      return found?.kind === "midi" ? [found] : [];
+    }),
+    ...made,
+  ];
 }
 
 /** The step of its pattern the clip shown is at, as a step grid marks it: -1 while the transport stops or plays outside the clip. */
@@ -130,6 +148,57 @@ export function newPatternFor(
       origin
     );
     return done.ok ? { ok: true, source: id } : done;
+  });
+}
+
+/** How long a new pattern lasts at most, in beats: a bar of sixteen steps. */
+const PATTERN_BEATS = 4;
+
+/**
+ * A clip of notes of its own, empty, over the time selected on each track of
+ * notes it runs through: on a sequencer track a new pattern, "Pattern n", a
+ * bar long or as long as the stretch when it is shorter, looped across it.
+ * One step when `batch` makes it one; refused with no stretch selected on a
+ * track of notes.
+ */
+export function insertNoteClips(
+  models: {
+    batch: <T>(run: () => T) => T;
+    selection: Pick<Selection, "get">;
+    sources: Pick<Sources, "get" | "insert" | "source">;
+    tracks: Pick<Tracks, "kindOf">;
+  },
+  origin: ChangeOrigin
+): ModelCallResult & { clips?: string[] } {
+  const { batch, selection, sources, tracks } = models;
+  const { range, tracks: lanes } = selection.get();
+  const notes = lanes.filter((lane) => playsNotes(tracks.kindOf(lane)));
+  if (!range || notes.length === 0) {
+    return {
+      error: "Select a stretch of time on a track of notes first.",
+      ok: false,
+    };
+  }
+  const [from, to] = range;
+  return batch(() => {
+    const clips: string[] = [];
+    for (const lane of notes) {
+      const made =
+        tracks.kindOf(lane) === "sequencer"
+          ? {
+              ...freePattern(lane, sources),
+              length: Math.min(PATTERN_BEATS, to - from),
+            }
+          : {};
+      const done = sources.insert(lane, from, to, made, origin);
+      if (!done.ok) {
+        return done;
+      }
+      if (done.clip) {
+        clips.push(done.clip);
+      }
+    }
+    return { clips, ok: true };
   });
 }
 

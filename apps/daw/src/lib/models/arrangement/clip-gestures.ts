@@ -8,6 +8,7 @@ import {
   insertTime,
   join,
   loop as loopGlyph,
+  midi,
   noFades,
   pencil,
   power,
@@ -19,9 +20,11 @@ import {
 import { matchesShortcut } from "@ui-sdk/core";
 import type { Clips } from "../clips";
 import { openUnderTracks, refuseOtherKinds } from "../clips/clip-drag";
+import type { ModelCallResult } from "../model";
+import type { ChangeOrigin } from "../parameter";
 import type { Selection } from "../selection";
 import type { Sequence } from "../sequence";
-import type { Kinds } from "../sources";
+import { type Kinds, playsNotes } from "../sources";
 import type { TimeCommand, TimeCommands } from "../time-commands";
 import {
   isFreed,
@@ -67,6 +70,7 @@ type Command =
   | "cut"
   | "duplicate"
   | "fade"
+  | "insertNotes"
   | "paste"
   | "remove"
   | "rename"
@@ -85,6 +89,7 @@ export const clipShortcuts: Record<Command, string> = {
   cut: "Mod+X",
   duplicate: "Mod+D",
   fade: "Mod+Alt+F",
+  insertNotes: "Mod+Shift+M",
   paste: "Mod+V",
   remove: "Delete Backspace",
   rename: "F2",
@@ -109,6 +114,8 @@ const ITEMS: readonly ({
   label: string;
   name: Command;
 } | null)[] = [
+  { glyph: midi, label: "Insert MIDI clip", name: "insertNotes" },
+  null,
   { glyph: scissors, label: "Cut", name: "cut" },
   { glyph: copy, label: "Copy", name: "copy" },
   { glyph: clipboard, label: "Paste", name: "paste" },
@@ -234,6 +241,8 @@ function clipMenu(
         color: string | null;
         copied: boolean;
         looped: boolean;
+        /** Whether a stretch of time is selected on a track of notes, where a clip of notes can be made. */
+        notes: boolean;
         some: boolean;
         /** Whether a clip of sound is among them: notes neither fade nor reverse. */
         sound: boolean;
@@ -246,8 +255,8 @@ function clipMenu(
       for (const [name, item] of items) {
         // With the marker alone there is a place to cut or to paste at, and nothing to change.
         const can =
-          name === "paste"
-            ? now.copied
+          name === "paste" || name === "insertNotes"
+            ? now[name === "paste" ? "copied" : "notes"]
             : (now.some || name === "split") &&
               (now.sound || !SOUND_ONLY.has(name));
         Object.assign(item, { disabled: !can });
@@ -278,6 +287,8 @@ export function bindClips(
   root: HTMLElement,
   models: {
     clips: Clips;
+    /** Makes a clip of notes of its own over the time selected on each track of notes: without it, the menu has no Insert MIDI clip. */
+    insertNotes?: (origin: ChangeOrigin) => ModelCallResult;
     kinds?: Kinds;
     selection: Selection;
     sequence: Sequence;
@@ -414,6 +425,11 @@ export function bindClips(
       rename(asked);
       return;
     }
+    if (command === "insertNotes") {
+      models.insertNotes?.(origin);
+      keepFocus();
+      return;
+    }
     // Over each stretch selected, the last first, one step.
     selection.acrossStretches(() => {
       if (command === "split" || command === "fade") {
@@ -537,6 +553,11 @@ export function bindClips(
       copied: Boolean(clips.clipboard?.get()),
       looped:
         now.length > 0 && now.every((item) => clips.loopOf(item) !== undefined),
+      notes: Boolean(
+        models.insertNotes &&
+          range &&
+          tracks.some((each) => playsNotes(kinds?.lane(each)))
+      ),
       some: now.length > 0,
       sound: now.some((item) => kinds?.clip(item) !== "midi"),
     });

@@ -39,23 +39,39 @@ export function trackPadsOf(
   };
 }
 
-/** The patterns a track's clips play, once each, in the order the clips first play them. */
+/** The patterns of a track: the ones its clips play, once each, in the order the clips first play them, then the ones made for it that no clip plays now, by name. */
 export function trackPatternsOf(
   track: string,
   clips: readonly Item[],
   tracks: Pick<Tracks, "laneOf">,
-  sources: Pick<Sources, "source">
+  sources: Pick<Sources, "get" | "source">
 ): MidiSource[] {
-  const ids = new Set(
+  const played = new Set(
     clips
       .filter((clip) => tracks.laneOf(clip.lane)?.track.id === track)
       .toSorted((a, b) => a.start - b.start)
       .flatMap((clip) => sourceIdOf(clip) ?? [])
   );
-  return [...ids].flatMap((id) => {
-    const found = sources.source(id);
-    return found?.kind === "midi" ? [found] : [];
-  });
+  const made = sources
+    .get()
+    .filter(
+      (each): each is MidiSource =>
+        each.kind === "midi" &&
+        !played.has(each.id) &&
+        each.id.startsWith(`${track}-pattern-`)
+    )
+    .toSorted((a, b) =>
+      (a.name ?? a.id).localeCompare(b.name ?? b.id, undefined, {
+        numeric: true,
+      })
+    );
+  return [
+    ...[...played].flatMap((id) => {
+      const found = sources.source(id);
+      return found?.kind === "midi" ? [found] : [];
+    }),
+    ...made,
+  ];
 }
 
 /** The step of its pattern the clip shown is at, as a step grid marks it: -1 while the transport stops or plays outside the clip. */

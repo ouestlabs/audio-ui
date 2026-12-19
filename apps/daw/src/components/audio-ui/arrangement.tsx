@@ -2142,6 +2142,7 @@ export function Arrangement({
         root,
         {
           clips,
+          insertNotes: session.insertNotes,
           kinds: { clip: sources.kindOf, lane: own.kindOf },
           selection: selected,
           sequence,
@@ -2223,6 +2224,7 @@ export function Arrangement({
     transport,
     view,
     zoom.frame,
+    session.insertNotes,
   ]);
   const on = useMemo(
     () =>

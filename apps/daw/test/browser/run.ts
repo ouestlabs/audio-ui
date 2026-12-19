@@ -20,6 +20,7 @@ import { checks as midi } from "./checks/midi";
 import { checks as mixer } from "./checks/mixer";
 import { checks as project } from "./checks/project";
 import { checks as recording } from "./checks/recording";
+import { checks as sequencer } from "./checks/sequencer";
 import { checks as shortcuts } from "./checks/shortcuts";
 import { checks as transport } from "./checks/transport";
 import type { Checks } from "./helpers";
@@ -33,6 +34,7 @@ const checks: Checks = {
   ...devices,
   ...engine,
   ...midi,
+  ...sequencer,
   ...mixer,
   ...project,
   ...recording,

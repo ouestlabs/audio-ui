@@ -128,6 +128,14 @@ describe("newPatternFor", () => {
     expect(
       trackPatternsOf("beats", sequence.get(), tracks, sources)
     ).toHaveLength(3);
+    // Played by no clip now, a pattern made for the track is still among its patterns.
+    sequence.edit([{ fields: { source: "verse" }, id: "c", type: "set" }]);
+    expect(
+      trackPatternsOf("beats", sequence.get(), tracks, sources).map(
+        (each) => each.id
+      )
+    ).toEqual(["intro", "verse", "beats-pattern-3"]);
+    history.undo();
     history.undo();
     expect(sources.source("beats-pattern-3")).toBeUndefined();
     expect(sequence.get().find((item) => item.id === "c")?.source).toBe(

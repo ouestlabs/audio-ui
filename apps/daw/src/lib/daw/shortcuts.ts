@@ -168,6 +168,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     name: "Clips",
     shortcuts: named("clips", {
+      insertNotes: "Insert a MIDI clip",
       cut: "Cut",
       copy: "Copy",
       paste: "Paste",

@@ -10,9 +10,6 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Knob } from "@/components/audio-ui/knob";
-import { decibels, formatPan } from "@/components/audio-ui/rack-panel";
-import { Sequencer } from "@/components/audio-ui/sequencer";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -53,6 +50,12 @@ import {
 } from "@/lib/models/sources";
 import type { Tracks } from "@/lib/models/tracks";
 import type { Transport } from "@/lib/models/transport";
+import { Knob } from "@/components/audio-ui/knob";
+import { Sequencer } from "@/components/audio-ui/sequencer";
+import {
+  decibels,
+  formatPan,
+} from "@/components/audio-ui/rack-panel";
 
 /** Makes the commits of several models one step: a history's `batch`. */
 type Batch = <T>(run: () => T) => T;
