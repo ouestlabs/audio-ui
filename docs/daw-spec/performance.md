@@ -41,9 +41,10 @@ Measured: stems of 60 s (374 MB decoded), 335 MB opened, 484 MB playing; stems o
 Status: met on the stems measured (#999). The previous version held 495 to 525 MB.
 
 ### PRF-007 The interface keeps up
-During playback with N tracks, the page draws at the display's rate: no task longer than 50 ms, and meters and playhead move without React rendering on each frame.
+During playback with N tracks, the page draws at the display's rate: no task longer than 50 ms, and meters and playhead move without React rendering on each frame. A play or a stop draws none of the notes of the clip open again.
 Measure: `apps/daw/test/perf/run.ts "PRF-007"`: over 30 s of 16 tracks playing, the long tasks, React's commits (through the hook its developer tools use) and the gaps between frames.
-Measured: no long task, no React commit, 60 frames a second, the longest gap 33.3 ms. Met.
+Measured: no long task, no React commit, 60 frames a second, the longest gap 33.3 ms. Met. With a clip of 574 notes open, at a quarter of the processor's speed (2026-12-19): a play or a stop makes no task over 50 ms, where it made one of 130 to 190 ms; opening the clip takes 710 ms, where it took 1040 (#1012).
+Test: apps/daw/test/browser/run.ts "PRF-007"
 
 ### PRF-008 Warp modes on the audio thread
 A render quantum has 2.67 ms at 48 kHz, and a clip that stretches time stays inside it. Beats costs what Repitch costs. Tones lines each grain up on the last, on whole frames; each clip does that work at a moment of its own, so clips that start together do not spend it in one block.

@@ -35,6 +35,7 @@ import {
   type CSSProperties,
   createContext,
   Fragment,
+  memo,
   type ReactNode,
   type RefObject,
   use,
@@ -788,8 +789,31 @@ function AutomationRow({
   );
 }
 
-/** A MIDI clip's notes in the note roll, over the span of its source, the transport's playhead across them; over them, its brace while the clip loops, else its region, whose edges trim it; what it does not play shaded. */
-function ClipNotes({
+/** Two stretches of beats alike, or both none: a new array of the same stretch draws nothing again. */
+const sameStretch = (
+  a: readonly [number, number] | undefined,
+  b: readonly [number, number] | undefined
+) =>
+  a === b ||
+  (a !== undefined && b !== undefined && a[0] === b[0] && a[1] === b[1]);
+
+/**
+ * A MIDI clip's notes in the note roll, over the span of its source, the transport's playhead across them; over them, its brace while the clip loops, else its region, whose edges trim it; what it does not play shaded.
+ * Drawn again only when what it is given changes: the arrangement draws again on a play or a stop, and the notes of a long clip are many (#1012).
+ */
+const ClipNotes = memo(
+  ClipNotesOf,
+  (before, after) =>
+    before.clipView === after.clipView &&
+    before.onCommit === after.onCommit &&
+    before.onLoop === after.onLoop &&
+    before.onTrim === after.onTrim &&
+    before.position === after.position &&
+    sameStretch(before.loop, after.loop) &&
+    sameStretch(before.window, after.window)
+);
+
+function ClipNotesOf({
   clipView,
   loop,
   onCommit,

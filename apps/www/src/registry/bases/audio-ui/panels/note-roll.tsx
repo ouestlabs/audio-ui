@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type ReactNode,
   useEffect,
   useMemo,
@@ -25,6 +26,10 @@ import {
 
 /** A bar is four beats: the grid is firmer there. */
 const BEATS_PER_BAR = 4;
+
+/** The rows' height, as `bindNoteRows` writes it when it changes. */
+const rowsStyle = (height: number) =>
+  ({ "--piano-roll-row-height": `${height}px` }) as CSSProperties;
 
 /**
  * An editor's notes in a piano roll,
@@ -75,6 +80,8 @@ export function NoteRoll({
       className="h-full w-full overflow-hidden"
       data-agent-hidden
       ref={frame}
+      // The rows' height from the first render: set after it, every note is laid out twice as the roll opens.
+      style={rowsStyle(notesRows.state().rowHeight)}
     >
       <Timeline
         className="h-full rounded-none border-0"

@@ -65,6 +65,26 @@ describe("the meter primitive", () => {
     }
   });
 
+  it("says nothing of a live level while it is hidden from a screen reader", async () => {
+    const { live, push } = source({ levels: [-20] });
+    const view = mount(
+      meter,
+      { max: 0, min: -60, source: live },
+      `<div aria-hidden="true">${one}</div>`
+    );
+    try {
+      push({ levels: [-6] });
+      await untilSaid();
+      const channel = view.part("channel");
+      expect(channel?.getAttribute("aria-valuenow")).toBe("-20");
+      expect(view.part("indicator")?.getAttribute("style")).toContain(
+        "scaleY(0.9)"
+      );
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("keeps aria-valuenow inside the range when a level goes past it", () => {
     const view = mount(meter, { max: 0, min: -60, value: [6] }, one);
     try {

@@ -1,13 +1,10 @@
 import {
+  type CSSProperties,
   type ReactNode,
   useEffect,
   useMemo,
   useSyncExternalStore,
 } from "react";
-import type { NoteEditor } from "@/lib/models/note-editor";
-import { bindNoteRows } from "@/lib/models/note-editor/rows";
-import { useSequence, useTimeAxis, useView } from "@/lib/models/react";
-import type { PositionSource } from "@/components/audio-ui/timeline/core";
 import {
   PianoRoll,
   PianoRollGrid,
@@ -18,13 +15,18 @@ import {
   PianoRollVelocityScale,
   PianoRollViewport,
 } from "@/components/audio-ui/piano-roll";
-import {
-  Timeline,
-  TimelinePlayhead,
-} from "@/components/audio-ui/timeline";
+import { Timeline, TimelinePlayhead } from "@/components/audio-ui/timeline";
+import type { PositionSource } from "@/components/audio-ui/timeline/core";
+import type { NoteEditor } from "@/lib/models/note-editor";
+import { bindNoteRows } from "@/lib/models/note-editor/rows";
+import { useSequence, useTimeAxis, useView } from "@/lib/models/react";
 
 /** A bar is four beats: the grid is firmer there. */
 const BEATS_PER_BAR = 4;
+
+/** The rows' height, as `bindNoteRows` writes it when it changes. */
+const rowsStyle = (height: number) =>
+  ({ "--piano-roll-row-height": `${height}px` }) as CSSProperties;
 
 /**
  * An editor's notes in a piano roll,
@@ -75,6 +77,8 @@ export function NoteRoll({
       className="h-full w-full overflow-hidden"
       data-agent-hidden
       ref={frame}
+      // The rows' height from the first render: set after it, every note is laid out twice as the roll opens.
+      style={rowsStyle(notesRows.state().rowHeight)}
     >
       <Timeline
         className="h-full rounded-none border-0"
