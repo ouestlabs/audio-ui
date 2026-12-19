@@ -58,6 +58,7 @@ const MORE_FILES: Record<string, string[]> = {
     "timeline/locators.ts",
     "timeline/meter.ts",
     "timeline/navigation.ts",
+    "timeline/playhead.ts",
     "timeline/position.ts",
     "timeline/region-controller.ts",
     "timeline/regions.ts",

@@ -114,14 +114,17 @@ function Scrubber({
           className="cn-scrubber-track group/scrubber relative h-1.5 cursor-pointer touch-none"
           getAriaValueText={formatClock}
         >
+          {/* Their style reads the position: written every frame, not glided. */}
           <TimelinePrimitive.Playhead
             className="cn-scrubber-fill pointer-events-none absolute inset-y-0 left-0!"
+            everyFrame
             style={{
               width: `calc(var(--timeline-unit) * var(--timeline-offset) - ${THUMB_SIZE} * var(--timeline-offset) / ${duration} + ${THUMB_SIZE} / 2)`,
             }}
           />
           <TimelinePrimitive.Playhead
             className="cn-scrubber-thumb pointer-events-none absolute top-1/2 -translate-y-1/2 ring-ring/50 transition-shadow group-has-focus-visible/scrubber:ring-3"
+            everyFrame
             style={{
               height: THUMB_SIZE,
               marginLeft: `calc(${THUMB_SIZE} * var(--timeline-offset) / ${duration} * -1)`,

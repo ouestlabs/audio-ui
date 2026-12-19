@@ -173,6 +173,14 @@ interface ChannelNodes {
     index: number
   ) => string;
   indicator?: HTMLElement;
+  /** How the indicator glides to the level: the animation it moves by, when it set out, where it goes and the level waiting for the next glide. */
+  moving?: {
+    animation?: Animation;
+    at: number;
+    shown: number;
+    target: number;
+    waiting?: ReturnType<typeof setTimeout>;
+  };
   peak?: HTMLElement;
   /** The words due on the channel and when it last said any, while it waits to say them. */
   said?: number;
@@ -211,6 +219,57 @@ function say(nodes: ChannelNodes, valueNow: string, text: string) {
   } else {
     nodes.saying = setTimeout(write, wait);
   }
+}
+
+/** How long the indicator glides from one level to the next, in milliseconds, and how often it sets out at most: an animation the compositor runs, so a frame of a live source writes no style and lays out no layer. */
+export const GLIDE = 50;
+
+const scaled = (percent: number, horizontal: boolean) =>
+  horizontal ? `scaleX(${percent})` : `scaleY(${percent})`;
+
+/** Moves the indicator to `percent`: at once the first time, then gliding there from where it shows, a glide at most every `GLIDE`, the last level always reached. */
+function glide(
+  indicator: HTMLElement,
+  nodes: ChannelNodes,
+  percent: number,
+  horizontal: boolean
+) {
+  const { moving } = nodes;
+  if (moving) {
+    moving.target = percent;
+    if (moving.waiting !== undefined || moving.shown === percent) {
+      return;
+    }
+    const wait = moving.at + GLIDE - performance.now();
+    if (wait > 0) {
+      moving.waiting = setTimeout(() => {
+        moving.waiting = undefined;
+        glide(indicator, nodes, moving.target, horizontal);
+      }, wait);
+      return;
+    }
+  }
+  const from = moving?.shown ?? percent;
+  moving?.animation?.cancel();
+  nodes.moving = {
+    animation: indicator.animate(
+      [
+        { transform: scaled(from, horizontal) },
+        { transform: scaled(percent, horizontal) },
+      ],
+      { duration: moving ? GLIDE : 0, fill: "forwards" }
+    ),
+    at: performance.now(),
+    shown: percent,
+    target: percent,
+  };
+}
+
+/** Stops a channel's glide: the indicator shows what its style says again. */
+function still(nodes: ChannelNodes) {
+  clearTimeout(nodes.moving?.waiting);
+  nodes.moving?.animation?.cancel();
+  nodes.moving = undefined;
 }
 
 /** Sets `attribute` on `node` as an empty attribute, or removes it. */
@@ -255,10 +314,7 @@ function paintChannel(
   const { orientation } = state;
   const { max, min } = state.config;
   if (indicator) {
-    indicator.style.transform =
-      orientation === "horizontal"
-        ? `scaleX(${view.percent})`
-        : `scaleY(${view.percent})`;
+    glide(indicator, nodes, view.percent, orientation === "horizontal");
     setPresence(indicator, "data-clipping", view.clipping);
     setPresence(indicator, "data-warning", view.warning);
     paintClip(indicator, view);
@@ -497,6 +553,7 @@ export const meter: MeterPrimitive = definePrimitive({
         }
         return () => {
           clearTimeout(nodes.saying);
+          still(nodes);
           part.api.channels.delete(index);
         };
       },
@@ -516,7 +573,7 @@ export const meter: MeterPrimitive = definePrimitive({
           style: css({
             height: "100%",
             "inset-inline-start": "0",
-            transform: horizontal ? `scaleX(${percent})` : `scaleY(${percent})`,
+            transform: scaled(percent, horizontal),
             "transform-origin": horizontal ? "left center" : "center bottom",
             width: "100%",
             "will-change": "transform",
@@ -615,6 +672,11 @@ export const meter: MeterPrimitive = definePrimitive({
           const { source } = part.store.get();
           if (source !== watched) {
             stop();
+            if (!source) {
+              for (const nodes of part.api.channels.values()) {
+                still(nodes);
+              }
+            }
             watched = source;
             stop = source ? source.subscribe(paint) : noop;
           }
