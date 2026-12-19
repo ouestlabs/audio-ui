@@ -160,6 +160,76 @@ export const checks: Checks = {
       assert(notes === 0, `${notes} parts of notes were drawn again`);
     },
 
+  "PRF-007: a zoom of the clip open restyles none of its notes, and each stays at its time":
+    async (browser) => {
+      const page = await open(browser);
+      const before = await laneIds(page);
+      await dropFile(page, "[data-add-track]", RUN);
+      await page
+        .locator("[data-slot=timeline-clip-header]", { hasText: "Run" })
+        .waitFor();
+      const made = (await laneIds(page)).find((id) => !before.includes(id));
+      assert(made, "the new track has a lane");
+      await showClip(page, made, 0);
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll('[data-slot="piano-roll-note"]').length ===
+          300
+      );
+      // A pinch in, then out: the unit the notes inherit, the lane's width and where along it the last note is drawn, at each frame.
+      const steps = await page.evaluate(async () => {
+        const grid = document.querySelector<HTMLElement>(
+          '[data-slot="piano-roll-grid"]'
+        );
+        const last = [
+          ...document.querySelectorAll<HTMLElement>(
+            '[data-slot="piano-roll-note"]'
+          ),
+        ].at(-1);
+        if (!(grid && last)) {
+          return [];
+        }
+        const { left } = grid.getBoundingClientRect();
+        const said: { share: number; unit: string; width: number }[] = [];
+        const step = async (turns: readonly number[]): Promise<void> => {
+          const [deltaY, ...rest] = turns;
+          if (deltaY === undefined) {
+            return;
+          }
+          grid.dispatchEvent(
+            new WheelEvent("wheel", {
+              bubbles: true,
+              cancelable: true,
+              clientX: left + 300,
+              ctrlKey: true,
+              deltaY,
+            })
+          );
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          const lane = grid.getBoundingClientRect();
+          said.push({
+            share: (last.getBoundingClientRect().left - lane.left) / lane.width,
+            unit: grid.style.getPropertyValue("--timeline-unit"),
+            width: lane.width,
+          });
+          return step(rest);
+        };
+        await step([-20, -20, -20, -20, -20, 15, 15, 15, 15]);
+        return said;
+      });
+      const widths = steps.map((step) => Math.round(step.width));
+      assert(new Set(widths).size > 5, `the lane is ${widths} px wide`);
+      const units = new Set(steps.map((step) => step.unit));
+      assert(units.size === 1, `the unit goes through ${[...units]}`);
+      const shares = steps.map((step) => step.share);
+      const strayed = Math.max(...shares) - Math.min(...shares);
+      assert(
+        strayed * Math.max(...widths) < 2,
+        `the last note strays over ${strayed} of the lane`
+      );
+    },
+
   "MID-008: a MIDI file dropped on the add-track row makes a MIDI track of its part, its instrument and its clip from the start":
     async (browser) => {
       const page = await open(browser);
