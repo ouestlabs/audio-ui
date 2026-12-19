@@ -81,13 +81,13 @@ interface Fiber {
 }
 interface Counted {
   __REACT_DEVTOOLS_GLOBAL_HOOK__: unknown;
-  drawn: { commits: number; notes: number };
+  drawn: { commits: number; most: number; notes: number };
 }
 
-/** Run in the page before it loads: counts React's commits, and the components given a note they draw again. */
+/** Run in the page before it loads: counts React's commits, the components given a note they draw, and the most of them in one commit. */
 const countNotesDrawn = () => {
   const page = window as unknown as Counted;
-  page.drawn = { commits: 0, notes: 0 };
+  page.drawn = { commits: 0, most: 0, notes: 0 };
   const count = (first: Fiber | null) => {
     for (let at = first; at; at = at.sibling) {
       // The flag of a component that ran.
@@ -103,49 +103,62 @@ const countNotesDrawn = () => {
   page.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
     inject: () => 1,
     onCommitFiberRoot: (_: number, root: { current: Fiber }) => {
+      const before = page.drawn.notes;
       page.drawn.commits += 1;
       count(root.current);
+      page.drawn.most = Math.max(page.drawn.most, page.drawn.notes - before);
     },
     supportsFiber: true,
   };
 };
 
 export const checks: Checks = {
-  "PRF-007: a play and a stop draw none of the notes of the clip open": async (
-    browser
-  ) => {
-    const context = await browser.newContext({
-      viewport: { height: 1000, width: 1440 },
-    });
-    const shared = await context.newPage();
-    await shared.addInitScript(countNotesDrawn);
-    const page = await open(browser, { shared });
-    const before = await laneIds(page);
-    await dropFile(page, "[data-add-track]", RUN);
-    await page
-      .locator("[data-slot=timeline-clip-header]", { hasText: "Run" })
-      .waitFor();
-    const made = (await laneIds(page)).find((id) => !before.includes(id));
-    assert(made, "the new track has a lane");
-    const drawn = () =>
-      page.evaluate(() => {
-        const { drawn: now } = window as unknown as Counted;
-        const said = { ...now };
-        now.commits = 0;
-        now.notes = 0;
-        return said;
+  "PRF-007: a clip opens on its notes a batch at a time, and a play and a stop draw none of them again":
+    async (browser) => {
+      const context = await browser.newContext({
+        viewport: { height: 1000, width: 1440 },
       });
-    await showClip(page, made, 0);
-    await page.waitForTimeout(500);
-    assert((await drawn()).notes >= 300, "the clip opens on its notes");
-    await page.keyboard.press("Space");
-    await page.waitForTimeout(800);
-    await page.keyboard.press("Space");
-    await page.waitForTimeout(300);
-    const { commits, notes } = await drawn();
-    assert(commits > 0, "the play is drawn");
-    assert(notes === 0, `${notes} parts of notes were drawn again`);
-  },
+      const shared = await context.newPage();
+      await shared.addInitScript(countNotesDrawn);
+      const page = await open(browser, { shared });
+      const before = await laneIds(page);
+      await dropFile(page, "[data-add-track]", RUN);
+      await page
+        .locator("[data-slot=timeline-clip-header]", { hasText: "Run" })
+        .waitFor();
+      const made = (await laneIds(page)).find((id) => !before.includes(id));
+      assert(made, "the new track has a lane");
+      const drawn = () =>
+        page.evaluate(() => {
+          const { drawn: now } = window as unknown as Counted;
+          const said = { ...now };
+          now.commits = 0;
+          now.most = 0;
+          now.notes = 0;
+          return said;
+        });
+      await showClip(page, made, 0);
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll('[data-slot="piano-roll-note"]').length ===
+            300 &&
+          document.querySelectorAll('[data-slot="piano-roll-velocity"]')
+            .length === 300
+      );
+      await page.waitForTimeout(300);
+      const opened = await drawn();
+      assert(
+        opened.most < opened.notes / 2,
+        `one commit drew ${opened.most} of the ${opened.notes} parts of notes`
+      );
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(800);
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(300);
+      const { commits, notes } = await drawn();
+      assert(commits > 0, "the play is drawn");
+      assert(notes === 0, `${notes} parts of notes were drawn again`);
+    },
 
   "MID-008: a MIDI file dropped on the add-track row makes a MIDI track of its part, its instrument and its clip from the start":
     async (browser) => {
