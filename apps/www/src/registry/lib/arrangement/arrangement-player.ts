@@ -66,10 +66,6 @@ import {
   streamedRecording,
   wantPages,
 } from "@/registry/lib/arrangement/clip-player";
-import {
-  type AnyDeviceState,
-  libraryDevice,
-} from "@/registry/lib/devices/device-library";
 import { createInstrumentRackEngine } from "@/registry/lib/devices/instrument-rack";
 import {
   createKeysPlayer,
@@ -81,7 +77,12 @@ import {
   createMasterBus,
   type MasterBus,
 } from "@/registry/lib/devices/master-bus";
-import { createRackEngine, deviceLatency } from "@/registry/lib/devices/rack";
+import {
+  type AnyDeviceState,
+  createRackEngine,
+  deviceLatency,
+  type FindDevice,
+} from "@/registry/lib/devices/rack";
 import {
   createVoicePool,
   type NotePlayer,
@@ -251,15 +252,16 @@ const asKeys = (player: NotePlayer): KeysPlayer => ({
 
 /**
  * An effect of a track's chain, its sound from `input` on: a rack of the
- * chain's own, its chains in parallel, or an effect of the library. None for
- * a device the library does not have or that takes no sound in.
+ * chain's own, its chains in parallel, or an effect `find` finds. None for
+ * a device it does not find or that takes no sound in.
  */
 function placeEffect(
   audio: BaseAudioContext,
-  device: TrackDevice
+  device: TrackDevice,
+  find: FindDevice
 ): (PlacedDevice & { input: AudioNode; output: AudioNode }) | undefined {
   if (device.rack) {
-    const rack = createRackEngine(audio, libraryDevice);
+    const rack = createRackEngine(audio, find);
     rack.update(device.rack);
     return {
       device,
@@ -273,7 +275,7 @@ function placeEffect(
       update: (next) => rack.update(next.rack ?? EMPTY_RACK),
     };
   }
-  const found = libraryDevice(device.device);
+  const found = find(device.device);
   if (!found) {
     return;
   }
@@ -303,17 +305,18 @@ function placeEffect(
 /**
  * A MIDI track's instrument, from the head of its chain, its sound into
  * `input`: a drum rack, its pads each a note; an instrument rack, its chains
- * in layers by their zones; or an instrument of the library, a voice per
- * note. None for a device the library does not have as an instrument.
+ * in layers by their zones; or an instrument `find` finds, a voice per
+ * note. None for a device it does not find as an instrument.
  */
 function placeInstrument(
   audio: BaseAudioContext,
   device: TrackDevice,
   input: AudioNode,
-  recordingOf: (id: string) => PadRecording | undefined
+  recordingOf: (id: string) => PadRecording | undefined,
+  find: FindDevice
 ): { keys: KeysPlayer; placed: PlacedDevice } | undefined {
   if (device.device === DRUM_RACK_DEVICE) {
-    const drums = createDrumRackEngine(audio, libraryDevice);
+    const drums = createDrumRackEngine(audio, find);
     drums.output.connect(input);
     // The recordings its pads play, by the sound each names (DEV-013).
     const recordingsOf = (pads: Rack) =>
@@ -355,7 +358,7 @@ function placeInstrument(
     };
   }
   if (device.device === INSTRUMENT_RACK_DEVICE) {
-    const layers = createInstrumentRackEngine(audio, libraryDevice, VOICES);
+    const layers = createInstrumentRackEngine(audio, find, VOICES);
     layers.output.connect(input);
     layers.update(device.rack ?? EMPTY_RACK);
     return {
@@ -368,7 +371,7 @@ function placeInstrument(
       },
     };
   }
-  const entry = libraryDevice(device.device);
+  const entry = find(device.device);
   if (entry?.device.kind !== "instrument") {
     return;
   }
@@ -404,22 +407,27 @@ const glider =
 const MAX_WAIT = 1;
 
 /** How long a track's effects delay its sound, in seconds, those switched off too: a device passed by waits as long as it would take (MIX-012). */
-const chainLatency = (devices: readonly TrackDevice[], rate: number) =>
+const chainLatency = (
+  devices: readonly TrackDevice[],
+  rate: number,
+  find: FindDevice
+) =>
   devices
     .filter((each) => !each.instrument)
-    .reduce((sum, each) => sum + deviceLatency(each, libraryDevice, rate), 0);
+    .reduce((sum, each) => sum + deviceLatency(each, find, rate), 0);
 
 /** A track's effects in series from `input`, each placed into `engines`: a device switched off is passed by, waiting as long as it would delay the sound, and the instrument plays into the input. Returns where the sound comes out. */
 function placeEffects(
   audio: BaseAudioContext,
   devices: readonly TrackDevice[],
   input: AudioNode,
-  engines: Map<string, PlacedDevice>
+  engines: Map<string, PlacedDevice>,
+  find: FindDevice
 ): AudioNode {
   let last: AudioNode = input;
   for (const each of devices) {
     if (each.on === false && !each.instrument) {
-      const waits = deviceLatency(each, libraryDevice, audio.sampleRate);
+      const waits = deviceLatency(each, find, audio.sampleRate);
       if (waits > 0) {
         const wait = audio.createDelay(MAX_WAIT);
         wait.delayTime.value = Math.min(MAX_WAIT, waits);
@@ -427,7 +435,7 @@ function placeEffects(
       }
       continue;
     }
-    const placed = each.instrument ? undefined : placeEffect(audio, each);
+    const placed = each.instrument ? undefined : placeEffect(audio, each, find);
     if (placed) {
       last.connect(placed.input);
       last = placed.output;
@@ -480,6 +488,8 @@ export function createArrangementPlayer(models: {
   clock?: PlayerClock;
   /** The audio context it plays on, asked for on the first play or key, in the gesture that starts it: `() => webAudio.getContext()` for the page's own. Disposed, the player leaves it running. */
   context: () => BaseAudioContext | null;
+  /** The devices its tracks' chains can play, by the id a track's device stores: `libraryDevice` for the whole library, or a few with `deviceFinder`, so a host installs only those. A device it does not find is passed by. */
+  devices: FindDevice;
   /** What the MIDI tracks with no instrument of their own play through; with `null`, they play nothing (MIX-024). @default "electric-piano" */
   instrument?: KeysInstrumentId | null;
   meter: Pick<Meter, "get" | "subscribe">;
@@ -625,7 +635,7 @@ export function createArrangementPlayer(models: {
       const held =
         head.on === false
           ? undefined
-          : placeInstrument(audio, head, input, padRecording);
+          : placeInstrument(audio, head, input, padRecording, models.devices);
       if (held) {
         engines.set(head.id, held.placed);
       }
@@ -666,7 +676,13 @@ export function createArrangementPlayer(models: {
       sides.connect(each, side).connect(pan, 0, side);
     }
     const engines = new Map<string, PlacedDevice>();
-    let last = placeEffects(audio, track.devices ?? [], input, engines);
+    let last = placeEffects(
+      audio,
+      track.devices ?? [],
+      input,
+      engines,
+      models.devices
+    );
     let cutoff: BiquadFilterNode | undefined;
     if (has("cutoff")) {
       cutoff = audio.createBiquadFilter();
@@ -838,7 +854,9 @@ export function createArrangementPlayer(models: {
     const rate = audio.sampleRate;
     const list = tracks.get();
     const framesOf = (track: Track) =>
-      Math.round(chainLatency(track.devices ?? [], rate) * rate);
+      Math.round(
+        chainLatency(track.devices ?? [], rate, models.devices) * rate
+      );
     const returns = list.filter((track) => track.kind === "return");
     const { out, sends, total } = routedCompensation(
       list
@@ -1964,6 +1982,7 @@ export function createMelodyPlayer({
       subscribe: unchanging,
     },
     context,
+    devices: () => undefined,
     meter,
     sequence: {
       get: () => [

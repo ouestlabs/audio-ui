@@ -13,10 +13,14 @@ import { createSources } from "@/models/sources";
 import { createTracks, sendId } from "@/models/tracks";
 import { createTransport } from "@/models/transport";
 import { Mixer } from "@/registry/bases/audio-ui/panels/mixer";
+import { polySynthDevice } from "@/registry/bases/devices/poly-synth/device";
+import { createPolySynthEngine } from "@/registry/bases/devices/poly-synth/engine";
+import { reverbDevice } from "@/registry/bases/devices/reverb/device";
+import { createReverbEngine } from "@/registry/bases/devices/reverb/engine";
 import { usePlaySwitch } from "@/registry/bases/hooks/devices/use-play-switch";
 import { createArrangementPlayer } from "@/registry/lib/arrangement/arrangement-player";
 import { demoArrangementSources } from "@/registry/lib/demo/demo-arrangement";
-import { describeDevice } from "@/registry/lib/devices/device-library";
+import { deviceFinder, playableDevice } from "@/registry/lib/devices/rack";
 import { webAudio } from "@/registry/lib/web-audio";
 
 /** Eight bars on three tracks, and a return the others send to. */
@@ -98,6 +102,12 @@ const PARAMETERS: readonly ParameterDescriptor[] = [
   },
 ];
 
+/** The devices the tracks play, the only ones the block installs: the synth and the return's reverb. */
+const MIXER_DEVICES = deviceFinder([
+  playableDevice(polySynthDevice, createPolySynthEngine),
+  playableDevice(reverbDevice, createReverbEngine),
+]);
+
 /** The whole mix's volume, into the output: at its bottom, silence. */
 const MAIN_VOLUME: ParameterDescriptor = {
   default: 0,
@@ -139,10 +149,10 @@ export default function BlockMixer() {
             // The keys play their chords on the poly synth at the head of their chain.
             devices: [
               {
-                device: "audioui.poly-synth",
+                device: polySynthDevice.id,
                 id: "poly-synth",
                 instrument: true,
-                state: describeDevice("audioui.poly-synth")?.defaults() ?? {},
+                state: polySynthDevice.defaults(),
               },
             ],
             id: "keys",
@@ -150,7 +160,7 @@ export default function BlockMixer() {
             values: { pan: 15, volume: -6, [sendId("verb")]: -6 },
           },
           {
-            devices: [{ device: "audioui.reverb", id: "reverb", state: {} }],
+            devices: [{ device: reverbDevice.id, id: "reverb", state: {} }],
             id: "verb",
             kind: "return",
           },
@@ -195,6 +205,7 @@ export default function BlockMixer() {
         subscribe: () => () => undefined,
       },
       context: () => webAudio.getContext(),
+      devices: MIXER_DEVICES,
       meter,
       sequence,
       sources,

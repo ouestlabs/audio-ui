@@ -3,7 +3,16 @@ import { duckerDevice } from "@/registry/bases/devices/ducker/device";
 import { limiterDevice } from "@/registry/bases/devices/limiter/device";
 import { renderArrangement } from "@/registry/lib/arrangement/arrangement-player";
 import { createArrangementSession } from "@/registry/lib/arrangement/arrangement-session";
+import { libraryDevice } from "@/registry/lib/devices/device-library";
 import { assert, check, firstDifference } from "./harness.ts";
+
+/** A session, its tracks playing the devices of the whole library. */
+const sessionOf = (
+  options: Parameters<typeof createArrangementSession>[0]
+) => ({
+  ...createArrangementSession(options),
+  devices: libraryDevice,
+});
 
 const RATE = 48_000;
 
@@ -30,8 +39,8 @@ const NOTE: MidiSource = {
 };
 
 /** Four seconds at 120 bpm: the tone from the second second, a middle C on the fourth. */
-const sessionOf = () =>
-  createArrangementSession({
+const toneAndNote = () =>
+  sessionOf({
     context: () => null,
     data: {
       bpm: 120,
@@ -61,7 +70,7 @@ const rms = (samples: Float32Array, from: number, to: number) => {
 check(
   "EXP-006 and EXP-009: a render plays each clip where it lies once its players heard of it, faster than the song",
   async () => {
-    const session = sessionOf();
+    const session = toneAndNote();
     const started = performance.now();
     const steps: number[] = [];
     const [left] = await renderArrangement(session, {
@@ -88,7 +97,7 @@ check(
 );
 
 check("EXP-008: a render stops when its signal aborts", async () => {
-  const session = sessionOf();
+  const session = toneAndNote();
   const stop = new AbortController();
   const outcome = await renderArrangement(session, {
     from: 0,
@@ -119,7 +128,7 @@ const LEFT_ONLY: AudioSource = {
 
 /** One audio track playing `LEFT_ONLY` from the start, its pan at `pan`. */
 const pannedOf = (pan: number) =>
-  createArrangementSession({
+  sessionOf({
     context: () => null,
     parameters: [
       {
@@ -204,7 +213,7 @@ const TICK: AudioSource = {
 /** Where the tick comes out, in frames, from the track `heard` of two: one through a limiter that looks ahead, one with no device. */
 async function tickOf(heard: "fast" | "slow") {
   const [left] = await renderArrangement(
-    createArrangementSession({
+    sessionOf({
       context: () => null,
       data: {
         bpm: 120,
@@ -265,7 +274,7 @@ check(
 /** How loud the return plays a track sending it the tone at 0 dB, the track muted and its fader at its bottom, with the return taking its sends before the fader or after it. */
 async function returnHears(preFader: boolean) {
   const [left] = await renderArrangement(
-    createArrangementSession({
+    sessionOf({
       context: () => null,
       data: {
         bpm: 120,
@@ -320,7 +329,7 @@ check(
 /** How loud a pad plays the tone through a ducker, before a muted kick comes in and while it plays, with the ducker keyed from the kick or from its own sound. */
 async function duckedBy(key: string | undefined) {
   const [left] = await renderArrangement(
-    createArrangementSession({
+    sessionOf({
       context: () => null,
       data: {
         bpm: 120,

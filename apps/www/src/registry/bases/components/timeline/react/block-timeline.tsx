@@ -311,6 +311,8 @@ export default function BlockTimeline() {
     const made = createArrangementPlayer({
       automation,
       context: () => webAudio.getContext(),
+      // Its tracks play no device: their notes play through the instrument.
+      devices: () => undefined,
       instrument: heard.current,
       meter,
       sequence,

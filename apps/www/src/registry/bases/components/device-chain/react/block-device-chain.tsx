@@ -103,6 +103,7 @@ export default function BlockDeviceChain() {
         subscribe: () => () => undefined,
       },
       context: () => webAudio.getContext(),
+      devices: libraryDevice,
       meter,
       sequence,
       sources,
