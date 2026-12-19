@@ -474,16 +474,29 @@ export function bindAutomation(
     trim(curves, bends.length);
   };
 
+  /** The lanes drawn, each with its row and the value it reads out into, as the last paint found them: a frame of playback looks nothing up. */
+  let readouts: { element: HTMLElement; out: Element; row: Element }[] = [];
+  const findReadouts = () => {
+    readouts = [...root.querySelectorAll<HTMLElement>(DRAWN)].flatMap(
+      (element) => {
+        const row = element.closest(AUTOMATION_ROW);
+        const out = row?.querySelector("[data-automation-value]");
+        return row && out ? [{ element, out, row }] : [];
+      }
+    );
+  };
+
   /** Writes each lane's value at the position into its header, a text node's data and what changed of its control alone, and marks how its row plays (`data-hand`: line, override, writing, latched), `data-overridden` while its value played by hand is heard in place of its line. */
   const readOut = () => {
     const at = transport.beat();
-    for (const element of root.querySelectorAll<HTMLElement>(DRAWN)) {
+    if (readouts.some(({ element }) => !element.isConnected)) {
+      findReadouts();
+    }
+    for (const { element, out, row } of readouts) {
       const lane = automation.laneOf(
         element.getAttribute("data-automation-lane") ?? ""
       );
-      const row = element.closest(AUTOMATION_ROW);
-      const out = row?.querySelector("[data-automation-value]");
-      if (!(lane && row && out)) {
+      if (!lane) {
         continue;
       }
       const number =
@@ -584,6 +597,7 @@ export function bindAutomation(
       label.setAttribute("aria-keyshortcuts", keys);
     }
     gestures.say();
+    findReadouts();
     readOut();
   };
   /** Once a view has drawn what changed: a view may make a row anew, and what was drawn in it with it. */
