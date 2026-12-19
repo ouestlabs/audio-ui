@@ -4,6 +4,10 @@ import {
   type ComponentType,
   Fragment,
   type ReactNode,
+  startTransition,
+  useEffect,
+  useMemo,
+  useState,
 } from "react";
 import type { Note as NoteValue } from "./core";
 import { barKey, pianoRoll } from "./core";
@@ -63,13 +67,45 @@ type NotesProps = {
   children: (note: NoteValue) => ReactNode;
 };
 
+/** How many notes a roll opens with, in the render that draws its keys, its rows and its tools too. */
+const FIRST_NOTES = 25;
+/** How many notes each render after it adds. */
+const NEXT_NOTES = 100;
+
+/**
+ * The notes of a roll that opens, a batch a render until all are there: a long
+ * part drawn at once holds the page, and what plays with it. Once they are, a
+ * note added is drawn at once.
+ */
+function NotesDrawn({
+  children,
+  notes,
+}: NotesProps & { notes: readonly NoteValue[] }) {
+  const [count, setCount] = useState(FIRST_NOTES);
+  // Made once for the same notes: a batch more draws none of those before it again.
+  const drawn = useMemo(
+    () =>
+      notes.map((note) => <Fragment key={note.id}>{children(note)}</Fragment>),
+    [children, notes]
+  );
+  const { length } = notes;
+  useEffect(() => {
+    if (count !== Number.POSITIVE_INFINITY) {
+      startTransition(() =>
+        setCount(count < length ? count + NEXT_NOTES : Number.POSITIVE_INFINITY)
+      );
+    }
+  }, [count, length]);
+  return drawn.slice(0, count);
+}
+
 /** The notes, in reading order: a note moved past another keeps its place in the DOM while it is dragged. */
 function Notes({ children }: NotesProps) {
   return (
     <parts.Notes>
-      {({ notes }: { notes: readonly NoteValue[] }) =>
-        notes.map((note) => <Fragment key={note.id}>{children(note)}</Fragment>)
-      }
+      {({ notes }: { notes: readonly NoteValue[] }) => (
+        <NotesDrawn notes={notes}>{children}</NotesDrawn>
+      )}
     </parts.Notes>
   );
 }
