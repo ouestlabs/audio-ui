@@ -236,6 +236,43 @@ describe("renderScript", () => {
     expect(counted).toBe(2 * once);
   });
 
+  test("keeps what a step made of a long sound apart, in the browser's files where there are some, and renders a script changed from it", async () => {
+    const audio = await loadAudio();
+    let counted = 0;
+    audio.op("countedLong", (input: Float32Array[], output: Float32Array[]) => {
+      counted += input[0]?.length ?? 0;
+      for (const [index, channel] of input.entries()) {
+        output[index]?.set(channel);
+      }
+    });
+    // Over 8 MiB of samples: 140 s of two channels at 8 kHz.
+    const sources = { "long.wav": tone(140) };
+    const frames = 140 * RATE;
+    const quiet = await renderScript(
+      "audio('long.wav').countedLong().gain(-6)",
+      sources
+    );
+    expect(counted).toBe(frames);
+    const quieter = await renderScript(
+      "audio('long.wav').countedLong().gain(-12)",
+      sources
+    );
+    expect(counted).toBe(frames);
+    expect(
+      peakOf(quieter.channels[0] ?? new Float32Array(), 0, RATE)
+    ).toBeCloseTo(
+      peakOf(quiet.channels[0] ?? new Float32Array(), 0, RATE) / 2,
+      2
+    );
+    // Made again, read from what was kept, not held twice.
+    const again = await renderScript(
+      "audio('long.wav').countedLong().gain(-12)",
+      sources
+    );
+    expect(counted).toBe(frames);
+    expect(again.channels[0]).toEqual(quieter.channels[0] ?? []);
+  });
+
   test("renders a copy and the pastes that read it together", async () => {
     expect(
       stagesOf([
