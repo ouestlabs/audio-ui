@@ -132,14 +132,20 @@ export function useAutosave(
         },
         Promise.resolve()
       );
-      const opened = new Set(current.flatMap(namesOf));
+      // The document as it is now: an edit made while the files were written is in it, with the first sound it opens.
+      const data = session.data();
+      const opened = new Set(
+        (data.sources ?? []).flatMap((source) =>
+          source.kind === "audio" ? namesOf(source) : []
+        )
+      );
       const samples = current.flatMap((sound) => {
         const path = stored.fileOf(sound);
         return path ? [{ id: sound.id, path }] : [];
       });
       await saveDocument(
         writeProject(
-          session.data(),
+          data,
           Number(volume.get()),
           samples,
           stored.named().filter((saved) => opened.has(saved.name))

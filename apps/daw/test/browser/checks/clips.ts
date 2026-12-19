@@ -219,13 +219,12 @@ async function editsKept(
       return { data: { sources: [] } };
     }
   });
-  const done = kept.data.sources.some(
-    (source) => source.edits?.length === count
-  );
+  const done =
+    kept.data.sources.some((source) => source.edits?.length === count) &&
+    Boolean(kept.names?.length);
   if (done || left === 0) {
-    assert(done, `no sound kept has ${count} edits`);
-    assert(kept.names?.length, "the document names no first sound");
-    return kept.names.map((saved) => saved.path);
+    assert(done, `no sound kept has ${count} edits and its first sound named`);
+    return (kept.names ?? []).map((saved) => saved.path);
   }
   await page.waitForTimeout(250);
   return editsKept(page, count, left - 1);
