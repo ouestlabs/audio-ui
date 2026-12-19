@@ -26,8 +26,21 @@ export {
 /** What a clip plays: a sound, or notes. */
 export type SourceKind = "audio" | "midi";
 
-/** An edit made to a sound, as a waveform asks it: a paste carries what it puts in, as a script of the engine. */
-export type SoundEdit = WaveformEdit & { silence?: number; sound?: string };
+/** An edit of the engine's own list over a stretch of a sound: its calls, as a script of the engine writes them (`reverse({ at: 1, d: 2 })`). */
+export interface SoundCalls {
+  calls: readonly string[];
+  /** What it says it did. */
+  label: string;
+  range: readonly [number, number];
+  track: null;
+  type: "calls";
+}
+
+/** An edit made to a sound, as a waveform asks it or the engine's list names it: a paste carries what it puts in, as a script of the engine. */
+export type SoundEdit = (WaveformEdit | SoundCalls) & {
+  silence?: number;
+  sound?: string;
+};
 
 /** A sound, as the engine decoded or made it. */
 export interface AudioSource {

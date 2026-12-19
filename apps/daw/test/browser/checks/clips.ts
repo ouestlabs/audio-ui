@@ -454,6 +454,95 @@ export const checks: Checks = {
     });
     assert(drawn > 0.8, `${drawn} of them is drawn`);
   },
+  "CLP-029: the right-click fades the selection in and makes it louder or quieter, each one step of undo":
+    async (browser) => {
+      const page = await open(browser);
+      const { select, sound } = await shownChord(page);
+      const picture = async () => {
+        const box = await page
+          .locator('[data-track="track-1"] [data-slot="timeline-clip"]')
+          .first()
+          .boundingBox();
+        assert(box, "the clip is drawn");
+        return (await pictureOf(page, box)).sum;
+      };
+      /** Waits until the clip's picture is `wanted`, or another than it with `other`. */
+      const drawn = async (wanted: number, other: boolean, left = 30) => {
+        const now = await picture();
+        if ((now === wanted) !== other || left === 0) {
+          assert(
+            (now === wanted) !== other,
+            other
+              ? "the clip's sound is drawn as it was"
+              : "the clip's sound is not drawn as it was"
+          );
+          return now;
+        }
+        await page.waitForTimeout(100);
+        return drawn(wanted, other, left - 1);
+      };
+      // The selection is drawn over the clip too: the picture is taken with it.
+      await select(5, 10);
+      await page.waitForTimeout(300);
+      const before = await picture();
+      const edit = async (label: string) => {
+        await page.mouse.click(
+          sound.x + (sound.width * 7.5) / 20,
+          sound.y + sound.height / 2,
+          { button: "right" }
+        );
+        await page.getByRole("menuitem", { exact: true, name: label }).click();
+      };
+      await edit("Quieter");
+      await drawn(before, true);
+      await page.keyboard.press("ControlOrMeta+z");
+      await drawn(before, false);
+      await edit("Fade in");
+      await drawn(before, true);
+      await page.keyboard.press("ControlOrMeta+z");
+      await drawn(before, false);
+    },
+  "CLP-028: the clip view's Process menu stretches the selection, the clip's end following, and reverses what the clip plays, each one step of undo":
+    async (browser) => {
+      const page = await open(browser);
+      const { reads, select, sound, view } = await shownChord(page);
+      await reads("Clip end", 20);
+      const process = async (name: string, value?: string) => {
+        await view
+          .getByRole("button", { exact: true, name: "Process" })
+          .click();
+        await page.getByRole("menuitem", { exact: true, name }).click();
+        if (value) {
+          await page
+            .getByRole("menuitem", { exact: true, name: value })
+            .click();
+        }
+      };
+      await select(5, 10);
+      await process("Stretch", "2×");
+      await reads("Clip end", 25, 0.3);
+      await page.keyboard.press("ControlOrMeta+z");
+      await reads("Clip end", 20, 0.3);
+      // Nothing selected, a press putting the caret down: what the clip plays.
+      await page.mouse.click(
+        sound.x + (sound.width * 15) / 20,
+        sound.y + sound.height / 2
+      );
+      await view
+        .locator('[data-slot="waveform-selection"]')
+        .waitFor({ state: "hidden" });
+      await process("Repeat", "1×");
+      await reads("Clip end", 40, 0.4);
+      await page.keyboard.press("ControlOrMeta+z");
+      await reads("Clip end", 20, 0.3);
+      await process("Reverse");
+      await page.waitForTimeout(300);
+      await reads("Clip end", 20, 0.3);
+      await page.keyboard.press("ControlOrMeta+z");
+      await reads("Clip end", 20, 0.3);
+      const said = await view.locator('[aria-live="polite"]').textContent();
+      assert(!said, `the bar says "${said}"`);
+    },
   "CLP-029: a stretch of the sound is selected, deleted, pasted and let go of, each edit one step of undo, the other clips left as they were":
     async (browser) => {
       const page = await open(browser);

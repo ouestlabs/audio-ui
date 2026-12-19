@@ -1,19 +1,32 @@
 import {
   automation as automationGlyph,
+  bitcrusher,
   chevronRight,
   clipboard,
   copy,
+  duplicate,
+  fade,
+  fastForward,
   fit,
   headphones,
+  insertTime,
   loop as loopGlyph,
+  lowpass,
   midiNotes,
+  minus,
+  normalize,
+  pan,
   pitchTempo,
+  plus,
+  process as processGlyph,
+  reverse,
   rotateCcw,
   scissors,
   spectrogram,
   stereo,
   takes as takesGlyph,
   trash,
+  tuningFork,
   waveform,
 } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
@@ -36,14 +49,20 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuShortcut,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toggleVariants } from "@/components/ui/toggle";
@@ -212,6 +231,12 @@ import {
 } from "@/registry/bases/audio-ui/elements/waveform";
 import { NoteRoll } from "@/registry/bases/audio-ui/panels/note-roll";
 import type { ArrangementSession } from "@/registry/lib/arrangement/arrangement-session";
+import {
+  LISTED_EDITS,
+  listedEdit,
+  pressedValues,
+  valuesText,
+} from "@/registry/lib/editing/audio-editor";
 import {
   CLIP_EDGE_LABELS,
   type ClipEditor,
@@ -904,7 +929,34 @@ const SOUND_TOOLS = [
   },
 ] as const;
 
-type SoundEdit = (typeof SOUND_TOOLS)[number];
+/** A fade as long as the selection: the waveform holds it to the selection's length. */
+const WHOLE = Number.MAX_VALUE;
+
+/** The fades and levels of the selection the right-click holds under its edits, each asked of the waveform. */
+const SOUND_LEVELS = [
+  {
+    glyph: fade,
+    label: "Fade in",
+    run: (commands: SoundCommands) => commands.fade("in", WHOLE),
+  },
+  {
+    glyph: fade,
+    label: "Fade out",
+    run: (commands: SoundCommands) => commands.fade("out", WHOLE),
+  },
+  {
+    glyph: plus,
+    label: "Louder",
+    run: (commands: SoundCommands) => commands.gain(3),
+  },
+  {
+    glyph: minus,
+    label: "Quieter",
+    run: (commands: SoundCommands) => commands.gain(-3),
+  },
+] as const;
+
+type SoundEdit = (typeof SOUND_TOOLS)[number] | (typeof SOUND_LEVELS)[number];
 
 /** Runs an edit; with nothing selected, on what the clip plays, its loop or its stretch, as its frame shows. */
 function editSound(
@@ -1345,16 +1397,171 @@ function SoundViewMenu({ editor }: { editor: ClipEditor }) {
   );
 }
 
+type Glyph = typeof reverse;
+
+/** A process of the clip's sound: an edit of the engine's list, at its first values, or at each of a few, named or said as the list says them. */
+interface SoundProcess {
+  glyph: Glyph;
+  label?: string;
+  name: string;
+  /** The names of `values`, in their order, where their own words say less. */
+  names?: readonly string[];
+  values?: readonly (readonly (number | string)[])[];
+}
+
+/** The semitones the Process menu shifts a pitch by. */
+const PITCHES = [-12, -7, -5, -1, 1, 5, 7, 12];
+
+/** What the clip view's Process menu makes of the sound, over the selection or what the clip plays. */
+const SOUND_PROCESSES: readonly SoundProcess[] = [
+  { glyph: reverse, name: "reverse" },
+  { glyph: normalize, name: "normalize" },
+  { glyph: duplicate, name: "repeat", values: [[1], [2], [3]] },
+  {
+    glyph: insertTime,
+    label: "Add silence",
+    name: "pad",
+    names: ["1 s before", "1 s after", "1 s before and after"],
+    values: [
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ],
+  },
+  {
+    glyph: pan,
+    name: "pan",
+    names: ["Left", "Half left", "Half right", "Right"],
+    values: [[-1], [-0.5], [0.5], [1]],
+  },
+  { glyph: bitcrusher, name: "dither", values: [[8], [12], [16]] },
+  {
+    glyph: pitchTempo,
+    name: "stretch",
+    values: [[0.5], [0.75], [1.5], [2]],
+  },
+  {
+    glyph: tuningFork,
+    name: "pitch",
+    names: PITCHES.map(
+      (semitones) => `${semitones > 0 ? "+" : "−"}${Math.abs(semitones)} st`
+    ),
+    values: PITCHES.map((semitones) => [semitones]),
+  },
+  { glyph: fastForward, name: "speed", values: [[0.5], [0.75], [1.5], [2]] },
+];
+
+/** The kinds of the engine's list the Process menu holds whole, each edit at its first values: those it can make from a menu. */
+const PROCESS_KINDS = [
+  { glyph: lowpass, kind: "Filter" },
+  { glyph: rotateCcw, kind: "Repair" },
+].map(({ glyph, kind }) => ({
+  edits: LISTED_EDITS.filter((edit) => edit.kind === kind && !edit.learns),
+  glyph,
+  kind,
+}));
+
+/**
+ * Process, as a menu in the clip's bar: the engine's edits of the sound,
+ * made over the selection, or what the clip plays, one step of undo each;
+ * why one could not be made is said in the bar.
+ */
+function SoundProcessMenu({
+  editor,
+  onSaid,
+}: {
+  editor: ClipEditor;
+  onSaid: (said: string) => void;
+}) {
+  const run = (name: string, values?: readonly (number | string)[]) => () => {
+    editor
+      .process(name, values)
+      .then((done) => onSaid(done.ok ? "" : (done.error ?? "")))
+      .catch((error: unknown) => onSaid(String(error)));
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className={CLIP_LOOP_CLASS} data-agent-hidden="">
+        <GlyphIcon className="size-4 shrink-0" glyph={processGlyph} />
+        Process
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        aria-label="Process"
+        className="w-auto min-w-44"
+        data-agent-hidden=""
+      >
+        {SOUND_PROCESSES.map((each) => {
+          const edit = listedEdit(each.name);
+          if (!edit) {
+            return null;
+          }
+          const label = each.label ?? edit.label;
+          const icon = (
+            <GlyphIcon className="size-4 shrink-0" glyph={each.glyph} />
+          );
+          if (!each.values) {
+            return (
+              <DropdownMenuItem key={each.name} onSelect={run(each.name)}>
+                {icon}
+                {label}
+              </DropdownMenuItem>
+            );
+          }
+          return (
+            <DropdownMenuSub key={each.name}>
+              <DropdownMenuSubTrigger>
+                {icon}
+                {label}
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent aria-label={label}>
+                {each.values.map((values, index) => (
+                  <DropdownMenuItem
+                    key={values.join()}
+                    onSelect={run(each.name, values)}
+                  >
+                    {each.names?.[index] ?? valuesText(edit, values)}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          );
+        })}
+        {PROCESS_KINDS.map(({ edits, glyph, kind }) => (
+          <DropdownMenuSub key={kind}>
+            <DropdownMenuSubTrigger>
+              <GlyphIcon className="size-4 shrink-0" glyph={glyph} />
+              {kind}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent aria-label={kind}>
+              {edits.map((edit) => (
+                <DropdownMenuItem key={edit.name} onSelect={run(edit.name)}>
+                  {edit.label}
+                  <DropdownMenuShortcut>
+                    {valuesText(edit, pressedValues(edit))}
+                  </DropdownMenuShortcut>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /**
  * An audio clip's tools in its bar, as a MIDI clip's notes have theirs: why
- * the last edit of its right-click could not be made, its view, and its
- * channels drawn in one row or a row each.
+ * the last edit of its right-click or its Process menu could not be made, its
+ * view, its Process menu, and its channels drawn in one row or a row each.
  */
 function SoundTools({
   editor,
+  onSaid,
   said,
 }: {
   editor: ClipEditor;
+  onSaid: (said: string) => void;
   /** Why the last edit could not be made, or nothing. */
   said: string;
 }) {
@@ -1376,6 +1583,7 @@ function SoundTools({
         {said}
       </span>
       <SoundViewMenu editor={editor} />
+      <SoundProcessMenu editor={editor} onSaid={onSaid} />
       <button
         aria-pressed={split}
         className={CLIP_LOOP_CLASS}
@@ -1532,6 +1740,16 @@ function ClipSound({
             <ContextMenuShortcut>
               {formatShortcut(tool.keys)}
             </ContextMenuShortcut>
+          </ContextMenuItem>
+        ))}
+        <ContextMenuSeparator />
+        {SOUND_LEVELS.map((tool) => (
+          <ContextMenuItem
+            key={tool.label}
+            onSelect={soundEdit(tool, commands, editor, onSaid)}
+          >
+            <GlyphIcon className="size-4 shrink-0" glyph={tool.glyph} />
+            {tool.label}
           </ContextMenuItem>
         ))}
       </ContextMenuContent>
@@ -1692,7 +1910,7 @@ function ClipPanel({
           />
         ) : null}
         {state.open && said.sound ? (
-          <SoundTools editor={editor} said={soundSaid} />
+          <SoundTools editor={editor} onSaid={setSoundSaid} said={soundSaid} />
         ) : null}
         <button
           aria-label="Loop clip"

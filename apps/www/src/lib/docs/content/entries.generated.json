@@ -756,6 +756,11 @@
       },
       {
         "kind": "function",
+        "name": "movedBy",
+        "summary": "How an edit of the engine's list moves the sound, once made of `before` seconds into `after`: what was after its stretch comes as much sooner or later, and what was in it is scaled with it."
+      },
+      {
+        "kind": "function",
         "name": "edgesAfter",
         "summary": "Where a clip's edges are in its sound once `edit` is made, a sound `length` seconds long then: on the same moments, a step long at least."
       },
