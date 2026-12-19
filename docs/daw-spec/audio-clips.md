@@ -108,9 +108,9 @@ A stereo recording is drawn in one row, or a row a channel with Split channels, 
 Test: apps/daw/test/browser/run.ts "CLP-024"
 
 ### CLP-025 A streamed recording
-A sound of a minute or more, kept in the browser's storage, is read from its file as it plays, in pages loaded ahead of the playhead, and from where a play would start while stopped; a shorter one, a loop or a hit, is read from memory and starts at once. Each version of a sound's samples is a file of its own: an edit writes a new file, and the file of a version the project no longer holds is removed once nothing reads it, so a file read as it plays never changes. An export reads every sound from memory. Drawn zoomed out, a recording is drawn on the GPU from its leaves, the lowest and highest sample, the sum of squares and the count of every 256 frames, made as it is written and kept beside it.
-Status: partial (#999): the app still holds each recording decoded in memory, beside its file, and draws it from its samples, not from leaves.
-Test: apps/daw/test/browser/run.ts "CLP-025"; apps/daw/test/storage.test.ts
+A sound of a minute or more, of one or two channels, kept in the browser's storage, is read from its file as it plays, in pages loaded ahead of the playhead, and from where a play would start while stopped; a shorter one, a loop or a hit, is read from memory and starts at once. Each version of a sound's samples is a file of its own: an edit writes a new file, and the file of a version the project no longer holds is removed once nothing reads it, so a file read as it plays never changes. Such a sound, dropped or opened, is not held in memory: it is decoded one file at a time, written to its file, and let go. Its clip is drawn on the GPU from its leaves, the lowest and highest sample, the sum of squares and the count of every 256 frames, made as it is written and kept beside it; the clip view reads its samples when it shows it, and an export streams it from its file. A sound a pad plays stays in memory.
+Status: met (#999). A take recorded or a sound edited stays in memory, beside its file, until the project opens again (#1017).
+Test: apps/daw/test/browser/run.ts "CLP-025"; apps/daw/test/storage.test.ts; apps/daw/test/project-file.test.ts
 
 ### CLP-026 The source's views
 The clip view's View menu, in its bar, draws the source as its wave, its spectrogram with its frequency axis, or the notes heard in it; the view stays from clip to clip.

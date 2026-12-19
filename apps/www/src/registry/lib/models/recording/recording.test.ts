@@ -415,7 +415,7 @@ describe("recording", () => {
     expect(recording.take()).toBeNull();
     const source = sources.get()[0] as AudioSource;
     expect(source).toMatchObject({ kind: "audio", rate: RATE, tempo: 120 });
-    expect(source.channels[0]?.length).toBe(2 * BEAT);
+    expect(source.channels?.[0]?.length).toBe(2 * BEAT);
     expect(takeLanes()).toHaveLength(1);
     expect(lane(takeLanes()[0] ?? "")).toEqual([[4, 2, source.id]]);
     expect(lane("drums")).toEqual([[4, 2, source.id]]);
@@ -490,7 +490,7 @@ describe("recording", () => {
     expect(recording.take()).toMatchObject({ at: 4, length: 2 * BEAT + 20 });
     recording.stop();
     const take = sources.get()[0] as AudioSource;
-    expect(take.channels[0]?.slice(18, 22)).toEqual(
+    expect(take.channels?.[0]?.slice(18, 22)).toEqual(
       Float32Array.from([0, 0, 0, 1])
     );
     expect(lane("drums")).toEqual([
@@ -540,7 +540,9 @@ describe("recording", () => {
     recording.stop();
     const take = sources.get()[0] as AudioSource;
     // The first fifty came before the take: the sound of beat 4 is the fiftieth.
-    expect(take.channels[0]?.slice(0, 2)).toEqual(Float32Array.from([50, 51]));
+    expect(take.channels?.[0]?.slice(0, 2)).toEqual(
+      Float32Array.from([50, 51])
+    );
     const [start, length, source] = lane("drums")[0] ?? [];
     expect([start, source]).toEqual([4, take.id]);
     expect(length).toBeCloseTo(1.9);
@@ -561,7 +563,7 @@ describe("recording", () => {
     fed.push(2 * BEAT);
     recording.stop();
     const earlier = sources.get()[0] as AudioSource;
-    expect(earlier.channels[0]?.[0]).toBe(70);
+    expect(earlier.channels?.[0]?.[0]).toBe(70);
     // Later than the input says: the take starts silent where it was asked.
     recording.setOffset(-100);
     transport.stop();
@@ -571,7 +573,7 @@ describe("recording", () => {
     fed.push(BEAT);
     recording.stop();
     const later = sources.get()[1] as AudioSource;
-    expect(later.channels[0]?.slice(49, 51)).toEqual(
+    expect(later.channels?.[0]?.slice(49, 51)).toEqual(
       Float32Array.from([0, 1000])
     );
     expect(lane("drums").at(-1)?.[0]).toBe(8);
@@ -594,7 +596,7 @@ describe("recording", () => {
     recording.stop();
     const take = sources.get()[0] as AudioSource;
     // Two beats to the loop's start and fifty samples of latency passed over.
-    expect(take.channels[0]?.[0]).toBe(2 * BEAT + 50);
+    expect(take.channels?.[0]?.[0]).toBe(2 * BEAT + 50);
     expect(lane("drums")[0]?.[0]).toBe(4);
     expect(lane("drums")[0]?.[1]).toBeCloseTo(0.9);
   });

@@ -66,7 +66,12 @@ export function useProjectFolder({
           toast(`The browser may not write to ${target.name}.`);
           return;
         }
-        await saveToFolder(target, session.data(), Number(volume.get()));
+        await saveToFolder(
+          target,
+          session.data(),
+          Number(volume.get()),
+          (source) => session.sources.samples(source.id)
+        );
         await rememberFolder(target);
         setFolder(target);
         toast(`Saved to ${target.name}.`);

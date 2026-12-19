@@ -20,12 +20,16 @@ import {
 import { configureAudio } from "@/lib/daw/settings";
 import {
   clearProject,
+  keepsInFile,
   loadDocument,
+  loadKept,
   loadOlderProject,
   loadOlderRecording,
   loadSamples,
+  saveLeaves,
 } from "@/lib/daw/storage";
 import { decodeAudioChannels } from "@/lib/engine/files";
+import { keptOf } from "@/lib/models/sources";
 import { webAudio } from "@/lib/web-audio";
 
 export const Route = createFileRoute("/")({
@@ -39,6 +43,27 @@ type Opened = OpenedProject & {
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+/** The sounds the pads of a project play, by id: those stay in memory. */
+function padSoundsOf(tracks: unknown): Set<string> {
+  const found = new Set<string>();
+  const walk = (value: unknown) => {
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+    } else if (value && typeof value === "object") {
+      const { kind, recording } = value as {
+        kind?: unknown;
+        recording?: unknown;
+      };
+      if (kind === "sample" && typeof recording === "string") {
+        found.add(recording);
+      }
+      Object.values(value).forEach(walk);
+    }
+  };
+  walk(tracks);
+  return found;
+}
 
 /** An older project as this version opens it, its recordings decoded on the page's context, and what could not come along said. */
 async function openOlder(
@@ -95,6 +120,7 @@ async function openProject(): Promise<Opened> {
       const fileOf = (id: string) =>
         document.samples?.find((sample) => sample.id === id)?.path ?? id;
       const loaded: ProjectSample[] = [];
+      const onPads = padSoundsOf(document.data.tracks);
       const { missing, sources } = await openSources(
         document.data.sources,
         async (id, count) => {
@@ -103,6 +129,25 @@ async function openProject(): Promise<Opened> {
             loaded.push({ id, path: fileOf(id) });
           }
           return channels;
+        },
+        // A long sound stays in its file, drawn from its leaves (CLP-025); a pad plays from memory.
+        async ({ channels, frames, id, rate }) => {
+          if (onPads.has(id) || !keepsInFile(channels, frames, rate)) {
+            return null;
+          }
+          const file = fileOf(id);
+          let kept = await loadKept(file, channels, frames);
+          if (!kept) {
+            // Kept before its leaves were: they are made once, from its samples.
+            const samples = await loadSamples(file, channels);
+            if (!samples) {
+              return null;
+            }
+            kept = keptOf(samples);
+            await saveLeaves(file, kept.leaves);
+          }
+          loaded.push({ id, path: file });
+          return kept;
         }
       );
       return {

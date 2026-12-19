@@ -6,6 +6,7 @@ import type { Item, Sequence } from "@/lib/models/sequence";
 import {
   type AudioSource,
   beatsOf,
+  type KeptSound,
   type SoundEdit,
   type Sources,
   secondsOf,
@@ -50,6 +51,12 @@ import {
   type WaveformWaveLook,
 } from "@/components/audio-ui/waveform/look";
 import { markersAfter } from "@/components/audio-ui/waveform/markers";
+
+/** A sound with its samples in memory: as it is, or one kept in a file once they are read. */
+type HeldSource = AudioSource & { channels: readonly Float32Array[] };
+
+const isHeld = (source: AudioSource): source is HeldSource =>
+  source.channels !== undefined;
 
 /** Samples at their rate: what a sound is made of. */
 export interface Samples {
@@ -174,7 +181,7 @@ const NOT_A_NAME = /[^\w-]/g;
 
 /** What the engine finds in samples, once for each. */
 const found = new WeakMap<readonly Float32Array[], Audio>();
-const listenedTo = ({ channels, rate }: AudioSource) => {
+const listenedTo = ({ channels, rate }: HeldSource) => {
   const known = found.get(channels);
   if (known) {
     return known;
@@ -232,7 +239,7 @@ export function edgesAfter(
 }
 
 /** How long a sound is, in seconds. */
-const durationOf = ({ channels, rate }: AudioSource) =>
+const durationOf = ({ channels, rate }: HeldSource) =>
   (channels[0]?.length ?? 0) / rate;
 
 /**
@@ -286,7 +293,7 @@ export function createClipEditor(options: {
 
   /** A source's sound as a script of the engine, the same for the same samples: its name, opened from `names`. */
   const named = new WeakMap<readonly Float32Array[], string>();
-  const baseOf = (source: AudioSource) => {
+  const baseOf = (source: HeldSource) => {
     if (source.base) {
       return source.base;
     }
@@ -305,12 +312,52 @@ export function createClipEditor(options: {
     return script;
   };
 
-  /** The audio clip shown and the sound it plays; none for another clip. */
-  const shown = (): { clip: Item; source: AudioSource } | undefined => {
+  /** The samples read of the sound kept in a file that is shown: the last one read only. */
+  let read: { channels: readonly Float32Array[]; kept: KeptSound } | undefined;
+  let reading: KeptSound | undefined;
+  const heldSources = new WeakMap<AudioSource, HeldSource>();
+  /** A sound with its samples: those it holds, or, kept in a file, those read; none while they are read, which it starts. */
+  const held = (source: AudioSource): HeldSource | undefined => {
+    if (isHeld(source)) {
+      return source;
+    }
+    const { kept } = source;
+    if (!kept) {
+      return;
+    }
+    if (read?.kept === kept) {
+      const known = heldSources.get(source);
+      if (known) {
+        return known;
+      }
+      const made = { ...source, channels: read.channels };
+      heldSources.set(source, made);
+      return made;
+    }
+    if (reading !== kept) {
+      reading = kept;
+      sources
+        .samples(source.id)
+        .then((channels) => {
+          if (reading === kept) {
+            reading = undefined;
+            if (channels) {
+              read = { channels, kept };
+              tell();
+            }
+          }
+        })
+        .catch(() => undefined);
+    }
+  };
+
+  /** The audio clip shown and the sound it plays, its samples in memory; none for another clip, or while they are read. */
+  const shown = (): { clip: Item; source: HeldSource } | undefined => {
     const clip = clipView.shown();
     const source =
       clip && !clip.parts ? sources.source(sourceIdOf(clip)) : undefined;
-    return clip && source?.kind === "audio" ? { clip, source } : undefined;
+    const sound = source?.kind === "audio" ? held(source) : undefined;
+    return clip && sound ? { clip, source: sound } : undefined;
   };
 
   /** Writes what an edit made to the clip's own source, its edges following `edit`; one step. */
@@ -349,14 +396,14 @@ export function createClipEditor(options: {
   };
 
   /** The script of the sound shown with its edits so far, and `more` after them. */
-  const scriptOf = (source: AudioSource, more: readonly SoundEdit[] = []) =>
+  const scriptOf = (source: HeldSource, more: readonly SoundEdit[] = []) =>
     edited(baseOf(source), [...(source.edits ?? []), ...more], null);
 
   /** Has the engine make `edit` over the sound, then writes it if the sound is still the one it was of. */
   const make = async (
     using: ClipEngine,
     clip: Item,
-    source: AudioSource,
+    source: HeldSource,
     edit: WaveformEdit | CallEdit,
     by: string
   ): Promise<ModelCallResult> => {

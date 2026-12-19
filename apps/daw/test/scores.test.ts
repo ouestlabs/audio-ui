@@ -253,4 +253,23 @@ describe("ARR-006 a sound on a track of its own", () => {
       { length: 2, name: "3 Audio", start: 0 },
     ]);
   });
+
+  test("a sound longer than the song is laid whole, the song grown to hold it", () => {
+    const made = sessionOf();
+    const track = addTrack(made.session, "Long", "audio");
+    // Five minutes at 120 BPM: 600 beats, past the song's 256.
+    const length = laySound(
+      made.session,
+      { channels: [new Float32Array(300 * 1000)], name: "Long" },
+      track ?? "",
+      0,
+      1000,
+      { offset: 0, tempo: 120 }
+    );
+    expect(length).toBe(600);
+    expect(clipsOn(made, track)).toEqual([
+      { length: 600, name: "Long", start: 0 },
+    ]);
+    expect(made.session.meter.get().length).toBeGreaterThanOrEqual(600);
+  });
 });

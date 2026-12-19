@@ -42,17 +42,34 @@ export type SoundEdit = (WaveformEdit | SoundCalls) & {
   sound?: string;
 };
 
+/** How many frames a leaf of a kept sound sums up. */
+export const LEAF = 256;
+
+/**
+ * A sound whose samples are kept in a file, not in memory: how many channels
+ * and frames they hold, and their leaves, a channel each: the lowest and
+ * highest sample, the sum of squares and the count of every `LEAF` frames,
+ * what it is drawn and measured from.
+ */
+export interface KeptSound {
+  channels: number;
+  frames: number;
+  leaves: readonly Float32Array[];
+}
+
 /** A sound, as the engine decoded or made it. */
 export interface AudioSource {
   /** What it was before its first edit, as a script of the engine: what `edits` are made over. */
   base?: string;
-  /** Its samples, a channel each. */
-  channels: readonly Float32Array[];
+  /** Its samples, a channel each; none for a sound `kept` in a file, which `Sources.samples` reads. */
+  channels?: readonly Float32Array[];
   /** The cues put (`on`) and taken off (`off`) by hand, as a waveform marks them. */
   cues?: readonly WaveformMarker[];
   /** The edits made to it, in order, over `base`: its samples are what they made. */
   edits?: readonly SoundEdit[];
   id: string;
+  /** Its samples kept in a file in place of `channels`, and what is known of them. */
+  kept?: KeptSound;
   kind: "audio";
   name?: string;
   /** Samples a second. */
@@ -75,11 +92,82 @@ export interface MidiSource {
 
 export type ClipSource = AudioSource | MidiSource;
 
+/** How many frames a sound's samples hold, in memory or kept in a file. */
+export const framesOf = (source: AudioSource) =>
+  source.channels
+    ? (source.channels[0]?.length ?? 0)
+    : (source.kept?.frames ?? 0);
+
+/** How many channels a sound's samples have, in memory or kept in a file. */
+export const channelCountOf = (source: AudioSource) =>
+  source.channels?.length ?? source.kept?.channels ?? 0;
+
+/** The leaves of a channel: the lowest and highest sample, the sum of squares and the count of every `LEAF` frames. Pure. */
+export function leavesOf(channel: ArrayLike<number>): Float32Array {
+  const leaves = new Float32Array(Math.ceil(channel.length / LEAF) * 4);
+  for (let leaf = 0; leaf * LEAF < channel.length; leaf += 1) {
+    const from = leaf * LEAF;
+    const to = Math.min(channel.length, from + LEAF);
+    let low = Number.POSITIVE_INFINITY;
+    let high = Number.NEGATIVE_INFINITY;
+    let squares = 0;
+    for (let index = from; index < to; index += 1) {
+      const sample = channel[index] ?? 0;
+      low = Math.min(low, sample);
+      high = Math.max(high, sample);
+      squares += sample * sample;
+    }
+    leaves.set([low, high, squares, to - from], leaf * 4);
+  }
+  return leaves;
+}
+
+/** A sound's samples kept in a file in its place: what is known of them, made from `channels`. Pure. */
+export const keptOf = (channels: readonly ArrayLike<number>[]): KeptSound => ({
+  channels: channels.length,
+  frames: channels[0]?.length ?? 0,
+  leaves: channels.map(leavesOf),
+});
+
+/** The loudest sample of a sound between two of its frames, `reads` of its samples at most, or its leaves when it is kept. */
+export function peakIn(
+  source: AudioSource,
+  from: number,
+  to: number,
+  reads = PEAK_READS
+) {
+  const low = Math.max(0, Math.floor(from));
+  const high = Math.min(framesOf(source), Math.ceil(to));
+  let peak = 0;
+  if (source.channels) {
+    const step = Math.max(1, Math.floor((high - low) / reads));
+    for (const samples of source.channels) {
+      for (let index = low; index < high; index += step) {
+        peak = Math.max(peak, Math.abs(samples[index] ?? 0));
+      }
+    }
+    return peak;
+  }
+  for (const leaves of source.kept?.leaves ?? []) {
+    for (let leaf = Math.floor(low / LEAF); leaf * LEAF < high; leaf += 1) {
+      peak = Math.max(
+        peak,
+        Math.abs(leaves[leaf * 4] ?? 0),
+        Math.abs(leaves[leaf * 4 + 1] ?? 0)
+      );
+    }
+  }
+  return peak;
+}
+
+/** How many samples of a channel a peak reads at most: enough to see a level, not every sample of a long sound. */
+const PEAK_READS = 2048;
+
 /** Beats a source lasts: a sound's at its tempo, notes' as they were given. */
 export const lengthOf = (source: ClipSource) =>
   source.kind === "midi"
     ? source.length
-    : beatsOf(source, (source.channels[0]?.length ?? 0) / source.rate);
+    : beatsOf(source, framesOf(source) / source.rate);
 
 /** Seconds of a sound a number of its beats is, through its tempo changes. */
 export const secondsOf = (source: AudioSource, beats: number) =>
@@ -122,7 +210,7 @@ export function tempoOfMarkers(
   source: AudioSource,
   markers: readonly WarpMarker[]
 ): Pick<AudioSource, "tempi" | "tempo"> | null {
-  const seconds = (source.channels[0]?.length ?? 0) / source.rate;
+  const seconds = framesOf(source) / source.rate;
   const points = [
     { beat: 0, second: 0 },
     ...markers.toSorted((a, b) => a.beat - b.beat),
@@ -233,6 +321,8 @@ export interface Sources {
   preview: (clip: string, notes: readonly Item[] | undefined) => void;
   /** How far a clip's edges reach in what it plays, in beats: its source's length while it plays it once; none while it loops, its turns going on, nor for a joined clip or one with no source. */
   reachOf: (clip: Item) => number | undefined;
+  /** A sound's samples: those it holds, or those kept in a file, read; `null` when there are none to read. */
+  samples: (id: string) => Promise<readonly Float32Array[] | null>;
   /** Puts back a whole list of sources, as undo does. */
   set: (value: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** A MIDI source's notes, in place of the ones it had: one step. */
@@ -274,6 +364,8 @@ export function createSources(options: {
   label?: string;
   /** What names a place in bars, for an agent. */
   places?: Places;
+  /** Reads the samples of a sound kept in a file (`kept`): `null` when they cannot be. */
+  load?: (source: AudioSource) => Promise<readonly Float32Array[] | null>;
   /** The clips that play them. */
   sequence: Sequence;
 }): Sources {
@@ -527,8 +619,13 @@ export function createSources(options: {
         ok: false,
       };
     }
+    // Samples given in memory take the place of those kept in a file.
+    const { kept: _kept, ...held } = found;
+    const next = sound.channels
+      ? { ...held, ...sound }
+      : { ...found, ...sound };
     return replace(
-      sources.map((each) => (each.id === id ? { ...found, ...sound } : each)),
+      sources.map((each) => (each.id === id ? next : each)),
       origin,
       "sound"
     );
@@ -589,8 +686,8 @@ export function createSources(options: {
     ...(each.kind === "midi"
       ? { notes: each.notes.length }
       : {
-          channels: each.channels.length,
-          seconds: seconds((each.channels[0]?.length ?? 0) / each.rate),
+          channels: channelCountOf(each),
+          seconds: seconds(framesOf(each) / each.rate),
           ...(each.edits?.length ? { edits: each.edits.length } : {}),
           ...(each.cues?.length ? { cues: each.cues.length } : {}),
           ...(each.tempi?.length
@@ -698,6 +795,16 @@ export function createSources(options: {
     preview,
     reachOf,
     set,
+    samples: (id) => {
+      const found = source(id);
+      if (found?.kind !== "audio") {
+        return Promise.resolve(null);
+      }
+      if (found.channels) {
+        return Promise.resolve(found.channels);
+      }
+      return options.load ? options.load(found) : Promise.resolve(null);
+    },
     setNotes,
     setSound,
     source,

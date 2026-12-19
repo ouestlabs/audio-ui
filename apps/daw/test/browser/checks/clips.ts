@@ -198,19 +198,66 @@ async function keptLong(browser: Browser) {
   return page;
 }
 
-/** Waits until the storage holds one file of samples, another than `not`. */
+/** Waits until the storage holds one file of samples, another than `not`, and the leaves that draw it beside it. */
 async function keptOnce(page: Page, not?: string, left = 60): Promise<string> {
   const names = await samplesKept(page);
-  const [name] = names;
-  if ((names.length === 1 && name !== not) || left === 0) {
-    assert(
-      names.length === 1 && name && name !== not,
-      `the storage holds ${names.join(", ") || "nothing"}`
-    );
+  const files = names.filter((each) => !each.endsWith(".leaves"));
+  const [name] = files;
+  const done =
+    files.length === 1 &&
+    name !== not &&
+    names.length === 2 &&
+    names.includes(`${name}.leaves`);
+  if (done || left === 0) {
+    assert(done && name, `the storage holds ${names.join(", ") || "nothing"}`);
     return name;
   }
   await page.waitForTimeout(250);
   return keptOnce(page, not, left - 1);
+}
+
+/** How much of the long sound's clip is drawn. */
+async function longDrawn(page: Page) {
+  const box = await page
+    .locator('[data-slot="timeline-clip"]', { hasText: "long" })
+    .boundingBox();
+  assert(box, "the long sound has a clip");
+  const { drawn } = await pictureOf(page, {
+    height: box.height - 26,
+    width: Math.min(box.width, 400) - 20,
+    x: box.x + 10,
+    y: box.y + 20,
+  });
+  return drawn;
+}
+
+/** The peak of the song exported as a WAV file of 24-bit samples, over its first `seconds`. */
+async function exportedPeak(page: Page, seconds: number) {
+  await page.keyboard.press("Meta+Shift+KeyR");
+  const downloaded = page.waitForEvent("download", { timeout: 120_000 });
+  await page
+    .locator('[data-slot="dialog-footer"] button', { hasText: "Export" })
+    .click();
+  const file = await downloaded;
+  const bytes = new Uint8Array(
+    await Bun.file((await file.path()) ?? "").arrayBuffer()
+  );
+  const view = new DataView(bytes.buffer);
+  const rate = view.getUint32(24, true);
+  const step = (view.getUint16(22, true) * view.getUint16(34, true)) / 8;
+  let peak = 0;
+  for (let index = 0; index < rate * seconds; index += 7) {
+    const at = 44 + index * step;
+    let value =
+      (bytes[at] as number) |
+      ((bytes[at + 1] as number) << 8) |
+      ((bytes[at + 2] as number) << 16);
+    if (value & 0x80_00_00) {
+      value -= 0x1_00_00_00;
+    }
+    peak = Math.max(peak, Math.abs(value / 0x80_00_00));
+  }
+  return peak;
 }
 
 export const checks: Checks = {
@@ -502,15 +549,20 @@ export const checks: Checks = {
     });
     assert(drawn > 0.8, `${drawn} of them is drawn`);
   },
-  "CLP-025: a long recording kept in the storage plays from its file after a reload, and an edit of it is kept in a file of its own":
+  "CLP-025: a long recording is kept in a file, not in memory: drawn from its leaves, played from its file after a reload, exported, and an edit of it kept in a file of its own":
     async (browser) => {
       const page = await keptLong(browser);
       const first = await keptOnce(page);
       assert(first.includes("~"), `the samples are kept in ${first}`);
+      const drawn = await longDrawn(page);
+      assert(drawn > 0.5, `${drawn} of its clip is drawn from its leaves`);
       await page.reload();
       await page
         .locator('[data-slot="timeline-clip"]', { hasText: "long" })
         .waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(800);
+      const again = await longDrawn(page);
+      assert(again > 0.5, `${again} of its clip is drawn once opened`);
       const workers: string[] = [];
       page.on("worker", (worker) => workers.push(worker.url()));
       await forgetOutput(page);
@@ -524,6 +576,8 @@ export const checks: Checks = {
       }
       assert(workers.length > 0, "no loader reads the file");
       assert(peak > 0.05, `the sound plays at ${peak.toFixed(3)}`);
+      const exported = await exportedPeak(page, 3);
+      assert(exported > 0.05, `it is exported at ${exported.toFixed(3)}`);
       // An edit makes new samples: kept in a new file, the old one let go.
       const view = await showClip(page, "track-1", 0);
       await view.getByRole("button", { exact: true, name: "Process" }).click();

@@ -36,7 +36,8 @@ export function useDawproject({
     try {
       const { file, report } = await exportDawproject(
         session.data(),
-        Number(volume.get())
+        Number(volume.get()),
+        (source) => session.sources.samples(source.id)
       );
       downloadFile(file, `${name}.dawproject`);
       toast(`Exported ${name}.dawproject.${leftOut(report)}`);

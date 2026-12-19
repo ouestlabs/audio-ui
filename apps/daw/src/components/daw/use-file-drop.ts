@@ -4,6 +4,7 @@ import type { ArrangementSession } from "@/lib/arrangement-session";
 import {
   addTrack,
   type Decoded,
+  type Laid,
   layScores,
   laySound,
   laySoundOnPad,
@@ -13,7 +14,7 @@ import { isScoreFile, readScore, type Score, stemOf } from "@/lib/daw/scores";
 import { readSettings } from "@/lib/daw/settings";
 import { decodeAudioChannels } from "@/lib/engine/files";
 import type { DeviceChains } from "@/lib/models/chain";
-import type { TrackKind } from "@/lib/models/sources";
+import type { KeptSound, TrackKind } from "@/lib/models/sources";
 import { webAudio } from "@/lib/web-audio";
 
 /** A file a browser may decode as sound, by its type or its name. */
@@ -148,30 +149,42 @@ function readingOf(
   };
 }
 
-/** The files a browser reads as sound, decoded; the others said, and left out. */
-async function decodeAll(
+/** Keeps a long sound's samples in a file, not in memory (CLP-025): what is known of them then, or `null` when it stays in memory. */
+export type KeepSound = (
+  channels: Float32Array[],
+  rate: number
+) => Promise<KeptSound | null>;
+
+/** Keeps every sound in memory. */
+const KEEP_NONE: KeepSound = () => Promise.resolve(null);
+
+/**
+ * The files a browser reads as sound, decoded, each made `ready` before the
+ * next is read: one long sound in memory at a time. The others are said, and
+ * left out.
+ */
+async function decodeEach<T>(
   context: BaseAudioContext,
-  files: readonly File[]
-): Promise<Decoded[]> {
+  files: readonly File[],
+  ready: (sound: Decoded) => T | Promise<T>
+): Promise<T[]> {
   const refused = files.filter((file) => !isAudio(file));
   if (refused.length > 0) {
     toast(`Not a sound: ${refused.map((file) => file.name).join(", ")}.`);
   }
-  const decoded = await Promise.all(
-    files.filter(isAudio).map(async (file) => {
+  return await files
+    .filter(isAudio)
+    .reduce<Promise<T[]>>(async (before, file) => {
+      const done = await before;
+      let channels: Float32Array[];
       try {
-        const channels = await decodeAudioChannels(
-          context,
-          await file.arrayBuffer()
-        );
-        return [{ channels, name: stemOf(file.name) }];
+        channels = await decodeAudioChannels(context, await file.arrayBuffer());
       } catch {
         toast(`${file.name} is a sound this browser cannot read.`);
-        return [];
+        return done;
       }
-    })
-  );
-  return decoded.flat();
+      return [...done, await ready({ channels, name: stemOf(file.name) })];
+    }, Promise.resolve([]));
 }
 
 /** Files dropped on a drum rack's pad: the first sound read plays there, one step of undo. */
@@ -182,7 +195,7 @@ export async function dropOnPad(
   pad: { note: number; rack: string; track: string },
   files: readonly File[]
 ) {
-  const [sound] = await decodeAll(context, files);
+  const [sound] = await decodeEach(context, files, (each) => each);
   if (sound) {
     laySoundOnPad(session, chains, sound, pad, context.sampleRate);
   }
@@ -201,17 +214,16 @@ export async function readScores(files: readonly File[]): Promise<Score[]> {
 /** Sounds laid where they were dropped: on the audio track dropped on, one after the other, else each on an audio track of its own. */
 function laySounds(
   session: ArrangementSession,
-  sounds: readonly Decoded[],
-  timings: readonly ReturnType<typeof soundTiming>[],
+  sounds: readonly { sound: Laid; timing: ReturnType<typeof soundTiming> }[],
   place: Place,
   rate: number
 ) {
   const onto = place.kind === "audio" ? place.track : undefined;
   let { at } = place;
-  for (const [index, sound] of sounds.entries()) {
+  for (const { sound, timing } of sounds) {
     const track = onto ?? addTrack(session, sound.name, "audio");
     if (track) {
-      const length = laySound(session, sound, track, at, rate, timings[index]);
+      const length = laySound(session, sound, track, at, rate, timing);
       // On the track dropped on, the next file after this one; on tracks of their own, at the same place.
       at += onto ? length : 0;
     }
@@ -224,30 +236,40 @@ async function layFiles(
   chains: DeviceChains,
   context: BaseAudioContext,
   files: readonly File[],
-  place: Place
+  place: Place,
+  keep: KeepSound
 ) {
   const scoreFiles = files.filter(isScoreFile);
   if (scoreFiles.length > 0 && place.kind === "audio") {
     toast("A MIDI file or a score goes on a MIDI track.");
   }
-  const [sounds, scores] = await Promise.all([
-    decodeAll(
-      context,
-      files.filter((file) => !isScoreFile(file))
-    ),
-    place.kind === "audio" ? [] : readScores(scoreFiles),
-  ]);
   // In time with the song where its tempo can be told, read before anything is laid: one step of undo after.
   const song = {
     beatsPerBar: session.meter.get().signatures[0]?.beatsPerBar ?? 4,
     bpm: session.transport.state().bpm,
   };
   const { warpOnImport } = readSettings();
-  const timings = sounds.map((sound) =>
-    soundTiming(sound, context.sampleRate, song, warpOnImport)
-  );
+  const rate = context.sampleRate;
+  const [sounds, scores] = await Promise.all([
+    decodeEach(
+      context,
+      files.filter((file) => !isScoreFile(file)),
+      async ({ channels, name }) => {
+        const timing = soundTiming(
+          { channels, name },
+          rate,
+          song,
+          warpOnImport
+        );
+        // A long sound goes to its file once timed, before the next is read.
+        const kept = await keep(channels, rate);
+        return { sound: kept ? { kept, name } : { channels, name }, timing };
+      }
+    ),
+    place.kind === "audio" ? [] : readScores(scoreFiles),
+  ]);
   session.history.batch(() => {
-    laySounds(session, sounds, timings, place, context.sampleRate);
+    laySounds(session, sounds, place, rate);
     layScores(session, chains, scores, {
       at: place.at,
       track: place.kind === "midi" ? place.track : undefined,
@@ -266,10 +288,15 @@ async function layFiles(
  * (MID-008): on a MIDI track, a clip of each, else a MIDI track for each
  * part; an audio track takes none. While they are read, an outline says so
  * where they will land (ARR-026). Let go anywhere else on the page, they are
- * refused (ARR-025). What it gives: a ref for the element that
+ * refused (ARR-025). A long sound `keep` takes is kept in a file once read,
+ * not in memory (CLP-025). What it gives: a ref for the element that
  * takes the drops, and the line and the outline to draw over it.
  */
-export function useFileDrop(session: ArrangementSession, chains: DeviceChains) {
+export function useFileDrop(
+  session: ArrangementSession,
+  chains: DeviceChains,
+  keep: KeepSound = KEEP_NONE
+) {
   const [line, setLine] = useState<DropLine | null>(null);
   const [reading, setReading] = useState<DropReading | null>(null);
   const dropsOn = useCallback(
@@ -303,7 +330,7 @@ export function useFileDrop(session: ArrangementSession, chains: DeviceChains) {
         const files = [...event.dataTransfer.files];
         setReading(readingOf(element, lineOf(session, element, place), files));
         try {
-          await layFiles(session, chains, context, files, place);
+          await layFiles(session, chains, context, files, place, keep);
         } finally {
           setReading(null);
         }
@@ -317,7 +344,7 @@ export function useFileDrop(session: ArrangementSession, chains: DeviceChains) {
         element.removeEventListener("drop", drop);
       };
     },
-    [chains, session]
+    [chains, keep, session]
   );
   useEffect(() => {
     document.addEventListener("dragover", refuseElsewhere);

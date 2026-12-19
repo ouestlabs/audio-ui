@@ -16,3 +16,22 @@ sources.unpin("loop", 2); // taken away: the sound stretches evenly again
 ```
 
 `tempoOfMarkers(source, markers)` gives the tempo and the tempo changes a list of markers makes, or `null` when they do not follow one another.
+
+## A sound kept in a file
+
+A long sound need not be held in memory. Given `kept` in place of `channels`, it says what is known of its samples: how many channels and frames, and its leaves, the lowest and highest sample, the sum of squares and the count of every `LEAF` (256) frames of a channel. Its clip is drawn from the leaves, and a player streams it from its file.
+
+```ts
+import { createSources, keptOf } from "@/lib/models/sources";
+
+const kept = keptOf(channels); // made once, from the samples, then kept beside them
+const sources = createSources({
+  initial: [{ id: "take", kind: "audio", kept, rate: 48_000, tempo: 120 }],
+  load: (source) => readSamples(source.id), // the app's own reader: Float32Array[] or null
+});
+const samples = await sources.samples("take"); // read by `load`, for an edit
+```
+
+- `framesOf(source)` and `channelCountOf(source)` answer for a sound in memory or kept.
+- `peakIn(source, from, to)` gives the loudest sample between two frames, from the samples or from the leaves.
+- An edit that gives a sound samples (`setSound` with `channels`) holds them in memory: the sound is no longer kept.

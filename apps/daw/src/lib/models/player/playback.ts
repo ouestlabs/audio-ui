@@ -15,6 +15,8 @@ import {
   type AudioSource,
   beatsOf,
   type ClipSource,
+  channelCountOf,
+  framesOf,
   playedIn,
   type Sources,
   secondsOf,
@@ -68,7 +70,7 @@ export interface HeardClip {
 
 /** How long a sound lasts, in seconds and in beats of its own tempo. */
 const lengthOf = (source: AudioSource) => {
-  const seconds = (source.channels[0]?.length ?? 0) / source.rate;
+  const seconds = framesOf(source) / source.rate;
   return { beats: beatsOf(source, seconds), seconds };
 };
 
@@ -139,7 +141,7 @@ export function audioClipsOf(
     const end = item.start + item.length;
     return playedIn(item).flatMap((played): HeardClip[] => {
       const source = sourceOf(played.source);
-      if (source?.kind !== "audio" || source.channels.length === 0) {
+      if (source?.kind !== "audio" || channelCountOf(source) === 0) {
         return [];
       }
       const from = item.start + played.at;

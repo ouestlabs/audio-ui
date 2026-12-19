@@ -23,6 +23,7 @@ const sound = editor.sound(); // the clip's sound, cues, pauses, gain line and t
 ```
 
 - A source's first sound is opened by name in the scripts (`audio('beat.wav')`): `names` holds its samples, and the engine reads them from there.
+- A sound kept in a file, not in memory ([sources](/docs/models/sources#a-sound-kept-in-a-file)), is read through `sources.samples(id)` once its clip is shown: until then `sound()` gives nothing and no edit is made.
 - A cue put or taken off by hand changes no sample.
 - `process(name, values?)` makes an edit of the [audio-editor](/docs/lib/audio-editor)'s list (`reverse`, `stretch`, `pitch`, a filter, a repair…) at `values`, its first values by default. It is made over the stretch the waveform selected, which `editorPropsOf` keeps through `onSelectionChange` (`selected`), or over what the clip plays, its loop or its stretch. When the edit changes the length, what follows its stretch comes sooner or later, and the clip's edges inside it are scaled with it (`movedBy`).
 - An edit of a sound that changed while it was being made is refused, and so is any edit while no engine is connected. Each refusal says why.

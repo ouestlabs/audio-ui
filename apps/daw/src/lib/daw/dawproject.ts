@@ -677,10 +677,14 @@ export function writeDawproject(
   };
 }
 
-/** A whole `.dawproject` file: the documents, and a 32-bit WAV file of each sound a clip plays. */
+/** A whole `.dawproject` file: the documents, and a 32-bit WAV file of each sound a clip plays, its samples read by `samplesOf` (those it holds, by default). */
 export async function exportDawproject(
   data: ArrangementData,
-  mainVolume: number
+  mainVolume: number,
+  samplesOf: (
+    source: AudioSource
+  ) => Promise<readonly Float32Array[] | null> = (source) =>
+    Promise.resolve(source.channels ?? null)
 ): Promise<{ file: Blob; report: string[] }> {
   const used = new Set((data.clips ?? []).map((item) => item.source));
   const played = (data.sources ?? []).filter(
@@ -690,13 +694,17 @@ export async function exportDawproject(
   const taken = new Set<string>();
   const files: Record<string, Uint8Array> = {};
   const sounds = new Map<string, DawprojectSound>();
-  // One after the other: each file takes a name the next cannot.
+  // One after the other: each file takes a name the next cannot, and one sound read is in memory at a time.
   await played.reduce(async (done, source) => {
     await done;
+    const channels = await samplesOf(source);
+    if (!channels) {
+      return;
+    }
     const file = sampleFileName(source.name ?? source.id, "wav", taken);
     taken.add(file);
     const bytes = await (
-      await encodeAudio(source.channels, {
+      await encodeAudio(channels, {
         bitDepth: 32,
         format: "wav",
         sampleRate: source.rate,
@@ -704,9 +712,9 @@ export async function exportDawproject(
     ).arrayBuffer();
     files[`audio/${file}`] = new Uint8Array(bytes);
     sounds.set(source.id, {
-      channels: source.channels.length,
+      channels: channels.length,
       file,
-      length: (source.channels[0]?.length ?? 0) / source.rate,
+      length: (channels[0]?.length ?? 0) / source.rate,
       rate: source.rate,
     });
   }, Promise.resolve());

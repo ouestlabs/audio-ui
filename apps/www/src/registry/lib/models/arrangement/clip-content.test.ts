@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import type { Item } from "../sequence";
-import type { ClipSource } from "../sources";
+import { type ClipSource, keptOf } from "../sources";
 import { markTurns, noteBars, soundStretches } from "./clip-content";
 
 /** Four beats of sound at 120 bpm: two seconds, a sample a millisecond. */
+const CHANNELS = [new Float32Array(2000)];
 const SOUND: ClipSource = {
-  channels: [new Float32Array(2000)],
+  channels: CHANNELS,
   id: "beat",
   kind: "audio",
   rate: 1000,
@@ -24,10 +25,34 @@ const clip = (fields: Partial<Item>): Item => ({
 });
 
 describe("soundStretches", () => {
+  it("draws a sound kept in a file from its leaves", () => {
+    const kept = keptOf(CHANNELS);
+    const [stretch] = soundStretches(
+      clip({}),
+      {
+        source: () => ({
+          id: "beat",
+          kept,
+          kind: "audio",
+          rate: 1000,
+          tempo: 120,
+        }),
+      },
+      [0, 4],
+      10
+    );
+    expect(stretch).toMatchObject({
+      channels: [],
+      from: 0,
+      leaves: kept.leaves,
+      to: 2,
+    });
+  });
+
   it("draws the seconds a clip plays, from the canvas's start", () => {
     expect(soundStretches(clip({ offset: 1 }), sources, [1, 3], 10)).toEqual([
       {
-        channels: SOUND.channels,
+        channels: CHANNELS,
         from: 1,
         left: 0,
         rate: 1000,

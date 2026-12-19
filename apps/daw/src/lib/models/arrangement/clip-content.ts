@@ -83,7 +83,8 @@ export function soundStretches(
     const left = played.reversed ? low + (stop - last) : low + (first - start);
     return [
       {
-        channels: sound.channels,
+        channels: sound.channels ?? [],
+        ...(sound.kept ? { leaves: sound.kept.leaves } : {}),
         from: secondsOf(sound, first),
         left: (left - from) * perBeat,
         rate: sound.rate,
