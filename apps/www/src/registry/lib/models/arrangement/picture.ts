@@ -8,7 +8,7 @@ import {
   type TimeMap,
 } from "../player/playback";
 import type { Item } from "../sequence";
-import { peakIn, type Sources } from "../sources";
+import { peakIn, playsNotes, type Sources } from "../sources";
 import { playedLane, type Track } from "../tracks";
 
 /** A track as an agent reads it in the window: its name and kind, whether it is heard, its clips there and how loud it is across it. */
@@ -154,7 +154,7 @@ export function arrangementPictureOf({
       kind: track.kind ?? "audio",
       name: track.name,
     };
-    if (track.kind === "midi") {
+    if (playsNotes(track.kind)) {
       const notes = notesOfTrack(items, lane, sources);
       return {
         ...base,

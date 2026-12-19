@@ -6,7 +6,7 @@ import {
   type Item,
   type Sequence,
 } from "../sequence";
-import type { Kinds, SourceKind } from "../sources";
+import { type Kinds, type SourceKind, takenBy } from "../sources";
 import type { Tracks } from "../tracks";
 
 type Details = { cancel: () => void; reason: string; source?: string };
@@ -137,7 +137,7 @@ export function refuseOtherKinds(root: HTMLElement, clip: Item, kinds: Kinds) {
     ...root.querySelectorAll<HTMLElement>("[data-track]"),
   ].filter((lane) => {
     const taken = kinds.lane(lane.getAttribute("data-track") ?? "");
-    return taken !== undefined && taken !== kind;
+    return taken !== undefined && takenBy(taken) !== kind;
   });
   for (const lane of refused) {
     lane.setAttribute("data-refuses-drop", "");

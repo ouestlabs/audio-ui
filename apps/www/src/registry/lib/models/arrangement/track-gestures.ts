@@ -16,6 +16,7 @@ import {
   pencil,
   plus,
   send,
+  sequencer,
   solo,
   takes as takesGlyph,
   tracks as tracksGlyph,
@@ -76,6 +77,7 @@ type Command =
   | "addAutomation"
   | "addMidi"
   | "addReturn"
+  | "addSequencer"
   | "arm"
   | "automation"
   | "down"
@@ -95,7 +97,10 @@ type Command =
 
 /** The keys of the tracks, over a header; the lanes answer the ones of `OVER_LANES`, for the tracks selected. */
 export const trackShortcuts: Record<
-  Exclude<Command, "add" | "addAutomation" | "addMidi" | "addReturn">,
+  Exclude<
+    Command,
+    "add" | "addAutomation" | "addMidi" | "addReturn" | "addSequencer"
+  >,
   string
 > = {
   arm: "C",
@@ -134,6 +139,7 @@ const MAKES: readonly Command[] = [
   "add",
   "addMidi",
   "addReturn",
+  "addSequencer",
   "duplicate",
   "group",
   "ungroup",
@@ -246,13 +252,23 @@ const INSERT_MIDI = {
   label: "Insert MIDI track",
   name: "addMidi",
 } as const;
+const INSERT_SEQUENCER = {
+  glyph: sequencer,
+  label: "Insert sequencer track",
+  name: "addSequencer",
+} as const;
 const INSERT_RETURN = {
   glyph: send,
   label: "Insert return track",
   name: "addReturn",
 } as const;
 /** What the kind of a track to add is named by: the command that adds it. */
-const ADDS = { add: "audio", addMidi: "midi", addReturn: "return" } as const;
+const ADDS = {
+  add: "audio",
+  addMidi: "midi",
+  addReturn: "return",
+  addSequencer: "sequencer",
+} as const;
 type Add = keyof typeof ADDS;
 
 const KIND_LABELS = {
@@ -261,6 +277,7 @@ const KIND_LABELS = {
   main: "Main track",
   midi: "MIDI track",
   return: "Return track",
+  sequencer: "Sequencer track",
 } as const;
 
 /** What a track's name says it is to a screen reader: an audio or a MIDI track, a group, a return. */
@@ -316,6 +333,7 @@ const ITEMS: readonly ({
   null,
   INSERT_AUDIO,
   INSERT_MIDI,
+  INSERT_SEQUENCER,
   INSERT_RETURN,
   { glyph: duplicate, label: "Duplicate", name: "duplicate" },
   { glyph: trash, label: "Delete", name: "remove" },
@@ -577,6 +595,7 @@ export function bindTracks(
       case "add":
       case "addMidi":
       case "addReturn":
+      case "addSequencer":
         tracks.add(undefined, asked?.at(-1), origin, ADDS[command]);
         break;
       case "duplicate":
@@ -667,6 +686,11 @@ export function bindTracks(
     )
   );
   under.content.appendChild(
+    itemOf(INSERT_SEQUENCER, "", "under-add-sequencer", () =>
+      later(() => atEnd("addSequencer", "mouse"))
+    )
+  );
+  under.content.appendChild(
     itemOf(INSERT_RETURN, "", "under-add-return", () =>
       later(() => atEnd("addReturn", "mouse"))
     )
@@ -695,6 +719,12 @@ export function bindTracks(
     ),
     itemOf({ glyph: addMidiTrack, label: "MIDI track" }, "", "add-midi", () =>
       later(() => atEnd("addMidi", keyed ? "keyboard" : "mouse"))
+    ),
+    itemOf(
+      { glyph: sequencer, label: "Sequencer track" },
+      "",
+      "add-sequencer",
+      () => later(() => atEnd("addSequencer", keyed ? "keyboard" : "mouse"))
     ),
     itemOf({ glyph: send, label: "Return track" }, "", "add-return", () =>
       later(() => atEnd("addReturn", keyed ? "keyboard" : "mouse"))

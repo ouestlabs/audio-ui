@@ -1,6 +1,7 @@
 import type { ParameterDescriptor, ParameterValue } from "@/engine/device";
 import type { AgentFace, Model, ModelCallResult, Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
+import { playsNotes } from "../sources";
 import type { Track, Tracks } from "../tracks";
 import {
   type ChainZone,
@@ -719,9 +720,9 @@ export function createDeviceChains(options: {
     if (typeof at === "object" && at !== null) {
       return addInto(asked, made, instrument, at, origin);
     }
-    if (instrument && found.track.kind !== "midi") {
+    if (instrument && !playsNotes(found.track.kind)) {
       return refuse(
-        `${nameOf(kind)} plays notes: ${found.track.name} is not a MIDI track.`
+        `${nameOf(kind)} plays notes: ${found.track.name} is no track of notes.`
       );
     }
     const index = typeof at === "number" ? at : undefined;
@@ -796,8 +797,8 @@ export function createDeviceChains(options: {
         : undefined;
     const without = dropDevice(track.devices ?? [], device.id);
     const name = nameOf(device.device);
-    if (at.rack === undefined && device.instrument && track.kind !== "midi") {
-      return refuse(`${name} plays notes: ${track.name} is not a MIDI track.`);
+    if (at.rack === undefined && device.instrument && !playsNotes(track.kind)) {
+      return refuse(`${name} plays notes: ${track.name} is no track of notes.`);
     }
     const next =
       at.rack === undefined
@@ -845,7 +846,7 @@ export function createDeviceChains(options: {
         (track) =>
           track.id !== own?.id &&
           (track.kind === "audio" ||
-            track.kind === "midi" ||
+            playsNotes(track.kind) ||
             track.kind === undefined)
       );
   };
