@@ -620,6 +620,27 @@ export const checks: Checks = {
         .click();
       const files = await keptFiles(page, 2);
       assert(files.includes(first), `${first} is kept for an undo`);
+      // What the engine's steps made of it is kept in a folder of the page's own files, not in memory.
+      const steps = await page.evaluate(async () => {
+        const root = await navigator.storage.getDirectory();
+        const folders = (await Array.fromAsync(root.keys())).filter((name) =>
+          name.startsWith("audio-steps-")
+        );
+        return Promise.all(
+          folders.map(
+            async (name) =>
+              (
+                await Array.fromAsync(
+                  (await root.getDirectoryHandle(name)).keys()
+                )
+              ).length
+          )
+        );
+      });
+      assert(
+        steps.length === 1 && (steps[0] ?? 0) > 0,
+        `the steps are kept in ${steps.length} folders of ${steps.join(", ")} files`
+      );
       await page.keyboard.press("Escape");
       await page.keyboard.press("ControlOrMeta+z");
       await page.waitForTimeout(800);

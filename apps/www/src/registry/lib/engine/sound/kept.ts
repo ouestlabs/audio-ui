@@ -59,8 +59,8 @@ export interface Made {
 
 /** What is kept with a step's output, beside its sound. */
 interface StepMeta {
-  /** The samples the sound kept plays. */
-  readonly channels: Float32Array[];
+  /** The samples the sound kept plays, while it is kept in memory: none for one kept in a file, which its sound reads. */
+  readonly channels?: Float32Array[];
   /** Where the marks made before it stand on it, in seconds. */
   readonly markers: Moment[];
   /** The marks made before it, as the chain wrote them: an output is a start only for a chain that marks the same. */
@@ -95,6 +95,12 @@ interface Making {
 
 /** What each step made at the last runs, kept within 256 MiB, the least lately used let go first. */
 const RECENT = 2 ** 28;
+/** A step's output of more bytes than this, 8 MiB (22 s of stereo at 48 kHz), is kept in the browser's files, not in memory. */
+const LONG = 2 ** 23;
+/** What the steps of long sounds made, kept in the browser's files within 1 GiB, the oldest let go first. */
+const FILED = 2 ** 30;
+/** The folder of a page's files of steps, at the root of its storage, starts so; its lock has the same name. */
+const STEPS = "audio-steps-";
 /** What the slowest step of a chain made, kept within 128 MiB, so an edit after it renders from there. */
 const COSTLY = 2 ** 27;
 /** How long a sound renders before the page takes a turn, in milliseconds: a frame drawn, a key typed. */
@@ -116,6 +122,39 @@ const turn = () =>
     };
     port2.postMessage(null);
   });
+
+/** Where a page keeps what the steps of long sounds made: a folder of the browser's files of its own, since steps are kept by names the page gives, or memory where there are none. */
+function filesOf(audio: AudioModule["default"]) {
+  const name = `${STEPS}${crypto.randomUUID()}`;
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  // Held while the page is open: a folder whose lock no page holds is one a page closed left.
+  locks
+    ?.request(name, () => new Promise<never>(() => undefined))
+    .catch(() => undefined);
+  sweep(name).catch(() => undefined);
+  return audio.store(name, { max: FILED });
+}
+
+/** Lets go of the folders of steps that pages closed left, `own` aside. */
+async function sweep(own: string) {
+  if (
+    typeof navigator === "undefined" ||
+    !(navigator.locks && navigator.storage?.getDirectory)
+  ) {
+    return;
+  }
+  const root = await navigator.storage.getDirectory();
+  const left = (await Array.fromAsync(root.keys())).filter(
+    (name) => name.startsWith(STEPS) && name !== own
+  );
+  await Promise.all(
+    left.map((name) =>
+      navigator.locks.request(name, { ifAvailable: true }, (held) =>
+        held ? root.removeEntry(name, { recursive: true }) : undefined
+      )
+    )
+  );
+}
 
 /** Work given way to the page: a turn of its loop once `SLICE` ms of it have passed, and how long it worked. */
 function pacing(going: () => boolean) {
@@ -303,6 +342,8 @@ export function createKept({
 }: AudioModule): Kept {
   const recent = audio.store({ max: RECENT });
   const costly = audio.store({ max: COSTLY });
+  /** What the steps of long sounds made, made once something is kept there. */
+  let filed: ReturnType<typeof audio.store> | undefined;
   const names = new WeakMap<AudioInstance, string>();
   let named = 0;
   const ops = audio as unknown as Ops;
@@ -342,7 +383,8 @@ export function createKept({
     key === undefined
       ? null
       : (((await recent.open(key)) ??
-          (await costly.open(key))) as Found | null);
+          (await costly.open(key)) ??
+          (await filed?.open(key))) as Found | null);
 
   /** The longest start kept, from the `index`-th stage back: what a stage ended on, marked as the chain marks it. */
   const startOf = async (
@@ -416,6 +458,28 @@ export function createKept({
     }
   };
 
+  /** Keeps a step's output by `key`: a long one in the browser's files, written as the next step renders, its samples there and not twice; a short one in memory, among the costly too where it took the longest of its chain yet. */
+  const keep = async (
+    key: string | undefined,
+    kept: Found,
+    costliest: boolean
+  ) => {
+    if (key === undefined) {
+      return;
+    }
+    names.set(kept.sound, key);
+    const { channels = [], ...written } = kept.meta;
+    if (channels.length * (channels[0]?.length ?? 0) * 4 > LONG) {
+      filed ??= filesOf(audio);
+      filed.set(key, kept.sound, written).catch(() => undefined);
+      return;
+    }
+    await recent.set(key, kept.sound, kept.meta);
+    if (costliest) {
+      await costly.set(key, kept.sound, kept.meta);
+    }
+  };
+
   /** Renders the stages of `making` from its `index`-th, each kept: false once it is told to stop. */
   const stages = async (making: Making, index: number): Promise<boolean> => {
     const end = making.ends[index];
@@ -452,14 +516,7 @@ export function createKept({
       sound: soundOver(rendered.channels, current.sampleRate, rendered.stats),
     };
     await note(making, from, end, rendered.busy, kept.sound);
-    const key = making.keys[end];
-    if (key !== undefined) {
-      names.set(kept.sound, key);
-      await recent.set(key, kept.sound, meta);
-      if (rendered.busy > making.most) {
-        await costly.set(key, kept.sound, meta);
-      }
-    }
+    await keep(making.keys[end], kept, rendered.busy > making.most);
     current.dispose();
     making.current = onto(kept, []);
     making.kept = kept;
