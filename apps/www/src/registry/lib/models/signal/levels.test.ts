@@ -141,6 +141,35 @@ describe("Levels, measured", () => {
       peaks: [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY],
     });
   });
+
+  it("measures only what played since the last frame, not the older samples an analyser still holds", async () => {
+    const levels = output();
+    // 200 ms of samples: the older half at full scale, the newer 100 ms a quarter of it.
+    const analyser = {
+      fftSize: 9600,
+      getFloatTimeDomainData: (buffer: Float32Array) => {
+        buffer.fill(1, 0, 4800);
+        buffer.fill(0.25, 4800);
+      },
+    };
+    const node = {
+      connect: () => undefined,
+      context: {
+        createAnalyser: () => analyser,
+        createChannelSplitter: () => ({
+          connect: () => undefined,
+          disconnect: () => undefined,
+        }),
+        sampleRate: 48_000,
+      },
+      disconnect: () => undefined,
+    } as unknown as AudioNode;
+    const stop = levels.listen(node);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(shown(levels).levels).toStrictEqual([-12, -12]);
+    expect(shown(levels).clipped).toStrictEqual([false, false]);
+    stop();
+  });
 });
 
 describe("Levels, as an agent reads them", () => {

@@ -16,6 +16,8 @@ const PEAK_HOLD_SECONDS = 1.5;
 const CLIP_HOLD_SECONDS = 3;
 /** Under it, a level is silence. */
 const SILENCE_DB = -100;
+/** The frames an audio context renders at once: how far a frame's samples may reach back past the last frame. */
+const QUANTUM = 128;
 
 /** Each channel's level and peak in dBFS, and whether it clipped lately: what a meter of an output draws. */
 export interface LevelsFrame extends MeterFrame {
@@ -191,13 +193,16 @@ export function createLevels(options: {
     let last = performance.now();
     let frame = 0;
     const tick = (now: number) => {
-      for (const [index, analyser] of analysers.entries()) {
-        const buffer = buffers[index];
-        if (buffer) {
-          analyser.getFloatTimeDomainData(buffer);
-        }
-      }
-      measure(buffers, (now - last) / 1000);
+      // Only what played since the last frame, and a render quantum more: the rest was measured then.
+      const fresh =
+        Math.ceil(((now - last) / 1000) * node.context.sampleRate) + QUANTUM;
+      const heard = buffers.map((buffer, index) => {
+        analysers[index]?.getFloatTimeDomainData(buffer);
+        return fresh < buffer.length
+          ? buffer.subarray(buffer.length - fresh)
+          : buffer;
+      });
+      measure(heard, (now - last) / 1000);
       last = now;
       frame = requestAnimationFrame(tick);
     };

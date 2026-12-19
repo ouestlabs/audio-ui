@@ -2,7 +2,7 @@
 
 /** A hash of the sources this bundle was made from, checked by a test. */
 export const RECORDING_LOADER_WORKER_INPUTS =
-  "fad5d42686631bbabc961353f9f50978bd07469a00b1433f4ad6e752d36f861a";
+  "666175e626eea9d4fdbd2675c7afb5b5c8f81c26b0f14665cc73b143f7581630";
 
 /**
  * The loader of streamed recordings, as the source of a module: start it

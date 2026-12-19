@@ -58,6 +58,7 @@ describe("the playhead's glide", () => {
     clock += 16;
     run(glide.follow, 160, 0.16);
     expect(el.getAnimations()).toHaveLength(1);
+    clock += 200;
     await wait(150);
     expect(el.getAnimations()).toHaveLength(0);
     expect(placed.at(-1)).toBeGreaterThan(0);

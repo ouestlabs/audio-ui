@@ -1172,12 +1172,13 @@ export const timeline: TimelinePrimitive = definePrimitive({
         { seekable?: boolean; selects?: boolean },
         TimelinePublicState
       >({
+        // The zoom as the parts last rendered it, not the live frame: a step of a zoom renders no lane, its bind paints the scale.
         attrs: (state: TimelineState, { api }) => ({
           ...stateAttrs(state),
           "data-timeline-lane": "",
           style: css({
             [UNIT_PROPERTY]: unitLength(
-              api.latest().zoom,
+              state.view.zoom,
               state.duration,
               roomOf(api.viewport.get())
             ),
@@ -1185,10 +1186,10 @@ export const timeline: TimelinePrimitive = definePrimitive({
             contain: "layout style",
             "overflow-x": "clip",
             position: "relative",
-            ...(api.latest().zoom === null
+            ...(state.view.zoom === null
               ? {}
               : {
-                  "min-width": `${state.duration * (api.latest().zoom ?? 0)}px`,
+                  "min-width": `${state.duration * (state.view.zoom ?? 0)}px`,
                 }),
           }),
         }),
@@ -1301,8 +1302,8 @@ export const timeline: TimelinePrimitive = definePrimitive({
         TimelinePublicState
       >({
         attrs: (state: TimelineState, { api }) => {
-          // Zoomed, a unit's width is known before any layout; fitted, it is a share of the lane, which the bind reads.
-          const { zoom } = api.latest();
+          // Zoomed, a unit's width is known before any layout; fitted, it is a share of the lane, which the bind reads. The zoom as the parts last rendered it, not the live frame: a step of a zoom renders no playhead, its bind writes the unit.
+          const { zoom } = state.view;
           return {
             ...stateAttrs(state),
             "aria-hidden": "true",
@@ -1405,7 +1406,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           "data-timeline-lane": "",
           style: css({
             [UNIT_PROPERTY]: unitLength(
-              api.latest().zoom,
+              state.view.zoom,
               state.duration,
               roomOf(api.viewport.get())
             ),
@@ -1413,10 +1414,10 @@ export const timeline: TimelinePrimitive = definePrimitive({
             "overflow-x": "clip",
             position: "relative",
             "touch-action": "none",
-            ...(api.latest().zoom === null
+            ...(state.view.zoom === null
               ? {}
               : {
-                  "min-width": `${state.duration * (api.latest().zoom ?? 0)}px`,
+                  "min-width": `${state.duration * (state.view.zoom ?? 0)}px`,
                 }),
           }),
         }),

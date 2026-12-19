@@ -391,12 +391,19 @@ function placeInstrument(
   };
 }
 
-/** How a strip's levels move at `now`: at once the `first` time, so nothing leaks before it glides there, else gliding. */
+/** The value each of a strip's params was last sent to: the scheduler sends the levels every 25 ms, and most stand still. */
+const aimed = new WeakMap<AudioParam, number>();
+
+/** How a strip's levels move at `now`: at once the `first` time, so nothing leaks before it glides there, else gliding, and not sent again while they stay where they were sent. */
 const glider =
-  (now: number, first: boolean) => (param: AudioParam, value: number) =>
-    first
-      ? param.setValueAtTime(value, now)
-      : param.setTargetAtTime(value, now, GLIDE);
+  (now: number, first: boolean) => (param: AudioParam, value: number) => {
+    if (first) {
+      param.setValueAtTime(value, now);
+    } else if (aimed.get(param) !== value) {
+      param.setTargetAtTime(value, now, GLIDE);
+    }
+    aimed.set(param, value);
+  };
 
 /** The longest a path waits to line up with the others, in seconds. */
 const MAX_WAIT = 1;

@@ -31,6 +31,7 @@ export function createPlayheadGlide(
 
   const stand = (position: number, unit: number) => {
     clearTimeout(quiet);
+    quiet = undefined;
     glide?.animation.cancel();
     glide = undefined;
     place(position, unit);
@@ -54,14 +55,23 @@ export function createPlayheadGlide(
     glide = { animation, from: position, speed, unit };
   };
 
-  /** Stands the playhead where the position was last, unless it speaks again within `QUIET`. */
+  /** Stands the playhead where the position was last once it has said nothing for `QUIET`: one timer, looked at when it fires, not one a frame. */
   const listen = () => {
-    clearTimeout(quiet);
-    quiet = setTimeout(() => {
-      if (last) {
-        stand(last.position, last.unit);
+    if (quiet !== undefined) {
+      return;
+    }
+    const check = () => {
+      const silent = performance.now() - (last?.at ?? 0);
+      if (last && silent < QUIET) {
+        quiet = setTimeout(check, QUIET - silent);
+      } else {
+        quiet = undefined;
+        if (last) {
+          stand(last.position, last.unit);
+        }
       }
-    }, QUIET);
+    };
+    quiet = setTimeout(check, QUIET);
   };
 
   const follow = (position: number, unit: number) => {
@@ -108,6 +118,7 @@ export function createPlayheadGlide(
     follow,
     stop: () => {
       clearTimeout(quiet);
+      quiet = undefined;
       glide?.animation.cancel();
       glide = undefined;
     },
