@@ -478,7 +478,7 @@ export function pianoRollSuite(framework: string, mount: MountPianoRoll) {
       expect(box?.style.transform).toBe("scaleX(1.1)");
       const [first] = p.notes();
       await p.act(() => {
-        for (const type of ["pointerdown", "pointerup"]) {
+        for (const type of ["pointerdown", "pointerup"] as const) {
           pointer(first as HTMLElement, type, {
             clientX: 15,
             clientY: 25,
