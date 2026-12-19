@@ -2,7 +2,10 @@ import { dbToGain } from "@/lib/engine/analysis";
 import type { ParameterDescriptor, ParameterValue } from "@/lib/engine/device";
 import {
   arrangementFrame,
+  PAGE_FRAMES,
   type PlaybackState,
+  type PlayedClip,
+  pagesAhead,
   panGains,
   partsAt,
   playbackRuns,
@@ -59,6 +62,9 @@ import {
   forgetRecording,
   loadClipPlayer,
   type RecordingSource,
+  type StreamedSource,
+  streamedRecording,
+  wantPages,
 } from "@/lib/clip-player";
 import {
   type AnyDeviceState,
@@ -101,6 +107,9 @@ const PATIENCE = 1;
  */
 const AHEAD = 0.2;
 const TICK = 25;
+/** How far ahead the pages of streamed recordings are loaded, and how often that is asked, in seconds. */
+const STREAM_AHEAD = 4;
+const STREAM_EVERY = 0.25;
 /**
  * How the player keeps time with its audio: how far ahead of the audio's
  * time a play starts, and what wakes its scheduler while it plays. The page's
@@ -168,6 +177,8 @@ interface Strip {
   /** Whether its notes play through an instrument of its own chain, and not the keys' instrument. */
   ownInstrument: boolean;
   pan: ChannelMergerNode;
+  /** The clips its player was given last: what the pages of streamed recordings are loaded for. */
+  played?: readonly PlayedClip[];
   player?: ClipPlayer;
   room?: GainNode;
   /** What it sends to each return track, by its id, after its fader or before it (`from`), each after a wait of its own. */
@@ -472,6 +483,8 @@ export function createArrangementPlayer(models: {
   meter: Pick<Meter, "get" | "subscribe">;
   sequence: Pick<Sequence, "get" | "subscribe">;
   sources: Pick<Sources, "notesOf" | "source" | "subscribe">;
+  /** A sound kept in a file to read in pages as it plays, in place of its samples in memory: its file, or nothing to play it from memory. Decided the first time the sound plays. */
+  streamed?: (source: AudioSource) => StreamedSource | undefined;
   tracks: Pick<Tracks, "get" | "heard" | "parameters" | "subscribe">;
   transport: Pick<Transport, "beat" | "countdown" | "state" | "subscribe"> &
     Partial<Pick<Transport, "hold" | "playedFrom">>;
@@ -538,6 +551,36 @@ export function createArrangementPlayer(models: {
   const recordingIds = new WeakMap<object, string>();
   const posted = new Set<string>();
   let made = 0;
+  /** Whether a recording is streamed, and when its pages were last asked for, on the context's clock. */
+  let streaming = false;
+  let paged = Number.NEGATIVE_INFINITY;
+  /**
+   * Has the pages of streamed recordings loaded that the next seconds read,
+   * soonest first: playing, from the playhead on; stopped, from where a play
+   * would start.
+   */
+  const loadPages = () => {
+    if (!(ctx && streaming)) {
+      return;
+    }
+    const rate = ctx.sampleRate;
+    const now = toFrames(ctx.currentTime, rate);
+    paged = ctx.currentTime;
+    const requests = [...strips.values()].flatMap((strip) =>
+      strip.played
+        ? pagesAhead(
+            state,
+            strip.played,
+            now,
+            toFrames(STREAM_AHEAD, rate),
+            streamedRecording,
+            rate,
+            PAGE_FRAMES
+          )
+        : []
+    );
+    wantPages(requests).catch(() => undefined);
+  };
 
   /** A sound of the project as a drum rack's pad plays it, the same each time it is asked for. */
   const padRecordings = new WeakMap<AudioSource, PadRecording>();
@@ -1027,15 +1070,18 @@ export function createArrangementPlayer(models: {
       )
         .map(({ clip, source }) => {
           const id = recordingOf(source);
-          recordings.set(id, {
-            channels: source.channels,
-            sampleRate: source.rate,
-          });
+          const file = models.streamed?.(source);
+          streaming ||= file !== undefined;
+          recordings.set(
+            id,
+            file ?? { channels: source.channels, sampleRate: source.rate }
+          );
           used.add(id);
           return playedClip(clip, id, ctx?.sampleRate ?? 48_000);
         })
         .sort((a, b) => a.start - b.start);
       strip.player.setClips(played, recordings);
+      strip.played = played;
       for (const id of recordings.keys()) {
         posted.add(id);
       }
@@ -1048,6 +1094,7 @@ export function createArrangementPlayer(models: {
         posted.delete(id);
       }
     }
+    loadPages();
   };
 
   /** The beat the speakers play now. */
@@ -1249,6 +1296,9 @@ export function createArrangementPlayer(models: {
       return;
     }
     mix();
+    if (ctx.currentTime - paged >= STREAM_EVERY) {
+      loadPages();
+    }
     const rate = ctx.sampleRate;
     const until = ctx.currentTime + AHEAD;
     if (until <= scheduled) {
@@ -1337,6 +1387,7 @@ export function createArrangementPlayer(models: {
       }
     }
     foretold = undefined;
+    loadPages();
     if (playing) {
       sleep ??= clock.wake(tick);
     } else {
@@ -1798,6 +1849,8 @@ export async function renderArrangement(
   let tick: (() => void) | undefined;
   const player = createArrangementPlayer({
     ...models,
+    // Faster than a disk fills pages: every sound is read from memory.
+    streamed: undefined,
     // From the first frame, woken by the render itself.
     clock: {
       lead: 0,

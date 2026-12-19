@@ -4,6 +4,7 @@ import { writeProject } from "@/lib/daw/project-file";
 import {
   canStore,
   pruneSamples,
+  type StoredSounds,
   saveDocument,
   saveSamples,
 } from "@/lib/daw/storage";
@@ -22,14 +23,14 @@ const sounds = (session: ArrangementSession) =>
 /**
  * Keeps the project in the browser's storage (PRJ-001): once it opens, then
  * half a second after each edit, its document, and the samples of a sound
- * that changed. `stored` are the sounds whose samples the storage already
- * holds as they are. What it says is the engine line's: saved, saving, or why
- * it cannot.
+ * that changed, in a file of their own. `stored` knows the file of each
+ * sound's samples the storage already holds. What it says is the engine
+ * line's: saved, saving, or why it cannot.
  */
 export function useAutosave(
   session: ArrangementSession,
   volume: Parameter,
-  stored: readonly string[]
+  stored: StoredSounds
 ): string {
   const [said, setSaid] = useState(
     canStore() ? "Saved" : "Not saved: this browser keeps no files for the page"
@@ -38,12 +39,6 @@ export function useAutosave(
     if (!canStore()) {
       return;
     }
-    // The samples kept, by sound: written again only once they change.
-    const written = new Map<string, readonly Float32Array[]>(
-      sounds(session)
-        .filter((sound) => stored.includes(sound.id))
-        .map((sound) => [sound.id, sound.channels])
-    );
     let timer: ReturnType<typeof setTimeout> | undefined;
     let queue = Promise.resolve();
     /** How many saves were asked for: the last one alone can say all is saved. */
@@ -51,17 +46,29 @@ export function useAutosave(
     const save = async () => {
       const writing = asked;
       const kept = sounds(session);
-      const changed = kept.filter(
-        (sound) => written.get(sound.id) !== sound.channels
+      // Samples not written as they are, once each: sounds may share them.
+      const fresh = new Map(
+        kept
+          .filter((sound) => !stored.fileOf(sound))
+          .map((sound) => [sound.channels, sound])
       );
       await Promise.all(
-        changed.map((sound) => saveSamples(sound.id, sound.channels))
+        [...fresh.values()].map(async (sound) => {
+          const file = stored.nameOf(sound.id);
+          await saveSamples(file, sound.channels);
+          stored.hold(sound, file);
+        })
       );
-      for (const sound of changed) {
-        written.set(sound.id, sound.channels);
-      }
-      await saveDocument(writeProject(session.data(), Number(volume.get())));
-      await pruneSamples(new Set(kept.map((sound) => sound.id)));
+      const samples = kept.flatMap((sound) => {
+        const path = stored.fileOf(sound);
+        return path ? [{ id: sound.id, path }] : [];
+      });
+      await saveDocument(
+        writeProject(session.data(), Number(volume.get()), samples)
+      );
+      const names = new Set(samples.map((sample) => sample.path));
+      stored.only(names);
+      await pruneSamples(names);
       // A change made meanwhile waits for its own save.
       if (writing === asked) {
         setSaid("Saved");

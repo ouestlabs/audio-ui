@@ -1,10 +1,11 @@
 /**
  * The project in the browser's private storage (PRJ-001, PRJ-002): its
  * document as JSON, and each sound's samples as they play, 32-bit floats a
- * channel after the other, so it plays again exactly as it was. One project
- * for now, in a folder of its own: what an older version kept beside it stays
- * where it was.
+ * channel after the other, so it plays again exactly as it was, a file for
+ * each version of them. One project for now, in a folder of its own: what an
+ * older version kept beside it stays where it was.
  */
+import type { AudioSource } from "@/lib/models/sources";
 
 const FOLDER = "daw";
 const DOCUMENT = "project.json";
@@ -58,9 +59,52 @@ export async function loadDocument(): Promise<string | null> {
   }
 }
 
-/** Keeps a sound's samples, its channels one after the other. */
+/** Where a file of samples is, from the root of the storage: what a stream reads. */
+export const samplesPath = (file: string): readonly string[] => [
+  FOLDER,
+  SAMPLES,
+  file,
+];
+
+/**
+ * The files of the storage that hold the samples of the project's sounds, a
+ * file for each version of them (CLP-025): an edit makes new samples, written
+ * to a new file, so a file read as it plays never changes under it. A file
+ * the document no longer names goes, and is never named again: samples back
+ * from an undo are written again.
+ */
+export function createStoredSounds() {
+  const files = new WeakMap<readonly Float32Array[], string>();
+  let kept = new Set<string>();
+  let made = 0;
+  return {
+    /** The file of a sound's samples as they are, or nothing while they are not written. */
+    fileOf: ({ channels }: Pick<AudioSource, "channels">) => {
+      const file = files.get(channels);
+      return file && kept.has(file) ? file : undefined;
+    },
+    /** Says a sound's samples, as they are, are in `file`. */
+    hold: ({ channels }: Pick<AudioSource, "channels">, file: string) => {
+      files.set(channels, file);
+      kept.add(file);
+    },
+    /** A file name for a new version of the samples of the sound `id`. */
+    nameOf: (id: string) => {
+      made += 1;
+      return `${id}~${Date.now().toString(36)}${made}`;
+    },
+    /** Lets go of every file but `names`, once the others are gone. */
+    only: (names: ReadonlySet<string>) => {
+      kept = new Set(names);
+    },
+  };
+}
+
+export type StoredSounds = ReturnType<typeof createStoredSounds>;
+
+/** Keeps a sound's samples, its channels one after the other, in `file`. */
 export async function saveSamples(
-  id: string,
+  file: string,
   channels: readonly Float32Array[]
 ): Promise<void> {
   const frames = channels[0]?.length ?? 0;
@@ -68,16 +112,16 @@ export async function saveSamples(
   for (const [index, channel] of channels.entries()) {
     all.set(channel, index * frames);
   }
-  await write(await folderOf(true, SAMPLES), id, all.buffer);
+  await write(await folderOf(true, SAMPLES), file, all.buffer);
 }
 
-/** A sound's samples, split into its `count` channels, or `null` when they are not kept. */
+/** The samples kept in `name`, split into their `count` channels, or `null` when they are not kept. */
 export async function loadSamples(
-  id: string,
+  name: string,
   count: number
 ): Promise<Float32Array[] | null> {
   try {
-    const file = await (await folderOf(false, SAMPLES)).getFileHandle(id);
+    const file = await (await folderOf(false, SAMPLES)).getFileHandle(name);
     const all = new Float32Array(await (await file.getFile()).arrayBuffer());
     const frames = Math.floor(all.length / Math.max(1, count));
     return Array.from({ length: count }, (_, index) =>
@@ -88,13 +132,14 @@ export async function loadSamples(
   }
 }
 
-/** Lets go of the samples of the sounds the project no longer has. */
+/** Lets go of the files of samples the project no longer names. */
 export async function pruneSamples(kept: ReadonlySet<string>): Promise<void> {
   try {
     const folder = await folderOf(false, SAMPLES);
     for await (const name of folder.keys()) {
       if (!kept.has(name)) {
-        await folder.removeEntry(name);
+        // A file still read as it plays stays until the next time.
+        await folder.removeEntry(name).catch(() => undefined);
       }
     }
   } catch {

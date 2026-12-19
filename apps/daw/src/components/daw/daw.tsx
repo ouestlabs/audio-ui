@@ -38,7 +38,9 @@ import { createComputerKeys, mergeNotes } from "@/lib/daw/computer-keys";
 import { canUseFolders } from "@/lib/daw/folder";
 import { layScores } from "@/lib/daw/lay";
 import { deviceAt, NEW_INSTRUMENT } from "@/lib/daw/project";
+import type { ProjectSample } from "@/lib/daw/project-file";
 import { playOn, readSettings } from "@/lib/daw/settings";
+import { createStoredSounds, samplesPath } from "@/lib/daw/storage";
 import { describeDevice } from "@/lib/device-library";
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import { createMidiInput } from "@/lib/engine/midi";
@@ -121,7 +123,10 @@ const OPEN_SHARE = 25;
 
 const PANEL_VIEWS: readonly PanelView[] = ["devices", "mixer"];
 
-const NONE: readonly string[] = [];
+const NONE: readonly ProjectSample[] = [];
+
+/** How long a sound plays at least to be streamed from its file as it plays, in seconds: a shorter one, a loop or a hit, is read from memory, at once (CLP-025). */
+const STREAMED_FROM = 60;
 
 const BY_KEYBOARD = { source: "keyboard" } as const;
 
@@ -270,8 +275,8 @@ export interface DawProps {
   onNew: () => void;
   /** A project opened from a folder, in this one's place. */
   onOpen: (opened: OpenedProject) => void;
-  /** The sounds of `initial` whose samples the browser's storage holds as they are. */
-  storedSounds?: readonly string[];
+  /** The file of each sound of `initial` whose samples the browser's storage holds as they are. */
+  storedSounds?: readonly ProjectSample[];
 }
 
 /**
@@ -354,7 +359,18 @@ export function Daw({
     made.set(mainVolume, { source: "programmatic" });
     return made;
   }, [mainVolume]);
-  const saved = useAutosave(session, volume, storedSounds);
+  // The files of the sounds' samples, made once with the session, as `initial` was kept.
+  const stored = useMemo(() => {
+    const made = createStoredSounds();
+    for (const source of session.data().sources ?? []) {
+      const kept = storedSounds.find((sample) => sample.id === source.id);
+      if (kept && source.kind === "audio") {
+        made.hold(source, kept.path);
+      }
+    }
+    return made;
+  }, [session, storedSounds]);
+  const saved = useAutosave(session, volume, stored);
   const files = useProjectFolder({ onOpen, openedIn, session, volume });
   const chains = useMemo(
     () => createDeviceChains({ describe: describeDevice, tracks }),
@@ -438,6 +454,21 @@ export function Daw({
       meter,
       sequence,
       sources,
+      // A long sound kept in the storage is read from its file as it plays (CLP-025).
+      streamed: (source) => {
+        const file = stored.fileOf(source);
+        const length = source.channels[0]?.length ?? 0;
+        return file &&
+          source.channels.length <= 2 &&
+          length >= source.rate * STREAMED_FROM
+          ? {
+              channels: source.channels.length,
+              length,
+              path: samplesPath(file),
+              sampleRate: source.rate,
+            }
+          : undefined;
+      },
       tracks,
       transport,
       volume,
@@ -448,7 +479,7 @@ export function Daw({
       played.current = undefined;
       made.dispose();
     };
-  }, [automation, meter, sequence, sources, tracks, transport, volume]);
+  }, [automation, meter, sequence, sources, stored, tracks, transport, volume]);
   // Each channel's meter reads its own track.
   useEffect(
     () =>

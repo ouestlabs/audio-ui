@@ -91,6 +91,7 @@ A recording decoded into memory takes 32-bit floats for every frame of every cha
 - **Giving it to the engine.** With `clip-player`, give it as a `StreamedSource`, `{ path, channels, length, sampleRate }`, where you would give an `AudioBuffer`. The first one played starts the loader and a pool of 512 pages of 32,768 frames (128 MB) that every streamed recording of the page shares.
 - **Pages ahead of time.** The player asks for the pages of the next 4 seconds as it plays. `cue(from)` loads, while stopped, those a play from the cursor would read first.
 - **A page not there.** It plays silence: a play that runs ahead of the disk loses sound, never time.
+- **Letting go.** `forgetRecording` closes the file of a streamed recording no clip plays any more and frees its pages, so the file can be removed.
 
 ```ts
 import type { StreamedSource } from "@/lib/clip-player";

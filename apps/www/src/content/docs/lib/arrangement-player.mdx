@@ -37,6 +37,7 @@ player.dispose();
 - A track's `devices` play in order before its fader, a rack's chains in parallel, a device switched off passed by; a return track (`kind: "return"`) is fed by every other track's send to it, after their faders, and a track naming a `group` plays into that group's track.
 - `listen(track, levels)` measures a track's output after its fader into a [levels](/docs/models/signal) model, the main output's with `null`, until the returned function runs.
 - A change to the tempo, the meter, the clips or the tracks is heard at once, round the loop too.
+- `streamed(source)` gives a sound kept in a file of the origin private file system as a `StreamedSource`, or nothing to play it from memory. It is decided the first time the sound plays. That sound is then read in pages as it plays ([streaming](/docs/lib/clip-player#streaming-long-recordings)): the player asks for the pages of the next 4 seconds while it plays, and for those a play from the cursor reads first while it is stopped. A render reads every sound from memory.
 
 A melody alone is one MIDI track holding one clip, with no automation: `createMelodyPlayer` gives the player that, from a sequence of notes, a meter and a transport.
 
