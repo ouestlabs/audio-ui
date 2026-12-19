@@ -2,22 +2,23 @@ import { cva, type VariantProps } from "class-variance-authority";
 import {
   type ComponentProps,
   type CSSProperties,
+  memo,
   type ReactNode,
   useEffect,
   useRef,
   useState,
 } from "react";
+import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
 import { scaleMarks } from "@/components/audio-ui/piano-roll/core";
+import { PianoRoll as PianoRollPrimitive } from "@/components/audio-ui/piano-roll/react";
 import {
   NOTE_HANDLE,
   pianoRollParts,
   STRETCH_HANDLE,
 } from "@/components/audio-ui/piano-roll-parts";
 import { useTimelineOptions } from "@/components/audio-ui/timeline";
-import { cn } from "@/lib/utils";
-import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
-import { PianoRoll as PianoRollPrimitive } from "@/components/audio-ui/piano-roll/react";
 import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
+import { cn } from "@/lib/utils";
 
 const pianoRollVariants = cva("", {
   defaultVariants: {
@@ -249,6 +250,30 @@ function gridLines(
   };
 }
 
+/** The grid's notes, which follow the roll alone: lines that change with the zoom draw none of them again. */
+const GridNotes = memo(() => (
+  <PianoRollPrimitive.Notes>
+    {(note) => (
+      <PianoRollPrimitive.Note
+        className={pianoRollParts["piano-roll-note"]}
+        key={note.id}
+        note={note}
+      >
+        <PianoRollPrimitive.NoteHandle
+          className={NOTE_HANDLE}
+          edge="start"
+          note={note}
+        />
+        <PianoRollPrimitive.NoteHandle
+          className={NOTE_HANDLE}
+          edge="end"
+          note={note}
+        />
+      </PianoRollPrimitive.Note>
+    )}
+  </PianoRollPrimitive.Notes>
+));
+
 /** The notes, on their rows. Anything placed on the timeline, such as a `TimelinePlayhead`, goes in `children`. */
 function PianoRollGrid({
   accentStep,
@@ -281,26 +306,7 @@ function PianoRollGrid({
         )}
       </PianoRollPrimitive.Rows>
       <PianoRollSelectionSpan />
-      <PianoRollPrimitive.Notes>
-        {(note) => (
-          <PianoRollPrimitive.Note
-            className={pianoRollParts["piano-roll-note"]}
-            key={note.id}
-            note={note}
-          >
-            <PianoRollPrimitive.NoteHandle
-              className={NOTE_HANDLE}
-              edge="start"
-              note={note}
-            />
-            <PianoRollPrimitive.NoteHandle
-              className={NOTE_HANDLE}
-              edge="end"
-              note={note}
-            />
-          </PianoRollPrimitive.Note>
-        )}
-      </PianoRollPrimitive.Notes>
+      <GridNotes />
       <PianoRollPrimitive.Marquee
         className={pianoRollParts["piano-roll-marquee"]}
       />
@@ -308,6 +314,29 @@ function PianoRollGrid({
     </PianoRollPrimitive.Grid>
   );
 }
+
+/** A lane's bars, which follow the roll alone, as the grid's notes do. */
+const VelocityBars = memo(({ level }: { level: "chance" | "velocity" }) => (
+  <PianoRollPrimitive.Notes>
+    {(note) => (
+      <PianoRollPrimitive.Velocity
+        className={pianoRollParts["piano-roll-velocity"]}
+        key={note.id}
+        level={level}
+        note={note}
+      >
+        {/* How far the velocity may stray each time it plays, above the bar or into it. */}
+        {level === "velocity" && note.deviation ? (
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 bg-primary/40"
+            style={DEVIATION_BAND}
+          />
+        ) : null}
+      </PianoRollPrimitive.Velocity>
+    )}
+  </PianoRollPrimitive.Notes>
+));
 
 type PianoRollVelocityProps = Omit<
   ComponentProps<typeof PianoRollPrimitive.VelocityLane>,
@@ -352,25 +381,7 @@ function PianoRollVelocity({
         level={level}
       />
       <PianoRollSelectionSpan />
-      <PianoRollPrimitive.Notes>
-        {(note) => (
-          <PianoRollPrimitive.Velocity
-            className={pianoRollParts["piano-roll-velocity"]}
-            key={note.id}
-            level={level}
-            note={note}
-          >
-            {/* How far the velocity may stray each time it plays, above the bar or into it. */}
-            {level === "velocity" && note.deviation ? (
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-0 bg-primary/40"
-                style={DEVIATION_BAND}
-              />
-            ) : null}
-          </PianoRollPrimitive.Velocity>
-        )}
-      </PianoRollPrimitive.Notes>
+      <VelocityBars level={level} />
       {children}
     </PianoRollPrimitive.VelocityLane>
   );

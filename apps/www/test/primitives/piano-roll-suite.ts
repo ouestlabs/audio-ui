@@ -468,6 +468,32 @@ export function pianoRollSuite(framework: string, mount: MountPianoRoll) {
       p.unmount();
     });
 
+    test("a step of a zoom stretches the notes, which a selection keeps, and they are laid out again once it rests", async () => {
+      const zoom = createSource<number | null>(20);
+      const p = await render(mount, { zoomSource: zoom });
+      const box = p.grid.querySelector<HTMLElement>("[data-lane-notes]");
+      expect(box?.style.transform).toBe("");
+      await p.act(() => zoom.set(22));
+      expect(box?.style.width).toBe("2000px");
+      expect(box?.style.transform).toBe("scaleX(1.1)");
+      const [first] = p.notes();
+      await p.act(() => {
+        for (const type of ["pointerdown", "pointerup"] as const) {
+          pointer(first as HTMLElement, type, {
+            clientX: 15,
+            clientY: 25,
+            pointerId: 1,
+          });
+        }
+      });
+      expect(first?.hasAttribute("data-selected")).toBe(true);
+      expect(box?.style.transform).toBe("scaleX(1.1)");
+      await new Promise((done) => setTimeout(done, 150));
+      expect(box?.style.transform).toBe("");
+      expect(box?.style.width).toBe("");
+      p.unmount();
+    });
+
     test("the velocity lane starts at its default height, under a named handle that takes the focus", async () => {
       const p = await render(mount);
       const handle = p.one("velocityResizeHandle");
