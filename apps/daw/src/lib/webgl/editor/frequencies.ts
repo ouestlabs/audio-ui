@@ -1,3 +1,6 @@
+/** A spectrogram's frequency axis: where a frequency sits on it. Pure, on the axes `gl-spectrogram` spaces its rows by. */
+
+/** How a spectrogram spaces its rows: by octave from 20 Hz, by mel, by auditory filter (ERB) or by hertz, up to half the sample rate. */
 export type WaveformFrequencyScale = "erb" | "lin" | "log" | "mel";
 
 /** The part of the frequency axis shown, `[low, high]` as shares of it: 0 at its floor, 1 at half the sample rate. */

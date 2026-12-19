@@ -151,12 +151,17 @@ async function savedSamples(
 /**
  * Saves the project to its folder: `<folder>.audioui`, and in `Samples/` a
  * WAV file of each sound. A sound whose file already holds the same bytes
- * keeps it, so saving again writes no copy.
+ * keeps it, so saving again writes no copy. A sound's samples are read by
+ * `samplesOf`, one sound at a time (those it holds, by default).
  */
 export async function saveToFolder(
   folder: FileSystemDirectoryHandle,
   data: ArrangementData,
-  mainVolume: number
+  mainVolume: number,
+  samplesOf: (
+    source: AudioSource
+  ) => Promise<readonly Float32Array[] | null> = (source) =>
+    Promise.resolve(source.channels ?? null)
 ): Promise<void> {
   const before = await savedSamples(folder);
   const samples = await folder.getDirectoryHandle(SAMPLES, { create: true });
@@ -168,8 +173,12 @@ export async function saveToFolder(
   const written = await sounds.reduce<Promise<ProjectSample[]>>(
     async (done, sound) => {
       const list = await done;
+      const channels = await samplesOf(sound);
+      if (!channels) {
+        return list;
+      }
       const bytes = await (
-        await encodeAudio(sound.channels, {
+        await encodeAudio(channels, {
           bitDepth: 32,
           format: "wav",
           sampleRate: sound.rate,

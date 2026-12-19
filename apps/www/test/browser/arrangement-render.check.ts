@@ -109,7 +109,7 @@ check("EXP-008: a render stops when its signal aborts", async () => {
 
 /** Two seconds of a stereo sound: a tone on the left, silence on the right. */
 const LEFT_ONLY: AudioSource = {
-  channels: [TONE.channels[0] as Float32Array, new Float32Array(RATE)],
+  channels: [TONE.channels?.[0] as Float32Array, new Float32Array(RATE)],
   id: "left",
   kind: "audio",
   name: "Left",
@@ -153,7 +153,7 @@ check(
       rate: RATE,
       to: 2,
     });
-    const recorded = LEFT_ONLY.channels[0] as Float32Array;
+    const recorded = LEFT_ONLY.channels?.[0] as Float32Array;
     const at = firstDifference(left ?? [], recorded);
     assert(at === -1, `the left channel differs at sample ${at}`);
     assert(
@@ -180,7 +180,8 @@ check(
       rate: RATE,
       to: 2,
     });
-    const louder = rms(left, 0.1, 0.9) / rms(TONE.channels[0], 0.1, 0.9);
+    const louder =
+      rms(left, 0.1, 0.9) / rms(TONE.channels?.[0] as Float32Array, 0.1, 0.9);
     assert(
       Math.abs(20 * Math.log10(louder) - 3.01) < 0.05,
       `turned left, the left side is ${20 * Math.log10(louder)} dB up`
@@ -307,7 +308,7 @@ check(
   async () => {
     const before = await returnHears(true);
     const after = await returnHears(false);
-    const tone = rms(TONE.channels[0], 0.1, 0.9);
+    const tone = rms(TONE.channels?.[0] as Float32Array, 0.1, 0.9);
     assert(
       Math.abs(before / tone - 1) < 1e-3,
       `before the fader, the return plays ${before}, the tone is ${tone}`

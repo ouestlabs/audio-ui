@@ -6,7 +6,7 @@
  * server. `PERF_SECONDS` is how long the tracks held play (600, as PRF-004
  * asks), `PERF_TRACKS` how many (8,16,32), `PERF_MODES` the warp modes of
  * PRF-008 (repitch,beats,tones), `PERF_STEM_SECONDS` how long the stems of
- * PRF-006 last (60: their samples are held in memory).
+ * PRF-006 last (708, the user's set: 4.6 GB written to the storage).
  *
  * Times are read off the audio clock: a sound scheduled at a context time is
  * heard at the page time `getOutputTimestamp` maps it to, which counts the
@@ -37,10 +37,9 @@ const WARP_MODES = (process.env.PERF_MODES ?? "repitch,beats,tones")
 const HELD_TRACKS = (process.env.PERF_TRACKS ?? "8,16,32")
   .split(",")
   .map(Number);
-const STEM_SECONDS = Number(process.env.PERF_STEM_SECONDS ?? 60);
-/** The user's longest set: how many stems, and how long, in seconds. */
+/** The user's longest set: how many stems, and how long, in seconds (11 min 48 s; shorter with `PERF_STEM_SECONDS`). */
+const STEM_SECONDS = Number(process.env.PERF_STEM_SECONDS ?? 708);
 const STEMS = 17;
-const LONGEST_SECONDS = 708;
 /** How far ahead of the press a play is scheduled, in ms: the arrangement player's `LEAD`. */
 const LEAD_MS = 20;
 const SPACES = /\s+/;
@@ -602,7 +601,7 @@ const measures: Record<string, (browser: Browser) => Promise<string[]>> = {
     ];
   },
 
-  "PRF-006: 17 stems held in memory": async () => {
+  "PRF-006: 17 stems kept in files": async () => {
     // A profile on disk, as a user's is: a context of the test keeps its storage in memory.
     const profile = await mkdtemp(`${tmpdir()}/audio-ui-perf-`);
     const context = await chromium.launchPersistentContext(profile, {
@@ -621,9 +620,8 @@ const measures: Record<string, (browser: Browser) => Promise<string[]>> = {
       await page.keyboard.press("Space");
       const fellBehind = (await underruns(page)) - before;
       const decoded = (STEMS * STEM_SECONDS * 48_000 * 2 * 4) / 2 ** 20;
-      const longest = (decoded * LONGEST_SECONDS) / STEM_SECONDS;
-      const line = `${STEMS} stems of ${STEM_SECONDS} s (${decoded.toFixed(0)} MB decoded): the page holds ${opened.toFixed(0)} MB opened, ${playing.toFixed(0)} MB playing; ${fellBehind} underruns. Held in memory, the stems of ${LONGEST_SECONDS} s would be ${longest.toFixed(0)} MB alone`;
-      assert(longest < 1536, line);
+      const line = `${STEMS} stems of ${STEM_SECONDS} s (${decoded.toFixed(0)} MB decoded): the tab holds ${opened.toFixed(0)} MB opened, ${playing.toFixed(0)} MB playing; ${fellBehind} underruns`;
+      assert(Math.max(opened, playing) < 1536, line);
       return [line];
     } finally {
       await context.close();

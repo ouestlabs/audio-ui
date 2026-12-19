@@ -4038,6 +4038,16 @@
         "summary": "An edit made to a sound, as a waveform asks it or the engine's list names it: a paste carries what it puts in, as a script of the engine."
       },
       {
+        "kind": "const",
+        "name": "LEAF",
+        "summary": "How many frames a leaf of a kept sound sums up."
+      },
+      {
+        "kind": "interface",
+        "name": "KeptSound",
+        "summary": "A sound whose samples are kept in a file, not in memory: how many channels and frames they hold, and their leaves, a channel each: the lowest and highest sample, the sum of squares and the count of every `LEAF` frames, what it is drawn and measured from."
+      },
+      {
         "kind": "interface",
         "name": "AudioSource",
         "summary": "A sound, as the engine decoded or made it."
@@ -4051,6 +4061,31 @@
         "kind": "type",
         "name": "ClipSource",
         "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "framesOf",
+        "summary": "How many frames a sound's samples hold, in memory or kept in a file."
+      },
+      {
+        "kind": "const",
+        "name": "channelCountOf",
+        "summary": "How many channels a sound's samples have, in memory or kept in a file."
+      },
+      {
+        "kind": "function",
+        "name": "leavesOf",
+        "summary": "The leaves of a channel: the lowest and highest sample, the sum of squares and the count of every `LEAF` frames."
+      },
+      {
+        "kind": "const",
+        "name": "keptOf",
+        "summary": "A sound's samples kept in a file in its place: what is known of them, made from `channels`."
+      },
+      {
+        "kind": "function",
+        "name": "peakIn",
+        "summary": "The loudest sample of a sound between two of its frames, `reads` of its samples at most, or its leaves when it is kept."
       },
       {
         "kind": "const",

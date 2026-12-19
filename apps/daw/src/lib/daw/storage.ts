@@ -5,11 +5,20 @@
  * each version of them. One project for now, in a folder of its own: what an
  * older version kept beside it stays where it was.
  */
-import type { AudioSource } from "@/lib/models/sources";
+import { type AudioSource, type KeptSound, LEAF } from "@/lib/models/sources";
 
 const FOLDER = "daw";
 const DOCUMENT = "project.json";
 const SAMPLES = "samples";
+/** A file of samples' leaves, what draws it, is beside it under this ending. */
+const LEAVES = ".leaves";
+
+/** How long a sound plays at least to be kept in its file, not in memory, and streamed from it as it plays, in seconds: a shorter one, a loop or a hit, is read from memory, at once (CLP-025). */
+const KEPT_FROM = 60;
+
+/** Whether a sound of `channels` and `frames` at `rate` stays in its file once kept there: a long one, of one or two channels. */
+export const keepsInFile = (channels: number, frames: number, rate: number) =>
+  channels <= 2 && frames >= rate * KEPT_FROM;
 
 /** Whether the browser keeps files for the page: the origin's private file system. */
 export function canStore(): boolean {
@@ -74,28 +83,41 @@ export const samplesPath = (file: string): readonly string[] => [
  * from an undo are written again.
  */
 export function createStoredSounds() {
-  const files = new WeakMap<readonly Float32Array[], string>();
-  let kept = new Set<string>();
+  const files = new WeakMap<object, string>();
+  /** Files held since the last `only`: a save that began before them does not name them yet. */
+  let recent = new Set<string>();
+  /** A sound's samples as they are: in memory, or kept in a file. */
+  const keyOf = ({ channels, kept }: Pick<AudioSource, "channels" | "kept">) =>
+    channels ?? kept;
+  let named = new Set<string>();
   let made = 0;
   return {
     /** The file of a sound's samples as they are, or nothing while they are not written. */
-    fileOf: ({ channels }: Pick<AudioSource, "channels">) => {
-      const file = files.get(channels);
-      return file && kept.has(file) ? file : undefined;
+    fileOf: (sound: Pick<AudioSource, "channels" | "kept">) => {
+      const key = keyOf(sound);
+      const file = key && files.get(key);
+      return file && named.has(file) ? file : undefined;
     },
     /** Says a sound's samples, as they are, are in `file`. */
-    hold: ({ channels }: Pick<AudioSource, "channels">, file: string) => {
-      files.set(channels, file);
-      kept.add(file);
+    hold: (sound: Pick<AudioSource, "channels" | "kept">, file: string) => {
+      const key = keyOf(sound);
+      if (key) {
+        files.set(key, file);
+        named.add(file);
+        recent.add(file);
+      }
     },
+    /** Whether `file` is one of the project's, as it is. */
+    keeps: (file: string) => named.has(file),
     /** A file name for a new version of the samples of the sound `id`. */
     nameOf: (id: string) => {
       made += 1;
       return `${id}~${Date.now().toString(36)}${made}`;
     },
-    /** Lets go of every file but `names`, once the others are gone. */
+    /** Lets go of every file but `names` and those held since the last time. */
     only: (names: ReadonlySet<string>) => {
-      kept = new Set(names);
+      named = new Set([...names, ...recent]);
+      recent = new Set();
     },
   };
 }
@@ -132,12 +154,36 @@ export async function loadSamples(
   }
 }
 
-/** Lets go of the files of samples the project no longer names. */
-export async function pruneSamples(kept: ReadonlySet<string>): Promise<void> {
+/** Keeps the leaves of a sound's samples, their channels one after the other, beside `file`. */
+export async function saveLeaves(
+  file: string,
+  leaves: readonly Float32Array[]
+): Promise<void> {
+  await saveSamples(`${file}${LEAVES}`, leaves);
+}
+
+/** What is known of the samples kept in `name`, read from the leaves beside it, or `null` when there are none. */
+export async function loadKept(
+  name: string,
+  channels: number,
+  frames: number
+): Promise<KeptSound | null> {
+  const leaves = await loadSamples(`${name}${LEAVES}`, channels);
+  return leaves && leaves[0]?.length === Math.ceil(frames / LEAF) * 4
+    ? { channels, frames, leaves }
+    : null;
+}
+
+/** Lets go of the files of samples the project no longer `keeps`, and of their leaves. */
+export async function pruneSamples(
+  keeps: (file: string) => boolean
+): Promise<void> {
   try {
     const folder = await folderOf(false, SAMPLES);
     for await (const name of folder.keys()) {
-      if (!kept.has(name)) {
+      if (
+        !keeps(name.endsWith(LEAVES) ? name.slice(0, -LEAVES.length) : name)
+      ) {
         // A file still read as it plays stays until the next time.
         await folder.removeEntry(name).catch(() => undefined);
       }

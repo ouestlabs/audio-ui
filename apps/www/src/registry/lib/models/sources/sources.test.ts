@@ -2,12 +2,19 @@ import { describe, expect, test } from "bun:test";
 import { createModelHistory } from "../history";
 import { createSequence, type Item } from "../sequence";
 import {
+  type AudioSource,
   type ClipSource,
+  channelCountOf,
   createSources,
+  framesOf,
   holdKinds,
+  keptOf,
+  LEAF,
+  leavesOf,
   lengthOf,
   loopTurns,
   notesIn,
+  peakIn,
   playedIn,
   sourcePlaceIn,
 } from ".";
@@ -391,5 +398,55 @@ describe("holdKinds", () => {
         { item: { lane: "keys", length: 1, start: 20 }, type: "add" },
       ])
     ).toMatchObject({ ok: true });
+  });
+});
+
+describe("a sound kept in a file", () => {
+  const samples = Float32Array.from({ length: 600 }, (_, index) =>
+    index === 300 ? -0.75 : 0.5
+  );
+  const kept: AudioSource = {
+    id: "stem",
+    kept: keptOf([samples, samples]),
+    kind: "audio",
+    rate: 300,
+    tempo: 120,
+  };
+
+  test("its leaves sum up every 256 frames: lowest, highest, sum of squares, count", () => {
+    const leaves = leavesOf(samples);
+    expect(leaves.length).toBe(3 * 4);
+    expect([...leaves.slice(0, 4)]).toEqual([0.5, 0.5, 0.25 * LEAF, LEAF]);
+    expect(leaves[4]).toBe(-0.75);
+    // The last leaf holds what is left.
+    expect(leaves[11]).toBe(600 - 2 * LEAF);
+  });
+
+  test("it is as long as its samples, read from what is known of them", () => {
+    expect(framesOf(kept)).toBe(600);
+    expect(channelCountOf(kept)).toBe(2);
+    expect(lengthOf(kept)).toBe(4);
+    expect(peakIn(kept, 0, 256)).toBe(0.5);
+    expect(peakIn(kept, 256, 600)).toBe(0.75);
+  });
+
+  test("its samples are read through `load`; samples given in memory take its place", async () => {
+    const sequence = createSequence(
+      { id: "a", kind: "clips", label: "A", lanes: [], length: 8, step: 1 },
+      { items: [] }
+    );
+    const sources = createSources({
+      initial: [kept],
+      load: (source) =>
+        Promise.resolve(source.id === "stem" ? [samples, samples] : null),
+      sequence,
+    });
+    expect(await sources.samples("stem")).toEqual([samples, samples]);
+    expect(await sources.samples("none")).toBeNull();
+    sources.setSound("stem", { channels: [samples] });
+    const now = sources.source("stem") as AudioSource;
+    expect(now.channels).toEqual([samples]);
+    expect(now).not.toHaveProperty("kept");
+    expect(await sources.samples("stem")).toEqual([samples]);
   });
 });

@@ -37,7 +37,7 @@ player.dispose();
 - A track's `devices` play in order before its fader, a rack's chains in parallel, a device switched off passed by; a return track (`kind: "return"`) is fed by every other track's send to it, after their faders, and a track naming a `group` plays into that group's track.
 - `listen(track, levels)` measures a track's output after its fader into a [levels](/docs/models/signal) model, the main output's with `null`, until the returned function runs.
 - A change to the tempo, the meter, the clips or the tracks is heard at once, round the loop too.
-- `streamed(source)` gives a sound kept in a file of the origin private file system as a `StreamedSource`, or nothing to play it from memory. It is decided the first time the sound plays. That sound is then read in pages as it plays ([streaming](/docs/lib/clip-player#streaming-long-recordings)): the player asks for the pages of the next 4 seconds while it plays, and for those a play from the cursor reads first while it is stopped. A render reads every sound from memory.
+- `streamed(source)` gives a sound kept in a file of the origin private file system as a `StreamedSource`, or nothing to play it from memory. It is decided the first time the sound plays. That sound is then read in pages as it plays ([streaming](/docs/lib/clip-player#streaming-long-recordings)): the player asks for the pages of the next 4 seconds while it plays, and for those a play from the cursor reads first while it is stopped. A sound with no samples in memory (`kept`, see [sources](/docs/models/sources#a-sound-kept-in-a-file)) plays only through `streamed`. `pagesLoaded()` resolves once the pages asked for are read.
 
 A melody alone is one MIDI track holding one clip, with no automation: `createMelodyPlayer` gives the player that, from a sequence of notes, a meter and a transport.
 
@@ -63,6 +63,7 @@ const channels = await renderArrangement(
 
 - It plays the stretch from `from` to `to`, in beats, into an `OfflineAudioContext`, without the loop or the metronome: an effect's tail is cut where the stretch ends.
 - It starts once every clip player has heard of the play and every instrument's and device's engine is in the graph (the player's `ready()`), so a short render never comes out silent.
+- A sound held in memory is read from memory. A sound kept in a file is streamed through the `streamed` given in the models: the render stops every 40 steps until the pages ahead are read.
 - `signal` stops it, the promise rejected with the signal's reason.
 - A play is heard from its very first moment: the transport waits where it begins for the time the speakers take to play it, about 50 ms, and the first time for the page's audio to be ready (`transport.hold`). A play after a count-in starts on the beat it counted.
 - The player keeps time by its `clock`: the page's starts a play 20 ms ahead, so every player hears of it first, and wakes the scheduler every 25 ms, which tells the notes 200 ms ahead: a task that keeps the page busy longer than that makes the notes after it late, and a note put just ahead of the playhead is heard from the next time round; a render's starts on the first frame and is woken every 25 ms of the render's own time.

@@ -1,3 +1,6 @@
+/** How the wave is filled, as audio.js's view draws it over `gl-waveform`: three densities, the RMS band, or one solid shade. Pure. */
+
+/** A fill: `gl-waveform`'s generalized normal at β 2 (density), 1 (cloud) or 4 (body), its RMS band, or the peaks alone in one shade (flat). */
 export type WaveformFill = "body" | "cloud" | "density" | "flat" | "rms";
 
 /** What each fill sets on `gl-waveform`: its `density`, and its `rms`, `null` for its own band and `false` for none. As audio.js's render.js sets them. */

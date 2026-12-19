@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createClipView } from "@/models/clip-view";
 import { createModelHistory } from "@/models/history";
 import { createSequence, type Item } from "@/models/sequence";
-import { type AudioSource, createSources } from "@/models/sources";
+import { type AudioSource, createSources, keptOf } from "@/models/sources";
 import {
   type ClipEngine,
   createClipEditor,
@@ -14,8 +14,9 @@ import type { WaveformEdit } from "@/registry/primitives/waveform/core";
 
 /** Four seconds at a thousand samples a second, counted at 120 bpm: eight beats. */
 const RATE = 1000;
+const CHANNELS = [new Float32Array(4 * RATE)];
 const BEAT: AudioSource = {
-  channels: [new Float32Array(4 * RATE)],
+  channels: CHANNELS,
   id: "beat",
   kind: "audio",
   rate: RATE,
@@ -99,7 +100,7 @@ const removed = (from: number, to: number) =>
   }) as WaveformEdit;
 
 const samplesOf = (source: unknown) =>
-  (source as AudioSource).channels[0]?.length;
+  (source as AudioSource).channels?.[0]?.length;
 
 describe("createClipEditor", () => {
   test("shows the audio clip shown's sound in seconds, the stretch it plays and what is found in it", () => {
@@ -124,7 +125,7 @@ describe("createClipEditor", () => {
     expect(scripts[0]).toContain(".remove({ at: 1, d: 1");
     // The sound is opened by name, its samples where the engine reads them.
     expect(scripts[0]).toStartWith("audio('beat.wav')");
-    expect(editor.names["beat.wav"]?.channels).toBe(BEAT.channels);
+    expect(editor.names["beat.wav"]?.channels).toBe(CHANNELS);
     expect(samplesOf(sources.source("beat"))).toBe(3 * RATE);
     expect(sources.source("beat")).toMatchObject({
       edits: [{ type: "remove" }],
@@ -195,6 +196,69 @@ describe("createClipEditor", () => {
       to: 2,
       type: "length",
     });
+  });
+
+  test("a sound kept in a file is read once shown, and an edit holds its samples in memory", async () => {
+    const sequence = createSequence(
+      {
+        id: "arrangement",
+        kind: "clips",
+        label: "Arrangement",
+        lanes: [{ id: "drums", label: "Drums" }],
+        length: 32,
+        step: 0.25,
+      },
+      {
+        items: [
+          {
+            id: "beat",
+            lane: "drums",
+            length: 8,
+            name: "Beat",
+            source: "beat",
+            start: 0,
+          },
+        ],
+      }
+    );
+    const history = createModelHistory();
+    const reads: string[] = [];
+    const { channels: _channels, ...rest } = BEAT;
+    const sources = createSources({
+      batch: history.batch,
+      initial: [{ ...rest, kept: keptOf(CHANNELS) }],
+      load: (source) => {
+        reads.push(source.id);
+        return Promise.resolve(CHANNELS);
+      },
+      sequence,
+    });
+    history.track(sequence);
+    history.track(sources);
+    const clipView = createClipView({
+      batch: history.batch,
+      sequence,
+      sources,
+    });
+    const editor = createClipEditor({
+      batch: history.batch,
+      clipView,
+      sequence,
+      sources,
+    });
+    clipView.open("Beat");
+    // Shown, its samples are read: none drawn until they are in.
+    expect(editor.sound()).toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(editor.sound()?.channels).toBe(CHANNELS);
+    expect(reads).toEqual(["beat"]);
+    editor.connect(fakeEngine().engine);
+    expect(await editor.ask(removed(1, 2), "agent")).toMatchObject({
+      ok: true,
+    });
+    const edited = sources.source("beat") as AudioSource;
+    expect(samplesOf(edited)).toBe(3 * RATE);
+    expect(edited).not.toHaveProperty("kept");
   });
 
   test("a sound another clip plays too is copied for the clip edited, in the same step", async () => {

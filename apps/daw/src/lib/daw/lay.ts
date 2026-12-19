@@ -56,11 +56,12 @@ function layClip(
   at: number,
   origin: ChangeOrigin
 ) {
+  // The song first grows to hold it: a clip past its end is refused.
+  lengthenTo(session.meter, at + clip.length, origin);
   session.sequence.edit(
     [{ item: { ...clip, lane: track, start: at }, type: "add" }],
     origin
   );
-  lengthenTo(session.meter, at + clip.length, origin);
 }
 
 /** A sound decoded: its channels, and the name of the file it came from. */
@@ -68,6 +69,9 @@ export interface Decoded {
   channels: Float32Array[];
   name: string;
 }
+
+/** A sound to lay: its samples decoded, or kept in a file once they were (CLP-025). */
+export type Laid = Pick<AudioSource, "channels" | "kept"> & { name: string };
 
 /**
  * How a sound plays in the song: in time, in Beats from its first beat, when
@@ -131,7 +135,7 @@ export function laySoundOnPad(
 /** A sound of the project, and its clip from `at` on `track`; what the clip lasts, in beats. */
 export function laySound(
   session: ArrangementSession,
-  sound: Decoded,
+  { name, ...samples }: Laid,
   track: string,
   at: number,
   rate: number,
@@ -140,10 +144,10 @@ export function laySound(
 ): number {
   const { offset, warp, ...counted } = timing;
   const source: AudioSource = {
-    channels: sound.channels,
+    ...samples,
     id: shortId("sound"),
     kind: "audio",
-    name: sound.name,
+    name,
     rate,
     ...counted,
   };
@@ -153,7 +157,7 @@ export function laySound(
     session,
     {
       length,
-      name: sound.name,
+      name,
       source: source.id,
       ...(offset > 0 ? { offset } : {}),
       ...(warp ? { warp } : {}),

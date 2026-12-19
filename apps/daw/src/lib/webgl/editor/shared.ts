@@ -16,10 +16,12 @@ import {
 
 /** A stretch of a sound drawn on a canvas of its own: which sound, which seconds of it, and where, in CSS px from the canvas's left. */
 export interface WaveformStretch {
-  /** The sound's samples, a channel each: kept by identity, so a sound drawn again is not read again. */
+  /** The sound's samples, a channel each: kept by identity, so a sound drawn again is not read again. None for a sound drawn from its `leaves`. */
   channels: WaveformChannels;
   /** Seconds of the sound, from and to. */
   from: number;
+  /** In place of its samples, those of a sound not held in memory: a channel each, the lowest and highest sample, the sum of squares and the count of every 256 frames. */
+  leaves?: readonly Float32Array[];
   left: number;
   /** Samples a second. */
   rate: number;
@@ -74,7 +76,8 @@ export function createSharedWaveform(
     })
     .catch(() => undefined);
 
-  const waveOf = (channel: ArrayLike<number>) => {
+  /** A channel's wave, made from its samples, or from its leaves with `leaves`. */
+  const waveOf = (channel: ArrayLike<number>, leaves = false) => {
     const made = waves.get(channel);
     if (made) {
       return made;
@@ -82,18 +85,29 @@ export function createSharedWaveform(
     if (!Lane) {
       return;
     }
+    const data = leaves ? {} : { data: channel };
     let wave: Waveform;
     if (gl) {
-      wave = new Lane(gl, { data: channel });
+      wave = new Lane(gl, data);
     } else {
       canvas ??= document.createElement("canvas");
-      wave = new Lane(canvas, { data: channel });
+      wave = new Lane(canvas, data);
       ({ gl } = wave);
+    }
+    if (leaves) {
+      wave.peaks(channel);
     }
     waves.set(channel, wave);
     return wave;
   };
+  /** What a stretch is drawn from, a channel each: its samples, or its leaves. */
+  const lanesOf = (stretch: WaveformStretch) =>
+    stretch.leaves ?? stretch.channels;
   const tintsOf = (stretch: WaveformStretch) => {
+    // Coloured by frequency from its samples only.
+    if (stretch.leaves) {
+      return;
+    }
     if (tints.has(stretch.channels)) {
       return tints.get(stretch.channels);
     }
@@ -112,12 +126,13 @@ export function createSharedWaveform(
   ) => {
     const text = getComputedStyle(target).color;
     const ground = groundOf(target);
-    const count = stretch.channels.length;
+    const lanes = lanesOf(stretch);
+    const count = lanes.length;
     const merged = look.lanes === "one" && count > 1;
     const rows = laneRows(height, merged ? 1 : count);
     const inks = merged ? channelInks(target, count, rgbaOf(text)) : [];
-    stretch.channels.forEach((channel, index) => {
-      const wave = waveOf(channel);
+    lanes.forEach((channel, index) => {
+      const wave = waveOf(channel, Boolean(stretch.leaves));
       const row = rows[merged ? 0 : index];
       if (!(wave && row)) {
         return;
@@ -185,7 +200,8 @@ export function createSharedWaveform(
       const ratio = window.devicePixelRatio || 1;
       const height = target.height / ratio;
       for (const stretch of stretches) {
-        const first = stretch.channels[0] && waveOf(stretch.channels[0]);
+        const [lane] = lanesOf(stretch);
+        const first = lane && waveOf(lane, Boolean(stretch.leaves));
         if (!(first && canvas && gl) || stretch.width * ratio < 1) {
           continue;
         }

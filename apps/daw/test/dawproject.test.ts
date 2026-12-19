@@ -335,7 +335,7 @@ describe("PRJ-008 DAWproject", () => {
     expect(report).toContain("The loop left out: the format has none");
     const back = await importDawproject(file, wavContext, parse);
     const sound = back.data.sources?.find((source) => source.kind === "audio");
-    expect(sound?.kind === "audio" && sound.channels[0]?.length).toBe(48_000);
+    expect(sound?.kind === "audio" && sound.channels?.[0]?.length).toBe(48_000);
     expect(sound?.kind === "audio" && sound.tempo).toBe(100);
     expect(back.data.clips).toHaveLength(2);
     expect(back.mainVolume).toBe(-3);

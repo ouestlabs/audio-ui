@@ -149,6 +149,8 @@ describe("PRJ-006 and PRJ-007 a project folder of the disk", () => {
       },
     ]);
     const take = opened.data.sources?.[0];
-    expect(take?.kind === "audio" ? take.channels[0]?.length : 0).toBe(48_000);
+    expect(take?.kind === "audio" ? take.channels?.[0]?.length : 0).toBe(
+      48_000
+    );
   });
 });

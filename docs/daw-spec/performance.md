@@ -37,8 +37,8 @@ Measured: 64.4 s, 2.8 times faster than real time; the previous version took 41.
 ### PRF-006 Memory
 The user's longest set, 17 stereo stems of 11 min 48 s at 48 kHz, plays whole under 1.5 GB for the tab.
 Measure: `apps/daw/test/perf/run.ts "PRF-006"`: 17 stems of `PERF_STEM_SECONDS` each, in a profile on disk (a context of the test keeps its storage in memory), then the resident memory of the tab's process opened, and while it plays.
-Measured on stems of 60 s (374 MB decoded): 671 MB opened, 757 MB playing, no underrun. The samples are held decoded in memory, so the stems of 11 min 48 s would be 4.4 GB alone.
-Status: not met, until the recordings are streamed (CLP-025, #999). The previous version, which streamed them, held 495 to 525 MB.
+Measured: stems of 60 s (374 MB decoded), 335 MB opened, 484 MB playing; stems of 120 s (747 MB decoded), 349 MB opened, 524 MB playing; no underrun. Each stem is kept in its file and streamed (CLP-025), so the tab grows by its leaves alone, about 4 MB a stem of 11 min 48 s; before, the samples were held decoded in memory, 671 MB opened and 757 MB playing for the stems of 60 s. The whole set, 4.6 GB written to the storage, waits for a machine with room for it.
+Status: met on the stems measured (#999). The previous version held 495 to 525 MB.
 
 ### PRF-007 The interface keeps up
 During playback with N tracks, the page draws at the display's rate: no task longer than 50 ms, and meters and playhead move without React rendering on each frame.

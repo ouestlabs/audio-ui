@@ -110,6 +110,8 @@ const TICK = 25;
 /** How far ahead the pages of streamed recordings are loaded, and how often that is asked, in seconds. */
 const STREAM_AHEAD = 4;
 const STREAM_EVERY = 0.25;
+/** How many of a render's steps go by between two waits for its pages: a second of 25 ms steps. */
+const PAGED_EVERY = 40;
 /**
  * How the player keeps time with its audio: how far ahead of the audio's
  * time a play starts, and what wakes its scheduler while it plays. The page's
@@ -559,9 +561,9 @@ export function createArrangementPlayer(models: {
    * soonest first: playing, from the playhead on; stopped, from where a play
    * would start.
    */
-  const loadPages = () => {
+  const loadPages = (): Promise<void> => {
     if (!(ctx && streaming)) {
-      return;
+      return Promise.resolve();
     }
     const rate = ctx.sampleRate;
     const now = toFrames(ctx.currentTime, rate);
@@ -579,14 +581,15 @@ export function createArrangementPlayer(models: {
           )
         : []
     );
-    wantPages(requests).catch(() => undefined);
+    return wantPages(requests).catch(() => undefined);
   };
 
   /** A sound of the project as a drum rack's pad plays it, the same each time it is asked for. */
   const padRecordings = new WeakMap<AudioSource, PadRecording>();
   const padRecording = (id: string) => {
     const source = sources.source(id);
-    if (source?.kind !== "audio") {
+    // A pad plays from memory: a sound kept in a file is silent there.
+    if (!(source?.kind === "audio" && source.channels)) {
       return;
     }
     let found = padRecordings.get(source);
@@ -598,7 +601,7 @@ export function createArrangementPlayer(models: {
   };
 
   const recordingOf = (source: AudioSource) => {
-    const key = source.channels[0] ?? source;
+    const key = source.channels?.[0] ?? source.kept ?? source;
     let id = recordingIds.get(key);
     if (!id) {
       made += 1;
@@ -1068,16 +1071,22 @@ export function createArrangementPlayer(models: {
         sources.source,
         time
       )
-        .map(({ clip, source }) => {
+        .flatMap(({ clip, source }) => {
           const id = recordingOf(source);
           const file = models.streamed?.(source);
           streaming ||= file !== undefined;
-          recordings.set(
-            id,
-            file ?? { channels: source.channels, sampleRate: source.rate }
-          );
+          // A sound kept in a file and not streamed has nothing to play.
+          const recording =
+            file ??
+            (source.channels
+              ? { channels: source.channels, sampleRate: source.rate }
+              : undefined);
+          if (!recording) {
+            return [];
+          }
+          recordings.set(id, recording);
           used.add(id);
-          return playedClip(clip, id, ctx?.sampleRate ?? 48_000);
+          return [playedClip(clip, id, ctx?.sampleRate ?? 48_000)];
         })
         .sort((a, b) => a.start - b.start);
       strip.player.setClips(played, recordings);
@@ -1780,7 +1789,16 @@ export function createArrangementPlayer(models: {
     );
   };
 
-  return { dispose, listen, monitor, monitorInput, ready, setInstrument };
+  return {
+    dispose,
+    listen,
+    monitor,
+    monitorInput,
+    /** Resolves once the pages of streamed recordings the next 4 seconds read are loaded: what a render waits for as it goes. */
+    pagesLoaded: loadPages,
+    ready,
+    setInstrument,
+  };
 }
 
 /** What renders an arrangement: the player's models, a transport whose state alone is read, and no context or clock, which the render makes. */
@@ -1849,8 +1867,9 @@ export async function renderArrangement(
   let tick: (() => void) | undefined;
   const player = createArrangementPlayer({
     ...models,
-    // Faster than a disk fills pages: every sound is read from memory.
-    streamed: undefined,
+    // Faster than a disk fills pages: a sound in memory is read from there, one kept in a file streamed, waited for as the render goes.
+    streamed: (source) =>
+      source.channels ? undefined : models.streamed?.(source),
     // From the first frame, woken by the render itself.
     clock: {
       lead: 0,
@@ -1877,18 +1896,24 @@ export async function renderArrangement(
       });
     }
     await player.ready();
+    await player.pagesLoaded();
     signal?.throwIfAborted();
     const step = TICK / 1000;
-    for (let at = step; at < seconds; at += step) {
+    for (let at = step, count = 1; at < seconds; at += step, count += 1) {
       const done = at / seconds;
+      // Each second, the pages of the seconds after it: those of the second to come are in.
+      const paging = count % PAGED_EVERY === 0;
       offline
         .suspend(at)
-        .then(() => {
+        .then(async () => {
           // Stopped, it stays suspended: nothing more is made.
           if (signal?.aborted) {
             return;
           }
           tick?.();
+          if (paging) {
+            await player.pagesLoaded();
+          }
           onProgress?.(done);
           return offline.resume();
         })

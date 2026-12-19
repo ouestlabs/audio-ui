@@ -2,13 +2,15 @@ import { describe, expect, test } from "bun:test";
 import type { ArrangementData } from "@/lib/arrangement-session";
 import { newProject } from "@/lib/daw/project";
 import { openSources, readProject, writeProject } from "@/lib/daw/project-file";
-import type { AudioSource } from "@/lib/models/sources";
+import { type AudioSource, keptOf } from "@/lib/models/sources";
+
+const CHANNELS = [
+  new Float32Array([0.5, -0.5, 0.25]),
+  new Float32Array([0.125, 0.25, 0.375]),
+];
 
 const KICK: AudioSource = {
-  channels: [
-    new Float32Array([0.5, -0.5, 0.25]),
-    new Float32Array([0.125, 0.25, 0.375]),
-  ],
+  channels: CHANNELS,
   id: "kick",
   kind: "audio",
   name: "Kick",
@@ -26,7 +28,7 @@ const DATA: ArrangementData = {
 
 const keptSamples = async (id: string, count: number) =>
   id === "kick" && count === 2
-    ? KICK.channels.map((channel) => channel.slice())
+    ? CHANNELS.map((channel) => channel.slice())
     : null;
 
 describe("PRJ-001 a project as a document", () => {
@@ -62,6 +64,34 @@ describe("PRJ-001 a project as a document", () => {
       new Float32Array(3),
       new Float32Array(3),
     ]);
+  });
+
+  test("a sound kept in a file is written as it was and opens kept, its samples not read (CLP-025)", async () => {
+    const kept = keptOf(CHANNELS);
+    const text = writeProject(
+      { ...DATA, sources: [{ ...KICK, channels: undefined, kept }] },
+      0
+    );
+    expect(text).not.toContain("leaves");
+    const document = readProject(text);
+    expect(document.data.sources).toContainEqual(
+      expect.objectContaining({ channels: 2, frames: 3, id: "kick" })
+    );
+    const read: string[] = [];
+    const { sources } = await openSources(
+      document.data.sources,
+      (id) => {
+        read.push(id);
+        return Promise.resolve(null);
+      },
+      ({ channels, frames }) => Promise.resolve({ ...kept, channels, frames })
+    );
+    expect(read).toEqual([]);
+    const opened = sources.find((source) => source.id === "kick");
+    expect(opened?.kind === "audio" && opened.channels).toBeUndefined();
+    expect(opened?.kind === "audio" && opened.kept?.leaves).toEqual(
+      kept.leaves
+    );
   });
 
   test("a file of another kind or version is refused, saying why", () => {

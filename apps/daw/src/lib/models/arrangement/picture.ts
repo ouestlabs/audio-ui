@@ -8,7 +8,7 @@ import {
   type TimeMap,
 } from "../player/playback";
 import type { Item } from "../sequence";
-import type { Sources } from "../sources";
+import { peakIn, type Sources } from "../sources";
 import { playedLane, type Track } from "../tracks";
 
 /** A track as an agent reads it in the window: its name and kind, whether it is heard, its clips there and how loud it is across it. */
@@ -89,17 +89,13 @@ function loudestIn(heard: HeardClip, from: number, to: number) {
   }
   const a = sourceAt(heard, offset + first - start);
   const b = sourceAt(heard, offset + last - start);
-  const { channels, rate } = heard.source;
-  const size = channels[0]?.length ?? 0;
-  const low = Math.max(0, Math.floor(Math.min(a, b) * rate));
-  const high = Math.min(size, Math.ceil(Math.max(a, b) * rate));
-  const step = Math.max(1, Math.floor((high - low) / SAMPLES_READ));
-  let peak = 0;
-  for (const samples of channels) {
-    for (let index = low; index < high; index += step) {
-      peak = Math.max(peak, Math.abs(samples[index] ?? 0));
-    }
-  }
+  const { rate } = heard.source;
+  const peak = peakIn(
+    heard.source,
+    Math.min(a, b) * rate,
+    Math.max(a, b) * rate,
+    SAMPLES_READ
+  );
   return peak * fadedAt(heard, (first + last) / 2);
 }
 

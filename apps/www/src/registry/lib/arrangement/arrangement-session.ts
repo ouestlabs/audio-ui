@@ -81,6 +81,8 @@ export function createArrangementSession(options: {
   notes: RecordingOptions["notes"];
   /** The parameters every track's automation can be of: a track's own come after. */
   parameters?: readonly ParameterDescriptor[];
+  /** Reads the samples of a sound kept in a file, not in memory (`AudioSource.kept`). */
+  load?: Parameters<typeof createSources>[0]["load"];
   /** How a note played or edited in the clip view is heard: through its track, as a key played live. */
   play?: Parameters<typeof createClipView>[0]["play"];
   /** Whether a MIDI track with no instrument has no output: no volume, pan or sends, their values kept (MIX-024). @default false */
@@ -179,6 +181,7 @@ export function createArrangementSession(options: {
   const sources = createSources({
     batch: history.batch,
     initial: data.sources,
+    load: options.load,
     places: meter,
     sequence,
   });
