@@ -51,7 +51,7 @@ import {
   saveLeaves,
   saveSamples,
 } from "@/lib/daw/storage";
-import { describeDevice } from "@/lib/device-library";
+import { describeDevice, libraryDevice } from "@/lib/device-library";
 import { drumKit } from "@/lib/drum-kit";
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import { createMidiInput } from "@/lib/engine/midi";
@@ -498,6 +498,7 @@ export function Daw({
   const renderModels = useMemo(
     () => ({
       automation,
+      devices: libraryDevice,
       meter,
       sequence,
       sources,
@@ -554,6 +555,7 @@ export function Daw({
     const made = createArrangementPlayer({
       automation,
       context: () => webAudio.getContext(),
+      devices: libraryDevice,
       // A MIDI track with no instrument plays nothing (MIX-024).
       instrument: null,
       meter,

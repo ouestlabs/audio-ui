@@ -210,10 +210,9 @@ const items: RegistryItem[] = [
   libItem("arrangement-player", {
     categories: ["lib", "audio", "timeline"],
     description:
-      "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on the instrument at the head of its chain (a drum rack, an instrument rack, an instrument of the library) or else an instrument of the registry, every track through its devices and racks, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; keys and an input played live on the tracks; each track's levels measured on request",
+      "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on the instrument at the head of its chain (a drum rack, an instrument rack, an instrument among the devices it is given) or else an instrument of the registry, every track through its devices and racks, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; keys and an input played live on the tracks; each track's levels measured on request",
     registryDependencies: [
       "@audio-ui/clip-player",
-      "@audio-ui/device-library",
       "@audio-ui/drum-rack",
       "@audio-ui/drum-synth-device",
       "@audio-ui/drum-synthesis",

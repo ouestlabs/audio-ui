@@ -71,6 +71,12 @@ export function playableDevice<
 /** Finds a device by the id a track device stores: in the whole library (`libraryDevice`), or among the few a host plays, so it installs only those. */
 export type FindDevice = (id: string) => PlayableDevice | undefined;
 
+/** Finds among `devices` alone, by their ids: what a host passes for the few devices it plays, so it installs none of the others. */
+export function deviceFinder(devices: readonly PlayableDevice[]): FindDevice {
+  const byId = new Map(devices.map((each) => [each.device.id, each]));
+  return (id) => byId.get(id);
+}
+
 /** The chains a solo lets through: the soloed ones, or all of them while none is. */
 export function heardChains(chains: readonly RackChain[]): Set<string> {
   const soloed = chains.filter((chain) => chain.mix?.soloed);

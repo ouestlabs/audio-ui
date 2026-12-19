@@ -11,11 +11,13 @@ description: "Plays an arrangement's models as the transport goes: each audio tr
 
 ```ts
 import { createArrangementPlayer } from "@/lib/arrangement-player";
+import { libraryDevice } from "@/lib/device-library";
 import { webAudio } from "@/lib/web-audio";
 
 const player = createArrangementPlayer({
   automation,
   context: () => webAudio.getContext(), // the page's one context
+  devices: libraryDevice, // what the tracks' chains can play, by id
   meter,
   sequence,
   sources,
@@ -30,7 +32,8 @@ player.setInstrument("organ"); // what the MIDI tracks play through, from now on
 player.dispose();
 ```
 
-- Each audio track's clips play through `clip-player`. A MIDI track's notes play through the instrument at the head of its [chain](/docs/models/chain): a drum rack, its pads each a note; an instrument rack, its chains in layers; an instrument of the library, a voice per note. A MIDI track with none plays through `keys-instrument` (the electric piano unless told), or nothing with `instrument: null`.
+- `devices` finds the devices the tracks' chains play by the id each stores: `libraryDevice` of the [device library](/docs/lib/device-library) for any of them, or `deviceFinder([playableDevice(reverbDevice, createReverbEngine)])` of [`rack`](/docs/lib/rack) for the few a page plays, so it installs only those. A device it does not find is passed by.
+- Each audio track's clips play through `clip-player`. A MIDI track's notes play through the instrument at the head of its [chain](/docs/models/chain): a drum rack, its pads each a note; an instrument rack, its chains in layers; an instrument it finds, a voice per note. A MIDI track with none plays through `keys-instrument` (the electric piano unless told), or nothing with `instrument: null`.
 - Every track goes through its low-pass, gain, pan and room send as its automation, mute and solo say, gliding there. A parameter of its devices, or a rack's macro, that has a line plays where the line stands, read every 25 ms and smoothed by the device, in a render too.
 - `monitorInput(node, tracks)` plays a node of the same context, a microphone, on audio tracks, through their devices and faders, the transport stopped or playing. [`record-input`](/docs/lib/record-input) binds it to the armed tracks.
 - With the transport's metronome on, a click a beat; before a recording, the count-in's clicks, the metronome on or off.
@@ -50,7 +53,7 @@ import { renderArrangement } from "@/lib/arrangement-player";
 
 const stop = new AbortController();
 const channels = await renderArrangement(
-  { automation, meter, sequence, sources, tracks, transport, volume },
+  { automation, devices, meter, sequence, sources, tracks, transport, volume },
   {
     from: 0, // beats
     onProgress: (done) => console.log(done), // 0 to 1

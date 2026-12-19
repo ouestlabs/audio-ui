@@ -1,7 +1,7 @@
 [
   {
     "dependencies": [],
-    "description": "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on the instrument at the head of its chain (a drum rack, an instrument rack, an instrument of the library) or else an instrument of the registry, every track through its devices and racks, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; keys and an input played live on the tracks; each track's levels measured on request",
+    "description": "Plays an arrangement's models as the transport goes: each audio track's clips through the clip player, each MIDI track's notes on the instrument at the head of its chain (a drum rack, an instrument rack, an instrument among the devices it is given) or else an instrument of the registry, every track through its devices and racks, low-pass, gain, pan and room as its automation, mute and solo say, its sends into the return tracks and a group's tracks into the group, the metronome and the count-in, into one output with a limiter; keys and an input played live on the tracks; each track's levels measured on request",
     "exports": [
       {
         "kind": "interface",
@@ -42,7 +42,6 @@
     "name": "arrangement-player",
     "registryDependencies": [
       "clip-player",
-      "device-library",
       "drum-rack",
       "drum-synth-device",
       "drum-synthesis",
@@ -1117,10 +1116,8 @@
       "wave-shaper-engine"
     ],
     "usedBy": [
-      "arrangement-player",
       "block-device-browser",
       "block-device-chain",
-      "block-mixer",
       "block-step-sequencer",
       "track-chain"
     ]
@@ -2081,6 +2078,11 @@
       },
       {
         "kind": "function",
+        "name": "deviceFinder",
+        "summary": "Finds among `devices` alone, by their ids: what a host passes for the few devices it plays, so it installs none of the others."
+      },
+      {
+        "kind": "function",
         "name": "heardChains",
         "summary": "The chains a solo lets through: the soloed ones, or all of them while none is."
       },
@@ -2129,6 +2131,7 @@
     "registryDependencies": [],
     "usedBy": [
       "arrangement-player",
+      "block-mixer",
       "device-library",
       "drum-machine-sound",
       "drum-rack",
