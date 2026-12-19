@@ -467,17 +467,92 @@ const laneStyle = (api: PianoRollApi) => {
   };
 };
 
+/** What a lane finds the box of its notes by. */
+const NOTES_ATTRIBUTE = "data-lane-notes";
+
+/** How long the notes stay stretched after the last step of a zoom, in ms. */
+const ZOOM_REST = 120;
+
+/** How far the grid's notes are stretched, or drawn in, before they are laid out again: past it their borders show it. */
+const NOTES_STRETCH = 1.5;
+
+/** The same for a lane's bars, all of one width, which shows it sooner. */
+const BARS_STRETCH = 1.15;
+
+/**
+ * Takes a lane's notes through a zoom. A step lays none of them out: it
+ * stretches the box they are in, and they are laid out again once the zoom
+ * rests, or has stretched them by `most`. The box is looked for each time: a
+ * part drawn in several lanes binds in one alone.
+ */
+function stretchNotes(
+  lane: HTMLElement,
+  { latest }: PianoRollApi,
+  most: number
+) {
+  /** The zoom the notes are laid out at. */
+  let drawn = latest().zoom;
+  let rest: ReturnType<typeof setTimeout> | undefined;
+  let seen = drawn;
+  const place = () => {
+    const { duration, zoom } = latest();
+    const box = lane.querySelector<HTMLElement>(`[${NOTES_ATTRIBUTE}]`);
+    const by = zoom === null || drawn === null ? 1 : zoom / drawn;
+    if (!box) {
+      return;
+    }
+    // Stretched, the box is as wide as the time was and its notes take their unit from it; else it covers the lane and they take the lane's. Read back from the element, which a render may have written over.
+    const stretched = by !== 1 && drawn !== null;
+    const style = {
+      [UNIT_PROPERTY]: stretched ? unitLength(null, duration, 0) : "",
+      transform: stretched ? `scaleX(${by})` : "",
+      width: stretched ? `${duration * (drawn ?? 0)}px` : "",
+    };
+    for (const [name, value] of Object.entries(style)) {
+      if (box.style.getPropertyValue(name) !== value) {
+        box.style.setProperty(name, value);
+      }
+    }
+  };
+  const layOut = () => {
+    drawn = latest().zoom;
+    place();
+  };
+  place();
+  return {
+    follow: () => {
+      const { zoom } = latest();
+      if (zoom === seen) {
+        place();
+        return;
+      }
+      seen = zoom;
+      clearTimeout(rest);
+      const by = zoom === null || drawn === null ? most : zoom / drawn;
+      if (by >= most || by <= 1 / most) {
+        layOut();
+        return;
+      }
+      place();
+      rest = setTimeout(layOut, ZOOM_REST);
+    },
+    stop: () => clearTimeout(rest),
+  };
+}
+
 /**
  * Writes a lane's scale on it at each step of a zoom, which then renders
- * nothing. The room is learned from the width the lane is laid out at, before
- * it is painted: its own when its units leave some, else no more than they
- * take. Returns how to stop.
+ * nothing, and takes its notes through it. The room is learned from the width
+ * the lane is laid out at, before it is painted: its own when its units leave
+ * some, else no more than they take. Returns how to stop.
  */
 function followScale(
   el: HTMLElement,
-  { latest, room, surfaces }: PianoRollApi,
-  store: { subscribe: (listener: () => void) => () => void }
+  api: PianoRollApi,
+  store: { subscribe: (listener: () => void) => () => void },
+  most: number
 ) {
+  const { latest, room, surfaces } = api;
   surfaces.add(el);
   const paint = (lane: HTMLElement) => {
     const { minWidth, unit } = scaleOf(latest(), room.width);
@@ -508,9 +583,14 @@ function followScale(
   observer?.observe(el);
   // The zoom may have been taken since the render.
   paint(el);
-  const off = store.subscribe(() => paint(el));
+  const notes = stretchNotes(el, api, most);
+  const off = store.subscribe(() => {
+    paint(el);
+    notes.follow();
+  });
   return () => {
     off();
+    notes.stop();
     observer?.disconnect();
     surfaces.delete(el);
   };
@@ -852,7 +932,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         bind: (el, part) => {
           part.api.grid.el = el;
           part.api.settleFocus?.();
-          const off = followScale(el, part.api, part.store);
+          const off = followScale(el, part.api, part.store, NOTES_STRETCH);
           return () => {
             off();
             part.api.grid.el = null;
@@ -973,6 +1053,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
                     ...placedOnRow(state.view.rows.rowOf(note.pitch)),
                     [VELOCITY_PROPERTY]: String(note.velocity ?? 1),
                     [CHANCE_PROPERTY]: String(note.chance ?? 1),
+                    "pointer-events": "auto",
                     "touch-action": "none",
                   }
                 : {}
@@ -1053,9 +1134,16 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       "note-start": edge("start"),
       // The notes in reading order: a note moved past another keeps its place in the DOM while it is dragged.
       notes: slot({
+        // The box its lane stretches through a zoom, as wide as the time. Its render writes none of what the lane writes on it, and one that wrote over it would leave the notes placed, unstretched until the next step. The parts under it, such as a handle of the selection's span, keep their presses.
         attrs: (state: PianoRollState) => ({
           ...stateAttrs(state),
-          style: css({ display: "contents" }),
+          [NOTES_ATTRIBUTE]: "",
+          style: css({
+            inset: "0",
+            "pointer-events": "none",
+            position: "absolute",
+            "transform-origin": "0 0",
+          }),
         }),
         state: (state: PianoRollState, { api }: { api: PianoRollApi }) => {
           const { frozen } = api;
@@ -1169,6 +1257,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
                     [DEVIATION_PROPERTY]: String(note.deviation ?? 0),
                     bottom: "0",
                     height: `calc(var(${LEVEL_PROPERTY}) * 100%)`,
+                    "pointer-events": "auto",
                     "touch-action": "none",
                   }
                 : {}
@@ -1310,7 +1399,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }),
           };
         },
-        bind: (el, part) => followScale(el, part.api, part.store),
+        bind: (el, part) => followScale(el, part.api, part.store, BARS_STRETCH),
         // A drag's height, written as it moves, with no render.
         live: live<PianoRollState, PianoRollApi, VelocityLaneProps>(
           (state, { api, props }) => ({

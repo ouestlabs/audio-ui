@@ -227,7 +227,7 @@ export const parts = createParts(pianoRoll, {
   "note-end": { display: "block", tag: "audio-ui-piano-roll-note-end" },
   "note-start": { display: "block", tag: "audio-ui-piano-roll-note-start" },
   notes: {
-    display: "contents",
+    display: "block",
     tag: "audio-ui-piano-roll-notes",
   },
   root: {
