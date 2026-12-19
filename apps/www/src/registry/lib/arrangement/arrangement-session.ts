@@ -1,6 +1,7 @@
 import type { ParameterDescriptor } from "@/engine/device";
 import { DEFAULT_TEMPO } from "@/engine/time";
 import { pageAgent } from "@/models/agent";
+import { insertNoteClips } from "@/models/arrangement/clip-steps";
 import { arrangementPictureOf } from "@/models/arrangement/picture";
 import { createAutomation } from "@/models/automation";
 import { createTimeAxis } from "@/models/axis";
@@ -12,6 +13,7 @@ import { createGrid } from "@/models/grid";
 import { createModelHistory } from "@/models/history";
 import { createMarkers, type Marker } from "@/models/markers";
 import { createMeter, lengthenTo, type MeterValue } from "@/models/meter";
+import type { ChangeOrigin } from "@/models/parameter";
 import { timeMapOf } from "@/models/player/playback";
 import { createRecording, type Recording } from "@/models/recording";
 import { createSelection } from "@/models/selection";
@@ -344,6 +346,12 @@ export function createArrangementSession(options: {
     editor,
     follow,
     history,
+    /** A clip of notes of its own, empty, over the time selected on each track of notes, one step: a pattern on a sequencer track. */
+    insertNotes: (origin: ChangeOrigin) =>
+      insertNoteClips(
+        { batch: history.batch, selection: selected, sources, tracks },
+        origin
+      ),
     /**
      * Has the sounds that hold `channels` kept in a file in their place,
      * `kept` what is known of them, now and in every step of undo: once their

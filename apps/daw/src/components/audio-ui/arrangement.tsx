@@ -172,6 +172,7 @@ import {
 import { bindTransportKeys } from "@/lib/models/arrangement/transport-keys";
 import { bindViewKeys } from "@/lib/models/arrangement/view-keys";
 import type { AutomationLane } from "@/lib/models/automation";
+import type { DeviceChains } from "@/lib/models/chain";
 import type { ClipView } from "@/lib/models/clip-view";
 import { type Clips, GAIN_RANGE, TRANSPOSE_RANGE } from "@/lib/models/clips";
 import { snapPointsOf } from "@/lib/models/clips/clip-drag";
@@ -197,6 +198,7 @@ import {
   type Take,
   TRACK_HEIGHT,
   type Track as TrackState,
+  type Tracks,
   takeLabel,
 } from "@/lib/models/tracks";
 import type { Transport } from "@/lib/models/transport";
@@ -229,6 +231,10 @@ import {
   WaveformRegion,
   WaveformRegionHandle,
 } from "@/components/audio-ui/waveform";
+import {
+  ClipSteps,
+  PatternMenu,
+} from "@/components/audio-ui/clip-steps";
 import { NoteRoll } from "@/components/audio-ui/note-roll";
 import type { ArrangementSession } from "@/lib/arrangement-session";
 import {
@@ -1757,22 +1763,75 @@ function ClipSound({
   );
 }
 
-/** The clip view under the arrangement: its bar, which opens and closes it, and once open the clip shown's notes or its sound. */
+/** Each lane's track kind, which shows a sequencer clip's steps: only with the device chains that hold its pads. */
+const kindsWith = (chains: DeviceChains | undefined, tracks: Tracks) =>
+  chains ? tracks.kindOf : undefined;
+
+/** A sequencer clip's tools in the clip view's bar, while it shows its steps: the pattern it plays, and its swing. */
+function PatternTools({
+  batch,
+  clip,
+  clips,
+  clipView,
+  sequence,
+  shown,
+  sources,
+  tracks,
+}: {
+  batch: <T>(run: () => T) => T;
+  clip: Item | undefined;
+  clips: Clips;
+  clipView: ClipView;
+  sequence: Sequence;
+  shown: boolean;
+  sources: Sources;
+  tracks: Tracks;
+}) {
+  if (!shown) {
+    return null;
+  }
+  return (
+    <>
+      <PatternMenu
+        batch={batch}
+        clip={clip}
+        sequence={sequence}
+        sources={sources}
+        tracks={tracks}
+      />
+      <ClipNumber
+        clips={clips}
+        clipView={clipView}
+        field="swing"
+        sequence={sequence}
+      />
+      <SwingStepMenu clips={clips} clipView={clipView} sequence={sequence} />
+    </>
+  );
+}
+
+/** The clip view under the arrangement: its bar, which opens and closes it, and once open the clip shown's notes, its sound or its pattern's steps. */
 function ClipPanel({
+  batch,
+  chains,
   clips,
   clipView,
   editor,
   sequence,
   shortcuts,
   sources,
+  tracks,
   transport,
 }: {
+  batch: <T>(run: () => T) => T;
+  chains: DeviceChains | undefined;
   clips: Clips;
   clipView: ClipView;
   editor: ClipEditor;
   sequence: Sequence;
   shortcuts: ArrangementShortcuts;
   sources: Sources;
+  tracks: Tracks;
   transport: Transport;
 }) {
   const state = useSyncExternalStore(
@@ -1780,8 +1839,11 @@ function ClipPanel({
     clipView.get,
     clipView.get
   );
+  // A clip on a sequencer track shows its pattern's steps, with the device chains that hold its pads.
+  const kinds = kindsWith(chains, tracks);
   // What the bar says follows the clip's name and source too, which the arrangement draws again for.
-  const said = clipPanelOf(clipView, sources);
+  const said = clipPanelOf(clipView, sources, kinds);
+  const shown = useShownClip(clipView, sequence);
   const position = useMemo(
     () => clipPositionOf(clipView, transport, sources),
     [clipView, sources, transport]
@@ -1801,11 +1863,11 @@ function ClipPanel({
       ? bindNoteTools(
           element,
           clipView,
-          () => clipNotesShown(clipView, sources),
+          () => clipNotesShown(clipView, sources, kinds),
           shortcuts
         )
       : undefined;
-  }, [clipView, shortcuts, sources]);
+  }, [clipView, kinds, shortcuts, sources]);
   const loopTo = useCallback(
     (value: readonly [number, number], details: { reason?: string }) => {
       loopFromRegion(clipView, sources, value, details);
@@ -1819,7 +1881,20 @@ function ClipPanel({
     [clipView, sources]
   );
   let body: ReactNode = null;
-  if (state.open && said.notes) {
+  if (state.open && said.steps) {
+    body = (
+      <ClipSteps
+        batch={batch}
+        chains={chains}
+        clip={shown}
+        clipView={clipView}
+        key={shown?.id}
+        sources={sources}
+        tracks={tracks}
+        transport={transport}
+      />
+    );
+  } else if (state.open && said.notes) {
     body = (
       <ClipNotes
         clipView={clipView}
@@ -1867,6 +1942,16 @@ function ClipPanel({
           <span className={CLIP_TITLE_CLASS}>{said.title}</span>
           <span className={CLIP_DETAIL_CLASS}>{said.detail}</span>
         </button>
+        <PatternTools
+          batch={batch}
+          clip={shown}
+          clips={clips}
+          clipView={clipView}
+          sequence={sequence}
+          shown={state.open && said.steps}
+          sources={sources}
+          tracks={tracks}
+        />
         {state.open && said.notes ? (
           <>
             <ClipNumber
@@ -1946,10 +2031,13 @@ function ClipPanel({
  * function for every render.
  */
 export function Arrangement({
+  chains,
   levelsOf,
   session,
   shortcuts = arrangementShortcuts,
 }: {
+  /** The device chains of the session's tracks: with them, a clip on a sequencer track shows its pattern's steps, a row per pad of its drum rack, and its channels are set through them. */
+  chains?: DeviceChains;
   /** Each track's levels, as its channel sends them on: no meter in the headers without it. */
   levelsOf?: (track: string) => Levels;
   session: ArrangementSession;
@@ -2322,12 +2410,15 @@ export function Arrangement({
         </Timeline>
       </div>
       <ClipPanel
+        batch={session.history.batch}
+        chains={chains}
         clips={clips}
         clipView={clipView}
         editor={editor}
         sequence={sequence}
         shortcuts={shortcuts}
         sources={sources}
+        tracks={own}
         transport={transport}
       />
     </div>

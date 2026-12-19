@@ -6,7 +6,8 @@
     "lib/arrangement-session.ts"
   ],
   "arrangement": [
-    "components/audio-ui/arrangement.tsx"
+    "components/audio-ui/arrangement.tsx",
+    "components/audio-ui/clip-steps.tsx"
   ],
   "audio-editor-sound": [
     "lib/audio-editor-sound.ts",
@@ -932,6 +933,7 @@
     "lib/models/arrangement/clip-gestures.ts",
     "lib/models/arrangement/clip-look.ts",
     "lib/models/arrangement/clip-panel.ts",
+    "lib/models/arrangement/clip-steps.ts",
     "lib/models/arrangement/gestures.ts",
     "lib/models/arrangement/grid-menu.ts",
     "lib/models/arrangement/group-content.ts",
@@ -1039,6 +1041,7 @@
   ],
   "models-sources": [
     "lib/models/sources/index.ts",
+    "lib/models/sources/pattern.ts",
     "lib/models/sources/played.ts"
   ],
   "models-svelte": [

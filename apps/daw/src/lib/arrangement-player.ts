@@ -46,7 +46,7 @@ import {
 import type { NoteEvent } from "@/lib/models/recording";
 import type { Sequence } from "@/lib/models/sequence";
 import type { Levels } from "@/lib/models/signal/levels";
-import type { AudioSource, Sources } from "@/lib/models/sources";
+import { type AudioSource, playsNotes, type Sources } from "@/lib/models/sources";
 import { notesIn } from "@/lib/models/sources/played";
 import {
   MAIN_TRACK,
@@ -618,10 +618,9 @@ export function createArrangementPlayer(models: {
     input: AudioNode,
     engines: Map<string, PlacedDevice>
   ): { keys?: KeysPlayer; own: boolean; player?: ClipPlayer } => {
-    const head =
-      track.kind === "midi"
-        ? track.devices?.find((each) => each.instrument)
-        : undefined;
+    const head = playsNotes(track.kind)
+      ? track.devices?.find((each) => each.instrument)
+      : undefined;
     if (head) {
       const held =
         head.on === false
@@ -632,7 +631,7 @@ export function createArrangementPlayer(models: {
       }
       return { keys: held?.keys, own: true };
     }
-    if (track.kind === "midi") {
+    if (playsNotes(track.kind)) {
       return {
         keys: instrument
           ? createKeysPlayer(audio, instrument, input)
@@ -1055,7 +1054,7 @@ export function createArrangementPlayer(models: {
     const items = sequence.get();
     const used = new Set<string>();
     for (const track of tracks.get()) {
-      if (track.kind === "midi") {
+      if (playsNotes(track.kind)) {
         notes.set(track.id, notesOfTrack(items, playedLane(track), sources));
         continue;
       }
@@ -1532,7 +1531,7 @@ export function createArrangementPlayer(models: {
         players = true;
         // The audio tracks' strips are made again, each with its player.
         for (const [id, strip] of strips) {
-          if (strip.kind !== "midi") {
+          if (!playsNotes(strip.kind)) {
             dropStrip(strip);
             strips.delete(id);
           }
@@ -1725,7 +1724,7 @@ export function createArrangementPlayer(models: {
       return;
     }
     for (const strip of strips.values()) {
-      if (strip.kind !== "midi" || strip.ownInstrument) {
+      if (!playsNotes(strip.kind) || strip.ownInstrument) {
         continue;
       }
       const old = strip.keys;

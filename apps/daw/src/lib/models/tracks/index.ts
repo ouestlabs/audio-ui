@@ -27,7 +27,7 @@ import {
   type Sequence,
   wearable,
 } from "../sequence";
-import type { TrackKind } from "../sources";
+import { playsNotes, type TrackKind } from "../sources";
 import {
   grouped,
   groupsAround,
@@ -76,7 +76,7 @@ export interface Track {
   height?: number;
   /** Its lane in the sequence: what its clips' `lane` holds. */
   id: string;
-  /** What it holds: clips of sound, clips of notes, the tracks of a group (those naming it as their `group`), or what the others send it (a return). A clip of another kind is refused on it, and a group or a return takes none. @default "audio" */
+  /** What it holds: clips of sound, clips of notes, patterns of steps (clips of notes a sequencer shows), the tracks of a group (those naming it as their `group`), or what the others send it (a return). A clip of another kind is refused on it, and a group or a return takes none. @default "audio" */
   kind?: TrackKind;
   muted?: boolean;
   name: string;
@@ -176,7 +176,13 @@ const kindPart = (kind: unknown): Pick<Track, "kind"> =>
   kind === undefined || kind === "audio" ? {} : { kind: kind as TrackKind };
 
 /** What a track can hold, as `add` takes it. */
-const TRACK_KINDS: readonly TrackKind[] = ["audio", "midi", "group", "return"];
+const TRACK_KINDS: readonly TrackKind[] = [
+  "audio",
+  "midi",
+  "sequencer",
+  "group",
+  "return",
+];
 
 /** The parameter of a track's send to the return track `id`. */
 export const sendId = (id: string) => `send:${id}`;
@@ -202,9 +208,9 @@ export const sendsFor = (list: readonly Track[]): ParameterDescriptor[] =>
       unit: "dB",
     }));
 
-/** Whether a track makes no sound of its own: a MIDI track with no instrument among its devices. */
+/** Whether a track makes no sound of its own: a track of notes with no instrument among its devices. */
 export const noOutput = (track: Pick<Track, "devices" | "kind">) =>
-  track.kind === "midi" && !track.devices?.some((each) => each.instrument);
+  playsNotes(track.kind) && !track.devices?.some((each) => each.instrument);
 
 /** The parameters every track has and its sends, unless it is a return: what a track with no output has none of. */
 const sharedOf = (

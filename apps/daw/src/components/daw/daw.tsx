@@ -52,13 +52,14 @@ import {
   saveSamples,
 } from "@/lib/daw/storage";
 import { describeDevice } from "@/lib/device-library";
+import { drumKit } from "@/lib/drum-kit";
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import { createMidiInput } from "@/lib/engine/midi";
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
 import { pageAgent } from "@/lib/models/agent";
 import { createPlayed } from "@/lib/models/automation/played";
 import { createDeviceChains, type DeviceChains } from "@/lib/models/chain";
-import { RACK_DEVICE } from "@/lib/models/chain/rack";
+import { DRUM_RACK_DEVICE, RACK_DEVICE } from "@/lib/models/chain/rack";
 import { createParameter } from "@/lib/models/parameter";
 import { createLevels, type Levels } from "@/lib/models/signal/levels";
 import {
@@ -368,11 +369,23 @@ export function Daw({
         context: () => webAudio.getContext(),
         data: initial,
         describe: describeDevice,
-        // A new MIDI track holds an instrument; one with none has no output (MIX-024).
-        devicesOf: (track) =>
-          track.kind === "midi"
+        // A new MIDI track holds an instrument; one with none has no output (MIX-024). A sequencer track holds a drum kit, its pads the rows of its patterns.
+        devicesOf: (track) => {
+          if (track.kind === "sequencer") {
+            return [
+              {
+                device: DRUM_RACK_DEVICE,
+                id: `${track.id}-drum-rack`,
+                instrument: true,
+                rack: drumKit(track.id),
+                state: {},
+              },
+            ];
+          }
+          return track.kind === "midi"
             ? [deviceAt(`${track.id}-instrument`, NEW_INSTRUMENT)]
-            : [],
+            : [];
+        },
         // The view turns with the playhead as it plays (TRN-014).
         follow: true,
         header: headerWidth,
@@ -781,6 +794,8 @@ export function Daw({
     midiTrack: () => tracks.add(undefined, undefined, BY_KEYBOARD, "midi"),
     mixer: () => togglePanel("mixer"),
     returnTrack: () => tracks.add(undefined, undefined, BY_KEYBOARD, "return"),
+    sequencerTrack: () =>
+      tracks.add(undefined, undefined, BY_KEYBOARD, "sequencer"),
     settings: openSettings,
     // Where the browser cannot write a folder, it keeps these keys.
     ...(canUseFolders()
@@ -834,6 +849,7 @@ export function Daw({
                 >
                   <div className="absolute inset-0">
                     <Arrangement
+                      chains={chains}
                       levelsOf={levelsOf}
                       session={session}
                       shortcuts={shortcuts.keymap}

@@ -14,7 +14,11 @@ import { isScoreFile, readScore, type Score, stemOf } from "@/lib/daw/scores";
 import { readSettings } from "@/lib/daw/settings";
 import { decodeAudioChannels } from "@/lib/engine/files";
 import type { DeviceChains } from "@/lib/models/chain";
-import type { KeptSound, TrackKind } from "@/lib/models/sources";
+import {
+  type KeptSound,
+  playsNotes,
+  type TrackKind,
+} from "@/lib/models/sources";
 import { webAudio } from "@/lib/web-audio";
 
 /** A file a browser may decode as sound, by its type or its name. */
@@ -272,7 +276,7 @@ async function layFiles(
     laySounds(session, sounds, place, rate);
     layScores(session, chains, scores, {
       at: place.at,
-      track: place.kind === "midi" ? place.track : undefined,
+      track: playsNotes(place.kind) ? place.track : undefined,
     });
   });
 }

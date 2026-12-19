@@ -235,6 +235,8 @@ const CONTENT_OF_KIND: Record<string, string> = {
   audio: "audio",
   group: "tracks",
   midi: "notes",
+  // A sequencer track's patterns are written as the notes they play.
+  sequencer: "notes",
 };
 
 const channelId = (track: string) => `channel-${track}`;

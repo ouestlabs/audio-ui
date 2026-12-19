@@ -385,6 +385,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "clip-gestures.ts",
       "clip-look.ts",
       "clip-panel.ts",
+      "clip-steps.ts",
       "gestures.ts",
       "grid-menu.ts",
       "group-content.ts",
@@ -473,7 +474,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     description:
       "A track's device chain: the devices its sound goes through, an instrument first on a MIDI track, racks of parallel chains with their macros, an instrument rack's zones and a drum rack's pads, each change one step, read and changed by an agent.",
     files: ["index.ts", "parameters.ts", "rack.ts"],
-    modules: ["model", "parameter", "tracks"],
+    modules: ["model", "parameter", "sources", "tracks"],
   },
   clipboard: {
     dependencies: [],
@@ -667,8 +668,8 @@ export const MODELS_MODULES: Record<string, LibModule> = {
   sources: {
     dependencies: [],
     description:
-      "What clips play, a sound or notes: their length in beats and in seconds at the tempo, where a looped clip turns, and the notes a clip plays.",
-    files: ["index.ts", "played.ts"],
+      "What clips play, a sound or notes: their length in beats and in seconds at the tempo, where a looped clip turns, the notes a clip plays, and a sequencer track's patterns of steps, each row of its own length.",
+    files: ["index.ts", "pattern.ts", "played.ts"],
     modules: ["model", "parameter", "sequence", "time"],
   },
   svelte: {
