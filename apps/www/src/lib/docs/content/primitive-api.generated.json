@@ -1863,6 +1863,7 @@
         "element": "div",
         "name": "Playhead",
         "props": {
+          "everyFrame": "boolean",
           "id": "id"
         }
       },

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { GLIDE } from "@/registry/primitives/meter/core";
 import type { MeterFrame } from "@/registry/primitives/meter/levels";
 import { createSource } from "@/registry/primitives/primitive";
+import { shownTransform } from "./helpers";
 
 /**
  * One suite for the meter in every framework: it writes no markup of its own,
@@ -68,8 +70,7 @@ async function render(
 }
 
 const styleOf = (element: HTMLElement) => element.getAttribute("style") ?? "";
-const transformOf = (element: HTMLElement | undefined) =>
-  element?.style.transform ?? "";
+const transformOf = shownTransform;
 
 export function meterSuite(
   framework: string,
@@ -253,12 +254,15 @@ export function meterSuite(
       m.unmount();
     });
 
-    test("a live source is painted to the DOM, frame by frame", async () => {
+    test("a live source is painted to the DOM, the indicator gliding to each level on an animation, at most every 50 ms", async () => {
       const source = createSource<MeterFrame>({ levels: [-30], peaks: [-30] });
       const m = await render(mount, { max: 0, min: -60, source });
       expect(transformOf(m.indicators[0])).toBe("scaleY(0.5)");
+      const style = m.indicators[0]?.style.transform;
       await m.act(() => source.set({ levels: [-15], peaks: [-6] }));
+      await new Promise((resolve) => setTimeout(resolve, GLIDE + 10));
       expect(transformOf(m.indicators[0])).toBe("scaleY(0.75)");
+      expect(m.indicators[0]?.style.transform).toBe(style);
       expect(styleOf(m.peaks[0] as HTMLElement)).toContain("bottom: 90%");
       // The level is said at most every quarter second: the last one always.
       await new Promise((resolve) => setTimeout(resolve, 270));

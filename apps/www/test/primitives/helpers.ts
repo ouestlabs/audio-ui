@@ -117,3 +117,11 @@ export async function flush(ticks = 3): Promise<void> {
   }
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
+
+/** The transform an element shows: where its last animation ends, or else its style's. */
+export function shownTransform(element: HTMLElement | null | undefined) {
+  const effect = element?.getAnimations().at(-1)?.effect;
+  const end =
+    effect instanceof KeyframeEffect ? effect.getKeyframes().at(-1) : undefined;
+  return String(end?.transform ?? element?.style.transform ?? "");
+}

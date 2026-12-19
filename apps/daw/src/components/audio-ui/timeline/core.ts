@@ -37,6 +37,7 @@ import type {
   TimelineTempoChange,
 } from "./meter";
 import { pageTurn, selectionSpan, wheelThroughTime } from "./navigation";
+import { createPlayheadGlide } from "./playhead";
 import {
   createTimelineController,
   type TimelineController,
@@ -415,7 +416,12 @@ export type TimelineSlots = ClipSlots &
   RegionSlots & {
     lane: Slot<PartProps & { seekable?: boolean; selects?: boolean }>;
     mark: Slot<MarkProps, MarkPublicState>;
-    playhead: Slot<PartProps>;
+    playhead: Slot<
+      PartProps & {
+        /** Writes the position to `--timeline-offset` every frame, for a playhead whose own style reads it; otherwise, while the position runs, it glides on an animation the compositor runs and writes nothing. */
+        everyFrame?: boolean;
+      }
+    >;
     root: Slot<PartProps>;
     ruler: Slot<PartProps>;
     "ruler-input": Slot<
@@ -1289,8 +1295,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
             : false,
         }),
       }),
-      // A marker at the playback position, following it straight in the DOM by a transform: a frame of playback lays nothing out.
-      playhead: slot<object, TimelinePublicState>({
+      // A marker at the playback position, following it straight in the DOM by a transform: a frame of playback lays nothing out, and while the position runs it glides on an animation the compositor runs.
+      playhead: slot<
+        { everyFrame?: boolean; id?: string },
+        TimelinePublicState
+      >({
         attrs: (state: TimelineState, { api }) => {
           // Zoomed, a unit's width is known before any layout; fitted, it is a share of the lane, which the bind reads.
           const { zoom } = api.latest();
@@ -1305,17 +1314,23 @@ export const timeline: TimelinePrimitive = definePrimitive({
           // The lane's width as its observer last gave it: a frame reads no layout.
           let width = 0;
           let unit = "";
-          const follow = () => {
-            el.style.setProperty(
-              OFFSET_PROPERTY,
-              String(part.api.position.get())
-            );
-            const { zoom } = part.api.latest();
-            const { duration } = part.store.get();
-            const next = `${zoom ?? (duration > 0 ? width / duration : 0)}px`;
+          const place = (position: number, px: number) => {
+            el.style.setProperty(OFFSET_PROPERTY, String(position));
+            const next = `${px}px`;
             if (next !== unit) {
               unit = next;
               el.style.setProperty(UNIT_X_PROPERTY, next);
+            }
+          };
+          const glide = createPlayheadGlide(el, place);
+          const follow = () => {
+            const { zoom } = part.api.latest();
+            const { duration } = part.store.get();
+            const px = zoom ?? (duration > 0 ? width / duration : 0);
+            if (part.props.everyFrame) {
+              place(part.api.position.get(), px);
+            } else {
+              glide.follow(part.api.position.get(), px);
             }
           };
           const observer =
@@ -1335,10 +1350,11 @@ export const timeline: TimelinePrimitive = definePrimitive({
             observer?.disconnect();
             offPosition();
             offStore();
+            glide.stop();
           };
         },
         // An id of its own for each: parts that share their props share one element.
-        props: { id: "id" },
+        props: { everyFrame: "boolean", id: "id" },
         state: (state: TimelineState) => publicState(state),
       }),
       root: slot<object, TimelinePublicState>({

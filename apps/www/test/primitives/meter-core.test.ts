@@ -3,15 +3,21 @@ import { checkServer, mount } from "@ui-sdk/core/testing";
 import {
   channelLabel,
   channelView,
+  GLIDE,
   type MeterFrame,
   type MeterSource,
   meter,
   SAY_EVERY,
 } from "@/registry/primitives/meter/core.ts";
+import { shownTransform } from "./helpers";
 
 /** Waits until a channel may say its level again. */
 const untilSaid = () =>
   new Promise((resolve) => setTimeout(resolve, SAY_EVERY + 20));
+
+/** Waits until an indicator has glided to the last level. */
+const untilGlided = () =>
+  new Promise((resolve) => setTimeout(resolve, GLIDE + 10));
 
 const one =
   '<root aria-label="Master"><channel index="0"><indicator/><peak/><value>x</value></channel></root>';
@@ -77,9 +83,7 @@ describe("the meter primitive", () => {
       await untilSaid();
       const channel = view.part("channel");
       expect(channel?.getAttribute("aria-valuenow")).toBe("-20");
-      expect(view.part("indicator")?.getAttribute("style")).toContain(
-        "scaleY(0.9)"
-      );
+      expect(shownTransform(view.part("indicator"))).toBe("scaleY(0.9)");
     } finally {
       view.unmount();
     }
@@ -216,7 +220,7 @@ describe("what a channel shows for a level", () => {
 });
 
 describe("a live source", () => {
-  it("paints each frame onto the channel's elements, without a render", async () => {
+  it("paints each frame onto the channel's elements, without a render, the indicator gliding there", async () => {
     const feed = source({ levels: [-60], peaks: [-60] });
     const view = mount(
       meter,
@@ -227,7 +231,9 @@ describe("a live source", () => {
       const indicator = view.part("indicator", "0");
       const channel = view.part("channel");
       feed.push({ levels: [-30], peaks: [-15] });
-      expect(indicator?.style.transform).toBe("scaleY(0.5)");
+      await untilGlided();
+      expect(shownTransform(indicator)).toBe("scaleY(0.5)");
+      expect(indicator?.style.transform).toBe("scaleY(0)");
       await untilSaid();
       expect(channel?.getAttribute("aria-valuenow")).toBe("-30");
       expect(view.part("value", "0")?.textContent).toBe("-30");
@@ -278,7 +284,7 @@ describe("a live source", () => {
     }
   });
 
-  it("says its level at most every 250 ms, and always the last one, while the indicator follows every frame", async () => {
+  it("says its level at most every 250 ms, and always the last one, while the indicator glides at most every 50 ms", async () => {
     const feed = source({ levels: [-60] });
     const view = mount(meter, { max: 0, min: -60, source: feed.live }, one);
     try {
@@ -288,7 +294,9 @@ describe("a live source", () => {
       feed.push({ levels: [-30] });
       expect(channel?.getAttribute("aria-valuenow")).toBe("-30");
       feed.push({ levels: [-15] });
-      expect(indicator?.style.transform).toBe("scaleY(0.75)");
+      expect(shownTransform(indicator)).toBe("scaleY(0.5)");
+      await untilGlided();
+      expect(shownTransform(indicator)).toBe("scaleY(0.75)");
       expect(channel?.getAttribute("aria-valuenow")).toBe("-30");
       await untilSaid();
       expect(channel?.getAttribute("aria-valuenow")).toBe("-15");
