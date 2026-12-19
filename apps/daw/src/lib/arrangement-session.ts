@@ -33,6 +33,7 @@ import { createFollow } from "@/lib/models/view/follow";
 import {
   createClipEditor,
   createSoundEngine,
+  type SoundKeeper,
   type SoundNames,
 } from "@/lib/clip-editor";
 
@@ -84,6 +85,10 @@ export function createArrangementSession(options: {
   header?: (width: number) => number;
   /** What a recording takes in. */
   input: RecordingOptions["input"];
+  /** Where the app keeps the sounds the clip view's edits open by name, so they outlive the page (CLP-025). */
+  keeper?: SoundKeeper;
+  /** The sounds the clip view's edits open by name, as a project opened brings them. @default none */
+  names?: SoundNames;
   /** The notes a recording takes in. */
   notes: RecordingOptions["notes"];
   /** The parameters every track's automation can be of: a track's own come after. */
@@ -222,10 +227,11 @@ export function createArrangementSession(options: {
     sources,
   });
   // The sounds the edits' scripts open by name, which the engine reads.
-  const names: SoundNames = {};
+  const names: SoundNames = { ...options.names };
   const editor = createClipEditor({
     batch: history.batch,
     clipView,
+    keeper: options.keeper,
     names,
     sequence,
     sources,

@@ -16,6 +16,7 @@ import {
   openSources,
   type ProjectSample,
   readProject,
+  type SavedName,
 } from "@/lib/daw/project-file";
 import { configureAudio } from "@/lib/daw/settings";
 import {
@@ -37,6 +38,8 @@ export const Route = createFileRoute("/")({
 });
 
 type Opened = OpenedProject & {
+  /** The file of each sound the edits open by name, their first ones, the browser's storage holds. */
+  storedNames?: readonly SavedName[];
   /** The file of each sound's samples the browser's storage holds as they are. */
   storedSounds?: readonly ProjectSample[];
 };
@@ -157,6 +160,7 @@ async function openProject(): Promise<Opened> {
           missing.length > 0
             ? `These sounds are gone and play silence: ${missing.join(", ")}.`
             : undefined,
+        storedNames: document.names,
         storedSounds: loaded,
       };
     } catch (error) {
@@ -238,8 +242,10 @@ function Home() {
         initial={project.initial}
         key={project.opened}
         mainVolume={project.mainVolume}
+        names={project.names}
         onNew={renew}
         onOpen={open}
+        storedNames={project.storedNames}
         storedSounds={project.storedSounds}
       />
       <SmallScreenNotice />

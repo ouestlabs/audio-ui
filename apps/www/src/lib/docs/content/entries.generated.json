@@ -736,6 +736,16 @@
       },
       {
         "kind": "interface",
+        "name": "SoundKeeper",
+        "summary": "Where an app keeps the sounds the scripts open by name beside `names`, so they outlive the page: a project's storage (CLP-025)."
+      },
+      {
+        "kind": "const",
+        "name": "namesOf",
+        "summary": "The names of the sounds an edited sound opens: its first sound's, and those of the sounds pasted into it, each once."
+      },
+      {
+        "kind": "interface",
         "name": "ClipEngine",
         "summary": "What makes a clip's sound edited and heard: audio.js on the page, a stand-in in a test."
       },

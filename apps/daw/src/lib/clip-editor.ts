@@ -68,6 +68,34 @@ export interface Samples {
 /** The sounds a script opens by name, as the engine reads them: each source's first sound, under the name its script gives it. */
 export type SoundNames = Record<string, SoundSamples>;
 
+/**
+ * Where an app keeps the sounds the scripts open by name beside `names`, so
+ * they outlive the page: a project's storage (CLP-025). One it frees is let
+ * go of `names` while no edit is made or heard, and read back for the next.
+ */
+export interface SoundKeeper {
+  /** Whether the sound of that name, kept, is let go of `names` between edits: a long one. */
+  frees: (name: string) => boolean;
+  /** Whether it keeps a sound of that name: no other sound is given the name. */
+  has: (name: string) => boolean;
+  /** The samples of the sound of that name, read; `null` when they cannot be. */
+  read: (name: string) => Promise<SoundSamples | null>;
+}
+
+/** What a script opens a sound by: `audio('beat.wav')`. */
+const OPENS = /audio\('([^']+)'\)/g;
+
+/** The names of the sounds a script opens, each once. */
+const namesIn = (script: string) => [
+  ...new Set(Array.from(script.matchAll(OPENS), ([, name]) => name ?? "")),
+];
+
+/** The names of the sounds an edited sound opens: its first sound's, and those of the sounds pasted into it, each once. */
+export const namesOf = ({ base, edits }: Pick<AudioSource, "base" | "edits">) =>
+  namesIn(
+    [base ?? "", ...(edits ?? []).map((edit) => edit.sound ?? "")].join("")
+  );
+
 /** What makes a clip's sound edited and heard: audio.js on the page, a stand-in in a test. */
 export interface ClipEngine {
   /** Plays an edit being made, until `null`: the sound with it, `script` giving it. */
@@ -252,18 +280,21 @@ const durationOf = ({ channels, rate }: HeldSource) =>
  * taken off by hand changes no sample. The marks of an edit, the stretch
  * heard while one is made and the moment scrubbed are an audio editor's.
  * A source's first sound is opened by name in the scripts (`audio('beat.wav')`),
- * from `names`, which the engine reads.
+ * from `names`, which the engine reads; a `keeper` keeps them beside it, and
+ * one it frees is in `names` only while an edit is made or heard.
  */
 export function createClipEditor(options: {
   /** Makes the commits of several models one step: a history's `batch`. */
   batch?: <T>(run: () => T) => T;
   clipView: ClipView;
+  /** Where the app keeps the sounds opened by name beside `names`: none keeps them in memory only. */
+  keeper?: SoundKeeper;
   /** The sounds the scripts open by name: the same record the engine reads. */
   names?: SoundNames;
   sequence: Sequence;
   sources: Sources;
 }) {
-  const { clipView, sequence, sources } = options;
+  const { clipView, keeper, sequence, sources } = options;
   const names = options.names ?? {};
   const batch = options.batch ?? (<T>(run: () => T) => run());
   const listeners = new Set<() => void>();
@@ -304,7 +335,7 @@ export function createClipEditor(options: {
     }
     const stem = source.id.replace(NOT_A_NAME, "-");
     let name = `${stem}.wav`;
-    for (let index = 2; name in names; index += 1) {
+    for (let index = 2; name in names || keeper?.has(name); index += 1) {
       name = `${stem}-${index}.wav`;
     }
     names[name] = { channels: source.channels, sampleRate: source.rate };
@@ -313,10 +344,52 @@ export function createClipEditor(options: {
     return script;
   };
 
-  /** The samples read of the sound kept in a file that is shown, while it is. */
-  let read: { channels: readonly Float32Array[]; kept: KeptSound } | undefined;
+  /** The sounds being read back into `names`, by name. */
+  const readingNames = new Map<string, Promise<void>>();
+  /** Has every sound `script` opens by name in `names`: those the keeper keeps are read back. */
+  const opened = (script: string) =>
+    Promise.all(
+      namesIn(script)
+        .filter((name) => !(name in names))
+        .map((name) => {
+          let reading = readingNames.get(name);
+          if (!reading) {
+            reading = (keeper?.read(name) ?? Promise.resolve(null))
+              .then((samples) => {
+                if (samples) {
+                  names[name] = samples;
+                }
+              })
+              .catch(() => undefined)
+              .finally(() => readingNames.delete(name));
+            readingNames.set(name, reading);
+          }
+          return reading;
+        })
+    );
+  /** The edit heard as it is made, while it is. */
+  let hearing: WaveformAudition | null = null;
+  /** Lets go of the sounds of `names` the keeper frees, while no edit is made or heard: the next reads them back. */
+  const letGo = () => {
+    if (making || hearing || !keeper) {
+      return;
+    }
+    for (const name of Object.keys(names)) {
+      if (keeper.frees(name)) {
+        Reflect.deleteProperty(names, name);
+      }
+    }
+  };
+
+  /** The samples read of the sound kept in a file that is shown, while it is, and each source of it with them: they go together. */
+  let read:
+    | {
+        channels: readonly Float32Array[];
+        held: WeakMap<AudioSource, HeldSource>;
+        kept: KeptSound;
+      }
+    | undefined;
   let reading: KeptSound | undefined;
-  const heldSources = new WeakMap<AudioSource, HeldSource>();
   /** A sound with its samples: those it holds, or, kept in a file, those read; none while they are read, which it starts while the view is open. */
   const held = (source: AudioSource): HeldSource | undefined => {
     if (isHeld(source)) {
@@ -327,12 +400,12 @@ export function createClipEditor(options: {
       return;
     }
     if (read?.kept === kept) {
-      const known = heldSources.get(source);
+      const known = read.held.get(source);
       if (known) {
         return known;
       }
       const made = { ...source, channels: read.channels };
-      heldSources.set(source, made);
+      read.held.set(source, made);
       return made;
     }
     // Read while the view is open only: closed, it holds no samples.
@@ -344,7 +417,7 @@ export function createClipEditor(options: {
           if (reading === kept) {
             reading = undefined;
             if (channels) {
-              read = { channels, kept };
+              read = { channels, held: new WeakMap(), kept };
               tell();
             }
           }
@@ -365,7 +438,7 @@ export function createClipEditor(options: {
       now?.kind === "audio" &&
       now.kept
     ) {
-      read = { channels: was.channels, kept: now.kept };
+      read = { channels: was.channels, held: new WeakMap(), kept: now.kept };
     }
   };
 
@@ -429,12 +502,14 @@ export function createClipEditor(options: {
       edit.type === "paste" ? { ...edit, sound: copied } : edit;
     const edits = [...(source.edits ?? []), made];
     const base = baseOf(source);
+    const script = edited(base, edits, null);
     making = true;
     tell();
-    const samples = await using
-      .render(edited(base, edits, null))
+    const samples = await opened(script)
+      .then(() => using.render(script))
       .catch(() => null);
     making = false;
+    letGo();
     tell();
     if (!samples) {
       return { error: "The engine made nothing of that edit.", ok: false };
@@ -593,6 +668,29 @@ export function createClipEditor(options: {
     );
   };
 
+  /** Plays an edit being made, until `null`, once the sounds it opens are read back. */
+  const audition = (heard: WaveformAudition | null) => {
+    const now = shown();
+    hearing = engine && now ? heard : null;
+    if (engine && now) {
+      const script = (edit: WaveformEdit | null) =>
+        scriptOf(now.source, edit ? [edit] : []);
+      const opens = `${script(null)}${copied}`;
+      if (heard && namesIn(opens).some((name) => !(name in names))) {
+        opened(opens).then(() => {
+          if (hearing && shown()?.source === now.source) {
+            engine?.audition(hearing, script);
+          }
+        });
+        return;
+      }
+      engine.audition(heard, script);
+    } else if (engine) {
+      engine.audition(null, () => "");
+    }
+    letGo();
+  };
+
   let look = FIRST_LOOK;
 
   const stops = [
@@ -605,6 +703,10 @@ export function createClipEditor(options: {
         clip && !clip.parts ? sources.source(sourceIdOf(clip)) : undefined;
       if (read && !(now?.kind === "audio" && now.kept === read.kept)) {
         read = undefined;
+      }
+      // Nor does the sound last drawn hold them.
+      if (!now) {
+        last = undefined;
       }
       tell();
     }),
@@ -623,16 +725,7 @@ export function createClipEditor(options: {
     /** Takes an edit the waveform asks, by `by` (an agent, a key, a pointer): made, then written in one step. */
     ask,
     /** Plays an edit being made, until `null`. */
-    audition: (heard: WaveformAudition | null) => {
-      const now = shown();
-      if (engine && now) {
-        engine.audition(heard, (edit) =>
-          scriptOf(now.source, edit ? [edit] : [])
-        );
-      } else if (engine) {
-        engine.audition(null, () => "");
-      }
-    },
+    audition,
     /** Uses `next` to make and hear the edits: `null` for none. */
     connect: (next: ClipEngine | null) => {
       engine?.remove();
@@ -654,12 +747,17 @@ export function createClipEditor(options: {
     editable: () => engine !== null,
     /** The marks of the last edit an agent made, over the sound. */
     guides,
+    /** Lets go of the sounds opened by name its keeper frees, while no edit is made or heard: what keeps them calls it once it keeps more. */
+    letGo,
     /** How the waveform draws the sound: its view, and the look of each. */
     look: () => look,
     /** Whether an edit is being made. */
     making: () => making,
     /** The sounds the scripts open by name: what an engine reads them from. */
     names,
+    /** The samples of the sound opened by `name`: in `names`, or read from its keeper, and not held; `null` when there are none. */
+    namedSamples: async (name: string): Promise<SoundSamples | null> =>
+      names[name] ?? (await keeper?.read(name)) ?? null,
     /** The notes heard in the sound, found once it is shown in the notes view. */
     notes: () => {
       const now = shown();

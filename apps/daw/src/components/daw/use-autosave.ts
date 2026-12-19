@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ArrangementSession } from "@/lib/arrangement-session";
+import { namesOf } from "@/lib/clip-editor";
 import { writeProject } from "@/lib/daw/project-file";
 import {
   canStore,
@@ -30,7 +31,8 @@ const sounds = (session: ArrangementSession) =>
 /**
  * Keeps the project in the browser's storage (PRJ-001): once it opens, then
  * half a second after each edit, its document, and the samples of a sound
- * that changed, in a file of their own, those an undo can bring back too. A
+ * that changed, in a file of their own, those an undo can bring back too, and
+ * the first sound of each sound edited, by the name its edits open it with. A
  * long sound written is kept in its file from then on, its samples let go.
  * `stored` knows the file of each sound's samples the storage already holds.
  * What it says is the engine line's: saved, saving, or why it cannot.
@@ -108,16 +110,57 @@ export function useAutosave(
         }
         stored.hold(sound, file);
       }, Promise.resolve());
+      // The first sounds the edits open by name, once each: most are samples of a sound written already.
+      await Object.entries(session.editor.names).reduce(
+        async (before, [name, { channels, sampleRate }]) => {
+          await before;
+          if (stored.namedOf(name)) {
+            return;
+          }
+          let path = stored.fileOf({ channels });
+          if (!path) {
+            path = stored.nameOf(name);
+            await saveSamples(path, channels);
+          }
+          stored.holdName({
+            channels: channels.length,
+            frames: channels[0]?.length ?? 0,
+            name,
+            path,
+            rate: sampleRate,
+          });
+        },
+        Promise.resolve()
+      );
+      // The document as it is now: an edit made while the files were written is in it, with the first sound it opens.
+      const data = session.data();
+      const opened = new Set(
+        (data.sources ?? []).flatMap((source) =>
+          source.kind === "audio" ? namesOf(source) : []
+        )
+      );
       const samples = current.flatMap((sound) => {
         const path = stored.fileOf(sound);
         return path ? [{ id: sound.id, path }] : [];
       });
       await saveDocument(
-        writeProject(session.data(), Number(volume.get()), samples)
+        writeProject(
+          data,
+          Number(volume.get()),
+          samples,
+          stored.named().filter((saved) => opened.has(saved.name))
+        )
       );
-      stored.only(new Set(held.flatMap((sound) => stored.fileOf(sound) ?? [])));
+      // A first sound stays while the page is open: an undo can bring back an edit over it.
+      stored.only(
+        new Set([
+          ...held.flatMap((sound) => stored.fileOf(sound) ?? []),
+          ...stored.named().map((saved) => saved.path),
+        ])
+      );
       await pruneSamples(stored.keeps);
       letGo();
+      session.editor.letGo();
       // A change made meanwhile waits for its own save.
       if (writing === asked) {
         setSaid("Saved");
