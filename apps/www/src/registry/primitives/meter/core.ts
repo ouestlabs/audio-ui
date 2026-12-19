@@ -192,6 +192,10 @@ function say(nodes: ChannelNodes, valueNow: string, text: string) {
   const write = () => {
     nodes.said = performance.now();
     nodes.saying = undefined;
+    // Hidden from a screen reader, nothing reads them.
+    if (channel.closest('[aria-hidden="true"]')) {
+      return;
+    }
     if (channel.getAttribute("aria-valuenow") !== valueNow) {
       channel.setAttribute("aria-valuenow", valueNow);
     }

@@ -357,31 +357,31 @@ export const checks: Checks = {
       await dropChord(page, '[data-track="track-1"]', "chord", 60);
       await clipsAre(page, "track-1", "0+95");
       await page.getByRole("tab", { name: "Mixer" }).click();
-      // The loudest of a header's pair, once it is over (or under) `db`.
-      const headerReaches = (track: string, db: number, under = false) =>
+      // The taller bar of a header's pair, once it is over (or under) `share` of its height: hidden from a screen reader, the pair says no level.
+      const headerReaches = (track: string, share: number, under = false) =>
         page.waitForFunction(
           ([name, limit, below]) => {
-            const levels = [
+            const bars = [
               ...document.querySelectorAll(
-                `[role="group"][aria-label="${name}"] [data-part="track-meter"] [role="meter"]`
+                `[role="group"][aria-label="${name}"] [data-part="track-meter"] [data-slot="meter-indicator"]`
               ),
-            ].map((meter) => Number(meter.getAttribute("aria-valuenow")));
-            const loudest = Math.max(...levels);
+            ].map((bar) => new DOMMatrix(getComputedStyle(bar).transform).d);
+            const tallest = Math.max(...bars);
             return (
-              levels.length === 2 && (below ? loudest < limit : loudest > limit)
+              bars.length === 2 && (below ? tallest < limit : tallest > limit)
             );
           },
-          [track, db, under] as const,
+          [track, share, under] as const,
           { timeout: 15_000 }
         );
       await page.getByRole("button", { exact: true, name: "Play" }).click();
-      await headerReaches("3 Audio", -30);
-      await headerReaches("4 Audio", -59, true);
+      await headerReaches("3 Audio", 0.25);
+      await headerReaches("4 Audio", 0.01, true);
       await page
         .getByTestId("arrangement")
         .getByRole("button", { name: "Mute 3 Audio" })
         .click();
-      await headerReaches("3 Audio", -55, true);
+      await headerReaches("3 Audio", 0.05, true);
       await page.getByRole("button", { exact: true, name: "Stop" }).click();
     },
 
