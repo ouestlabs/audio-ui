@@ -67,6 +67,9 @@ type NotesProps = {
   children: (note: NoteValue) => ReactNode;
 };
 
+const sameNotes = (a: readonly NoteValue[], b: readonly NoteValue[]) =>
+  a.length === b.length && a.every((note, index) => note === b[index]);
+
 /** How many notes a roll opens with, in the render that draws its keys, its rows and its tools too. */
 const FIRST_NOTES = 25;
 /** How many notes each render after it adds. */
@@ -79,9 +82,14 @@ const NEXT_NOTES = 100;
  */
 function NotesDrawn({
   children,
-  notes,
+  notes: given,
 }: NotesProps & { notes: readonly NoteValue[] }) {
   const [count, setCount] = useState(FIRST_NOTES);
+  // The same notes as before, in a new list when the box renders again: none is drawn again.
+  const [notes, setNotes] = useState(given);
+  if (notes !== given && !sameNotes(notes, given)) {
+    setNotes(given);
+  }
   // Made once for the same notes: a batch more draws none of those before it again.
   const drawn = useMemo(
     () =>

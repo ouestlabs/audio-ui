@@ -470,6 +470,9 @@ const laneStyle = (api: PianoRollApi) => {
 /** What a lane finds the box of its notes by. */
 const NOTES_ATTRIBUTE = "data-lane-notes";
 
+/** What a lane stretches through a zoom: the box of its notes, and what an author marks to stretch with it, such as its lines. */
+const STRETCHED = `[${NOTES_ATTRIBUTE}], [data-lane-stretch]`;
+
 /** How long the notes stay stretched after the last step of a zoom, in ms. */
 const ZOOM_REST = 120;
 
@@ -479,11 +482,21 @@ const NOTES_STRETCH = 1.5;
 /** The same for a lane's bars, all of one width, which shows it sooner. */
 const BARS_STRETCH = 1.15;
 
+/** Writes what of `style` an element does not have yet. */
+function writeStyle(el: HTMLElement, style: Record<string, string>) {
+  for (const [name, value] of Object.entries(style)) {
+    if (el.style.getPropertyValue(name) !== value) {
+      el.style.setProperty(name, value);
+    }
+  }
+}
+
 /**
  * Takes a lane's notes through a zoom. A step lays none of them out: it
  * stretches the box they are in, and they are laid out again once the zoom
- * rests, or has stretched them by `most`. The box is looked for each time: a
- * part drawn in several lanes binds in one alone.
+ * rests, or has stretched them by `most`. An element of the lane marked
+ * `data-lane-stretch`, placed over it as the box is, is stretched with it. They
+ * are looked for each time: a part drawn in several lanes binds in one alone.
  */
 function stretchNotes(
   lane: HTMLElement,
@@ -494,29 +507,22 @@ function stretchNotes(
   let drawn = latest().zoom;
   let rest: ReturnType<typeof setTimeout> | undefined;
   let seen = drawn;
+  /** Whether a zoom goes on: what the lane stretches is a layer of its own until it rests, drawn as the lane is once it does. */
+  let moving = false;
   const place = () => {
     const { duration, zoom } = latest();
-    const box = lane.querySelector<HTMLElement>(`[${NOTES_ATTRIBUTE}]`);
     const by = zoom === null || drawn === null ? 1 : zoom / drawn;
-    if (!box) {
-      return;
-    }
     // Stretched, the box is as wide as the time was and its notes take their unit from it; else it covers the lane and they take the lane's. Read back from the element, which a render may have written over.
     const stretched = by !== 1 && drawn !== null;
     const style = {
       [UNIT_PROPERTY]: stretched ? unitLength(null, duration, 0) : "",
       transform: stretched ? `scaleX(${by})` : "",
       width: stretched ? `${duration * (drawn ?? 0)}px` : "",
+      "will-change": moving ? "transform" : "",
     };
-    for (const [name, value] of Object.entries(style)) {
-      if (box.style.getPropertyValue(name) !== value) {
-        box.style.setProperty(name, value);
-      }
+    for (const box of lane.querySelectorAll<HTMLElement>(STRETCHED)) {
+      writeStyle(box, style);
     }
-  };
-  const layOut = () => {
-    drawn = latest().zoom;
-    place();
   };
   place();
   return {
@@ -527,14 +533,18 @@ function stretchNotes(
         return;
       }
       seen = zoom;
+      moving = true;
       clearTimeout(rest);
       const by = zoom === null || drawn === null ? most : zoom / drawn;
       if (by >= most || by <= 1 / most) {
-        layOut();
-        return;
+        drawn = zoom;
       }
       place();
-      rest = setTimeout(layOut, ZOOM_REST);
+      rest = setTimeout(() => {
+        drawn = latest().zoom;
+        moving = false;
+        place();
+      }, ZOOM_REST);
     },
     stop: () => clearTimeout(rest),
   };
