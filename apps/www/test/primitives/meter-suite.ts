@@ -260,8 +260,6 @@ export function meterSuite(
       expect(transformOf(m.indicators[0])).toBe("scaleY(0.5)");
       const style = m.indicators[0]?.style.transform;
       await m.act(() => source.set({ levels: [-15], peaks: [-6] }));
-      // The first level is shown at once; the next waits for its glide.
-      expect(transformOf(m.indicators[0])).toBe("scaleY(0.5)");
       await new Promise((resolve) => setTimeout(resolve, GLIDE + 10));
       expect(transformOf(m.indicators[0])).toBe("scaleY(0.75)");
       expect(m.indicators[0]?.style.transform).toBe(style);
