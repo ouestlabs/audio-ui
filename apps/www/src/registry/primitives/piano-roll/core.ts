@@ -172,6 +172,7 @@ export interface PianoRollState {
   /** The notes the roll holds. */
   value: readonly Note[];
   view: PianoRollSnapshot;
+  /** Live: a zoom writes the lanes' scale straight to them, and no part renders for it. */
   zoom: number | null;
 }
 
@@ -324,14 +325,20 @@ export interface PianoRollApi {
   frozen: { ids: NoteId[] | null };
   /** The grid element, once it binds. */
   grid: { el: HTMLElement | null };
+  /** The state, read when it is needed: a render's keeps the zoom as it was. */
+  latest: () => PianoRollState;
   /** The note elements, by id. */
   noteEls: Map<string, HTMLElement>;
   /** Resizes the velocity lanes: their handles drag and step them, within their bounds. */
   resize: ReturnType<typeof createResize>;
+  /** The width there is for a lane, in px: not known until one is laid out. */
+  room: { width: number };
   /** Gives the focus to what a gesture asked for, once it is mounted. */
   settleFocus: () => void;
   /** Replaces the notes as typed, or as an agent sets them: reports an `"input-change"` change and commit. */
   setValue: (value: readonly Note[], event?: Event) => void;
+  /** The lanes the roll draws on, once they bind. */
+  surfaces: Set<HTMLElement>;
   /** Follows `zoomSource` until the stop it returns, as the root does while it is in the page: a roll never shown keeps no listener on it. */
   watchZoom: () => () => void;
 }
@@ -408,8 +415,17 @@ function timelineOf(options: PianoRollPrimitiveOptions) {
   };
 }
 
-const unitLength = (zoom: number | null, duration: number) =>
-  zoom === null ? `calc(100% / ${duration > 0 ? duration : 1})` : `${zoom}px`;
+/**
+ * The width of one unit: a share of the lane when fitted, and when zoomed to a
+ * lane that fills `room`, the width there is for it. The lane is then as wide
+ * as its units, so a zoom changes its width alone: an inherited unit that
+ * changed would restyle every note. In px when zoomed to less, or while the
+ * room is not known.
+ */
+const unitLength = (zoom: number | null, duration: number, room: number) =>
+  zoom === null || zoom * duration >= room
+    ? `calc(100% / ${duration > 0 ? duration : 1})`
+    : `${zoom}px`;
 
 const placedAt = (value: number) => ({
   [OFFSET_PROPERTY]: String(value),
@@ -430,16 +446,75 @@ const placedOnRow = (row: number) => ({
   top: `calc(100% * var(${ROW_PROPERTY}) / var(${ROWS_PROPERTY}))`,
 });
 
-/** What makes a lane of a surface the roll draws on: the unit its parts are placed with. */
-const laneStyle = (state: PianoRollState) => ({
-  [UNIT_PROPERTY]: unitLength(state.zoom, state.duration),
-  contain: "layout style",
-  "overflow-x": "clip",
-  position: "relative",
-  ...(state.zoom === null
-    ? {}
-    : { "min-width": `${state.duration * state.zoom}px` }),
+/** A lane's unit, and how wide its units make it: none while fitted. */
+const scaleOf = (
+  { duration, zoom }: Pick<PianoRollState, "duration" | "zoom">,
+  room: number
+) => ({
+  minWidth: zoom === null ? "" : `${duration * zoom}px`,
+  unit: unitLength(zoom, duration, room),
 });
+
+/** What makes a lane of a surface the roll draws on: the unit its parts are placed with. */
+const laneStyle = (api: PianoRollApi) => {
+  const { minWidth, unit } = scaleOf(api.latest(), api.room.width);
+  return {
+    [UNIT_PROPERTY]: unit,
+    contain: "layout style",
+    "overflow-x": "clip",
+    position: "relative",
+    ...(minWidth ? { "min-width": minWidth } : {}),
+  };
+};
+
+/**
+ * Writes a lane's scale on it at each step of a zoom, which then renders
+ * nothing. The room is learned from the width the lane is laid out at, before
+ * it is painted: its own when its units leave some, else no more than they
+ * take. Returns how to stop.
+ */
+function followScale(
+  el: HTMLElement,
+  { latest, room, surfaces }: PianoRollApi,
+  store: { subscribe: (listener: () => void) => () => void }
+) {
+  surfaces.add(el);
+  const paint = (lane: HTMLElement) => {
+    const { minWidth, unit } = scaleOf(latest(), room.width);
+    if (lane.style.getPropertyValue(UNIT_PROPERTY) !== unit) {
+      lane.style.setProperty(UNIT_PROPERTY, unit);
+    }
+    if (lane.style.minWidth !== minWidth) {
+      lane.style.minWidth = minWidth;
+    }
+  };
+  const observer =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(([entry]) => {
+          const width = entry?.contentRect.width ?? 0;
+          const { duration, zoom } = latest();
+          const units = (zoom ?? 0) * duration;
+          // A pixel is the rounding of a width.
+          const next = width > units + 1 ? width : Math.min(room.width, units);
+          // A lane of no width is not shown.
+          if (width > 0 && next !== room.width) {
+            room.width = next;
+            for (const surface of surfaces) {
+              paint(surface);
+            }
+          }
+        });
+  observer?.observe(el);
+  // The zoom may have been taken since the render.
+  paint(el);
+  const off = store.subscribe(() => paint(el));
+  return () => {
+    off();
+    observer?.disconnect();
+    surfaces.delete(el);
+  };
+}
 
 const publicOf = (state: PianoRollState): PianoRollPublicState => ({
   disabled: state.view.disabled,
@@ -564,7 +639,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     };
     configure();
     context.onOptions(configure);
-    // A zoom held outside: the store takes it whenever it changes, so a zoom renders only the lanes it scales. It is followed while the root is in the page, and only then: an instance never shown, as one a render made and threw away, keeps no listener on it.
+    // A zoom held outside: the store takes it whenever it changes, and the lanes are scaled with no render. It is followed while the root is in the page, and only then: an instance never shown, as one a render made and threw away, keeps no listener on it.
     let zoomFollowed: ZoomSource | undefined;
     let unfollowZoom: (() => void) | undefined;
     let zoomWatchers = 0;
@@ -645,16 +720,19 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       controller,
       grid,
       frozen: { ids: null as NoteId[] | null },
+      latest: () => context.store.get(),
       resize,
       noteEls,
+      room: { width: Number.POSITIVE_INFINITY },
       settleFocus,
+      surfaces: new Set<HTMLElement>(),
       setValue: (value: readonly Note[], event?: Event) =>
         controller.setValue(value, event),
       watchZoom,
     };
   },
   controlled: ["value", "selection", "lanes"],
-  live: ["laneDraft"],
+  live: ["laneDraft", "zoom"],
   name: "piano-roll",
   options: {
     activePitches: "value",
@@ -764,17 +842,19 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
 
     return {
       grid: slot({
-        attrs: (state: PianoRollState) => ({
+        attrs: (state: PianoRollState, { api }: { api: PianoRollApi }) => ({
           ...stateAttrs(state),
           "data-timeline-lane": "",
           role: "group",
-          style: css({ ...laneStyle(state), "touch-action": "none" }),
+          style: css({ ...laneStyle(api), "touch-action": "none" }),
           tabindex: state.view.disabled ? "-1" : "0",
         }),
         bind: (el, part) => {
           part.api.grid.el = el;
           part.api.settleFocus?.();
+          const off = followScale(el, part.api, part.store);
           return () => {
+            off();
             part.api.grid.el = null;
           };
         },
@@ -1225,11 +1305,12 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             "data-timeline-lane": "",
             role: "group",
             style: css({
-              ...laneStyle(state),
+              ...laneStyle(api),
               height: `var(--resize-height, ${api.resize.box(state, level).height}px)`,
             }),
           };
         },
+        bind: (el, part) => followScale(el, part.api, part.store),
         // A drag's height, written as it moves, with no render.
         live: live<PianoRollState, PianoRollApi, VelocityLaneProps>(
           (state, { api, props }) => ({

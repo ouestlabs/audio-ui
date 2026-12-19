@@ -361,7 +361,7 @@ function PianoRollVelocity({
             note={note}
           >
             {/* How far the velocity may stray each time it plays, above the bar or into it. */}
-            {level === "velocity" ? (
+            {level === "velocity" && note.deviation ? (
               <span
                 aria-hidden="true"
                 className="absolute inset-x-0 bg-primary/40"
