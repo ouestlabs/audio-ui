@@ -1,7 +1,5 @@
-import { matchesShortcut } from "@ui-sdk/core";
 import {
   type ComponentProps,
-  type KeyboardEvent,
   type PointerEvent,
   useCallback,
   useEffect,
@@ -10,8 +8,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import { Transport } from "@/components/audio-ui/transport";
-import type { TransportLoop } from "@/components/audio-ui/transport/core";
 import {
   Waveform,
   WaveformRegion,
@@ -28,20 +26,16 @@ import {
 import { FREQUENCY_SCALES } from "@/components/audio-ui/waveform/frequencies";
 import { Button } from "@/components/ui/button";
 import { getAgent } from "@/lab/agent/bridge";
-import { cuesBy } from "@/lab/experiments/audio-editor/audio-editor.edits";
-import { GUIDED } from "@/lab/experiments/audio-editor/audio-editor.guides";
 import {
   frameSettings,
   spectrogramSettings,
   waveSettings,
 } from "@/lab/experiments/audio-editor/audio-editor.look";
 import {
-  beatsOf,
-  createLoopStore,
-  type LoopStore,
-  secondsOf,
-  TEMPO,
-} from "@/lab/experiments/audio-editor/audio-editor.loop";
+  scriptOf,
+  sourcesOf,
+  valuesOf,
+} from "@/lab/experiments/audio-editor/audio-editor.model";
 import {
   mountAudioEditorElement,
   mountAudioEditorVue,
@@ -52,23 +46,31 @@ import {
   mountPictureVue,
 } from "@/lab/experiments/audio-editor/audio-editor.picture";
 import {
-  createScriptModel,
+  createStepsModel,
   type ScriptStep,
   stepsOf,
 } from "@/lab/experiments/audio-editor/audio-editor.script";
-import { SCRUB_CHOICES } from "@/lab/experiments/audio-editor/audio-editor.scrub";
-import {
-  type Audio,
-  createSound,
-  notesIn,
-  type Sound,
-} from "@/lab/experiments/audio-editor/audio-editor.sound";
 import { choose, chosen } from "@/lab/lib/search";
 import type { BenchProps } from "@/lab/types";
+import {
+  type Audio,
+  beatsOf,
+  createLoopStore,
+  EDIT_HEARD,
+  GUIDED,
+  type LoopStore,
+  SOUND_HELD,
+  scrubMethodOf,
+  secondsOf,
+  TEMPO,
+  type TransportLoop,
+  withCues,
+  withoutLine,
+} from "@/lib/audio-editor";
+import { createSound, notesIn, type Sound } from "@/lib/audio-editor-sound";
 import { positionOf } from "@/lib/models/player";
-
-/** Whether an edit is heard while it is made. */
-const AUDITIONS = ["on", "off"] as const;
+import { cn } from "@/lib/utils";
+import { webAudio } from "@/lib/web-audio";
 
 /** The bar in the framework the bench is set to, over a player: back, play, record (a take at the playhead, from the microphone), the loop and the position. */
 function Bar({
@@ -140,51 +142,42 @@ function Bar({
   );
 }
 
-/** Undo and redo of the edits made on the picture. */
-function EditButtons({ sound }: { sound: Sound }) {
-  const { edits } = sound;
-  const canUndo = useSyncExternalStore(edits.subscribe, edits.canUndo);
-  const canRedo = useSyncExternalStore(edits.subscribe, edits.canRedo);
-  return (
-    <div className="flex items-center gap-2">
-      <Button
-        disabled={!canUndo}
-        onClick={edits.undo}
-        size="sm"
-        variant="outline"
-      >
-        Undo
-      </Button>
-      <Button
-        disabled={!canRedo}
-        onClick={edits.redo}
-        size="sm"
-        variant="outline"
-      >
-        Redo
-      </Button>
-    </div>
-  );
-}
-
 /**
- * The script of the edits, a step each: pointed at, by the pointer or the
- * keys, its marks are over the sound; pressed, they stay until it is pressed
- * again. An agent points at one through the `Script` model.
+ * The script's steps, one an edit: pointed at, by the pointer or the keys, its
+ * marks are over the sound; pressed, they stay until it is pressed again. An
+ * agent points at one through the `Steps` model, and writes them through the
+ * script's own.
  */
 function ScriptSteps({ sound }: { sound: Sound }) {
-  const edits = useSyncExternalStore(sound.edits.subscribe, sound.edits.get);
-  const script = useMemo(() => createScriptModel(sound), [sound]);
+  const { document } = sound;
+  const script = useMemo(() => createStepsModel(sound), [sound]);
   const pointed = useSyncExternalStore(
     script.model.subscribe,
     script.pointed,
     script.pointed
   );
-  useEffect(() => getAgent().register(script.model), [script]);
-  const steps = useMemo(
-    () => (edits.length ? stepsOf(sound) : []),
-    [edits, sound]
+  useEffect(() => {
+    const agent = getAgent();
+    const stops = [agent.register(document), agent.register(script.model)];
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
+  }, [document, script]);
+  // The script's state is another at each change: of its text, of the step shown.
+  const state = useSyncExternalStore(
+    document.subscribe,
+    document.get,
+    document.get
   );
+  const edited = useSyncExternalStore(
+    document.subscribe,
+    document.edited,
+    document.edited
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the steps are read from the script as it is
+  const steps = useMemo(() => stepsOf(sound), [edited, sound, state]);
   if (!steps.length) {
     return null;
   }
@@ -193,10 +186,9 @@ function ScriptSteps({ sound }: { sound: Sound }) {
       aria-label="Script"
       className="flex shrink-0 gap-1 overflow-x-auto border-t px-3 py-2"
     >
-      {steps.map((step, index) => (
-        <li key={step.id}>
+      {steps.map((step) => (
+        <li key={step.index}>
           <StepButton
-            index={index}
             point={script.point}
             pointed={pointed}
             sound={sound}
@@ -208,15 +200,13 @@ function ScriptSteps({ sound }: { sound: Sound }) {
   );
 }
 
-/** A step of the script: its marks over the sound while it is pointed at, kept once it is pressed. */
+/** A step of the script: its marks over the sound while it is pointed at, kept once it is pressed. One not heard, turned off or after the step shown, is faint. */
 function StepButton({
-  index,
   point,
   pointed,
   sound,
-  step,
+  step: { call, heard, index, words },
 }: {
-  index: number;
   point: (index: number | null, source?: string) => number | null;
   pointed: number | null;
   sound: Sound;
@@ -231,37 +221,20 @@ function StepButton({
   return (
     <Button
       aria-pressed={pointed === index}
-      className="font-mono text-xs"
+      className={cn("font-mono text-xs", !heard && "text-muted-foreground/60")}
       onBlur={back}
       onClick={press}
       onFocus={show}
       onPointerEnter={show}
       onPointerLeave={back}
       size="sm"
-      title={step.words}
+      title={words}
       variant={pointed === index ? "secondary" : "ghost"}
     >
-      {step.call}
+      {call}
     </Button>
   );
 }
-
-/** The sound with no gain line to edit: the one it has is in its samples. */
-const withoutLine = (audio: Audio): Audio => ({
-  ...audio,
-  gainLine: undefined,
-  tracks: audio.tracks?.map((track) => ({ ...track, gainLine: undefined })),
-});
-
-/** The sound with the cues put and taken off by hand. */
-const withCues = (audio: Audio, hand: Parameters<typeof cuesBy>[1]): Audio => ({
-  ...audio,
-  cues: cuesBy(audio.cues, hand, null),
-  tracks: audio.tracks?.map((track) => ({
-    ...track,
-    cues: cuesBy(track.cues ?? [], hand, track.name),
-  })),
-});
 
 /** The shape of the sound, as its samples draw it, with the playhead the player moves and a press that seeks: in the framework the bench is set to. */
 function Picture({
@@ -287,19 +260,20 @@ function Picture({
     ask,
     audition,
     copied,
-    edits,
+    cues,
+    editTrack,
     guides,
     mark,
+    markers: placed,
     player,
+    recorder,
     scrub,
     settings,
-    recorder,
-    editTrack,
   } = sound;
   const tracksSet = useSyncExternalStore(settings.subscribe, settings.get);
   const recording = useSyncExternalStore(recorder.subscribe, recorder.get);
-  const places = useSyncExternalStore(edits.subscribe, edits.markers);
-  const hand = useSyncExternalStore(edits.subscribe, edits.cues);
+  const places = useSyncExternalStore(placed.subscribe, placed.get);
+  const hand = useSyncExternalStore(cues.subscribe, cues.get);
   const audio = useMemo(() => withCues(engineAudio, hand), [engineAudio, hand]);
   const found = notesIn(audio, look.view);
   const marks = useSyncExternalStore(guides.subscribe, guides.get);
@@ -363,9 +337,9 @@ function Picture({
         audition,
         copied,
         editTrack,
-        edits,
         guides,
         mark,
+        markers: placed,
         recorder,
         scrub,
         settings,
@@ -379,12 +353,12 @@ function Picture({
     ask,
     audition,
     copied,
-    edits,
     framework,
     guides,
     loop,
     mark,
     markers,
+    placed,
     player,
     scrub,
     settings,
@@ -446,6 +420,7 @@ function Picture({
         selectable
         source={source}
         spectrogramLook={look.spectrogramLook}
+        thumb={false}
         trackSettings={tracksSet}
         tracks={found.tracks}
         variant="playhead"
@@ -468,17 +443,82 @@ function Picture({
   );
 }
 
+/** What audio.js says of a script it could not make, beside a step an agent wrote. */
+function Refused({ children }: { children: string }) {
+  return children ? (
+    <p
+      className="shrink-0 border-t px-3 py-2 text-destructive text-sm"
+      role="status"
+    >
+      {children}
+    </p>
+  ) : null;
+}
+
+/** What is made of a sound's script, made again at each change of what is heard of it; and what audio.js said of the last it could not make. */
+function useMade(sound: Sound | null) {
+  const [made, setMade] = useState<{
+    audio: Audio | null;
+    refused: string;
+    sound: Sound;
+  } | null>(null);
+  useEffect(() => {
+    if (!sound) {
+      return;
+    }
+    let gone = false;
+    const { document } = sound;
+    const show = (samples: Audio | null) => {
+      if (!gone) {
+        // Another made since, or none: the one before stays.
+        setMade((before) => ({
+          audio: samples ?? (before?.sound === sound ? before.audio : null),
+          refused: sound.error(),
+          sound,
+        }));
+      }
+    };
+    sound.ready.then(show).catch(() => undefined);
+    let last = document.heard();
+    let queued = false;
+    // The changes of one gesture are made once, and a change of what is not heard is not.
+    const settle = () => {
+      queued = false;
+      if (!gone && document.heard() !== last) {
+        last = document.heard();
+        sound
+          .run()
+          .then(show)
+          .catch(() => undefined);
+      }
+    };
+    const stop = document.subscribe(() => {
+      if (!queued) {
+        queued = true;
+        queueMicrotask(settle);
+      }
+    });
+    return () => {
+      gone = true;
+      stop();
+    };
+  }, [sound]);
+  // Never what another sound was made of, not even for a frame.
+  const own = made && made.sound === sound ? made : null;
+  return { audio: own?.audio ?? null, refused: own?.refused ?? "" };
+}
+
 /**
- * A transport bar over a real sound: audio.js's engine plays one of its
- * samples and draws its waveform, and the bar plays, pauses, loops and seeks
- * it, in bars and in time. The bar knows no framework and no engine: it reads
- * a player.
+ * An audio editor over a sound: audio.js makes it from a script, two of its
+ * samples mixed or one alone, and each edit made on the waveform is a step of
+ * that script, made again and heard. The transport plays, pauses, loops,
+ * records and seeks it. The sound is the registry's `audio-editor-sound`, the
+ * same for the three frameworks.
  */
 export function AudioEditorBench({ onSettingsChange, settings }: BenchProps) {
   const loop = useMemo(() => createLoopStore(), []);
-  const picture = useRef<HTMLDivElement>(null);
   const [sound, setSound] = useState<Sound | null>(null);
-  const [audio, setAudio] = useState<Audio | null>(null);
+  const { audio, refused } = useMade(sound);
   const several = Boolean(settings.tracks);
   const lined = Boolean(settings.gainLine);
   const view = chosen(settings, "view", VIEW_KINDS);
@@ -489,11 +529,12 @@ export function AudioEditorBench({ onSettingsChange, settings }: BenchProps) {
   );
   const waveLook = useMemo(() => waveSettings.read(settings), [settings]);
   const frameLook = useMemo(() => frameSettings.read(settings), [settings]);
-  const scrubbed = chosen(settings, "scrub", SCRUB_CHOICES);
+  const scrubbed = chosen(settings, "scrub", valuesOf(SOUND_HELD));
   useEffect(() => {
-    sound?.scrubBy(scrubbed === "off" ? null : scrubbed);
+    sound?.scrubBy(scrubMethodOf(scrubbed));
   }, [scrubbed, sound]);
-  const auditioned = chosen(settings, "audition", AUDITIONS) === "on";
+  const auditioned =
+    chosen(settings, "audition", valuesOf(EDIT_HEARD)) === "on";
   useEffect(() => {
     sound?.auditionBy(auditioned);
   }, [auditioned, sound]);
@@ -526,69 +567,17 @@ export function AudioEditorBench({ onSettingsChange, settings }: BenchProps) {
     [audio, lined]
   );
   useEffect(() => {
-    const into = picture.current;
-    if (!into) {
-      return;
-    }
-    let gone = false;
-    let made: Sound | undefined;
-    const load = async () => {
-      const next = await createSound(into, several);
-      if (gone) {
-        next.remove();
-        return;
-      }
-      made = next;
-      setSound(next);
-      const samples = await next.ready;
-      if (!gone) {
-        setAudio(samples);
-      }
-    };
-    load().catch(() => undefined);
+    const made = createSound({
+      context: () => webAudio.getContext(),
+      script: scriptOf(several),
+      sources: sourcesOf,
+    });
+    setSound(made);
     return () => {
-      gone = true;
-      made?.remove();
+      made.dispose();
       setSound(null);
-      setAudio(null);
     };
   }, [several]);
-  useEffect(() => {
-    if (!sound) {
-      return;
-    }
-    let gone = false;
-    const make = async () => {
-      const samples = await sound.edit(sound.edits.get());
-      if (samples && !gone) {
-        setAudio(samples);
-      }
-    };
-    let last = sound.edits.get();
-    const stop = sound.edits.subscribe(() => {
-      // Markers change no sound.
-      if (sound.edits.get() !== last) {
-        last = sound.edits.get();
-        make().catch(() => undefined);
-      }
-    });
-    return () => {
-      gone = true;
-      stop();
-    };
-  }, [sound]);
-  const undoKey = useCallback(
-    (event: KeyboardEvent) => {
-      if (matchesShortcut(event.nativeEvent, "mod+Z")) {
-        event.preventDefault();
-        sound?.edits.undo();
-      } else if (matchesShortcut(event.nativeEvent, "mod+Shift+Z")) {
-        event.preventDefault();
-        sound?.edits.redo();
-      }
-    },
-    [sound]
-  );
   /** A press on the sound goes on to something else: what is marked was seen. */
   const seen = useCallback(
     ({ target }: PointerEvent) => {
@@ -605,17 +594,12 @@ export function AudioEditorBench({ onSettingsChange, settings }: BenchProps) {
     framework = "web";
   }
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: hears the undo keys of what is in it
-    <div className="flex h-full w-full flex-col" onKeyDown={undoKey}>
-      <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-6 border-b bg-background px-3 py-2">
+    <div className="flex h-full w-full flex-col">
+      <div className="@container/bar sticky top-0 z-10 flex min-h-12 shrink-0 items-center justify-between gap-6 border-b bg-background px-3 py-2">
         {sound ? <Bar framework={framework} loop={loop} sound={sound} /> : null}
-        {sound ? <EditButtons sound={sound} /> : null}
+        {sound ? <HistoryButtons history={sound.document.history} /> : null}
       </div>
-      <div
-        className="relative min-h-0 flex-1"
-        onPointerDownCapture={seen}
-        ref={picture}
-      >
+      <div className="relative min-h-0 flex-1" onPointerDownCapture={seen}>
         {sound && shown ? (
           <Picture
             audio={shown}
@@ -627,13 +611,8 @@ export function AudioEditorBench({ onSettingsChange, settings }: BenchProps) {
             sound={sound}
           />
         ) : null}
-        {sound?.source === "silent" ? (
-          <p className="p-6 text-muted-foreground text-sm">
-            A silent player stands in: run <code>bun run audiojs:build</code>{" "}
-            for audio.js's engine and a sound to play.
-          </p>
-        ) : null}
       </div>
+      <Refused>{refused}</Refused>
       {sound ? <ScriptSteps sound={sound} /> : null}
     </div>
   );

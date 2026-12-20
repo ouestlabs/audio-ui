@@ -25,15 +25,12 @@ import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
 import { waveformParts } from "@/components/audio-ui/waveform-parts";
 import "@/components/audio-ui/waveform/web";
 import {
+  type Audio,
   beatsOf,
   type LoopStore,
   secondsOf,
-} from "@/lab/experiments/audio-editor/audio-editor.loop";
-import {
-  type Audio,
-  notesIn,
-  type Sound,
-} from "@/lab/experiments/audio-editor/audio-editor.sound";
+} from "@/lib/audio-editor";
+import { notesIn, type Sound } from "@/lib/audio-editor-sound";
 import { type Player, positionOf } from "@/lib/models/player";
 
 /** What the rows draw, how a spectrogram spaces its frequencies and how it is drawn. */
@@ -102,9 +99,9 @@ type Heard = Pick<
   | "audition"
   | "copied"
   | "editTrack"
-  | "edits"
   | "guides"
   | "mark"
+  | "markers"
   | "recorder"
   | "scrub"
   | "settings"
@@ -220,9 +217,9 @@ export function mountPictureVue(
     audition,
     copied,
     editTrack,
-    edits,
     guides,
     mark: marked,
+    markers,
     recorder,
     scrub,
     settings,
@@ -246,9 +243,9 @@ export function mountPictureVue(
   const unmark = guides.subscribe(() => {
     marks.value = guides.get();
   });
-  const places = shallowRef(edits.markers());
-  const unplace = edits.subscribe(() => {
-    places.value = edits.markers();
+  const places = shallowRef(markers.get());
+  const unplace = markers.subscribe(() => {
+    places.value = markers.get();
   });
   const set = shallowRef(settings.get());
   const unset = settings.subscribe(() => {
@@ -516,9 +513,9 @@ export function mountPictureElement(
     audition,
     copied,
     editTrack,
-    edits,
     guides,
     mark: marked,
+    markers,
     recorder,
     scrub,
     settings,
@@ -583,11 +580,15 @@ export function mountPictureElement(
   );
   const place = () => {
     const { end, on, start } = loop.get();
-    region.toggleAttribute("hidden", !on);
     Object.assign(region, { value: [secondsOf(start), secondsOf(end)] });
+    // There only while the loop is on, as the other frameworks draw it.
+    if (on && !control.contains(region)) {
+      control.append(region);
+    } else if (!on) {
+      region.remove();
+    }
   };
   place();
-  control.append(region);
   if (lined) {
     root.append(
       tag("audio-ui-waveform-markers", {
@@ -622,11 +623,11 @@ export function mountPictureElement(
   const unmark = guides.subscribe(mark);
   const placed = () => {
     if (lined) {
-      Object.assign(root, { markers: edits.markers() });
+      Object.assign(root, { markers: markers.get() });
     }
   };
   placed();
-  const unplace = edits.subscribe(placed);
+  const unplace = markers.subscribe(placed);
   const setTracks = () =>
     Object.assign(root, { trackSettings: settings.get() });
   setTracks();
@@ -645,8 +646,8 @@ export function mountPictureElement(
   });
   root.addEventListener("markerschange", (event: Event) => {
     if (event instanceof CustomEvent) {
-      const { reason, value } = event.detail;
-      marked(value as readonly WaveformMarker[], { reason });
+      const { reason, source, value } = event.detail;
+      marked(value as readonly WaveformMarker[], { reason, source });
     }
   });
   root.addEventListener("clipchange", (event: Event) => {

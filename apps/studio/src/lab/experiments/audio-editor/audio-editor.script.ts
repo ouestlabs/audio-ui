@@ -1,66 +1,73 @@
-import { formatTime } from "@/components/audio-ui/waveform/core";
-import { describeEdit } from "@/components/audio-ui/waveform/edits";
-import { stepOf } from "@/lab/experiments/audio-editor/audio-editor.edits";
-import type { Sound } from "@/lab/experiments/audio-editor/audio-editor.sound";
+import { wordsOfStep } from "@/lib/audio-editor";
+import type { Sound } from "@/lib/audio-editor-sound";
+import type { SoundStep } from "@/lib/engine/sound";
 import type { Model, ModelCallResult, ModelChange } from "@/lib/models/model";
 
-/** A step of the script: the call audio.js makes, and what it does in words. */
+/** A step of the script, as the strip under the sound shows it. */
 export interface ScriptStep {
+  /** The call as the script writes it. */
   call: string;
-  /** Its own while it is made, whatever comes before it. */
-  id: number;
+  /** Whether it is heard: not turned off, nor after the step shown. */
+  heard: boolean;
+  /** Its place among the steps of the sound edited. */
+  index: number;
+  /** What it does, in words. */
   words: string;
 }
 
-const ids = new WeakMap<object, number>();
-let lastId = 0;
-const idOf = (edit: object) => {
-  const known = ids.get(edit);
-  if (known !== undefined) {
-    return known;
-  }
-  lastId += 1;
-  ids.set(edit, lastId);
-  return lastId;
-};
+/** What the strip reads of a sound: its script, and the marks of a step. */
+type Pointed = Pick<Sound, "document" | "point">;
 
-/** The steps of the script, in the order they were made. */
-export const stepsOf = (sound: Pick<Sound, "edits">): ScriptStep[] =>
-  sound.edits.get().map((edit) => ({
-    call: stepOf(edit),
-    id: idOf(edit),
-    words: describeEdit(edit, (seconds) => formatTime(seconds, 0.01)),
-  }));
+/** The steps of the sound edited, in the order they run. The markers have a strip of their own. */
+export function stepsOf({ document }: Pick<Sound, "document">): ScriptStep[] {
+  const text = document.text();
+  const last = document.shown() ?? Number.POSITIVE_INFINITY;
+  return document.steps().flatMap((step: SoundStep, index) =>
+    step.call.name === "mark"
+      ? []
+      : [
+          {
+            call: text.slice(step.place.from, step.place.to),
+            heard: step.on && index <= last,
+            index,
+            words: wordsOfStep(step),
+          },
+        ]
+  );
+}
 
 /**
- * The script of the edits as an agent reads it, beside the waveform: its
- * steps, and the one pointed at, whose marks are over the sound as a person
- * pointing at it sees them.
+ * The step pointed at, for a person and an agent alike: its marks are over the
+ * sound until another is, none is, or the script changes. The script itself is
+ * the document's model, whose steps an agent adds, sets, moves and turns off.
  */
-export function createScriptModel(sound: Pick<Sound, "edits" | "point">) {
-  let pointed: number | null = null;
+export function createStepsModel(sound: Pointed) {
+  const { document } = sound;
+  /** The step pointed at, and the script and the sound edited it is a step of: written again, the step may be another. */
+  let at: { edited: number; index: number; state: unknown } | null = null;
+  const pointed = () =>
+    at && at.state === document.get() && at.edited === document.edited()
+      ? at.index
+      : null;
   const listeners = new Set<(change: ModelChange) => void>();
   const point = (index: number | null, source = "agent") => {
-    const previous = pointed;
-    pointed = index !== null && sound.point(index) ? index : null;
-    if (index === null) {
-      sound.point(null);
-    }
+    const previous = pointed();
+    const marked = sound.point(index);
+    at =
+      marked && index !== null
+        ? { edited: document.edited(), index, state: document.get() }
+        : null;
     for (const listener of listeners) {
       listener({
         previous,
         reason: "point",
         source,
         type: "commit",
-        value: pointed,
+        value: pointed(),
       });
     }
-    return pointed;
+    return pointed();
   };
-  // Made again or taken back, the step pointed at is another.
-  sound.edits.subscribe(() => {
-    pointed = null;
-  });
   const model: Model = {
     agent: {
       actions: ["point", "clearPoint"],
@@ -69,7 +76,7 @@ export function createScriptModel(sound: Pick<Sound, "edits" | "point">) {
           point(null);
           return { ok: true };
         }
-        const count = sound.edits.get().length;
+        const count = document.steps().length;
         if (
           action !== "point" ||
           !Number.isInteger(index) ||
@@ -85,15 +92,15 @@ export function createScriptModel(sound: Pick<Sound, "edits" | "point">) {
         }
         return { ok: true, pointed: point(index as number) };
       },
-      component: "script",
-      read: () => ({ pointed, steps: stepsOf(sound) }),
+      component: "script-steps",
+      read: () => ({ pointed: pointed(), steps: stepsOf(sound) }),
     },
-    id: "script",
-    label: "Script",
+    id: "steps",
+    label: "Steps",
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
   };
-  return { model, point, pointed: () => pointed };
+  return { model, point, pointed };
 }

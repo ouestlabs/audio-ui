@@ -478,7 +478,7 @@ describe("Drum machine, as an agent sees it", () => {
   it("records the pads it strikes while the pattern plays, a pass one step of undo", async () => {
     bench();
     await run([{ action: "record", ref: "Pattern recording" }]);
-    await act(() => wait(50));
+    await act(() => wait(5));
     await run([{ action: "playNote", args: ["Clap", 1, 0.05], ref: "Pads" }]);
     await act(() => wait(100));
     expect(entry("Pattern recording")).toMatchObject({ recording: true });
