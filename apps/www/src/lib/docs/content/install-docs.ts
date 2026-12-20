@@ -49,7 +49,7 @@ export function installAgent(name: string): InstallPart[] {
   ];
 }
 
-const REACT = "@ui-sdk/core@0.1.0-beta.25 @ui-sdk/react@0.1.0-beta.25";
+const REACT = "@ui-sdk/core@0.1.0-beta.26 @ui-sdk/react@0.1.0-beta.26";
 
 /** What the two tabs hold, as data: the site draws it, and the markdown pages print it. */
 export function installPlan(props: InstallProps): InstallPlan {

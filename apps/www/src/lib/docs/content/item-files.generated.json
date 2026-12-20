@@ -1,4 +1,16 @@
 {
+  "action-field-demo": [
+    "components/examples/action-field-demo.tsx"
+  ],
+  "action-field-element-svelte": [
+    "~/src/lib/components/audio-ui/action-field/ActionField.svelte"
+  ],
+  "action-field-element-vue": [
+    "components/audio-ui/action-field/ActionField.vue"
+  ],
+  "action-field": [
+    "components/audio-ui/action-field.tsx"
+  ],
   "arrangement-player": [
     "lib/arrangement-player.ts"
   ],
@@ -255,6 +267,18 @@
   ],
   "clip-player": [
     "lib/clip-player.ts"
+  ],
+  "color-field-demo": [
+    "components/examples/color-field-demo.tsx"
+  ],
+  "color-field-element-svelte": [
+    "~/src/lib/components/audio-ui/color-field/ColorField.svelte"
+  ],
+  "color-field-element-vue": [
+    "components/audio-ui/color-field/ColorField.vue"
+  ],
+  "color-field": [
+    "components/audio-ui/color-field.tsx"
   ],
   "compander-device": [
     "components/audio-ui/devices/compander/device.ts"
@@ -1417,6 +1441,18 @@
   "rack": [
     "lib/rack.ts"
   ],
+  "range-field-demo": [
+    "components/examples/range-field-demo.tsx"
+  ],
+  "range-field-element-svelte": [
+    "~/src/lib/components/audio-ui/range-field/RangeField.svelte"
+  ],
+  "range-field-element-vue": [
+    "components/audio-ui/range-field/RangeField.vue"
+  ],
+  "range-field": [
+    "components/audio-ui/range-field.tsx"
+  ],
   "record-input": [
     "lib/record-input.ts"
   ],
@@ -1626,6 +1662,18 @@
   ],
   "tape-keys-panel": [
     "components/audio-ui/devices/tape-keys/panel.tsx"
+  ],
+  "text-field-demo": [
+    "components/examples/text-field-demo.tsx"
+  ],
+  "text-field-element-svelte": [
+    "~/src/lib/components/audio-ui/text-field/TextField.svelte"
+  ],
+  "text-field-element-vue": [
+    "components/audio-ui/text-field/TextField.vue"
+  ],
+  "text-field": [
+    "components/audio-ui/text-field.tsx"
   ],
   "tilt-eq-device": [
     "components/audio-ui/devices/tilt-eq/device.ts"

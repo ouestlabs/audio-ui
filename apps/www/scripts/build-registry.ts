@@ -79,8 +79,15 @@ import {
   parameterFieldSizes,
 } from "./portable-parameter-field.ts";
 import {
+  actionFieldParts,
+  actionFieldSizes,
   choiceFieldParts,
   choiceFieldSizes,
+  colorFieldParts,
+  colorFieldPicker,
+  colorFieldSizes,
+  rangeFieldParts,
+  rangeFieldSizes,
   selectFieldMenu,
   selectFieldParts,
   selectFieldSizes,
@@ -88,6 +95,8 @@ import {
   sliderFieldSizes,
   switchFieldParts,
   switchFieldSizes,
+  textFieldParts,
+  textFieldSizes,
 } from "./portable-setting-fields.ts";
 import { plainSkinSheet, skinSheet } from "./skin-css.ts";
 import { writeIfChanged } from "./write-if-changed.ts";
@@ -867,6 +876,10 @@ const PORTABLE: [
   ["choice-field", choiceFieldParts, choiceFieldSizes],
   ["switch-field", switchFieldParts, switchFieldSizes],
   ["select-field", selectFieldParts, selectFieldSizes, selectFieldMenu],
+  ["range-field", rangeFieldParts, rangeFieldSizes],
+  ["text-field", textFieldParts, textFieldSizes],
+  ["color-field", colorFieldParts, colorFieldSizes, colorFieldPicker],
+  ["action-field", actionFieldParts, actionFieldSizes],
 ];
 await Promise.all(
   STYLES.flatMap((style) =>

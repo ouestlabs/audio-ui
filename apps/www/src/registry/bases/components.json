@@ -174,6 +174,30 @@
     "title": "Select field demo"
   },
   {
+    "categories": ["range-field"],
+    "description": "Range fields for a filter's band, a loop in bars and a velocity span: one column of settings",
+    "name": "range-field-demo",
+    "title": "Range field demo"
+  },
+  {
+    "categories": ["text-field"],
+    "description": "Text fields for a track's name, a preset's name and notes on lines that grow: one column of settings",
+    "name": "text-field-demo",
+    "title": "Text field demo"
+  },
+  {
+    "categories": ["color-field"],
+    "description": "Color fields for a track's color from a palette and a clip's color with its opacity: one column of settings",
+    "name": "color-field-demo",
+    "title": "Color field demo"
+  },
+  {
+    "categories": ["action-field"],
+    "description": "Action fields to load or clear a sample and to reset the settings, beside a switch field: one column of settings",
+    "name": "action-field-demo",
+    "title": "Action field demo"
+  },
+  {
     "categories": ["knob"],
     "description": "Knob component example",
     "name": "knob-demo",

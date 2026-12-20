@@ -1,0 +1,122 @@
+---
+title: Color Field
+description: A setting that is a color drawn as a field, its name, the color as text edited in place and its swatch, which opens a picker.
+component: true
+base: base
+---
+
+<ComponentPreview styleName="ui-sdk-nova" name="color-field-demo" />
+
+A setting that is a color as one field: its name at the start, the color as text and its swatch at the end. A track's color, a clip's. The text is edited in place; the swatch opens a picker of two channels, the format the text is written in, the hue, the opacity when asked, and a palette. Shaped as the style's input, as a [slider field](/docs/components/base/slider-field) is, so that a panel of both is one column of fields.
+
+## Overview
+
+- **Text:** the color in its format, `format` at first, hex by default. Typing reads any CSS color on Enter or blur; text that is not one goes back, and so does Escape.
+- **Picker:** a press on the swatch opens it, the field marked while it is open. A surface for two channels, a Format row (Hex, OKLCH, P3) that writes the color again in the one chosen, the hue on a track of every hue, the opacity with `alpha`, and the colors of `swatches` to pick in one press.
+- **Keys:** the text, then the swatch, are tab stops; in the picker, the arrows move the surface's thumb and each slider, Escape closes it.
+- **Space:** `space` is what the picker's channels edit: `"hsv"` by default, `"oklch"` for lightness, chroma and hue.
+- **Changes:** `onValueChange` streams every change of a drag, `onValueCommit` fires once when it ends, for one step of undo.
+
+## Installation
+
+<Install name="color-field" packages="@ui-sdk/core@0.1.0-beta.26 @ui-sdk/react@0.1.0-beta.26 class-variance-authority" />
+
+## Usage
+
+```tsx
+import { ColorField } from "@/components/audio-ui/color-field";
+```
+
+```tsx
+const [color, setColor] = useState("#3b82f6");
+
+<ColorField label="Track" onValueChange={setColor} swatches={PALETTE} value={color} />
+<ColorField alpha defaultValue="oklch(0.7 0.15 150 / 0.8)" format="oklch" label="Clip" />
+```
+
+**Uncontrolled:** `defaultValue` alone. **Dense:** `size="sm"`.
+
+### In Vue, Svelte and plain HTML
+
+ui-sdk's field, color picker and popover, drawn by the field's sheet, with the props of the React field: `label`, `value` or `defaultValue`, `format`, `space`, `alpha`, `swatches`, `size` and `disabled`, each change as `valueChange` and each end of a gesture as `valueCommit` in Vue, `onValueChange` and `onValueCommit` in Svelte. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/color-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+```vue
+<ColorField label="Track" :swatches="palette" :value="color" @value-change="setColor" />
+```
+
+<ItemFiles name="color-field-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<ColorField label="Track" swatches={palette} value={color} onValueChange={setColor} />
+```
+
+<ItemFiles name="color-field-element-svelte" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+ui-sdk's elements in a `<div data-slot="color-field">`, the picker marked `data-part="color-field"` for its sheet, as it leaves the field.
+
+```html
+<div data-slot="color-field" data-size="default">
+  <ui-field>
+    <ui-field-label>Track</ui-field-label>
+    <ui-color-picker default-value="#3b82f6">
+      <ui-color-picker-input><input aria-label="Track" /></ui-color-picker-input>
+      <ui-popover>
+        <ui-popover-trigger>
+          <button aria-label="Track, picker"><ui-color-picker-swatch></ui-color-picker-swatch></button>
+        </ui-popover-trigger>
+        <ui-popover-content data-part="color-field" align="end">
+          <ui-color-picker-area><ui-color-picker-area-thumb></ui-color-picker-area-thumb></ui-color-picker-area>
+          <ui-color-picker-slider channel="hue"><ui-color-picker-slider-thumb></ui-color-picker-slider-thumb></ui-color-picker-slider>
+        </ui-popover-content>
+      </ui-popover>
+    </ui-color-picker>
+  </ui-field>
+</div>
+
+<script type="module">
+  import "@ui-sdk/web/field";
+  import "@ui-sdk/web/color-picker";
+  import "@ui-sdk/web/popover";
+
+  document
+    .querySelector('[data-slot="color-field"] ui-color-picker')
+    .addEventListener("valuechange", (event) => console.log(event.detail.value));
+</script>
+```
+
+</TabsContent>
+
+</FrameworkTabs>
+
+## API reference
+
+<TypeTable>
+<TypeRow name={"label"} type={"string"}>Names the field, shown at its start: the color's text and its picker are named after it.</TypeRow>
+<TypeRow name={"value, onValueChange"} type={"string, (value, details) => void"}>The color as a CSS color, when it is held outside, and every change of a drag, a key or a typed color.</TypeRow>
+<TypeRow name={"onValueCommit"} type={"(value, details) => void"}>A gesture that changed the color ended: a drag let go, a key, a swatch picked.</TypeRow>
+<TypeRow name={"defaultValue"} type={"string"} default={"\"black\""}>The color at first, when it keeps its own.</TypeRow>
+<TypeRow name={"format"} type={"\"hex\" | \"oklch\" | \"display-p3\""} default={"\"hex\""}>The format the color's text starts in, in the field and to `onValueChange`: the picker's Format row switches it.</TypeRow>
+<TypeRow name={"space"} type={"\"hsv\" | \"hsl\" | \"srgb\" | \"oklch\""} default={"\"hsv\""}>What the picker's channels edit.</TypeRow>
+<TypeRow name={"alpha"} type={"boolean"} default={"false"}>A slider of the opacity under the hue.</TypeRow>
+<TypeRow name={"swatches"} type={"string[]"}>Colors to pick in one press, under the sliders, a row as wide as the picker.</TypeRow>
+<TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>
+<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Takes no input, dimmed.</TypeRow>
+</TypeTable>
