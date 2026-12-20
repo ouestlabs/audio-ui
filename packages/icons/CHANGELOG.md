@@ -1,5 +1,11 @@
 # @audio-ui/icons
 
+## 0.6.0
+
+### Minor Changes
+
+- a56d80c: A `link` glyph and its `LinkIcon`: two links of a chain held together, for values that keep their proportions, such as a vector field's axes.
+
 ## 0.5.0
 
 ### Minor Changes
