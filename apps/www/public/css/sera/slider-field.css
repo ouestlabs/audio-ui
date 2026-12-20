@@ -158,8 +158,6 @@
   font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
 }
 [data-slot=slider-field-input] {
-  pointer-events: auto;
-  pointer-events: none;
   position: relative;
   z-index: 1;
   width: 7ch;

@@ -1,3 +1,11 @@
+import {
+  countIn,
+  keyboard,
+  latency,
+  mic,
+  noteKeys,
+  window,
+} from "@audio-ui/icons/glyphs";
 import { lazy } from "react";
 import { arrangementCode } from "@/lab/experiments/arrangement/arrangement.code";
 import { clipSettings } from "@/lab/experiments/arrangement/arrangement.look";
@@ -25,12 +33,14 @@ export const arrangement: Experiment = {
   controls: [
     {
       description: "The arrangement leaves the page; its models stay.",
+      icon: window,
       key: "offscreen",
       label: "no view",
     },
     {
       description:
         "What a recording takes in: a note on each beat made in code, or the microphone, which the browser asks for first.",
+      icon: mic,
       key: "input",
       label: "input",
       options: [
@@ -41,6 +51,7 @@ export const arrangement: Experiment = {
     {
       description:
         "Where a MIDI track's notes come from, recorded and heard while it is armed: an arpeggio made in code, a note on each beat as the transport plays, or the page's MIDI devices, which the browser asks for first.",
+      icon: noteKeys,
       key: "notes",
       label: "notes",
       options: [
@@ -51,6 +62,7 @@ export const arrangement: Experiment = {
     {
       description:
         "How much earlier a take of sound is placed than its input's latency says, for what the input does not tell; later below 0. The agent's offset moves it.",
+      icon: latency,
       key: "offset",
       label: "latency offset",
       options: RECORD_OFFSETS.map((ms) => ({
@@ -62,6 +74,7 @@ export const arrangement: Experiment = {
     {
       description:
         "How many bars a recording counts in, the count-in on: a choice here switches it on, and the agent's length moves it.",
+      icon: countIn,
       key: "count",
       label: "count-in",
       options: COUNT_IN_BARS.map((bars) => ({
@@ -72,6 +85,7 @@ export const arrangement: Experiment = {
     {
       description:
         "What the keys' notes play through: an instrument of the registry, at its defaults, a voice for each note.",
+      icon: keyboard,
       key: "instrument",
       label: "instrument",
       options: KEYS_INSTRUMENT_CHOICES.map((id) => ({

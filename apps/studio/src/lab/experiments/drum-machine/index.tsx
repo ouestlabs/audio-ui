@@ -1,3 +1,4 @@
+import { beat, midi, pad, window } from "@audio-ui/icons/glyphs";
 import { lazy } from "react";
 import { drumMachineCode } from "@/lab/experiments/drum-machine/drum-machine.code";
 import type { Experiment } from "@/lab/types";
@@ -18,12 +19,14 @@ export const drumMachine: Experiment = {
     {
       description:
         "The pads, the grid, the pad's panel and the bar leave the page; the pads, the velocity, the pattern, its length and its swing, the pad chosen, its sound, the transport and the recording stay for the agent.",
+      icon: window,
       key: "offscreen",
       label: "no view",
     },
     {
       description:
         "The MIDI devices that strike the pads, by their General MIDI notes: every one, or one alone, by its name once the browser lets the page reach them.",
+      icon: midi,
       key: "midi",
       label: "MIDI device",
       options: [
@@ -34,6 +37,7 @@ export const drumMachine: Experiment = {
     {
       description:
         "The kit's sound to start from: the registry's (Studio), or each pad tighter, deeper or darker. One chosen loads every pad's Drum Synth and pan, one step of undo; the link keeps it.",
+      icon: pad,
       key: "kit",
       label: "Kit",
       options: [
@@ -46,6 +50,7 @@ export const drumMachine: Experiment = {
     {
       description:
         "The beat to start from, its length with it: one chosen takes the pattern's place, one step of undo; the link keeps it.",
+      icon: beat,
       key: "beat",
       label: "Beat",
       options: [

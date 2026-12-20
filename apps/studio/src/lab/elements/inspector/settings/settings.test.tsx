@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { midi } from "@audio-ui/icons/glyphs";
 import {
   act,
   cleanup,
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { useEffect } from "react";
 import { LabProvider } from "@/lab/context";
@@ -33,6 +35,7 @@ const experiment: Experiment = {
   controls: [
     {
       description: "The device that plays.",
+      icon: midi,
       key: "device",
       label: "device",
       options: [
@@ -64,8 +67,9 @@ describe("the settings of a bench", () => {
       </LabProvider>
     );
     await act(() => wait(50));
-    const row = screen.getByText("device").closest('[data-slot="field"]');
-    const choices = [...(row?.querySelectorAll("[data-choice]") ?? [])];
+    const choices = within(
+      screen.getByRole("radiogroup", { name: "device" })
+    ).getAllByRole("radio");
     expect(choices.map((choice) => choice.textContent)).toStrictEqual([
       "Off",
       "Every one",

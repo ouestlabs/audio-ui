@@ -518,6 +518,39 @@ for (const [framework, render] of Object.entries(renders)) {
       field.unmount();
     });
 
+    test("a slider field types in the text format writes, which parse reads", async () => {
+      const commits: number[] = [];
+      const divisions = ["1/4", "1/8", "1/16"];
+      const field = await render("slider", {
+        defaultValue: 0,
+        format: (at: number) => divisions[at] ?? "",
+        label: "Rate",
+        max: 2,
+        onValueCommit: (value: number) => commits.push(value),
+        parse: (text: string) => {
+          const at = divisions.indexOf(text);
+          return at < 0 ? undefined : at;
+        },
+      });
+      const slider = field.container.querySelector(
+        "[data-slot=slider-thumb-input]"
+      ) as HTMLInputElement;
+      // Vue drops an event stamped in the millisecond its listener was bound: a press comes later.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      key(slider, "Enter");
+      await field.settle();
+      const input = field.container.querySelector(
+        "[data-slot=slider-field-input]"
+      ) as HTMLInputElement;
+      expect(input.value).toBe("1/4");
+      input.value = "1/16";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      key(input, "Enter");
+      await field.settle();
+      expect(commits).toEqual([2]);
+      field.unmount();
+    });
+
     test("Shift moves an angle field ten of its steps", async () => {
       const heard: number[] = [];
       const field = await render("angle", {

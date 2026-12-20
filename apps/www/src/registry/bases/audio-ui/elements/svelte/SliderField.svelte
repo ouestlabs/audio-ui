@@ -33,6 +33,7 @@ let {
   onValueChange,
   onValueCommit,
   origin,
+  parse,
   size = "default",
   step = 1,
   value,
@@ -58,6 +59,8 @@ let {
   onValueCommit?: (value: number) => void;
   /** Where the fill starts, as a value: at 0 for a pan, the fill goes left or right from the centre, marked. @default min */
   origin?: number;
+  /** Reads what is typed, when `format` writes more than a number: the value, or `undefined` for text that is none. The typing then opens on the text `format` writes. */
+  parse?: (text: string) => number | undefined;
   /** "sm" for a dense panel. */
   size?: "default" | "sm";
   step?: number;
@@ -98,8 +101,12 @@ const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
 /** The keys on the slider that open its value for typing. */
 const TYPE_KEYS = new Set(["Enter", "F2"]);
 
-/** A value typed in, as the locale writes a number or plainly; `undefined` for text that is no number. */
+/** A value typed in, read by `parse` when it is given, as the locale writes a number or plainly otherwise; `undefined` for text that is no value. */
 const typedNumber = (text: string) => {
+  if (parse) {
+    const parsed = parse(text);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
   const read =
     parseNumber(text) ??
     (PLAIN_NUMBER.test(text)
@@ -116,13 +123,13 @@ let refused = $state(false);
 // Set once the typing is over, so the focus leaving the closing input takes nothing again.
 let done = true;
 
-const open = () => {
+const open = (written: string | null) => {
   if (disabled) {
     return;
   }
   done = false;
   refused = false;
-  typing = String(controller.getValue());
+  typing = (parse && written) || String(controller.getValue());
 };
 const close = (refocus: boolean) => {
   done = true;
@@ -136,7 +143,8 @@ const close = (refocus: boolean) => {
 const openKey = (event: KeyboardEvent) => {
   if (TYPE_KEYS.has(event.key) && typing === null) {
     event.preventDefault();
-    open();
+    // The slider's value text is what `format` writes, which `parse` reads.
+    open((event.target as Element).getAttribute("aria-valuetext"));
   }
 };
 /** Takes the text typed in: a number moves the slider and commits, other text is refused, or left when the focus goes. */

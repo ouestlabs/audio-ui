@@ -491,3 +491,48 @@ describe("A value typed into a slider held outside", () => {
     expect(slider.value).toBe("45");
   });
 });
+
+/** Steps with a name each, the slider's value their place. */
+const DIVISIONS = ["1/4", "1/8", "1/16"];
+const writeDivision = (at: number) => DIVISIONS[at] ?? "";
+const readDivision = (text: string) => {
+  const at = DIVISIONS.indexOf(text.trim());
+  return at < 0 ? undefined : at;
+};
+
+describe("A slider whose value reads as more than a number", () => {
+  it("types in that text, which parse reads", async () => {
+    const [commits, keep] = heard<number>();
+    const { container } = render(
+      <SliderField
+        defaultValue={0}
+        format={writeDivision}
+        label="Rate"
+        max={2}
+        onValueCommit={keep}
+        parse={readDivision}
+      />
+    );
+    const slider = container.querySelector(
+      "[data-slot=slider-thumb-input]"
+    ) as HTMLInputElement;
+    await act(() => {
+      key(slider, "Enter");
+    });
+    const input = container.querySelector(
+      "[data-part=slider-field-input]"
+    ) as HTMLInputElement;
+    expect(input.value).toBe("1/4");
+    // A number `parse` does not know is refused: it reads alone.
+    fireEvent.change(input, { target: { value: "2" } });
+    await act(() => {
+      key(input, "Enter");
+    });
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.change(input, { target: { value: "1/16" } });
+    await act(() => {
+      key(input, "Enter");
+    });
+    expect(commits).toEqual([2]);
+  });
+});

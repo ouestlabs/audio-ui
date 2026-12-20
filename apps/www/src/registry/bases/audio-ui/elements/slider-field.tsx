@@ -52,6 +52,8 @@ export interface SliderFieldProps
   label: string;
   /** Where the fill starts, as a value: left out, at `min`; a pan's at 0, so that it goes left or right from the centre. */
   origin?: number;
+  /** Reads what is typed, when `format` writes more than a number: the value, or `undefined` for text that is none. The typing then opens on the text `format` writes. */
+  parse?: (text: string) => number | undefined;
 }
 
 /** Text that is a number and nothing else, read when the locale's reading fails: `2.5`, `2,5`. */
@@ -60,8 +62,15 @@ const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
 /** The keys on the slider that open its value for typing. */
 const TYPE_KEYS = new Set(["Enter", "F2"]);
 
-/** A value typed in, as the locale writes a number or plainly; `undefined` for text that is no number. */
-function typedNumber(text: string, format: SliderFieldProps["format"]) {
+/** A value typed in, read by `parse` when it is given, as the locale writes a number or plainly otherwise; `undefined` for text that is no value. */
+function typedNumber(
+  text: string,
+  { format, parse }: Pick<SliderFieldProps, "format" | "parse">
+) {
+  if (parse) {
+    const value = parse(text);
+    return Number.isFinite(value) ? value : undefined;
+  }
   const read =
     parseNumber(
       text,
@@ -96,6 +105,7 @@ export function SliderField({
   icon,
   label,
   origin,
+  parse,
   size,
   ...props
 }: SliderFieldProps) {
@@ -142,7 +152,7 @@ export function SliderField({
       if (done.current) {
         return;
       }
-      const typed = typedNumber(text, format);
+      const typed = typedNumber(text, { format, parse });
       if (typed === undefined) {
         if (leaving) {
           close(false);
@@ -162,7 +172,7 @@ export function SliderField({
       }
       close(!leaving);
     },
-    [close, controller, format, onValueCommit]
+    [close, controller, format, onValueCommit, parse]
   );
   /** Enter or F2 on the slider opens its value for typing. */
   const openKey = useCallback(
@@ -173,9 +183,11 @@ export function SliderField({
       event.preventDefault();
       done.current = false;
       setRefused(false);
-      setTyping(String(controller.getValue()));
+      // The slider's value text is what `format` writes, which `parse` reads.
+      const written = (event.target as Element).getAttribute("aria-valuetext");
+      setTyping((parse && written) || String(controller.getValue()));
     },
-    [controller, disabled, readOnly]
+    [controller, disabled, parse, readOnly]
   );
   const retype = useCallback((event: ChangeEvent<HTMLInputElement>) => {
     setTyping(event.currentTarget.value);
@@ -283,7 +295,7 @@ export function SliderField({
         <input
           aria-invalid={refused || undefined}
           aria-label={label}
-          className="cn-slider-field-value cn-slider-field-input"
+          className="cn-slider-field-input"
           data-part="slider-field-input"
           enterKeyHint="done"
           inputMode="decimal"

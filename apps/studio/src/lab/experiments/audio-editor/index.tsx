@@ -1,3 +1,13 @@
+import {
+  automation,
+  headphones,
+  locator,
+  measure,
+  scope,
+  scrub,
+  spectral,
+  tracks,
+} from "@audio-ui/icons/glyphs";
 import { lazy } from "react";
 import { audioEditorCode } from "@/lab/experiments/audio-editor/audio-editor.code";
 import {
@@ -30,12 +40,14 @@ export const audioEditor: Experiment = {
   controls: [
     {
       description: "Two sounds mixed, a row each: a press in one edits it.",
+      icon: tracks,
       key: "tracks",
       label: "tracks",
     },
     {
       description:
         "What the rows draw: the sound's shape, or its frequencies over time. Ctrl or mod and the wheel on the ruler beside it zooms them.",
+      icon: scope,
       key: "view",
       label: "view",
       options: [
@@ -47,6 +59,7 @@ export const audioEditor: Experiment = {
     {
       description:
         "How the spectrogram spaces its frequencies: by octave from 20 Hz, mel, auditory filter or hertz.",
+      icon: spectral,
       key: "frequencyScale",
       label: "frequency scale",
       options: [
@@ -63,6 +76,7 @@ export const audioEditor: Experiment = {
     {
       description:
         "What the caret plays while it is held or dragged: audio.js's ways to hear a moment. A tape is silent held still.",
+      icon: scrub,
       key: "scrub",
       label: "sound held",
       options: SCRUB_CHOICES.map((value) => ({
@@ -73,6 +87,7 @@ export const audioEditor: Experiment = {
     {
       description:
         "Whether an edit is heard while it is made, as it will sound: a level, a fade, the gain line, a cue, a length, where a stretch goes.",
+      icon: headphones,
       key: "audition",
       label: "edit heard",
       options: [
@@ -83,6 +98,7 @@ export const audioEditor: Experiment = {
     {
       description:
         "Marks over the sound of what an edit did, once made: its range, a level before and after, a fade's curve, what went. They stay until a press on the sound or another edit.",
+      icon: measure,
       key: "guides",
       label: "guides",
       options: [
@@ -94,11 +110,13 @@ export const audioEditor: Experiment = {
     {
       description:
         "Places of the sound with a name, in a strip over it. M puts one at the caret or over what is selected, a press selects its place, a drag moves it or an end of it, a double-click names it. They go with the sound an edit moves.",
+      icon: locator,
       key: "markers",
       label: "markers",
     },
     {
       description: "The gain over time, as a line with points to drag.",
+      icon: automation,
       key: "gainLine",
       label: "gain line",
       when: { key: "view", values: ["wave"] },
