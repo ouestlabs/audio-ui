@@ -5,6 +5,16 @@ import { NEU_CSS } from "./skins/neu-css.ts";
 
 const SDK = [`@ui-sdk/core@${UI_SDK}`, `@ui-sdk/react@${UI_SDK}`];
 
+/** The Svelte setting fields that import `svelte` itself. */
+const READS_SVELTE = new Set(["color-field", "monitor-field", "vector-field"]);
+
+/** The item a setting field of Vue or Svelte builds on, by field: its framework's name follows. */
+const REGISTRY_DEPENDENCIES: Record<string, string> = {
+  "color-field": "choice-field-element",
+  "monitor-field": "plot",
+  "xy-field": "xypad",
+};
+
 /** How an envelope refuses a point: the styles' own keyframes, which an install has no other way to get. */
 export const ENVELOPE_SHAKE = {
   "@keyframes envelope-shake": {
@@ -1133,6 +1143,47 @@ export const audioUi: RegistryItem[] = [
     name: "action-field",
     type: "registry:ui",
   },
+  {
+    dependencies: [...SDK, "@audio-ui/icons", "class-variance-authority"],
+    description:
+      "A setting that is two to four numbers as a field, a position or a size: its name at the start, an axis a number at the end, each letter scrubbed by a drag, with a link that keeps their proportions.",
+    files: [
+      {
+        path: "audio-ui/elements/vector-field.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "vector-field",
+    type: "registry:ui",
+  },
+  {
+    dependencies: ["class-variance-authority"],
+    description:
+      "A setting that is a point on two axes as a field: its name and the point at the top, the XY pad under them, edge to edge, shaped as the style's input.",
+    files: [
+      {
+        path: "audio-ui/elements/xy-field.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "xy-field",
+    registryDependencies: ["@audio-ui/xypad-react"],
+    type: "registry:ui",
+  },
+  {
+    dependencies: ["class-variance-authority"],
+    description:
+      "A value that moves as a field, read only: its name at the start, the latest reading at the end, the last moments drawn behind them by the plot, without a render.",
+    files: [
+      {
+        path: "audio-ui/elements/monitor-field.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "monitor-field",
+    registryDependencies: ["@audio-ui/plot-react"],
+    type: "registry:ui",
+  },
   // The setting fields in these frameworks are ui-sdk's parts, drawn by each field's sheet.
   ...(
     [
@@ -1144,6 +1195,9 @@ export const audioUi: RegistryItem[] = [
       ["text-field", "TextField", "input"],
       ["color-field", "ColorField", "color picker"],
       ["action-field", "ActionField", "buttons"],
+      ["vector-field", "VectorField", "number inputs"],
+      ["xy-field", "XYField", "XY pad"],
+      ["monitor-field", "MonitorField", "plot"],
     ] as const
   ).flatMap(([name, component, control]) =>
     (["vue", "svelte"] as const).map((framework): RegistryItem => {
@@ -1157,10 +1211,12 @@ export const audioUi: RegistryItem[] = [
         dependencies: [
           `@ui-sdk/core@${UI_SDK}`,
           `@ui-sdk/${framework}@${UI_SDK}`,
-          ...(name === "select-field" ? ["@audio-ui/icons"] : []),
+          ...(name === "select-field" || name === "vector-field"
+            ? ["@audio-ui/icons"]
+            : []),
           ...(svelte ? [] : ["vue"]),
-          // The color field's Svelte component reads `svelte` itself, to switch its format.
-          ...(svelte && name === "color-field" ? ["svelte"] : []),
+          // A Svelte field that reads `svelte` itself: the color field switches its format, the others read their first values once.
+          ...(svelte && READS_SVELTE.has(name) ? ["svelte"] : []),
         ],
         description: `A setting as one field, its name at the start and its ${control} at the end, shaped as the style's input. Its ${framework} component, ui-sdk's ${control} drawn by the field's sheet.`,
         files: [
@@ -1171,11 +1227,11 @@ export const audioUi: RegistryItem[] = [
           },
         ],
         name: `${name}-element-${framework}`,
-        // The color field's picker switches its format with a choice field.
-        ...(name === "color-field"
+        // A field over another item installs it: the choice field of the color field's picker, the adapter of a primitive.
+        ...(REGISTRY_DEPENDENCIES[name]
           ? {
               registryDependencies: [
-                `@audio-ui/choice-field-element-${framework}`,
+                `@audio-ui/${REGISTRY_DEPENDENCIES[name]}-${framework}`,
               ],
             }
           : {}),

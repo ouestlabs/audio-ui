@@ -79,6 +79,24 @@
       "name": "action-field"
     },
     {
+      "count": 1,
+      "description": "Settings that are two to four numbers drawn as fields: a name and an axis a number, each letter scrubbed, with a link that keeps their proportions.",
+      "label": "Vector field",
+      "name": "vector-field"
+    },
+    {
+      "count": 1,
+      "description": "Settings that are a point on two axes drawn as fields: a name and the point over a pad, edge to edge.",
+      "label": "XY field",
+      "name": "xy-field"
+    },
+    {
+      "count": 1,
+      "description": "Values that move drawn as fields, read only: a name and the latest reading over the last moments.",
+      "label": "Monitor field",
+      "name": "monitor-field"
+    },
+    {
       "count": 6,
       "description": "Decibel meter components for monitoring stereo and multi-channel audio levels.",
       "label": "Meter",
@@ -229,5 +247,5 @@
       "name": "xypad"
     }
   ],
-  "totalComponents": 135
+  "totalComponents": 138
 }

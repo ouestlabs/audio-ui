@@ -1107,6 +1107,18 @@
   "models-web": [
     "lib/models/web/index.ts"
   ],
+  "monitor-field-demo": [
+    "components/examples/monitor-field-demo.tsx"
+  ],
+  "monitor-field-element-svelte": [
+    "~/src/lib/components/audio-ui/monitor-field/MonitorField.svelte"
+  ],
+  "monitor-field-element-vue": [
+    "components/audio-ui/monitor-field/MonitorField.vue"
+  ],
+  "monitor-field": [
+    "components/audio-ui/monitor-field.tsx"
+  ],
   "mono-synth-device": [
     "components/audio-ui/devices/mono-synth/device.ts"
   ],
@@ -1964,6 +1976,18 @@
   "value-display": [
     "components/audio-ui/value-display.tsx"
   ],
+  "vector-field-demo": [
+    "components/examples/vector-field-demo.tsx"
+  ],
+  "vector-field-element-svelte": [
+    "~/src/lib/components/audio-ui/vector-field/VectorField.svelte"
+  ],
+  "vector-field-element-vue": [
+    "components/audio-ui/vector-field/VectorField.vue"
+  ],
+  "vector-field": [
+    "components/audio-ui/vector-field.tsx"
+  ],
   "vibe-device": [
     "components/audio-ui/devices/vibe/device.ts"
   ],
@@ -2213,6 +2237,18 @@
     "lib/webgl/editor/spectral-color.ts",
     "lib/webgl/editor/spectrogram.ts",
     "lib/webgl/editor/wave.ts"
+  ],
+  "xy-field-demo": [
+    "components/examples/xy-field-demo.tsx"
+  ],
+  "xy-field-element-svelte": [
+    "~/src/lib/components/audio-ui/xy-field/XYField.svelte"
+  ],
+  "xy-field-element-vue": [
+    "components/audio-ui/xy-field/XYField.vue"
+  ],
+  "xy-field": [
+    "components/audio-ui/xy-field.tsx"
   ],
   "xypad-bipolar-range-demo": [
     "components/examples/xypad-bipolar-range-demo.tsx"

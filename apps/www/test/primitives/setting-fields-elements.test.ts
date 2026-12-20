@@ -9,29 +9,39 @@ import { type Component, createApp, h, nextTick } from "vue";
 import ActionFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/ActionField.svelte";
 import ChoiceFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/ChoiceField.svelte";
 import ColorFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/ColorField.svelte";
+import MonitorFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/MonitorField.svelte";
 import RangeFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/RangeField.svelte";
 import SelectFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/SelectField.svelte";
 import SliderFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/SliderField.svelte";
 import SwitchFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/SwitchField.svelte";
 import TextFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/TextField.svelte";
+import VectorFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/VectorField.svelte";
+import XYFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/XYField.svelte";
 import ActionFieldVue from "@/registry/bases/audio-ui/elements/vue/ActionField.vue";
 import ChoiceFieldVue from "@/registry/bases/audio-ui/elements/vue/ChoiceField.vue";
 import ColorFieldVue from "@/registry/bases/audio-ui/elements/vue/ColorField.vue";
+import MonitorFieldVue from "@/registry/bases/audio-ui/elements/vue/MonitorField.vue";
 import RangeFieldVue from "@/registry/bases/audio-ui/elements/vue/RangeField.vue";
 import SelectFieldVue from "@/registry/bases/audio-ui/elements/vue/SelectField.vue";
 import SliderFieldVue from "@/registry/bases/audio-ui/elements/vue/SliderField.vue";
 import SwitchFieldVue from "@/registry/bases/audio-ui/elements/vue/SwitchField.vue";
 import TextFieldVue from "@/registry/bases/audio-ui/elements/vue/TextField.vue";
+import VectorFieldVue from "@/registry/bases/audio-ui/elements/vue/VectorField.vue";
+import XYFieldVue from "@/registry/bases/audio-ui/elements/vue/XYField.vue";
+import { createSource } from "@/registry/primitives/primitive";
 
 type Field =
   | "action"
   | "choice"
   | "color"
+  | "monitor"
   | "range"
   | "select"
   | "slider"
   | "switch"
-  | "text";
+  | "text"
+  | "vector"
+  | "xy";
 
 interface Rendered {
   container: HTMLElement;
@@ -48,22 +58,28 @@ const SVELTE: Record<Field, SvelteComponent<never>> = {
   action: ActionFieldSvelte as never,
   choice: ChoiceFieldSvelte as never,
   color: ColorFieldSvelte as never,
+  monitor: MonitorFieldSvelte as never,
   range: RangeFieldSvelte as never,
   select: SelectFieldSvelte as never,
   slider: SliderFieldSvelte as never,
   switch: SwitchFieldSvelte as never,
   text: TextFieldSvelte as never,
+  vector: VectorFieldSvelte as never,
+  xy: XYFieldSvelte as never,
 };
 
 const VUE: Record<Field, Component> = {
   action: ActionFieldVue as never,
   choice: ChoiceFieldVue as never,
   color: ColorFieldVue as never,
+  monitor: MonitorFieldVue as never,
   range: RangeFieldVue as never,
   select: SelectFieldVue as never,
   slider: SliderFieldVue as never,
   switch: SwitchFieldVue as never,
   text: TextFieldVue as never,
+  vector: VectorFieldVue as never,
+  xy: XYFieldVue as never,
 };
 
 // The same props in both: a Vue listener is the `on` prop of its event, as a Svelte callback is.
@@ -311,6 +327,71 @@ for (const [framework, render] of Object.entries(renders)) {
       await row.settle();
       expect(heard).toEqual(["bounce", "clear"]);
       row.unmount();
+    });
+    test("a vector field is a group, each axis named by its letter, the link keeping their proportions", async () => {
+      const heard: number[][] = [];
+      const field = await render("vector", {
+        defaultValue: [100, 50],
+        label: "Size",
+        labels: ["W", "H"],
+        linkable: true,
+        onValueChange: (value: number[]) => heard.push(value),
+        step: 10,
+      });
+      const group = field.container.querySelector(
+        "[role=group]"
+      ) as HTMLElement;
+      expect(group.getAttribute("aria-label")).toBe("Size");
+      const [width, height] = field.container.querySelectorAll(
+        "[data-slot=number-input-control]"
+      ) as unknown as HTMLInputElement[];
+      expect(width?.getAttribute("aria-label")).toBe("Size W");
+      expect(height?.value).toBe("50");
+      width?.focus();
+      key(width as HTMLInputElement, "ArrowUp");
+      await field.settle();
+      expect(heard.at(-1)).toEqual([110, 50]);
+      (
+        field.container.querySelector("[aria-label='Link Size']") as HTMLElement
+      ).click();
+      await field.settle();
+      key(width as HTMLInputElement, "ArrowUp");
+      await field.settle();
+      expect(heard.at(-1)).toEqual([120, 54.545_454_545_5]);
+      field.unmount();
+    });
+
+    test("an XY field names its thumb after its name, an arrow moving the point", async () => {
+      const heard: { x: number; y: number }[] = [];
+      const field = await render("xy", {
+        defaultValue: { x: 0.5, y: 0.5 },
+        label: "Pan",
+        onValueChange: (value: { x: number; y: number }) => heard.push(value),
+        stepX: 0.1,
+        stepY: 0.1,
+      });
+      const thumb = field.container.querySelector(
+        "[data-slot=xypad-thumb]"
+      ) as HTMLElement;
+      expect(thumb.getAttribute("aria-label")).toBe("Pan");
+      thumb.focus();
+      key(thumb, "ArrowRight");
+      await field.settle();
+      expect(heard.at(-1)?.x).toBeCloseTo(0.6);
+      field.unmount();
+    });
+
+    test("a monitor field writes the latest reading of its source, without a render", async () => {
+      const level = createSource(0.25);
+      const field = await render("monitor", { label: "LFO", source: level });
+      const value = field.container.querySelector(
+        "[data-slot=monitor-field-value]"
+      ) as HTMLElement;
+      expect(value.textContent).toBe("0.25");
+      level.set(0.5);
+      await new Promise((done) => setTimeout(done, 120));
+      expect(value.textContent).toBe("0.50");
+      field.unmount();
     });
   });
 }

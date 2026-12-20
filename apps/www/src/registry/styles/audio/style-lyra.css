@@ -825,6 +825,60 @@
     @apply min-w-6 px-2 font-medium text-foreground outline-none transition-[color,background-color,box-shadow] duration-100 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none h-6 rounded-none in-data-[size=sm]:h-5 bg-background shadow-sm active:bg-muted focus-visible:ring-1 focus-visible:ring-ring/50;
   }
 
+  /* MARK: Vector field (an axis a number at the row's end, each letter scrubbed by a drag; a link that keeps their proportions) */
+  .cn-vector-field {
+    @apply pe-1 has-focus-visible:ring-0;
+  }
+  .cn-vector-field-axes {
+    @apply relative z-1 flex min-w-0 items-center gap-1;
+  }
+  .cn-vector-field-link {
+    @apply flex aspect-square h-6 shrink-0 cursor-pointer items-center justify-center rounded-none in-data-[size=sm]:h-4 text-muted-foreground outline-none transition-[color,background-color,box-shadow] duration-100 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm focus-visible:ring-1 focus-visible:ring-ring/50 disabled:pointer-events-none motion-reduce:transition-none;
+  }
+  .cn-vector-field-axis {
+    @apply flex w-16 min-w-0 items-center gap-1 h-6 rounded-none in-data-[size=sm]:h-4 px-1.5 bg-background inset-ring inset-ring-foreground/10 has-focus-visible:ring-1 has-focus-visible:ring-ring/50;
+  }
+  .cn-vector-field-letter {
+    @apply shrink-0 cursor-ew-resize select-none font-mono text-[10px] text-muted-foreground;
+  }
+  .cn-vector-field-input {
+    @apply min-w-0 flex-1 bg-transparent text-end font-mono text-foreground tabular-nums outline-none pointer-coarse:text-base disabled:cursor-not-allowed;
+  }
+  /* MARK: XY field (its name and the point at the top, the pad under them, edge to edge) */
+  .cn-xy-field {
+    @apply h-auto flex-col items-stretch gap-2 py-2 has-focus-visible:ring-0;
+  }
+  .cn-xy-field-header {
+    @apply flex min-w-0 items-center justify-between gap-3;
+  }
+  .cn-xy-field-value {
+    @apply shrink-0 font-mono text-foreground tabular-nums;
+  }
+  .cn-xy-field-pad {
+    @apply block h-32 w-full cursor-crosshair touch-none select-none overflow-hidden rounded-none bg-foreground/5 inset-ring inset-ring-foreground/10 data-disabled:pointer-events-none;
+  }
+  .cn-xy-field-line {
+    @apply pointer-events-none absolute bg-foreground/20 data-[orientation=horizontal]:inset-x-0 data-[orientation=horizontal]:top-(--xy-pad-y) data-[orientation=horizontal]:h-px data-[orientation=vertical]:inset-y-0 data-[orientation=vertical]:left-(--xy-pad-x) data-[orientation=vertical]:w-px;
+  }
+  .cn-xy-field-thumb {
+    @apply absolute size-3.5 rounded-none border-2 border-white bg-primary shadow-[0_1px_3px_rgb(0_0_0/0.4)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50;
+  }
+  /* MARK: Monitor field (read only: its name and the latest reading over the last moments, drawn behind them) */
+  .cn-monitor-field {
+    @apply select-none;
+  }
+  .cn-monitor-field-plot {
+    @apply pointer-events-none absolute! inset-0 overflow-hidden rounded-[inherit];
+  }
+  .cn-monitor-field-area {
+    @apply fill-foreground/12 stroke-none;
+  }
+  .cn-monitor-field-line {
+    @apply fill-none stroke-foreground/40 stroke-[1.5px] [stroke-linejoin:round];
+  }
+  .cn-monitor-field-value {
+    @apply pointer-events-none relative z-1 shrink-0 font-mono text-foreground tabular-nums;
+  }
   /* MARK: LED (lit, it glows in its tone; off, a dim dot) */
   .cn-led {
     @apply rounded-none bg-muted-foreground/25 shadow-inner transition-[background-color,box-shadow] duration-100 data-on:bg-current data-on:shadow-[0_0_0.375rem_currentColor] data-blink:data-on:animate-pulse motion-reduce:transition-none motion-reduce:data-blink:data-on:animate-none;

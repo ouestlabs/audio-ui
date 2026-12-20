@@ -220,6 +220,13 @@ export const catalog: readonly IconEntry[] = [
   entry("pencil", "Interface", ["draw", "rename", "edit", "write"]),
   entry("lock", "Interface", ["locked", "keep", "protect"]),
   entry("lock-open", "Interface", ["unlocked", "free", "open", "unlock"]),
+  entry("link", "Interface", [
+    "linked",
+    "chain",
+    "join",
+    "proportions",
+    "aspect",
+  ]),
   entry("power", "Interface", ["on", "off", "activate", "bypass"]),
   entry("clock", "Interface", ["time", "duration", "timer"]),
   entry("plus", "Interface", ["add", "new", "create"]),

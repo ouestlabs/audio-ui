@@ -133,6 +133,7 @@ import {
   lfo,
   limiter,
   linefont,
+  link,
   locator,
   lock,
   lockOpen,
@@ -614,6 +615,7 @@ export const DuplicateIcon = /* @__PURE__ */ createIcon(
 export const TrashIcon = /* @__PURE__ */ createIcon(trash, "TrashIcon");
 export const DropletIcon = /* @__PURE__ */ createIcon(droplet, "DropletIcon");
 export const PencilIcon = /* @__PURE__ */ createIcon(pencil, "PencilIcon");
+export const LinkIcon = /* @__PURE__ */ createIcon(link, "LinkIcon");
 export const LockIcon = /* @__PURE__ */ createIcon(lock, "LockIcon");
 export const LockOpenIcon = /* @__PURE__ */ createIcon(
   lockOpen,
@@ -1209,6 +1211,7 @@ export const icons = {
   limiter: LimiterIcon,
   linefont: LinefontIcon,
   locator: LocatorIcon,
+  link: LinkIcon,
   lock: LockIcon,
   "lock-open": LockOpenIcon,
   loop: LoopIcon,

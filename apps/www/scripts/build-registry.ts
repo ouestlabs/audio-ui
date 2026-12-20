@@ -86,6 +86,8 @@ import {
   colorFieldParts,
   colorFieldPicker,
   colorFieldSizes,
+  monitorFieldParts,
+  monitorFieldSizes,
   rangeFieldParts,
   rangeFieldSizes,
   selectFieldMenu,
@@ -97,6 +99,10 @@ import {
   switchFieldSizes,
   textFieldParts,
   textFieldSizes,
+  vectorFieldParts,
+  vectorFieldSizes,
+  xyFieldParts,
+  xyFieldSizes,
 } from "./portable-setting-fields.ts";
 import { plainSkinSheet, skinSheet } from "./skin-css.ts";
 import { writeIfChanged } from "./write-if-changed.ts";
@@ -880,6 +886,9 @@ const PORTABLE: [
   ["text-field", textFieldParts, textFieldSizes],
   ["color-field", colorFieldParts, colorFieldSizes, colorFieldPicker],
   ["action-field", actionFieldParts, actionFieldSizes],
+  ["vector-field", vectorFieldParts, vectorFieldSizes],
+  ["xy-field", xyFieldParts, xyFieldSizes],
+  ["monitor-field", monitorFieldParts, monitorFieldSizes],
 ];
 await Promise.all(
   STYLES.flatMap((style) =>

@@ -1,0 +1,213 @@
+import { link } from "@audio-ui/icons/glyphs";
+import { GlyphIcon } from "@audio-ui/icons/react";
+import {
+  NumberInput,
+  NumberInputControl,
+  NumberInputScrubArea,
+} from "@ui-sdk/react/number-input";
+import { Toggle } from "@ui-sdk/react/toggle";
+import { cva, type VariantProps } from "class-variance-authority";
+import { useCallback, useId, useRef, useState } from "react";
+import { cn } from "@/registry/lib/utils";
+
+const vectorFieldVariants = cva("cn-setting-field cn-vector-field", {
+  defaultVariants: { size: "default" },
+  variants: {
+    size: {
+      default: "",
+      sm: "cn-setting-field-size-sm",
+    },
+  },
+});
+
+/** The letters of the axes, when the field is given none. */
+const AXES = ["X", "Y", "Z", "W"];
+
+/** What a vector field takes: its name, its values, their range and step, the link, and its size. */
+export interface VectorFieldProps
+  extends VariantProps<typeof vectorFieldVariants> {
+  className?: string;
+  /** The values at first, one an axis, when the field keeps its own: two to four of them. */
+  defaultValue?: readonly number[];
+  disabled?: boolean;
+  /** Its name, at the start of the field: each axis is named after it and its letter. */
+  label: string;
+  /** The letters of the axes, which a drag scrubs. @default ["X", "Y", "Z", "W"] */
+  labels?: readonly string[];
+  /** A toggle before the axes that, pressed, keeps their proportions: one axis scaled scales the others. */
+  linkable?: boolean;
+  max?: number;
+  min?: number;
+  /** Every change of one axis, as the whole vector. */
+  onValueChange?: (value: number[]) => void;
+  /** A gesture that changed it ended: a scrub let go, a step, a value typed. */
+  onValueCommit?: (value: number[]) => void;
+  /** @default 1 */
+  step?: number;
+  /** The values, one an axis, when they are held outside. */
+  value?: readonly number[];
+}
+
+/** The vector with axis `index` at `next`: alone, or with the others scaled as much, when linked and the axis was not at zero. */
+function moved(
+  vector: readonly number[],
+  index: number,
+  next: number,
+  linked: boolean
+) {
+  const from = vector[index] ?? 0;
+  if (!linked || from === 0) {
+    return vector.map((value, i) => (i === index ? next : value));
+  }
+  const ratio = next / from;
+  return vector.map((value, i) =>
+    i === index ? next : Number((value * ratio).toPrecision(12))
+  );
+}
+
+/**
+ * A setting that is two to four numbers as a field, a position or a size: its
+ * name at the start, an axis a number at the end, each with its letter, which
+ * a drag scrubs as a parameter field's label does. The arrows step the axis
+ * focused, Shift by ten steps; a value is typed in place. With `linkable`, a
+ * toggle keeps the axes' proportions, as a size's width and height.
+ */
+export function VectorField({
+  className,
+  defaultValue = [0, 0],
+  disabled,
+  label,
+  labels = AXES,
+  linkable = false,
+  max,
+  min,
+  onValueChange,
+  onValueCommit,
+  size,
+  step = 1,
+  value,
+}: VectorFieldProps) {
+  const id = useId();
+  const [own, setOwn] = useState<readonly number[]>(defaultValue);
+  const vector = value ?? own;
+  const [linked, setLinked] = useState(false);
+  // The vector a change starts from: the latest, as the next change of a scrub comes before a render.
+  const latest = useRef(vector);
+  latest.current = vector;
+  const change = useCallback(
+    (index: number, next: number | null) => {
+      if (next === null) {
+        return;
+      }
+      const updated = moved(latest.current, index, next, linked);
+      latest.current = updated;
+      setOwn(updated);
+      onValueChange?.(updated);
+    },
+    [linked, onValueChange]
+  );
+  const commit = useCallback(() => {
+    onValueCommit?.([...latest.current]);
+  }, [onValueCommit]);
+  return (
+    <div
+      aria-labelledby={id}
+      className={cn(vectorFieldVariants({ size }), className)}
+      data-disabled={disabled ? "" : undefined}
+      data-part="vector-field"
+      data-size={size ?? "default"}
+      role="group"
+    >
+      <span className="cn-setting-field-label" id={id}>
+        {label}
+      </span>
+      <div className="cn-vector-field-axes">
+        {linkable ? (
+          <Toggle
+            aria-label={`Link ${label}`}
+            className="cn-vector-field-link"
+            disabled={disabled}
+            onPressedChange={setLinked}
+            pressed={linked}
+          >
+            <GlyphIcon aria-hidden="true" className="size-3.5" glyph={link} />
+          </Toggle>
+        ) : null}
+        {vector.map((axis, index) => (
+          <VectorFieldAxis
+            disabled={disabled}
+            index={index}
+            key={labels[index] ?? AXES[index] ?? index}
+            label={label}
+            letter={labels[index] ?? AXES[index] ?? String(index + 1)}
+            max={max}
+            min={min}
+            onChange={change}
+            onCommit={commit}
+            step={step}
+            value={axis}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+interface VectorFieldAxisProps {
+  disabled: boolean | undefined;
+  index: number;
+  label: string;
+  letter: string;
+  max: number | undefined;
+  min: number | undefined;
+  onChange: (index: number, next: number | null) => void;
+  onCommit: () => void;
+  step: number;
+  value: number;
+}
+
+/** One axis: its letter, which a drag scrubs, and its number. */
+function VectorFieldAxis({
+  disabled,
+  index,
+  label,
+  letter,
+  max,
+  min,
+  onChange,
+  onCommit,
+  step,
+  value,
+}: VectorFieldAxisProps) {
+  const change = useCallback(
+    (next: number | null) => onChange(index, next),
+    [index, onChange]
+  );
+  return (
+    <NumberInput
+      className="cn-vector-field-axis"
+      disabled={disabled}
+      largeStep={step * 10}
+      max={max}
+      min={min}
+      onValueChange={change}
+      onValueCommit={onCommit}
+      step={step}
+      value={value}
+      wheel={false}
+    >
+      <NumberInputScrubArea
+        aria-hidden="true"
+        className="cn-vector-field-letter"
+      >
+        {letter}
+      </NumberInputScrubArea>
+      <NumberInputControl
+        aria-label={`${label} ${letter}`}
+        className="cn-vector-field-input"
+      />
+    </NumberInput>
+  );
+}
+
+export { vectorFieldVariants };

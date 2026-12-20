@@ -667,6 +667,13 @@ export const lockOpen: Glyph = [
   /* @__PURE__ */ path("M12 15.5h0", { width: 2.5 }),
 ];
 
+/** Linked: two links of a chain, held together, such as values that keep their proportions. */
+export const link: Glyph = [
+  /* @__PURE__ */ path("M10 8.25H7.25a3.75 3.75 0 0 0 0 7.5H10"),
+  /* @__PURE__ */ path("M14 8.25h2.75a3.75 3.75 0 0 1 0 7.5H14"),
+  /* @__PURE__ */ path("M8.5 12h7", { ink: "accent" }),
+];
+
 /** On and off. */
 export const power: Glyph = [
   /* @__PURE__ */ path("M12 3.25V11", { ink: "accent", width: 1.75 }),
