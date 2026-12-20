@@ -106,9 +106,6 @@ export function candidates(
   if (framework === "react") {
     return headless ? [`${name}-react`] : [name];
   }
-  if (framework === "web") {
-    return [`${name}-web`, name];
-  }
   return headless
     ? [`${name}-${framework}`]
     : [`${name}-element-${framework}`, `${name}-${framework}`, name];

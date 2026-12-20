@@ -3,19 +3,20 @@ import { cleanup, render } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { flushSync, mount, unmount } from "svelte";
 import { createApp, defineComponent, h, nextTick } from "vue";
-import {
-  Envelope,
-  envelopeParts,
-} from "@/registry/bases/audio-ui/elements/envelope";
-import { Fader, faderParts } from "@/registry/bases/audio-ui/elements/fader";
-import { Knob, knobParts } from "@/registry/bases/audio-ui/elements/knob";
-import { Meter, meterParts } from "@/registry/bases/audio-ui/elements/meter";
-import { Pad, PadItem, padParts } from "@/registry/bases/audio-ui/elements/pad";
-import { Piano, pianoParts } from "@/registry/bases/audio-ui/elements/piano";
-import {
-  Sequencer,
-  sequencerParts,
-} from "@/registry/bases/audio-ui/elements/sequencer";
+import { Envelope } from "@/registry/bases/audio-ui/elements/envelope";
+import { envelopeParts } from "@/registry/bases/audio-ui/elements/envelope-parts";
+import { Fader } from "@/registry/bases/audio-ui/elements/fader";
+import { faderParts } from "@/registry/bases/audio-ui/elements/fader-parts";
+import { Knob } from "@/registry/bases/audio-ui/elements/knob";
+import { knobParts } from "@/registry/bases/audio-ui/elements/knob-parts";
+import { Meter } from "@/registry/bases/audio-ui/elements/meter";
+import { meterParts } from "@/registry/bases/audio-ui/elements/meter-parts";
+import { Pad, PadItem } from "@/registry/bases/audio-ui/elements/pad";
+import { padParts } from "@/registry/bases/audio-ui/elements/pad-parts";
+import { Piano } from "@/registry/bases/audio-ui/elements/piano";
+import { pianoParts } from "@/registry/bases/audio-ui/elements/piano-parts";
+import { Sequencer } from "@/registry/bases/audio-ui/elements/sequencer";
+import { sequencerParts } from "@/registry/bases/audio-ui/elements/sequencer-parts";
 import EnvelopeSvelte from "@/registry/bases/audio-ui/elements/svelte/Envelope.svelte";
 import FaderSvelte from "@/registry/bases/audio-ui/elements/svelte/Fader.svelte";
 import KnobSvelte from "@/registry/bases/audio-ui/elements/svelte/Knob.svelte";
@@ -32,8 +33,17 @@ import PadItemVue from "@/registry/bases/audio-ui/elements/vue/PadItem.vue";
 import PianoVue from "@/registry/bases/audio-ui/elements/vue/Piano.vue";
 import SequencerVue from "@/registry/bases/audio-ui/elements/vue/Sequencer.vue";
 import XYPadVue from "@/registry/bases/audio-ui/elements/vue/XYPad.vue";
-import { XYPad, xypadParts } from "@/registry/bases/audio-ui/elements/xypad";
+import { XYPad } from "@/registry/bases/audio-ui/elements/xypad";
+import { xypadParts } from "@/registry/bases/audio-ui/elements/xypad-parts";
 
+import "@/registry/bases/audio-ui/elements/web/envelope";
+import "@/registry/bases/audio-ui/elements/web/fader";
+import "@/registry/bases/audio-ui/elements/web/knob";
+import "@/registry/bases/audio-ui/elements/web/meter";
+import "@/registry/bases/audio-ui/elements/web/pad";
+import "@/registry/bases/audio-ui/elements/web/piano";
+import "@/registry/bases/audio-ui/elements/web/sequencer";
+import "@/registry/bases/audio-ui/elements/web/xypad";
 import { partSelector } from "../../scripts/portable-css.ts";
 import StyledPadSvelte from "./fixtures/styled-pad.svelte";
 
@@ -98,6 +108,37 @@ const rootAttributes = (container: Element, slot: string) => {
   ].map((name) => `${name}=${root?.getAttribute(name)}`);
 };
 
+/** Each `data-slot` drawn, with every class any element of that part wears. */
+function anatomy(container: Element) {
+  const found: Record<string, string[]> = {};
+  for (const node of container.querySelectorAll("[data-slot]")) {
+    const slot = node.getAttribute("data-slot") ?? "";
+    found[slot] = [
+      ...new Set([...(found[slot] ?? []), ...node.classList]),
+    ].sort();
+  }
+  return found;
+}
+
+/** A styled custom element, written with no parts: its attributes are the React element's props. */
+async function inWeb(
+  tag: string,
+  attributes: Record<string, string | undefined>,
+  html = ""
+) {
+  const container = document.body.appendChild(document.createElement("div"));
+  const element = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (value !== undefined) {
+      element.setAttribute(name, value);
+    }
+  }
+  element.innerHTML = html;
+  container.appendChild(element);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  return { container, remove: () => container.remove() };
+}
+
 async function inVue(component: unknown, props: Record<string, unknown>) {
   const container = document.body.appendChild(document.createElement("div"));
   const app = createApp({ render: () => h(component as never, props) });
@@ -140,6 +181,16 @@ const ELEMENTS = [
     react: Knob,
     svelte: KnobSvelte,
     vue: KnobVue,
+    web: {
+      attributes: {
+        "aria-label": "Level",
+        editable: "",
+        marks: '[0,{"label":"50","value":50},100]',
+        size: "lg",
+        value: "30",
+      },
+      tag: "audio-ui-knob",
+    },
   },
   {
     name: "fader",
@@ -157,6 +208,18 @@ const ELEMENTS = [
     react: Fader,
     svelte: FaderSvelte,
     vue: FaderVue,
+    web: {
+      attributes: {
+        "aria-label": "Volume",
+        editable: "",
+        marks: '[-60,{"label":"0","value":0},6]',
+        max: "6",
+        min: "-60",
+        size: "lg",
+        value: "-6",
+      },
+      tag: "audio-ui-fader",
+    },
   },
   {
     name: "meter",
@@ -170,6 +233,15 @@ const ELEMENTS = [
     react: Meter,
     svelte: MeterSvelte,
     vue: MeterVue,
+    web: {
+      attributes: {
+        "aria-label": "Output",
+        marks: "[-12,0]",
+        size: "lg",
+        value: "[-12,-6]",
+      },
+      tag: "audio-ui-meter",
+    },
   },
   {
     name: "xypad",
@@ -184,6 +256,15 @@ const ELEMENTS = [
     react: XYPad,
     svelte: XYPadSvelte,
     vue: XYPadVue,
+    web: {
+      attributes: {
+        "aria-label": "Position",
+        fill: "",
+        size: "lg",
+        value: '{"x":30,"y":70}',
+      },
+      tag: "audio-ui-xypad",
+    },
   },
   {
     name: "envelope",
@@ -202,6 +283,16 @@ const ELEMENTS = [
     react: Envelope,
     svelte: EnvelopeSvelte,
     vue: EnvelopeVue,
+    web: {
+      attributes: {
+        "aria-label": "Envelope",
+        size: "lg",
+        value: '[{"x":0,"y":0},{"curve":0.5,"x":0.3,"y":0.9},{"x":1,"y":0}]',
+        "x-domain": "[0,2000]",
+        "x-unit": "ms",
+      },
+      tag: "audio-ui-envelope",
+    },
   },
   {
     name: "pad",
@@ -210,6 +301,11 @@ const ELEMENTS = [
     react: PadGrid,
     svelte: StyledPadSvelte,
     vue: PadGridVue,
+    web: {
+      attributes: { "aria-label": "Drum pads", columns: "2" },
+      html: '<audio-ui-pad-item value="kick"><button>Kick</button></audio-ui-pad-item><audio-ui-pad-item value="snare"><button>Snare</button></audio-ui-pad-item>',
+      tag: "audio-ui-pad",
+    },
   },
   {
     name: "piano",
@@ -218,6 +314,15 @@ const ELEMENTS = [
     react: Piano,
     svelte: PianoSvelte,
     vue: PianoVue,
+    web: {
+      attributes: {
+        "aria-label": "Piano",
+        "max-pitch": "64",
+        "min-pitch": "60",
+        size: "lg",
+      },
+      tag: "audio-ui-piano",
+    },
   },
   {
     name: "sequencer",
@@ -236,6 +341,17 @@ const ELEMENTS = [
     react: Sequencer,
     svelte: SequencerSvelte,
     vue: SequencerVue,
+    web: {
+      attributes: {
+        "aria-label": "Drums",
+        "row-labels": '["Kick","Snare"]',
+        "shade-by-velocity": "",
+        size: "sm",
+        value: "[[true,false,false,false],[false,false,true,false]]",
+        "velocity-bars": "",
+      },
+      tag: "audio-ui-sequencer",
+    },
   },
 ];
 
@@ -245,6 +361,7 @@ describe.each(ELEMENTS)("the styled $name", (element) => {
     const { container } = render(<Component {...element.props} />);
     const tree = {
       accessibility: accessibility(container),
+      anatomy: anatomy(container),
       root: rootAttributes(container, Object.keys(element.parts)[0] ?? ""),
     };
     cleanup();
@@ -268,6 +385,33 @@ describe.each(ELEMENTS)("the styled $name", (element) => {
         expect(
           container.querySelector(partSelector(part)) ? part : `${part} missing`
         ).toBe(part);
+      }
+      remove();
+    }
+  );
+
+  test.each([
+    ["Vue", () => inVue(element.vue, element.props)],
+    ["Svelte", () => Promise.resolve(inSvelte(element.svelte, element.props))],
+    ...(element.web
+      ? ([
+          [
+            "a custom element",
+            () =>
+              inWeb(element.web.tag, element.web.attributes, element.web.html),
+          ],
+        ] as const)
+      : []),
+  ] as const)(
+    "in %s wears the React one's classes on every part",
+    async (_framework, mounted) => {
+      const expected = reactTree().anatomy;
+      const { container, remove } = await mounted();
+      const drawn = anatomy(container);
+      for (const [slot, classes] of Object.entries(expected)) {
+        if (classes.length > 0) {
+          expect([slot, drawn[slot]]).toEqual([slot, classes]);
+        }
       }
       remove();
     }

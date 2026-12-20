@@ -145,6 +145,10 @@ export const audioUi: RegistryItem[] = [
         path: "audio-ui/elements/envelope.tsx",
         type: "registry:ui",
       },
+      {
+        path: "audio-ui/elements/envelope-parts.ts",
+        type: "registry:ui",
+      },
     ],
     css: ENVELOPE_SHAKE,
     name: "envelope",
@@ -160,6 +164,10 @@ export const audioUi: RegistryItem[] = [
         path: "audio-ui/elements/knob.tsx",
         type: "registry:ui",
       },
+      {
+        path: "audio-ui/elements/knob-parts.ts",
+        type: "registry:ui",
+      },
     ],
     name: "knob",
     registryDependencies: ["@audio-ui/knob-react"],
@@ -171,6 +179,10 @@ export const audioUi: RegistryItem[] = [
     files: [
       {
         path: "audio-ui/elements/fader.tsx",
+        type: "registry:ui",
+      },
+      {
+        path: "audio-ui/elements/fader-parts.ts",
         type: "registry:ui",
       },
     ],
@@ -187,6 +199,10 @@ export const audioUi: RegistryItem[] = [
         path: "audio-ui/elements/xypad.tsx",
         type: "registry:ui",
       },
+      {
+        path: "audio-ui/elements/xypad-parts.ts",
+        type: "registry:ui",
+      },
     ],
     name: "xypad",
     registryDependencies: ["@audio-ui/xypad-react"],
@@ -201,6 +217,10 @@ export const audioUi: RegistryItem[] = [
         path: "audio-ui/elements/pad.tsx",
         type: "registry:ui",
       },
+      {
+        path: "audio-ui/elements/pad-parts.ts",
+        type: "registry:ui",
+      },
     ],
     name: "pad",
     registryDependencies: ["@audio-ui/pad-react"],
@@ -213,6 +233,10 @@ export const audioUi: RegistryItem[] = [
     files: [
       {
         path: "audio-ui/elements/piano.tsx",
+        type: "registry:ui",
+      },
+      {
+        path: "audio-ui/elements/piano-parts.ts",
         type: "registry:ui",
       },
     ],
@@ -643,6 +667,10 @@ export const audioUi: RegistryItem[] = [
         path: "audio-ui/elements/meter.tsx",
         type: "registry:ui",
       },
+      {
+        path: "audio-ui/elements/meter-parts.ts",
+        type: "registry:ui",
+      },
     ],
     name: "meter",
     registryDependencies: ["@audio-ui/meter-react"],
@@ -752,6 +780,10 @@ export const audioUi: RegistryItem[] = [
     files: [
       {
         path: "audio-ui/elements/sequencer.tsx",
+        type: "registry:ui",
+      },
+      {
+        path: "audio-ui/elements/sequencer-parts.ts",
         type: "registry:ui",
       },
       {

@@ -1,5 +1,10 @@
 <script lang="ts" setup>
 import { computed } from "vue";
+import {
+  faderParts,
+  faderSizes,
+} from "@/registry/bases/audio-ui/elements/fader-parts";
+import { cn } from "@/registry/lib/utils";
 import { Fader } from "@/registry/primitives/fader/vue";
 
 /** A graduation on the fader's scale: a value, or a value and its label. */
@@ -30,11 +35,19 @@ const props = withDefaults(
 
 defineOptions({ inheritAttrs: false });
 
-// The fader's options go to its root, its name to the thumb's input.
+/** The classes of a part, with those of the fader's size. */
+const look = (slot: keyof typeof faderParts) =>
+  cn(
+    faderParts[slot],
+    (faderSizes as Record<string, Record<string, string>>)[slot]?.[props.size]
+  );
+
+// The fader's options go to its root, its name to the thumb's input, its classes after the fader's own.
 const forRoot = ({
   "aria-describedby": _describedBy,
   "aria-label": _label,
   "aria-labelledby": _labelledBy,
+  class: _class,
   ...rest
 }: Record<string, unknown>) => rest;
 
@@ -76,6 +89,7 @@ const ariaValueText = computed(() => {
 <template>
   <Fader.Root
     v-bind="forRoot($attrs)"
+    :class="cn(look('fader'), $attrs.class as string)"
     :data-marks="scale"
     :data-readout="valueLabel === 'hidden' ? undefined : valueLabel"
     :data-size="size"
@@ -83,20 +97,27 @@ const ariaValueText = computed(() => {
     :format="valueFormat($attrs)"
     :orientation="orientation"
   >
-    <Fader.Control>
-      <Fader.Track>
-        <Fader.Indicator />
+    <Fader.Control :class="look('fader-control')">
+      <Fader.Track :class="look('fader-track')">
+        <Fader.Indicator :class="look('fader-indicator')" />
       </Fader.Track>
-      <div aria-hidden="true" data-slot="fader-scale" v-if="marks">
+      <div
+        aria-hidden="true"
+        data-slot="fader-scale"
+        v-if="marks"
+        :class="look('fader-scale')"
+      >
         <Fader.Mark
           v-for="mark in marks"
           :key="markValue(mark)"
+          :class="look('fader-mark')"
           :value="markValue(mark)"
         >
-          <span data-slot="fader-mark-tick" />
+          <span data-slot="fader-mark-tick" :class="look('fader-mark-tick')" />
           <span
             data-slot="fader-mark-label"
             v-if="markLabel(mark) !== undefined"
+            :class="look('fader-mark-label')"
             >{{
               markLabel(mark)
             }}</span
@@ -107,17 +128,26 @@ const ariaValueText = computed(() => {
         :aria-describedby="$attrs['aria-describedby']"
         :aria-label="$attrs['aria-label']"
         :aria-labelledby="$attrs['aria-labelledby']"
+        :class="look('fader-thumb')"
         :get-aria-value-text="ariaValueText"
       >
-        <div data-slot="fader-thumb-inner" :data-orientation="orientation">
+        <div
+          data-slot="fader-thumb-inner"
+          :class="look('fader-thumb-inner')"
+          :data-orientation="orientation"
+        >
           <div
             data-slot="fader-thumb-mark"
             v-for="grip in grips"
             :key="grip"
+            :class="look('fader-thumb-mark')"
             :data-orientation="orientation"
           />
         </div>
-        <Fader.Value v-if="valueLabel !== 'hidden'">
+        <Fader.Value
+          v-if="valueLabel !== 'hidden'"
+          :class="look('fader-value')"
+        >
           <template #default="{ state }">{{
             formatValue ? formatValue(state.value) : state.formatted
           }}</template>

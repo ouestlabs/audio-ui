@@ -1,5 +1,10 @@
 <script lang="ts">
 import type { ComponentProps } from "svelte";
+import {
+  faderParts,
+  faderSizes,
+} from "@/registry/bases/audio-ui/elements/fader-parts";
+import { cn } from "@/registry/lib/utils";
 import { Fader } from "@/registry/primitives/fader/svelte/index";
 
 /** A graduation on the fader's scale: a value, or a value and its label. */
@@ -9,6 +14,7 @@ let {
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
+  class: className,
   editableValue = false,
   format,
   formatValue,
@@ -22,6 +28,7 @@ let {
   "aria-describedby"?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
+  class?: string;
   /** Lets you type the value: a double click on the readout, or Enter or F2 on the fader. */
   editableValue?: boolean;
   /** How the readout writes the value, where `formatValue` is not given. */
@@ -37,6 +44,13 @@ let {
   /** When the value shows beside the thumb: while hovered, dragged or focused (`auto`), `always`, or `hidden`. */
   valueLabel?: "always" | "auto" | "hidden";
 } = $props();
+
+/** The classes of a part, with those of the fader's size. */
+const look = (slot: keyof typeof faderParts) =>
+  cn(
+    faderParts[slot],
+    (faderSizes as Record<string, Record<string, string>>)[slot]?.[size]
+  );
 
 const markValue = (mark: FaderMark) =>
   typeof mark === "number" ? mark : mark.value;
@@ -66,6 +80,7 @@ const ariaValueText = $derived(
 
 <Fader.Root
   {...rest}
+  class={cn(look("fader"), className)}
   data-marks={scale}
   data-readout={valueLabel === "hidden" ? undefined : valueLabel}
   data-size={size}
@@ -73,17 +88,28 @@ const ariaValueText = $derived(
   format={formatValue ?? format}
   {orientation}
 >
-  <Fader.Control>
-    <Fader.Track>
-      <Fader.Indicator />
+  <Fader.Control class={look("fader-control")}>
+    <Fader.Track class={look("fader-track")}>
+      <Fader.Indicator class={look("fader-indicator")} />
     </Fader.Track>
     {#if marks}
-      <div aria-hidden="true" data-slot="fader-scale">
+      <div
+        aria-hidden="true"
+        class={look("fader-scale")}
+        data-slot="fader-scale"
+      >
         {#each marks as mark (markValue(mark))}
-          <Fader.Mark value={markValue(mark)}>
-            <span data-slot="fader-mark-tick"></span>
+          <Fader.Mark class={look("fader-mark")} value={markValue(mark)}>
+            <span
+              class={look("fader-mark-tick")}
+              data-slot="fader-mark-tick"
+            ></span>
             {#if markLabel(mark) !== undefined}
-              <span data-slot="fader-mark-label">{markLabel(mark)}</span>
+              <span
+                class={look("fader-mark-label")}
+                data-slot="fader-mark-label"
+                >{markLabel(mark)}</span
+              >
             {/if}
           </Fader.Mark>
         {/each}
@@ -93,18 +119,24 @@ const ariaValueText = $derived(
       aria-describedby={describedBy}
       aria-label={label}
       aria-labelledby={labelledBy}
+      class={look("fader-thumb")}
       getAriaValueText={ariaValueText}
     >
-      <div data-orientation={orientation} data-slot="fader-thumb-inner">
+      <div
+        class={look("fader-thumb-inner")}
+        data-orientation={orientation}
+        data-slot="fader-thumb-inner"
+      >
         {#each grips as grip (grip)}
           <div
+            class={look("fader-thumb-mark")}
             data-orientation={orientation}
             data-slot="fader-thumb-mark"
           ></div>
         {/each}
       </div>
       {#if valueLabel !== "hidden"}
-        <Fader.Value>
+        <Fader.Value class={look("fader-value")}>
           {#snippet children(
             state
           )}

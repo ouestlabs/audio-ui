@@ -1,5 +1,10 @@
 <script lang="ts" setup>
 import { computed } from "vue";
+import {
+  envelopeParts,
+  envelopeSizes,
+} from "@/registry/bases/audio-ui/elements/envelope-parts";
+import { cn } from "@/registry/lib/utils";
 import { Envelope } from "@/registry/primitives/envelope/vue";
 
 type Domain = readonly [number, number];
@@ -74,38 +79,57 @@ const describeCurve = (curve = 0) =>
 <template>
   <div
     data-slot="envelope-frame"
-    :class="$attrs.class"
+    :class="
+      cn(
+        envelopeParts['envelope-frame'],
+        envelopeSizes['envelope-frame'][size],
+        $attrs.class as string
+      )
+    "
     :data-size="size"
     :style="gridLines"
   >
-    <Envelope.Root v-bind="forRoot($attrs)" role="group" :snap="snap">
+    <Envelope.Root
+      v-bind="forRoot($attrs)"
+      role="group"
+      :class="envelopeParts.envelope"
+      :snap="snap"
+    >
       <template #default="{ state }">
-        <Envelope.Graph>
-          <Envelope.Fill />
-          <Envelope.Line />
+        <Envelope.Graph :class="envelopeParts['envelope-graph']">
+          <Envelope.Fill :class="envelopeParts['envelope-fill']" />
+          <Envelope.Line :class="envelopeParts['envelope-line']" />
         </Envelope.Graph>
         <template v-if="curves">
           <Envelope.Segment
             v-for="(_, index) in state.value.slice(0, -1)"
             :key="`segment-${index}`"
             :aria-label="`Curve ${index + 1}`"
+            :class="envelopeParts['envelope-segment']"
             :index="index"
           >
-            <span aria-hidden="true" data-slot="envelope-segment-value">{{
-              describeCurve(state.value[index]?.curve)
-            }}</span>
+            <span
+              aria-hidden="true"
+              data-slot="envelope-segment-value"
+              :class="envelopeParts['envelope-segment-value']"
+              >{{
+                describeCurve(state.value[index]?.curve)
+              }}</span
+            >
           </Envelope.Segment>
         </template>
         <Envelope.Point
           v-for="(point, index) in state.value"
           :key="`point-${index}`"
           :aria-label="`Point ${index + 1} of ${state.value.length}`"
+          :class="envelopeParts['envelope-point']"
           :get-aria-value-text="describe"
           :index="index"
         >
           <span
             aria-hidden="true"
             data-slot="envelope-point-value"
+            :class="envelopeParts['envelope-point-value']"
             :data-below="point.y > LABEL_FLIP_ABOVE ? '' : undefined"
             >{{
               describe(point)

@@ -70,6 +70,50 @@ function drawArc(part: Element, from: number, to: number, wrap: boolean) {
   path.setAttribute("d", d);
 }
 
+/**
+ * What a styled element draws on a knob as it connects, and how it takes it
+ * off: the styled custom element (`audio-ui/knob/element.ts`) sets it on the
+ * knob's class, `Root.look`.
+ */
+type Look = (
+  root: HTMLElement,
+  instance: {
+    get: () => object;
+    subscribe: (listener: () => void) => () => void;
+  }
+) => () => void;
+
+/**
+ * Wears the knob's look, if a styled element gave it one, once the modules
+ * that import this one have run, and takes it off with `stop` when the knob
+ * leaves.
+ */
+function wearLook(
+  el: HTMLElement,
+  instance: {
+    get: () => object;
+    subscribe: (listener: () => void) => () => void;
+  },
+  stop?: () => void
+) {
+  let off: (() => void) | undefined;
+  let gone = false;
+  queueMicrotask(() => {
+    if (!gone) {
+      off = (el.constructor as { look?: Look }).look?.(el, instance);
+    }
+    // A look that moved the element has seen it leave already.
+    if (gone) {
+      off?.();
+    }
+  });
+  return () => {
+    gone = true;
+    stop?.();
+    off?.();
+  };
+}
+
 /** Writes the value's text as one text node's data, so a change restyles nothing else. */
 function writeText(part: Element, text: string) {
   const node =
@@ -122,7 +166,7 @@ function drawParts(
   };
   draw();
   queueMicrotask(draw);
-  return instance.subscribe(draw);
+  return wearLook(el, instance, instance.subscribe(draw));
 }
 
 const jsonAttribute = (value: string | null) =>

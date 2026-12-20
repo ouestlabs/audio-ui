@@ -23,33 +23,33 @@ import { ENVELOPE_SHAKE } from "../src/registry/bases/audio-ui/_registry.ts";
 import {
   envelopeParts,
   envelopeSizes,
-} from "../src/registry/bases/audio-ui/elements/envelope.tsx";
+} from "../src/registry/bases/audio-ui/elements/envelope-parts.ts";
 import {
   faderParts,
   faderSizes,
-} from "../src/registry/bases/audio-ui/elements/fader.tsx";
+} from "../src/registry/bases/audio-ui/elements/fader-parts.ts";
 import {
   knobParts,
   knobSizes,
-} from "../src/registry/bases/audio-ui/elements/knob.tsx";
+} from "../src/registry/bases/audio-ui/elements/knob-parts.ts";
 import {
   meterParts,
   meterSizes,
-} from "../src/registry/bases/audio-ui/elements/meter.tsx";
-import { padParts } from "../src/registry/bases/audio-ui/elements/pad.tsx";
+} from "../src/registry/bases/audio-ui/elements/meter-parts.ts";
+import { padParts } from "../src/registry/bases/audio-ui/elements/pad-parts.ts";
 import {
   pianoParts,
   pianoSizes,
-} from "../src/registry/bases/audio-ui/elements/piano.tsx";
+} from "../src/registry/bases/audio-ui/elements/piano-parts.ts";
 import { pianoRollParts } from "../src/registry/bases/audio-ui/elements/piano-roll-parts.ts";
 import { plotParts } from "../src/registry/bases/audio-ui/elements/plot.tsx";
-import { sequencerParts } from "../src/registry/bases/audio-ui/elements/sequencer.tsx";
+import { sequencerParts } from "../src/registry/bases/audio-ui/elements/sequencer-parts.ts";
 import { transportParts } from "../src/registry/bases/audio-ui/elements/transport.tsx";
 import { waveformParts } from "../src/registry/bases/audio-ui/elements/waveform-parts.ts";
 import {
   xypadParts,
   xypadSizes,
-} from "../src/registry/bases/audio-ui/elements/xypad.tsx";
+} from "../src/registry/bases/audio-ui/elements/xypad-parts.ts";
 import { HARDWARE_CSS } from "../src/registry/bases/audio-ui/skins/hardware-css.ts";
 import { NEU_CSS } from "../src/registry/bases/audio-ui/skins/neu-css.ts";
 import { categories, rootSeo } from "../src/registry/bases/categories.ts";
@@ -520,12 +520,11 @@ async function buildFile(
       file.path.includes("/svelte/") || file.path.endsWith(".svelte")
     );
   }
-  // 7. A Svelte file reads what it installs beside it under `$lib`, where shadcn-svelte puts it.
+  // 7. A Svelte file reads what it installs beside it under `$lib`, where shadcn-svelte puts it, and `cn` too.
   if (file.path.endsWith(".svelte")) {
-    content = content.replace(
-      INSTALLED_AUDIO_UI,
-      '"$$lib/components/audio-ui/'
-    );
+    content = content
+      .replace(INSTALLED_AUDIO_UI, '"$$lib/components/audio-ui/')
+      .replaceAll('"@/lib/utils"', '"$$lib/utils"');
   }
 
   // 7. A module of the engine or of webgl is imported where it installs, `@/lib/engine/<module>`

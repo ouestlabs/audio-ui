@@ -13,7 +13,7 @@ It writes the headless primitive, its adapter for the project's framework and th
 | React | `components/audio-ui/knob.tsx`, Tailwind classes |
 | Vue | `components/audio-ui/knob/Knob.vue` and `css/knob.css` |
 | Svelte | `src/lib/components/audio-ui/knob/Knob.svelte` and `css/knob.css` |
-| Web | `components/audio-ui/knob/web.ts`, the custom elements, and `css/knob.css` |
+| Web | `components/audio-ui/knob/element.ts`, the styled custom element over `knob/web.ts`, and `css/knob.css` |
 
 ## Options
 

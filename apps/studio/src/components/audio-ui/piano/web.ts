@@ -84,6 +84,50 @@ const jsonAttribute = (value: string | null) =>
   value ? JSON.parse(value) : undefined;
 
 /**
+ * What a styled element draws on a keyboard as it connects, and how it takes it
+ * off: the styled custom element (`audio-ui/piano/element.ts`) sets it on
+ * the keyboard's class, `Root.look`.
+ */
+type Look = (
+  root: HTMLElement,
+  instance: {
+    get: () => object;
+    subscribe: (listener: () => void) => () => void;
+  }
+) => () => void;
+
+/**
+ * Wears the keyboard's look, if a styled element gave it one, once the modules
+ * that import this one have run, and takes it off with `stop` when the
+ * keyboard leaves.
+ */
+function wearLook(
+  el: HTMLElement,
+  instance: {
+    get: () => object;
+    subscribe: (listener: () => void) => () => void;
+  },
+  stop?: () => void
+) {
+  let off: (() => void) | undefined;
+  let gone = false;
+  queueMicrotask(() => {
+    if (!gone) {
+      off = (el.constructor as { look?: Look }).look?.(el, instance);
+    }
+    // A look that moved the element has seen it leave already.
+    if (gone) {
+      off?.();
+    }
+  });
+  return () => {
+    gone = true;
+    stop?.();
+    off?.();
+  };
+}
+
+/**
  * The whole web adapter of the piano: a tag for each part. A key's own
  * element is a wrapper, and the button inside it is the key: it takes the
  * focus, the keys and the state attributes.
@@ -104,7 +148,7 @@ export const parts = createParts(piano, {
       orientation: "string",
       pitches: jsonAttribute,
     },
-    render: draw,
+    render: (el, instance) => wearLook(el, instance, draw(el, instance)),
     tag: "audio-ui-piano",
   },
 });

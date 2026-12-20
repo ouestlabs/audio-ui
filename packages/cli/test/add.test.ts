@@ -260,12 +260,15 @@ describe("in React", () => {
 });
 
 describe("in plain web", () => {
-  test("a knob is the custom elements and their sheet", async () => {
+  test("a knob is the styled element over the custom elements, and their sheet", async () => {
     const cwd = project({ "index.html": "", "package.json": {} });
     const result = await run(cwd, ["knob"]);
     expect(result.config.framework).toBe("web");
-    expect(result.items).toEqual(["knob-web"]);
+    expect(result.items).toEqual(["knob-web", "knob-element-web"]);
     expect(existsSync(join(cwd, "components/audio-ui/knob/web.ts"))).toBe(true);
+    expect(existsSync(join(cwd, "components/audio-ui/knob/element.ts"))).toBe(
+      true
+    );
     expect(result.index).toBe("components/audio-ui/css/index.css");
   });
 });

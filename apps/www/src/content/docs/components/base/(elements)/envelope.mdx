@@ -238,7 +238,7 @@ npm install class-variance-authority
 
 ### 5. The styled component
 
-Optional: the envelope as the registry draws it in React, with no classes and no Tailwind. Its look is one sheet of plain CSS on its parts, a sheet for each style (`nova`, `vega`, `maia`, `lyra`, `mira`, `luma`, `rhea`, `sera`). Copy the sheet of your style into your project, with the theme's tokens when the page has no shadcn theme.
+Optional: the envelope as the registry draws it in React, in the same classes: a Tailwind project needs nothing more. Without Tailwind, its look is one sheet of plain CSS on its parts, a sheet for each style (`nova`, `vega`, `maia`, `lyra`, `mira`, `luma`, `rhea`, `sera`). Copy the sheet of your style into your project, with the theme's tokens when the page has no shadcn theme.
 
 The [CLI](/docs/cli) writes the component, its adapter, the sheet and an index to import once:
 
@@ -281,7 +281,11 @@ One component over the adapter, with the props of the React envelope: the frame 
 
 <TabsContent value="web">
 
-The custom elements make the points and the segments. Wrap `audio-ui-envelope` in the frame the example above writes, `data-slot="envelope-frame"` with `data-size` and the grid as its background.
+One module over the custom elements, imported once: `audio-ui-envelope` is wrapped in the React envelope's frame, which takes its classes and the grid of its `snap`; each point and each segment's handle gets its label, and every part its classes. Its attributes are the React envelope's props: `size`, `grid="none"`, `x-domain` and `y-domain` (JSON), `x-unit` and `y-unit`, and as properties `formatValue` and `getPointLabel`.
+
+<ItemFiles name="envelope-element-web" />
+
+Without it, the headless custom elements take the same sheet: they make the points and the segments. Wrap `audio-ui-envelope` in the frame the example above writes, `data-slot="envelope-frame"` with `data-size` and the grid as its background.
 
 </TabsContent>
 

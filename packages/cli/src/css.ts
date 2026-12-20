@@ -29,7 +29,9 @@ export function sheetElements(
   manifest: CssManifest
 ): string[] {
   const suffixes =
-    framework === "web" ? ["-web"] : [`-element-${framework}`, `-${framework}`];
+    framework === "web"
+      ? ["-element-web", "-web"]
+      : [`-element-${framework}`, `-${framework}`];
   const elements = items.flatMap((item) => {
     const suffix = suffixes.find((each) => item.name.endsWith(each));
     return suffix ? [item.name.slice(0, -suffix.length)] : [];

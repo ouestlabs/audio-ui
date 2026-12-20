@@ -1,11 +1,17 @@
 <script lang="ts">
 import type { ComponentProps } from "svelte";
+import {
+  xypadParts,
+  xypadSizes,
+} from "@/registry/bases/audio-ui/elements/xypad-parts";
+import { cn } from "@/registry/lib/utils";
 import { XYPad } from "@/registry/primitives/xypad/svelte/index";
 
 let {
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
+  class: className,
   fill = false,
   formatValue,
   size = "default",
@@ -15,6 +21,7 @@ let {
   "aria-describedby"?: string;
   "aria-label"?: string;
   "aria-labelledby"?: string;
+  class?: string;
   /** Takes the height left in a column in place of its size's, down to a strip: in a short panel it gives way to the controls under it. */
   fill?: boolean;
   /** Prints the value in the display, e.g. as `"440 Hz · 70 %"`. */
@@ -26,11 +33,27 @@ let {
 const LINES = [20, 40, 60, 80];
 </script>
 
-<XYPad.Root {...rest} data-fill={fill ? "" : undefined} data-size={size}>
-  <XYPad.Control>
-    <div aria-hidden="true" data-slot="xypad-grid">
+<XYPad.Root
+  {...rest}
+  class={xypadParts.xypad}
+  data-fill={fill ? "" : undefined}
+  data-size={size}
+>
+  <XYPad.Control
+    class={cn(
+      xypadParts["xypad-control"],
+      fill ? undefined : xypadSizes["xypad-control"][size],
+      className
+    )}
+  >
+    <div
+      aria-hidden="true"
+      class={xypadParts["xypad-grid"]}
+      data-slot="xypad-grid"
+    >
       {#each LINES as position (`vertical-${position}`)}
         <div
+          class={xypadParts["xypad-grid-line"]}
           data-orientation="vertical"
           data-slot="xypad-grid-line"
           style:left="{position}%"
@@ -38,6 +61,7 @@ const LINES = [20, 40, 60, 80];
       {/each}
       {#each LINES as position (`horizontal-${position}`)}
         <div
+          class={xypadParts["xypad-grid-line"]}
           data-orientation="horizontal"
           data-slot="xypad-grid-line"
           style:top="{position}%"
@@ -46,11 +70,13 @@ const LINES = [20, 40, 60, 80];
     </div>
     <div
       aria-hidden="true"
+      class={xypadParts["xypad-crosshair"]}
       data-orientation="vertical"
       data-slot="xypad-crosshair"
     ></div>
     <div
       aria-hidden="true"
+      class={xypadParts["xypad-crosshair"]}
       data-orientation="horizontal"
       data-slot="xypad-crosshair"
     ></div>
@@ -58,14 +84,24 @@ const LINES = [20, 40, 60, 80];
       aria-describedby={describedBy}
       aria-label={label}
       aria-labelledby={labelledBy}
+      class={xypadParts["xypad-thumb"]}
     >
-      <div data-slot="xypad-cursor-glow"></div>
-      <div data-slot="xypad-cursor-dot"></div>
-      <div data-slot="xypad-cursor-highlight"></div>
+      <div
+        class={xypadParts["xypad-cursor-glow"]}
+        data-slot="xypad-cursor-glow"
+      ></div>
+      <div
+        class={xypadParts["xypad-cursor-dot"]}
+        data-slot="xypad-cursor-dot"
+      ></div>
+      <div
+        class={xypadParts["xypad-cursor-highlight"]}
+        data-slot="xypad-cursor-highlight"
+      ></div>
     </XYPad.Thumb>
     {#if valueDisplay === "visible"}
       {#if formatValue}
-        <XYPad.Value>
+        <XYPad.Value class={xypadParts["xypad-value"]}>
           {#snippet children(
             state
           )}
@@ -73,7 +109,7 @@ const LINES = [20, 40, 60, 80];
           {/snippet}
         </XYPad.Value>
       {:else}
-        <XYPad.Value />
+        <XYPad.Value class={xypadParts["xypad-value"]} />
       {/if}
     {/if}
   </XYPad.Control>
