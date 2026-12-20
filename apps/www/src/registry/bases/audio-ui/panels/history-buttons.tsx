@@ -76,6 +76,9 @@ function Named({ glyph, name }: { glyph: ReactNode; name: string }) {
 /** The keys of undo and redo: alternatives apart by a space, none when empty. */
 type HistoryKeys = Readonly<Record<keyof typeof historyShortcuts, string>>;
 
+/** A store that never changes: the platform a page runs on stays. */
+const unchanging = () => () => undefined;
+
 /** A button's hint: its name and its key. */
 function Hint({
   children,
@@ -87,12 +90,18 @@ function Hint({
   /** Its keys, the first said; none when empty. */
   shortcut: string;
 }) {
+  // The keys as this platform writes them: the server cannot know the platform, so its render writes none.
+  const keys = useSyncExternalStore(
+    unchanging,
+    () => (shortcut ? formatShortcut(shortcut) : ""),
+    () => ""
+  );
   return (
-    <Tooltip>
+    <Tooltip shortcut={shortcut || undefined}>
       <TooltipTrigger render={children} />
       <TooltipContent>
         {label}
-        {shortcut ? <Kbd>{formatShortcut(shortcut)}</Kbd> : null}
+        {keys ? <Kbd>{keys}</Kbd> : null}
       </TooltipContent>
     </Tooltip>
   );

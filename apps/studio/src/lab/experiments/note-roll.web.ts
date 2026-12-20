@@ -1,13 +1,13 @@
 // The roll's keys are a piano.
-import "@/components/audio-ui/piano/web";
-import "@/components/audio-ui/piano-roll/web";
+import "@/lab/look/piano.web";
+import "@/lab/look/piano-roll.web";
 import "@/components/audio-ui/timeline/web";
 import type { PositionSource } from "@/components/audio-ui/timeline/core";
 import { timelineParts } from "@/lab/look/timeline";
-import { cn } from "@/lib/utils";
 import type { NoteEditor } from "@/lib/models/note-editor";
 import { bindNoteRows } from "@/lib/models/note-editor/rows";
 import { bindSequence, bindTimeAxis } from "@/lib/models/web";
+import { cn } from "@/lib/utils";
 
 /** A bar is four beats: the grid is firmer there. */
 const BEATS_PER_BAR = 4;

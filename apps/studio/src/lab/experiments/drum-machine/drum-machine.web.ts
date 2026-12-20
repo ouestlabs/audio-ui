@@ -1,6 +1,6 @@
 import "@ui-sdk/web/segmented-control";
-import "@/components/audio-ui/pad/web";
-import "@/components/audio-ui/sequencer/web";
+import "@/lab/look/pad.web";
+import "@/lab/look/sequencer.web";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { segmentedControlVariants } from "@/components/ui/segmented-control";
 import {

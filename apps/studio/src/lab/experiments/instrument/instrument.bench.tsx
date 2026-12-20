@@ -10,6 +10,12 @@ import {
 } from "react";
 import { Envelope } from "@/components/audio-ui/envelope";
 import { Fader } from "@/components/audio-ui/fader";
+import { HistoryButtons } from "@/components/audio-ui/history-buttons";
+import {
+  ChoiceControl,
+  NumberControl,
+  VolumeControl,
+} from "@/components/audio-ui/panel-controls";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { pianoParts } from "@/components/audio-ui/piano";
 import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
@@ -31,7 +37,6 @@ import {
 } from "@/components/ui/popover";
 import { Toggle } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
-import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import {
   ALL_PRESET_NAMES,
   BAR_ITEM_CLASS,
@@ -82,11 +87,6 @@ import {
 import { createInstrumentSound } from "@/lab/experiments/instrument/instrument.sound";
 import { Mounted } from "@/lab/experiments/mounted";
 import {
-  ChoiceControl,
-  NumberControl,
-  VolumeControl,
-} from "@/components/audio-ui/panel-controls";
-import {
   CONTROL_CLASS,
   CONTROL_LABEL_CLASS,
   shortLabel,
@@ -95,7 +95,6 @@ import { useKeyboardLayout } from "@/lab/experiments/use-keyboard-layout";
 import { useMidiDevices } from "@/lab/experiments/use-midi-devices";
 import { choiceOn, choose, chosen } from "@/lab/lib/search";
 import type { BenchProps } from "@/lab/types";
-import { cn } from "@/lib/utils";
 import type { DeviceEnvelope } from "@/lib/models/device/envelope";
 import { INIT_PRESET } from "@/lib/models/device/presets";
 import type { Parameter } from "@/lib/models/parameter";
@@ -115,6 +114,7 @@ import { bindMidiKeys } from "@/lib/models/trigger/midi-keys";
 import { sayNotes } from "@/lib/models/trigger/said";
 import { bindSustain } from "@/lib/models/trigger/sustain";
 import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/lib/models/view/fold";
+import { cn } from "@/lib/utils";
 
 /** The instrument's preset by name, a star after it once a control moved since it was loaded. */
 function PresetName({ presets }: Pick<Synth, "presets">) {

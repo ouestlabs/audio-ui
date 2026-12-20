@@ -11,6 +11,7 @@ import {
   organDevice,
 } from "@/components/audio-ui/devices/organ/device";
 import { polySynthDevice } from "@/components/audio-ui/devices/poly-synth/device";
+import { SAY_EVERY } from "@/components/audio-ui/meter/core";
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { fakeAudio } from "@/lab/experiments/fake-audio";
 import { fakeMidiDevice } from "@/lab/experiments/fake-midi";
@@ -304,6 +305,7 @@ const metered = () =>
 const spoken = () =>
   [...document.querySelectorAll("[data-ui-sdk-announcer]")]
     .map((region) => region.textContent ?? "")
+    .filter((text) => text !== "")
     .join(" ");
 
 /** What a focusable element is. */
@@ -828,13 +830,14 @@ describe.each([
       await open();
       await run([{ action: "press", args: ["C4"], ref: "Keys" }]);
       audio.heard.splice(0, 2, 0.6, 0.25);
-      await act(() => wait(80));
+      // A channel says its level at most every `SAY_EVERY`.
+      await act(() => wait(SAY_EVERY + 50));
       expect(metered()).toStrictEqual([
         ["Output level, left", "-4.4 dB", 89, "warning"],
         ["Output level, right", "-12 dB", 69, ""],
       ]);
       audio.heard.splice(0, 2, 1.2, 0.25);
-      await act(() => wait(80));
+      await act(() => wait(SAY_EVERY + 50));
       expect(metered()[0]).toStrictEqual([
         "Output level, left",
         "1.6 dB",

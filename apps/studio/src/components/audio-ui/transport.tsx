@@ -26,6 +26,14 @@ import {
   useRef,
   useState,
 } from "react";
+import { BpmControl } from "@/components/audio-ui/bpm-control";
+import type { Source } from "@/components/audio-ui/primitive";
+import {
+  createPlayer,
+  type Player,
+  type TransportShortcuts,
+} from "@/components/audio-ui/transport/core";
+import { Transport as TransportPrimitive } from "@/components/audio-ui/transport/react";
 import { buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -64,15 +72,7 @@ import {
   secondsPerQuarter,
   type Tempo,
 } from "@/lib/engine/time";
-import {
-  createPlayer,
-  type Player,
-  type TransportShortcuts,
-} from "@/components/audio-ui/transport/core";
-import { BpmControl } from "@/components/audio-ui/bpm-control";
 import { cn } from "@/lib/utils";
-import type { Source } from "@/components/audio-ui/primitive";
-import { Transport as TransportPrimitive } from "@/components/audio-ui/transport/react";
 
 /**
  * How each part of the transport is drawn, by its `data-slot`. A part's look
@@ -187,7 +187,7 @@ function Hint({
   shortcut?: string;
 }) {
   return (
-    <Tooltip>
+    <Tooltip shortcut={shortcut}>
       <TooltipTrigger render={children} />
       <TooltipContent>
         {label}

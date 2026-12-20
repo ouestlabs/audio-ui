@@ -21,8 +21,8 @@ import {
   SPECTROGRAM_LOOK,
   WAVE_LOOK,
 } from "@/components/audio-ui/waveform/look";
-import { waveformParts } from "@/components/audio-ui/waveform-parts";
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
+import { waveformParts } from "@/components/audio-ui/waveform-parts";
 import "@/components/audio-ui/waveform/web";
 import {
   beatsOf,

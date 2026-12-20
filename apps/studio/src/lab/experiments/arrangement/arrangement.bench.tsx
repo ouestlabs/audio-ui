@@ -1,4 +1,3 @@
-import { webAudio } from "@/lib/web-audio";
 import { glyphs } from "@audio-ui/icons";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
@@ -15,8 +14,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { HistoryButtons } from "@/components/audio-ui/history-buttons";
+import { NoteRoll } from "@/components/audio-ui/note-roll";
 import { PianoRollStrip } from "@/components/audio-ui/piano-roll";
-import type { TimelineWindow } from "@/components/audio-ui/timeline/window";
 import {
   Timeline,
   TimelineClip,
@@ -38,6 +38,8 @@ import {
   TimelineTrackScrollbar,
   TimelineViewport,
 } from "@/components/audio-ui/timeline";
+import type { TimelineWindow } from "@/components/audio-ui/timeline/window";
+import { TransportBar } from "@/components/audio-ui/transport-bar";
 import {
   Waveform,
   WaveformRegion,
@@ -62,41 +64,32 @@ import {
   MARKERS,
   PARAMETERS,
   POINTS,
+  RECORD_OFFSETS,
   ROOM,
   TAKES,
-  RECORD_OFFSETS,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { benchSources } from "@/lab/experiments/arrangement/arrangement.sounds";
+import { clipSoundWear } from "@/lab/experiments/arrangement/clip-sound";
+import { Mounted } from "@/lab/experiments/mounted";
+import type { BenchProps } from "@/lab/types";
 import {
   type ArrangementPlayer,
   createArrangementPlayer,
 } from "@/lib/arrangement-player";
 import {
+  CLIP_EDGE_LABELS,
   type ClipEditor,
   createClipEditor,
   createSoundEngine,
+  editorPropsOf,
+  placeIn,
   type SoundNames,
 } from "@/lib/clip-editor";
-import { clipSoundWear } from "@/lab/experiments/arrangement/clip-sound";
-import { CLIP_EDGE_LABELS, editorPropsOf, placeIn } from "@/lib/clip-editor";
+import { createMidiInput } from "@/lib/engine/midi";
 import {
   DEFAULT_KEYS_INSTRUMENT,
   KEYS_INSTRUMENT_CHOICES,
 } from "@/lib/keys-instrument";
-import {
-  bindMonitor,
-  createCodeNotes,
-  createDeviceNotes,
-  noteInputOf,
-} from "@/lib/note-input";
-import { createMicInput, createToneInput } from "@/lib/record-input";
-import { HistoryButtons } from "@/components/audio-ui/history-buttons";
-import { Mounted } from "@/lab/experiments/mounted";
-import { NoteRoll } from "@/components/audio-ui/note-roll";
-import { TransportBar } from "@/components/audio-ui/transport-bar";
-import type { BenchProps } from "@/lab/types";
-import { createMidiInput } from "@/lib/engine/midi";
-import { cn } from "@/lib/utils";
 import {
   type ArrangementHandlers,
   createArrangementHandlers,
@@ -120,7 +113,6 @@ import {
   CLIP_CONTENT_CLASS,
   CLIP_TURNS_CLASS,
 } from "@/lib/models/arrangement/clip-content";
-import { snapPointsOf } from "@/lib/models/clips/clip-drag";
 import { bindClips } from "@/lib/models/arrangement/clip-gestures";
 import {
   CLIP_LOOK_CLASS,
@@ -165,8 +157,11 @@ import {
 import { bindGrid } from "@/lib/models/arrangement/grid-menu";
 import { bindLocators } from "@/lib/models/arrangement/locators";
 import { bindMeterLane } from "@/lib/models/arrangement/meter-lane";
+import {
+  bindNoteTools,
+  NOTE_TOOLS_CLASS,
+} from "@/lib/models/arrangement/note-bar";
 import { arrangementPictureOf } from "@/lib/models/arrangement/picture";
-import { timeMapOf } from "@/lib/models/player/playback";
 import { bindRecordingTake } from "@/lib/models/arrangement/recording-take";
 import { bindSelection } from "@/lib/models/arrangement/selection-gestures";
 import {
@@ -206,12 +201,13 @@ import { createTimeAxis, type TimeAxis } from "@/lib/models/axis";
 import { type ClipView, createClipView } from "@/lib/models/clip-view";
 import { createClipboard } from "@/lib/models/clipboard";
 import { type Clips, createClips } from "@/lib/models/clips";
+import { snapPointsOf } from "@/lib/models/clips/clip-drag";
 import { createGrid, type GridModel } from "@/lib/models/grid";
 import { createModelHistory } from "@/lib/models/history";
 import { createMarkers, type Marker, type Markers } from "@/lib/models/markers";
 import { createMeter, lengthenTo, type Meter } from "@/lib/models/meter";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/arrangement/note-bar";
 import { createParameter } from "@/lib/models/parameter";
+import { timeMapOf } from "@/lib/models/player/playback";
 import {
   useSequence,
   useTimeAxis,
@@ -227,7 +223,10 @@ import {
 } from "@/lib/models/sequence";
 import { createSources, holdKinds, type Sources } from "@/lib/models/sources";
 import { createTakes, type Takes } from "@/lib/models/takes";
-import { createTimeCommands, type TimeCommands } from "@/lib/models/time-commands";
+import {
+  createTimeCommands,
+  type TimeCommands,
+} from "@/lib/models/time-commands";
 import {
   createTracks,
   playedLane,
@@ -245,6 +244,15 @@ import {
   type Transport,
 } from "@/lib/models/transport";
 import { createView, type View } from "@/lib/models/view";
+import {
+  bindMonitor,
+  createCodeNotes,
+  createDeviceNotes,
+  noteInputOf,
+} from "@/lib/note-input";
+import { createMicInput, createToneInput } from "@/lib/record-input";
+import { cn } from "@/lib/utils";
+import { webAudio } from "@/lib/web-audio";
 
 type Track = ReturnType<typeof tracksOf>[number];
 
@@ -1603,7 +1611,10 @@ export function ArrangementBench({
   // audio.js's engine makes and plays the clip's edits.
   useEffect(() => {
     editor.connect(
-      createSoundEngine({ context: () => webAudio.getContext(), sources: names })
+      createSoundEngine({
+        context: () => webAudio.getContext(),
+        sources: names,
+      })
     );
     return () => editor.connect(null);
   }, [editor, names]);

@@ -1,15 +1,19 @@
 import { glyphs } from "@audio-ui/icons";
 import "@/components/audio-ui/timeline/web";
 import "@/components/audio-ui/waveform/web";
-import type { ClipEditor } from "@/lib/clip-editor";
-import { bindEditorElement, clipNotesWear, clipSoundWear } from "@/lab/experiments/arrangement/clip-sound";
-import { CLIP_EDGE_LABELS, placeIn } from "@/lib/clip-editor";
+import {
+  bindEditorElement,
+  clipNotesWear,
+  clipSoundWear,
+} from "@/lab/experiments/arrangement/clip-sound";
 import {
   editorControlWeb,
   editorFootWeb,
   wear,
 } from "@/lab/experiments/audio-editor/audio-editor.picture";
 import { noteRoll } from "@/lab/experiments/note-roll.web";
+import type { ClipEditor } from "@/lib/clip-editor";
+import { CLIP_EDGE_LABELS, placeIn } from "@/lib/clip-editor";
 import {
   CLIP_DETAIL_CLASS,
   CLIP_LOOP_CLASS,
@@ -34,9 +38,12 @@ import {
   trimFromRegion,
 } from "@/lib/models/arrangement/clip-panel";
 import { glyphOf } from "@/lib/models/arrangement/menu-parts";
+import {
+  bindNoteTools,
+  NOTE_TOOLS_CLASS,
+} from "@/lib/models/arrangement/note-bar";
 import type { ClipView } from "@/lib/models/clip-view";
 import type { Clips } from "@/lib/models/clips";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/arrangement/note-bar";
 import type { Sequence } from "@/lib/models/sequence";
 import type { Sources } from "@/lib/models/sources";
 import type { Transport } from "@/lib/models/transport";

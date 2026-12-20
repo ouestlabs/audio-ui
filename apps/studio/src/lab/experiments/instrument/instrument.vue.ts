@@ -19,12 +19,8 @@ import {
   onMounted,
   shallowRef,
 } from "vue";
-import { Envelope } from "@/components/audio-ui/envelope/vue";
-import { Fader } from "@/components/audio-ui/fader/vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
-import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/vue";
 import { Plot } from "@/components/audio-ui/plot/vue";
-import { XYPad } from "@/components/audio-ui/xypad/vue";
 import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
@@ -84,7 +80,10 @@ import {
   CONTROL_LABEL_CLASS,
   shortLabel,
 } from "@/lab/experiments/panel-look";
-import { cn } from "@/lib/utils";
+import { Envelope } from "@/lab/look/envelope.vue";
+import { Fader } from "@/lab/look/fader.vue";
+import { PianoPrimitive, pianoParts } from "@/lab/look/piano.vue";
+import { XYPad } from "@/lab/look/xypad.vue";
 import type { DeviceEnvelope } from "@/lib/models/device/envelope";
 import type { Parameter } from "@/lib/models/parameter";
 import type { Levels } from "@/lib/models/signal/levels";
@@ -101,6 +100,7 @@ import {
   useTrigger,
   useXY,
 } from "@/lib/models/vue";
+import { cn } from "@/lib/utils";
 
 /** The page's keyboard layout, filled once the browser tells it. */
 function layoutRef() {

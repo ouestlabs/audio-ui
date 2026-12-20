@@ -21,7 +21,6 @@ import {
   stringMachineDevice,
 } from "@/components/audio-ui/devices/string-machine/device";
 import { tapeKeysDevice } from "@/components/audio-ui/devices/tape-keys/device";
-import type { KeysInstrumentId } from "@/lib/keys-instrument";
 import { biquadResponse } from "@/lib/engine/analysis";
 import type {
   ChoiceParameter,
@@ -31,6 +30,7 @@ import type {
   ParameterDescriptor,
   ToggleParameter,
 } from "@/lib/engine/device";
+import type { KeysInstrumentId } from "@/lib/keys-instrument";
 import { createDeviceControls, type DeviceControls } from "@/lib/models/device";
 import {
   createDeviceEnvelope,
@@ -53,7 +53,10 @@ import {
   type NoteTriggerSpec,
   type Trigger,
 } from "@/lib/models/trigger";
-import { COMPUTER_KEY_MOVES, letterOf } from "@/lib/models/trigger/computer-keys";
+import {
+  COMPUTER_KEY_MOVES,
+  letterOf,
+} from "@/lib/models/trigger/computer-keys";
 
 /** What any instrument's controls make for its engine. */
 type InstrumentState = DeviceState<readonly ParameterDescriptor[]>;

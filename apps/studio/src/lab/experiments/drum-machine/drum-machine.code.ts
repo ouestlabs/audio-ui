@@ -206,8 +206,8 @@ const keys = padKeysOf(pads.spec.pads.map((pad) => pad.id), 3);
 `
   );
   if (settings.web && !settings.offscreen) {
-    return `import "@/components/audio-ui/pad/web";
-import "@/components/audio-ui/sequencer/web";
+    return `import "@/lab/look/pad.web";
+import "@/lab/look/sequencer.web";
 import { createAgent } from "@ui-sdk/web/agent";
 import "@ui-sdk/web/segmented-control";
 import { drumSynthDevice } from "@/components/audio-ui/devices/drum-synth/device";

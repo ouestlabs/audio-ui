@@ -1,8 +1,7 @@
 import { glyphs } from "@audio-ui/icons";
 import "@/components/audio-ui/timeline/web";
-import "@/components/audio-ui/transport/web";
+import "@/lab/look/transport.web";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
-import { timelineParts } from "@/lab/look/timeline";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   ARRANGEMENT,
@@ -10,10 +9,9 @@ import {
   FRAME_CLASS,
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
-import type { ClipEditor } from "@/lib/clip-editor";
 import { mountClipPanel } from "@/lab/experiments/arrangement/clip-panel.web";
-import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
-import { cn } from "@/lib/utils";
+import { timelineParts } from "@/lab/look/timeline";
+import type { ClipEditor } from "@/lib/clip-editor";
 import { createArrangementHandlers } from "@/lib/models/arrangement";
 import {
   AUTOMATION_HEADER_CLASS,
@@ -32,7 +30,6 @@ import {
   CLIP_CONTENT_CLASS,
   CLIP_TURNS_CLASS,
 } from "@/lib/models/arrangement/clip-content";
-import { snapPointsOf } from "@/lib/models/clips/clip-drag";
 import { bindClips } from "@/lib/models/arrangement/clip-gestures";
 import {
   CLIP_LOOK_CLASS,
@@ -83,11 +80,13 @@ import {
   bindTransportKeys,
   transportSwitchKeys,
 } from "@/lib/models/arrangement/transport-keys";
+import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
 import { bindViewKeys } from "@/lib/models/arrangement/view-keys";
 import type { Automation, AutomationLane } from "@/lib/models/automation";
 import type { TimeAxis } from "@/lib/models/axis";
 import type { ClipView } from "@/lib/models/clip-view";
 import type { Clips } from "@/lib/models/clips";
+import { snapPointsOf } from "@/lib/models/clips/clip-drag";
 import type { GridModel } from "@/lib/models/grid";
 import type { Marker, Markers } from "@/lib/models/markers";
 import type { Meter } from "@/lib/models/meter";
@@ -113,6 +112,7 @@ import {
 } from "@/lib/models/transport";
 import type { View } from "@/lib/models/view";
 import { bindParameter, bindTimeAxis } from "@/lib/models/web";
+import { cn } from "@/lib/utils";
 
 /** What the arrangement wears: the timeline's parts, and what the arrangement sets over them, as the React one. */
 const wear = {

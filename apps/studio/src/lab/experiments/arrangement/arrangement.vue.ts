@@ -2,19 +2,17 @@ import { type Glyph, glyphs } from "@audio-ui/icons";
 import { iconVNode } from "@audio-ui/icons/vue";
 import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
-import { timelineParts } from "@/lab/look/timeline";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
-import { Transport as TransportView } from "@/components/audio-ui/transport/vue";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   COLUMN_CLASS,
   FRAME_CLASS,
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
-import type { ClipEditor } from "@/lib/clip-editor";
 import { useClipPanel } from "@/lab/experiments/arrangement/clip-panel.vue";
-import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
-import { cn } from "@/lib/utils";
+import { timelineParts } from "@/lab/look/timeline";
+import { Transport as TransportView } from "@/lab/look/transport.vue";
+import type { ClipEditor } from "@/lib/clip-editor";
 import { createArrangementHandlers } from "@/lib/models/arrangement";
 import {
   AUTOMATION_HEADER_CLASS,
@@ -33,7 +31,6 @@ import {
   CLIP_CONTENT_CLASS,
   CLIP_TURNS_CLASS,
 } from "@/lib/models/arrangement/clip-content";
-import { snapPointsOf } from "@/lib/models/clips/clip-drag";
 import { bindClips } from "@/lib/models/arrangement/clip-gestures";
 import {
   CLIP_LOOK_CLASS,
@@ -83,11 +80,13 @@ import {
   bindTransportKeys,
   transportSwitchKeys,
 } from "@/lib/models/arrangement/transport-keys";
+import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
 import { bindViewKeys } from "@/lib/models/arrangement/view-keys";
 import type { Automation, AutomationLane } from "@/lib/models/automation";
 import type { TimeAxis } from "@/lib/models/axis";
 import type { ClipView } from "@/lib/models/clip-view";
 import type { Clips } from "@/lib/models/clips";
+import { snapPointsOf } from "@/lib/models/clips/clip-drag";
 import { dragStep } from "@/lib/models/gesture";
 import type { GridModel } from "@/lib/models/grid";
 import type { Markers } from "@/lib/models/markers";
@@ -109,6 +108,7 @@ import {
 } from "@/lib/models/tracks";
 import type { LoopModel, Transport } from "@/lib/models/transport";
 import type { View } from "@/lib/models/view";
+import { cn } from "@/lib/utils";
 
 /** What the arrangement wears: the timeline's parts, and what the arrangement sets over them, as the React one. */
 const wear = {

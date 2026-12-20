@@ -1,4 +1,3 @@
-import { timelineParts } from "@/lab/look/timeline";
 import type {
   ScrubDetails,
   WaveformAudition,
@@ -12,8 +11,8 @@ import type {
   WaveformWaveLook,
 } from "@/components/audio-ui/waveform/core";
 import { waveformParts } from "@/components/audio-ui/waveform-parts";
+import { timelineParts } from "@/lab/look/timeline";
 import type { ClipEditor } from "@/lib/clip-editor";
-import { cn } from "@/lib/utils";
 import {
   CLIP_BRACE_CLASS,
   CLIP_BRACE_EDGE_CLASS,
@@ -21,6 +20,7 @@ import {
   CLIP_TRIM_CLASS,
 } from "@/lib/models/arrangement/clip-panel";
 import { LOOP_CLASS } from "@/lib/models/arrangement/gestures";
+import { cn } from "@/lib/utils";
 
 /**
  * The stretch an audio clip plays, over the editor's waveform in the clip

@@ -1,13 +1,13 @@
 import { defineComponent, h, onScopeDispose, ref } from "vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
 import type { TransportShortcuts } from "@/components/audio-ui/transport/core";
-import { Transport as TransportView } from "@/components/audio-ui/transport/vue";
+import { Transport as TransportView } from "@/lab/look/transport.vue";
+import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
 import type { Meter } from "@/lib/models/meter";
 import type { Parameter } from "@/lib/models/parameter";
 import type { Recording } from "@/lib/models/recording";
 import type { Transport } from "@/lib/models/transport";
 import { useParameter } from "@/lib/models/vue";
-import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
 
 /** A parameter's field in the bar, bound as React's is. */
 const Field = defineComponent(

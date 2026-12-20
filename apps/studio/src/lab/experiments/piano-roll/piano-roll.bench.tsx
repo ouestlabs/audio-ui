@@ -1,25 +1,22 @@
-import { webAudio } from "@/lib/web-audio";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
-import { getAgent } from "@/lab/agent/bridge";
-import {
-  bindMonitor,
-  createCodeNotes,
-  createDeviceNotes,
-  noteInputOf,
-} from "@/lib/note-input";
 import { HistoryButtons } from "@/components/audio-ui/history-buttons";
-import { Mounted } from "@/lab/experiments/mounted";
 import { NoteRoll } from "@/components/audio-ui/note-roll";
+import { TransportBar } from "@/components/audio-ui/transport-bar";
+import { getAgent } from "@/lab/agent/bridge";
+import { Mounted } from "@/lab/experiments/mounted";
 import {
   MELODY,
   MELODY_HEAD_CLASS,
   MELODY_TITLE_CLASS,
   PHRASE,
 } from "@/lab/experiments/piano-roll/piano-roll.model";
-import { createMelodyPlayer } from "@/lib/arrangement-player";
-import { TransportBar } from "@/components/audio-ui/transport-bar";
 import type { BenchProps } from "@/lab/types";
+import { createMelodyPlayer } from "@/lib/arrangement-player";
 import { createMidiInput } from "@/lib/engine/midi";
+import {
+  bindNoteTools,
+  NOTE_TOOLS_CLASS,
+} from "@/lib/models/arrangement/note-bar";
 import {
   bindTransportKeys,
   transportSwitchKeys,
@@ -27,7 +24,6 @@ import {
 import { createModelHistory } from "@/lib/models/history";
 import { createMeter, type Meter } from "@/lib/models/meter";
 import { createNoteEditor, type NoteEditor } from "@/lib/models/note-editor";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/arrangement/note-bar";
 import { bindRecordingNotes } from "@/lib/models/note-editor/recording-notes";
 import {
   createNoteRecording,
@@ -41,6 +37,13 @@ import {
   positionSourceOf,
   type Transport,
 } from "@/lib/models/transport";
+import {
+  bindMonitor,
+  createCodeNotes,
+  createDeviceNotes,
+  noteInputOf,
+} from "@/lib/note-input";
+import { webAudio } from "@/lib/web-audio";
 
 /** Where the melody is, in bars of four beats, as an agent names a place: it ends with the melody. */
 const PLACES = {

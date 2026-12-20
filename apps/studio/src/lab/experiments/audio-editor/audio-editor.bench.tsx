@@ -10,8 +10,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { TransportLoop } from "@/components/audio-ui/transport/core";
 import { Transport } from "@/components/audio-ui/transport";
+import type { TransportLoop } from "@/components/audio-ui/transport/core";
+import {
+  Waveform,
+  WaveformRegion,
+  WaveformRegionHandle,
+} from "@/components/audio-ui/waveform";
 import {
   VIEW_KINDS,
   type WaveformFrameLook,
@@ -21,11 +26,6 @@ import {
   type WaveformWaveLook,
 } from "@/components/audio-ui/waveform/core";
 import { FREQUENCY_SCALES } from "@/components/audio-ui/waveform/frequencies";
-import {
-  Waveform,
-  WaveformRegion,
-  WaveformRegionHandle,
-} from "@/components/audio-ui/waveform";
 import { Button } from "@/components/ui/button";
 import { getAgent } from "@/lab/agent/bridge";
 import { cuesBy } from "@/lab/experiments/audio-editor/audio-editor.edits";

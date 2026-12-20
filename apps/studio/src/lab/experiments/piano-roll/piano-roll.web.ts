@@ -6,12 +6,15 @@ import {
 } from "@/lab/experiments/piano-roll/piano-roll.model";
 import { transportBarElement } from "@/lab/experiments/transport-bar.web";
 import {
+  bindNoteTools,
+  NOTE_TOOLS_CLASS,
+} from "@/lib/models/arrangement/note-bar";
+import {
   bindTransportKeys,
   transportSwitchKeys,
 } from "@/lib/models/arrangement/transport-keys";
 import type { Meter } from "@/lib/models/meter";
 import type { NoteEditor } from "@/lib/models/note-editor";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/arrangement/note-bar";
 import { bindRecordingNotes } from "@/lib/models/note-editor/recording-notes";
 import type { NoteRecording } from "@/lib/models/recording";
 import { positionSourceOf, type Transport } from "@/lib/models/transport";

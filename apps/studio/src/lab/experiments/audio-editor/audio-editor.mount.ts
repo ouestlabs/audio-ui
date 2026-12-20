@@ -1,6 +1,6 @@
 import { createApp, defineComponent, h, ref } from "vue";
-import { Transport as VueTransport } from "@/components/audio-ui/transport/vue";
-import "@/components/audio-ui/transport/web";
+import { Transport as VueTransport } from "@/lab/look/transport.vue";
+import "@/lab/look/transport.web";
 import type { TransportLoop } from "@/components/audio-ui/transport/core";
 import {
   type LoopStore,

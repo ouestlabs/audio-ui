@@ -19,11 +19,40 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 type Anatomy = Map<string, Set<string>>;
 
+/**
+ * The primitives the studio's own look draws in Vue and on the web
+ * (`src/lab/look/`), over the registry's cores, where React wears the
+ * registry's styled elements: the two looks part ways until the registry has
+ * styled Vue and web elements (#1036). Their parts, and what the transport
+ * holds, are left out; everything else a bench draws is written once for both.
+ */
+const STUDIO_LOOK = [
+  "envelope",
+  "fader",
+  "knob",
+  "meter",
+  "pad",
+  "piano",
+  "piano-roll",
+  "sequencer",
+  "timeline",
+  "transport",
+  "xypad",
+];
+const IN_TRANSPORT = '[data-slot="transport"] *';
+
+const isStudioLook = (element: Element, slot: string) =>
+  element.matches(IN_TRANSPORT) ||
+  STUDIO_LOOK.some((name) => slot === name || slot.startsWith(`${name}-`));
+
 /** Each `data-slot` of what a bench drew, with every class any element of that part wears. */
 function anatomyOf(root: ParentNode): Anatomy {
   const found: Anatomy = new Map();
   for (const element of root.querySelectorAll("[data-slot]")) {
     const slot = element.getAttribute("data-slot") ?? "";
+    if (isStudioLook(element, slot)) {
+      continue;
+    }
     const classes = found.get(slot) ?? new Set<string>();
     for (const name of element.classList) {
       classes.add(name);

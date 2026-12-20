@@ -7,9 +7,16 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import { Pad, PadItem } from "@/components/audio-ui/pad";
+import {
+  ChoiceControl,
+  NumberControl,
+  VolumeControl,
+} from "@/components/audio-ui/panel-controls";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { Sequencer } from "@/components/audio-ui/sequencer";
+import { TransportBar } from "@/components/audio-ui/transport-bar";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
@@ -48,14 +55,7 @@ import {
   followPadSounds,
   playPattern,
 } from "@/lab/experiments/drum-machine/drum-machine.sound";
-import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
-import {
-  ChoiceControl,
-  NumberControl,
-  VolumeControl,
-} from "@/components/audio-ui/panel-controls";
-import { TransportBar } from "@/components/audio-ui/transport-bar";
 import { useKeyboardLayout } from "@/lab/experiments/use-keyboard-layout";
 import { useMidiDevices } from "@/lab/experiments/use-midi-devices";
 import { choose, chosen as chosenIn } from "@/lab/lib/search";
