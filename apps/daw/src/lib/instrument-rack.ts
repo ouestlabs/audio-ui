@@ -1,9 +1,3 @@
-/**
- * Instrument racks: an instrument whose chains each hold an instrument of
- * their own, then effects. A note plays every chain's instrument at once, in
- * layers, through that chain's effects, and the rack sums them with its
- * macros as any rack does.
- */
 import type { DeviceContext } from "@/lib/engine/device";
 import {
   type ChainZone,

@@ -1,15 +1,3 @@
-/**
- * How the window moves on its own and under the wheel: pure, with no element.
- * The wheel scrolls through the tracks and, with Shift, through time; a
- * position that leaves the window turns the page; Z shows the selection.
- */
-
-/**
- * How far a wheel with Shift held scrolls through time, in px, or `null` for
- * one the browser scrolls as it is (up and down through the tracks, sideways
- * through time) or that zooms (Ctrl or Cmd). A browser that turns a Shift
- * wheel sideways gives its delta in `deltaX`.
- */
 export function wheelThroughTime({
   ctrlKey,
   deltaX,

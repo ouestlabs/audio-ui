@@ -1,16 +1,3 @@
-/**
- * Measure an engine against what its device claims. Everything runs in an
- * `OfflineAudioContext`, so a measurement hears exactly what the engine makes,
- * with no clock and no speakers; the measuring itself is audio.js's
- * (`@audio/measure-response`, `@audio/measure-latency`).
- *
- * It is made for the host that brings its own engine: give `measureResponse`
- * your engine's factory, a state and the curve of the device (such as
- * `equalizerCurve(state)`), and it says how far what your engine does is from
- * what the panel draws. A measurement, not a certification: the curve is the
- * device's own, and the tolerance is yours to choose.
- */
-
 import latency from "@audio/measure-latency";
 import response from "@audio/measure-response";
 import type { EffectEngine, EngineFactory } from "./engine";

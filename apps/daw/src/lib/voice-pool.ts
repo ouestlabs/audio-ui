@@ -1,17 +1,7 @@
-/**
- * Plays notes: what a MIDI track plays through, an instrument of the library
- * with a voice for each note it holds, a drum rack or an instrument rack.
- * Every player takes notes the same way, by their pitch, velocity and, for a
- * pad, the instrument's own note parameters.
- */
-
 import type { DeviceContext } from "@/lib/engine/device";
 import { midiToHz } from "@/lib/engine/pitch";
 import { createPolyphony } from "@/lib/polyphony";
-import type {
-  AnyDeviceState,
-  PlayableDevice,
-} from "@/lib/rack";
+import type { AnyDeviceState, PlayableDevice } from "@/lib/rack";
 
 /** A note to play: its pitch and velocity, 0 to 1, and the instrument's own note parameters it sets over them, such as a pad's frequency and cutoff. */
 export interface PlayedNote {

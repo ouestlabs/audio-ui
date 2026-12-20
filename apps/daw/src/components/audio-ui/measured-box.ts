@@ -1,4 +1,3 @@
-/** An element's box for one gesture, from `measuredBox`. */
 export interface MeasuredBox {
   /** The box: measured the first time, and again only after the page scrolled or resized. */
   get: () => DOMRect;

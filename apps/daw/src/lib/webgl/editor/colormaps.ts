@@ -1,5 +1,3 @@
-/** The colormaps of the spectrogram's levels and the waveform's frequencies, one list as audio.js's tint.js has it (MAPS): grey, the screen's ink, then matplotlib's magma, inferno and viridis, and the colour of light. Pure. */
-
 import { decode, inGamut, lightness, oklab, type Rgba, srgb } from "./oklab";
 
 /** A named colormap: grey, the screen's ink, or one with stops. */

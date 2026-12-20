@@ -1,4 +1,3 @@
-/** How many rows a piano roll draws, and the row a part is on: the CSS properties its parts are placed by. */
 export const ROWS_PROPERTY = "--piano-roll-rows";
 export const ROW_PROPERTY = "--piano-roll-row";
 

@@ -62,4 +62,6 @@ bun test
 
 Run `registry:build` **after** the last lint fix, or the generated JSON lags the source. Commit the regenerated files with the change.
 
+Then `bun run registry:drift` from the root: it names the files the apps (`apps/studio`, `apps/lab`, `apps/daw`) installed that the change made differ, with the `bun run registry:local` command that installs them again. CI fails until they are in step, so install them again in the same PR, then typecheck and test the app.
+
 Then open the page on `localhost:4000` (the docs page of its component), use the item with the pointer and the keyboard, and check both themes.

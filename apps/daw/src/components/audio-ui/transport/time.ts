@@ -1,4 +1,3 @@
-/** A position in beats as bars, beats and sixteenths: `"3.2.1"`. */
 export function barsOfBeats(beats: number, beatsPerBar: number): string {
   const sixteenths = Math.max(0, Math.floor(beats * 4));
   const beat = Math.floor(sixteenths / 4);

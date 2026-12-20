@@ -1,21 +1,12 @@
-/**
- * Drum racks: an instrument whose chains are pads. A note plays the pads that
- * answer it, each into its chain's devices: the instrument at the head of the
- * chain, such as a Drum Synth, or else the pad's own sound (a voice of the
- * drum synthesis, or a recording). The rack sums them as any rack does, with
- * its macros over the devices inside, and a pad of a choke group cuts the
- * others of its group short. A pad's chain is built the first time it plays,
- * and the others an idle moment after, so a first hit builds no room it does
- * not play through.
- */
+import { triggerHihat, triggerKick, triggerSnare } from "@/lib/drum-synthesis";
 import type { DeviceContext } from "@/lib/engine/device";
+import { chainInstrument } from "@/lib/instrument-rack";
 import type {
   DrumSound,
   Rack,
   RackChain,
   TrackDevice,
 } from "@/lib/models/chain/rack";
-import { chainInstrument } from "@/lib/instrument-rack";
 import {
   createRackEngine,
   type FindDevice,
@@ -28,11 +19,6 @@ import {
   type NotePlayer,
   type VoicePool,
 } from "@/lib/voice-pool";
-import {
-  triggerHihat,
-  triggerKick,
-  triggerSnare,
-} from "@/lib/drum-synthesis";
 
 /** A recording a pad plays: an `AudioBuffer`, or its channels decoded. */
 export type PadRecording =

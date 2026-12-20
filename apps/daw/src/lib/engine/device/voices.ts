@@ -1,4 +1,3 @@
-/** A note an instrument's engine was told: when it begins and, once let go, when that is, on the audio clock. */
 export interface ToldVoice {
   end?: number;
   start: number;

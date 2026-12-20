@@ -1,12 +1,3 @@
-/**
- * The waveform primitive's pictures on the GPU: its wave drawn by
- * gl-waveform, every column the exact lowest and highest of its samples with
- * the RMS inside and a line through the samples zoomed in, coloured by what
- * each stretch holds in frequency and weighted as it is heard; its
- * spectrogram computed by gl-spectrogram on one of four frequency axes.
- * `createWaveformPaint` gives the primitive's `paint`.
- */
-
 import { attachSpectrogramGl } from "./spectrogram";
 import {
   attachWaveformGl,

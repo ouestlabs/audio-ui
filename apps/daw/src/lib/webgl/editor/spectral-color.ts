@@ -1,5 +1,3 @@
-/** A wave coloured for what it holds in frequency, as audio.js's tint.js colours a stretch: by its centroid, its loudest frequency, how tonal it is or its bands, in a mode. Pure, over what the engine measured of it. */
-
 import { WAVE_LIGHTNESS } from "./colormaps";
 import { decode, inGamut, oklab, type Rgba, srgb } from "./oklab";
 

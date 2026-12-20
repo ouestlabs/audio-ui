@@ -1,13 +1,3 @@
-/**
- * Where playback is, counted in frames: the audio clock's frames on one side
- * (a context's `currentFrame`), the arrangement's on the other. Every part of
- * an engine that plays an arrangement (a player per track, the scheduler of
- * the notes, the playhead) reads the same state, so they agree to the frame.
- * Whole frames on both sides keep a loop of any length from drifting, and
- * make a part that reads a recording at speed 1 copy it exactly.
- */
-
-/** What the transport does from a frame of the audio clock on. */
 export interface PlaybackState {
   /** The frame of the audio clock this state holds from. */
   at: number;

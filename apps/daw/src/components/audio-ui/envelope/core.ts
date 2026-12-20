@@ -1,20 +1,20 @@
+import type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 import {
+  bindDrag,
+  createChange,
+  createRovingFocus,
   css,
+  definePrimitive,
+  dispatch,
+  type PointerSample,
+  type PrimitiveContext,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
+  selects,
 } from "@ui-sdk/core";
 import { clamp, numberFormatter } from "@ui-sdk/core/number";
-import {
-  type ChangeDetails,
-  type CommitDetails,
-  createGestures,
-  createReporter,
-  definePrimitive,
-  flag,
-  formatPair,
-  measuredBox,
-} from "../primitive";
+import { measuredBox } from "../measured-box";
 import {
   type Breakpoint,
   CURVE_EPSILON,
@@ -31,7 +31,129 @@ import {
   snapPoint,
 } from "./geometry";
 
-export type { ChangeDetails, CommitDetails } from "../primitive";
+/** A change or a commit's details: the reason, the event, and who caused it when the event says. */
+function detailsOf(reason: string, event?: Event, extra?: object) {
+  return {
+    event,
+    reason,
+    ...extra,
+  };
+}
+
+/**
+ * How a primitive whose state holds a `value` reports it: `report` fires
+ * `onValueChange` and keeps the value unless an app refused it, `commit`
+ * fires `onValueCommit`, and `setAtOnce` does both, for a change that is
+ * over as soon as it is made (a key, a typed value, the wheel, a reset). It
+ * skips a value `same` finds equal to the one `displayed` shows; with no
+ * `same`, every value is reported, even an unchanged one. `extra` goes into
+ * the details, such as the `index` of the point that moved.
+ */
+function createReporter<State extends { value: Value }, Value>(
+  context: PrimitiveContext<object, State, string>,
+  shown: (current: State) => Value,
+  same?: (a: Value, b: Value) => boolean
+) {
+  const change = createChange(context);
+  const state = () => context.store.get() as State;
+  const commit = (
+    value: Value,
+    reason: string,
+    event?: Event,
+    extra?: object
+  ) => {
+    dispatch(context, "onValueCommit", value, detailsOf(reason, event, extra));
+  };
+  const report = (
+    value: Value,
+    reason: string,
+    event?: Event,
+    extra?: object
+  ) => change("value", value, detailsOf(reason, event, extra));
+  const setAtOnce = (
+    value: Value,
+    reason: string,
+    event?: Event,
+    extra?: object
+  ) => {
+    if (same?.(value, shown(state()))) {
+      return;
+    }
+    if (report(value, reason, event, extra)) {
+      commit(value, reason, event, extra);
+    }
+  };
+  return { commit, report, setAtOnce, state };
+}
+
+/** What a gesture hears, from the press that started it to its release. */
+interface GestureHandlers<Data> {
+  /** The pointer lifted, or the browser took it over (`canceled`). */
+  onEnd: (event: PointerEvent, data: Data, canceled: boolean) => void;
+  /** At most once per frame, with the latest pointer event. */
+  onMove: (event: PointerEvent, data: Data, sample: PointerSample) => void;
+}
+
+/**
+ * A primitive's pointer gestures, one at a time. Call `accepts` first, before
+ * the primitive's own guards: another pointer pressing while a gesture runs
+ * is refused, so a second finger does not take the gesture over, and the
+ * same pointer pressing again means its release was missed, so its gesture
+ * ends there, through `onStale`. A gesture carries `data` of its own, read
+ * back by `active`, and stops when the primitive is destroyed.
+ */
+function createGestures<Data>(context: {
+  onDestroy: (cleanup: () => void) => void;
+}) {
+  type Running = { data: Data; pointerId: number; stop: () => void };
+  let running: Running | null = null;
+  context.onDestroy(() => running?.stop());
+  return {
+    /** Whether `event` may start a gesture, ending a stale one of the same pointer first. */
+    accepts(event: PointerEvent, onStale?: (data: Data) => void) {
+      const stale = running;
+      if (!stale) {
+        return true;
+      }
+      if (stale.pointerId !== event.pointerId) {
+        return false;
+      }
+      running = null;
+      stale.stop();
+      onStale?.(stale.data);
+      return true;
+    },
+    /** The data of the gesture that runs, if any. */
+    active: () => running?.data ?? null,
+    /** Follows the press on `el` until it lifts. */
+    start(
+      el: HTMLElement,
+      event: PointerEvent,
+      data: Data,
+      handlers: GestureHandlers<Data>
+    ) {
+      running?.stop();
+      const entry: Running = {
+        data,
+        pointerId: event.pointerId,
+        stop: () => undefined,
+      };
+      running = entry;
+      entry.stop = bindDrag(el, event, {
+        onEnd: (end, canceled) => {
+          if (running === entry) {
+            running = null;
+          }
+          handlers.onEnd(end, data, canceled);
+        },
+        onMove: (sample) => handlers.onMove(sample.event, data, sample),
+      });
+    },
+  };
+}
+
+/** The details of a change and of a commit, as the envelope reports them. */
+export type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 export {
   type Breakpoint,
   type EnvelopeSnap,
@@ -74,8 +196,21 @@ export interface EnvelopePrimitiveOptions {
   maxPoints?: number;
   /** Floor on the number of points; removal is blocked at this count. @default 2 */
   minPoints?: number;
+  /**
+   * Where the points go when a person moves the one at `index`, by a drag or
+   * a key, to `to`: the points to hold, as many and in order, or null to leave
+   * them as they are. By default the point goes to `to`, between its
+   * neighbors. Points that stand for values, such as an ADSR's times and its
+   * level, keep a point on its line, put it on its value's step and take the
+   * ones after it along.
+   */
+  movePoint?: (
+    points: Breakpoint[],
+    index: number,
+    to: { x: number; y: number }
+  ) => Breakpoint[] | null;
   onValueChange?: (value: Breakpoint[], details: ChangeDetails) => void;
-  onValueCommitted?: (value: Breakpoint[], details: CommitDetails) => void;
+  onValueCommit?: (value: Breakpoint[], details: CommitDetails) => void;
   /** Grid points snap to, in normalized units, one step for both axes or one for each; 0 is no grid. @default 0 */
   snap?: EnvelopeSnap;
   /** Keyboard step on both axes, in normalized units. @default 0.01 */
@@ -94,16 +229,17 @@ export interface EnvelopeState {
   draggingIndex: number | null;
   /** The segment being bent, if any. */
   draggingSegmentIndex: number | null;
-  /** The roving tab stop among the points. */
-  focused: number;
+  /** The roving tab stop among the points: the key of the point holding it. */
+  focused: string | null;
   /** The roving tab stop among the segments' handles. */
-  focusedSegment: number;
+  focusedSegment: string | null;
   format: Intl.NumberFormatOptions | undefined;
   /** Whether an addition was just refused, for a short feedback signal. */
   isAddBlocked: boolean;
   locale: Intl.LocalesArgument | undefined;
   maxPoints: number;
   minPoints: number;
+  movePoint: EnvelopePrimitiveOptions["movePoint"];
   snap: EnvelopeSnap;
   step: number;
   /** The points the app holds, or the envelope's own. */
@@ -155,8 +291,8 @@ const displayed = (state: EnvelopeState) => viewOf(state).value;
 
 /** The state attributes every part carries. */
 const stateAttrs = (state: EnvelopeState) => ({
-  "data-disabled": flag(state.disabled),
-  "data-dragging": flag(viewOf(state).dragging),
+  "data-disabled": state.disabled ? "" : undefined,
+  "data-dragging": viewOf(state).dragging ? "" : undefined,
 });
 
 /** What a part's className, style and children functions read. */
@@ -181,6 +317,8 @@ export interface PointState {
   blocked: boolean;
   disabled: boolean;
   dragging: boolean;
+  /** Whether it is part of the line and no handle: hidden, and out of the tab order. */
+  fixed: boolean;
   index: number;
   /** Whether the point can be removed now. */
   removable: boolean;
@@ -211,12 +349,14 @@ const publicState = (state: EnvelopeState): EnvelopePublicState => {
 
 const pointState = (state: EnvelopeState, index: number): PointState => {
   const view = viewOf(state);
+  const fixed = view.value[index]?.fixed === true;
   return {
     blocked: view.blockedIndex === index,
     disabled: view.disabled,
     dragging: view.draggingIndex === index,
+    fixed,
     index,
-    removable: view.value.length > view.minPoints,
+    removable: !fixed && view.value.length > view.minPoints,
     value: view.value,
   };
 };
@@ -238,17 +378,17 @@ const segmentState = (state: EnvelopeState, index: number): SegmentState => {
 /** What an envelope's `api` gives an adapter. */
 export interface EnvelopeApi {
   /** Adds a point at `at`, 0 to 1 of the graph, snapped unless Cmd or Ctrl is held, and moves the tab stop to it; blocked at `maxPoints`. */
-  addPoint: (at: { x: number; y: number }, event: MouseEvent) => void;
+  addPoint: (at: { x: number; y: number }, event?: MouseEvent) => void;
   focusPoint: (index: number) => void;
   focusSegment: (index: number) => void;
-  /** Which key a `"key"` prop is keyed by. */
-  internal: { keyOf: (index: unknown) => string };
   /** Handles a key on a point: arrows move it, Delete or Backspace removes it. Returns whether the point took the key. */
   keyPoint: (index: number, event: KeyboardEvent) => boolean;
   /** Handles a key on a segment's handle: Up and Down bend it, Delete or Backspace straightens it. Returns whether it took the key. */
   keySegment: (index: number, event: KeyboardEvent) => boolean;
   /** The element of each point, to move the focus to. */
   points: Map<number, HTMLElement>;
+  /** One tab stop among the points, from `createRovingFocus`. */
+  pointsRoving: ReturnType<typeof createRovingFocus>;
   /** Starts an Alt press on the graph: a drag bends the segment under the pointer. */
   pressBend: (event: PointerEvent, graph: HTMLElement) => void;
   /** Starts a press on a point: a drag moves it. */
@@ -268,6 +408,8 @@ export interface EnvelopeApi {
   /** Removes a point, and moves the tab stop to the one that takes its place; blocked at `minPoints`. */
   removePoint: (index: number, event: MouseEvent | KeyboardEvent) => void;
   segments: Map<number, HTMLElement>;
+  /** One tab stop among the segments' handles. */
+  segmentsRoving: ReturnType<typeof createRovingFocus>;
   /** Moves the points from outside, as a property does: no change is reported. */
   set: (points: Breakpoint[]) => void;
   /** Straightens the segment under `at`, if there is one. */
@@ -397,18 +539,41 @@ const stateOf = (options: EnvelopePrimitiveOptions) => ({
   locale: options.locale,
   maxPoints: options.maxPoints ?? Number.POSITIVE_INFINITY,
   minPoints: options.minPoints ?? 2,
+  movePoint: options.movePoint,
   snap: options.snap ?? 0,
   step: options.step ?? 0.01,
 });
 
 export const envelope: EnvelopePrimitive = definePrimitive({
+  agent: { actions: ["addPoint", "removePoint"] },
   api: (context) => {
     const { commit, report, state } = createReporter(context, displayed);
-    const set = (next: Partial<EnvelopeState>) =>
-      context.store.set(next as never);
+    const set = (next: Partial<EnvelopeState>) => context.store.set(next);
     const gestures = createGestures<Gesture>(context);
     const points = new Map<number, HTMLElement>();
     const segments = new Map<number, HTMLElement>();
+    const pointsRoving = createRovingFocus(context, {
+      // A fixed point has no handle to focus.
+      focusable: (item) => !displayed(state())[Number(item.props.index)]?.fixed,
+      key: "focused",
+      // Home, End and Page Up and Down move between the handles: the arrows move the point.
+      move: (event, { from, items }) => {
+        const at = items.findIndex((item) => item.key === from.key);
+        const target = {
+          End: items.at(-1),
+          Home: items[0],
+          PageDown: items[Math.max(0, at - 1)],
+          PageUp: items[Math.min(items.length - 1, at + 1)],
+        }[event.key];
+        return target?.key;
+      },
+      slot: "point",
+    });
+    const segmentsRoving = createRovingFocus(context, {
+      key: "focusedSegment",
+      orientation: () => "horizontal",
+      slot: "segment",
+    });
 
     /** Proposes the points; keeps them unless refused, and says whether they changed. */
     const propose = (
@@ -442,9 +607,17 @@ export const envelope: EnvelopePrimitive = definePrimitive({
       return false;
     };
 
-    /** The points with one moved, clamped between its neighbors, or null. */
+    /** The points with one moved where `movePoint` puts it, by default clamped between its neighbors, or null: a fixed point does not move. */
     const moved = (index: number, target: { x: number; y: number }) => {
-      const base = displayed(state());
+      const current = state();
+      const base = displayed(current);
+      if (base[index]?.fixed) {
+        return null;
+      }
+      if (current.movePoint) {
+        const next = current.movePoint(base, index, target);
+        return next ? sanitizePoints(next) : null;
+      }
       const clamped = clampToNeighbors(base, index, target);
       if (!clamped) {
         return null;
@@ -491,13 +664,13 @@ export const envelope: EnvelopePrimitive = definePrimitive({
       }
     });
 
-    /** Removes a point; blocked at `minPoints`. Says whether it went. */
+    /** Removes a point; blocked at `minPoints`, and for a fixed one. Says whether it went. */
     const remove = (index: number, event: MouseEvent | KeyboardEvent) => {
       const current = state();
-      if (current.disabled) {
+      const base = displayed(current);
+      if (current.disabled || base[index]?.fixed) {
         return false;
       }
-      const base = displayed(current);
       if (base.length <= current.minPoints) {
         signal("point", { blockedIndex: index });
         return false;
@@ -511,8 +684,14 @@ export const envelope: EnvelopePrimitive = definePrimitive({
     };
 
     const focusPoint = (index: number) => {
-      set({ focused: index });
-      points.get(index)?.focus();
+      pointsRoving.focus(String(index));
+      // The web adapter draws its points itself, where the roving focus does not find one just added: the point takes the focus, and with it the tab stop.
+      setTimeout(() => {
+        const el = points.get(index);
+        if (el && !el.contains(el.ownerDocument.activeElement)) {
+          el.focus();
+        }
+      });
     };
 
     const straightenSegment = (
@@ -567,7 +746,7 @@ export const envelope: EnvelopePrimitive = definePrimitive({
     };
 
     return {
-      addPoint: (at: { x: number; y: number }, event: MouseEvent) => {
+      addPoint: (at: { x: number; y: number }, event?: MouseEvent) => {
         const current = state();
         if (current.disabled) {
           return;
@@ -577,27 +756,26 @@ export const envelope: EnvelopePrimitive = definePrimitive({
           signal("add", { isAddBlocked: true });
           return;
         }
-        const free = event.metaKey || event.ctrlKey;
+        const free = event?.metaKey || event?.ctrlKey;
         const { index, value } = insertPoint(
           base,
           free ? at : snapPoint(at, current.snap)
         );
-        if (settle(value, "add", event, index)) {
-          set({ focused: index });
+        if (settle(value, "add", event ?? new Event("add"), index)) {
+          focusPoint(index);
         }
       },
       focusPoint,
+      pointsRoving,
+      segmentsRoving,
       focusSegment: (index: number) => {
         const last = Math.max(0, displayed(state()).length - 2);
-        const target = clamp(index, 0, last);
-        set({ focusedSegment: target });
-        segments.get(target)?.focus();
+        segmentsRoving.focus(String(clamp(index, 0, last)));
       },
-      internal: { keyOf: (index: unknown) => String(index) },
       keyPoint: (index: number, event: KeyboardEvent) => {
         const current = state();
         const point = displayed(current)[index];
-        if (current.disabled || !point) {
+        if (current.disabled || !point || point.fixed) {
           return false;
         }
         if (event.key === "Delete" || event.key === "Backspace") {
@@ -807,8 +985,10 @@ export const envelope: EnvelopePrimitive = definePrimitive({
     locale: "value",
     maxPoints: "number",
     minPoints: "number",
+    // A function read for its result: "callback" would make it an event in Vue.
+    movePoint: "value",
     onValueChange: "callback",
-    onValueCommitted: "callback",
+    onValueCommit: "callback",
     snap: "value",
     step: "number",
     value: "value",
@@ -829,7 +1009,7 @@ export const envelope: EnvelopePrimitive = definePrimitive({
     graph: slot<object, EnvelopePublicState>({
       attrs: (state: EnvelopeState) => ({
         ...stateAttrs(state),
-        "data-blocked": flag(state.isAddBlocked),
+        "data-blocked": state.isAddBlocked ? "" : undefined,
       }),
       on: {
         // A double click adds a point; with Alt it straightens the segment under it.
@@ -869,7 +1049,9 @@ export const envelope: EnvelopePrimitive = definePrimitive({
       }),
     }),
     point: slot<PointProps, PointState>({
-      attrs: (state: EnvelopeState, { props }) => {
+      selects: selects({ focused: ({ key }) => [key, null] }),
+      attrs: (state: EnvelopeState, part) => {
+        const { props } = part;
         const index = Number(props.index);
         const point = displayed(state)[index];
         const current = pointState(state, index);
@@ -881,20 +1063,27 @@ export const envelope: EnvelopePrimitive = definePrimitive({
           "aria-valuenow": point ? String(point.y) : undefined,
           "aria-valuetext": point
             ? (props.getAriaValueText?.(point, index) ??
-              formatPair(
-                numberFormatter(
+              (() => {
+                const formatter = numberFormatter(
                   state.locale as string | undefined,
                   state.format
-                ),
-                point.x,
-                point.y
-              ))
+                );
+                return new Intl.ListFormat(state.locale as string | undefined, {
+                  style: "short",
+                  type: "unit",
+                }).format([
+                  formatter.format(point.x),
+                  formatter.format(point.y),
+                ]);
+              })())
             : undefined,
-          "data-blocked": flag(current.blocked),
+          "data-blocked": current.blocked ? "" : undefined,
           // The point says it is dragged when it is the one, as its state does: the others stay as they are.
-          "data-dragging": flag(current.dragging),
+          "data-dragging": current.dragging ? "" : undefined,
           "data-index": String(index),
-          "data-removable": flag(current.removable),
+          "data-removable": current.removable ? "" : undefined,
+          // A fixed point is part of the line, with no handle to show.
+          hidden: current.fixed ? "" : undefined,
           role: "slider",
           style: css({
             bottom: `${(point?.y ?? 0) * 100}%`,
@@ -903,13 +1092,17 @@ export const envelope: EnvelopePrimitive = definePrimitive({
             "touch-action": "none",
             transform: "translate(-50%, 50%)",
           }),
-          tabindex: state.disabled || index !== state.focused ? "-1" : "0",
+          tabindex: part.api.pointsRoving.tabIndex(state, part),
         };
       },
       bind: (el, part) => {
         const index = Number(part.props.index);
         part.api.points.set(index, el);
-        return () => part.api.points.delete(index);
+        const leave = part.api.pointsRoving.bind(el, part);
+        return () => {
+          part.api.points.delete(index);
+          leave();
+        };
       },
       on: {
         // A double click removes the point.
@@ -917,9 +1110,7 @@ export const envelope: EnvelopePrimitive = definePrimitive({
           event.stopPropagation();
           api.removePoint(Number(props.index), event);
         },
-        focus: (_event, { props, store }) =>
-          store.set({ focused: Number(props.index) }),
-        keydown: (event, { api, props, store }) => {
+        keydown: (event, { api, el, props, store }) => {
           if (store.get().disabled) {
             return;
           }
@@ -930,16 +1121,8 @@ export const envelope: EnvelopePrimitive = definePrimitive({
             return;
           }
           // The points share one tab stop: these keys move between them.
-          const last = displayed(store.get()).length - 1;
-          const move = {
-            End: last,
-            Home: 0,
-            PageDown: Math.max(0, index - 1),
-            PageUp: Math.min(last, index + 1),
-          }[event.key];
-          if (move !== undefined) {
+          if (el && api.pointsRoving.keydown(event, el)) {
             event.preventDefault();
-            api.focusPoint(move);
             return;
           }
           if (api.keyPoint(index, event)) {
@@ -966,7 +1149,6 @@ export const envelope: EnvelopePrimitive = definePrimitive({
             focusVisible: false,
             preventScroll: true,
           } as FocusOptions);
-          store.set({ focused: index });
           api.pressPoint(index, event, el, graph);
         },
       },
@@ -985,7 +1167,9 @@ export const envelope: EnvelopePrimitive = definePrimitive({
       state: (state: EnvelopeState) => publicState(state),
     }),
     segment: slot<SegmentProps, SegmentState>({
-      attrs: (state: EnvelopeState, { props }) => {
+      selects: selects({ focusedSegment: ({ key }) => [key, null] }),
+      attrs: (state: EnvelopeState, part) => {
+        const { props } = part;
         const index = Number(props.index);
         const value = displayed(state);
         const from = value[index];
@@ -1004,8 +1188,8 @@ export const envelope: EnvelopePrimitive = definePrimitive({
             : String(Math.round(current.curve * 100) / 100),
           "data-curve": String(current.curve),
           // The segment says it is dragged when it is the one, as its state does.
-          "data-dragging": flag(current.dragging),
-          "data-flat": flag(current.flat),
+          "data-dragging": current.dragging ? "" : undefined,
+          "data-flat": current.flat ? "" : undefined,
           "data-index": String(index),
           role: "slider",
           style: css({
@@ -1015,14 +1199,17 @@ export const envelope: EnvelopePrimitive = definePrimitive({
             "touch-action": "none",
             transform: "translate(-50%, 50%)",
           }),
-          tabindex:
-            state.disabled || index !== state.focusedSegment ? "-1" : "0",
+          tabindex: part.api.segmentsRoving.tabIndex(state, part),
         };
       },
       bind: (el, part) => {
         const index = Number(part.props.index);
         part.api.segments.set(index, el);
-        return () => part.api.segments.delete(index);
+        const leave = part.api.segmentsRoving.bind(el, part);
+        return () => {
+          part.api.segments.delete(index);
+          leave();
+        };
       },
       on: {
         // A double click straightens the segment.
@@ -1030,16 +1217,13 @@ export const envelope: EnvelopePrimitive = definePrimitive({
           event.stopPropagation();
           api.straightenSegment(Number(props.index), event);
         },
-        focus: (_event, { props, store }) =>
-          store.set({ focusedSegment: Number(props.index) }),
-        keydown: (event, { api, props, store }) => {
+        keydown: (event, { api, el, props, store }) => {
           if (store.get().disabled) {
             return;
           }
           const index = Number(props.index);
-          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          if (el && api.segmentsRoving.keydown(event, el)) {
             event.preventDefault();
-            api.focusSegment(index + (event.key === "ArrowRight" ? 1 : -1));
             return;
           }
           if (api.keySegment(index, event)) {
@@ -1062,7 +1246,6 @@ export const envelope: EnvelopePrimitive = definePrimitive({
             focusVisible: false,
             preventScroll: true,
           } as FocusOptions);
-          store.set({ focusedSegment: index });
           api.pressSegment(index, event, el, graph);
         },
       },
@@ -1079,8 +1262,8 @@ export const envelope: EnvelopePrimitive = definePrimitive({
     draft: null,
     draggingIndex: null,
     draggingSegmentIndex: null,
-    focused: 0,
-    focusedSegment: 0,
+    focused: null,
+    focusedSegment: null,
     isAddBlocked: false,
     value: options.value ?? options.defaultValue ?? DEFAULT_VALUE,
   }),

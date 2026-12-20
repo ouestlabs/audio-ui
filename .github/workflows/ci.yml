@@ -35,6 +35,9 @@ jobs:
       - name: Lint
         run: bunx biome ci packages/icons packages/cli apps/www/src/registry/lib/engine apps/www/src/registry/lib/webgl
 
+      - name: Apps in step with the registry
+        run: bun run registry:drift
+
       - name: Build
         run: bun run build:pkg
 
