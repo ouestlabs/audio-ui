@@ -202,12 +202,12 @@ const keys = padKeysOf(pads.spec.pads.map((pad) => pad.id), 3);
   );
   const midiBind = when(
     midi !== undefined,
-    `import { bindMidiKeys } from "@/models/trigger/midi-keys";
+    `import { bindMidiKeys } from "@/lib/models/trigger/midi-keys";
 `
   );
   if (settings.web && !settings.offscreen) {
-    return `import "@/components/audio-ui/pad/web";
-import "@/components/audio-ui/sequencer/web";
+    return `import "@/lab/look/pad.web";
+import "@/lab/look/sequencer.web";
 import { createAgent } from "@ui-sdk/web/agent";
 import "@ui-sdk/web/segmented-control";
 import { drumSynthDevice } from "@/components/audio-ui/devices/drum-synth/device";
@@ -218,26 +218,26 @@ import {
 import { transportBarElement } from "@/lab/experiments/transport-bar.web";
 import { drumKit } from "@/lib/drum-kit";
 import { formatPan } from "@/lib/engine/format";
-${midiImports}import { createModelAgent } from "@/models/agent";
-import { bindTransportKeys } from "@/models/arrangement/transport-keys";
-import { createDeviceControls } from "@/models/device";
-import { createModelHistory } from "@/models/history";
-import { createMeter } from "@/models/meter";
-import { createParameter, followChoice } from "@/models/parameter";
-import { createNoteRecording } from "@/models/recording";
-import { createSequence } from "@/models/sequence";
-import { bindRecordingSteps } from "@/models/sequence/recording-steps";
-import { createLevels } from "@/models/signal/levels";
-import { createTransport, stepSourceOf } from "@/models/transport";
-import { createTrigger } from "@/models/trigger";
-import { bindPadKeys, padKeysOf } from "@/models/trigger/computer-keys";
-import { sayNotes } from "@/models/trigger/said";
+${midiImports}import { createModelAgent } from "@/lib/models/agent";
+import { bindTransportKeys } from "@/lib/models/arrangement/transport-keys";
+import { createDeviceControls } from "@/lib/models/device";
+import { createModelHistory } from "@/lib/models/history";
+import { createMeter } from "@/lib/models/meter";
+import { createParameter, followChoice } from "@/lib/models/parameter";
+import { createNoteRecording } from "@/lib/models/recording";
+import { createSequence } from "@/lib/models/sequence";
+import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
+import { createLevels } from "@/lib/models/signal/levels";
+import { createTransport, stepSourceOf } from "@/lib/models/transport";
+import { createTrigger } from "@/lib/models/trigger";
+import { bindPadKeys, padKeysOf } from "@/lib/models/trigger/computer-keys";
+import { sayNotes } from "@/lib/models/trigger/said";
 ${midiBind}import {
   bindChoice,
   bindParameter,
   bindSequence,
   bindTrigger,
-} from "@/models/web";
+} from "@/lib/models/web";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { BEATS, KITS, loadKit, padInputOf, stepsRecorded } from "./kit";
 import { createKitSound, followPadSounds, playPattern } from "./kit-sound";
@@ -384,9 +384,9 @@ chosen.subscribe(choose);
   );`;
   return `import { createAgent } from "@ui-sdk/react/agent";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { Pad, PadItem } from "@/components/audio-ui/pad/react";
+import { Pad, PadItem } from "@/components/audio-ui/pad";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
-import { Sequencer } from "@/components/audio-ui/sequencer/react";
+import { Sequencer } from "@/components/audio-ui/sequencer";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
@@ -397,30 +397,30 @@ import {
   ChoiceControl,
   NumberControl,
   VolumeControl,
-} from "@/lab/experiments/panel-controls";
-import { TransportBar } from "@/lab/experiments/transport-bar";
+} from "@/components/audio-ui/panel-controls";
+import { TransportBar } from "@/components/audio-ui/transport-bar";
 import { drumKit } from "@/lib/drum-kit";
 import { formatPan } from "@/lib/engine/format";
-${midiImports}import { createModelAgent } from "@/models/agent";
-import { bindTransportKeys } from "@/models/arrangement/transport-keys";
-import { createDeviceControls } from "@/models/device";
-import { createModelHistory } from "@/models/history";
-import { createMeter } from "@/models/meter";
-import { createParameter, followChoice } from "@/models/parameter";
-import { createNoteRecording } from "@/models/recording";
+${midiImports}import { createModelAgent } from "@/lib/models/agent";
+import { bindTransportKeys } from "@/lib/models/arrangement/transport-keys";
+import { createDeviceControls } from "@/lib/models/device";
+import { createModelHistory } from "@/lib/models/history";
+import { createMeter } from "@/lib/models/meter";
+import { createParameter, followChoice } from "@/lib/models/parameter";
+import { createNoteRecording } from "@/lib/models/recording";
 import {
   useChoice,
   useParameter,
   useSequence,
   useTrigger,
-} from "@/models/react";
-import { createSequence } from "@/models/sequence";
-import { bindRecordingSteps } from "@/models/sequence/recording-steps";
-import { createLevels } from "@/models/signal/levels";
-import { createTransport, stepSourceOf } from "@/models/transport";
-import { createTrigger } from "@/models/trigger";
-import { bindPadKeys, padKeysOf } from "@/models/trigger/computer-keys";
-import { sayNotes } from "@/models/trigger/said";
+} from "@/lib/models/react";
+import { createSequence } from "@/lib/models/sequence";
+import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
+import { createLevels } from "@/lib/models/signal/levels";
+import { createTransport, stepSourceOf } from "@/lib/models/transport";
+import { createTrigger } from "@/lib/models/trigger";
+import { bindPadKeys, padKeysOf } from "@/lib/models/trigger/computer-keys";
+import { sayNotes } from "@/lib/models/trigger/said";
 ${midiBind}import { BEATS, KITS, loadKit, padInputOf, stepsRecorded } from "./kit";
 import { createKitSound, followPadSounds, playPattern } from "./kit-sound";
 

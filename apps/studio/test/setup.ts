@@ -47,6 +47,21 @@ document.head.append(
   })
 );
 
+// happy-dom counts a built-in element (button, svg) as not `:defined`, so ui-sdk's web parts wait for its definition, which happy-dom refuses: a browser never asks.
+const { whenDefined } = customElements;
+customElements.whenDefined = function whenBuiltIn(name: string) {
+  return name.includes("-")
+    ? whenDefined.call(this, name)
+    : Promise.resolve(HTMLElement as CustomElementConstructor);
+};
+
+// A browser marks the promise a cancel rejects as handled; happy-dom reports it as an error.
+const { cancel } = Animation.prototype;
+Animation.prototype.cancel = function cancelHandled(this: Animation) {
+  this.finished.catch(() => undefined);
+  cancel.call(this);
+};
+
 const { cleanup } = await import("@testing-library/react");
 
 afterEach(() => {

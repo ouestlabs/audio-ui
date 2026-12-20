@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { type Language, Tokens } from "@/components/code/code-block";
+import { CodeField } from "@/components/code/code-field";
 import {
   ScrollArea,
   ScrollAreaContent,
@@ -7,7 +8,6 @@ import {
   ScrollAreaThumb,
   ScrollAreaViewport,
 } from "@/components/ui/scroll-area";
-import { Textarea } from "@/components/ui/textarea";
 
 /** What the highlighted copy and the field share, so their letters fall on each other. */
 const METRICS =
@@ -21,7 +21,7 @@ export function CodeEditor({
   lang,
   value,
   ...props
-}: Omit<ComponentProps<typeof Textarea>, "className" | "value" | "variant"> & {
+}: Omit<ComponentProps<typeof CodeField>, "className" | "value" | "variant"> & {
   lang: Language;
   value: string;
 }) {
@@ -36,7 +36,7 @@ export function CodeEditor({
           >
             <Tokens code={value} lang={lang} />{" "}
           </pre>
-          <Textarea
+          <CodeField
             autoCapitalize="off"
             autoCorrect="off"
             className={METRICS}

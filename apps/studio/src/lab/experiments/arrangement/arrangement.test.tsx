@@ -10,8 +10,8 @@ import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { arrangement } from "@/lab/experiments/arrangement";
 import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.bench";
 import type { BenchChange, Settings } from "@/lab/types";
-import { CLIP_HUES } from "@/models/arrangement/clip-look";
-import type { ArrangementPicture } from "@/models/arrangement/picture";
+import { CLIP_HUES } from "@/lib/models/arrangement/clip-look";
+import type { ArrangementPicture } from "@/lib/models/arrangement/picture";
 
 const DEACTIVATE = /Deactivate/;
 const LOOP = /Loop/;
@@ -98,6 +98,38 @@ const soloed = () =>
   tracksRead()
     .filter((track) => track.soloed)
     .map((track) => track.name);
+
+/** A browser's observer calls back once an element it observes is laid out, which the roll's axis measures from; happy-dom's never does. */
+class LaidOutObserver {
+  readonly #callback: ResizeObserverCallback;
+  readonly #timers = new Set<ReturnType<typeof setTimeout>>();
+  constructor(callback: ResizeObserverCallback) {
+    this.#callback = callback;
+  }
+  disconnect() {
+    for (const timer of this.#timers) {
+      clearTimeout(timer);
+    }
+  }
+  observe(target: Element) {
+    this.#timers.add(
+      setTimeout(() =>
+        this.#callback(
+          [
+            {
+              contentRect: target.getBoundingClientRect(),
+              target,
+            } as ResizeObserverEntry,
+          ],
+          this as unknown as ResizeObserver
+        )
+      )
+    );
+  }
+  unobserve() {
+    // Nothing to stop: it calls back once.
+  }
+}
 
 describe("Arrangement, as an agent sees it", () => {
   it("reads a picture of the window: each track's clips, how loud it is across it, a MIDI track's notes", async () => {
@@ -4172,6 +4204,8 @@ describe.each([
       configurable: true,
       get: () => 800,
     });
+    const Observer = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = LaidOutObserver;
     try {
       await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
       await act(() => wait(150));
@@ -4179,12 +4213,16 @@ describe.each([
         panel().querySelector<HTMLElement>(
           '[data-slot="piano-roll-grid"]'
         ) as HTMLElement;
+      // The grid's lines: on the layer a zoom stretches where the roll has one, on the grid in the studio's own look.
+      const lines = () =>
+        (grid().querySelector<HTMLElement>("[data-lane-stretch]") ?? grid())
+          .style.backgroundSize;
       // Opened on the clip's notes, whole.
       expect(entry("Clip notes view")).toMatchObject({
         shown: "1.1.1 to 5.1.1",
       });
       expect(entry("Clip notes view")).not.toHaveProperty("look");
-      const fitted = grid().style.backgroundSize;
+      const fitted = lines();
       const zoomed = await run([{ action: "zoomIn", ref: "Clip notes view" }]);
       await act(() => wait(150));
       expect(zoomed?.steps[0]).toMatchObject({
@@ -4192,15 +4230,16 @@ describe.each([
       });
       // The roll's unit is px now, and its lines come closer together, as the grid follows the zoom.
       expect(grid().style.getPropertyValue("--timeline-unit")).toMatch(IN_PX);
-      const closer = grid().style.backgroundSize;
+      const closer = lines();
       expect(closer).not.toBe(fitted);
       await run([{ action: "showAll", ref: "Clip notes view" }]);
       await act(() => wait(150));
       expect(entry("Clip notes view")).toMatchObject({
         shown: "1.1.1 to 5.1.1",
       });
-      expect(grid().style.backgroundSize).not.toBe(closer);
+      expect(lines()).not.toBe(closer);
     } finally {
+      globalThis.ResizeObserver = Observer;
       if (width) {
         Object.defineProperty(HTMLElement.prototype, "clientWidth", width);
       }
@@ -4272,10 +4311,13 @@ describe.each([
       configurable: true,
       get: () => 800,
     });
+    const Observer = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = LaidOutObserver;
     try {
       await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
       await act(() => wait(150));
     } finally {
+      globalThis.ResizeObserver = Observer;
       if (width) {
         Object.defineProperty(HTMLElement.prototype, "clientWidth", width);
       }
@@ -4945,6 +4987,7 @@ describe.each([
         "NotesAll",
         "Chop",
         "Stretch",
+        "Pitch",
         "Chance",
         "Time",
         "Select",

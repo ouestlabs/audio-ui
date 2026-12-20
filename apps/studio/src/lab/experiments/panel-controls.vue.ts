@@ -1,9 +1,9 @@
 import { defineComponent, h } from "vue";
-import { Knob } from "@/components/audio-ui/knob/vue";
-import { Meter } from "@/components/audio-ui/meter/vue";
-import type { Parameter } from "@/models/parameter";
-import type { Levels } from "@/models/signal/levels";
-import { useChoice, useParameter } from "@/models/vue";
+import { Knob } from "@/lab/look/knob.vue";
+import { Meter } from "@/lab/look/meter.vue";
+import type { Parameter } from "@/lib/models/parameter";
+import type { Levels } from "@/lib/models/signal/levels";
+import { useChoice, useParameter } from "@/lib/models/vue";
 import {
   CONTROL_CLASS,
   CONTROL_LABEL_CLASS,

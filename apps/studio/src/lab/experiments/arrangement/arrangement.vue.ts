@@ -2,20 +2,18 @@ import { type Glyph, glyphs } from "@audio-ui/icons";
 import { iconVNode } from "@audio-ui/icons/vue";
 import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
-import { timelineParts } from "@/components/audio-ui/timeline/react";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
-import { Transport as TransportView } from "@/components/audio-ui/transport/vue";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   COLUMN_CLASS,
   FRAME_CLASS,
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
-import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
 import { useClipPanel } from "@/lab/experiments/arrangement/clip-panel.vue";
-import { transportOptionsOf } from "@/lab/experiments/transport-options";
-import { cn } from "@/lib/utils";
-import { createArrangementHandlers } from "@/models/arrangement";
+import { timelineParts } from "@/lab/look/timeline";
+import { Transport as TransportView } from "@/lab/look/transport.vue";
+import type { ClipEditor } from "@/lib/clip-editor";
+import { createArrangementHandlers } from "@/lib/models/arrangement";
 import {
   AUTOMATION_HEADER_CLASS,
   AUTOMATION_LANE_CLASS,
@@ -27,35 +25,34 @@ import {
   automationAfter,
   automationToggle,
   bindAutomation,
-} from "@/models/arrangement/automation-lane";
+} from "@/lib/models/arrangement/automation-lane";
 import {
   bindClipContent,
   CLIP_CONTENT_CLASS,
   CLIP_TURNS_CLASS,
-} from "@/models/arrangement/clip-content";
-import { snapPointsOf } from "@/models/arrangement/clip-drag";
-import { bindClips } from "@/models/arrangement/clip-gestures";
+} from "@/lib/models/arrangement/clip-content";
+import { bindClips } from "@/lib/models/arrangement/clip-gestures";
 import {
   CLIP_LOOK_CLASS,
   clipLook,
   reachesOf,
-} from "@/models/arrangement/clip-look";
-import { bindClipView } from "@/models/arrangement/clip-panel";
+} from "@/lib/models/arrangement/clip-look";
+import { bindClipView } from "@/lib/models/arrangement/clip-panel";
 import {
   HEAD_CORNER_CLASS,
   LOOP_CLASS,
   LOOP_OFF_CLASS,
   METER_START_CLASS,
   nameField,
-} from "@/models/arrangement/gestures";
-import { bindGrid } from "@/models/arrangement/grid-menu";
-import { bindLocators } from "@/models/arrangement/locators";
-import { bindMeterLane } from "@/models/arrangement/meter-lane";
+} from "@/lib/models/arrangement/gestures";
+import { bindGrid } from "@/lib/models/arrangement/grid-menu";
+import { bindLocators } from "@/lib/models/arrangement/locators";
+import { bindMeterLane } from "@/lib/models/arrangement/meter-lane";
 import {
   bindRecordingTake,
   whenRecordingChanges,
-} from "@/models/arrangement/recording-take";
-import { bindSelection } from "@/models/arrangement/selection-gestures";
+} from "@/lib/models/arrangement/recording-take";
+import { bindSelection } from "@/lib/models/arrangement/selection-gestures";
 import {
   AUDITION_CLASS,
   auditionToggle,
@@ -65,7 +62,7 @@ import {
   TAKE_ROW_CLASS,
   TAKES_TOGGLE_CLASS,
   takesToggle,
-} from "@/models/arrangement/take-gestures";
+} from "@/lib/models/arrangement/take-gestures";
 import {
   bindTracks,
   clipColorOn,
@@ -78,27 +75,29 @@ import {
   trackKindLabel,
   trackLook,
   UNDER_TRACKS_CLASS,
-} from "@/models/arrangement/track-gestures";
+} from "@/lib/models/arrangement/track-gestures";
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/models/arrangement/transport-keys";
-import { bindViewKeys } from "@/models/arrangement/view-keys";
-import type { Automation, AutomationLane } from "@/models/automation";
-import type { TimeAxis } from "@/models/axis";
-import type { ClipView } from "@/models/clip-view";
-import type { Clips } from "@/models/clips";
-import { dragStep } from "@/models/gesture";
-import type { GridModel } from "@/models/grid";
-import type { Markers } from "@/models/markers";
-import type { Meter } from "@/models/meter";
-import { type Parameter, typedNumber } from "@/models/parameter";
-import type { Recording } from "@/models/recording";
-import type { Selection } from "@/models/selection";
-import { type Sequence, tracksOf } from "@/models/sequence";
-import type { Sources } from "@/models/sources";
-import type { Takes } from "@/models/takes";
-import type { TimeCommands } from "@/models/time-commands";
+} from "@/lib/models/arrangement/transport-keys";
+import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
+import { bindViewKeys } from "@/lib/models/arrangement/view-keys";
+import type { Automation, AutomationLane } from "@/lib/models/automation";
+import type { TimeAxis } from "@/lib/models/axis";
+import type { ClipView } from "@/lib/models/clip-view";
+import type { Clips } from "@/lib/models/clips";
+import { snapPointsOf } from "@/lib/models/clips/clip-drag";
+import { dragStep } from "@/lib/models/gesture";
+import type { GridModel } from "@/lib/models/grid";
+import type { Markers } from "@/lib/models/markers";
+import type { Meter } from "@/lib/models/meter";
+import { type Parameter, typedNumber } from "@/lib/models/parameter";
+import type { Recording } from "@/lib/models/recording";
+import type { Selection } from "@/lib/models/selection";
+import { type Sequence, tracksOf } from "@/lib/models/sequence";
+import type { Sources } from "@/lib/models/sources";
+import type { Takes } from "@/lib/models/takes";
+import type { TimeCommands } from "@/lib/models/time-commands";
 import {
   playedLane,
   type Take,
@@ -106,9 +105,10 @@ import {
   type Track,
   type Tracks,
   takeLabel,
-} from "@/models/tracks";
-import type { LoopModel, Transport } from "@/models/transport";
-import type { View } from "@/models/view";
+} from "@/lib/models/tracks";
+import type { LoopModel, Transport } from "@/lib/models/transport";
+import type { View } from "@/lib/models/view";
+import { cn } from "@/lib/utils";
 
 /** What the arrangement wears: the timeline's parts, and what the arrangement sets over them, as the React one. */
 const wear = {

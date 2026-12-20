@@ -3,13 +3,13 @@ import "@ui-sdk/web/popover";
 import "@ui-sdk/web/toggle";
 import { glyphs } from "@audio-ui/icons";
 import { iconElement } from "@audio-ui/icons/dom";
-import "@/components/audio-ui/envelope/web";
-import "@/components/audio-ui/fader/web";
-import "@/components/audio-ui/knob/web";
-import "@/components/audio-ui/meter/web";
-import "@/components/audio-ui/piano/web";
+import "@/lab/look/envelope.web";
+import "@/lab/look/fader.web";
+import "@/lab/look/knob.web";
+import "@/lab/look/meter.web";
+import "@/lab/look/piano.web";
 import "@/components/audio-ui/plot/web";
-import "@/components/audio-ui/xypad/web";
+import "@/lab/look/xypad.web";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
@@ -68,23 +68,23 @@ import {
   CONTROL_LABEL_CLASS,
   shortLabel,
 } from "@/lab/experiments/panel-look";
-import { cn } from "@/lib/utils";
-import type { DeviceEnvelope } from "@/models/device/envelope";
-import type { Parameter } from "@/models/parameter";
-import type { Levels } from "@/models/signal/levels";
+import type { DeviceEnvelope } from "@/lib/models/device/envelope";
+import type { Parameter } from "@/lib/models/parameter";
+import type { Levels } from "@/lib/models/signal/levels";
 import {
   bindComputerKeys,
   computerKeyLetters,
   keyboardLayout,
-} from "@/models/trigger/computer-keys";
-import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/models/view/fold";
+} from "@/lib/models/trigger/computer-keys";
+import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/lib/models/view/fold";
 import {
   bindEnvelope,
   bindParameter,
   bindToggle,
   bindTrigger,
   bindXY,
-} from "@/models/web";
+} from "@/lib/models/web";
+import { cn } from "@/lib/utils";
 
 /** An element of `tag` with `classes`, holding `children`. */
 function tag(name: string, classes: string, children: (Node | string)[] = []) {
@@ -339,13 +339,12 @@ export function mountInstrumentElements(
       "max-y": String(RESPONSE_AXES.maxY),
       "min-x": String(RESPONSE_AXES.minX),
       "min-y": String(RESPONSE_AXES.minY),
-      "scale-x": JSON.stringify(RESPONSE_AXES.scaleX),
+      "scale-x": RESPONSE_AXES.scaleX,
     })) {
       plot.setAttribute(name, value);
     }
     const grid = tag("audio-ui-plot-grid", RESPONSE_CLASSES.grid);
-    grid.setAttribute("x", JSON.stringify(RESPONSE_GRID.x));
-    grid.setAttribute("y", JSON.stringify(RESPONSE_GRID.y));
+    Object.assign(grid, { x: RESPONSE_GRID.x, y: RESPONSE_GRID.y });
     const area = tag("audio-ui-plot-curve", RESPONSE_CLASSES.area);
     area.setAttribute("fill-to", String(RESPONSE_AXES.minY));
     const curve = tag("audio-ui-plot-curve", RESPONSE_CLASSES.curve);

@@ -25,7 +25,12 @@ melody.guard((edits, details) => {
 // What plays it: a transport over a meter as long as the melody, its notes heard on the audio clock.
 const meter = createMeter({ length: 16 });
 const transport = createTransport({ label: "Melody transport", meter });
-const player = createMelodyPlayer({ meter, notes: melody, transport });
+const player = createMelodyPlayer({
+  context: () => webAudio.getContext(),
+  meter,
+  notes: melody,
+  transport,
+});
 // What records the notes played on the MIDI devices into it, each pass one step.
 const devices = createDeviceNotes(createMidiInput());
 const recording = createNoteRecording({
@@ -58,21 +63,22 @@ agent.register(recording);
 import {
   createDeviceNotes,
   noteInputOf,
-} from "@/lab/experiments/arrangement/note-input";
-import { createMelodyPlayer } from "@/lab/experiments/piano-roll/piano-roll.player";
+} from "@/lib/note-input";
+import { createMelodyPlayer } from "@/lib/arrangement-player";
+import { webAudio } from "@/lib/web-audio";
 import { noteRoll } from "@/lab/experiments/note-roll.web";
 import { transportBarElement } from "@/lab/experiments/transport-bar.web";
 import { createMidiInput } from "@/lib/engine/midi";
-import { createModelAgent } from "@/models/agent";
-import { bindTransportKeys } from "@/models/arrangement/transport-keys";
-import { createMeter } from "@/models/meter";
-import { createNoteEditor } from "@/models/note-editor";
-import { bindNoteTools } from "@/models/note-editor/bar";
-import { bindRecordingNotes } from "@/models/note-editor/recording-notes";
-import { createNoteRecording } from "@/models/recording";
-import { createSequence } from "@/models/sequence";
-import { placesOf } from "@/models/time";
-import { createTransport, positionSourceOf } from "@/models/transport";
+import { createModelAgent } from "@/lib/models/agent";
+import { bindTransportKeys } from "@/lib/models/arrangement/transport-keys";
+import { createMeter } from "@/lib/models/meter";
+import { createNoteEditor } from "@/lib/models/note-editor";
+import { bindNoteTools } from "@/lib/models/arrangement/note-bar";
+import { bindRecordingNotes } from "@/lib/models/note-editor/recording-notes";
+import { createNoteRecording } from "@/lib/models/recording";
+import { createSequence } from "@/lib/models/sequence";
+import { placesOf } from "@/lib/models/time";
+import { createTransport, positionSourceOf } from "@/lib/models/transport";
 
 ${head}
 // The panel: the transport bar, room for the tools of the notes, then the roll and its playhead.
@@ -129,21 +135,22 @@ import { useEffect, useMemo, useRef } from "react";
 import {
   createDeviceNotes,
   noteInputOf,
-} from "@/lab/experiments/arrangement/note-input";
-import { createMelodyPlayer } from "@/lab/experiments/piano-roll/piano-roll.player";
-import { NoteRoll } from "@/lab/experiments/note-roll";
-import { TransportBar } from "@/lab/experiments/transport-bar";
+} from "@/lib/note-input";
+import { createMelodyPlayer } from "@/lib/arrangement-player";
+import { webAudio } from "@/lib/web-audio";
+import { NoteRoll } from "@/components/audio-ui/note-roll";
+import { TransportBar } from "@/components/audio-ui/transport-bar";
 import { createMidiInput } from "@/lib/engine/midi";
-import { createModelAgent } from "@/models/agent";
-import { bindTransportKeys } from "@/models/arrangement/transport-keys";
-import { createMeter } from "@/models/meter";
-import { createNoteEditor } from "@/models/note-editor";
-import { bindNoteTools } from "@/models/note-editor/bar";
-import { bindRecordingNotes } from "@/models/note-editor/recording-notes";
-import { createNoteRecording } from "@/models/recording";
-import { createSequence } from "@/models/sequence";
-import { placesOf } from "@/models/time";
-import { createTransport, positionSourceOf } from "@/models/transport";
+import { createModelAgent } from "@/lib/models/agent";
+import { bindTransportKeys } from "@/lib/models/arrangement/transport-keys";
+import { createMeter } from "@/lib/models/meter";
+import { createNoteEditor } from "@/lib/models/note-editor";
+import { bindNoteTools } from "@/lib/models/arrangement/note-bar";
+import { bindRecordingNotes } from "@/lib/models/note-editor/recording-notes";
+import { createNoteRecording } from "@/lib/models/recording";
+import { createSequence } from "@/lib/models/sequence";
+import { placesOf } from "@/lib/models/time";
+import { createTransport, positionSourceOf } from "@/lib/models/transport";
 
 ${head}
 export function MelodyEditor() {

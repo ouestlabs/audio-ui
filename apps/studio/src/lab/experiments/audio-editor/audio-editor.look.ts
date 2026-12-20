@@ -10,7 +10,7 @@ import {
   SPECTROGRAM_LOOKS,
   WAVE_LOOK,
   WAVE_LOOKS,
-} from "@/components/audio-ui/waveform/core/look";
+} from "@/components/audio-ui/waveform/look";
 import type { Control, Settings } from "@/lab/types";
 
 /** A key of a look, as the bench shows it. */

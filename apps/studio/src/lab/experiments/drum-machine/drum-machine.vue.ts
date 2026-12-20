@@ -11,9 +11,7 @@ import {
   onScopeDispose,
   shallowRef,
 } from "vue";
-import { Pad, PadItem } from "@/components/audio-ui/pad/vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
-import { Sequencer } from "@/components/audio-ui/sequencer/vue";
 import { segmentedControlVariants } from "@/components/ui/segmented-control";
 import {
   FIELD_AREA_CLASS,
@@ -45,19 +43,26 @@ import {
   VolumeControl,
 } from "@/lab/experiments/panel-controls.vue";
 import { TransportBar } from "@/lab/experiments/transport-bar.vue";
+import { Pad, PadItem } from "@/lab/look/pad.vue";
+import { Sequencer } from "@/lab/look/sequencer.vue";
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/models/arrangement/transport-keys";
-import type { Parameter } from "@/models/parameter";
-import { bindRecordingSteps } from "@/models/sequence/recording-steps";
-import type { Levels } from "@/models/signal/levels";
+} from "@/lib/models/arrangement/transport-keys";
+import type { Parameter } from "@/lib/models/parameter";
+import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
+import type { Levels } from "@/lib/models/signal/levels";
 import {
   bindPadKeys,
   keyboardLayout,
   padKeyLetters,
-} from "@/models/trigger/computer-keys";
-import { useChoice, useParameter, useSequence, useTrigger } from "@/models/vue";
+} from "@/lib/models/trigger/computer-keys";
+import {
+  useChoice,
+  useParameter,
+  useSequence,
+  useTrigger,
+} from "@/lib/models/vue";
 
 /** The bar in Vue, as the React one is: the transport. Returns how to take it away. */
 export function mountDrumMachineBarVue(

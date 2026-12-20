@@ -7,9 +7,16 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Pad, PadItem } from "@/components/audio-ui/pad/react";
+import { HistoryButtons } from "@/components/audio-ui/history-buttons";
+import { Pad, PadItem } from "@/components/audio-ui/pad";
+import {
+  ChoiceControl,
+  NumberControl,
+  VolumeControl,
+} from "@/components/audio-ui/panel-controls";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
-import { Sequencer } from "@/components/audio-ui/sequencer/react";
+import { Sequencer } from "@/components/audio-ui/sequencer";
+import { TransportBar } from "@/components/audio-ui/transport-bar";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
@@ -48,14 +55,7 @@ import {
   followPadSounds,
   playPattern,
 } from "@/lab/experiments/drum-machine/drum-machine.sound";
-import { HistoryButtons } from "@/lab/experiments/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
-import {
-  ChoiceControl,
-  NumberControl,
-  VolumeControl,
-} from "@/lab/experiments/panel-controls";
-import { TransportBar } from "@/lab/experiments/transport-bar";
 import { useKeyboardLayout } from "@/lab/experiments/use-keyboard-layout";
 import { useMidiDevices } from "@/lab/experiments/use-midi-devices";
 import { choose, chosen as chosenIn } from "@/lab/lib/search";
@@ -63,18 +63,18 @@ import type { BenchProps } from "@/lab/types";
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/models/arrangement/transport-keys";
-import { followChoice, type Parameter } from "@/models/parameter";
+} from "@/lib/models/arrangement/transport-keys";
+import { followChoice, type Parameter } from "@/lib/models/parameter";
 import {
   useChoice,
   useParameter,
   useSequence,
   useTrigger,
-} from "@/models/react";
-import { bindRecordingSteps } from "@/models/sequence/recording-steps";
-import { bindPadKeys, padKeyLetters } from "@/models/trigger/computer-keys";
-import { bindMidiKeys } from "@/models/trigger/midi-keys";
-import { sayNotes } from "@/models/trigger/said";
+} from "@/lib/models/react";
+import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
+import { bindPadKeys, padKeyLetters } from "@/lib/models/trigger/computer-keys";
+import { bindMidiKeys } from "@/lib/models/trigger/midi-keys";
+import { sayNotes } from "@/lib/models/trigger/said";
 
 /** The pad chosen, as a view follows it. */
 function useChosen(chosen: Parameter) {

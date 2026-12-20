@@ -1,13 +1,3 @@
-/**
- * Audio quantities as text, the way the standards and the tools write them:
- * levels as `-23.0 LUFS` (EBU R128, ITU-R BS.1770), `-1.0 dBTP`, `-6.0 dBFS`;
- * a number and its unit apart by a space (SI, ISO 80000); `kHz` with a small
- * k; times as `m:ss.mmm`; a middle C of `C4`; a pan as `L30`, `C`, `R30`.
- * Each is a function of the value and options, and `createFormatter` binds
- * the options you always want (a locale, a true minus, a thin space) once.
- */
-
-/** What every formatter takes, over its own defaults. */
 export interface FormatOptions {
   /** How many decimals. Each quantity has its own default; a trailing zero is kept, so a column lines up. */
   decimals?: number;

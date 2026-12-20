@@ -1,5 +1,5 @@
 import { type AgentAction, createAgent } from "@ui-sdk/react/agent";
-import { createModelAgent, type ModelAgent } from "@/models/agent";
+import { createModelAgent, type ModelAgent } from "@/lib/models/agent";
 
 type Allow = (
   step: AgentAction,

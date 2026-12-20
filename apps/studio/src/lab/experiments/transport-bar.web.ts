@@ -1,12 +1,12 @@
-import "@/components/audio-ui/transport/web";
+import "@/lab/look/transport.web";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import type { TransportShortcuts } from "@/components/audio-ui/transport/core";
-import type { Meter } from "@/models/meter";
-import type { Parameter } from "@/models/parameter";
-import type { Recording } from "@/models/recording";
-import type { Transport } from "@/models/transport";
-import { bindParameter } from "@/models/web";
-import { transportOptionsOf } from "./transport-options";
+import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
+import type { Meter } from "@/lib/models/meter";
+import type { Parameter } from "@/lib/models/parameter";
+import type { Recording } from "@/lib/models/recording";
+import type { Transport } from "@/lib/models/transport";
+import { bindParameter } from "@/lib/models/web";
 
 /** What the bar's element says of a switch pressed: the value asked for, why and by whom; refused with `preventDefault`. */
 const askedOf = (event: Event) => {

@@ -1,13 +1,13 @@
 import { lazy } from "react";
 import { arrangementCode } from "@/lab/experiments/arrangement/arrangement.code";
 import { clipSettings } from "@/lab/experiments/arrangement/arrangement.look";
+import { RECORD_OFFSETS } from "@/lab/experiments/arrangement/arrangement.model";
+import type { Experiment } from "@/lab/types";
 import {
   KEYS_INSTRUMENT_CHOICES,
   KEYS_INSTRUMENTS,
-} from "@/lab/experiments/arrangement/keys-instrument";
-import { RECORD_OFFSETS } from "@/lab/experiments/arrangement/record-input";
-import type { Experiment } from "@/lab/types";
-import { COUNT_IN_BARS } from "@/models/transport";
+} from "@/lib/keys-instrument";
+import { COUNT_IN_BARS } from "@/lib/models/transport";
 
 const working = { offscreen: false };
 

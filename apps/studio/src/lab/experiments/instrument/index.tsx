@@ -1,7 +1,7 @@
 import { lazy } from "react";
 import { instrumentCode } from "@/lab/experiments/instrument/instrument.code";
 import type { Experiment } from "@/lab/types";
-import { INIT_PRESET } from "@/models/device/presets";
+import { INIT_PRESET } from "@/lib/models/device/presets";
 
 const working = { offscreen: false };
 

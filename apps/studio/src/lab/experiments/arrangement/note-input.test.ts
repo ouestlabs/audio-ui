@@ -1,13 +1,13 @@
 import { describe, expect, it } from "bun:test";
+import type { MidiInput, MidiMessage } from "@/lib/engine/midi";
+import type { NoteEvent } from "@/lib/models/recording";
+import type { Track } from "@/lib/models/tracks";
 import {
   bindMonitor,
   createCodeNotes,
   createDeviceNotes,
   noteInputOf,
-} from "@/lab/experiments/arrangement/note-input";
-import type { MidiInput, MidiMessage } from "@/lib/engine/midi";
-import type { NoteEvent } from "@/models/recording";
-import type { Track } from "@/models/tracks";
+} from "@/lib/note-input";
 
 const ticks = (milliseconds = 60) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));

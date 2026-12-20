@@ -2,10 +2,10 @@ import {
   createKeysPlayer,
   type KeysInstrumentId,
   type KeysPlayer,
-} from "@/lab/experiments/arrangement/keys-instrument";
+} from "@/lib/keys-instrument";
 import { createMasterBus, type MasterBus } from "@/lib/master-bus";
-import type { Levels } from "@/models/signal/levels";
-import type { PlayedNote } from "@/models/trigger/sustain";
+import type { Levels } from "@/lib/models/signal/levels";
+import type { PlayedNote } from "@/lib/models/trigger/sustain";
 
 /** The level the instrument plays at, under the bus's limiter. */
 const LEVEL = 0.8;

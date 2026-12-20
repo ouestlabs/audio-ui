@@ -1,4 +1,5 @@
 import type { WarpMarker } from "../time/warp";
+import { turn } from "./turn";
 
 /** How often the level is read, in seconds: fine enough to tell sixteenths apart at 200 BPM. */
 const HOP_SECONDS = 0.005;
@@ -23,44 +24,62 @@ export interface TempoEstimate {
   firstBeat: number;
 }
 
-/** How the level rises, read every `hop` frames over `window` frames: the rise of its RMS where it is a sound starting, so a loud hit counts for more than a soft one, and 0 elsewhere. */
+/** The squares of `channels`' samples from `from` to `to`, summed. */
+function squaresOf(
+  channels: readonly Float32Array[],
+  from: number,
+  to: number
+) {
+  let sum = 0;
+  for (const channel of channels) {
+    for (let index = from; index < to; index += 1) {
+      sum += (channel[index] as number) ** 2;
+    }
+  }
+  return sum;
+}
+
+/** How many readings of the level, a `hop` apart, `channels` hold. */
+const hopsIn = (channels: readonly Float32Array[], hop: number) =>
+  Math.max(0, Math.floor((channels[0]?.length ?? 0) / hop));
+
+/** Each hop's squares, summed once, from hop `first` to `last` into `hops`: a window is the hops it covers, and the part of one where it starts. Read afresh each time, a window's sum never carries the rounding of the windows before it, as a running one would. */
+function readHops(
+  channels: readonly Float32Array[],
+  hop: number,
+  hops: Float64Array,
+  first: number,
+  last: number
+) {
+  for (let index = first; index < last; index += 1) {
+    hops[index] = squaresOf(channels, index * hop, (index + 1) * hop);
+  }
+}
+
+/** How the level rises, read every `hop` frames over `window` frames from each hop's squares: the rise of its RMS where it is a sound starting, so a loud hit counts for more than a soft one, and 0 elsewhere. */
 function rises(
   channels: readonly Float32Array[],
   hop: number,
-  window: number
+  window: number,
+  hops: Float64Array
 ): Float32Array {
-  const length = channels[0]?.length ?? 0;
-  const count = Math.max(0, Math.floor(length / hop));
-  const squares = (from: number, to: number) => {
-    let sum = 0;
-    for (const channel of channels) {
-      for (let index = from; index < to; index += 1) {
-        sum += channel[index] ** 2;
-      }
-    }
-    return sum;
-  };
-  // Each hop's squares, summed once: a window is the hops it covers, and the part of one where it starts. Read
-  // afresh each time, a window's sum never carries the rounding of the windows before it, as a running one would.
-  const hops = Float64Array.from({ length: count }, (_, index) =>
-    squares(index * hop, (index + 1) * hop)
-  );
+  const count = hops.length;
   const level = new Float32Array(count);
   for (let frame = 0; frame < count; frame += 1) {
     // The stretch just before the reading: a sound that starts rises the level where it starts, not a window early.
     const to = (frame + 1) * hop;
     const from = Math.max(0, to - window);
     const whole = Math.ceil(from / hop);
-    let sum = squares(from, whole * hop);
+    let sum = squaresOf(channels, from, whole * hop);
     for (let index = whole; index <= frame; index += 1) {
-      sum += hops[index];
+      sum += hops[index] as number;
     }
     level[frame] = Math.sqrt(sum / ((to - from) * channels.length || 1));
   }
   const strength = new Float32Array(count);
   for (let frame = 1; frame < count; frame += 1) {
-    const before = level[frame - 1];
-    const rise = level[frame] - before;
+    const before = level[frame - 1] as number;
+    const rise = (level[frame] as number) - before;
     // A held sound wavers a little; only a rise of a share of the level before it is a sound starting.
     strength[frame] = rise > RISE_SHARE * before ? rise : 0;
   }
@@ -80,10 +99,58 @@ export function detectTransients(
   sampleRate: number
 ): number[] {
   const hop = hopOf(sampleRate);
+  const hops = new Float64Array(hopsIn(channels, hop));
+  readHops(channels, hop, hops, 0, hops.length);
+  return transientsOf(channels, sampleRate, hops);
+}
+
+/** How long the level is read for before the page takes a turn, in milliseconds. */
+const SLICE = 8;
+/** The hops read between two looks at the clock. */
+const HOPS_AT_ONCE = 256;
+
+/**
+ * `detectTransients`, its level read a part at a time, the page taking a
+ * turn every few milliseconds, so that a long sound never blocks it; `null`
+ * once `going()` says to stop.
+ */
+export async function detectTransientsPaced(
+  channels: readonly Float32Array[],
+  sampleRate: number,
+  going: () => boolean = () => true
+): Promise<number[] | null> {
+  const hop = hopOf(sampleRate);
+  const hops = new Float64Array(hopsIn(channels, hop));
+  // Reads from hop `first` for a slice of time, then takes a turn: true once every hop is read.
+  const readFrom = async (first: number): Promise<boolean> => {
+    const since = performance.now();
+    let next = first;
+    while (next < hops.length && performance.now() - since < SLICE) {
+      const last = Math.min(hops.length, next + HOPS_AT_ONCE);
+      readHops(channels, hop, hops, next, last);
+      next = last;
+    }
+    if (next >= hops.length) {
+      return going();
+    }
+    await turn();
+    return going() && readFrom(next);
+  };
+  return (await readFrom(0)) ? transientsOf(channels, sampleRate, hops) : null;
+}
+
+/** Where `channels` have their transients, from each hop's squares, `hops`. */
+function transientsOf(
+  channels: readonly Float32Array[],
+  sampleRate: number,
+  hops: Float64Array
+): number[] {
+  const hop = hopOf(sampleRate);
   const strength = rises(
     channels,
     hop,
-    Math.round(sampleRate * WINDOW_SECONDS)
+    Math.round(sampleRate * WINDOW_SECONDS),
+    hops
   );
   const count = strength.length;
   let highest = 0;
@@ -98,14 +165,17 @@ export function detectTransients(
   const found: number[] = [];
   let last = Number.NEGATIVE_INFINITY;
   for (let frame = 1; frame < count; frame += 1) {
-    const value = strength[frame];
+    const value = strength[frame] as number;
     let sum = 0;
     let isPeak = value > 0;
     const from = Math.max(0, frame - reach);
     const to = Math.min(count, frame + reach + 1);
     for (let other = from; other < to; other += 1) {
-      sum += strength[other];
-      if (Math.abs(other - frame) <= peakReach && strength[other] > value) {
+      sum += strength[other] as number;
+      if (
+        Math.abs(other - frame) <= peakReach &&
+        (strength[other] as number) > value
+      ) {
         isPeak = false;
       }
     }
@@ -130,7 +200,10 @@ function sampleOf(
   const slopeAt = (index: number) => {
     let most = 0;
     for (const channel of channels) {
-      most = Math.max(most, Math.abs(channel[index] - channel[index - 1]));
+      most = Math.max(
+        most,
+        Math.abs((channel[index] as number) - (channel[index - 1] as number))
+      );
     }
     return most;
   };

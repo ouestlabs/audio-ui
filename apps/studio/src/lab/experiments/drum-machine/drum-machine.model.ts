@@ -6,35 +6,35 @@ import { swungTime } from "@/lib/arrangement";
 import { drumKit } from "@/lib/drum-kit";
 import type { ChoiceParameter, NumberParameter } from "@/lib/engine/device";
 import { formatPan } from "@/lib/engine/format";
-import { createDeviceControls, type DeviceControls } from "@/models/device";
-import { createModelHistory, type ModelHistory } from "@/models/history";
-import { createMeter, type Meter } from "@/models/meter";
-import { createParameter, type Parameter } from "@/models/parameter";
+import { createDeviceControls, type DeviceControls } from "@/lib/models/device";
+import { createModelHistory, type ModelHistory } from "@/lib/models/history";
+import { createMeter, type Meter } from "@/lib/models/meter";
+import { createParameter, type Parameter } from "@/lib/models/parameter";
 import {
   createNoteRecording,
   type NoteInput,
   type NoteRecording,
-} from "@/models/recording";
-import type { NotePass } from "@/models/recording/note-passes";
+} from "@/lib/models/recording";
+import type { NotePass } from "@/lib/models/recording/note-passes";
 import {
   createSequence,
   type Edit,
   type Item,
   type Sequence,
   type SequenceSpec,
-} from "@/models/sequence";
-import { createLevels, type Levels } from "@/models/signal/levels";
+} from "@/lib/models/sequence";
+import { createLevels, type Levels } from "@/lib/models/signal/levels";
 import {
   createTransport,
   stepSourceOf,
   type Transport,
-} from "@/models/transport";
+} from "@/lib/models/transport";
 import {
   createTrigger,
   type PadTriggerSpec,
   type Trigger,
-} from "@/models/trigger";
-import { padKeysOf } from "@/models/trigger/computer-keys";
+} from "@/lib/models/trigger";
+import { padKeysOf } from "@/lib/models/trigger/computer-keys";
 
 /** The kit the drum machine plays: the registry's, a Drum Synth per pad, the snare and the clap in a small room, the hats in a choke group. */
 export const KIT = drumKit("kit");

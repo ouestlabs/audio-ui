@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import { createStudioModel, type StudioHost } from "@/lab/agent/studio";
 import type { Framework } from "@/lab/lib/search";
-import { createModelAgent } from "@/models/agent";
+import { createModelAgent } from "@/lib/models/agent";
 
 function make() {
   const now = {

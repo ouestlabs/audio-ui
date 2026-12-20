@@ -187,7 +187,7 @@ function Hint({
   shortcut?: string;
 }) {
   return (
-    <Tooltip>
+    <Tooltip shortcut={shortcut}>
       <TooltipTrigger render={children} />
       <TooltipContent>
         {label}

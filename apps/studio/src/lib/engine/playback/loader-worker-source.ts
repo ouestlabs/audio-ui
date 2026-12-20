@@ -1,5 +1,5 @@
 export const RECORDING_LOADER_WORKER_INPUTS =
-  "7ee7e00f54be3a20fed93e5618db7e2a85e8fee9f4fa1f80a049e1719d2c485f";
+  "666175e626eea9d4fdbd2675c7afb5b5c8f81c26b0f14665cc73b143f7581630";
 
 /**
  * The loader of streamed recordings, as the source of a module: start it

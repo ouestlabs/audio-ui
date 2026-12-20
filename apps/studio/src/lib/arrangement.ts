@@ -1,9 +1,9 @@
 import {
   type Breakpoint,
   levelAt,
-} from "@/components/audio-ui/envelope/core/geometry";
-import type { Note } from "@/components/audio-ui/piano-roll/core/edits";
-import type { ClipValue } from "@/components/audio-ui/timeline/core/clip";
+} from "@/components/audio-ui/envelope/geometry";
+import type { Note } from "@/components/audio-ui/piano-roll/edits";
+import type { ClipValue } from "@/components/audio-ui/timeline/clip";
 import { autoWarp, type BeatAnalysis } from "@/lib/engine/analysis";
 import type { ParameterValue } from "@/lib/engine/device";
 import type { Scale } from "@/lib/engine/pitch";

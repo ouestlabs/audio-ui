@@ -7,15 +7,18 @@ import {
 } from "@/lab/experiments/piano-roll/piano-roll.model";
 import { TransportBar } from "@/lab/experiments/transport-bar.vue";
 import {
+  bindNoteTools,
+  NOTE_TOOLS_CLASS,
+} from "@/lib/models/arrangement/note-bar";
+import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/models/arrangement/transport-keys";
-import type { Meter } from "@/models/meter";
-import type { NoteEditor } from "@/models/note-editor";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
-import { bindRecordingNotes } from "@/models/note-editor/recording-notes";
-import type { NoteRecording } from "@/models/recording";
-import { positionSourceOf, type Transport } from "@/models/transport";
+} from "@/lib/models/arrangement/transport-keys";
+import type { Meter } from "@/lib/models/meter";
+import type { NoteEditor } from "@/lib/models/note-editor";
+import { bindRecordingNotes } from "@/lib/models/note-editor/recording-notes";
+import type { NoteRecording } from "@/lib/models/recording";
+import { positionSourceOf, type Transport } from "@/lib/models/transport";
 
 /**
  * The melody in Vue, as in React: its head, with its name and the tools of

@@ -1,4 +1,9 @@
 import {
+  createToldVoices,
+  type InstrumentEngine,
+  type NoteTiming,
+} from "@/lib/engine/device";
+import {
   clickGain,
   drawbarGain,
   driveGain,
@@ -7,7 +12,6 @@ import {
   type OrganState,
   volumeGain,
 } from "@/components/audio-ui/devices/organ/device";
-import type { InstrumentEngine, NoteTiming } from "@/lib/engine/device";
 
 /** Headroom: nine partials a key stay under full scale. */
 const PARTIAL_GAIN = 0.1;
@@ -35,6 +39,8 @@ export type OrganEngine = InstrumentEngine<OrganState, OrganNote>;
 
 interface Voice {
   amp: GainNode;
+  /** When it was let go, on the audio clock. */
+  end?: number;
   id: NoteTiming["id"];
   level: number;
   levels: GainNode[];
@@ -160,6 +166,7 @@ export function createOrganEngine(
   lfo.start();
 
   const release = (held: Voice, time: number) => {
+    held.end = time;
     const elapsed = time - held.start;
     const reached =
       elapsed < ATTACK ? held.level * (elapsed / ATTACK) : held.level;
@@ -240,6 +247,11 @@ export function createOrganEngine(
     return { amp, id, level, levels, oscillators, start: time };
   };
 
+  const told = createToldVoices<Voice>(ctx, {
+    cut: (held) => held.amp.disconnect(),
+    letGo: (held, at) => release(held, at),
+  });
+
   return {
     dispose: () => {
       for (const oscillator of voice?.oscillators ?? []) {
@@ -265,8 +277,13 @@ export function createOrganEngine(
         release(voice, time);
       }
       voice = strike(note, id, time);
+      told.add(voice);
     },
     output,
+    release: (at) => {
+      told.release(when(at));
+      voice = null;
+    },
     update: (next) => {
       const previous = state;
       state = next;
