@@ -49,7 +49,8 @@ const emit = defineEmits<{
 
 const own = ref<number[]>([...props.defaultValue]);
 const vector = computed(() => props.value ?? own.value);
-const linked = ref(false);
+// The vector as it was linked, which the axes keep the proportions of; null when they move alone.
+const proportions = ref<readonly number[] | null>(null);
 // The vector a change starts from: the latest, as the next change of a scrub comes before the owner's.
 let latest = vector.value;
 watch(vector, (next) => {
@@ -59,15 +60,28 @@ watch(vector, (next) => {
 const letterOf = (index: number) =>
   props.labels[index] ?? AXES[index] ?? String(index + 1);
 
-/** The vector with axis `index` at `next`: alone, or with the others scaled as much, when linked and the axis was not at zero. */
+/** `value` on the grid of `step` from `min`, held to the range: a linked axis stays on the values its keys reach. */
+const onStep = (value: number) => {
+  const base = props.min ?? 0;
+  const snapped = base + Math.round((value - base) / props.step) * props.step;
+  return Number(
+    Math.min(
+      props.max ?? Number.POSITIVE_INFINITY,
+      Math.max(props.min ?? Number.NEGATIVE_INFINITY, snapped)
+    ).toPrecision(12)
+  );
+};
+
+/** The vector with axis `index` at `next`: alone, or, when linked, with the others scaled as much from the proportions they were linked in, on the step and in the range. An axis linked at zero moves alone. */
 const moved = (index: number, next: number) => {
-  const from = latest[index] ?? 0;
-  if (!linked.value || from === 0) {
+  const linked = proportions.value;
+  const from = linked?.[index] ?? 0;
+  if (!linked || from === 0) {
     return latest.map((value, i) => (i === index ? next : value));
   }
   const ratio = next / from;
   return latest.map((value, i) =>
-    i === index ? next : Number((value * ratio).toPrecision(12))
+    i === index ? next : onStep((linked[i] ?? value) * ratio)
   );
 };
 
@@ -84,7 +98,7 @@ const commit = () => {
   emit("valueCommit", [...latest]);
 };
 const setLinked = (pressed: boolean) => {
-  linked.value = pressed;
+  proportions.value = pressed ? latest : null;
 };
 
 const Link = () => iconVNode(link, { size: "100%" });
@@ -104,7 +118,7 @@ const Link = () => iconVNode(link, { size: "100%" });
         v-if="linkable"
         :aria-label="`Link ${label}`"
         :disabled="disabled"
-        :pressed="linked"
+        :pressed="proportions !== null"
         @pressed-change="setLinked"
       >
         <span aria-hidden="true" data-slot="vector-field-link-icon"

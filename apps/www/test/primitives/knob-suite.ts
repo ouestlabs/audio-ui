@@ -241,6 +241,41 @@ export function knobSuite(
       pan.unmount();
     });
 
+    test("wrap: a whole turn from 12 o'clock, the keys and a drag going round", async () => {
+      const options = { max: 360, min: 0, wrap: true };
+      const start = await render(mount, { ...options, defaultValue: 0 });
+      expect(rotation(start.thumb)).toBe(0);
+      expect(start.track.querySelector("path")).not.toBeNull();
+      await start.act(() => key(start.input, "ArrowDown"));
+      expect(start.input.value).toBe("359");
+      await start.act(() => key(start.input, "ArrowUp"));
+      expect(start.input.value).toBe("0");
+      await start.act(() => key(start.input, "End"));
+      expect(start.input.value).toBe("359");
+      start.unmount();
+      const over = await render(mount, { ...options, value: 370 });
+      expect(over.input.value).toBe("10");
+      expect(rotation(over.thumb)).toBe(10);
+      over.unmount();
+      const k = await render(mount, { ...options, defaultValue: 350 });
+      await k.act(() => {
+        pointer(k.control, "pointerdown", {
+          clientX: 50,
+          clientY: 0,
+          pointerId: 1,
+        });
+        pointer(k.control, "pointermove", {
+          clientX: 100,
+          clientY: 50,
+          pointerId: 1,
+        });
+      });
+      // A quarter turn is a quarter of the range, past 360 to 80.
+      await frame();
+      expect(k.changes.at(-1)).toEqual([80, "drag"]);
+      k.unmount();
+    });
+
     test("a log scale puts the geometric middle at the middle of the dial", async () => {
       const k = await render(mount, {
         max: 20_000,

@@ -48,20 +48,36 @@ export interface VectorFieldProps
   value?: readonly number[];
 }
 
-/** The vector with axis `index` at `next`: alone, or with the others scaled as much, when linked and the axis was not at zero. */
+/** `value` on the grid of `step` from `min`, held to the range: a linked axis stays on the values its keys reach. */
+const onStep = (
+  value: number,
+  { max, min, step }: { max?: number; min?: number; step: number }
+) => {
+  const base = min ?? 0;
+  const snapped = base + Math.round((value - base) / step) * step;
+  return Number(
+    Math.min(
+      max ?? Number.POSITIVE_INFINITY,
+      Math.max(min ?? Number.NEGATIVE_INFINITY, snapped)
+    ).toPrecision(12)
+  );
+};
+
+/** The vector with axis `index` at `next`: alone, or, when linked, with the others scaled as much from the proportions they were linked in, on the step and in the range. An axis linked at zero moves alone. */
 function moved(
   vector: readonly number[],
   index: number,
   next: number,
-  linked: boolean
+  proportions: readonly number[] | null,
+  grid: { max?: number; min?: number; step: number }
 ) {
-  const from = vector[index] ?? 0;
-  if (!linked || from === 0) {
+  const from = proportions?.[index] ?? 0;
+  if (!proportions || from === 0) {
     return vector.map((value, i) => (i === index ? next : value));
   }
   const ratio = next / from;
   return vector.map((value, i) =>
-    i === index ? next : Number((value * ratio).toPrecision(12))
+    i === index ? next : onStep((proportions[i] ?? value) * ratio, grid)
   );
 }
 
@@ -90,21 +106,31 @@ export function VectorField({
   const id = useId();
   const [own, setOwn] = useState<readonly number[]>(defaultValue);
   const vector = value ?? own;
-  const [linked, setLinked] = useState(false);
+  // The vector as it was linked, which the axes keep the proportions of; null when they move alone.
+  const [proportions, setProportions] = useState<readonly number[] | null>(
+    null
+  );
   // The vector a change starts from: the latest, as the next change of a scrub comes before a render.
   const latest = useRef(vector);
   latest.current = vector;
+  const toggleLink = useCallback((pressed: boolean) => {
+    setProportions(pressed ? latest.current : null);
+  }, []);
   const change = useCallback(
     (index: number, next: number | null) => {
       if (next === null) {
         return;
       }
-      const updated = moved(latest.current, index, next, linked);
+      const updated = moved(latest.current, index, next, proportions, {
+        max,
+        min,
+        step,
+      });
       latest.current = updated;
       setOwn(updated);
       onValueChange?.(updated);
     },
-    [linked, onValueChange]
+    [max, min, onValueChange, proportions, step]
   );
   const commit = useCallback(() => {
     onValueCommit?.([...latest.current]);
@@ -127,8 +153,8 @@ export function VectorField({
             aria-label={`Link ${label}`}
             className="cn-vector-field-link"
             disabled={disabled}
-            onPressedChange={setLinked}
-            pressed={linked}
+            onPressedChange={toggleLink}
+            pressed={proportions !== null}
           >
             <GlyphIcon aria-hidden="true" className="size-3.5" glyph={link} />
           </Toggle>

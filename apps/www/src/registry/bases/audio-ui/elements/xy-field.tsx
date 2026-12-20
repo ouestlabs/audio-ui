@@ -27,8 +27,7 @@ export interface XYFieldProps
  * A setting that is a point on two axes as a field, a position or a filter's
  * cutoff and resonance together: its name and the point at the top, the pad
  * under them, edge to edge. A press sets the point where it is, a drag moves
- * it, the arrows step either axis (Shift by ten steps), Escape puts back the
- * point a drag started from.
+ * it, the arrows step either axis (Shift by ten steps).
  */
 export function XYField({
   className,

@@ -210,6 +210,12 @@
     "title": "Xy field demo"
   },
   {
+    "categories": ["angle-field"],
+    "description": "Angle fields for a source's azimuth, an LFO's phase and a stereo rotation: one column of settings",
+    "name": "angle-field-demo",
+    "title": "Angle field demo"
+  },
+  {
     "categories": ["monitor-field"],
     "description": "Monitor fields for an LFO, the audio thread's load and a level, each read from a source: one column of settings",
     "name": "monitor-field-demo",

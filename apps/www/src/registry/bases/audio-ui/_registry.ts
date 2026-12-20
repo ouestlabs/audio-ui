@@ -10,6 +10,7 @@ const READS_SVELTE = new Set(["color-field", "monitor-field", "vector-field"]);
 
 /** The item a setting field of Vue or Svelte builds on, by field: its framework's name follows. */
 const REGISTRY_DEPENDENCIES: Record<string, string> = {
+  "angle-field": "knob",
   "color-field": "choice-field-element",
   "monitor-field": "plot",
   "xy-field": "xypad",
@@ -1173,6 +1174,20 @@ export const audioUi: RegistryItem[] = [
   {
     dependencies: ["class-variance-authority"],
     description:
+      "A setting that is an angle as a field: its name, then a knob that goes all the way round and the angle in degrees, typed in place, shaped as the style's input.",
+    files: [
+      {
+        path: "audio-ui/elements/angle-field.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "angle-field",
+    registryDependencies: ["@audio-ui/knob-react"],
+    type: "registry:ui",
+  },
+  {
+    dependencies: ["class-variance-authority"],
+    description:
       "A value that moves as a field, read only: its name at the start, the latest reading at the end, the last moments drawn behind them by the plot, without a render.",
     files: [
       {
@@ -1197,6 +1212,7 @@ export const audioUi: RegistryItem[] = [
       ["action-field", "ActionField", "buttons"],
       ["vector-field", "VectorField", "number inputs"],
       ["xy-field", "XYField", "XY pad"],
+      ["angle-field", "AngleField", "dial"],
       ["monitor-field", "MonitorField", "plot"],
     ] as const
   ).flatMap(([name, component, control]) =>

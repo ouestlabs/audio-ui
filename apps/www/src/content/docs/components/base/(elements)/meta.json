@@ -17,6 +17,7 @@
     "action-field",
     "vector-field",
     "xy-field",
+    "angle-field",
     "monitor-field",
     "rocker-switch",
     "---Keyboards and pads---",

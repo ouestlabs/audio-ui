@@ -863,6 +863,25 @@
   .cn-xy-field-thumb {
     @apply absolute size-3.5 rounded-sm border-2 border-white bg-primary shadow-[0_1px_3px_rgb(0_0_0/0.4)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50;
   }
+  /* MARK: Angle field (its name, then a dial that goes all the way round and the angle, typed in place) */
+  .cn-angle-field {
+    @apply select-none;
+  }
+  .cn-angle-field-control {
+    @apply relative z-1 flex shrink-0 items-center gap-2;
+  }
+  .cn-angle-field-dial {
+    @apply relative size-7 shrink-0 cursor-grab touch-none select-none rounded-full in-data-[size=sm]:size-5 bg-background inset-ring inset-ring-foreground/10 active:cursor-grabbing data-disabled:pointer-events-none;
+  }
+  .cn-angle-field-arc {
+    @apply pointer-events-none absolute inset-0 size-full text-primary;
+  }
+  .cn-angle-field-needle {
+    @apply absolute inset-0 rounded-full outline-none before:absolute before:left-1/2 before:top-[18%] before:h-[34%] before:w-0.5 before:-translate-x-1/2 before:rounded-full before:bg-foreground;
+  }
+  .cn-angle-field-value {
+    @apply w-9 shrink-0 text-end font-mono text-foreground tabular-nums data-editable:cursor-text [&_input]:w-full [&_input]:bg-transparent [&_input]:text-end [&_input]:outline-none;
+  }
   /* MARK: Monitor field (read only: its name and the latest reading over the last moments, drawn behind them) */
   .cn-monitor-field {
     @apply select-none;

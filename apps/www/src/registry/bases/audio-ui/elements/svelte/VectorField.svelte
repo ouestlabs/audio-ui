@@ -50,20 +50,34 @@ let {
 // The values are the field's own from here, when no `value` holds them.
 let own = $state<readonly number[]>(untrack(() => [...defaultValue]));
 const vector = $derived(value ?? own);
-let linked = $state(false);
+// The vector as it was linked, which the axes keep the proportions of; null when they move alone.
+let proportions = $state<readonly number[] | null>(null);
 
 const letterOf = (index: number) =>
   labels[index] ?? AXES[index] ?? String(index + 1);
 
-/** The vector with axis `index` at `next`: alone, or with the others scaled as much, when linked and the axis was not at zero. */
+/** `scaled` on the grid of `step` from `min`, held to the range: a linked axis stays on the values its keys reach. */
+const onStep = (scaled: number) => {
+  const base = min ?? 0;
+  const snapped = base + Math.round((scaled - base) / step) * step;
+  return Number(
+    Math.min(
+      max ?? Number.POSITIVE_INFINITY,
+      Math.max(min ?? Number.NEGATIVE_INFINITY, snapped)
+    ).toPrecision(12)
+  );
+};
+
+/** The vector with axis `index` at `next`: alone, or, when linked, with the others scaled as much from the proportions they were linked in, on the step and in the range. An axis linked at zero moves alone. */
 const moved = (from: readonly number[], index: number, next: number) => {
-  const at = from[index] ?? 0;
+  const linked = proportions;
+  const at = linked?.[index] ?? 0;
   if (!linked || at === 0) {
     return from.map((axis, i) => (i === index ? next : axis));
   }
   const ratio = next / at;
   return from.map((axis, i) =>
-    i === index ? next : Number((axis * ratio).toPrecision(12))
+    i === index ? next : onStep((linked[i] ?? axis) * ratio)
   );
 };
 
@@ -104,9 +118,9 @@ const glyph = (slot: HTMLElement) => {
         aria-label="Link {label}"
         {disabled}
         onPressedChange={(pressed: boolean) => {
-          linked = pressed;
+          proportions = pressed ? latest : null;
         }}
-        pressed={linked}
+        pressed={proportions !== null}
       >
         <span
           aria-hidden="true"

@@ -11,6 +11,18 @@
   "action-field": [
     "components/audio-ui/action-field.tsx"
   ],
+  "angle-field-demo": [
+    "components/examples/angle-field-demo.tsx"
+  ],
+  "angle-field-element-svelte": [
+    "~/src/lib/components/audio-ui/angle-field/AngleField.svelte"
+  ],
+  "angle-field-element-vue": [
+    "components/audio-ui/angle-field/AngleField.vue"
+  ],
+  "angle-field": [
+    "components/audio-ui/angle-field.tsx"
+  ],
   "arrangement-player": [
     "lib/arrangement-player.ts"
   ],

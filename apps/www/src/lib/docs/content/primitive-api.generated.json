@@ -400,6 +400,12 @@
         "name": "step",
         "optional": true,
         "type": "number"
+      },
+      {
+        "description": "Turns the dial all the way round from 12 o'clock, as an angle does: `max` is `min` again, so a step past one end lands on the other, a drag goes on round and a value out of the range is brought back into it (370° is 10°).",
+        "name": "wrap",
+        "optional": true,
+        "type": "boolean"
       }
     ],
     "parts": [
@@ -1314,6 +1320,7 @@
         "name": "Trace",
         "props": {
           "fillTo": "number",
+          "id": "id",
           "max": "number",
           "min": "number",
           "source": "value"

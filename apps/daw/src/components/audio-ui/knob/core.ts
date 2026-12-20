@@ -132,6 +132,12 @@ export interface KnobPrimitiveOptions {
   step?: number;
   /** The controlled value; leave it out for the knob to hold its own. */
   value?: number;
+  /**
+   * Turns the dial all the way round from 12 o'clock, as an angle does: `max`
+   * is `min` again, so a step past one end lands on the other, a drag goes on
+   * round and a value out of the range is brought back into it (370° is 10°).
+   */
+  wrap?: boolean;
 }
 
 export interface KnobState {
@@ -161,6 +167,8 @@ export interface KnobState {
   step: number;
   /** The value the app holds, or the knob's own. */
   value: number;
+  /** Whether the dial goes all the way round, `max` being `min` again. */
+  wrap: boolean;
 }
 
 /** What a view draws a knob from. */
@@ -184,6 +192,8 @@ export interface KnobSnapshot {
   step: number;
   /** The value as displayed: the dragged one while a pointer turns the knob. */
   value: number;
+  /** Whether the dial goes all the way round from 12 o'clock. */
+  wrap: boolean;
 }
 
 const range = (state: {
@@ -206,11 +216,33 @@ function middleOf(state: KnobState) {
 /** What a reset returns to. */
 const resetValue = (state: KnobState) => state.defaultValue ?? middleOf(state);
 
-const onGrid = (state: KnobState, raw: number) =>
-  scrubTo(raw, range(state)).value;
+/** On a dial that goes round, `value` brought into `min` up to, not including, `max`. */
+function roundOf(state: KnobState, value: number) {
+  const span = state.max - state.min;
+  return state.min + ((((value - state.min) % span) + span) % span);
+}
+
+/** The highest value the knob takes: `max`, or round the dial, where `max` is `min` again, the last step before it. */
+const highest = (state: KnobState) =>
+  state.wrap ? state.max - state.step : state.max;
+
+/** Where the dial starts and how far it turns, in degrees clockwise from 12 o'clock. */
+const dialOf = (wrap: boolean) =>
+  wrap ? { start: 0, sweep: 360 } : { start: START_ANGLE, sweep: SWEEP_ANGLE };
+
+const onGrid = (state: KnobState, raw: number) => {
+  if (!state.wrap) {
+    return scrubTo(raw, range(state)).value;
+  }
+  // On the grid, then round again: a value that rounds up to `max` is `min`.
+  return roundOf(state, scrubTo(roundOf(state, raw), range(state)).value);
+};
 
 const displayed = (state: KnobState) =>
-  state.draft ?? clamp(state.value, state.min, state.max);
+  state.draft ??
+  (state.wrap
+    ? roundOf(state, state.value)
+    : clamp(state.value, state.min, state.max));
 
 const views = new WeakMap<KnobState, KnobSnapshot>();
 
@@ -257,7 +289,7 @@ export function viewOf(state: KnobState): KnobSnapshot {
       state.anchor === undefined
         ? 0
         : fractionOf(state.anchor, state, state.scale),
-    angle: START_ANGLE + percent * SWEEP_ANGLE,
+    angle: dialOf(state.wrap).start + percent * dialOf(state.wrap).sweep,
     disabled: state.disabled,
     dragMode: state.dragMode,
     dragging: state.dragging,
@@ -273,6 +305,7 @@ export function viewOf(state: KnobState): KnobSnapshot {
     scale: state.scale,
     step: state.step,
     value,
+    wrap: state.wrap,
   };
   views.set(state, view);
   return view;
@@ -288,6 +321,10 @@ function notch(
   direction: -1 | 1,
   large: boolean
 ) {
+  if (state.wrap) {
+    // Round the dial: no end holds the value back.
+    return current + direction * (large ? state.largeStep : state.step);
+  }
   if (state.scale === "linear") {
     return stepBy(
       current,
@@ -305,9 +342,10 @@ function notch(
 }
 
 /** The `d` of an arc along the dial between two positions, 0 to 1. */
-function arcPath(radius: number, from: number, to: number) {
+function arcPath(radius: number, from: number, to: number, wrap: boolean) {
+  const { start: origin, sweep } = dialOf(wrap);
   const point = (t: number) => {
-    const angle = ((START_ANGLE + t * SWEEP_ANGLE - 90) * Math.PI) / 180;
+    const angle = ((origin + t * sweep - 90) * Math.PI) / 180;
     return {
       x: VIEWBOX_CENTER + radius * Math.cos(angle),
       y: VIEWBOX_CENTER + radius * Math.sin(angle),
@@ -315,14 +353,26 @@ function arcPath(radius: number, from: number, to: number) {
   };
   const start = point(from);
   const end = point(to);
-  const largeArc = (to - from) * SWEEP_ANGLE > 180 ? 1 : 0;
-  return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y}`;
+  const arc = (large: number, x: number, y: number) =>
+    `A ${radius} ${radius} 0 ${large} 1 ${x} ${y}`;
+  // A whole circle ends where it starts, which one arc cannot draw: two halves.
+  if ((to - from) * sweep >= 359.999) {
+    const half = point(from + 0.5);
+    return `M ${start.x} ${start.y} ${arc(0, half.x, half.y)} ${arc(0, start.x, start.y)}`;
+  }
+  const largeArc = (to - from) * sweep > 180 ? 1 : 0;
+  return `M ${start.x} ${start.y} ${arc(largeArc, end.x, end.y)}`;
 }
 
-/** The `d` of an arc from `from` to `to` along the sweep, or null when there is none to draw. */
-export function arcOf(strokeWidth: number, from: number, to: number) {
+/** The `d` of an arc from `from` to `to` along the sweep, or null when there is none to draw. `wrap` draws it on a dial that goes all the way round. */
+export function arcOf(
+  strokeWidth: number,
+  from: number,
+  to: number,
+  wrap = false
+) {
   return Math.abs(to - from) > 0.001
-    ? arcPath(ARC_OUTER_RADIUS - strokeWidth / 2, from, to)
+    ? arcPath(ARC_OUTER_RADIUS - strokeWidth / 2, from, to, wrap)
     : null;
 }
 
@@ -382,12 +432,21 @@ function turn(state: KnobState, gesture: Gesture, event: PointerEvent) {
         delta += TAU;
       }
       const fullTurn =
-        state.dragMode === "revolution" ? TAU : (SWEEP_ANGLE * Math.PI) / 180;
+        state.dragMode === "revolution" || state.wrap
+          ? TAU
+          : (SWEEP_ANGLE * Math.PI) / 180;
       gesture.position += (delta / fullTurn) * speed;
     }
     gesture.lastAngle = angle;
   }
   gesture.lastY = event.clientY;
+  if (state.wrap) {
+    // Round the dial, past one end onto the other.
+    return roundOf(
+      state,
+      state.min + gesture.position * (state.max - state.min)
+    );
+  }
   return valueAt(clamp(gesture.position, 0, 1), state, state.scale);
 }
 
@@ -535,6 +594,7 @@ function stateOf(options: KnobPrimitiveOptions) {
     parse: options.parse,
     scale: options.scale ?? "linear",
     step: options.step ?? 1,
+    wrap: options.wrap ?? false,
   } satisfies Partial<KnobState>;
 }
 
@@ -595,9 +655,12 @@ export const knob: KnobPrimitive = definePrimitive({
           return false;
         }
         context.store.set({ invalid: false });
-        const taken = current.parse
-          ? clamp(typed, current.min, current.max)
-          : onGrid(current, typed);
+        let taken = onGrid(current, typed);
+        if (current.parse) {
+          taken = current.wrap
+            ? roundOf(current, typed)
+            : clamp(typed, current.min, current.max);
+        }
         setAtOnce(taken, "input-change", details.event);
         return true;
       },
@@ -668,7 +731,7 @@ export const knob: KnobPrimitive = definePrimitive({
         const value = displayed(current);
         let target: number;
         if ("bound" in move && move.bound) {
-          target = move.bound === "min" ? current.min : current.max;
+          target = move.bound === "min" ? current.min : highest(current);
         } else if (move.direction) {
           target = notch(current, value, move.direction, move.size === "large");
         } else {
@@ -822,6 +885,7 @@ export const knob: KnobPrimitive = definePrimitive({
     scale: "value",
     step: "number",
     value: "number",
+    wrap: "boolean",
   },
   slots: (slot) => ({
     control: slot<object, KnobPublicState>({
@@ -850,7 +914,8 @@ export const knob: KnobPrimitive = definePrimitive({
         ...publicState(state),
         arc: arcOf(
           props.strokeWidth ?? DEFAULT_ARC_STROKE_WIDTH,
-          ...indicatorSpan(viewOf(state))
+          ...indicatorSpan(viewOf(state)),
+          state.wrap
         ),
       }),
     }),
@@ -866,7 +931,7 @@ export const knob: KnobPrimitive = definePrimitive({
             ? props.getAriaValueText(view.formatted, view.value)
             : view.formatted,
           disabled: state.disabled ? "" : undefined,
-          max: String(state.max),
+          max: String(highest(state)),
           min: String(state.min),
           name: state.name,
           "aria-keyshortcuts": state.editable ? "Enter F2" : undefined,
@@ -912,7 +977,8 @@ export const knob: KnobPrimitive = definePrimitive({
       attrs: (state: KnobState, { props }) => {
         const view = viewOf(state);
         const position = fractionOf(props.value, state, state.scale);
-        const angle = START_ANGLE + position * SWEEP_ANGLE;
+        const { start, sweep } = dialOf(state.wrap);
+        const angle = start + position * sweep;
         const [lower, upper] = indicatorSpan(view);
         return {
           ...stateAttrs(state),
@@ -953,7 +1019,12 @@ export const knob: KnobPrimitive = definePrimitive({
       props: { strokeWidth: "number" },
       state: (state: KnobState, { props }) => ({
         ...publicState(state),
-        arc: arcOf(props.strokeWidth ?? DEFAULT_ARC_STROKE_WIDTH, 0, 1),
+        arc: arcOf(
+          props.strokeWidth ?? DEFAULT_ARC_STROKE_WIDTH,
+          0,
+          1,
+          state.wrap
+        ),
       }),
     }),
     value: slot<object, KnobPublicState>({

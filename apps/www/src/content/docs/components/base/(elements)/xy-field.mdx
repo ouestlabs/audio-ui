@@ -11,7 +11,7 @@ A setting that is a point on two axes as one field: its name and the point at th
 
 ## Overview
 
-- **Pointer:** a press sets the point where it is, a drag moves it, and Escape puts back the point a drag started from.
+- **Pointer:** a press sets the point where it is, and a drag moves it.
 - **Keys:** the point is one tab stop. The arrows step either axis by `stepX` and `stepY`, Shift by ten steps, Home and End go to the ends.
 - **Value:** `formatValue` writes the point at the top, `x, y` in the pad's `format` without it. The point is named after `label`.
 - **Changes:** `onValueChange` streams every change of a drag, `onValueCommit` fires once when it ends.

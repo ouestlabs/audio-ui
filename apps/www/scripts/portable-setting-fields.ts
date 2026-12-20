@@ -198,6 +198,21 @@ export const xyFieldParts = Object.freeze({
 
 export const xyFieldSizes = Object.freeze({ xypad: SMALL });
 
+/** The knob's parts, as the field draws them: a dial that goes round, its needle and the angle typed in place. */
+export const angleFieldParts = Object.freeze({
+  "angle-field": "block w-full min-w-0",
+  "angle-field knob": "cn-setting-field cn-angle-field",
+  "angle-field-label": "cn-setting-field-label",
+  "angle-field-control": "cn-angle-field-control",
+  // A custom element is inline: the dial takes the box a div has.
+  "angle-field knob-control": "cn-angle-field-dial block",
+  "angle-field knob-indicator": "cn-angle-field-arc block",
+  "angle-field knob-thumb": "cn-angle-field-needle block",
+  "angle-field knob-value": "cn-angle-field-value",
+});
+
+export const angleFieldSizes = Object.freeze({ knob: SMALL });
+
 /** The plot's parts, as the field draws them: a filled trace and its line, behind the name and the value. */
 export const monitorFieldParts = Object.freeze({
   "monitor-field": "cn-setting-field cn-monitor-field",

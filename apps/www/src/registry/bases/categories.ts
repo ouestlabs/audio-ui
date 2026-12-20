@@ -151,6 +151,12 @@ export const categories: CategoryDef[] = [
   },
   {
     description:
+      "Settings that are an angle drawn as fields: a name, a dial that goes all the way round and the angle in degrees.",
+    label: "Angle field",
+    name: "angle-field",
+  },
+  {
+    description:
       "Values that move drawn as fields, read only: a name and the latest reading over the last moments.",
     label: "Monitor field",
     name: "monitor-field",
@@ -338,6 +344,7 @@ export const categoryGroups: { label: string; names: string[] }[] = [
       "action-field",
       "vector-field",
       "xy-field",
+      "angle-field",
       "monitor-field",
       "hardware",
       "piano",

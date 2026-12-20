@@ -459,7 +459,7 @@ Each part binds a microtask after it connects, all together. Read the element's 
 <KeyRow gesture={"Double-tap / double-click"}>Two quick taps (each moving ≤ ~12px, within ~320ms) reset to `defaultValue`, or to the middle of the dial's travel without one. Reports `eventDetails.reason === "reset"`.</KeyRow>
 </KeyTable>
 
-Values stay within `min…max` and do not wrap. While dragging, the knob follows the pointer even if a controlled `value` updates late.
+Values stay within `min…max`, unless `wrap` turns the dial all the way round: then a step past one end lands on the other, as an angle does. While dragging, the knob follows the pointer even if a controlled `value` updates late.
 
 ### Scale
 
@@ -519,6 +519,7 @@ The mouse wheel over the knob moves the value by `step` and reports `eventDetail
 <TypeRow name={"anchor"} type={"number"} default={"min"}>Value the indicator arc grows from (e.g. `0` on a -1…1 pan knob). Defaults to `min`.</TypeRow>
 <TypeRow name={"dragMode"} type={"\"circular\" | \"vertical\" | \"revolution\""} default={"\"circular\""}>How pointer travel turns into value.</TypeRow>
 <TypeRow name={"scale"} type={"\"linear\" | \"log\" | { to, from }"} default={"\"linear\""}>How the value maps onto the dial's travel.</TypeRow>
+<TypeRow name={"wrap"} type={"boolean"} default={"false"}>Turns the dial all the way round from 12 o'clock, as an angle does: `max` is `min` again, the keys and a drag go on round, and a value out of the range is brought into it (370° is 10°).</TypeRow>
 <TypeRow name={"marks"} type={"(number | { value, label? })[]"}>Graduations drawn around the dial, on its scale. Those the value has reached from `anchor` light up.</TypeRow>
 <TypeRow name={"valueLabel"} type={"\"auto\" | \"always\" | \"hidden\""} default={"\"auto\""}>When the value shows under the dial: `auto` while hovered, turned or focused from the keyboard.</TypeRow>
 <TypeRow name={"formatValue"} type={"(value: number) => string"} default={"format"}>How the value prints in that readout and in what screen readers announce, e.g. `"8.7 kHz"`.</TypeRow>
@@ -550,6 +551,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `anchor` | `number` | | Where the Indicator's arc starts, like `0` for a pan. |
 | `scale` | `"linear"`, `"log"` or `{ to, from }` | `"linear"` | How the value maps onto the dial. |
 | `dragMode` | `"circular"`, `"revolution"`, `"vertical"` | `"circular"` | How pointer travel turns into value. |
+| `wrap` | `boolean` | `false` | Turns the dial all the way round from 12 o'clock: `max` is `min` again, a step past one end lands on the other, and a whole turn of a drag is the whole range. |
 | `format`, `locale` | `Intl.NumberFormat` options or `(value) => string`, a locale | | The Value's text and the input's `aria-valuetext`. |
 | `editable` | `boolean` | `false` | Lets the reader type the value into the readout: a double click on it, or Enter or F2 on the knob. |
 | `parse` | `(text) => number \| undefined` | | Reads what is typed into the readout. Without it, a number in the locale. |

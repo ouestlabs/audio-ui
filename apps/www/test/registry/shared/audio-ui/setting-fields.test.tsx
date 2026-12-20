@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { fireEvent, render } from "@testing-library/react";
 import { act, useState } from "react";
 import { ActionField } from "@/registry/bases/audio-ui/elements/action-field";
+import { AngleField } from "@/registry/bases/audio-ui/elements/angle-field";
 import { ChoiceField } from "@/registry/bases/audio-ui/elements/choice-field";
 import { ColorField } from "@/registry/bases/audio-ui/elements/color-field";
 import { MonitorField } from "@/registry/bases/audio-ui/elements/monitor-field";
@@ -277,17 +278,18 @@ describe("VectorField", () => {
         labels={["W", "H"]}
         linkable
         onValueChange={hear}
-        step={10}
       />
     );
     const link = getByRole("button", { name: "Link Size" });
     expect(link.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(link);
     expect(link.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.keyDown(getByRole("textbox", { name: "Size W" }), {
-      key: "ArrowUp",
-    });
+    const width = getByRole("textbox", { name: "Size W" });
+    // Shift steps by ten; the height follows on its own step of 1.
+    fireEvent.keyDown(width, { key: "ArrowUp", shiftKey: true });
     expect(heard.at(-1)).toEqual([110, 55]);
+    fireEvent.keyDown(width, { key: "ArrowUp" });
+    expect(heard.at(-1)).toEqual([111, 56]);
   });
 });
 
@@ -316,6 +318,26 @@ describe("XYField", () => {
   });
 });
 
+describe("AngleField", () => {
+  it("writes its angle in degrees, a step under 0° going round to 359°", () => {
+    const heard: number[] = [];
+    const hear = (value: number) => {
+      heard.push(value);
+    };
+    const { container, getByRole } = render(
+      <AngleField label="Azimuth" onValueChange={hear} />
+    );
+    const dial = getByRole("slider", { name: "Azimuth" });
+    expect(container.querySelector(".cn-angle-field-value")?.textContent).toBe(
+      "0°"
+    );
+    fireEvent.keyDown(dial, { key: "ArrowDown" });
+    expect(heard).toEqual([359]);
+    fireEvent.keyDown(dial, { key: "ArrowUp" });
+    expect(heard.at(-1)).toBe(0);
+  });
+});
+
 describe("MonitorField", () => {
   it("writes the latest reading of its source at its end, without a render", async () => {
     const level = createSource(0.25);
@@ -323,9 +345,19 @@ describe("MonitorField", () => {
     const value = container.querySelector(
       ".cn-monitor-field-value"
     ) as HTMLElement;
+    const [area, line] = [...container.querySelectorAll("path")].map(
+      (path) => path.getAttribute("d") ?? ""
+    );
     expect(value.textContent).toBe("0.25");
     level.set(0.5);
     await act(() => new Promise((done) => setTimeout(done, 120)));
     expect(value.textContent).toBe("0.50");
+    // The area and the line are two traces of the plot: both move.
+    const [areaAfter, lineAfter] = [...container.querySelectorAll("path")].map(
+      (path) => path.getAttribute("d") ?? ""
+    );
+    expect(areaAfter).not.toBe(area);
+    expect(lineAfter).not.toBe(line);
+    expect(areaAfter.endsWith("Z")).toBe(true);
   });
 });

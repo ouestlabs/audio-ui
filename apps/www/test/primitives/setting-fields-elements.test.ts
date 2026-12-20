@@ -7,6 +7,7 @@ import {
 } from "svelte";
 import { type Component, createApp, h, nextTick } from "vue";
 import ActionFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/ActionField.svelte";
+import AngleFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/AngleField.svelte";
 import ChoiceFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/ChoiceField.svelte";
 import ColorFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/ColorField.svelte";
 import MonitorFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/MonitorField.svelte";
@@ -18,6 +19,7 @@ import TextFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/TextField
 import VectorFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/VectorField.svelte";
 import XYFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/XYField.svelte";
 import ActionFieldVue from "@/registry/bases/audio-ui/elements/vue/ActionField.vue";
+import AngleFieldVue from "@/registry/bases/audio-ui/elements/vue/AngleField.vue";
 import ChoiceFieldVue from "@/registry/bases/audio-ui/elements/vue/ChoiceField.vue";
 import ColorFieldVue from "@/registry/bases/audio-ui/elements/vue/ColorField.vue";
 import MonitorFieldVue from "@/registry/bases/audio-ui/elements/vue/MonitorField.vue";
@@ -32,6 +34,7 @@ import { createSource } from "@/registry/primitives/primitive";
 
 type Field =
   | "action"
+  | "angle"
   | "choice"
   | "color"
   | "monitor"
@@ -56,6 +59,7 @@ type Render = (
 
 const SVELTE: Record<Field, SvelteComponent<never>> = {
   action: ActionFieldSvelte as never,
+  angle: AngleFieldSvelte as never,
   choice: ChoiceFieldSvelte as never,
   color: ColorFieldSvelte as never,
   monitor: MonitorFieldSvelte as never,
@@ -70,6 +74,7 @@ const SVELTE: Record<Field, SvelteComponent<never>> = {
 
 const VUE: Record<Field, Component> = {
   action: ActionFieldVue as never,
+  angle: AngleFieldVue as never,
   choice: ChoiceFieldVue as never,
   color: ColorFieldVue as never,
   monitor: MonitorFieldVue as never,
@@ -355,9 +360,13 @@ for (const [framework, render] of Object.entries(renders)) {
         field.container.querySelector("[aria-label='Link Size']") as HTMLElement
       ).click();
       await field.settle();
+      // Linked at 110 by 50: the height follows on its step of 10, from those proportions, so it does not drift.
       key(width as HTMLInputElement, "ArrowUp");
       await field.settle();
-      expect(heard.at(-1)).toEqual([120, 54.545_454_545_5]);
+      expect(heard.at(-1)).toEqual([120, 50]);
+      key(width as HTMLInputElement, "ArrowUp");
+      await field.settle();
+      expect(heard.at(-1)).toEqual([130, 60]);
       field.unmount();
     });
 
@@ -381,16 +390,47 @@ for (const [framework, render] of Object.entries(renders)) {
       field.unmount();
     });
 
+    test("an angle field writes its angle in degrees, a step under 0° going round to 359°", async () => {
+      const heard: number[] = [];
+      const field = await render("angle", {
+        label: "Azimuth",
+        onValueChange: (angle: number) => heard.push(angle),
+      });
+      const input = field.container.querySelector(
+        "input[type=range]"
+      ) as HTMLInputElement;
+      const readout = field.container.querySelector(
+        "[data-slot=knob-value]"
+      ) as HTMLElement;
+      expect(input.getAttribute("aria-label")).toBe("Azimuth");
+      expect(readout.textContent).toBe("0°");
+      key(input, "ArrowDown");
+      await field.settle();
+      expect(heard).toEqual([359]);
+      expect(readout.textContent).toBe("359°");
+      field.unmount();
+    });
+
     test("a monitor field writes the latest reading of its source, without a render", async () => {
       const level = createSource(0.25);
       const field = await render("monitor", { label: "LFO", source: level });
       const value = field.container.querySelector(
         "[data-slot=monitor-field-value]"
       ) as HTMLElement;
+      const drawn = () =>
+        [...field.container.querySelectorAll("path")].map(
+          (path) => path.getAttribute("d") ?? ""
+        );
+      const [area, line] = drawn();
       expect(value.textContent).toBe("0.25");
       level.set(0.5);
       await new Promise((done) => setTimeout(done, 120));
       expect(value.textContent).toBe("0.50");
+      // The area and the line are two traces of the plot: both move.
+      const [areaAfter, lineAfter] = drawn();
+      expect(areaAfter).not.toBe(area);
+      expect(lineAfter).not.toBe(line);
+      expect(areaAfter?.endsWith("Z")).toBe(true);
       field.unmount();
     });
   });

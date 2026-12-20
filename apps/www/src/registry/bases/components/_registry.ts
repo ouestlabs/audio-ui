@@ -649,6 +649,20 @@ export const components: RegistryItem[] = [
     type: "registry:example",
   },
   {
+    categories: ["angle-field"],
+    description:
+      "Angle fields for a source's azimuth, an LFO's phase and a stereo rotation: one column of settings",
+    files: [
+      {
+        path: "components/angle-field/react/angle-field-demo.tsx",
+        type: "registry:example",
+      },
+    ],
+    name: "angle-field-demo",
+    registryDependencies: ["@audio-ui/angle-field"],
+    type: "registry:example",
+  },
+  {
     categories: ["monitor-field"],
     description:
       "Monitor fields for an LFO, the audio thread's load and a level, each read from a source: one column of settings",

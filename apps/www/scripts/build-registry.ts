@@ -81,6 +81,8 @@ import {
 import {
   actionFieldParts,
   actionFieldSizes,
+  angleFieldParts,
+  angleFieldSizes,
   choiceFieldParts,
   choiceFieldSizes,
   colorFieldParts,
@@ -888,6 +890,7 @@ const PORTABLE: [
   ["action-field", actionFieldParts, actionFieldSizes],
   ["vector-field", vectorFieldParts, vectorFieldSizes],
   ["xy-field", xyFieldParts, xyFieldSizes],
+  ["angle-field", angleFieldParts, angleFieldSizes],
   ["monitor-field", monitorFieldParts, monitorFieldSizes],
 ];
 await Promise.all(

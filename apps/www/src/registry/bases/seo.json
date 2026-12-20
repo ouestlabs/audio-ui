@@ -91,6 +91,11 @@
     "intro": "Browse {{count}} xy field components for audio/ui, built on top of shadcn/ui.",
     "title": "XY field"
   },
+  "angle-field": {
+    "description": "Settings that are an angle drawn as fields: a name, a dial that goes all the way round and the angle in degrees. {{count}} components.",
+    "intro": "Browse {{count}} angle field components for audio/ui, built on top of shadcn/ui.",
+    "title": "Angle field"
+  },
   "monitor-field": {
     "description": "Values that move drawn as fields, read only: a name and the latest reading over the last moments. {{count}} components.",
     "intro": "Browse {{count}} monitor field components for audio/ui, built on top of shadcn/ui.",
