@@ -1,10 +1,3 @@
-/**
- * Painting outside any render: a task that runs on animation frames only
- * while it has something to animate, and a watch on whether an element is in
- * view. Shared by the waveform and the timeline.
- */
-
-/** The longest step the clock takes, so a task that slept or sat in a hidden tab never jumps ahead. */
 const MAX_STEP_MS = 100;
 
 /** What `createFrameTask` returns: wake it when something moves, flush it to step at once, stop it for good. */

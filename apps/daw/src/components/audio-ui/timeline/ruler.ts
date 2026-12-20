@@ -1,5 +1,3 @@
-/** Where the ruler puts its ticks, in bars and beats and in time: pure, with no element to measure. */
-
 import {
   type MeterSection,
   placeAt,

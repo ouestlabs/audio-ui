@@ -1,9 +1,3 @@
-/**
- * How a level in dB is placed along a meter, and what one reading of the meter
- * is: shared by the meter and by what draws a needle or a level history.
- */
-
-/** One reading of the meter: a level per channel, and optionally a peak-hold level per channel. */
 export interface MeterFrame {
   /**
    * Whether each channel clipped, as the app holds it: given, the meter shows

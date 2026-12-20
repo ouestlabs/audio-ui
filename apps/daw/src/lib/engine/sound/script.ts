@@ -1,4 +1,3 @@
-/** What a call of a script takes: a number, a text, a list, named values, or another sound. */
 export type SoundValue =
   | boolean
   | null

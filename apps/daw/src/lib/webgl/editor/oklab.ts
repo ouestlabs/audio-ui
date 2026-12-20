@@ -1,6 +1,3 @@
-/** OKLab (Ottosson 2020) and encoded sRGB (IEC 61966-2-1), and CSS Color 4's gamut mapping: the colour maths of the waveform's tints, as audio.js's tint.js has it. Pure. */
-
-/** A colour as red, green, blue and alpha, each from 0 to 1, in encoded sRGB: as `gl-waveform` takes a colour. */
 export type Rgba = readonly [number, number, number, number];
 
 /** Encoded sRGB to linear. */

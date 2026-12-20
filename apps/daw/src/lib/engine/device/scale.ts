@@ -1,8 +1,3 @@
-/**
- * How a value maps onto a control's travel, and back. `toPosition` gives
- * where `value` sits along the travel, from 0 at `min` to 1 at `max`;
- * `toValue` is its inverse.
- */
 export interface ParameterScale {
   toPosition: (value: number, min: number, max: number) => number;
   toValue: (position: number, min: number, max: number) => number;

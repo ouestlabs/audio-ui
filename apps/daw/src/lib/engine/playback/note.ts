@@ -1,4 +1,3 @@
-/** A note's id: unique within its clip. */
 export type NoteId = number | string;
 
 /** A note of a MIDI clip: its pitch, start and length, how hard and how likely it plays, how far its velocity may stray, and whether it is deactivated. */

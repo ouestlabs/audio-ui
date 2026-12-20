@@ -1,5 +1,3 @@
-/** The page's colours under and in a canvas, as the browser paints them. */
-
 import type { Rgba } from "./oklab";
 
 const CLEAR = /^(transparent|rgba\(0, 0, 0, 0\))$/;

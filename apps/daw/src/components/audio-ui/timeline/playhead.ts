@@ -1,4 +1,3 @@
-/** How far the playhead may stray from the position before it is put back: half a pixel, or as far as it moves in 4 ms, about what an audio clock's position wavers by from one frame to the next. */
 const STRAY = { ms: 4, px: 0.5 };
 /** How far it may stray and still be the same run: 4 px, or as far as it moves in a frame. Further, the position jumped (a seek, a zoom), and its speed is measured again. */
 const JUMP = { ms: 16, px: 4 };

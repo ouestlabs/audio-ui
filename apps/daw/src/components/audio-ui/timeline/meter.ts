@@ -1,11 +1,3 @@
-/**
- * The song's meter in the timeline's units, quarter notes from the start: the
- * time signatures and their changes, the tempo and its changes. Pure, with no
- * element: where a bar falls, what a place is called, how long a stretch
- * lasts. A tempo counts quarter notes a minute whatever the signature says.
- */
-
-/** A bar's count of beats, and the note a beat is (4 a quarter, 8 an eighth). */
 export interface TimelineSignature {
   beatsPerBar: number;
   beatUnit: number;

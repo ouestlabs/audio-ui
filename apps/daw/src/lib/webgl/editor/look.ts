@@ -1,5 +1,3 @@
-/** The looks the painters wear, as the waveform primitive's `waveLook` and `spectrogramLook` give them whole. */
-
 import type { WaveformColormap } from "./colormaps";
 import type { WaveformFill } from "./fills";
 import type { WaveformSpectralColor } from "./spectral-color";

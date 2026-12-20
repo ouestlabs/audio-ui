@@ -1,8 +1,3 @@
-/**
- * The grid the timeline and the piano roll snap to, and the ranges they move:
- * shared by both, beside `primitive.ts`.
- */
-
 import { clamp } from "@ui-sdk/core/number";
 
 /** `value` within `min` and `max`, or `min` when it is not a number. */

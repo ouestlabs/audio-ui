@@ -156,6 +156,7 @@
     "fix": "ultracite fix",
     "lint": "turbo lint",
     "lint:fix": "turbo lint:fix",
+    "registry:drift": "bun scripts/registry-drift.ts",
     "release": "turbo build:pkg && changeset publish",
     "ui:sync": "turbo run ui:sync --concurrency=1",
     "version-packages": "changeset version"

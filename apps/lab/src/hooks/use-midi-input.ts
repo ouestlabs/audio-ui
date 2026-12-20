@@ -31,8 +31,7 @@ export interface UseMidiInputReturn {
 
 /**
  * The notes of the page's MIDI input. Every component that calls it hears the
- * same devices, and connecting from any of them, or from a
- * `MidiConnectControl` anywhere on the page, connects them all.
+ * same devices, and connecting from any of them connects them all.
  */
 export function useMidiInput({
   onNoteOff,

@@ -1,10 +1,3 @@
-/**
- * Levels, the way audio engines state them: a gain is a ratio of amplitudes,
- * so 20 dB per factor of ten, 6.02 dB per doubling, and 0 dB is full scale
- * (dBFS) or unity.
- */
-
-/** The amplitude ratio of a level in dB: 0 dB is 1, -6.02 dB is 0.5. `0` for `-Infinity`. */
 export function dbToGain(db: number): number {
   return 10 ** (db / 20);
 }
