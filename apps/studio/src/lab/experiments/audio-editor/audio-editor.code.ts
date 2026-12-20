@@ -104,6 +104,16 @@ agent.register(script);
 `;
 }
 
+/** The painters a waveform draws its sound with: React's element has them of its own. */
+const PAINT = `// The wave and the spectrogram drawn on the GPU, coloured and weighted by the engine's analysis.
+const paint = createWaveformPaint({ stretches: createSpectralStretches, weigh: weighedLeaves });
+`;
+
+/** The imports of the painters. */
+const PAINT_IMPORTS = `
+import { createSpectralStretches, weighedLeaves } from "@/lib/engine/analysis";
+import { createWaveformPaint } from "@/lib/webgl/editor";`;
+
 /** The imports of what the head binds, `more` from the editor's lib. */
 const importsOf = (more: readonly string[]) =>
   `import { ${["TEMPO", ...more].sort().join(", ")} } from "@/lib/audio-editor";
@@ -219,11 +229,11 @@ import { createAgent } from "@ui-sdk/vue/agent";
 import { computed, onScopeDispose, shallowRef } from "vue";
 import { Waveform } from "@/components/audio-ui/waveform/vue";
 import { Transport } from "@/lab/look/transport.vue";
-${importsOf(settings.gainLine ? ["withCues"] : ["withCues", "withoutLine"])}
+${importsOf(settings.gainLine ? ["withCues"] : ["withCues", "withoutLine"])}${PAINT_IMPORTS}
 
 ${headOf(settings)}
 const source = positionOf(player);
-const made = shallowRef(null);
+${PAINT}const made = shallowRef(null);
 onScopeDispose(followSound((audio) => {
   made.value = audio;
 }));
@@ -265,6 +275,7 @@ const audio = computed(() => made.value && withCues(${shownOf(settings, "made.va
     :markers="markers"
     @markers-change="sound.mark"`
     )}
+    :paint="paint"
     :recording="recording"
     selectable
     :source="source"
@@ -296,16 +307,17 @@ function webCode(settings: Settings) {
   return `import "@/components/audio-ui/waveform/web";
 import "@/lab/look/transport.web";
 import { createAgent } from "@ui-sdk/web/agent";
-${importsOf(settings.gainLine ? ["withCues"] : ["withCues", "withoutLine"])}
+${importsOf(settings.gainLine ? ["withCues"] : ["withCues", "withoutLine"])}${PAINT_IMPORTS}
 
 ${headOf(settings)}
 const transport = document.querySelector("audio-ui-transport");
 Object.assign(transport, { player, recordable: true, tempo: TEMPO });
 transport.addEventListener("recordingchange", () => sound.record());
 
-const waveform = document.querySelector("audio-ui-waveform");
+${PAINT}const waveform = document.querySelector("audio-ui-waveform");
 Object.assign(waveform, {
   editable: true,
+  paint,
   selectable: true,
   source: positionOf(player),
   zoomable: true,${setOf(settings)

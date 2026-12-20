@@ -24,7 +24,7 @@ bun run ui:sync    # writes components/ui from shadcn's ui-sdk base
 | `src/lab/experiments/`       | One folder per component                                                                       |
 | `src/components/ui/`         | shadcn's components for the ui-sdk base, in the Nova style, as `bun run ui:sync` writes them   |
 | `src/components/audio-ui/`   | What the registry installs: the components on the bench                                        |
-| `src/models/`                | The models, proven here before the registry ([ADR 0002](../../docs/adr/0002-models-spaces-gestures.md)): Parameter, Trigger, Transport, Sequence, Signal (a folder each, with its test), the history, one agent for models and page, the React and custom element bindings |
+| `src/lib/`                   | What the registry installs beside them: the models, the engine, the drawing (`webgl`) and the libs the benches are wired with, such as `drum-machine`, `instrument-controls` and `audio-editor-sound` |
 
 `components/ui` holds only shadcn's components, the ones the studio imports, never edited: `bun run ui:sync` writes them again and drops those nothing imports. A ui-sdk part shadcn does not publish is imported from `@ui-sdk/react/<name>` itself, and the studio's own look over one, such as the segmented control and the number input of its Vue and web views, lives in `src/lab/look/`. `registry:local` puts the studio's ui-sdk versions back after an install, and drops the ui components nothing imports.
 

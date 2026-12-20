@@ -24,6 +24,7 @@ import {
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
 import { waveformParts } from "@/components/audio-ui/waveform-parts";
 import "@/components/audio-ui/waveform/web";
+import { WAVEFORM_PAINT } from "@/lab/look/waveform-paint";
 import {
   type Audio,
   beatsOf,
@@ -272,6 +273,7 @@ export function mountPictureVue(
           guides: marks.value,
           markers: lined ? places.value : undefined,
           onMarkersChange: marked,
+          paint: WAVEFORM_PAINT,
           onTrackChange: editTrack,
           onTrackSettingsChange: settings.set,
           recording: take.value,
@@ -612,7 +614,10 @@ export function mountPictureElement(
     });
   };
   show(audio);
-  Object.assign(root, { source: positionOf(player) });
+  Object.assign(root, {
+    paint: WAVEFORM_PAINT,
+    source: positionOf(player),
+  });
   root.addEventListener("edit", (event: Event) => {
     if (event instanceof CustomEvent) {
       ask(event.detail.value as WaveformEdit, event.detail.source);

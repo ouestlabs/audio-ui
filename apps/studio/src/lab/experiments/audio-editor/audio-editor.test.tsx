@@ -124,6 +124,26 @@ describe.each([
     expect(names.indexOf("Record")).toBe(names.indexOf("Play") + 1);
   });
 
+  it("draws the sound on the GPU, the wave's canvas asked for WebGL", async () => {
+    const asked = new Set<string | null>();
+    const before = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string
+    ) {
+      if (kind === "webgl2") {
+        asked.add(this.getAttribute("data-slot"));
+      }
+      return null;
+    } as typeof before;
+    try {
+      await bench(settings);
+      await waitFor(() => expect(asked.has("waveform-wave")).toBe(true), LONG);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = before;
+    }
+  });
+
   it("draws the loop's region over the sound while the loop is on", async () => {
     const { container } = await bench(settings);
     const regions = () =>

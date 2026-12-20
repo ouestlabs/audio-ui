@@ -12,6 +12,7 @@ import {
   wear,
 } from "@/lab/experiments/audio-editor/audio-editor.picture";
 import { noteRoll } from "@/lab/experiments/note-roll.web";
+import { WAVEFORM_PAINT } from "@/lab/look/waveform-paint";
 import type { ClipEditor } from "@/lib/clip-editor";
 import { CLIP_EDGE_LABELS, placeIn } from "@/lib/clip-editor";
 import {
@@ -225,7 +226,10 @@ function soundWaveform(models: Models) {
   Object.assign(control, { getAriaValueText: place });
   const root = tag("audio-ui-waveform", { class: wear.root });
   root.append(control, ...editorFootWeb());
-  Object.assign(root, { source: clipPositionOf(clipView, transport, sources) });
+  Object.assign(root, {
+    paint: WAVEFORM_PAINT,
+    source: clipPositionOf(clipView, transport, sources),
+  });
   const unbind = bindEditorElement(root, editor);
   root.addEventListener("regionchange", (event) => {
     const detail = detailOf(event);

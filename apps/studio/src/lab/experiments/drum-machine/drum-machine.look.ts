@@ -32,7 +32,7 @@ export const PATTERN_HEAD_CLASS =
   "flex flex-wrap items-center gap-x-3 gap-y-2 pb-3";
 
 /** A field in the pattern's head, the length, the swing or the keys' velocity, at its width whatever the head's. */
-export const FIELD_AREA_CLASS = "w-32 shrink-0";
+export const FIELD_AREA_CLASS = "w-36 shrink-0";
 
 /** The length's indicator in Vue and on the web, as React's ui draws it (`SegmentedControlIndicator`). */
 export const SEGMENT_INDICATOR_CLASS =
