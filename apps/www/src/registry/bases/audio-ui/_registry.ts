@@ -1159,6 +1159,8 @@ export const audioUi: RegistryItem[] = [
           `@ui-sdk/${framework}@${UI_SDK}`,
           ...(name === "select-field" ? ["@audio-ui/icons"] : []),
           ...(svelte ? [] : ["vue"]),
+          // The color field's Svelte component reads `svelte` itself, to switch its format.
+          ...(svelte && name === "color-field" ? ["svelte"] : []),
         ],
         description: `A setting as one field, its name at the start and its ${control} at the end, shaped as the style's input. Its ${framework} component, ui-sdk's ${control} drawn by the field's sheet.`,
         files: [
