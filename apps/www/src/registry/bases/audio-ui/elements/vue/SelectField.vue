@@ -19,6 +19,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@ui-sdk/vue/tooltip";
+import { ref } from "vue";
 
 const props = withDefaults(
   defineProps<{
@@ -57,6 +58,9 @@ const choose = (next: string | null, details: ChangeDetails) => {
   }
 };
 
+// The menu opens against the whole row, as wide as it, not against the trigger at its end.
+const row = ref<HTMLElement>();
+
 /** A glyph, drawn at its slot's size. */
 const GlyphOf = (attrs: { glyph: Glyph }) =>
   iconVNode(attrs.glyph, { size: "100%" });
@@ -66,6 +70,7 @@ const GlyphOf = (attrs: { glyph: Glyph }) =>
   <!-- The row holds the name, its hint and the trigger, whose box reaches over the row: a press anywhere opens the menu. -->
   <div
     data-slot="select-field"
+    ref="row"
     :data-disabled="disabled ? '' : undefined"
     :data-size="size"
   >
@@ -99,7 +104,7 @@ const GlyphOf = (attrs: { glyph: Glyph }) =>
           <span data-slot="select-field-icon"><Arrows /></span>
         </span>
       </SelectTrigger>
-      <SelectContent data-part="select-field">
+      <SelectContent data-part="select-field" :anchor="row">
         <SelectGroup>
           <SelectItem
             v-for="option in options"

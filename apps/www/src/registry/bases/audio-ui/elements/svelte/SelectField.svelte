@@ -60,6 +60,9 @@ const choose = (next: string | null, details: ChangeDetails) => {
   }
 };
 
+// The menu opens against the whole row, as wide as it, not against the trigger at its end.
+let row = $state<HTMLElement>();
+
 // A glyph drawn into the slot that holds it, at its size.
 const glyph = (shape: Glyph) => (slot: HTMLElement) => {
   slot.replaceChildren(iconElement(shape, { size: "100%" }));
@@ -108,7 +111,7 @@ const glyph = (shape: Glyph) => (slot: HTMLElement) => {
         ></span>
       </span>
     </SelectTrigger>
-    <SelectContent data-part="select-field">
+    <SelectContent anchor={row} data-part="select-field">
       <SelectGroup>
         {#each options as option (option.value)}
           <SelectItem value={option.value}>

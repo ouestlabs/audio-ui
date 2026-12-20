@@ -7,7 +7,7 @@ import {
   type SelectValueChangeReason,
 } from "@ui-sdk/react/select";
 import { cva, type VariantProps } from "class-variance-authority";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Select,
   SelectContent,
@@ -82,6 +82,8 @@ export function SelectField<Value extends string = string>({
 }: SelectFieldProps<Value>) {
   // The select writes the value it has from its items, the menu shut.
   const items = useMemo(() => [...options], [options]);
+  // The menu opens against the whole row, as wide as it, not against the trigger at its end.
+  const [row, setRow] = useState<HTMLDivElement | null>(null);
   // A select is never left with none chosen by a hand: what it reports is a value.
   const choose = useCallback(
     (next: Value | null, details: ChangeDetails<SelectValueChangeReason>) => {
@@ -97,6 +99,7 @@ export function SelectField<Value extends string = string>({
       className={cn(selectFieldVariants({ size }), className)}
       data-disabled={disabled ? "" : undefined}
       data-part="select-field"
+      ref={setRow}
     >
       <span aria-hidden="true" className="cn-setting-field-label">
         {icon ? (
@@ -137,7 +140,7 @@ export function SelectField<Value extends string = string>({
             />
           </span>
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent anchor={row}>
           <SelectGroup>
             {options.map((option) => (
               <SelectItem key={option.value} value={option.value}>
