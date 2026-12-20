@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "audiojs:build": "bash scripts/audiojs.sh",
     "build": "vite build",
     "dev": "vite dev --port 3100",
     "preview": "vite preview",

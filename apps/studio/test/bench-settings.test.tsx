@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
 import { Suspense } from "react";
 import { experiments } from "@/lab/experiments";
@@ -8,10 +8,16 @@ import type { Experiment, Settings } from "@/lab/types";
 
 const agent = createAgent();
 
-async function settle() {
+/** The bench drawn: the audio editor once audio.js has made its sound, its waveform on the page. */
+async function settle(id: string) {
   await act(async () => {
     await wait(5);
   });
+  if (id === "audio-editor") {
+    await waitFor(() =>
+      expect(seen().some(({ label }) => label === "Song")).toBe(true)
+    );
+  }
 }
 
 const noChange = () => true;
@@ -57,13 +63,13 @@ describe("a bench whose setting turns on while it is shown", () => {
   for (const { experiment, id, key } of cases) {
     it(`reads the same as one that starts with it: ${id}, ${key}`, async () => {
       mount(experiment, { [key]: true });
-      await settle();
+      await settle(id);
       const fresh = seen();
       cleanup();
       const change = mount(experiment, {});
-      await settle();
+      await settle(id);
       change({ [key]: true });
-      await settle();
+      await settle(id);
       expect(seen()).toStrictEqual(fresh);
     });
   }

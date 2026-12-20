@@ -2,10 +2,7 @@ import { createApp, defineComponent, h, ref } from "vue";
 import { Transport as VueTransport } from "@/lab/look/transport.vue";
 import "@/lab/look/transport.web";
 import type { TransportLoop } from "@/components/audio-ui/transport/core";
-import {
-  type LoopStore,
-  TEMPO,
-} from "@/lab/experiments/audio-editor/audio-editor.loop";
+import { type LoopStore, TEMPO } from "@/lib/audio-editor";
 import type { Player } from "@/lib/models/player";
 
 /** What the transport's record button starts and stops: a take at the playhead, taken from the microphone. */

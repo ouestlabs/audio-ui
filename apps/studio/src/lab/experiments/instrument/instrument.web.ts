@@ -27,10 +27,7 @@ import {
   FILTER_PAD_CLASS,
   FILTER_PAD_HEIGHT,
   FILTER_VALUES_CLASS,
-  type FilterPad,
   FOLDED_CLASS,
-  filterResponse,
-  followInstrument,
   GROUP_CLASS,
   GROUP_ROW_CLASS,
   GROUP_TITLE_CLASS,
@@ -39,26 +36,17 @@ import {
   INSTRUMENT_ITEM_CLASS,
   INSTRUMENT_MENU_CLASS,
   INSTRUMENT_TRIGGER_CLASS,
-  INSTRUMENTS,
   KBD_CLASS,
   KEYBOARD_CLASS,
   MORE_LABEL,
-  movesOf,
   PANEL_AREA_CLASS,
   PANEL_CLASS,
-  type Playing,
   PRESET_NAME_CLASS,
-  RESPONSE_AXES,
   RESPONSE_CLASSES,
   RESPONSE_FRAME_CLASS,
-  RESPONSE_GRID,
-  type Section,
-  type Synth,
-  type Synths,
-  sectionsOf,
   TITLE_GLYPH_CLASS,
   TOGGLE_CONTROL_CLASS,
-} from "@/lab/experiments/instrument/instrument.model";
+} from "@/lab/experiments/instrument/instrument.look";
 import {
   knobControl,
   volumeControl,
@@ -68,6 +56,20 @@ import {
   CONTROL_LABEL_CLASS,
   shortLabel,
 } from "@/lab/experiments/panel-look";
+import {
+  type FilterPad,
+  filterResponse,
+  followInstrument,
+  INSTRUMENTS,
+  movesOf,
+  type Playing,
+  RESPONSE_AXES,
+  RESPONSE_GRID,
+  type Section,
+  type Synth,
+  type Synths,
+  sectionsOf,
+} from "@/lib/instrument-controls";
 import type { DeviceEnvelope } from "@/lib/models/device/envelope";
 import type { Parameter } from "@/lib/models/parameter";
 import type { Levels } from "@/lib/models/signal/levels";

@@ -13,6 +13,7 @@ import {
   wear,
 } from "@/lab/experiments/audio-editor/audio-editor.picture";
 import { useNoteRoll } from "@/lab/experiments/note-roll.vue";
+import { WAVEFORM_PAINT } from "@/lab/look/waveform-paint";
 import type { ClipEditor } from "@/lib/clip-editor";
 import { CLIP_EDGE_LABELS, editorPropsOf, placeIn } from "@/lib/clip-editor";
 import {
@@ -118,6 +119,7 @@ function soundOf(models: Models, position: ReturnType<typeof clipPositionOf>) {
       guides: editor.guides.get(),
       largeStep: sound.steps.large,
       notes: editor.notes(),
+      paint: WAVEFORM_PAINT,
       onRegionChange: (
         value: readonly [number, number],
         details: { reason?: string; region?: string }

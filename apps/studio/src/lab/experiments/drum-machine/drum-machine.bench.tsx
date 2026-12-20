@@ -19,37 +19,26 @@ import { Sequencer } from "@/components/audio-ui/sequencer";
 import { TransportBar } from "@/components/audio-ui/transport-bar";
 import { getAgent } from "@/lab/agent/bridge";
 import {
-  BEAT_IDS,
-  choosePadsStruck,
-  createKit,
   FIELD_AREA_CLASS,
   GRID_AREA_CLASS,
   GRID_CLASS,
-  KIT,
-  KIT_IDS,
-  type Kit,
   PAD_CLASS,
-  PAD_COLUMNS,
   PAD_GRID_CLASS,
   PAD_GROUP_CLASS,
-  PAD_KEYS,
   PAD_PANEL_CLASS,
-  PADS,
   PADS_AREA_CLASS,
   PADS_CLASS,
   PATTERN_HEAD_CLASS,
-  type PadSound,
-  panelOf,
-  playheadOf,
-  recordedStepsOf,
-  rowOf,
   TRANSPORT_AREA_CLASS,
-} from "@/lab/experiments/drum-machine/drum-machine.model";
+} from "@/lab/experiments/drum-machine/drum-machine.look";
 import {
-  createKitSound,
-  followPadSounds,
-  playPattern,
-} from "@/lab/experiments/drum-machine/drum-machine.sound";
+  BEAT_IDS,
+  chooseLength,
+  KIT_IDS,
+  LENGTHS_LABEL,
+  PAD_KEYS,
+  rowOf,
+} from "@/lab/experiments/drum-machine/drum-machine.model";
 import { Mounted } from "@/lab/experiments/mounted";
 import { useKeyboardLayout } from "@/lab/experiments/use-keyboard-layout";
 import { useMidiDevices } from "@/lab/experiments/use-midi-devices";
@@ -61,20 +50,33 @@ import {
 } from "@/lab/look/segmented-control";
 import type { BenchProps } from "@/lab/types";
 import {
+  choosePadsStruck,
+  createKit,
+  type Kit,
+  LENGTHS,
+  PAD_COLUMNS,
+  PADS,
+  panelOf,
+  playheadOf,
+  type RowControls,
+  recordedStepsOf,
+} from "@/lib/drum-machine";
+import {
+  createKitSound,
+  followRows,
+  playPattern,
+} from "@/lib/drum-machine-sound";
+import {
   bindTransportKeys,
   transportSwitchKeys,
 } from "@/lib/models/arrangement/transport-keys";
 import { followChoice, type Parameter } from "@/lib/models/parameter";
-import {
-  useChoice,
-  useParameter,
-  useSequence,
-  useTrigger,
-} from "@/lib/models/react";
+import { useParameter, useSequence, useTrigger } from "@/lib/models/react";
 import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
 import { bindPadKeys, padKeyLetters } from "@/lib/models/trigger/computer-keys";
 import { bindMidiKeys } from "@/lib/models/trigger/midi-keys";
 import { sayNotes } from "@/lib/models/trigger/said";
+import { webAudio } from "@/lib/web-audio";
 
 /** The pad chosen, as a view follows it. */
 function useChosen(chosen: Parameter) {
@@ -148,7 +150,7 @@ function Pads({
 function PadControls({
   levels,
   sound,
-}: Pick<Kit, "levels"> & { sound: PadSound }) {
+}: Pick<Kit, "levels"> & { sound: RowControls }) {
   const groups = useMemo(() => panelOf(sound), [sound]);
   return (
     <div
@@ -187,36 +189,51 @@ function PadControls({
 /** The panel of the pad chosen, under the pads. */
 function PadPanel({
   chosen,
+  controlsOf,
   levels,
-  sounds,
-}: Pick<Kit, "chosen" | "levels" | "sounds">) {
+}: Pick<Kit, "chosen" | "controlsOf" | "levels">) {
   const picked = String(useChosen(chosen));
-  const sound = sounds.get(picked);
+  const sound = controlsOf(picked);
   return sound ? (
     <PadControls key={picked} levels={levels} sound={sound} />
   ) : null;
 }
 
-/** The pattern's head over the grid, as in Vue and on the web: its length, 16 or 32 steps, its swing, and the velocity the computer's keys strike at. */
+/** The pattern's head over the grid, as in Vue and on the web: its length, the lengths at hand, its swing, and the velocity the computer's keys strike at. */
 function PatternHead({
   length,
   swing,
   velocity,
 }: Pick<Kit, "length" | "swing" | "velocity">) {
-  const { options, segmented } = useChoice(length);
+  const { field: lengthField } = useParameter(length);
   const { field: swingField } = useParameter(swing);
   const { field: velocityField } = useParameter(velocity);
+  const chooseAtHand = useCallback(
+    (
+      value: string | null,
+      details: { cancel: () => void; reason: string; source?: string }
+    ) => {
+      if (!chooseLength(length, value, details)) {
+        details.cancel();
+      }
+    },
+    [length]
+  );
   return (
     <div className={PATTERN_HEAD_CLASS}>
-      <SegmentedControl {...segmented}>
+      <div className={FIELD_AREA_CLASS} data-agent-hidden>
+        <ParameterField {...lengthField} />
+      </div>
+      <SegmentedControl
+        aria-label={LENGTHS_LABEL}
+        data-agent-hidden=""
+        onValueChange={chooseAtHand}
+        value={String(lengthField.value)}
+      >
         <SegmentedControlIndicator />
-        {options.map((option) => (
-          <SegmentedControlItem
-            dir="auto"
-            key={String(option.value)}
-            value={String(option.value)}
-          >
-            {option.label}
+        {LENGTHS.map((each) => (
+          <SegmentedControlItem dir="auto" key={each} value={String(each)}>
+            {each}
           </SegmentedControlItem>
         ))}
       </SegmentedControl>
@@ -261,13 +278,13 @@ function Views({
 }: Pick<
   Kit,
   | "chosen"
+  | "controlsOf"
   | "length"
   | "levels"
   | "meter"
   | "pads"
   | "pattern"
   | "recording"
-  | "sounds"
   | "swing"
   | "transport"
   | "velocity"
@@ -276,13 +293,13 @@ function Views({
 }) {
   const {
     chosen,
+    controlsOf,
     length,
     levels,
     meter,
     pads,
     pattern,
     recording,
-    sounds,
     swing,
     transport,
     velocity,
@@ -295,14 +312,18 @@ function Views({
     }
     const stops = [
       bindTransportKeys(element, { meter, recording, transport }),
-      bindRecordingSteps(element, recording, recordedStepsOf(pattern)),
+      bindRecordingSteps(
+        element,
+        recording,
+        recordedStepsOf({ pads, pattern })
+      ),
     ];
     return () => {
       for (const stop of stops) {
         stop();
       }
     };
-  }, [meter, pattern, recording, transport]);
+  }, [meter, pads, pattern, recording, transport]);
   return (
     <div className="flex h-full" ref={panel}>
       <div className={PADS_AREA_CLASS}>
@@ -314,7 +335,7 @@ function Views({
             velocity={velocity}
           />
         </div>
-        <PadPanel chosen={chosen} levels={levels} sounds={sounds} />
+        <PadPanel chosen={chosen} controlsOf={controlsOf} levels={levels} />
       </div>
       <div className={GRID_AREA_CLASS}>
         <PatternHead length={length} swing={swing} velocity={velocity} />
@@ -351,6 +372,7 @@ export function DrumMachineBench({
   const {
     beatPreset,
     chosen,
+    controlsOf,
     history,
     kitPreset,
     length,
@@ -359,13 +381,19 @@ export function DrumMachineBench({
     pads,
     pattern,
     recording,
-    sounds,
     swing,
     transport,
     velocity,
   } = kit;
   const layout = useKeyboardLayout();
-  const sound = useMemo(() => createKitSound(KIT, levels), [levels]);
+  const sound = useMemo(
+    () =>
+      createKitSound(kit.rack(), {
+        context: () => webAudio.getContext(),
+        levels: kit.levels,
+      }),
+    [kit]
+  );
   useEffect(() => () => sound.dispose(), [sound]);
   useEffect(() => () => recording.destroy(), [recording]);
   // The link's kit and beat, loaded once they change there; one chosen by the agent, or an undo, written there in turn.
@@ -406,7 +434,7 @@ export function DrumMachineBench({
   useEffect(() => pads.onNote(sound.play), [pads, sound]);
   // What the agent strikes said to a screen reader, the pads struck together at once.
   useEffect(() => sayNotes(pads), [pads]);
-  useEffect(() => followPadSounds(sound, sounds), [sound, sounds]);
+  useEffect(() => followRows(sound, kit), [kit, sound]);
   useEffect(
     () =>
       followChoice(chosen, (id) => {
@@ -447,7 +475,7 @@ export function DrumMachineBench({
       agent.register(levels),
       // The panel and the controls of the pad chosen, as it is chosen: the next step of the same call reaches them.
       followChoice(chosen, (id) => {
-        const padSound = sounds.get(id);
+        const padSound = controlsOf(id);
         if (!padSound) {
           return;
         }
@@ -468,11 +496,15 @@ export function DrumMachineBench({
       beatPreset.guard((_, details) => tell(details)),
       length.guard((_, details) => tell(details)),
       swing.guard((_, details) => tell(details)),
-      ...[...sounds.values()].flatMap(({ controls, pan }) =>
-        [...controls.parameters, pan].map((parameter) =>
-          parameter.guard((_, details) => tell(details))
-        )
-      ),
+      // Each pad's, whoever is chosen: its controls are made as they are asked for, and kept.
+      ...PADS.pads.flatMap(({ id }) => {
+        const padSound = controlsOf(id);
+        return padSound
+          ? [...padSound.controls.parameters, padSound.pan].map((parameter) =>
+              parameter.guard((_, details) => tell(details))
+            )
+          : [];
+      }),
     ];
     return () => {
       transport.stop();
@@ -483,6 +515,7 @@ export function DrumMachineBench({
   }, [
     beatPreset,
     chosen,
+    controlsOf,
     kitPreset,
     length,
     levels,
@@ -490,7 +523,6 @@ export function DrumMachineBench({
     pads,
     pattern,
     recording,
-    sounds,
     swing,
     transport,
     velocity,
@@ -539,6 +571,7 @@ export function DrumMachineBench({
   let views = (
     <Views
       chosen={chosen}
+      controlsOf={controlsOf}
       layout={layout}
       length={length}
       levels={levels}
@@ -546,7 +579,6 @@ export function DrumMachineBench({
       pads={pads}
       pattern={pattern}
       recording={recording}
-      sounds={sounds}
       swing={swing}
       transport={transport}
       velocity={velocity}

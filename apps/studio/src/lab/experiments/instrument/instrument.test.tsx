@@ -1841,125 +1841,81 @@ describe.each([
 );
 
 describe("the Instrument's code", () => {
-  it("follows the settings", () => {
-    expect(instrument.code({})).toContain("<Piano {...piano} />");
-    expect(instrument.code({})).toContain("bindComputerKeys(panel.current");
-    expect(instrument.code({})).toContain("bindSustain(keys, hold");
-    expect(instrument.code({})).toContain("sayNotes(keys);");
-    expect(instrument.code({})).toContain(
-      "synth.subscribe((state) => engine.update(state));"
+  const playsOrgan = { "instrument.organ": true };
+
+  it("plays the five instruments from the registry's controls and sound", () => {
+    const code = instrument.code({});
+    expect(code).toContain(
+      "const { hold, instrument, keys, octave, velocity } = createPlaying();"
     );
-    expect(instrument.code({})).toContain("history.track(control);");
-    expect(instrument.code({})).toContain(
-      "const { knob } = useChoice(control);"
+    expect(code).toContain('createSynths(undefined, "poly-synth");');
+    expect(code).toContain(
+      "createInstrumentSound(levels, () => webAudio.getContext());"
     );
-    expect(instrument.code({})).toContain(
-      "// The controls in no group, before the groups: Chorus."
+    expect(code).toContain("bindSustain(keys, hold, sound.play);");
+    expect(code).toContain("sayNotes(keys);");
+    expect(code).toContain("return synth.controls.subscribe(sound.update);");
+    expect(code).toContain("<InstrumentPanel levels={levels} synth={synth} />");
+    expect(code).toContain("<HistoryButtons history={synth.history} />");
+    expect(code).toContain("<Piano {...piano} />");
+    expect(code).toContain("bindComputerKeys(panel.current");
+  });
+
+  it("starts at the instrument and the preset the settings choose", () => {
+    expect(instrument.code({ "preset.Organ": true })).toContain(
+      'createSynths(undefined, "poly-synth", "Organ");'
     );
-    expect(instrument.code({})).toContain("<Knob {...knob} editableValue />");
-    expect(instrument.code({})).toContain(
-      "const { values, ...pad } = useXY(cutoff, resonance, history);"
+    expect(instrument.code(playsOrgan)).toContain(
+      'createPlaying(undefined, "organ");'
     );
-    expect(instrument.code({})).toContain(
-      '<XYPad {...pad} valueDisplay="hidden" />'
+    expect(instrument.code({ ...playsOrgan, "preset.Jazz": true })).toContain(
+      'createSynths(undefined, "organ", "Jazz");'
     );
-    expect(instrument.code({})).toContain(
-      "const envelope = createDeviceEnvelope({"
+  });
+
+  it("asks and refuses as the settings do", () => {
+    expect(instrument.code({})).not.toContain("guard");
+    expect(instrument.code({ cancel: true })).toContain("details.cancel();");
+    const asking = instrument.code({ confirm: true });
+    expect(asking).toContain('createPlaying("Plays and sets the synth");');
+    expect(asking).toContain(
+      'createSynths("Plays and sets the synth", "poly-synth");'
     );
-    expect(instrument.code({})).toContain(
-      "<Envelope {...useEnvelope(envelope, history)} />"
-    );
-    expect(instrument.code({ web: true })).toContain(
-      'bindEnvelope(document.querySelector("audio-ui-envelope"), envelope, history);'
-    );
-    expect(instrument.code({ web: true })).toContain(
-      'bindTrigger(document.querySelector("audio-ui-piano"), keys);'
-    );
-    expect(instrument.code({})).toContain(
-      'const levels = createLevels({ id: "output", label: "Output level" });'
-    );
-    expect(instrument.code({})).toContain("levels.listen(engine.output);");
-    expect(instrument.code({})).toContain(
-      "<Meter aria-label={levels.label} max={0} min={-60} source={levels.source} warnThreshold={-6} />"
-    );
-    expect(instrument.code({})).toContain(
-      '{group.parameters.includes(synth.parameter("volume")) ? <OutputMeter /> : null}'
-    );
-    expect(instrument.code({ web: true })).toContain(
-      'document.querySelector("audio-ui-meter").source = levels.source;'
-    );
-    expect(instrument.code({ web: true })).not.toContain("audio-ui-fader");
-    expect(instrument.code({ offscreen: true })).toContain(
-      "levels.listen(engine.output);"
-    );
-    expect(instrument.code({ web: true })).toContain(
-      'bindToggle(document.querySelector("#hold"), hold);'
-    );
-    expect(instrument.code({ web: true })).toContain(
-      'bindParameter(knob, synth.parameter(knob.dataset.choice), "travel");'
-    );
-    expect(instrument.code({ web: true })).toContain(
-      "bindParameter(knob, synth.parameter(knob.dataset.control));"
-    );
-    expect(instrument.code({ web: true })).toContain(
-      'bindXY(document.querySelector("audio-ui-xypad"), cutoff, resonance, history);'
-    );
+  });
+
+  it("plays from the MIDI devices the settings name", () => {
+    expect(instrument.code({})).not.toContain("createMidiInput");
     expect(instrument.code({ "midi.all": true })).toContain(
       "bindMidiKeys(midi, { hold, trigger: keys });"
     );
     expect(instrument.code({ "midi.Pads%2C 2": true })).toContain(
       'bindMidiKeys(midi, { device: "Pads, 2", hold, trigger: keys });'
     );
-    expect(instrument.code({ cancel: true })).toContain("details.cancel();");
-    expect(instrument.code({})).toContain(
-      "const presets = createDevicePresets(synth, POLY_SYNTH_PRESETS, { history });"
+  });
+
+  it("binds the custom elements to the same models on the web", () => {
+    const code = instrument.code({ web: true });
+    expect(code).toContain("sectionsOf(synth).map((section) => {");
+    expect(code).toContain("bindEnvelope(element, envelope, history)");
+    expect(code).toContain("bindXY(pad, cutoff, resonance, history)");
+    expect(code).toContain('bindParameter(fader, parameter, "travel")');
+    expect(code).toContain("bindToggle(toggle, parameter)");
+    expect(code).toContain("source: levels.source");
+    expect(code).toContain(
+      'bindToggle(document.querySelector("#hold"), hold);'
     );
-    expect(instrument.code({ "preset.Organ": true })).toContain(
-      'createDeviceControls(polySynthDevice, { state: polySynthPreset("Organ") });'
+    expect(code).toContain(
+      'bindTrigger(document.querySelector("audio-ui-piano"), keys);'
     );
-    expect(instrument.code({ "preset.Organ": true })).toContain(
-      'createDevicePresets(synth, POLY_SYNTH_PRESETS, { history, value: "Organ" });'
-    );
-    const organ = { "instrument.organ": true };
-    expect(instrument.code(organ)).toContain(
-      "const synth = createDeviceControls(organDevice);"
-    );
-    expect(instrument.code(organ)).toContain(
-      "createDevicePresets(synth, ORGAN_PRESETS, { history });"
-    );
-    expect(instrument.code(organ)).toContain(
-      "const drawbars = ORGAN_DRAWBARS.map(({ id }) => synth.parameter(id));"
-    );
-    expect(instrument.code(organ)).toContain(
-      "<FaderControl control={each} key={each.id} />"
-    );
-    expect(instrument.code(organ)).toContain(
-      "return <ToggleControl control={control} />;"
-    );
-    expect(instrument.code(organ)).not.toContain("useXY");
-    expect(instrument.code(organ)).not.toContain("createDeviceEnvelope");
-    expect(instrument.code({ ...organ, "preset.Jazz": true })).toContain(
-      'createDeviceControls(organDevice, { state: organPreset("Jazz") });'
-    );
-    expect(instrument.code({ ...organ, web: true })).toContain(
-      'bindParameter(fader, synth.parameter(fader.dataset.drawbar), "travel");'
-    );
-    expect(instrument.code({ ...organ, web: true })).toContain(
-      "bindToggle(button, synth.parameter(button.dataset.toggle));"
-    );
-    expect(instrument.code({ "instrument.tape-keys": true })).not.toContain(
-      "createDevicePresets"
-    );
-    expect(instrument.code({ "instrument.tape-keys": true })).toContain(
-      "// The controls in no group, before the groups: Track."
-    );
-    expect(instrument.code({ offscreen: true })).toContain("return null;");
-    expect(instrument.code({ offscreen: true })).not.toContain("useParameter");
-    expect(instrument.code({ offscreen: true })).not.toContain(
-      "biquadResponse"
-    );
-    expect(instrument.code({ offscreen: true })).not.toContain(
-      "createDeviceEnvelope"
-    );
+    expect(code).not.toContain("@ui-sdk/react");
+  });
+
+  it("keeps the sound and the agent with no view", () => {
+    const code = instrument.code({ offscreen: true });
+    expect(code).toContain("return null;");
+    expect(code).toContain("createInstrumentSound(levels");
+    expect(code).toContain("agent.register(model)");
+    expect(code).not.toContain("useParameter");
+    expect(code).not.toContain("bindComputerKeys");
   });
 });

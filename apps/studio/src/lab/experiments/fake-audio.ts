@@ -1,7 +1,9 @@
+import { webAudio } from "@/lib/web-audio";
+
 /** A call made on a param of the stand-in: the method's name, then its arguments. */
 type ParamCall = [string, ...unknown[]];
 
-/** What an AudioParam of the stand-in takes: anything, as itself, each call written in `log`. */
+/** What an AudioParam of the stand-in takes: anything, as itself, each call written in `log`, a value set at once as `value`. */
 function fakeParam(log: ParamCall[]) {
   const called =
     (name: string) =>
@@ -9,6 +11,7 @@ function fakeParam(log: ParamCall[]) {
       log.push([name, ...args]);
       return param;
     };
+  let value = 0;
   const param = {
     cancelAndHoldAtTime: called("cancelAndHoldAtTime"),
     cancelScheduledValues: called("cancelScheduledValues"),
@@ -16,7 +19,13 @@ function fakeParam(log: ParamCall[]) {
     linearRampToValueAtTime: called("linearRampToValueAtTime"),
     setTargetAtTime: called("setTargetAtTime"),
     setValueAtTime: called("setValueAtTime"),
-    value: 0,
+    get value() {
+      return value;
+    },
+    set value(next: number) {
+      value = next;
+      log.push(["value", next]);
+    },
   };
   return param;
 }
@@ -24,8 +33,9 @@ function fakeParam(log: ParamCall[]) {
 /**
  * The page's audio in a test, which has none: a stand-in whose nodes take
  * whatever the synth asks of them, its analysers giving the samples `heard`
- * holds, the left channel's first. Gives how to take it away, and counts
- * of what it was asked.
+ * holds, the left channel's first. It is the context `webAudio` gives too,
+ * which keeps the one it made for as long as the page is: a test's own ends
+ * with it. Gives how to take it away, and counts of what it was asked.
  */
 export function fakeAudio() {
   const heard = [0, 0];
@@ -138,10 +148,14 @@ export function fakeAudio() {
   }
   const before = globalThis.AudioContext;
   globalThis.AudioContext = FakeAudioContext as unknown as typeof AudioContext;
+  const context = new AudioContext();
+  webAudio.getContext = () => context;
   return {
     heard,
     remove: () => {
       globalThis.AudioContext = before;
+      // The one of its class again.
+      Reflect.deleteProperty(webAudio, "getContext");
     },
     /** The calls made on any param with the method `name`, each its arguments. */
     calls: (name: string) =>

@@ -16,15 +16,15 @@ import {
   waveSettings,
 } from "@/lab/experiments/audio-editor/audio-editor.look";
 import {
-  SCRUB_CHOICES,
-  SCRUB_METHODS,
-} from "@/lab/experiments/audio-editor/audio-editor.scrub";
+  choicesOf,
+  valuesOf,
+} from "@/lab/experiments/audio-editor/audio-editor.model";
 import { choose } from "@/lab/lib/search";
 import type { Experiment } from "@/lab/types";
+import { EDIT_HEARD, GUIDES, SOUND_HELD, VIEW } from "@/lib/audio-editor";
 
 /** The sound alone, with no tracks. */
 const alone = { tracks: false };
-const VIEWS = ["wave", "spectrogram", "notes"] as const;
 
 export const audioEditor: Experiment = {
   Bench: lazy(async () => {
@@ -50,11 +50,7 @@ export const audioEditor: Experiment = {
       icon: scope,
       key: "view",
       label: "view",
-      options: [
-        { label: "Wave", value: "wave" },
-        { label: "Spectrogram", value: "spectrogram" },
-        { label: "Notes", value: "notes" },
-      ],
+      options: choicesOf(VIEW),
     },
     {
       description:
@@ -79,10 +75,7 @@ export const audioEditor: Experiment = {
       icon: scrub,
       key: "scrub",
       label: "sound held",
-      options: SCRUB_CHOICES.map((value) => ({
-        label: value === "off" ? "Off" : SCRUB_METHODS[value],
-        value,
-      })),
+      options: choicesOf(SOUND_HELD),
     },
     {
       description:
@@ -90,10 +83,7 @@ export const audioEditor: Experiment = {
       icon: headphones,
       key: "audition",
       label: "edit heard",
-      options: [
-        { label: "As it goes", value: "on" },
-        { label: "Once made", value: "off" },
-      ],
+      options: choicesOf(EDIT_HEARD),
     },
     {
       description:
@@ -101,11 +91,7 @@ export const audioEditor: Experiment = {
       icon: measure,
       key: "guides",
       label: "guides",
-      options: [
-        { label: "An agent's", value: "agent" },
-        { label: "Every edit's", value: "every" },
-        { label: "Off", value: "off" },
-      ],
+      options: choicesOf(GUIDES),
     },
     {
       description:
@@ -165,7 +151,7 @@ export const audioEditor: Experiment = {
     {
       description: "The notes view, and the first two seconds a fifth higher.",
       label: "Up a fifth",
-      settings: { tracks: false, ...choose("view", VIEWS, "notes") },
+      settings: { tracks: false, ...choose("view", valuesOf(VIEW), "notes") },
       steps: [
         { action: "setSelection", args: [[0, 2]], ref: "Song" },
         { action: "pitch", args: [7], ref: "Song" },
@@ -179,7 +165,29 @@ export const audioEditor: Experiment = {
       steps: [
         { action: "setSelection", args: [[5, 6]], ref: "Song" },
         { action: "gain", args: [3], ref: "Song" },
-        { action: "point", args: [0], ref: "Script" },
+        { action: "point", args: [0], ref: "Steps" },
+      ],
+    },
+    {
+      description:
+        "The agent writes the script itself: it adds a call of audio.js, then sets its argument, each a step of undo.",
+      label: "Write the script",
+      settings: alone,
+      steps: [
+        { action: "add", args: ["trim(-40)"], ref: "Script" },
+        { action: "add", args: ["gain(-3)"], ref: "Script" },
+        { action: "set", args: [1, 0, -6], ref: "Script" },
+      ],
+    },
+    {
+      description:
+        "Heard up to the script's first step, the one after it faint; the last one shown hears all of it again.",
+      label: "Hear it up to a step",
+      settings: alone,
+      steps: [
+        { action: "add", args: ["reverse()"], ref: "Script" },
+        { action: "add", args: ["fade(2)"], ref: "Script" },
+        { action: "show", args: [0], ref: "Script" },
       ],
     },
     {
@@ -218,9 +226,10 @@ export const audioEditor: Experiment = {
   id: "audio-editor",
   name: "Audio editor",
   notes: [
-    "An audio editor over a real sound: audio.js's engine plays one of its samples and draws its waveform, and a transport bar plays, pauses, loops and seeks it.",
-    "The bar reads a Player (a subset of the media element), so a native audio element, audio-sound or an engine of your own fit it, in React, Vue and as custom elements.",
-    "Select a stretch of the sound: its corners fade it, dragged in, or crossfade over what they go through, dragged out; the pill between them sets its level. Drag the selection itself to move its audio: it goes in where it lands, with mod over what is there, with Alt as a copy. Hold Alt and drag the selection's end to change its length: an Alt-click there goes from stretch to speed to trim. Hold mod and drag one of the cues that show to stretch the sound either side of it. With the gain line on, a press on it puts a point, a drag moves it, and a double-click takes it off. audio.js makes each edit, and mod+Z takes it back. Delete takes out what is selected, K keeps it alone, and mod+C, mod+X and mod+V copy, cut and paste it at the caret, in another track too.",
-    "Space plays and pauses, Home goes back to the start. Run `bun run audiojs:build` once for audio.js's engine; without it a silent player stands in.",
+    "An audio editor over a real sound: audio.js makes it from a script, plays it and draws its waveform, and a transport bar plays, pauses, loops, records and seeks it.",
+    "The sound is the registry's `audio-editor-sound`, and what it is made of `audio-editor` and `script-document`: React, Vue and the custom elements draw the same one. The bar reads a Player (a subset of the media element), so a native audio element or an engine of your own fit it too.",
+    "Each edit is a step of the script, shown under the sound: pointed at, its marks are over it. An agent writes the script through its own model, Script: it adds a call, sets an argument, moves a step, turns it off, or hears the sound up to it. Undo and redo take every change in its turn, the markers' and the cues' among them, and what the agent did goes back alone.",
+    "Select a stretch of the sound: its corners fade it, dragged in, or crossfade over what they go through, dragged out; the pill between them sets its level. Drag the selection itself to move its audio: it goes in where it lands, with mod over what is there, with Alt as a copy. Hold Alt and drag the selection's end to change its length: an Alt-click there goes from stretch to speed to trim. Hold mod and drag one of the cues that show to stretch the sound either side of it. With the gain line on, a press on it puts a point, a drag moves it, and a double-click takes it off. Delete takes out what is selected, K keeps it alone, and mod+C, mod+X and mod+V copy, cut and paste it at the caret, in another track too.",
+    "Space plays and pauses, Home goes back to the start.",
   ],
 };

@@ -16,25 +16,22 @@ import {
   FIELD_AREA_CLASS,
   GRID_AREA_CLASS,
   GRID_CLASS,
-  type Kit,
   PAD_CLASS,
-  PAD_COLUMNS,
   PAD_GRID_CLASS,
   PAD_GROUP_CLASS,
-  PAD_KEYS,
   PAD_PANEL_CLASS,
-  PADS,
   PADS_AREA_CLASS,
   PADS_CLASS,
   PATTERN_HEAD_CLASS,
-  type PadSound,
-  panelOf,
-  playheadOf,
-  recordedStepsOf,
-  rowOf,
   SEGMENT_CLASS,
   SEGMENT_INDICATOR_CLASS,
   TRANSPORT_AREA_CLASS,
+} from "@/lab/experiments/drum-machine/drum-machine.look";
+import {
+  chooseLength,
+  LENGTHS_LABEL,
+  PAD_KEYS,
+  rowOf,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
 import {
   ChoiceControl,
@@ -45,6 +42,16 @@ import { TransportBar } from "@/lab/experiments/transport-bar.vue";
 import { Pad, PadItem } from "@/lab/look/pad.vue";
 import { segmentedControlVariants } from "@/lab/look/segmented-control";
 import { Sequencer } from "@/lab/look/sequencer.vue";
+import {
+  type Kit,
+  LENGTHS,
+  PAD_COLUMNS,
+  PADS,
+  panelOf,
+  playheadOf,
+  type RowControls,
+  recordedStepsOf,
+} from "@/lib/drum-machine";
 import {
   bindTransportKeys,
   transportSwitchKeys,
@@ -57,12 +64,7 @@ import {
   keyboardLayout,
   padKeyLetters,
 } from "@/lib/models/trigger/computer-keys";
-import {
-  useChoice,
-  useParameter,
-  useSequence,
-  useTrigger,
-} from "@/lib/models/vue";
+import { useParameter, useSequence, useTrigger } from "@/lib/models/vue";
 
 /** The bar in Vue, as the React one is: the transport. Returns how to take it away. */
 export function mountDrumMachineBarVue(
@@ -103,7 +105,7 @@ function chosenRef(chosen: Parameter) {
 
 /** A pad's panel, as in React: its Drum Synth's controls by its groups, a knob each, its voice by a detent per drum, then its pan and its volume, the pad's meter beside the volume's dial. */
 const PadControls = defineComponent(
-  (props: { levels: Levels; sound: PadSound }) => {
+  (props: { levels: Levels; sound: RowControls }) => {
     const groups = panelOf(props.sound);
     return () =>
       h(
@@ -142,33 +144,46 @@ const PadControls = defineComponent(
   { name: "PadControls", props: ["levels", "sound"] }
 );
 
-/** The pattern's head over the grid, as in React: its length, 16 or 32 steps, its swing, and the velocity the computer's keys strike at. */
+/** The pattern's head over the grid, as in React: its length, the lengths at hand, its swing, and the velocity the computer's keys strike at. */
 const PatternHead = defineComponent(
   (props: Pick<Kit, "length" | "swing" | "velocity">) => {
-    const { options, segmented } = useChoice(props.length);
+    const lengthProps = useParameter(props.length);
     const swingProps = useParameter(props.swing);
     const velocityProps = useParameter(props.velocity);
     return () =>
       h("div", { class: PATTERN_HEAD_CLASS }, [
+        h("div", { class: FIELD_AREA_CLASS, "data-agent-hidden": "" }, [
+          h(ParameterField, lengthProps.value.field),
+        ]),
         h(
           SegmentedControl,
           {
-            ...segmented.value,
+            "aria-label": LENGTHS_LABEL,
             class: segmentedControlVariants(),
+            "data-agent-hidden": "",
             "data-size": "default",
+            onValueChange: (
+              value: string | null,
+              details: { cancel: () => void; reason: string; source?: string }
+            ) => {
+              if (!chooseLength(props.length, value, details)) {
+                details.cancel();
+              }
+            },
+            value: String(lengthProps.value.field.value),
           },
           () => [
             h(SegmentedControlIndicator, { class: SEGMENT_INDICATOR_CLASS }),
-            ...options.map((option) =>
+            ...LENGTHS.map((each) =>
               h(
                 SegmentedControlItem,
                 {
                   class: SEGMENT_CLASS,
                   dir: "auto",
-                  key: String(option.value),
-                  value: String(option.value),
+                  key: each,
+                  value: String(each),
                 },
-                () => option.label
+                () => String(each)
               )
             ),
           ]
@@ -196,13 +211,13 @@ export function mountDrumMachineVue(
   into: Element,
   {
     chosen,
+    controlsOf,
     length,
     levels,
     meter,
     pads,
     pattern,
     recording,
-    sounds,
     swing,
     transport,
     velocity,
@@ -223,7 +238,7 @@ export function mountDrumMachineVue(
       const letters = computed(() => padKeyLetters(PAD_KEYS, layout.value));
       const playhead = playheadOf(transport);
       return () => {
-        const sound = sounds.get(String(picked.value));
+        const sound = controlsOf(String(picked.value));
         return [
           h("div", { class: PADS_AREA_CLASS }, [
             h("div", { class: PADS_CLASS }, [
@@ -279,7 +294,7 @@ export function mountDrumMachineVue(
   const stops = [
     bindPadKeys(panel, { keys: PAD_KEYS, trigger: pads, velocity }),
     bindTransportKeys(panel, { meter, recording, transport }),
-    bindRecordingSteps(panel, recording, recordedStepsOf(pattern)),
+    bindRecordingSteps(panel, recording, recordedStepsOf({ pads, pattern })),
   ];
   return {
     remove: () => {
