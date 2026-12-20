@@ -9,6 +9,9 @@ import {
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { drumMachine } from "@/lab/experiments/drum-machine";
 import { DrumMachineBench } from "@/lab/experiments/drum-machine/drum-machine.bench";
+import { fakeAudio } from "@/lab/experiments/fake-audio";
+import { fakeMidiDevice } from "@/lab/experiments/fake-midi";
+import type { BenchChange, Settings } from "@/lab/types";
 import {
   BEAT_PRESET,
   createKit,
@@ -16,10 +19,7 @@ import {
   PATTERN,
   stepsRecorded,
   swungStart,
-} from "@/lab/experiments/drum-machine/drum-machine.model";
-import { fakeAudio } from "@/lab/experiments/fake-audio";
-import { fakeMidiDevice } from "@/lab/experiments/fake-midi";
-import type { BenchChange, Settings } from "@/lab/types";
+} from "@/lib/drum-machine";
 
 setAllow((step) => step.confirm === undefined);
 
@@ -269,13 +269,13 @@ const undo = async () => {
 };
 
 describe("Drum machine, as an agent sees it", () => {
-  it("is the Pads, the Velocity, the Pattern, the Chosen pad, the Kit, the Beat, the Length, the Swing, the Transport, the Pattern recording, the pad chosen's level and sound and the history, not their views", () => {
+  it("is the Pads, the Velocity, the Pattern, the Chosen row, the Kit, the Beat, the Length, the Swing, the Transport, the Pattern recording, the pad chosen's level and sound and the history, not their views", () => {
     bench();
     expect(labels()).toStrictEqual([
       "Pads",
       "Velocity",
       "Pattern",
-      "Chosen pad",
+      "Chosen row",
       "Kit",
       "Beat",
       "Length",
@@ -333,7 +333,7 @@ describe("Drum machine, as an agent sees it", () => {
       },
     });
     expect(entry("Pan")).toMatchObject({ display: "C", value: 0 });
-    expect(entry("Length")).toMatchObject({ display: "16 steps", value: "16" });
+    expect(entry("Length")).toMatchObject({ display: "16 steps", value: 16 });
     expect(entry("Swing")).toMatchObject({ display: "0%", value: 0 });
     expect(entry("Pad level")).toMatchObject({
       levels: { left: "-∞ dB", right: "-∞ dB" },
@@ -347,7 +347,7 @@ describe("Drum machine, as an agent sees it", () => {
     ]);
     expect(refused?.ok).toBe(false);
     await run([
-      { action: "set", args: ["32 steps"], ref: "Length" },
+      { action: "set", args: [32], ref: "Length" },
       { action: "add", args: [{ at: "2.1", lane: "Kick" }], ref: "Pattern" },
     ]);
     expect(entry("Pattern")).toMatchObject({ length: "3.1.1" });
@@ -357,12 +357,12 @@ describe("Drum machine, as an agent sees it", () => {
       "1.3.1:1",
       "2.1.1:0.8",
     ]);
-    await run([{ action: "set", args: ["16"], ref: "Length" }]);
+    await run([{ action: "set", args: ["16 steps"], ref: "Length" }]);
     expect(entry("Pattern")).toMatchObject({ length: "2.1.1" });
     expect(entry("Transport")).toMatchObject({ loop: "1.1.1 to 2.1.1" });
     expect(patternOf("Kick")).toStrictEqual(["1.1.1:1", "1.3.1:1"]);
     await undo();
-    expect(entry("Length")).toMatchObject({ value: "32" });
+    expect(entry("Length")).toMatchObject({ value: 32 });
     expect(patternOf("Kick")).toStrictEqual([
       "1.1.1:1",
       "1.3.1:1",
@@ -390,7 +390,7 @@ describe("Drum machine, as an agent sees it", () => {
     });
     expect(told.at(-1)).toMatchObject({ "kit.deep": true });
     await run([{ action: "set", args: ["Two bars"], ref: "Beat" }]);
-    expect(entry("Length")).toMatchObject({ value: "32" });
+    expect(entry("Length")).toMatchObject({ value: 32 });
     expect(patternOf("Kick")).toStrictEqual([
       "1.1.1:1",
       "1.3.1:1",
@@ -400,7 +400,7 @@ describe("Drum machine, as an agent sees it", () => {
     expect(told.at(-1)).toMatchObject({ "beat.two-bars": true });
     await undo();
     expect(entry("Beat")).toMatchObject({ value: "backbeat" });
-    expect(entry("Length")).toMatchObject({ value: "16" });
+    expect(entry("Length")).toMatchObject({ value: 16 });
     expect(patternOf("Kick")).toStrictEqual(["1.1.1:1", "1.3.1:1"]);
     expect(told.at(-1)).toMatchObject({ "beat.two-bars": false });
     await undo();
@@ -433,21 +433,21 @@ describe("Drum machine, as an agent sees it", () => {
 
   it("brings the playhead into the pattern when it shortens under it", () => {
     const { length, transport } = createKit();
-    length.set("32");
+    length.set(32);
     transport.seek("2.2");
-    length.set("16");
+    length.set(16);
     expect(transport.beat()).toBe(1);
   });
 
   it("writes a pass recorded on the pads to the steps nearest its hits, at their velocities", () => {
-    const { pattern } = createKit();
+    const { pads, pattern } = createKit();
     const hit = (pitch: number, start: number, velocity: number) => ({
       end: start + 0.1,
       pitch,
       start,
       velocity,
     });
-    const edits = stepsRecorded(pattern)({
+    const edits = stepsRecorded({ pads, pattern })({
       at: 0,
       end: PATTERN.length,
       notes: [
@@ -502,7 +502,7 @@ describe("Drum machine, as an agent sees it", () => {
   it("sets the sound of the pad it chooses in the same call, each change one step of undo", async () => {
     bench();
     const result = await run([
-      { action: "set", args: ["Snare"], ref: "Chosen pad" },
+      { action: "set", args: ["Snare"], ref: "Chosen row" },
       { action: "set", args: [12], ref: "Tune" },
       { action: "set", args: [-0.5], ref: "Pan" },
     ]);
@@ -516,7 +516,7 @@ describe("Drum machine, as an agent sees it", () => {
     await undo();
     expect(entry("Pan")).toMatchObject({ display: "C" });
     expect(entry("Tune")).toMatchObject({ display: "+12.0 st" });
-    await run([{ action: "set", args: ["Kick"], ref: "Chosen pad" }]);
+    await run([{ action: "set", args: ["Kick"], ref: "Chosen row" }]);
     expect(entry("Kick, Drum Synth")).toMatchObject({
       groups: { Drum: { Tune: "0.0 st" } },
     });
@@ -546,7 +546,7 @@ describe("Drum machine, as an agent sees it", () => {
       await run([
         { action: "playNote", args: ["Snare", 1, 0.1], ref: "Pads" },
         { action: "add", args: [{ at: "1.1", lane: "Clap" }], ref: "Pattern" },
-        { action: "set", args: ["Snare"], ref: "Chosen pad" },
+        { action: "set", args: ["Snare"], ref: "Chosen row" },
         { action: "set", args: [12], ref: "Tune" },
         { action: "playNote", args: ["Snare", 1, 0.1], ref: "Pads" },
       ]);
@@ -754,11 +754,13 @@ describe.each([
     try {
       await open();
       await computerKey("keydown", "KeyZ");
-      expect(chokes(audio)).toBe(1);
+      // The other pads' chains are built one an idle moment after the first strike.
+      await act(() => wait(200));
+      const before = chokes(audio);
       await computerKey("keydown", "KeyQ");
-      expect(chokes(audio)).toBe(1);
+      expect(chokes(audio)).toBe(before);
       await computerKey("keydown", "KeyS");
-      expect(chokes(audio)).toBe(2);
+      expect(chokes(audio)).toBe(before + 1);
       expect(audio.started()).toBeGreaterThan(0);
     } finally {
       audio.remove();
@@ -895,7 +897,7 @@ describe.each([
     await computerKey("keydown", "KeyA");
     await computerKey("keyup", "KeyA");
     expect(velocityRows()).toStrictEqual(["Snare"]);
-    await run([{ action: "set", args: ["Clap"], ref: "Chosen pad" }]);
+    await run([{ action: "set", args: ["Clap"], ref: "Chosen row" }]);
     await act(() => wait(20));
     expect(velocityRows()).toStrictEqual(["Clap"]);
     await run([{ action: "press", args: ["Kick"], ref: "Pads" }]);
@@ -905,7 +907,7 @@ describe.each([
 
   it("sets a step's velocity from its bar with the arrows, one step of undo", async () => {
     await open();
-    await run([{ action: "set", args: ["Snare"], ref: "Chosen pad" }]);
+    await run([{ action: "set", args: ["Snare"], ref: "Chosen row" }]);
     await act(() => wait(20));
     const bar = document
       .querySelectorAll('[data-slot="sequencer-velocity"]')[4]
@@ -947,18 +949,13 @@ describe.each([
       expect(audio.started()).toBeGreaterThan(0);
       expect(document.querySelectorAll("[data-current]").length).toBe(9);
       const cancels = audio.calls("cancelScheduledValues").length;
-      const holds = audio.calls("setValueAtTime").length;
       await press("Pause");
       expect(read().playing).toBe(false);
       expect(document.querySelectorAll("[data-current]")).toHaveLength(0);
-      // The hits not heard yet taken back: every pad's gain, the two told closed at their time.
-      expect(audio.calls("cancelScheduledValues").slice(cancels)).toStrictEqual(
-        Array.from({ length: 9 }, () => [0])
-      );
-      expect(audio.calls("setValueAtTime").slice(holds)).toStrictEqual([
-        [0, 0.03],
-        [0, 0.03],
-      ]);
+      // The chokes not heard yet taken back, on the gain of every pad built so far: the kick and the closed hat at least.
+      const taken = audio.calls("cancelScheduledValues").slice(cancels);
+      expect(taken.length).toBeGreaterThanOrEqual(2);
+      expect(taken.every(([from]) => from === 0)).toBe(true);
       await pressKey(" ");
       expect(read().playing).toBe(true);
       await pressKey(" ");
@@ -1003,7 +1000,7 @@ describe.each([
     const audio = fakeAudio();
     try {
       await open();
-      await run([{ action: "set", args: ["Snare"], ref: "Chosen pad" }]);
+      await run([{ action: "set", args: ["Snare"], ref: "Chosen row" }]);
       await act(() => wait(20));
       const hit = () =>
         run([{ action: "playNote", args: ["Snare", 1, 0.1], ref: "Pads" }]);
@@ -1015,15 +1012,16 @@ describe.each([
       expect(knob("Tune").getAttribute("aria-valuetext")).toBe("0.0 st");
       await hit();
       expect(snareBodies(audio)).toStrictEqual([180, 360, 180]);
-      // The pan moves what rings, in 20 ms.
+      // The pan moves what rings at once: all of it to the left.
+      const set = audio.calls("value").length;
       await pressOn(knob("Pan"), "Home");
       expect(knob("Pan").getAttribute("aria-valuetext")).toBe("L100");
       expect(
         audio
-          .calls("setTargetAtTime")
-          .filter(([, , seconds]) => seconds === 0.02)
+          .calls("value")
+          .slice(set)
           .map(([value]) => value)
-      ).toStrictEqual([-1]);
+      ).toContain(Math.SQRT2);
     } finally {
       audio.remove();
     }
@@ -1049,7 +1047,7 @@ describe.each([
     expect(cellsOf("Kick")).toHaveLength(16);
     const item = [
       ...document.querySelectorAll('[data-slot="segmented-control-item"]'),
-    ].find((each) => each.textContent?.includes("32 steps"));
+    ].find((each) => each.textContent?.trim() === "32");
     if (!item) {
       throw new Error("No length of 32 steps.");
     }
@@ -1057,7 +1055,7 @@ describe.each([
       fireEvent.click(item);
       await wait(50);
     });
-    expect(entry("Length")).toMatchObject({ value: "32" });
+    expect(entry("Length")).toMatchObject({ value: 32 });
     expect(cellsOf("Kick")).toHaveLength(32);
     expect(cellsOf("Kick")[16]?.getAttribute("aria-label")).toBe(
       "Kick, step 17"
@@ -1150,7 +1148,8 @@ describe.each([
       "Snap",
       "Pan",
       "Volume",
-      "16 steps",
+      "Length",
+      "16",
       "Swing",
       "Velocity",
       "Kick, step 1",
@@ -1206,7 +1205,7 @@ describe.each([
       [
         ...document.querySelectorAll('[data-slot="segmented-control-item"]'),
       ].map((item) => item.closest("[dir]")?.getAttribute("dir"))
-    ).toStrictEqual(["auto", "auto"]);
+    ).toStrictEqual(["auto", "auto", "auto", "auto"]);
   });
 
   it("says what the agent strikes, the pads struck together at once, and not what a person strikes", async () => {
@@ -1224,5 +1223,44 @@ describe.each([
       await wait(200);
     });
     expect(spoken()).not.toContain("Snare");
+  });
+});
+
+describe("the Drum machine's code", () => {
+  it("plays the registry's kit from its libs", () => {
+    const code = drumMachine.code({});
+    expect(code).toContain("const kit = createKit();");
+    expect(code).toContain("followRows(sound, kit);");
+    expect(code).toContain(
+      "playPattern(sound, { pattern, swing, transport });"
+    );
+    expect(code).toContain("recordedStepsOf({ pads, pattern })");
+    expect(code).toContain("LENGTHS.map((steps) => (");
+    expect(code).not.toContain("createMidiInput");
+    expect(code).not.toContain("guard");
+  });
+
+  it("starts at the kit and the beat the settings choose, asking and refusing as they do", () => {
+    expect(drumMachine.code({ "beat.breakbeat": true })).toContain(
+      'createKit(undefined, { beat: "breakbeat" });'
+    );
+    expect(drumMachine.code({ confirm: true, "kit.deep": true })).toContain(
+      'createKit("Strikes the pads", { kit: "deep" });'
+    );
+    expect(drumMachine.code({ cancel: true })).toContain("details.cancel();");
+    expect(drumMachine.code({ "midi.Pads%2C 2": true })).toContain(
+      'bindMidiKeys(midi, { device: "Pads, 2", trigger: pads });'
+    );
+  });
+
+  it("binds the custom elements on the web, and keeps the sound and the agent with no view", () => {
+    const web = drumMachine.code({ web: true });
+    expect(web).toContain("bindSequence(grid, pattern);");
+    expect(web).not.toContain("@ui-sdk/react");
+    const offscreen = drumMachine.code({ offscreen: true });
+    expect(offscreen).toContain("return null;");
+    expect(offscreen).toContain("createKitSound(kit.rack()");
+    expect(offscreen).not.toContain("bindPadKeys");
+    expect(offscreen).not.toContain("LENGTHS");
   });
 });

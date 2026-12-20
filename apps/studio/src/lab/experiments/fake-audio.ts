@@ -3,7 +3,7 @@ import { webAudio } from "@/lib/web-audio";
 /** A call made on a param of the stand-in: the method's name, then its arguments. */
 type ParamCall = [string, ...unknown[]];
 
-/** What an AudioParam of the stand-in takes: anything, as itself, each call written in `log`. */
+/** What an AudioParam of the stand-in takes: anything, as itself, each call written in `log`, a value set at once as `value`. */
 function fakeParam(log: ParamCall[]) {
   const called =
     (name: string) =>
@@ -11,6 +11,7 @@ function fakeParam(log: ParamCall[]) {
       log.push([name, ...args]);
       return param;
     };
+  let value = 0;
   const param = {
     cancelAndHoldAtTime: called("cancelAndHoldAtTime"),
     cancelScheduledValues: called("cancelScheduledValues"),
@@ -18,7 +19,13 @@ function fakeParam(log: ParamCall[]) {
     linearRampToValueAtTime: called("linearRampToValueAtTime"),
     setTargetAtTime: called("setTargetAtTime"),
     setValueAtTime: called("setValueAtTime"),
-    value: 0,
+    get value() {
+      return value;
+    },
+    set value(next: number) {
+      value = next;
+      log.push(["value", next]);
+    },
   };
   return param;
 }

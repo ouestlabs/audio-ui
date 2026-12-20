@@ -6,26 +6,22 @@ import {
   FIELD_AREA_CLASS,
   GRID_AREA_CLASS,
   GRID_CLASS,
-  type Kit,
   PAD_CLASS,
-  PAD_COLUMNS,
   PAD_GRID_CLASS,
   PAD_GROUP_CLASS,
-  PAD_KEYS,
   PAD_PANEL_CLASS,
-  PADS,
   PADS_AREA_CLASS,
   PADS_CLASS,
   PATTERN_HEAD_CLASS,
-  type PadSound,
-  panelOf,
-  playheadOf,
-  recordedStepsOf,
-  rowOf,
   SEGMENT_CLASS,
   SEGMENT_INDICATOR_CLASS,
-  SWING,
   TRANSPORT_AREA_CLASS,
+} from "@/lab/experiments/drum-machine/drum-machine.look";
+import {
+  chooseLength,
+  LENGTHS_LABEL,
+  PAD_KEYS,
+  rowOf,
 } from "@/lab/experiments/drum-machine/drum-machine.model";
 import {
   knobControl,
@@ -34,9 +30,22 @@ import {
 import { transportBarElement } from "@/lab/experiments/transport-bar.web";
 import { segmentedControlVariants } from "@/lab/look/segmented-control";
 import {
+  type Kit,
+  LENGTH,
+  LENGTHS,
+  PAD_COLUMNS,
+  PADS,
+  panelOf,
+  playheadOf,
+  type RowControls,
+  recordedStepsOf,
+  SWING,
+} from "@/lib/drum-machine";
+import {
   bindTransportKeys,
   transportSwitchKeys,
 } from "@/lib/models/arrangement/transport-keys";
+import type { Parameter } from "@/lib/models/parameter";
 import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
 import type { Levels } from "@/lib/models/signal/levels";
 import {
@@ -44,12 +53,7 @@ import {
   keyboardLayout,
   padKeyLetters,
 } from "@/lib/models/trigger/computer-keys";
-import {
-  bindChoice,
-  bindParameter,
-  bindSequence,
-  bindTrigger,
-} from "@/lib/models/web";
+import { bindParameter, bindSequence, bindTrigger } from "@/lib/models/web";
 
 /** An element of `tag` with `classes`, holding `children`. */
 function tag(name: string, classes: string, children: (Node | string)[] = []) {
@@ -85,7 +89,7 @@ export function mountDrumMachineBarElements(
 }
 
 /** A pad's panel, as in React: its Drum Synth's controls by its groups, a knob each, its voice by a detent per drum, then its pan and its volume, the pad's meter beside the volume's dial. Returns it and how to unbind it. */
-function padControls(sound: PadSound, levels: Levels) {
+function padControls(sound: RowControls, levels: Levels) {
   const stops: (() => void)[] = [];
   const groups = panelOf(sound).map((group) => {
     const element = tag(
@@ -117,7 +121,33 @@ function padControls(sound: PadSound, levels: Levels) {
   };
 }
 
-/** The pattern's head over the grid, as in React: its length on ui-sdk's segmented control, 16 or 32 steps, its swing, and the velocity the computer's keys strike at. Returns it and how to unbind it. */
+/** Binds the lengths at hand to the pattern's length, as `bindChoice` binds a choice: the one it is shown, none while it is another, a press setting it and the guard's refusal taking the press back. Returns how to unbind. */
+function bindLengths(element: HTMLElement, length: Parameter) {
+  const target = element as HTMLElement & { value?: string | null };
+  const show = () => {
+    target.value = String(length.get());
+  };
+  show();
+  const stop = length.subscribe(show);
+  const onValueChange = (event: Event) => {
+    const { detail } = event as CustomEvent<{
+      reason: string;
+      source?: string;
+      value: string | null;
+    }>;
+    if (!chooseLength(length, detail.value, detail)) {
+      event.preventDefault();
+      queueMicrotask(show);
+    }
+  };
+  element.addEventListener("valuechange", onValueChange);
+  return () => {
+    stop();
+    element.removeEventListener("valuechange", onValueChange);
+  };
+}
+
+/** The pattern's head over the grid, as in React: its length, the lengths at hand on ui-sdk's segmented control, its swing, and the velocity the computer's keys strike at. Returns it and how to unbind it. */
 function patternHead({
   length,
   swing,
@@ -125,28 +155,30 @@ function patternHead({
 }: Pick<Kit, "length" | "swing" | "velocity">) {
   const segmented = tag("ui-segmented-control", segmentedControlVariants(), [
     tag("ui-segmented-control-indicator", SEGMENT_INDICATOR_CLASS),
-    ...(length.descriptor.kind === "choice"
-      ? length.descriptor.options
-      : []
-    ).map((option) => {
+    ...LENGTHS.map((each) => {
       const item = tag("ui-segmented-control-item", SEGMENT_CLASS, [
-        option.label,
+        String(each),
       ]);
-      item.setAttribute("value", String(option.value));
+      item.setAttribute("value", String(each));
       item.setAttribute("dir", "auto");
       return item;
     }),
   ]);
   segmented.setAttribute("data-size", "default");
+  segmented.setAttribute("aria-label", LENGTHS_LABEL);
+  segmented.setAttribute("data-agent-hidden", "");
+  const lengthField = parameterField(length.label, { unit: LENGTH.unit });
   const swingField = parameterField(swing.label, { unit: SWING.unit });
   const velocityField = parameterField(velocity.label);
   const stops = [
-    bindChoice(segmented, length),
+    bindLengths(segmented, length),
+    bindParameter(lengthField, length, "field"),
     bindParameter(swingField, swing, "field"),
     bindParameter(velocityField, velocity, "field"),
   ];
   return {
     element: tag("div", PATTERN_HEAD_CLASS, [
+      tag("div", FIELD_AREA_CLASS, [lengthField]),
       segmented,
       tag("div", FIELD_AREA_CLASS, [swingField]),
       tag("div", FIELD_AREA_CLASS, [velocityField]),
@@ -172,13 +204,13 @@ export function mountDrumMachineElements(
   into: Element,
   {
     chosen,
+    controlsOf,
     length,
     levels,
     meter,
     pads,
     pattern,
     recording,
-    sounds,
     swing,
     transport,
     velocity,
@@ -239,7 +271,7 @@ export function mountDrumMachineElements(
     }
     drawn?.remove();
     drawn = undefined;
-    const sound = sounds.get(String(picked));
+    const sound = controlsOf(String(picked));
     if (sound) {
       const { element, stop } = padControls(sound, levels);
       column.append(element);
@@ -265,7 +297,7 @@ export function mountDrumMachineElements(
     bindPadKeys(panel, { keys: PAD_KEYS, trigger: pads, velocity }),
     bindSequence(sequencer, pattern),
     bindTransportKeys(panel, { meter, recording, transport }),
-    bindRecordingSteps(panel, recording, recordedStepsOf(pattern)),
+    bindRecordingSteps(panel, recording, recordedStepsOf({ pads, pattern })),
     chosen.subscribe(choose),
   ];
   return {

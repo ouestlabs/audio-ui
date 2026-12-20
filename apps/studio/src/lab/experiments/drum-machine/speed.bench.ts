@@ -13,28 +13,25 @@
  * its sample from 20 to 999 BPM, none missed nor twice (`models/player`).
  */
 
+import { installStandInAudio, perCall } from "@/lab/experiments/stand-in-audio";
 import {
   createKit,
-  KIT,
   PADS,
   PATTERN,
   stepsRecorded,
   swungStart,
-} from "@/lab/experiments/drum-machine/drum-machine.model";
-import {
-  createKitSound,
-  followPadSounds,
-} from "@/lab/experiments/drum-machine/drum-machine.sound";
-import { installStandInAudio, perCall } from "@/lab/experiments/stand-in-audio";
+} from "@/lib/drum-machine";
+import { createKitSound, followRows } from "@/lib/drum-machine-sound";
 import { createStepPlayer } from "@/lib/models/player/steps";
 
 installStandInAudio();
+const context = new AudioContext();
 
 const PAD_IDS = PADS.pads.map((pad) => pad.id);
 
 const kit = createKit();
-const sound = createKitSound(KIT);
-const stopFollowing = followPadSounds(sound, kit.sounds);
+const sound = createKitSound(kit.rack(), { context: () => context });
+const stopFollowing = followRows(sound, kit);
 
 // A strike: each pad in turn, the hats choking each other.
 const strike = perCall((round) => {
@@ -42,7 +39,7 @@ const strike = perCall((round) => {
 });
 
 // A full pattern: thirty-two steps on every row.
-kit.length.set("32");
+kit.length.set(32);
 kit.pattern.set(
   PAD_IDS.flatMap((lane) =>
     Array.from({ length: 32 }, (_, index) => ({
@@ -92,7 +89,7 @@ const slow = ticks(120);
 const fast = ticks(999);
 
 // A pad's knob turned: the snare's tune, its Drum Synth told.
-const tune = kit.sounds.get("kit-snare")?.controls.parameter("tune");
+const tune = kit.controlsOf("kit-snare")?.controls.parameter("tune");
 const knob = perCall((round) => {
   tune?.set(-12 + (round % 240) / 10, { reason: "drag", source: "mouse" });
 });
@@ -104,7 +101,7 @@ const notes = Array.from({ length: 64 }, (_, index) => ({
   start: index * 0.125,
   velocity: 0.7,
 }));
-const written = stepsRecorded(kit.pattern);
+const written = stepsRecorded(kit);
 const pass = perCall(() => {
   written({ at: 0, end: 8, notes });
 });
