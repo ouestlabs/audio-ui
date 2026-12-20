@@ -3,6 +3,8 @@ import { act, cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createApp, h, nextTick, type VNodeChild } from "vue";
 
+// Run apart from the other primitives' tests (`test:primitives`): importing a styled web element dresses every element of its tag in the process.
+
 // happy-dom counts a built-in element (button, svg) as not `:defined`, so ui-sdk's web parts wait for its definition, which happy-dom refuses: a browser never asks.
 const { whenDefined } = customElements;
 customElements.whenDefined = function whenBuiltIn(name: string) {

@@ -36,6 +36,8 @@ import XYPadVue from "@/registry/bases/audio-ui/elements/vue/XYPad.vue";
 import { XYPad } from "@/registry/bases/audio-ui/elements/xypad";
 import { xypadParts } from "@/registry/bases/audio-ui/elements/xypad-parts";
 
+// Run apart from the other primitives' tests (`test:primitives`): importing a styled web element dresses every element of its tag in the process.
+
 import "@/registry/bases/audio-ui/elements/web/envelope";
 import "@/registry/bases/audio-ui/elements/web/fader";
 import "@/registry/bases/audio-ui/elements/web/knob";
