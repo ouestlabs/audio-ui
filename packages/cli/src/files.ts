@@ -106,20 +106,21 @@ export const componentsFolder = (config: Config, cwd: string) =>
     ? join(cwd, "src/lib/components/audio-ui")
     : join(cwd, config.root, "components/audio-ui");
 
-/** What React's styled components import as `cn`: written once, when a component needs it and the project has none. `cn` merges Tailwind classes as clsx and tailwind-merge do. */
+/** What the styled components import as `cn`: written once, when a component needs it and the project has none. `cn` merges Tailwind classes as clsx and tailwind-merge do. */
 export const UTILS = `export { cn } from "cn";
 `;
 
 export const UTILS_PACKAGES = ["cn"];
 
-const UTILS_IMPORT = /from\s+["']@\/lib\/utils["']/;
+const UTILS_IMPORT = /from\s+["'](?:@\/lib|\$lib)\/utils["']/;
 
 export const needsUtils = (files: RegistryFile[]) =>
   files.some((file) => UTILS_IMPORT.test(file.content ?? ""));
 
 /** Where the project keeps `cn`, if it does: a shadcn project has it. */
 export function utilsPath(config: Config, cwd: string) {
-  const base = join(cwd, config.root, "lib/utils");
+  const root = config.framework === "svelte" ? "src" : config.root;
+  const base = join(cwd, root, "lib/utils");
   const existing = [".ts", ".tsx", ".js"].find((extension) =>
     existsSync(`${base}${extension}`)
   );

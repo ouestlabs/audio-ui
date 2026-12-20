@@ -199,6 +199,27 @@ describe("a project with no alias", () => {
     );
   });
 
+  const VUE_KNOB = "src/components/audio-ui/knob/Knob.vue";
+  const SVELTE_KNOB = "src/lib/components/audio-ui/knob/Knob.svelte";
+
+  test.each([
+    ["vue", VUE_KNOB, "../../../lib/utils"],
+    ["svelte", SVELTE_KNOB, "../../../utils"],
+    ["@sveltejs/kit", SVELTE_KNOB, "$lib/utils"],
+    [undefined, "src/components/audio-ui/dress.ts", "../../lib/utils"],
+  ])("a styled knob comes with cn (%p)", async (dependency, file, from) => {
+    const cwd = project({
+      "package.json": {
+        dependencies: dependency ? { [dependency]: "latest" } : {},
+      },
+      "src/main.ts": "",
+    });
+    const result = await run(cwd, ["knob"]);
+    expect(read(cwd, "src/lib/utils.ts")).toBe(UTILS);
+    expect(result.packages).toContain("cn");
+    expect(read(cwd, file)).toContain(`from "${from}"`);
+  });
+
   test("React with no alias reaches cn from its folder", async () => {
     const cwd = project({
       "package.json": { dependencies: { react: "^19" } },
