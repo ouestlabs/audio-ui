@@ -1,16 +1,28 @@
 import type { Glyph } from "@audio-ui/icons";
 import { info } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
+import { parseNumber } from "@ui-sdk/core/number";
 import {
+  createSliderController,
   Slider,
   SliderControl,
   SliderIndicator,
   SliderThumb,
   SliderTrack,
   SliderValue,
+  type SliderValueChangeDetails,
 } from "@ui-sdk/react/slider";
 import { cva, type VariantProps } from "class-variance-authority";
-import { type ComponentProps, type CSSProperties, useCallback } from "react";
+import {
+  type ChangeEvent,
+  type ComponentProps,
+  type CSSProperties,
+  type FocusEvent,
+  type KeyboardEvent,
+  useCallback,
+  useRef,
+  useState,
+} from "react";
 import {
   Tooltip,
   TooltipContent,
@@ -42,6 +54,26 @@ export interface SliderFieldProps
   origin?: number;
 }
 
+/** Text that is a number and nothing else, read when the locale's reading fails: `2.5`, `2,5`. */
+const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
+
+/** The keys on the slider that open its value for typing. */
+const TYPE_KEYS = new Set(["Enter", "F2"]);
+
+/** A value typed in, as the locale writes a number or plainly; `undefined` for text that is no number. */
+function typedNumber(text: string, format: SliderFieldProps["format"]) {
+  const read =
+    parseNumber(
+      text,
+      undefined,
+      typeof format === "function" ? undefined : format
+    ) ??
+    (PLAIN_NUMBER.test(text)
+      ? Number.parseFloat(text.replace(",", "."))
+      : null);
+  return read !== null && Number.isFinite(read) ? read : undefined;
+}
+
 /** Where `value` stands along `[min, max]`, from 0 to 100. */
 const percentOf = (value: number, min: number, max: number) =>
   max > min
@@ -53,8 +85,10 @@ const percentOf = (value: number, min: number, max: number) =>
  * name at the start and its value at the end, over a fill from its origin to
  * the value, edge to edge, the fill's end the value. A press sets the value
  * where it is, a drag moves it, the arrows step it (Shift and the Page keys
- * by `largeStep`, Home and End to either end). The value reads as `format`
- * writes it, to the eye and to a screen reader. Shaped as the style's input.
+ * by `largeStep`, Home and End to either end), and Enter or F2 opens the
+ * value for typing: Enter takes it, on the step and in the range, Escape
+ * leaves it. The value reads as `format` writes it,
+ * to the eye and to a screen reader. Shaped as the style's input.
  */
 export function SliderField({
   className,
@@ -65,7 +99,110 @@ export function SliderField({
   size,
   ...props
 }: SliderFieldProps) {
-  const { max = 100, min = 0 } = props;
+  const {
+    disabled,
+    format,
+    max = 100,
+    min = 0,
+    onValueChange,
+    onValueCommit,
+    readOnly,
+  } = props;
+  // Moves the slider from the value typed in: the owner's, when it passes one.
+  const [own] = useState(() => createSliderController<number>());
+  const controller = props.controller ?? own;
+  // The text being typed into the value, or null when it shows the value.
+  const [typing, setTyping] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
+  // Set once the typing is over, so the focus leaving the closing input takes nothing again.
+  const done = useRef<boolean>(true);
+  // The value the slider last told, which a value typed in commits: one held outside comes back a render later.
+  const told = useRef<number | null>(null);
+  const tell = useCallback(
+    (value: number, details: SliderValueChangeDetails) => {
+      told.current = value;
+      onValueChange?.(value, details);
+    },
+    [onValueChange]
+  );
+  const close = useCallback(
+    (refocus: boolean) => {
+      done.current = true;
+      setTyping(null);
+      setRefused(false);
+      if (refocus) {
+        controller.focus();
+      }
+    },
+    [controller]
+  );
+  /** Takes the text typed in: a number moves the slider and commits, other text is refused, or left when the focus goes. */
+  const take = useCallback(
+    (text: string, event: Event, leaving: boolean) => {
+      if (done.current) {
+        return;
+      }
+      const typed = typedNumber(text, format);
+      if (typed === undefined) {
+        if (leaving) {
+          close(false);
+        } else {
+          setRefused(true);
+        }
+        return;
+      }
+      // A change the slider takes, it tells first: the value commits as told.
+      if (controller.setValue(typed, { event, reason: "imperative" })) {
+        onValueCommit?.(told.current ?? typed, {
+          reason: "imperative",
+          // A value typed in.
+          source: "keyboard",
+          thumb: null,
+        });
+      }
+      close(!leaving);
+    },
+    [close, controller, format, onValueCommit]
+  );
+  /** Enter or F2 on the slider opens its value for typing. */
+  const openKey = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      if (!TYPE_KEYS.has(event.key) || disabled || readOnly) {
+        return;
+      }
+      event.preventDefault();
+      done.current = false;
+      setRefused(false);
+      setTyping(String(controller.getValue()));
+    },
+    [controller, disabled, readOnly]
+  );
+  const retype = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    setTyping(event.currentTarget.value);
+    setRefused(false);
+  }, []);
+  const leave = useCallback(
+    (event: FocusEvent<HTMLInputElement>) =>
+      take(event.currentTarget.value, event.nativeEvent, true),
+    [take]
+  );
+  const typeKey = useCallback(
+    (event: KeyboardEvent<HTMLInputElement>) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        take(event.currentTarget.value, event.nativeEvent, false);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close(true);
+      }
+    },
+    [close, take]
+  );
+  const focusTyping = useCallback((input: HTMLInputElement | null) => {
+    input?.focus();
+    input?.select();
+  }, []);
   const from = origin === undefined ? null : percentOf(origin, min, max);
   // From the origin to the value, either way: a pan's fill leaves the centre. The track carries where it runs, which the slider leaves alone.
   const span = useCallback(
@@ -89,6 +226,8 @@ export function SliderField({
       className={cn(sliderFieldVariants({ size }), className)}
       data-part="slider-field"
       {...props}
+      controller={controller}
+      onValueChange={tell}
     >
       <span aria-hidden="true" className="cn-setting-field-label">
         {icon ? (
@@ -131,10 +270,30 @@ export function SliderField({
             </>
           )}
           {/* The value's own input, which takes the keys: the fill's end shows where it is. */}
-          <SliderThumb aria-label={label} className="cn-slider-field-thumb" />
+          <SliderThumb
+            aria-label={label}
+            className="cn-slider-field-thumb"
+            onKeyDown={openKey}
+          />
         </SliderTrack>
       </SliderControl>
-      <SliderValue aria-hidden="true" className="cn-slider-field-value" />
+      {typing === null ? (
+        <SliderValue aria-hidden="true" className="cn-slider-field-value" />
+      ) : (
+        <input
+          aria-invalid={refused || undefined}
+          aria-label={label}
+          className="cn-slider-field-value cn-slider-field-input"
+          data-part="slider-field-input"
+          enterKeyHint="done"
+          inputMode="decimal"
+          onBlur={leave}
+          onChange={retype}
+          onKeyDown={typeKey}
+          ref={focusTyping}
+          value={typing}
+        />
+      )}
     </Slider>
   );
 }

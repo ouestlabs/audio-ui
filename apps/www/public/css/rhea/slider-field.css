@@ -167,6 +167,29 @@
   --tw-numeric-spacing: tabular-nums;
   font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
 }
+[data-slot=slider-field-input] {
+  pointer-events: auto;
+  pointer-events: none;
+  position: relative;
+  z-index: 1;
+  width: 7ch;
+  min-width: 0px;
+  flex-shrink: 0;
+  background-color: transparent;
+  text-align: end;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+    monospace);
+  color: var(--foreground);
+  --tw-numeric-spacing: tabular-nums;
+  font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  --tw-outline-style: none;
+  outline-style: none;
+  -webkit-user-select: text;
+  user-select: text;
+  &[aria-invalid="true"] {
+    color: var(--destructive);
+  }
+}
 [data-slot=setting-field-icon] {
   margin-inline-end: calc(var(--spacing, 0.25rem) * 1.5);
   display: inline-block;

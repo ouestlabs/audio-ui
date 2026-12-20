@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { act, fireEvent, render } from "@testing-library/react";
 import { createAgent } from "@ui-sdk/react/agent";
+import { useState } from "react";
 import {
   type Settings,
   SettingsPanel,
@@ -67,6 +68,69 @@ describe("SettingsPanel", () => {
     expect(
       getByRole("radio", { name: "Square" }).getAttribute("aria-checked")
     ).toBe("true");
+  });
+
+  it("keeps a value held outside until its owner takes the change", () => {
+    const heard: [string, unknown][] = [];
+    const hear = (key: string, value: unknown) => {
+      heard.push([key, value]);
+    };
+    const { getByRole } = render(
+      <SettingsPanel
+        onValueChange={hear}
+        settings={SETTINGS}
+        values={{ cutoff: 1000 }}
+      />
+    );
+    const cutoff = getByRole("slider", { name: "Cutoff" });
+    fireEvent.keyDown(cutoff, { key: "ArrowRight" });
+    expect(heard).toEqual([["cutoff", 1001]]);
+    expect((cutoff as HTMLInputElement).value).toBe("1000");
+  });
+
+  it("draws a change in its own field alone, its own values or its owner's", () => {
+    const drawn = { a: 0, b: 0 };
+    const twoSliders = {
+      a: {
+        format: (value: number) => {
+          drawn.a += 1;
+          return String(value);
+        },
+        type: "slider",
+      },
+      b: {
+        format: (value: number) => {
+          drawn.b += 1;
+          return String(value);
+        },
+        type: "slider",
+      },
+    } as const satisfies Settings;
+    const Held = () => {
+      const [values, setValues] = useState({ a: 10, b: 20 });
+      const take = (_key: string, _value: unknown, next: typeof values) =>
+        setValues(next);
+      return (
+        <SettingsPanel
+          onValueChange={take}
+          settings={twoSliders}
+          values={values}
+        />
+      );
+    };
+    for (const panel of [
+      <SettingsPanel key="own" settings={twoSliders} />,
+      <Held key="held" />,
+    ]) {
+      const { getByRole, unmount } = render(panel);
+      const a = getByRole("slider", { name: "A" });
+      const before = { ...drawn };
+      fireEvent.keyDown(a, { key: "ArrowRight" });
+      fireEvent.keyDown(a, { key: "ArrowRight" });
+      expect(drawn.a).toBeGreaterThan(before.a);
+      expect(drawn.b).toBe(before.b);
+      unmount();
+    }
   });
 
   it("closes a folder by its name", async () => {

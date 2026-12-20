@@ -1,7 +1,15 @@
 import type { Glyph } from "@audio-ui/icons";
 import { chevronDown } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -54,6 +62,10 @@ import {
   type XYFieldProps,
 } from "@/registry/bases/audio-ui/elements/xy-field";
 import { cn } from "@/registry/lib/utils";
+import {
+  createSource,
+  type WritableSource,
+} from "@/registry/primitives/primitive";
 
 /** What every description takes: its name, the key's own words without it, and whether it is off. */
 interface Described {
@@ -280,16 +292,19 @@ type Values = Record<string, unknown>;
 /** A change or a commit as the panel calls it, by any key. */
 type Reported = (key: string, value: unknown, values: Values) => void;
 
-/** What the panel hands its fields: one set of functions for its whole life, and the values of this render. */
+/** What the panel hands its fields, the same for its whole life: a field reads its value from `values`, by its key. */
 interface Drawing {
   change: (key: string, value: unknown) => void;
   commit: (key: string, value?: unknown) => void;
   size: "default" | "sm";
-  values: Values;
+  values: WritableSource<Values>;
 }
 
-/** One entry's field, on the panel's value for its key. */
-function SettingField({
+/**
+ * One entry's field, on the panel's value for its key: it rereads that value
+ * alone, so a drag on one field draws no other.
+ */
+const SettingField = memo(function OneSetting({
   description,
   draw,
   name,
@@ -298,7 +313,9 @@ function SettingField({
   draw: Drawing;
   name: string;
 }) {
-  const { change: changeAt, commit: commitAt } = draw;
+  const { change: changeAt, commit: commitAt, values } = draw;
+  const read = useCallback(() => values.getSnapshot()[name], [values, name]);
+  const value = useSyncExternalStore(values.subscribe, read, read);
   const change = useCallback(
     (next: unknown) => changeAt(name, next),
     [changeAt, name]
@@ -352,7 +369,6 @@ function SettingField({
     label: labelOf(name, label),
     size: draw.size,
   };
-  const value = draw.values[name];
   switch (description.type) {
     case "slider":
       return (
@@ -478,7 +494,7 @@ function SettingField({
     default:
       return null;
   }
-}
+});
 
 /** The fields of some settings, in order. */
 function SettingFields({
@@ -555,31 +571,46 @@ export function SettingsPanel<const S extends Settings>({
   size = "default",
   values,
 }: SettingsPanelProps<S>) {
-  const [own, setOwn] = useState<Values>(() => startingValues(settings));
-  const shown = useMemo<Values>(() => ({ ...own, ...values }), [own, values]);
-  // The values a change starts from, and the callbacks of this render: a drag's next move comes before a render.
-  const latest = useRef({ onValueChange, onValueCommit, shown });
-  latest.current = { onValueChange, onValueCommit, shown };
-  const change = useCallback((key: string, value: unknown) => {
-    const next = { ...latest.current.shown, [key]: value };
-    latest.current.shown = next;
-    setOwn((held) => ({ ...held, [key]: value }));
-    (latest.current.onValueChange as Reported | undefined)?.(key, value, next);
-  }, []);
-  const commit = useCallback((key: string, value?: unknown) => {
-    const next =
-      value === undefined
-        ? latest.current.shown
-        : { ...latest.current.shown, [key]: value };
-    (latest.current.onValueCommit as Reported | undefined)?.(
-      key,
-      next[key],
-      next
-    );
-  }, []);
+  // The values: the panel's own under those held outside, in one source each field reads its key from.
+  const [store] = useState(() => {
+    const own = startingValues(settings);
+    return { own, shown: createSource<Values>({ ...own, ...values }) };
+  });
+  // The callbacks and the values held outside, of this render: a drag's next move comes before a render.
+  const latest = useRef({ onValueChange, onValueCommit, values });
+  latest.current = { onValueChange, onValueCommit, values };
+  useLayoutEffect(() => {
+    store.shown.set({ ...store.own, ...values });
+  }, [store, values]);
+  const change = useCallback(
+    (key: string, value: unknown) => {
+      store.own = { ...store.own, [key]: value };
+      // The owner hears the values as they are after the change; those it holds show until it takes it.
+      const next = { ...store.shown.getSnapshot(), [key]: value };
+      store.shown.set({ ...store.own, ...latest.current.values });
+      (latest.current.onValueChange as Reported | undefined)?.(
+        key,
+        value,
+        next
+      );
+    },
+    [store]
+  );
+  const commit = useCallback(
+    (key: string, value?: unknown) => {
+      const shown = store.shown.getSnapshot();
+      const next = value === undefined ? shown : { ...shown, [key]: value };
+      (latest.current.onValueCommit as Reported | undefined)?.(
+        key,
+        next[key],
+        next
+      );
+    },
+    [store]
+  );
   const draw = useMemo<Drawing>(
-    () => ({ change, commit, size, values: shown }),
-    [change, commit, size, shown]
+    () => ({ change, commit, size, values: store.shown }),
+    [change, commit, size, store]
   );
   return (
     <div

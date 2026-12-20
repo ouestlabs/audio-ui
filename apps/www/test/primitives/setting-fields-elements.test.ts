@@ -34,6 +34,19 @@ import TextFieldVue from "@/registry/bases/audio-ui/elements/vue/TextField.vue";
 import VectorFieldVue from "@/registry/bases/audio-ui/elements/vue/VectorField.vue";
 import XYFieldVue from "@/registry/bases/audio-ui/elements/vue/XYField.vue";
 import { createSource } from "@/registry/primitives/primitive";
+import { mockRect, pointer } from "./helpers";
+
+/** Waits for the frame a drag reports its moves on. */
+const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+const BOX = {
+  bottom: 100,
+  height: 100,
+  left: 0,
+  right: 100,
+  top: 0,
+  width: 100,
+};
 
 type Field =
   | "action"
@@ -131,9 +144,14 @@ const renders: Record<string, Render> = {
 const pan = (value: number) =>
   value === 0 ? "C" : `${Math.abs(value)}${value < 0 ? "L" : "R"}`;
 
-const key = (target: Element, name: string) =>
+const key = (target: Element, name: string, init: KeyboardEventInit = {}) =>
   target.dispatchEvent(
-    new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: name })
+    new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: name,
+      ...init,
+    })
   );
 
 const SLOPES = [
@@ -450,6 +468,149 @@ for (const [framework, render] of Object.entries(renders)) {
       field.unmount();
     });
 
+    test("Enter on a slider field opens its value for typing: Enter takes a number on the step, Escape leaves it", async () => {
+      const heard: number[] = [];
+      const commits: number[] = [];
+      const field = await render("slider", {
+        defaultValue: 20,
+        label: "Gain",
+        onValueChange: (value: number) => heard.push(value),
+        onValueCommit: (value: number) => commits.push(value),
+        step: 5,
+      });
+      const slider = field.container.querySelector(
+        "[data-slot=slider-thumb-input]"
+      ) as HTMLInputElement;
+      const typing = () =>
+        field.container.querySelector(
+          "[data-slot=slider-field-input]"
+        ) as HTMLInputElement | null;
+      // Vue drops an event stamped in the millisecond its listener was bound: a press comes later.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      slider.focus();
+      key(slider, "Enter");
+      await field.settle();
+      const input = typing() as HTMLInputElement;
+      expect(input.getAttribute("aria-label")).toBe("Gain");
+      expect(input.value).toBe("20");
+      expect(document.activeElement).toBe(input);
+      input.value = "loud";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      key(input, "Enter");
+      await field.settle();
+      expect(typing()?.getAttribute("aria-invalid")).toBe("true");
+      key(typing() as HTMLInputElement, "Escape");
+      await field.settle();
+      expect(typing()).toBeNull();
+      expect(document.activeElement).toBe(slider);
+      expect(commits).toEqual([]);
+      key(slider, "F2");
+      await field.settle();
+      const again = typing() as HTMLInputElement;
+      again.value = "43";
+      again.dispatchEvent(new Event("input", { bubbles: true }));
+      key(again, "Enter");
+      await field.settle();
+      expect(heard.at(-1)).toBe(45);
+      expect(commits).toEqual([45]);
+      expect(typing()).toBeNull();
+      expect(slider.value).toBe("45");
+      field.unmount();
+    });
+
+    test("Shift moves an angle field ten of its steps", async () => {
+      const heard: number[] = [];
+      const field = await render("angle", {
+        defaultValue: 15,
+        label: "Azimuth",
+        onValueChange: (angle: number) => heard.push(angle),
+        step: 15,
+      });
+      const input = field.container.querySelector(
+        "input[type=range]"
+      ) as HTMLInputElement;
+      key(input, "ArrowRight", { shiftKey: true });
+      await field.settle();
+      expect(heard.at(-1)).toBe(165);
+      field.unmount();
+    });
+
+    test("Escape gives up a vector field's scrub: the axes back, nothing committed", async () => {
+      const heard: number[][] = [];
+      const commits: number[][] = [];
+      const field = await render("vector", {
+        defaultValue: [0.1, 0],
+        label: "Offset",
+        max: 1,
+        min: 0.1,
+        onValueChange: (value: number[]) => heard.push([...value]),
+        onValueCommit: (value: number[]) => commits.push([...value]),
+        step: 0.2,
+      });
+      const scrub = field.container.querySelector(
+        "[data-slot=number-input-scrub-area]"
+      ) as HTMLElement;
+      pointer(scrub, "pointerdown", { clientX: 10, clientY: 5, pointerId: 1 });
+      pointer(scrub, "pointermove", {
+        clientX: 60,
+        clientY: 5,
+        movementX: 50,
+        pointerId: 1,
+      });
+      await frame();
+      await field.settle();
+      expect(heard.at(-1)?.[0]).toBeGreaterThan(0.1);
+      key(document.body, "Escape");
+      await field.settle();
+      expect(heard.at(-1)).toEqual([0.1, 0]);
+      expect(
+        (
+          field.container.querySelector(
+            "[data-slot=number-input-control]"
+          ) as HTMLInputElement
+        ).value
+      ).toBe("0.1");
+      pointer(scrub, "pointerup", { pointerId: 1 });
+      await field.settle();
+      expect(commits).toEqual([]);
+      field.unmount();
+    });
+
+    test("Escape gives up an XY field's drag: the point back, nothing committed", async () => {
+      const heard: { x: number; y: number }[] = [];
+      const commits: { x: number; y: number }[] = [];
+      const field = await render("xy", {
+        defaultValue: { x: 0, y: 0 },
+        label: "Pan",
+        onValueChange: (value: { x: number; y: number }) => heard.push(value),
+        onValueCommit: (value: { x: number; y: number }) => commits.push(value),
+      });
+      const control = field.container.querySelector(
+        "[data-slot=xypad-control]"
+      ) as HTMLElement;
+      mockRect(control, BOX);
+      pointer(control, "pointerdown", {
+        clientX: 50,
+        clientY: 50,
+        pointerId: 1,
+      });
+      pointer(control, "pointermove", {
+        clientX: 90,
+        clientY: 10,
+        pointerId: 1,
+      });
+      await frame();
+      await field.settle();
+      expect(heard.at(-1)?.x).toBeGreaterThan(0);
+      key(document.body, "Escape");
+      await field.settle();
+      expect(heard.at(-1)).toEqual({ x: 0, y: 0 });
+      pointer(control, "pointerup", { pointerId: 1 });
+      await field.settle();
+      expect(commits).toEqual([]);
+      field.unmount();
+    });
+
     test("a monitor field writes the latest reading of its source, without a render", async () => {
       const level = createSource(0.25);
       const field = await render("monitor", { label: "LFO", source: level });
@@ -641,6 +802,31 @@ for (const [framework, render] of Object.entries(panels)) {
         '[data-slot=slider-thumb-input][aria-label="Cutoff"]'
       ) as HTMLInputElement;
       expect(cutoff.value).toBe("4000");
+      panel.unmount();
+    });
+
+    test("draws a change in its own field alone", async () => {
+      const drawn = { a: 0, b: 0 };
+      const counted = (name: "a" | "b") => ({
+        format: (value: number) => {
+          drawn[name] += 1;
+          return String(value);
+        },
+        type: "slider",
+      });
+      const panel = await render({
+        settings: { a: counted("a"), b: counted("b") },
+      });
+      const a = panel.container.querySelector(
+        '[data-slot=slider-thumb-input][aria-label="A"]'
+      ) as HTMLInputElement;
+      const before = { ...drawn };
+      key(a, "ArrowRight");
+      await panel.settle();
+      key(a, "ArrowRight");
+      await panel.settle();
+      expect(drawn.a).toBeGreaterThan(before.a);
+      expect(drawn.b).toBe(before.b);
       panel.unmount();
     });
   });

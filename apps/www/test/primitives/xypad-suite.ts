@@ -279,6 +279,63 @@ export function xypadSuite(framework: string, mount: MountXYPad) {
       p.unmount();
     });
 
+    test("Escape gives a drag up: the point back where the press found it, told as a cancel, nothing committed", async () => {
+      const p = await render(mount, { defaultValue: { x: 30, y: 70 } });
+      await p.act(() => {
+        pointer(p.control, "pointerdown", {
+          clientX: 50,
+          clientY: 50,
+          pointerId: 1,
+        });
+        pointer(p.control, "pointermove", {
+          clientX: 80,
+          clientY: 20,
+          pointerId: 1,
+        });
+      });
+      await frame();
+      await p.act(() => undefined);
+      expect(p.at()).toEqual({ x: 80, y: 80 });
+      await p.act(() => {
+        key(p.thumb, "Escape");
+      });
+      expect(p.changes.at(-1)).toEqual([{ x: 30, y: 70 }, "cancel"]);
+      expect(p.at()).toEqual({ x: 30, y: 70 });
+      expect(p.commits).toEqual([]);
+      expect(p.thumb.hasAttribute("data-dragging")).toBe(false);
+      // The pointer that lifts after it moves nothing.
+      await p.act(() =>
+        pointer(p.control, "pointerup", {
+          clientX: 90,
+          clientY: 10,
+          pointerId: 1,
+        })
+      );
+      expect(p.commits).toEqual([]);
+      expect(p.at()).toEqual({ x: 30, y: 70 });
+      p.unmount();
+    });
+
+    test("a pad gone mid-drag leaves Escape to the page", async () => {
+      const p = await render(mount, { defaultValue: { x: 30, y: 70 } });
+      await p.act(() => {
+        pointer(p.control, "pointerdown", {
+          clientX: 50,
+          clientY: 50,
+          pointerId: 1,
+        });
+      });
+      p.unmount();
+      await frame();
+      const escape = new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        key: "Escape",
+      });
+      document.body.dispatchEvent(escape);
+      expect(escape.defaultPrevented).toBe(false);
+    });
+
     test("Alt + press and Delete return to defaultValue; a double click is two presses", async () => {
       const p = await render(mount, { defaultValue: { x: 30, y: 70 } });
       await p.act(() => key(p.thumb, "End"));

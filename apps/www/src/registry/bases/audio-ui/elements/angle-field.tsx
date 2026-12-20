@@ -66,6 +66,8 @@ export function AngleField({
       defaultValue={0}
       editable
       format={DEGREES}
+      // Shift and Page step ten steps, whatever the step.
+      largeStep={(props.step ?? 1) * 10}
       max={360}
       min={0}
       parse={readAngle}

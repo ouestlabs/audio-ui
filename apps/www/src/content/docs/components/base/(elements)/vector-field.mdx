@@ -11,7 +11,7 @@ A setting that is two to four numbers as one field: its name at the start, an ax
 
 ## Overview
 
-- **Scrub:** a drag on an axis's letter scrubs its number, one step every few pixels, as a [parameter field](/docs/components/base/parameter-field)'s label does.
+- **Scrub:** a drag on an axis's letter scrubs its number, one step every few pixels, as a [parameter field](/docs/components/base/parameter-field)'s label does. Escape during a scrub puts the vector back where the press found it, and commits nothing.
 - **Keys:** each axis is a tab stop. The arrows step it by `step`, Shift by ten steps, and a value is typed in place, read on Enter or blur.
 - **Link:** with `linkable`, a toggle before the axes keeps their proportions while it is pressed: one axis scaled by a change scales the others as much. An axis at zero moves alone.
 - **Names:** the field is a group named by `label`, each axis named after it and its letter: "Position X", "Size H".
@@ -70,7 +70,7 @@ ui-sdk's number inputs and toggle, drawn by the field's sheet, with the props of
 
 <TabsContent value="web">
 
-ui-sdk's elements in a `<div data-slot="vector-field">`, a number input an axis, its letter in a scrub area. The link keeps proportions in the components; in plain HTML, scale the others from each `valuechange`.
+ui-sdk's elements in a `<div data-slot="vector-field">`, a number input an axis, its letter in a scrub area. The link keeps proportions in the components, and Escape gives a scrub up there; in plain HTML, scale the others from each `valuechange`.
 
 ```html
 <div data-slot="vector-field" data-size="default" role="group" aria-label="Position">

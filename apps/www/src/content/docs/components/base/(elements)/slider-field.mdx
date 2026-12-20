@@ -11,9 +11,11 @@ A setting of a panel as one field: its name at the start, its value at the end, 
 
 ## Overview
 
-- **Pointer:** a press anywhere in the field sets the value there, a drag sideways moves it. The fill's end is the value, the fill a little stronger while it is dragged.
+- **Pointer:** a press anywhere in the field sets the value there, a drag sideways moves it. The fill's end is the value, the fill a little stronger while it is dragged. Escape during a drag puts back the value it started from, and commits nothing.
 - **Origin:** the fill starts at `min`, or at `origin` and goes either way from it: a pan's at 0 leaves the centre, which a mark shows.
 - **Keys:** the arrows step by `step`, Shift with an arrow and the Page keys by `largeStep`, Home and End go to `min` and `max`. Focus shows on the field.
+- **Typing:** Enter or F2 opens the value for typing. Enter takes the number, on the step and in the range, as a change and a commit; text that is no number is refused, and Escape keeps the value. Leaving the field takes a number too.
+- **Grid:** values fall on the steps counted from `min`, decimals cleaned. When `max` is off that grid, the last step under it is the end: with `min` 0.1, `step` 0.2 and `max` 1, End goes to 0.9, as a native range does.
 - **Value:** `format` writes the value, at the end of the field and as the slider's value text for a screen reader: a unit, a sign, a pan's side.
 - **Changes:** `onValueChange` streams every change of a drag, `onValueCommit` fires once when it ends, for one step of undo.
 
@@ -77,7 +79,7 @@ const hertzAt = (place: number) => 20 * 1000 ** (place / PLACES);
 
 ### In Vue, Svelte and plain HTML
 
-ui-sdk's slider, with the props of the React field: `label`, `value` or `defaultValue`, `min`, `max`, `step`, `largeStep`, `origin`, `format`, `size` and `disabled`, its changes as `valueChange` and `valueCommit` in Vue, `onValueChange` and `onValueCommit` in Svelte. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/slider-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+ui-sdk's slider, with the props of the React field: `label`, `value` or `defaultValue`, `min`, `max`, `step`, `largeStep`, `origin`, `format`, `size` and `disabled`, its changes as `valueChange` and `valueCommit` in Vue, `onValueChange` and `onValueCommit` in Svelte. The components open the value for typing on Enter; in plain HTML, the slider keeps its keys alone. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/slider-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
 
 <FrameworkTabs defaultValue="vue">
 
@@ -173,10 +175,10 @@ ui-sdk's elements in a `data-slot="slider-field"`. The fill from an origin is tw
 <TypeRow name={"hint"} type={"string"}>A short note on what the setting does: an info button after its name shows it in a tooltip, on hover, focus or a press.</TypeRow>
 <TypeRow name={"value, onValueChange"} type={"number, (value, details) => void"}>The value, when it is held outside, and every change, as a drag or a key goes. `details.reason` says what moved it.</TypeRow>
 <TypeRow name={"defaultValue"} type={"number"}>The value it starts at, when it keeps its own value.</TypeRow>
-<TypeRow name={"onValueCommit"} type={"(value, details) => void"}>A gesture that changed the value ended: a drag let go, a key.</TypeRow>
+<TypeRow name={"onValueCommit"} type={"(value, details) => void"}>A gesture that changed the value ended: a drag let go, a key, a value typed.</TypeRow>
 <TypeRow name={"min, max"} type={"number"} default={"0, 100"}>The range of the value.</TypeRow>
 <TypeRow name={"step"} type={"number"} default={"1"}>The step of the arrow keys, and the grain of a drag.</TypeRow>
-<TypeRow name={"largeStep"} type={"number"} default={"10"}>The step of Shift with an arrow, and of the Page keys.</TypeRow>
+<TypeRow name={"largeStep"} type={"number"} default={"step × 10"}>The step of Shift with an arrow, and of the Page keys.</TypeRow>
 <TypeRow name={"origin"} type={"number"} default={"min"}>Where the fill starts, as a value: at 0 for a pan, the fill goes left or right from the centre, marked.</TypeRow>
 <TypeRow name={"format"} type={"Intl.NumberFormatOptions | (value) => string"}>How the value is written, at the end of the field and for a screen reader.</TypeRow>
 <TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>

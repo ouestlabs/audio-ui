@@ -249,6 +249,8 @@ function bindFormInputs(
 export interface XYPadApi {
   /** The pad's two-dimensional behavior, from `createArea`: the surface presses and the thumb's keys. */
   area: ReturnType<typeof createArea>;
+  /** Follows a press on `control` as the area does, and lets Escape give the drag up: the point back where the press found it, told as a change with reason `"cancel"`, and nothing committed. */
+  drag: (event: PointerEvent, control: HTMLElement) => void;
   /** Returns to the default point, reporting a `"reset"` change and commit. */
   reset: (event?: Event) => void;
   /** Moves the pad to `point` from outside, as a property does: no change is reported. */
@@ -330,11 +332,19 @@ export const xypad: XYPadPrimitive = definePrimitive({
         commitValue("value", next, { event, reason });
       }
     };
+    // The drag under way: where it began, and what stops listening for Escape.
+    let gesture: { canceled: boolean; stop: () => void } | null = null;
     const area = createArea(context, {
       disabled: () => state().disabled,
       onCommit: (value, details) => {
         context.store.set({ dragging: false, draft: null });
-        commitValue("value", value, details);
+        const ended = gesture;
+        gesture = null;
+        ended?.stop();
+        // A drag given up commits nothing: its point is back where it began.
+        if (!ended?.canceled) {
+          commitValue("value", value, details);
+        }
       },
       set: (value, details) => {
         if (!change("value", value, details)) {
@@ -355,8 +365,47 @@ export const xypad: XYPadPrimitive = definePrimitive({
       y: () => ({ max: state().maxY, min: state().minY, step: state().stepY }),
     });
 
+    // A pad that goes mid-drag leaves no listener behind.
+    context.onDestroy(() => {
+      gesture?.stop();
+      gesture = null;
+    });
+
     return {
       area,
+      drag: (event: PointerEvent, control: HTMLElement) => {
+        const from = displayed(state());
+        area.pointerdown(event, control);
+        // The area refused the press: no drag to follow.
+        if (!event.defaultPrevented) {
+          return;
+        }
+        const doc = control.ownerDocument;
+        const view = doc.defaultView ?? window;
+        const escape = (key: KeyboardEvent) => {
+          if (key.key !== "Escape" || !gesture) {
+            return;
+          }
+          key.preventDefault();
+          key.stopPropagation();
+          gesture.canceled = true;
+          // The area ends its drag as when the platform takes the pointer away, then the point goes back.
+          doc.dispatchEvent(
+            new view.PointerEvent("pointercancel", {
+              pointerId: event.pointerId,
+            })
+          );
+          if (!samePoint(from, displayed(state()))) {
+            change("value", from, { event: key, reason: "cancel" });
+          }
+          context.store.set({ dragging: false, draft: null });
+        };
+        doc.addEventListener("keydown", escape, true);
+        gesture = {
+          canceled: false,
+          stop: () => doc.removeEventListener("keydown", escape, true),
+        };
+      },
       reset: (event?: Event) =>
         setAtOnce(resetValue(state()), "reset", event ?? new Event("reset")),
       set: (point: XYPadPoint) => context.store.set({ value: point }),
@@ -439,7 +488,7 @@ export const xypad: XYPadPrimitive = definePrimitive({
               return;
             }
             // The area takes the press itself: it refuses one that is already canceled.
-            api.area.pointerdown(event, el);
+            api.drag(event, el);
           },
         },
         state: (state: XYPadState) => publicState(state),

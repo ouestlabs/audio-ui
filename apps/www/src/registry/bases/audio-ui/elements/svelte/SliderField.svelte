@@ -3,7 +3,9 @@ import type { Glyph } from "@audio-ui/icons";
 import { iconElement } from "@audio-ui/icons/dom";
 import { info } from "@audio-ui/icons/glyphs";
 import type { ChangeDetails } from "@ui-sdk/core";
+import { parseNumber } from "@ui-sdk/core/number";
 import {
+  createSliderController,
   Slider,
   SliderControl,
   SliderIndicator,
@@ -90,6 +92,89 @@ const handleValueCommit = (next: number | number[]) => {
   onValueCommit?.(Array.isArray(next) ? (next[0] ?? min) : next);
 };
 
+/** Text that is a number and nothing else, read when the locale's reading fails: `2.5`, `2,5`. */
+const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
+
+/** The keys on the slider that open its value for typing. */
+const TYPE_KEYS = new Set(["Enter", "F2"]);
+
+/** A value typed in, as the locale writes a number or plainly; `undefined` for text that is no number. */
+const typedNumber = (text: string) => {
+  const read =
+    parseNumber(text) ??
+    (PLAIN_NUMBER.test(text)
+      ? Number.parseFloat(text.replace(",", "."))
+      : null);
+  return read !== null && Number.isFinite(read) ? read : undefined;
+};
+
+// Moves the slider from the value typed in.
+const controller = createSliderController<number>();
+// The text being typed into the value, or null when it shows the value.
+let typing = $state<string | null>(null);
+let refused = $state(false);
+// Set once the typing is over, so the focus leaving the closing input takes nothing again.
+let done = true;
+
+const open = () => {
+  if (disabled) {
+    return;
+  }
+  done = false;
+  refused = false;
+  typing = String(controller.getValue());
+};
+const close = (refocus: boolean) => {
+  done = true;
+  typing = null;
+  refused = false;
+  if (refocus) {
+    controller.focus();
+  }
+};
+/** Enter or F2 on the slider opens its value for typing. */
+const openKey = (event: KeyboardEvent) => {
+  if (TYPE_KEYS.has(event.key) && typing === null) {
+    event.preventDefault();
+    open();
+  }
+};
+/** Takes the text typed in: a number moves the slider and commits, other text is refused, or left when the focus goes. */
+const take = (text: string, event: Event, leaving: boolean) => {
+  if (done) {
+    return;
+  }
+  const typed = typedNumber(text);
+  if (typed === undefined) {
+    if (leaving) {
+      close(false);
+    } else {
+      refused = true;
+    }
+    return;
+  }
+  // The slider tells the value it took as a change, which `own` holds then.
+  if (controller.setValue(typed, { event, reason: "imperative" })) {
+    onValueCommit?.(own);
+  }
+  close(!leaving);
+};
+const typeKey = (event: KeyboardEvent) => {
+  const input = event.currentTarget as HTMLInputElement;
+  if (event.key === "Enter") {
+    event.preventDefault();
+    take(input.value, event, false);
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    close(true);
+  }
+};
+const focusTyping = (input: HTMLInputElement) => {
+  input.focus();
+  input.select();
+};
+
 /** Draws a glyph in its slot, at the slot's size. */
 const drawIcon = (shape: Glyph) => (slot: HTMLElement) => {
   slot.replaceChildren(iconElement(shape, { size: "100%" }));
@@ -98,6 +183,7 @@ const drawIcon = (shape: Glyph) => (slot: HTMLElement) => {
 
 <div data-size={size} data-slot="slider-field">
   <Slider
+    {controller}
     {disabled}
     {format}
     {largeStep}
@@ -147,9 +233,27 @@ const drawIcon = (shape: Glyph) => (slot: HTMLElement) => {
           <span aria-hidden="true" data-slot="slider-field-fill"></span>
         {/if}
         <!-- The value's own input, which takes the keys: the fill's end shows where it is. -->
-        <SliderThumb aria-label={label} />
+        <SliderThumb aria-label={label} onkeydown={openKey} />
       </SliderTrack>
     </SliderControl>
-    <SliderValue aria-hidden="true" />
+    {#if typing === null}
+      <SliderValue aria-hidden="true" />
+    {:else}
+      <input
+        aria-invalid={refused || undefined}
+        aria-label={label}
+        data-slot="slider-field-input"
+        enterkeyhint="done"
+        inputmode="decimal"
+        onblur={(event) => take(event.currentTarget.value, event, true)}
+        oninput={(event) => {
+          typing = event.currentTarget.value;
+          refused = false;
+        }}
+        onkeydown={typeKey}
+        value={typing}
+        {@attach focusTyping}
+      >
+    {/if}
   </Slider>
 </div>

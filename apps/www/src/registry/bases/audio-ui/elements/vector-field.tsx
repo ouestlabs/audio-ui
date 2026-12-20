@@ -8,7 +8,13 @@ import {
 } from "@ui-sdk/react/number-input";
 import { Toggle } from "@ui-sdk/react/toggle";
 import { cva, type VariantProps } from "class-variance-authority";
-import { useCallback, useId, useRef, useState } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import {
   Tooltip,
   TooltipContent,
@@ -144,9 +150,55 @@ export function VectorField({
     },
     [max, min, onValueChange, proportions, step]
   );
+  // The scrub under way: Escape gives it up, the vector back where the press found it.
+  const scrub = useRef<{ canceled: boolean } | null>(null);
   const commit = useCallback(() => {
-    onValueCommit?.([...latest.current]);
+    // A scrub given up commits nothing.
+    if (!scrub.current?.canceled) {
+      onValueCommit?.([...latest.current]);
+    }
   }, [onValueCommit]);
+  const scrubFrom = useCallback(
+    (down: ReactPointerEvent<HTMLElement>) => {
+      if (down.button !== 0 || disabled) {
+        return;
+      }
+      const from = latest.current;
+      const doc = down.currentTarget.ownerDocument;
+      const view = doc.defaultView ?? window;
+      const gesture = { canceled: false };
+      scrub.current = gesture;
+      const stop = () => {
+        doc.removeEventListener("keydown", escape, true);
+        doc.removeEventListener("pointerup", lift, true);
+        doc.removeEventListener("pointercancel", lift, true);
+      };
+      const lift = (event: PointerEvent) => {
+        if (event.pointerId === down.pointerId) {
+          stop();
+        }
+      };
+      const escape = (key: KeyboardEvent) => {
+        if (key.key !== "Escape") {
+          return;
+        }
+        key.preventDefault();
+        key.stopPropagation();
+        gesture.canceled = true;
+        // The scrub ends as when the platform takes the pointer away, then the vector goes back.
+        doc.dispatchEvent(
+          new view.PointerEvent("pointercancel", { pointerId: down.pointerId })
+        );
+        latest.current = from;
+        setOwn(from);
+        onValueChange?.([...from]);
+      };
+      doc.addEventListener("keydown", escape, true);
+      doc.addEventListener("pointerup", lift, true);
+      doc.addEventListener("pointercancel", lift, true);
+    },
+    [disabled, onValueChange]
+  );
   return (
     <div
       aria-labelledby={id}
@@ -201,6 +253,7 @@ export function VectorField({
             min={min}
             onChange={change}
             onCommit={commit}
+            onScrub={scrubFrom}
             step={step}
             value={axis}
           />
@@ -219,6 +272,8 @@ interface VectorFieldAxisProps {
   min: number | undefined;
   onChange: (index: number, next: number | null) => void;
   onCommit: () => void;
+  /** A press on the letter, which starts a scrub. */
+  onScrub: (down: ReactPointerEvent<HTMLElement>) => void;
   step: number;
   value: number;
 }
@@ -233,6 +288,7 @@ function VectorFieldAxis({
   min,
   onChange,
   onCommit,
+  onScrub,
   step,
   value,
 }: VectorFieldAxisProps) {
@@ -256,6 +312,7 @@ function VectorFieldAxis({
       <NumberInputScrubArea
         aria-hidden="true"
         className="cn-vector-field-letter"
+        onPointerDown={onScrub}
       >
         {letter}
       </NumberInputScrubArea>

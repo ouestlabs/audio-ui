@@ -16,6 +16,7 @@ A panel of settings drawn from an object of descriptions: one field per entry, i
 - **Hints:** a `hint` puts an info button after the name, which shows it in a tooltip on hover, focus or a press.
 - **Values:** one flat object by key, a folder's settings beside the others, typed from the descriptions: a slider's is a `number`, a switch's a `boolean`, a vector's a `number[]`, an XY field's `{ x, y }`. Each starts on its `defaultValue`.
 - **Changes:** `onValueChange(key, value, values)` streams every change, `onValueCommit(key, value, values)` fires once one is done: a drag let go, a key, a choice, a text left.
+- **Renders:** the values are held in one source, from which each field reads its own key. A drag draws its own field and no other, even when the owner holds the values and draws the panel again on every change. Values held outside show until the owner takes a change.
 - **Agents:** each field is named, and a folder is a section: an agent sets "LFO > Rate" by its name, closed folders included.
 
 ## Installation
