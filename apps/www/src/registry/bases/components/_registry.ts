@@ -565,6 +565,62 @@ export const components: RegistryItem[] = [
     type: "registry:example",
   },
   {
+    categories: ["range-field"],
+    description:
+      "Range fields for a filter's band, a loop in bars and a velocity span: one column of settings",
+    files: [
+      {
+        path: "components/range-field/react/range-field-demo.tsx",
+        type: "registry:example",
+      },
+    ],
+    name: "range-field-demo",
+    registryDependencies: ["@audio-ui/range-field"],
+    type: "registry:example",
+  },
+  {
+    categories: ["text-field"],
+    description:
+      "Text fields for a track's name, a preset's name and notes on lines that grow: one column of settings",
+    files: [
+      {
+        path: "components/text-field/react/text-field-demo.tsx",
+        type: "registry:example",
+      },
+    ],
+    name: "text-field-demo",
+    registryDependencies: ["@audio-ui/text-field"],
+    type: "registry:example",
+  },
+  {
+    categories: ["color-field"],
+    description:
+      "Color fields for a track's color from a palette and a clip's color with its opacity: one column of settings",
+    files: [
+      {
+        path: "components/color-field/react/color-field-demo.tsx",
+        type: "registry:example",
+      },
+    ],
+    name: "color-field-demo",
+    registryDependencies: ["@audio-ui/color-field"],
+    type: "registry:example",
+  },
+  {
+    categories: ["action-field"],
+    description:
+      "Action fields to load or clear a sample and to reset the settings, beside a switch field: one column of settings",
+    files: [
+      {
+        path: "components/action-field/react/action-field-demo.tsx",
+        type: "registry:example",
+      },
+    ],
+    name: "action-field-demo",
+    registryDependencies: ["@audio-ui/action-field", "@audio-ui/switch-field"],
+    type: "registry:example",
+  },
+  {
     categories: ["knob"],
     description: "Knob component example",
     files: [

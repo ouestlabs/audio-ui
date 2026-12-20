@@ -1,0 +1,115 @@
+---
+title: Range Field
+description: A setting that spans two values drawn as a field, its name and both ends over a fill from one to the other, a press moving the nearer end.
+component: true
+base: base
+---
+
+<ComponentPreview styleName="ui-sdk-nova" name="range-field-demo" />
+
+A setting that is a span between two values as one field, as a [slider field](/docs/components/base/slider-field) is one value: its name at the start, both ends at the end, over a fill from the low one to the high one, edge to edge. A filter's band, a loop in bars, a span of velocities.
+
+## Overview
+
+- **Pointer:** a press anywhere in the field moves the nearer end there, a drag moves it. The fill runs between the ends, a little stronger while one is dragged, and Escape puts a drag back.
+- **Keys:** each end is a tab stop. The arrows step the end that has the focus by `step`, Shift with an arrow and the Page keys by `largeStep`, Home and End go to `min` and `max`. The end the keys move draws itself as a line.
+- **Gap:** `minStepsBetweenThumbs` keeps the ends that many steps apart: a loop at least one bar long.
+- **Value:** `format` writes each end, at the end of the field, joined by an en dash, and as each end's value text for a screen reader. Each end is named after `label`: "Band start", "Band end".
+- **Changes:** `onValueChange` streams every change of a drag, `onValueCommit` fires once when it ends, for one step of undo.
+
+## Installation
+
+<Install name="range-field" packages="@ui-sdk/core@0.1.0-beta.26 @ui-sdk/react@0.1.0-beta.26 class-variance-authority" />
+
+## Usage
+
+```tsx
+import { RangeField } from "@/components/audio-ui/range-field";
+```
+
+```tsx
+const [band, setBand] = useState([200, 4000]);
+
+<RangeField format={hertz} label="Band" max={20_000} min={20} onValueChange={setBand} step={10} value={band} />
+```
+
+**Uncontrolled:** `defaultValue` alone. **Dense:** `size="sm"`.
+
+### In Vue, Svelte and plain HTML
+
+ui-sdk's slider with two thumbs, drawn by the field's sheet, with the props of the React field: `label`, `value` or `defaultValue`, `min`, `max`, `step`, `largeStep`, `minStepsBetweenThumbs`, `format`, `size` and `disabled`, each change as `valueChange` and each end of a gesture as `valueCommit` in Vue, `onValueChange` and `onValueCommit` in Svelte. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/range-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+```vue
+<RangeField label="Band" :max="20000" :min="20" :value="band" @value-change="setBand" />
+```
+
+<ItemFiles name="range-field-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<RangeField label="Band" max={20000} min={20} value={band} onValueChange={setBand} />
+```
+
+<ItemFiles name="range-field-element-svelte" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+ui-sdk's elements in a `<div data-slot="range-field">`: both ends in `default-value`, joined by a slash, and a thumb for each, which takes its end from its order and is named by its own `aria-label`.
+
+```html
+<div data-slot="range-field" data-size="default">
+  <ui-slider id="band" min="20" max="20000" step="10" default-value="200/4000">
+    <span aria-hidden="true" data-slot="range-field-label">Band</span>
+    <ui-slider-control>
+      <ui-slider-track>
+        <ui-slider-indicator></ui-slider-indicator>
+        <ui-slider-thumb aria-label="Band start"></ui-slider-thumb>
+        <ui-slider-thumb aria-label="Band end"></ui-slider-thumb>
+      </ui-slider-track>
+    </ui-slider-control>
+    <ui-slider-value aria-hidden="true"></ui-slider-value>
+  </ui-slider>
+</div>
+
+<script type="module">
+  import "@ui-sdk/web/slider";
+
+  document
+    .querySelector("#band")
+    .addEventListener("valuechange", (event) => console.log(event.detail.value));
+</script>
+```
+
+</TabsContent>
+
+</FrameworkTabs>
+
+## API reference
+
+<TypeTable>
+<TypeRow name={"label"} type={"string"}>Names the field, shown at its start: each end's accessible name begins with it.</TypeRow>
+<TypeRow name={"value, onValueChange"} type={"number[], (value, details) => void"}>Both ends, low first, when they are held outside, and every change of a press, a drag or a key.</TypeRow>
+<TypeRow name={"onValueCommit"} type={"(value, details) => void"}>A gesture that changed the value ended: a drag let go, a key.</TypeRow>
+<TypeRow name={"defaultValue"} type={"number[]"}>Both ends at first, when it keeps its own value.</TypeRow>
+<TypeRow name={"min, max, step"} type={"number"} default={"0, 100, 1"}>The range and the step of the arrows.</TypeRow>
+<TypeRow name={"largeStep"} type={"number"}>What Shift and the Page keys step by.</TypeRow>
+<TypeRow name={"minStepsBetweenThumbs"} type={"number"} default={"0"}>How many steps the ends stay apart.</TypeRow>
+<TypeRow name={"format"} type={"(value: number) => string"}>Writes each end, in the field and for a screen reader.</TypeRow>
+<TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>
+<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Takes no input, dimmed.</TypeRow>
+</TypeTable>

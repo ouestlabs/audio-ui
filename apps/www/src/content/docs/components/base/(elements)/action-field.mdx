@@ -1,0 +1,119 @@
+---
+title: Action Field
+description: A setting that is something to do drawn as a field, the field as one button, or its name and a row of buttons at its end.
+component: true
+base: base
+---
+
+<ComponentPreview styleName="ui-sdk-nova" name="action-field-demo" />
+
+Something to do in a panel of settings, as one field. Alone, the field is the button: its name at the start, a press anywhere running it, as "Reset to defaults". With `actions`, its name at the start and its buttons at the end: a sample to load or to clear. Shaped as the style's input, as a [switch field](/docs/components/base/switch-field) is, so that a panel of both is one column of fields.
+
+## Overview
+
+- **Alone:** the whole field is one button, which Enter and Space press too. `onAction` hears each press.
+- **Actions:** a group named by `label`, its buttons in order, each a tab stop. `onAction` hears the value of the one pressed.
+- **Keys:** focus shows on the button that has it, the field's or one of the row's.
+- **Disabled:** `disabled` dims the field and refuses every press; an action's own `disabled` refuses that one.
+
+## Installation
+
+<Install name="action-field" packages="@ui-sdk/core@0.1.0-beta.26 @ui-sdk/react@0.1.0-beta.26 class-variance-authority" />
+
+## Usage
+
+```tsx
+import { ActionField } from "@/components/audio-ui/action-field";
+```
+
+```tsx
+const SAMPLE = [
+  { label: "Load", value: "load" },
+  { label: "Clear", value: "clear" },
+] as const;
+
+<ActionField actions={SAMPLE} label="Sample" onAction={(action) => run(action)} />
+<ActionField label="Reset to defaults" onAction={reset} />
+```
+
+**Dense:** `size="sm"`.
+
+### In Vue, Svelte and plain HTML
+
+ui-sdk's buttons, drawn by the field's sheet, with the props of the React field: `label`, `actions`, `size` and `disabled`, each press as `action` in Vue, `onAction` in Svelte, with the action's value when the field has actions. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/action-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+```vue
+<ActionField :actions="sample" label="Sample" @action="run" />
+<ActionField label="Reset to defaults" @action="reset" />
+```
+
+<ItemFiles name="action-field-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<ActionField actions={sample} label="Sample" onAction={run} />
+<ActionField label="Reset to defaults" onAction={reset} />
+```
+
+<ItemFiles name="action-field-element-svelte" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+ui-sdk's buttons in a `<div data-slot="action-field">`, each a native `<button>` that `<ui-button>` wraps: a row of them in a group its name labels, or one marked `data-part="action-field-whole"` as the whole field. Each press is an `action` event.
+
+```html
+<div data-slot="action-field" data-size="default">
+  <div data-slot="action-field-row">
+    <span aria-hidden="true" data-slot="action-field-label">Sample</span>
+    <div data-slot="action-field-actions" role="group" aria-label="Sample">
+      <ui-button><button value="load">Load</button></ui-button>
+      <ui-button><button value="clear">Clear</button></ui-button>
+    </div>
+  </div>
+</div>
+
+<div data-slot="action-field" data-size="default">
+  <ui-button>
+    <button data-part="action-field-whole">
+      <span data-slot="action-field-label">Reset to defaults</span>
+    </button>
+  </ui-button>
+</div>
+
+<script type="module">
+  import "@ui-sdk/web/button";
+
+  for (const button of document.querySelectorAll('[data-slot="action-field"] ui-button')) {
+    button.addEventListener("action", () => console.log(button.querySelector("button").value || "reset"));
+  }
+</script>
+```
+
+</TabsContent>
+
+</FrameworkTabs>
+
+## API reference
+
+<TypeTable>
+<TypeRow name={"label"} type={"string"}>Names the field, shown at its start: alone, what its one button says; with actions, the group's name.</TypeRow>
+<TypeRow name={"actions"} type={"{ label, value, disabled? }[]"}>Its buttons, at the end of the field, in this order.</TypeRow>
+<TypeRow name={"onAction"} type={"() => void | (value) => void"}>A press, by the pointer, Enter or Space: with actions, the value of the button pressed.</TypeRow>
+<TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>
+<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Takes no press, dimmed.</TypeRow>
+</TypeTable>

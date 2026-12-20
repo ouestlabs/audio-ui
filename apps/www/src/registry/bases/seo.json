@@ -61,6 +61,26 @@
     "intro": "Browse {{count}} select field components for audio/ui, built on top of shadcn/ui.",
     "title": "Select field"
   },
+  "range-field": {
+    "description": "Settings that span two values drawn as fields: a name and both ends over a fill, a press moving the nearer end. {{count}} components.",
+    "intro": "Browse {{count}} range field components for audio/ui, built on top of shadcn/ui.",
+    "title": "Range field"
+  },
+  "text-field": {
+    "description": "Settings that are text drawn as fields: a name and the text edited in place, or lines of text that grow. {{count}} components.",
+    "intro": "Browse {{count}} text field components for audio/ui, built on top of shadcn/ui.",
+    "title": "Text field"
+  },
+  "color-field": {
+    "description": "Settings that are colors drawn as fields: a name, the color as text and its swatch, a press opening a picker. {{count}} components.",
+    "intro": "Browse {{count}} color field components for audio/ui, built on top of shadcn/ui.",
+    "title": "Color field"
+  },
+  "action-field": {
+    "description": "Settings that are something to do drawn as fields: the field as one button, or a name and its buttons. {{count}} components.",
+    "intro": "Browse {{count}} action field components for audio/ui, built on top of shadcn/ui.",
+    "title": "Action field"
+  },
   "meter": {
     "description": "Decibel meter components for monitoring stereo and multi-channel audio levels. {{count}} components.",
     "intro": "Browse {{count}} meter components for audio/ui, built on top of shadcn/ui.",

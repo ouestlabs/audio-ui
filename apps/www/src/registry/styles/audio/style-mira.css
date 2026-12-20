@@ -721,6 +721,110 @@
     @apply size-3.5 shrink-0 text-muted-foreground;
   }
 
+  /* MARK: Range field (a slider field with two ends: the fill runs from one to the other) */
+  .cn-range-field {
+    @apply touch-none;
+  }
+
+  .cn-range-field-thumb {
+    @apply has-focus-visible:opacity-100 has-focus-visible:w-0.5 has-focus-visible:bg-foreground/60;
+  }
+
+  /* MARK: Text field (the row's text at its end, edited in place; with lines, its name above and the text below) */
+  .cn-text-field {
+    @apply cursor-text data-multiline:h-auto data-multiline:flex-col data-multiline:items-stretch data-multiline:gap-1 data-multiline:py-2;
+  }
+
+  .cn-text-field-label {
+    @apply static pointer-events-auto cursor-text after:absolute after:inset-0;
+  }
+
+  .cn-text-field-input {
+    @apply relative z-1 min-w-0 flex-1 bg-transparent text-end text-foreground outline-none placeholder:text-muted-foreground pointer-coarse:text-base disabled:cursor-not-allowed in-data-multiline:max-h-40 in-data-multiline:resize-none in-data-multiline:text-start in-data-multiline:leading-relaxed;
+  }
+
+  /* MARK: Color field (the row's color as text, edited in place, and its swatch, which opens the picker: a stack of rows, the surface, then a row a channel) */
+  .cn-color-field {
+    @apply pe-1.5 has-aria-expanded:bg-foreground/10;
+  }
+
+  .cn-color-field-value {
+    @apply relative z-1 flex min-w-0 flex-1 items-center justify-end gap-2;
+  }
+
+  .cn-color-field-input {
+    @apply min-w-0 flex-1 truncate bg-transparent text-end font-mono text-foreground tabular-nums outline-none pointer-coarse:text-base disabled:cursor-not-allowed;
+  }
+
+  .cn-color-field-trigger {
+    @apply flex size-4 relative shrink-0 cursor-pointer items-center justify-center before:absolute before:-inset-2 rounded-sm outline-none disabled:cursor-not-allowed;
+  }
+
+  .cn-color-field-swatch {
+    @apply size-full rounded-[inherit] bg-(--color-picker-color) inset-ring inset-ring-foreground/15;
+  }
+
+  .cn-color-field-picker {
+    @apply w-64;
+  }
+
+  .cn-color-field-area {
+    @apply relative h-40 w-full cursor-crosshair touch-none rounded-sm [background:var(--color-area-background)] *:data-[slot=color-picker-area-canvas]:rounded-[inherit];
+  }
+
+  .cn-color-field-marker {
+    @apply size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-sm border-2 border-white shadow-[0_1px_3px_rgb(0_0_0/0.4)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 rtl:translate-x-1/2;
+  }
+
+  .cn-color-field-row {
+    @apply *:first:w-14 *:first:shrink-0;
+  }
+
+  .cn-color-field-track {
+    @apply relative h-3 min-w-0 flex-1 cursor-pointer touch-none rounded-sm;
+  }
+
+  .cn-color-field-hue {
+    @apply [background:var(--color-slider-spectrum)];
+  }
+
+  .cn-color-field-alpha {
+    @apply [background:var(--color-slider-background),repeating-conic-gradient(var(--muted)_0_25%,var(--background)_0_50%)_0_0/8px_8px];
+  }
+
+  .cn-color-field-thumb {
+    @apply top-1/2 h-5 w-3 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-sm border-2 border-white shadow-[0_1px_3px_rgb(0_0_0/0.4)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 rtl:translate-x-1/2;
+  }
+
+  .cn-color-field-thumb-color {
+    @apply block size-full bg-(--color-picker-color);
+  }
+
+  .cn-color-field-swatches {
+    @apply grid grid-cols-[repeat(auto-fit,minmax(--spacing(4),1fr))] gap-1.5;
+  }
+
+  .cn-color-field-swatch-item {
+    @apply aspect-square w-full cursor-pointer rounded-sm bg-(--color-picker-color) inset-ring inset-ring-foreground/15 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-selected:ring-2 aria-selected:ring-foreground/60;
+  }
+
+  /* MARK: Action field (alone, the row is the button; with actions, its buttons at its end) */
+  .cn-action-field {
+    @apply select-none has-focus-visible:ring-0;
+  }
+
+  .cn-action-field-whole {
+    @apply w-full cursor-pointer select-none text-start outline-none focus-visible:ring-2 focus-visible:ring-ring/30 active:bg-foreground/10 disabled:pointer-events-none;
+  }
+
+  .cn-action-field-actions {
+    @apply relative z-1 -me-1 flex shrink-0 items-center gap-1;
+  }
+
+  .cn-action-field-action {
+    @apply min-w-6 px-2 font-medium text-foreground outline-none transition-[color,background-color,box-shadow] duration-100 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none h-5 rounded-sm in-data-[size=sm]:h-5 bg-background shadow-sm active:bg-muted focus-visible:ring-2 focus-visible:ring-ring/30;
+  }
+
   /* MARK: LED (lit, it glows in its tone; off, a dim dot) */
   .cn-led {
     @apply rounded-full bg-muted-foreground/25 shadow-inner transition-[background-color,box-shadow] duration-100 data-on:bg-current data-on:shadow-[0_0_0.375rem_currentColor] data-blink:data-on:animate-pulse motion-reduce:transition-none motion-reduce:data-blink:data-on:animate-none;

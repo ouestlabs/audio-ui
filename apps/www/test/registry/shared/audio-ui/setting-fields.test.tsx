@@ -1,10 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import { fireEvent, render } from "@testing-library/react";
 import { useState } from "react";
+import { ActionField } from "@/registry/bases/audio-ui/elements/action-field";
 import { ChoiceField } from "@/registry/bases/audio-ui/elements/choice-field";
+import { ColorField } from "@/registry/bases/audio-ui/elements/color-field";
+import { RangeField } from "@/registry/bases/audio-ui/elements/range-field";
 import { SelectField } from "@/registry/bases/audio-ui/elements/select-field";
 import { SliderField } from "@/registry/bases/audio-ui/elements/slider-field";
 import { SwitchField } from "@/registry/bases/audio-ui/elements/switch-field";
+import { TextField } from "@/registry/bases/audio-ui/elements/text-field";
 
 /** A gain, in dB. */
 const decibels = (value: number) => `${value} dB`;
@@ -139,5 +143,100 @@ describe("SelectField", () => {
     );
     const trigger = getByRole("combobox", { name: "Type" });
     expect(trigger.textContent).toContain("highpass");
+  });
+});
+
+describe("RangeField", () => {
+  it("names its two thumbs after its label, and says the range it holds", () => {
+    const heard: number[][] = [];
+    const hear = (value: number[]) => {
+      heard.push(value);
+    };
+    const { container, getByRole } = render(
+      <RangeField
+        defaultValue={[200, 4000]}
+        label="Band"
+        max={20_000}
+        min={20}
+        onValueChange={hear}
+      />
+    );
+    const start = getByRole("slider", { name: "Band start" });
+    const end = getByRole("slider", { name: "Band end" });
+    expect((start as HTMLInputElement).value).toBe("200");
+    expect((end as HTMLInputElement).value).toBe("4000");
+    expect(container.querySelector(".cn-slider-field-value")?.textContent).toBe(
+      "200 – 4,000"
+    );
+    fireEvent.keyDown(end, { key: "ArrowLeft" });
+    expect(heard.at(-1)).toEqual([200, 3999]);
+  });
+});
+
+describe("TextField", () => {
+  it("is a text box named by its label, one line or several", () => {
+    const { getByRole, rerender } = render(
+      <TextField defaultValue="Bass" label="Name" />
+    );
+    const line = getByRole("textbox", { name: "Name" });
+    expect(line.tagName).toBe("INPUT");
+    expect((line as HTMLInputElement).value).toBe("Bass");
+    rerender(<TextField label="Notes" multiline />);
+    expect(getByRole("textbox", { name: "Notes" }).tagName).toBe("TEXTAREA");
+  });
+});
+
+describe("ColorField", () => {
+  it("names its text and its picker's trigger after its label", () => {
+    const { getByRole } = render(
+      <ColorField defaultValue="#3b82f6" label="Track" />
+    );
+    const text = getByRole("textbox", { name: "Track" }) as HTMLInputElement;
+    expect(text.value).toBe("#3b82f6");
+    expect(getByRole("button", { name: "Track, picker" })).toBeTruthy();
+  });
+
+  it("writes its text in the format its picker's Format row chooses", async () => {
+    const { findByRole, getByRole } = render(
+      <ColorField defaultValue="#ff0000" label="Clip" />
+    );
+    fireEvent.click(getByRole("button", { name: "Clip, picker" }));
+    const oklch = await findByRole("radio", { name: "OKLCH" });
+    expect(
+      getByRole("radio", { name: "Hex" }).getAttribute("aria-checked")
+    ).toBe("true");
+    fireEvent.click(oklch);
+    expect(
+      (getByRole("textbox", { name: "Clip" }) as HTMLInputElement).value
+    ).toStartWith("oklch(");
+  });
+});
+
+describe("ActionField", () => {
+  it("runs its action from the whole field, or one of its row's", () => {
+    const heard: string[] = [];
+    const bounce = () => {
+      heard.push("bounce");
+    };
+    const run = (value: string) => {
+      heard.push(value);
+    };
+    const { getByRole, rerender } = render(
+      <ActionField label="Bounce" onAction={bounce} />
+    );
+    fireEvent.click(getByRole("button", { name: "Bounce" }));
+    rerender(
+      <ActionField
+        actions={[
+          { label: "Load", value: "load" },
+          { label: "Clear", value: "clear" },
+        ]}
+        label="Sample"
+        onAction={run}
+      />
+    );
+    expect(getByRole("group", { name: "Sample" })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Clear" }));
+    expect(heard).toEqual(["bounce", "clear"]);
   });
 });

@@ -85,3 +85,88 @@ export const selectFieldMenu: CssObject = Object.freeze({
   ":where([data-slot=select-content][data-part=select-field] svg)":
     Object.freeze({ display: "block" }),
 });
+
+export const rangeFieldParts = Object.freeze({
+  "range-field": "block w-full min-w-0",
+  "range-field slider": "cn-setting-field cn-slider-field cn-range-field",
+  "range-field-label": "cn-setting-field-label",
+  "range-field slider-control": "cn-slider-field-control",
+  // A custom element is inline: the track takes the box a div has.
+  "range-field slider-track": "cn-slider-field-track block",
+  "range-field slider-indicator": "cn-slider-field-indicator",
+  "range-field slider-thumb": "cn-slider-field-thumb cn-range-field-thumb",
+  "range-field slider-value": "cn-slider-field-value",
+});
+
+export const rangeFieldSizes = Object.freeze({ slider: SMALL });
+
+/** ui-sdk's field is the shell: its label reaches over the field, the text in front of it. */
+export const textFieldParts = Object.freeze({
+  "text-field": "block w-full min-w-0",
+  "text-field field": "cn-setting-field cn-text-field",
+  "text-field field-label": "cn-setting-field-label cn-text-field-label",
+  "text-field input": "cn-text-field-input",
+  "text-field textarea": "cn-text-field-input",
+});
+
+export const textFieldSizes = Object.freeze({ field: SMALL });
+
+/** The picker, as shadcn's `PopoverContent` draws the style's: it leaves the field for the page's top layer, found by its `data-part`. */
+const PICKER = "popover-content[data-part=color-field]";
+
+export const colorFieldParts = Object.freeze({
+  "color-field": "block w-full min-w-0",
+  "color-field field": "cn-setting-field cn-color-field",
+  "color-field field-label": "cn-setting-field-label",
+  "color-field color-picker": "cn-color-field-value",
+  "color-field color-picker-input": "cn-color-field-input",
+  "color-field popover-trigger": "cn-color-field-trigger",
+  "color-field color-picker-swatch": "cn-color-field-swatch block",
+  [PICKER]:
+    "cn-popover-content origin-(--transform-origin) outline-hidden cn-color-field-picker",
+  [`${PICKER} color-picker-area`]: "cn-color-field-area block",
+  [`${PICKER} color-picker-area-thumb`]: "cn-color-field-marker block",
+  [`${PICKER} color-field-row`]: "cn-setting-field cn-color-field-row",
+  // The Format row is a choice field, drawn by its own sheet: its name lines up with the channels'.
+  [`${PICKER} choice-field`]: "cn-color-field-row",
+  [`${PICKER} color-field-row-label`]: "cn-setting-field-label",
+  [`${PICKER} color-picker-slider`]: "cn-color-field-track block",
+  [`${PICKER} color-picker-slider[data-channel=hue]`]: "cn-color-field-hue",
+  [`${PICKER} color-picker-slider[data-channel=alpha]`]: "cn-color-field-alpha",
+  [`${PICKER} color-picker-slider-thumb`]: "cn-color-field-thumb block",
+  [`${PICKER} color-picker-slider-thumb color-picker-swatch`]:
+    "cn-color-field-thumb-color",
+  [`${PICKER} color-picker-swatches`]: "cn-color-field-swatches",
+  [`${PICKER} color-picker-swatch-item`]: "cn-color-field-swatch-item block",
+});
+
+export const colorFieldSizes = Object.freeze({ field: SMALL });
+
+/** What a page without Tailwind lacks in the picker, as the field's root has it: the picker is not inside the root. */
+export const colorFieldPicker: CssObject = Object.freeze({
+  ":where([data-slot=popover-content][data-part=color-field], [data-slot=popover-content][data-part=color-field] *)":
+    Object.freeze({
+      border: "0 solid var(--border)",
+      "box-sizing": "border-box",
+      margin: "0",
+    }),
+});
+
+/** A row of buttons is a group of the field; alone, the button is the field. */
+const WHOLE = "button[data-part=action-field-whole]";
+
+export const actionFieldParts = Object.freeze({
+  "action-field": "block w-full min-w-0",
+  "action-field-row": "cn-setting-field cn-action-field",
+  "action-field-label": "cn-setting-field-label",
+  "action-field-actions": "cn-action-field-actions",
+  // A button's text centred, whatever box the page gives a button.
+  "action-field-actions button":
+    "cn-action-field-action inline-flex items-center justify-center",
+  [WHOLE]: "cn-setting-field cn-action-field cn-action-field-whole",
+});
+
+export const actionFieldSizes = Object.freeze({
+  "action-field-row": SMALL,
+  [WHOLE]: SMALL,
+});

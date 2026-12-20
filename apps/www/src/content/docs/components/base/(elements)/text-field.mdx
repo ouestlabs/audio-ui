@@ -1,0 +1,109 @@
+---
+title: Text Field
+description: A setting that is text drawn as a field, its name at the start and the text at the end, edited in place, or lines of text that grow.
+component: true
+base: base
+---
+
+<ComponentPreview styleName="ui-sdk-nova" name="text-field-demo" />
+
+A setting that is text as one field: its name at the start, the text at the end, edited in place. A track's name, a preset's name. With `multiline`, its name goes above and the text below, growing as it is written: notes on a session. Shaped as the style's input, as a [slider field](/docs/components/base/slider-field) is, so that a panel of both is one column of fields.
+
+## Overview
+
+- **Pointer:** a press anywhere in the field puts the caret in the text.
+- **Name:** ui-sdk's field ties `label` to the text, which it names.
+- **Lines:** with `multiline`, the text grows from two lines with what is written, up to a height where it scrolls.
+- **Typing:** 16px text on a touch screen, so a phone does not zoom the page; no suggestions from the browser, since the text is a setting, not a form's answer.
+- **Changes:** `onValueChange` hears every change of the text.
+
+## Installation
+
+<Install name="text-field" packages="@ui-sdk/core@0.1.0-beta.26 @ui-sdk/react@0.1.0-beta.26 class-variance-authority" />
+
+## Usage
+
+```tsx
+import { TextField } from "@/components/audio-ui/text-field";
+```
+
+```tsx
+const [name, setName] = useState("Lead vocal");
+
+<TextField label="Track" onValueChange={setName} value={name} />
+<TextField label="Notes" multiline />
+```
+
+**Uncontrolled:** `defaultValue` alone. **Empty:** `placeholder` says what goes there. **Dense:** `size="sm"`.
+
+### In Vue, Svelte and plain HTML
+
+ui-sdk's field, input and text area, drawn by the field's sheet, with the props of the React field: `label`, `value` or `defaultValue`, `placeholder`, `maxLength`, `multiline`, `readOnly`, `size` and `disabled`, each change as `valueChange` in Vue, `onValueChange` in Svelte. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/text-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+```vue
+<TextField label="Track" :value="name" @value-change="setName" />
+```
+
+<ItemFiles name="text-field-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<TextField label="Track" value={name} onValueChange={setName} />
+```
+
+<ItemFiles name="text-field-element-svelte" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+ui-sdk's elements in a `<div data-slot="text-field">`: the field ties its label to the input, which `<ui-input>` wraps. `data-multiline` on the field, with a `<textarea>` in a `<ui-textarea auto-resize>`, for lines of text.
+
+```html
+<div data-slot="text-field" data-size="default">
+  <ui-field>
+    <ui-field-label>Track</ui-field-label>
+    <ui-input><input value="Lead vocal" autocomplete="off" /></ui-input>
+  </ui-field>
+</div>
+
+<script type="module">
+  import "@ui-sdk/web/field";
+  import "@ui-sdk/web/input";
+
+  document
+    .querySelector('[data-slot="text-field"] ui-input')
+    .addEventListener("valuechange", (event) => console.log(event.detail.value));
+</script>
+```
+
+</TabsContent>
+
+</FrameworkTabs>
+
+## API reference
+
+<TypeTable>
+<TypeRow name={"label"} type={"string"}>Names the field, shown at its start, or above the text with lines: the text's accessible name too.</TypeRow>
+<TypeRow name={"value, onValueChange"} type={"string, (value, details) => void"}>The text, when it is held outside, and every change of it.</TypeRow>
+<TypeRow name={"defaultValue"} type={"string"}>The text at first, when it keeps its own.</TypeRow>
+<TypeRow name={"placeholder"} type={"string"}>What goes there, shown while it is empty.</TypeRow>
+<TypeRow name={"maxLength"} type={"number"}>The most characters it takes.</TypeRow>
+<TypeRow name={"multiline"} type={"boolean"} default={"false"}>Lines of text: the name above, the text below, growing.</TypeRow>
+<TypeRow name={"readOnly"} type={"boolean"} default={"false"}>Read and selected, not changed.</TypeRow>
+<TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>
+<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Takes no input, dimmed.</TypeRow>
+</TypeTable>

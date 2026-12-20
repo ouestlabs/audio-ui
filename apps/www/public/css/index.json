@@ -16,7 +16,11 @@
     "slider-field",
     "choice-field",
     "switch-field",
-    "select-field"
+    "select-field",
+    "range-field",
+    "text-field",
+    "color-field",
+    "action-field"
   ],
   "skins": [
     "hardware",

@@ -115,6 +115,30 @@ export const categories: CategoryDef[] = [
   },
   {
     description:
+      "Settings that span two values drawn as fields: a name and both ends over a fill, a press moving the nearer end.",
+    label: "Range field",
+    name: "range-field",
+  },
+  {
+    description:
+      "Settings that are text drawn as fields: a name and the text edited in place, or lines of text that grow.",
+    label: "Text field",
+    name: "text-field",
+  },
+  {
+    description:
+      "Settings that are colors drawn as fields: a name, the color as text and its swatch, a press opening a picker.",
+    label: "Color field",
+    name: "color-field",
+  },
+  {
+    description:
+      "Settings that are something to do drawn as fields: the field as one button, or a name and its buttons.",
+    label: "Action field",
+    name: "action-field",
+  },
+  {
+    description:
       "Decibel meter components for monitoring stereo and multi-channel audio levels.",
     label: "Meter",
     name: "meter",
@@ -290,6 +314,10 @@ export const categoryGroups: { label: string; names: string[] }[] = [
       "choice-field",
       "switch-field",
       "select-field",
+      "range-field",
+      "text-field",
+      "color-field",
+      "action-field",
       "hardware",
       "piano",
       "pad",

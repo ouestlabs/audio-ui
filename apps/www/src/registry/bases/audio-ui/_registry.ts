@@ -1080,13 +1080,70 @@ export const audioUi: RegistryItem[] = [
     registryDependencies: ["@shadcn/select"],
     type: "registry:ui",
   },
-  // The setting fields in these frameworks are ui-sdk's slider, radio group, switch and select, drawn by each field's sheet.
+  {
+    dependencies: [...SDK, "class-variance-authority"],
+    description:
+      "A setting that is a span between two values as a field: its name and both values over a fill from one to the other, a press moving the nearer end, a drag moving it, the arrows stepping it, shaped as the style's input.",
+    files: [
+      {
+        path: "audio-ui/elements/range-field.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "range-field",
+    type: "registry:ui",
+  },
+  {
+    dependencies: [...SDK, "class-variance-authority"],
+    description:
+      "A setting that is text as a field: its name at the start, the text at the end, edited in place, or its name above and lines of text below that grow as they are written, shaped as the style's input.",
+    files: [
+      {
+        path: "audio-ui/elements/text-field.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "text-field",
+    type: "registry:ui",
+  },
+  {
+    dependencies: [...SDK, "class-variance-authority"],
+    description:
+      "A setting that is a color as a field: its name at the start, the color as text edited in place and its swatch at the end, a press on the swatch opening a picker of two channels, the hue, the opacity and a palette, shaped as the style's input.",
+    files: [
+      {
+        path: "audio-ui/elements/color-field.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "color-field",
+    registryDependencies: ["@audio-ui/choice-field", "@shadcn/popover"],
+    type: "registry:ui",
+  },
+  {
+    dependencies: [...SDK, "class-variance-authority"],
+    description:
+      "A setting that is something to do as a field: alone, the field is the button; with actions, its name at the start and its buttons at the end, shaped as the style's input.",
+    files: [
+      {
+        path: "audio-ui/elements/action-field.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "action-field",
+    type: "registry:ui",
+  },
+  // The setting fields in these frameworks are ui-sdk's parts, drawn by each field's sheet.
   ...(
     [
       ["slider-field", "SliderField", "slider"],
       ["choice-field", "ChoiceField", "radio group"],
       ["switch-field", "SwitchField", "switch"],
       ["select-field", "SelectField", "select"],
+      ["range-field", "RangeField", "two-thumb slider"],
+      ["text-field", "TextField", "input"],
+      ["color-field", "ColorField", "color picker"],
+      ["action-field", "ActionField", "buttons"],
     ] as const
   ).flatMap(([name, component, control]) =>
     (["vue", "svelte"] as const).map((framework): RegistryItem => {
@@ -1112,6 +1169,14 @@ export const audioUi: RegistryItem[] = [
           },
         ],
         name: `${name}-element-${framework}`,
+        // The color field's picker switches its format with a choice field.
+        ...(name === "color-field"
+          ? {
+              registryDependencies: [
+                `@audio-ui/choice-field-element-${framework}`,
+              ],
+            }
+          : {}),
         type,
       };
     })
