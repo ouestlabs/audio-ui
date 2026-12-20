@@ -1,6 +1,10 @@
 import { plus } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
+  createResizableController,
+  type ResizableSize,
+} from "@ui-sdk/react/resizable";
+import {
   useCallback,
   useEffect,
   useMemo,
@@ -8,7 +12,6 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { usePanelRef } from "react-resizable-panels";
 import { toast } from "sonner";
 import { Arrangement, headerWidth } from "@/components/audio-ui/arrangement";
 import { Mixer } from "@/components/audio-ui/mixer";
@@ -17,13 +20,13 @@ import { EngineLine, useEngineStatus } from "@/components/daw/engine-line";
 import { LibraryPanel } from "@/components/daw/library-panel";
 import { PanelBar, type PanelView } from "@/components/daw/panel-strip";
 import { TopBar } from "@/components/daw/top-bar";
+import { Toaster } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
-import { Toaster } from "@/components/ui/sonner";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   type ArrangementPlayer,
@@ -715,30 +718,29 @@ export function Daw({
   );
   const [folded, setFolded] = useSavedState("panelFolded", false);
   // Folded, the panel is no taller than its bar; unfolded, as tall as it was.
-  const panel = usePanelRef();
+  const [panels] = useState(createResizableController);
   // Read once: a size given anew while the line is dragged would restart the drag.
-  const [startSize] = useState(() => (folded ? "2.5rem" : "40%"));
+  const [startSize] = useState<ResizableSize>(() =>
+    folded ? "2.5rem" : "40%"
+  );
   useEffect(() => {
-    const handle = panel.current;
-    if (handle && folded !== handle.isCollapsed()) {
+    if (folded !== panels.isCollapsed("panel")) {
       if (folded) {
-        handle.collapse();
+        panels.collapse("panel");
       } else {
-        handle.expand();
+        panels.expand("panel");
         // Opened with no height of its own yet, as after a reload: as tall as at first.
-        if (handle.getSize().asPercentage < OPEN_SHARE) {
-          handle.resize("40%");
+        if ((panels.getLayout()[1] ?? 0) < OPEN_SHARE) {
+          panels.resize("panel", "40%");
         }
       }
     }
-  }, [folded, panel]);
+  }, [folded, panels]);
   // Dragged down to its bar, it is folded; dragged up from it, unfolded.
-  const followFold = useCallback(() => {
-    const collapsed = panel.current?.isCollapsed();
-    if (collapsed !== undefined) {
-      setFolded(collapsed);
-    }
-  }, [panel, setFolded]);
+  const followFold = useCallback(
+    () => setFolded(panels.isCollapsed("panel")),
+    [panels, setFolded]
+  );
   const pickView = useCallback(
     (view: unknown) => {
       if (PANEL_VIEWS.includes(view as PanelView)) {
@@ -836,6 +838,8 @@ export function Daw({
             {/* The arrangement over the device view or the mixer, the line between them dragged to share the height. */}
             <ResizablePanelGroup
               className="min-h-0 flex-1"
+              controller={panels}
+              onLayoutChange={followFold}
               orientation="vertical"
             >
               <ResizablePanel
@@ -869,8 +873,6 @@ export function Daw({
                 id="panel"
                 maxSize="70%"
                 minSize="10rem"
-                onResize={followFold}
-                panelRef={panel}
                 style={UNSCROLLED}
               >
                 <Tabs

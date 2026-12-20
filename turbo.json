@@ -24,6 +24,9 @@
     },
     "clean": {
       "cache": false
+    },
+    "ui:sync": {
+      "cache": false
     }
   }
 }

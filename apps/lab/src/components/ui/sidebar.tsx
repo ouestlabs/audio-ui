@@ -1,5 +1,3 @@
-"use client";
-
 import { SidebarIcon } from "@phosphor-icons/react";
 import {
   mergeProps,
@@ -513,6 +511,14 @@ function SidebarMenuButton({
     tooltip?: string | React.ComponentProps<typeof TooltipContent>;
   } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const { isMobile, state } = useSidebar();
+  const [tooltipOpen, setTooltipOpen] = React.useState(false);
+  const tooltipDisabled = state !== "collapsed" || isMobile;
+
+  // A disabled tooltip stays open, so close it when the sidebar expands.
+  if (tooltipDisabled && tooltipOpen) {
+    setTooltipOpen(false);
+  }
+
   const comp = renderElement(
     "button",
     mergeProps(
@@ -541,14 +547,13 @@ function SidebarMenuButton({
   }
 
   return (
-    <Tooltip>
+    <Tooltip
+      disabled={tooltipDisabled}
+      onOpenChange={setTooltipOpen}
+      open={tooltipOpen}
+    >
       {comp}
-      <TooltipContent
-        align="center"
-        hidden={state !== "collapsed" || isMobile}
-        side="right"
-        {...tooltip}
-      />
+      <TooltipContent align="center" side="right" {...tooltip} />
     </Tooltip>
   );
 }

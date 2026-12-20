@@ -1,12 +1,13 @@
 # audio/ui studio
 
-Each audio/ui component on a bench, for a person and for an AI agent: its settings, what an agent sees of it (`snapshot()`), what it can do (`act()`, `query()`), the journal of every change, and the code to copy. The shell comes from [ui-lab](https://github.com/lucien-loua/ui-lab); the experiments are audio/ui's. A TanStack Start app on ui-sdk `0.1.0-beta.23`.
+Each audio/ui component on a bench, for a person and for an AI agent: its settings, what an agent sees of it (`snapshot()`), what it can do (`act()`, `query()`), the journal of every change, and the code to copy. The shell started from [ui-lab](https://github.com/lucien-loua/ui-lab) and is built on shadcn's components; the experiments are audio/ui's. A TanStack Start app on ui-sdk `0.1.0-beta.23`.
 
 ```sh
 bun run dev        # http://localhost:3100
 bun test           # the shell's tests and every experiment's
 bun run typecheck
 bun run registry:local knob fader   # installs items from this checkout's registry
+bun run ui:sync    # writes components/ui from shadcn's ui-sdk base
 ```
 
 ## Folders
@@ -21,11 +22,11 @@ bun run registry:local knob fader   # installs items from this checkout's regist
 | `src/lab/agent/`             | The bridge (`createAgent`), its permissions and what it reports                                |
 | `src/lab/lib/`               | `wait`, the settings every experiment has, the width's limits, what stays usable under a modal |
 | `src/lab/experiments/`       | One folder per component                                                                       |
-| `src/components/ui/`         | ui-lab's components, pure ui-sdk, restyled by the tokens of `styles/globals.css`               |
+| `src/components/ui/`         | shadcn's components for the ui-sdk base, in the Nova style, as `bun run ui:sync` writes them   |
 | `src/components/audio-ui/`   | What the registry installs: the components on the bench                                        |
 | `src/models/`                | The models, proven here before the registry ([ADR 0002](../../docs/adr/0002-models-spaces-gestures.md)): Parameter, Trigger, Transport, Sequence, Signal (a folder each, with its test), the history, one agent for models and page, the React and custom element bindings |
 
-`components/ui` follows ui-lab's list, also where audio/ui's own base has nothing yet. The registry's items import some ui components by shadcn's names: `context-menu`, `dropdown-menu` and `toggle-group` are those names over ui-lab's parts, and `input-group` is the registry's. `registry:local` puts the bench's ui components and its ui-sdk versions back after an install, and drops the ui components nothing imports.
+`components/ui` holds only shadcn's components, the ones the studio imports, never edited: `bun run ui:sync` writes them again and drops those nothing imports. A ui-sdk part shadcn does not publish is imported from `@ui-sdk/react/<name>` itself, and the studio's own look over one, such as the segmented control and the number input of its Vue and web views, lives in `src/lab/look/`. `registry:local` puts the studio's ui-sdk versions back after an install, and drops the ui components nothing imports.
 
 `src/lab/context.tsx` holds the lab's state. `LabProvider` is the only place that knows where it comes from (the link, the bridge); every part reads `state`, `actions` and `meta` with `useLab()`.
 

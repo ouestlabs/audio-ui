@@ -1,15 +1,15 @@
 import { ArrowsHorizontalIcon } from "@phosphor-icons/react";
 import { type FocusEvent, useCallback, useState } from "react";
+import { ChoiceRow } from "@/lab/elements/inspector/settings/choice-row";
+import { LABEL, ROW } from "@/lab/elements/inspector/settings/row";
+import { widthLimits } from "@/lab/lib/width";
 import {
   NumberInput,
   NumberInputControl,
   NumberInputGroup,
   NumberInputScrubArea,
   NumberInputScrubAreaCursor,
-} from "@/components/ui/number-input/react";
-import { ChoiceRow } from "@/lab/elements/inspector/settings/choice-row";
-import { LABEL, ROW } from "@/lab/elements/inspector/settings/row";
-import { widthLimits } from "@/lab/lib/width";
+} from "@/lab/look/number-input/react";
 import { cx } from "@/lib/cx";
 
 const CHOICES = [

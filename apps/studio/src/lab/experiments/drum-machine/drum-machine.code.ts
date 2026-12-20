@@ -391,7 +391,7 @@ import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
-} from "@/components/ui/segmented-control";
+} from "@/lab/look/segmented-control";
 import { drumSynthDevice } from "@/components/audio-ui/devices/drum-synth/device";
 import {
   ChoiceControl,

@@ -1,12 +1,5 @@
 import { cn } from "cn";
-import {
-  ScrollArea,
-  ScrollAreaContent,
-  ScrollAreaCorner,
-  ScrollAreaScrollbar,
-  ScrollAreaThumb,
-  ScrollAreaViewport,
-} from "@/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { highlighter } from "@/lib/site/highlight";
 
 export type Language = "json" | "tsx";
@@ -41,35 +34,22 @@ export function CodeBlock({
   wrap?: boolean;
 }) {
   return (
-    <ScrollArea className="min-h-0 flex-1">
-      <ScrollAreaViewport
-        aria-label={label}
-        className="scroll-fade"
-        render={<section />}
-      >
-        <ScrollAreaContent
+    <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:scroll-fade">
+      <section aria-label={label}>
+        <pre
           className={cn(
             "p-3 font-mono text-xs",
             wrap
               ? "whitespace-pre-wrap [overflow-wrap:anywhere]"
               : "whitespace-pre"
           )}
-          render={<pre />}
         >
           <code>
             <Tokens code={code} lang={lang} />
           </code>
-        </ScrollAreaContent>
-      </ScrollAreaViewport>
-      <ScrollAreaScrollbar orientation="vertical">
-        <ScrollAreaThumb />
-      </ScrollAreaScrollbar>
-      {wrap ? null : (
-        <ScrollAreaScrollbar orientation="horizontal">
-          <ScrollAreaThumb />
-        </ScrollAreaScrollbar>
-      )}
-      <ScrollAreaCorner />
+        </pre>
+      </section>
+      {wrap ? null : <ScrollBar orientation="horizontal" />}
     </ScrollArea>
   );
 }

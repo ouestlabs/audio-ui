@@ -6,13 +6,7 @@ import {
 import { useCallback, useState } from "react";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
-import {
-  Tabs,
-  TabsList,
-  TabsPanel,
-  TabsTab,
-  TabsTabIcon,
-} from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLab } from "@/lab/context";
 import { type Filter, Journal } from "@/lab/elements/console/journal";
 import { Runner } from "@/lab/elements/console/runner";
@@ -42,18 +36,14 @@ export function Console() {
     >
       <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-1.5">
         <TabsList aria-label="Panel">
-          <TabsTab value="console">
-            <TabsTabIcon>
-              <TerminalWindowIcon weight="fill" />
-            </TabsTabIcon>
+          <TabsTrigger value="console">
+            <TerminalWindowIcon aria-hidden weight="fill" />
             Console
-          </TabsTab>
-          <TabsTab value="journal">
-            <TabsTabIcon>
-              <ListBulletsIcon weight="fill" />
-            </TabsTabIcon>
+          </TabsTrigger>
+          <TabsTrigger value="journal">
+            <ListBulletsIcon aria-hidden weight="fill" />
             Journal ({state.journal.length})
-          </TabsTab>
+          </TabsTrigger>
         </TabsList>
         <Hint label="Close panel" shortcut="mod+j">
           <Button
@@ -66,16 +56,16 @@ export function Console() {
           </Button>
         </Hint>
       </div>
-      <TabsPanel
+      <TabsContent
         className="min-h-0 overflow-hidden"
         keepMounted
         value="console"
       >
         <Runner />
-      </TabsPanel>
-      <TabsPanel className="min-h-0 overflow-hidden" value="journal">
+      </TabsContent>
+      <TabsContent className="min-h-0 overflow-hidden" value="journal">
         <Journal filter={filter} onFilterChange={setFilter} />
-      </TabsPanel>
+      </TabsContent>
     </Tabs>
   );
 }

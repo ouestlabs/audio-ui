@@ -2,11 +2,7 @@ import { useCallback, useMemo } from "react";
 import { Hint } from "@/components/hint";
 import { Accordion } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
-import {
-  ScrollArea,
-  ScrollAreaContent,
-  ScrollAreaViewport,
-} from "@/components/ui/scroll-area";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useLab } from "@/lab/context";
 import { ChoiceRow } from "@/lab/elements/inspector/settings/choice-row";
 import { Section } from "@/lab/elements/inspector/settings/section";
@@ -176,54 +172,42 @@ export function Settings() {
           </Button>
         </Hint>
       </PaneHeader>
-      <ScrollArea className="min-h-0 flex-1">
-        <ScrollAreaViewport className="scroll-fade-y scrollbar-none">
-          <ScrollAreaContent>
-            <Accordion aria-label="Settings" defaultValue={OPEN} multiple>
-              <Section
-                active={count(controls)}
-                title="Component"
-                value="component"
-              >
-                {rows(controls)}
-              </Section>
-              <Section
-                active={environment}
-                title="Environment"
-                value="environment"
-              >
-                <ChoiceRow
-                  label="Framework"
-                  onValueChange={choose}
-                  options={FRAMEWORKS}
-                  value={framework}
-                />
-                <ChoiceRow
-                  label="Direction"
-                  onValueChange={turn}
-                  options={DIRECTIONS}
-                  value={settings.rtl ? "rtl" : "ltr"}
-                />
-                {fill ? null : (
-                  <WidthRow
-                    onWidthChange={setWidth}
-                    onWidthPreview={previewWidth}
-                    width={width}
-                  />
-                )}
-              </Section>
-              <Section active={count(guards)} title="Agent" value="agent">
-                <ChoiceRow
-                  label="Agent steps"
-                  onValueChange={decide}
-                  options={POLICIES}
-                  value={policy}
-                />
-                {rows(guards)}
-              </Section>
-            </Accordion>
-          </ScrollAreaContent>
-        </ScrollAreaViewport>
+      <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:scroll-fade-y">
+        <Accordion aria-label="Settings" defaultValue={OPEN} multiple>
+          <Section active={count(controls)} title="Component" value="component">
+            {rows(controls)}
+          </Section>
+          <Section active={environment} title="Environment" value="environment">
+            <ChoiceRow
+              label="Framework"
+              onValueChange={choose}
+              options={FRAMEWORKS}
+              value={framework}
+            />
+            <ChoiceRow
+              label="Direction"
+              onValueChange={turn}
+              options={DIRECTIONS}
+              value={settings.rtl ? "rtl" : "ltr"}
+            />
+            {fill ? null : (
+              <WidthRow
+                onWidthChange={setWidth}
+                onWidthPreview={previewWidth}
+                width={width}
+              />
+            )}
+          </Section>
+          <Section active={count(guards)} title="Agent" value="agent">
+            <ChoiceRow
+              label="Agent steps"
+              onValueChange={decide}
+              options={POLICIES}
+              value={policy}
+            />
+            {rows(guards)}
+          </Section>
+        </Accordion>
       </ScrollArea>
     </>
   );

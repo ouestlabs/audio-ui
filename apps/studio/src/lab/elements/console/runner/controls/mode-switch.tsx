@@ -1,11 +1,11 @@
 import { useCallback } from "react";
+import { useRunner } from "@/lab/elements/console/runner/context";
+import { isMode } from "@/lab/lib/search";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
-} from "@/components/ui/segmented-control";
-import { useRunner } from "@/lab/elements/console/runner/context";
-import { isMode } from "@/lab/lib/search";
+} from "@/lab/look/segmented-control";
 
 /** Which bridge method the console runs: `act()` or `query()`. */
 export function ModeSwitch() {

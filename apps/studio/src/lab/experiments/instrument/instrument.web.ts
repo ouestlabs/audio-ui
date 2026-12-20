@@ -107,9 +107,10 @@ function nameOf(parameter: Parameter, section: Section) {
 /** A button of ui-sdk's toggle: `ui-toggle` around it, with the look of the React Toggle. */
 function toggleButton(
   children: (Node | string)[],
-  look: Parameters<typeof toggleVariants>[0]
+  look: Parameters<typeof toggleVariants>[0],
+  className?: string
 ) {
-  const button = tag("button", cn(toggleVariants(look)), children);
+  const button = tag("button", cn(toggleVariants(look), className), children);
   button.setAttribute("type", "button");
   return tag("ui-toggle", "", [button]);
 }
@@ -210,9 +211,11 @@ export function mountInstrumentBarElements(
     hints.set(parameter, kbds);
     return tag("div", BAR_ITEM_CLASS, [tag("div", "w-32", [input]), ...kbds]);
   };
-  const toggle = toggleButton([iconElement(glyphs.sustain), "Hold"], {
-    variant: "outline",
-  });
+  const toggle = toggleButton(
+    [iconElement(glyphs.sustain), "Hold"],
+    { variant: "outline" },
+    "shrink-0"
+  );
   unbind.push(bindToggle(toggle, hold));
   // The toggle's element draws no box of its own: the row measures the one around it.
   const items = [

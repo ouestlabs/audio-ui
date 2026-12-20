@@ -351,7 +351,7 @@ export function mountArrangementElements(
       "button",
       {
         class: cn(
-          toggleVariants({ size: "sm", variant: "ghost" }),
+          toggleVariants({ size: "sm" }),
           FOLD_CLASS,
           "size-6 min-w-6 px-0"
         ),
@@ -386,10 +386,7 @@ export function mountArrangementElements(
     const toggle = tag(
       "button",
       {
-        class: cn(
-          toggleVariants({ size: "sm", variant: "ghost" }),
-          TAKES_TOGGLE_CLASS
-        ),
+        class: cn(toggleVariants({ size: "sm" }), TAKES_TOGGLE_CLASS),
         "data-slot": "toggle",
         "data-take-action": "toggle",
         hidden: "",
@@ -400,10 +397,7 @@ export function mountArrangementElements(
     const shows = tag(
       "button",
       {
-        class: cn(
-          toggleVariants({ size: "sm", variant: "ghost" }),
-          AUTOMATION_TOGGLE_CLASS
-        ),
+        class: cn(toggleVariants({ size: "sm" }), AUTOMATION_TOGGLE_CLASS),
         "data-automation-action": "toggle",
         "data-slot": "toggle",
         type: "button",
@@ -511,7 +505,7 @@ export function mountArrangementElements(
           {
             "aria-label": "Re-enable automation",
             class: cn(
-              toggleVariants({ size: "sm", variant: "ghost" }),
+              toggleVariants({ size: "sm" }),
               AUTOMATION_REENABLE_CLASS
             ),
             "data-automation-reenable": "",

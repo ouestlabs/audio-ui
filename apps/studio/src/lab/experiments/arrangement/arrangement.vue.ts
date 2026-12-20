@@ -397,10 +397,7 @@ export function mountArrangementVue(
                 {
                   "aria-expanded": String(toggle.expanded),
                   "aria-label": toggle.label,
-                  class: cn(
-                    toggleVariants({ size: "sm", variant: "ghost" }),
-                    TAKES_TOGGLE_CLASS
-                  ),
+                  class: cn(toggleVariants({ size: "sm" }), TAKES_TOGGLE_CLASS),
                   "data-slot": "toggle",
                   "data-take-action": "toggle",
                   key: "takes",
@@ -420,10 +417,7 @@ export function mountArrangementVue(
           {
             "aria-expanded": String(toggle.expanded),
             "aria-label": toggle.label,
-            class: cn(
-              toggleVariants({ size: "sm", variant: "ghost" }),
-              AUTOMATION_TOGGLE_CLASS
-            ),
+            class: cn(toggleVariants({ size: "sm" }), AUTOMATION_TOGGLE_CLASS),
             "data-automation-action": "toggle",
             "data-slot": "toggle",
             key: "automation",
@@ -441,7 +435,7 @@ export function mountArrangementVue(
             "aria-expanded": String(state.folded !== true),
             "aria-label": `Fold ${state.name}`,
             class: cn(
-              toggleVariants({ size: "sm", variant: "ghost" }),
+              toggleVariants({ size: "sm" }),
               FOLD_CLASS,
               "size-6 min-w-6 px-0"
             ),
@@ -772,7 +766,7 @@ export function mountArrangementVue(
                       {
                         "aria-label": "Re-enable automation",
                         class: cn(
-                          toggleVariants({ size: "sm", variant: "ghost" }),
+                          toggleVariants({ size: "sm" }),
                           AUTOMATION_REENABLE_CLASS
                         ),
                         "data-automation-reenable": "",

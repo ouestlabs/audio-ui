@@ -1,181 +1,205 @@
-import {
-  DrawerBackdrop as DrawerBackdropPrimitive,
-  DrawerClose as DrawerClosePrimitive,
-  DrawerContent as DrawerContentPrimitive,
-  DrawerDescription as DrawerDescriptionPrimitive,
-  DrawerHandle as DrawerHandlePrimitive,
-  DrawerOutlet as DrawerOutletPrimitive,
-  Drawer as DrawerPrimitive,
-  DrawerShortcut as DrawerShortcutPrimitive,
-  DrawerTitle as DrawerTitlePrimitive,
-  DrawerTrigger as DrawerTriggerPrimitive,
-} from "@ui-sdk/react/drawer";
+import * as DrawerPrimitive from "@ui-sdk/react/drawer";
 import { cn } from "cn";
-import type { ComponentProps } from "react";
-import { cx } from "@/lib/cx";
-import { createTriggerGuard } from "@/lib/trigger-guard";
+import * as React from "react";
 
-const triggerGuard = createTriggerGuard();
+type SwipeDirection = "up" | "down" | "left" | "right";
 
-const DrawerTrigger = ({
-  className,
-  ref,
+type DrawerContextProps = {
+  hasSnapPoints: boolean;
+  modal: React.ComponentProps<typeof DrawerPrimitive.Drawer>["modal"];
+  showSwipeHandle: boolean;
+  swipeDirection: SwipeDirection;
+};
+
+const DrawerContext = React.createContext<DrawerContextProps | null>(null);
+
+// UI SDK names the edge a drawer comes from, not the way it swipes out.
+const SIDES = {
+  down: "bottom",
+  up: "top",
+  left: "left",
+  right: "right",
+} as const;
+
+function useDrawer() {
+  const context = React.useContext(DrawerContext);
+
+  if (!context) {
+    throw new Error("useDrawer must be used within a Drawer.");
+  }
+
+  return context;
+}
+
+function Drawer({
+  modal = true,
+  showSwipeHandle = false,
+  snapPoints,
+  swipeDirection = "down",
   ...props
-}: ComponentProps<typeof DrawerTriggerPrimitive>) => {
-  const attach = triggerGuard.useTrigger(ref, props.controller !== undefined);
+}: Omit<React.ComponentProps<typeof DrawerPrimitive.Drawer>, "side"> & {
+  showSwipeHandle?: boolean;
+  swipeDirection?: SwipeDirection;
+}) {
+  const hasSnapPoints = snapPoints != null && snapPoints.length > 0;
+  const contextValue = React.useMemo(
+    () => ({ hasSnapPoints, modal, showSwipeHandle, swipeDirection }),
+    [hasSnapPoints, modal, showSwipeHandle, swipeDirection]
+  );
 
   return (
-    <DrawerTriggerPrimitive
-      className={
-        props.render
-          ? className
-          : cx(
-              "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-border bg-background px-2.5 text-sm font-medium transition-[color,background-color,box-shadow] ease-out select-none motion-reduce:transition-none hover:bg-muted aria-expanded:bg-muted dark:inset-ring-input dark:bg-input/30 outline-none focus-visible:inset-ring-foreground/50 dark:focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-              className
-            )
-      }
-      ref={attach}
+    <DrawerContext.Provider value={contextValue}>
+      <DrawerPrimitive.Drawer
+        modal={modal}
+        side={SIDES[swipeDirection]}
+        snapPoints={snapPoints}
+        {...props}
+      />
+    </DrawerContext.Provider>
+  );
+}
+
+function DrawerTrigger({
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.DrawerTrigger>) {
+  return <DrawerPrimitive.DrawerTrigger {...props} />;
+}
+
+function DrawerClose({
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.DrawerClose>) {
+  return <DrawerPrimitive.DrawerClose {...props} />;
+}
+
+function DrawerOverlay({
+  className,
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.DrawerBackdrop>) {
+  return (
+    <DrawerPrimitive.DrawerBackdrop
+      className={cn(
+        "fixed inset-0 bg-black/10 select-none supports-backdrop-filter:backdrop-blur-xs",
+        className
+      )}
       {...props}
     />
   );
-};
+}
 
-const DrawerBackdrop = ({
+function DrawerSwipeHandle({
   className,
   ...props
-}: ComponentProps<typeof DrawerBackdropPrimitive>) => (
-  <DrawerBackdropPrimitive
-    className={cx("fixed inset-0 bg-black/30", className)}
-    {...props}
-  />
-);
+}: React.ComponentProps<typeof DrawerPrimitive.DrawerHandle>) {
+  return (
+    <DrawerPrimitive.DrawerHandle
+      aria-label="Resize"
+      className={cn(
+        "relative z-10 flex shrink-0 cursor-grab group-data-[swipe-axis=x]/drawer-popup:h-full group-data-[swipe-axis=x]/drawer-popup:w-3 group-data-[swipe-axis=x]/drawer-popup:items-center group-data-[swipe-axis=y]/drawer-popup:h-3 group-data-[swipe-axis=y]/drawer-popup:w-full group-data-[swipe-axis=y]/drawer-popup:justify-center group-data-[swipe-direction=down]/drawer-popup:items-end group-data-[swipe-direction=left]/drawer-popup:order-last group-data-[swipe-direction=left]/drawer-popup:justify-start group-data-[swipe-direction=right]/drawer-popup:justify-end group-data-[swipe-direction=up]/drawer-popup:order-last group-data-[swipe-direction=up]/drawer-popup:items-start after:block after:shrink-0 after:rounded-full after:bg-muted group-data-[swipe-axis=x]/drawer-popup:after:h-24 group-data-[swipe-axis=x]/drawer-popup:after:w-1 group-data-[swipe-axis=y]/drawer-popup:after:h-1 group-data-[swipe-axis=y]/drawer-popup:after:w-24 active:cursor-grabbing",
+        className
+      )}
+      {...props}
+    />
+  );
+}
 
-const DrawerContent = ({
+function DrawerContent({
   className,
+  children,
   ...props
-}: ComponentProps<typeof DrawerContentPrimitive>) => (
-  <DrawerContentPrimitive
-    className={cx(
-      "relative flex flex-col gap-4 overflow-y-auto p-4 border-0 inset-ring-0 bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/5 dark:ring-foreground/10 outline-none data-[side=bottom]:max-h-[85dvh] data-[side=bottom]:w-full data-[side=bottom]:max-w-lg data-[side=bottom]:mx-auto data-[side=bottom]:rounded-t-xl data-[side=top]:max-h-[85dvh] data-[side=top]:w-full data-[side=top]:max-w-lg data-[side=top]:mx-auto data-[side=top]:rounded-b-xl data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:max-w-sm data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:max-w-sm",
-      className
-    )}
-    {...props}
-  />
-);
-
-const DrawerHandle = ({
-  className,
-  ...props
-}: ComponentProps<typeof DrawerHandlePrimitive>) => (
-  <DrawerHandlePrimitive
-    className={cx(
-      "mx-auto flex h-6 w-24 shrink-0 cursor-grab items-center justify-center rounded-full border border-transparent inset-ring inset-ring-transparent bg-clip-padding outline-none before:block before:h-1 before:w-full before:bg-foreground/50 focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 in-data-[side=top]:order-last in-data-[side=left]:absolute in-data-[side=left]:inset-y-0 in-data-[side=left]:right-0.5 in-data-[side=left]:my-auto in-data-[side=left]:h-24 in-data-[side=left]:w-6 in-data-[side=left]:before:h-full in-data-[side=left]:before:w-1 in-data-[side=right]:absolute in-data-[side=right]:inset-y-0 in-data-[side=right]:left-0.5 in-data-[side=right]:my-auto in-data-[side=right]:h-24 in-data-[side=right]:w-6 in-data-[side=right]:before:h-full in-data-[side=right]:before:w-1",
-      className
-    )}
-    {...props}
-  />
-);
-
-const DrawerOutlet = ({
-  className,
-  ...props
-}: ComponentProps<typeof DrawerOutletPrimitive>) => (
-  <DrawerOutletPrimitive className={cx("", className)} {...props} />
-);
-
-const DrawerTitle = ({
-  className,
-  ...props
-}: ComponentProps<typeof DrawerTitlePrimitive>) => (
-  <DrawerTitlePrimitive
-    className={cx("font-heading text-base leading-none font-medium", className)}
-    {...props}
-  />
-);
-
-const DrawerDescription = ({
-  className,
-  ...props
-}: ComponentProps<typeof DrawerDescriptionPrimitive>) => (
-  <DrawerDescriptionPrimitive
-    className={cx("text-sm text-muted-foreground", className)}
-    {...props}
-  />
-);
-
-const DrawerClose = ({
-  className,
-  ...props
-}: ComponentProps<typeof DrawerClosePrimitive>) => (
-  <DrawerClosePrimitive
-    className={
-      props.render
-        ? className
-        : cx(
-            "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent inset-ring bg-clip-padding inset-ring-border bg-background px-2.5 text-sm font-medium transition-[color,background-color,box-shadow] ease-out select-none motion-reduce:transition-none hover:bg-muted aria-expanded:bg-muted dark:inset-ring-input dark:bg-input/30 outline-none focus-visible:inset-ring-foreground/50 dark:focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:pointer-events-none data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-            className
-          )
-    }
-    {...props}
-  />
-);
-
-const DrawerHeader = ({ className, ...props }: ComponentProps<"div">) => (
-  <div
-    className={cn("flex flex-col gap-2", className)}
-    data-slot="drawer-header"
-    {...props}
-  />
-);
-
-const DrawerFooter = ({ className, ...props }: ComponentProps<"div">) => (
-  <div
-    className={cn(
-      "mt-auto flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-      className
-    )}
-    data-slot="drawer-footer"
-    {...props}
-  />
-);
-
-const DrawerShortcut = ({
-  className,
-  ...props
-}: ComponentProps<typeof DrawerShortcutPrimitive>) => (
-  <DrawerShortcutPrimitive
-    className={cx(
-      "ms-auto ps-4 text-xs tracking-widest text-muted-foreground",
-      className
-    )}
-    {...props}
-  />
-);
-
-const Drawer = ({
-  onOpenChange,
-  ...props
-}: ComponentProps<typeof DrawerPrimitive>) => {
-  const { triggers, guard } = triggerGuard.useGuard();
+}: Omit<
+  React.ComponentProps<typeof DrawerPrimitive.DrawerContent>,
+  "children"
+> & {
+  children?: React.ReactNode;
+}) {
+  const { hasSnapPoints, modal, showSwipeHandle, swipeDirection } = useDrawer();
+  const swipeAxis =
+    swipeDirection === "down" || swipeDirection === "up" ? "y" : "x";
 
   return (
-    <triggerGuard.Triggers value={triggers}>
-      <DrawerPrimitive onOpenChange={guard(onOpenChange)} {...props} />
-    </triggerGuard.Triggers>
+    <>
+      {modal === true && <DrawerOverlay />}
+      <DrawerPrimitive.DrawerContent
+        className={cn(
+          "group/drawer-popup flex max-h-(--drawer-content-max-height,none) min-h-0 flex-col bg-popover text-sm text-popover-foreground outline-none data-nested-open:overflow-hidden data-nested-open:brightness-95 data-[swipe-axis=x]:h-full data-[swipe-axis=x]:w-3/4 data-[swipe-axis=x]:flex-row data-[swipe-axis=y]:w-full data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-6rem)] data-[swipe-direction=down]:rounded-t-xl data-[swipe-direction=down]:border-t data-[swipe-direction=left]:rounded-r-xl data-[swipe-direction=left]:border-r data-[swipe-direction=right]:rounded-l-xl data-[swipe-direction=right]:border-l data-[swipe-direction=up]:rounded-b-xl data-[swipe-direction=up]:border-b data-[swipe-axis=x]:sm:max-w-sm",
+          className
+        )}
+        data-snap-points={hasSnapPoints ? "" : undefined}
+        data-swipe-axis={swipeAxis}
+        data-swipe-direction={swipeDirection}
+        {...props}
+      >
+        {showSwipeHandle && <DrawerSwipeHandle />}
+        <div
+          className="flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain rounded-[inherit] transition-opacity duration-300 ease-[cubic-bezier(0.45,1.005,0,1.005)] select-text group-data-dragging/drawer-popup:select-none group-data-nested-open/drawer-popup:opacity-0"
+          data-slot="drawer-content"
+        >
+          {children}
+        </div>
+      </DrawerPrimitive.DrawerContent>
+    </>
   );
-};
+}
+
+function DrawerHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      className={cn(
+        "flex shrink-0 flex-col gap-0.5 p-4 pb-0 group-data-[swipe-axis=y]/drawer-popup:text-center md:gap-0.5 md:text-left",
+        className
+      )}
+      data-slot="drawer-header"
+      {...props}
+    />
+  );
+}
+
+function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      className={cn("mt-auto flex shrink-0 flex-col gap-2 p-4 pt-0", className)}
+      data-slot="drawer-footer"
+      {...props}
+    />
+  );
+}
+
+function DrawerTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.DrawerTitle>) {
+  return (
+    <DrawerPrimitive.DrawerTitle
+      className={cn(
+        "font-heading text-base font-medium text-foreground",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+function DrawerDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof DrawerPrimitive.DrawerDescription>) {
+  return (
+    <DrawerPrimitive.DrawerDescription
+      className={cn("text-sm text-balance text-muted-foreground", className)}
+      {...props}
+    />
+  );
+}
 
 export {
   Drawer,
-  DrawerBackdrop,
   DrawerClose,
   DrawerContent,
   DrawerDescription,
   DrawerFooter,
-  DrawerHandle,
   DrawerHeader,
-  DrawerOutlet,
-  DrawerShortcut,
+  DrawerOverlay,
+  DrawerSwipeHandle,
   DrawerTitle,
   DrawerTrigger,
 };

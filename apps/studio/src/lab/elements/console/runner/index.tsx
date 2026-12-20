@@ -1,9 +1,9 @@
+import { createResizableController } from "@ui-sdk/react/resizable";
 import { useCallback, useMemo } from "react";
 import {
-  createResizableController,
-  Resizable,
   ResizableHandle,
   ResizablePanel,
+  ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { RunnerProvider } from "@/lab/elements/console/runner/context";
 import { Controls } from "@/lab/elements/console/runner/controls";
@@ -14,7 +14,6 @@ import { useWide } from "@/lib/site/use-wide";
 
 /** The editor's share of the console, in percent. */
 const STEPS_SIZE = 45;
-const SNAP_POINTS = [25, 50, 75];
 
 /** The console: what to send on one side, what came back on the other, side by side on a wide window and one above the other on a narrow one. */
 export function Runner() {
@@ -31,12 +30,11 @@ export function Runner() {
   return (
     <RunnerProvider>
       <div className="flex h-full flex-col">
-        <Resizable
+        <ResizablePanelGroup
           autoSaveId="lab-console"
           className="min-h-0 flex-1 rounded-none border-0 inset-ring-0 max-lg:flex-col! max-lg:*:data-[slot=resizable-handle]:h-px max-lg:*:data-[slot=resizable-handle]:w-full"
           controller={controller}
           orientation={wide ? "horizontal" : "vertical"}
-          snapPoints={SNAP_POINTS}
           storage={layoutStorage}
         >
           <ResizablePanel
@@ -54,7 +52,7 @@ export function Runner() {
           >
             <Output />
           </ResizablePanel>
-        </Resizable>
+        </ResizablePanelGroup>
         <Controls />
       </div>
     </RunnerProvider>

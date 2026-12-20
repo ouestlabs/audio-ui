@@ -6,8 +6,8 @@ import {
 import { useTree } from "@headless-tree/react";
 import { FolderIcon, FolderOpenIcon } from "@phosphor-icons/react/ssr";
 import { useMemo } from "react";
-import { FileType, getFileType } from "@/components/ui/file-type";
-import { Tree, TreeItem, TreeItemLabel } from "@/components/ui/tree";
+import { FileType, getFileType } from "@/components/code/file-type";
+import { Tree, TreeItem, TreeItemLabel } from "@/components/code/tree";
 import type { SourceFile } from "@/lib/devices";
 
 interface Item {

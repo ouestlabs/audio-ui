@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/sidebar";
 import {
-  Resizable,
   ResizableHandle,
   ResizablePanel,
+  ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { useStudioModel } from "@/lab/agent/use-studio-model";
 import { useLab } from "@/lab/context";
@@ -19,7 +19,6 @@ import {
 } from "@/lib/site/saved-layout";
 
 const PANEL_SIZE = "320px";
-const SNAP_POINTS = [25, 50, 75];
 
 /** The lab around one experiment: the experiments on the left, the bench above the bottom panel, the inspector on the right. */
 export function LabShell() {
@@ -39,13 +38,12 @@ export function LabShell() {
       <Explorer current={meta.experiment.id} />
       <SidebarInset>
         <LabHeader />
-        <Resizable
+        <ResizablePanelGroup
           autoSaveId="lab-rows"
           className="min-h-0 flex-1 rounded-none border-0 inset-ring-0"
           controller={rows}
           onLayoutCommit={actions.syncPanel}
           orientation="vertical"
-          snapPoints={SNAP_POINTS}
           storage={layoutStorage}
         >
           <ResizablePanel id="lab-main" minSize="160px">
@@ -65,7 +63,7 @@ export function LabShell() {
           >
             <Console />
           </ResizablePanel>
-        </Resizable>
+        </ResizablePanelGroup>
       </SidebarInset>
       <Inspector />
     </SidebarProvider>

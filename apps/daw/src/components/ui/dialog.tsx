@@ -1,26 +1,25 @@
-import * as React from "react"
-import * as DialogPrimitive from "@ui-sdk/react/dialog"
-import { cn } from "cn"
-
-import { Button } from "@/components/ui/button"
-import { XIcon } from "@phosphor-icons/react"
+import { XIcon } from "@phosphor-icons/react";
+import * as DialogPrimitive from "@ui-sdk/react/dialog";
+import { cn } from "cn";
+import type * as React from "react";
+import { Button } from "@/components/ui/button";
 
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Dialog>) {
-  return <DialogPrimitive.Dialog {...props} />
+  return <DialogPrimitive.Dialog {...props} />;
 }
 
 function DialogTrigger({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.DialogTrigger>) {
-  return <DialogPrimitive.DialogTrigger {...props} />
+  return <DialogPrimitive.DialogTrigger {...props} />;
 }
 
 function DialogClose({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.DialogClose>) {
-  return <DialogPrimitive.DialogClose {...props} />
+  return <DialogPrimitive.DialogClose {...props} />;
 }
 
 function DialogOverlay({
@@ -35,7 +34,7 @@ function DialogOverlay({
       )}
       {...props}
     />
-  )
+  );
 }
 
 function DialogContent({
@@ -47,8 +46,8 @@ function DialogContent({
   React.ComponentProps<typeof DialogPrimitive.DialogContent>,
   "children"
 > & {
-  children?: React.ReactNode
-  showCloseButton?: boolean
+  children?: React.ReactNode;
+  showCloseButton?: boolean;
 }) {
   return (
     <>
@@ -65,30 +64,29 @@ function DialogContent({
           <DialogPrimitive.DialogClose
             render={
               <Button
-                variant="ghost"
                 className="absolute top-2 right-2"
                 size="icon-sm"
+                variant="ghost"
               />
             }
           >
-            <XIcon
-            />
+            <XIcon />
             <span className="sr-only">Close</span>
           </DialogPrimitive.DialogClose>
         )}
       </DialogPrimitive.DialogContent>
     </>
-  )
+  );
 }
 
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      data-slot="dialog-header"
       className={cn("flex flex-col gap-1 text-left", className)}
+      data-slot="dialog-header"
       {...props}
     />
-  )
+  );
 }
 
 function DialogFooter({
@@ -97,15 +95,15 @@ function DialogFooter({
   children,
   ...props
 }: React.ComponentProps<"div"> & {
-  showCloseButton?: boolean
+  showCloseButton?: boolean;
 }) {
   return (
     <div
-      data-slot="dialog-footer"
       className={cn(
         "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
         className
       )}
+      data-slot="dialog-footer"
       {...props}
     >
       {children}
@@ -115,7 +113,7 @@ function DialogFooter({
         </DialogPrimitive.DialogClose>
       )}
     </div>
-  )
+  );
 }
 
 function DialogTitle({
@@ -127,7 +125,7 @@ function DialogTitle({
       className={cn("text-sm font-medium", className)}
       {...props}
     />
-  )
+  );
 }
 
 function DialogDescription({
@@ -142,7 +140,7 @@ function DialogDescription({
       )}
       {...props}
     />
-  )
+  );
 }
 
 export {
@@ -155,4 +153,4 @@ export {
   DialogOverlay,
   DialogTitle,
   DialogTrigger,
-}
+};

@@ -3,6 +3,7 @@ import { useParams } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileTree } from "@/components/code/file-tree";
+import { FileType, getFileType } from "@/components/code/file-type";
 import { HighlightedCode } from "@/components/code/highlighted-code";
 import { FrameContent, FrameHeader } from "@/components/site/layout/frame";
 import { useLab } from "@/components/site/providers/lab-provider";
@@ -15,7 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FileType, getFileType } from "@/components/ui/file-type";
 import { DEVICES, sourceFiles } from "@/lib/devices";
 
 /** A tab of the row on small screens, as an editor has them: the file's icon and name, the one on show joined to the code below it. */

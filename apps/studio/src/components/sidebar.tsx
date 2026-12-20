@@ -1,4 +1,5 @@
 import { SidebarSimpleIcon } from "@phosphor-icons/react";
+import { createResizableController } from "@ui-sdk/react/resizable";
 import { useShortcut } from "@ui-sdk/react/shortcuts";
 import { cn } from "cn";
 import {
@@ -14,10 +15,9 @@ import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import {
-  createResizableController,
-  Resizable,
   ResizableHandle,
   ResizablePanel,
+  ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { cx } from "@/lib/cx";
 import { outsideTypeahead } from "@/lib/site/outside-typeahead";
@@ -82,7 +82,9 @@ export function SidebarProvider({
   className,
   sides = BOTH_SIDES,
   ...props
-}: Omit<ComponentProps<typeof Resizable>, "controller"> & { sides?: Side[] }) {
+}: Omit<ComponentProps<typeof ResizablePanelGroup>, "controller"> & {
+  sides?: Side[];
+}) {
   const desktop = useWide();
   const controller = useMemo(() => createResizableController(), []);
   const saved = useMemo(() => readSaved(sides), [sides]);
@@ -151,7 +153,7 @@ export function SidebarProvider({
 
   return (
     <SidebarContext value={value}>
-      <Resizable
+      <ResizablePanelGroup
         autoSaveId={COLUMNS}
         className={cx(
           "relative h-svh rounded-none border-0 inset-ring-0",
@@ -189,7 +191,7 @@ export function Sidebar({
   }, [reset, side]);
   if (!desktop) {
     return (
-      <Drawer onOpenChange={slide} open={drawer === side} side={side}>
+      <Drawer onOpenChange={slide} open={drawer === side} swipeDirection={side}>
         <DrawerContent {...props} className="w-80 max-w-[85vw] gap-0 p-0">
           <DrawerTitle className="sr-only">{title}</DrawerTitle>
           {children}

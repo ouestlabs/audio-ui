@@ -1,22 +1,22 @@
-import { CheckIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { CommandItemText } from "@ui-sdk/react/command";
 import { formatShortcut } from "@ui-sdk/react/shortcuts";
 import { useCallback, useState } from "react";
+import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandEmpty,
   CommandInput,
   CommandItem,
-  CommandItemText,
   CommandList,
 } from "@/components/ui/command";
 import {
   Dialog,
-  DialogBackdrop,
   DialogContent,
-  DialogShortcut,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Kbd } from "@/components/ui/kbd";
 import { experiments } from "@/lab/experiments";
 import type { Experiment } from "@/lab/types";
 import { keywords } from "@/lib/site/keywords";
@@ -84,7 +84,7 @@ export function ComponentPalette({
   );
   return (
     <Dialog onOpenChange={setOpen} open={open}>
-      <DialogTrigger shortcut={SHORTCUT}>
+      <DialogTrigger render={<Button variant="outline" />} shortcut={SHORTCUT}>
         {experiment === null ? (
           "Choose a component"
         ) : (
@@ -95,19 +95,19 @@ export function ComponentPalette({
             {experiment.name}
           </>
         )}
-        <DialogShortcut className="ps-2 max-sm:hidden">
+        <Kbd className="ms-1 max-sm:hidden">
           <span className="in-data-apple:hidden">
             {formatShortcut(SHORTCUT, false)}
           </span>
           <span className="not-in-data-apple:hidden">
             {formatShortcut(SHORTCUT, true)}
           </span>
-        </DialogShortcut>
+        </Kbd>
       </DialogTrigger>
-      <DialogBackdrop />
       <DialogContent
         className="grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden p-1"
         data-agent-hidden
+        showCloseButton={false}
       >
         <DialogTitle className="sr-only">Switch component</DialogTitle>
         <Command
@@ -131,11 +131,12 @@ export function ComponentPalette({
           <CommandList className="scroll-fade-y my-1 max-h-80 min-h-0 flex-1 pb-1 scrollbar-none">
             {experiments.map((item) => (
               <CommandItem
+                data-checked={item.id === experiment?.id}
                 key={item.id}
                 keywords={keywords[item.id]}
                 value={item.id}
               >
-                <CommandItemText className="[&_mark]:bg-transparent [&_mark]:text-foreground [&_mark]:underline [&_mark]:underline-offset-4">
+                <CommandItemText className="flex-1 [&_mark]:bg-transparent [&_mark]:text-foreground [&_mark]:underline [&_mark]:underline-offset-4">
                   {item.name}
                 </CommandItemText>
                 <span className="ms-auto ps-4 text-foreground/60 text-xs max-sm:hidden">
@@ -143,13 +144,8 @@ export function ComponentPalette({
                   {count(item.examples.length, "example")}
                 </span>
                 {item.id === experiment?.id ? (
-                  <>
-                    <CheckIcon aria-hidden className="max-sm:ms-auto" />
-                    <span className="sr-only">(shown now)</span>
-                  </>
-                ) : (
-                  <span aria-hidden className="size-4 shrink-0 max-sm:hidden" />
-                )}
+                  <span className="sr-only">(shown now)</span>
+                ) : null}
               </CommandItem>
             ))}
           </CommandList>

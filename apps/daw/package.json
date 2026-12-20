@@ -11,7 +11,8 @@
     "test": "bun test",
     "test:browser": "bun test/browser/run.ts",
     "test:perf": "bun test/perf/run.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "ui:sync": "bun ../../scripts/sync-ui.ts"
   },
   "dependencies": {
     "@audio-ui/brand": "workspace:*",
@@ -107,7 +108,6 @@
     "next-themes": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-resizable-panels": "catalog:",
     "sonner": "^2.0.8",
     "tailwindcss": "catalog:",
     "tw-animate-css": "catalog:"

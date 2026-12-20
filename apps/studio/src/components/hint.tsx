@@ -1,10 +1,13 @@
-import type { ReactElement } from "react";
+import { formatShortcut } from "@ui-sdk/core";
+import { type ReactElement, useSyncExternalStore } from "react";
+import { Kbd } from "@/components/ui/kbd";
 import {
   Tooltip,
   TooltipContent,
-  TooltipShortcut,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+
+const unchanging = () => () => undefined;
 
 /**
  * The tooltip of an action button, with its keys when it has some. The
@@ -22,12 +25,18 @@ export function Hint({
   label: string;
   shortcut?: string;
 }) {
+  // The keys as this platform writes them: the server cannot know the platform, so its render writes none.
+  const keys = useSyncExternalStore(
+    unchanging,
+    () => (shortcut ? formatShortcut(shortcut) : ""),
+    () => ""
+  );
   return (
-    <Tooltip closeOnPress={closeOnPress} shortcut={shortcut}>
+    <Tooltip closeOnPress={closeOnPress} shortcut={shortcut || undefined}>
       <TooltipTrigger render={children} />
       <TooltipContent>
         {label}
-        {shortcut === undefined || shortcut === "" ? null : <TooltipShortcut />}
+        {keys ? <Kbd>{keys}</Kbd> : null}
       </TooltipContent>
     </Tooltip>
   );

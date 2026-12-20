@@ -3,7 +3,6 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectItemIndicator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -77,7 +76,6 @@ export function ExamplePicker() {
                 {turns(example, controls, false)}
               </span>
             </span>
-            <SelectItemIndicator />
           </SelectItem>
         ))}
       </SelectContent>

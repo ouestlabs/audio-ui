@@ -23,13 +23,12 @@ import { Plot as PlotPrimitive } from "@/components/audio-ui/plot/react";
 import { XYPad } from "@/components/audio-ui/xypad";
 import { Button } from "@/components/ui/button";
 import {
-  Menu,
-  MenuContent,
-  MenuItemIndicator,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
-} from "@/components/ui/menu";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Popover,
   PopoverContent,
@@ -181,8 +180,8 @@ function InstrumentName({
   );
   return (
     <span className={DEVICE_NAME_CLASS} {...{ [FOLD_HEAD]: "" }}>
-      <Menu>
-        <MenuTrigger
+      <DropdownMenu>
+        <DropdownMenuTrigger
           aria-label={`${instrument.label}: ${name}`}
           className={INSTRUMENT_TRIGGER_CLASS}
           data-agent-hidden=""
@@ -193,20 +192,17 @@ function InstrumentName({
             className={INSTRUMENT_CARET_CLASS}
             glyph={glyphs.chevronRight}
           />
-        </MenuTrigger>
-        <MenuContent aria-label={instrument.label} data-agent-hidden="">
-          <MenuRadioGroup onValueChange={pick} value={String(value)}>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent aria-label={instrument.label} data-agent-hidden="">
+          <DropdownMenuRadioGroup onValueChange={pick} value={String(value)}>
             {INSTRUMENTS.map(({ device, id }) => (
-              <MenuRadioItem closeOnSelect key={id} value={id}>
+              <DropdownMenuRadioItem closeOnSelect key={id} value={id}>
                 {device.name}
-                <MenuItemIndicator>
-                  <GlyphIcon glyph={glyphs.check} />
-                </MenuItemIndicator>
-              </MenuRadioItem>
+              </DropdownMenuRadioItem>
             ))}
-          </MenuRadioGroup>
-        </MenuContent>
-      </Menu>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <PresetName presets={presets} />
     </span>
   );
