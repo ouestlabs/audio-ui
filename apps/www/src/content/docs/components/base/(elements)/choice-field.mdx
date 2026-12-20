@@ -102,7 +102,9 @@ ui-sdk's elements in a `data-slot="choice-field"`, its name the group's label.
 
 <TypeTable>
 <TypeRow name={"label"} type={"string"}>Names the field, shown at its start: the group's accessible name too.</TypeRow>
-<TypeRow name={"options"} type={"{ label: string; value: string }[]"}>Its values, in the order the field shows them.</TypeRow>
+<TypeRow name={"icon"} type={"Glyph"}>A glyph before its name, from `@audio-ui/icons`.</TypeRow>
+<TypeRow name={"hint"} type={"string"}>A short note on what the setting does: an info button after its name shows it in a tooltip, on hover, focus or a press.</TypeRow>
+<TypeRow name={"options"} type={"{ label: string; value: string; icon?: Glyph }[]"}>Its values, in the order the field shows them. An option with an `icon` shows the glyph, its `label` its accessible name.</TypeRow>
 <TypeRow name={"value, onValueChange"} type={"string, (value, details) => void"}>The value, when it is held outside, and each value chosen, by a press or the arrows.</TypeRow>
 <TypeRow name={"defaultValue"} type={"string"}>The value it starts at, when it keeps its own value.</TypeRow>
 <TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>

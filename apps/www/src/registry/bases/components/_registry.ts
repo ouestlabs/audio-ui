@@ -663,6 +663,20 @@ export const components: RegistryItem[] = [
     type: "registry:example",
   },
   {
+    categories: ["settings-panel"],
+    description:
+      "A filter's settings drawn from their descriptions: a cutoff, a type, an LFO in a folder, a level to watch and a reset",
+    files: [
+      {
+        path: "components/settings-panel/react/settings-panel-demo.tsx",
+        type: "registry:example",
+      },
+    ],
+    name: "settings-panel-demo",
+    registryDependencies: ["@audio-ui/settings-panel"],
+    type: "registry:example",
+  },
+  {
     categories: ["monitor-field"],
     description:
       "Monitor fields for an LFO, the audio thread's load and a level, each read from a source: one column of settings",

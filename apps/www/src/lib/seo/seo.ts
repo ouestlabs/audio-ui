@@ -72,6 +72,7 @@ const CANONICAL_COMPONENT_DOC_SLUGS = [
   "vector-field",
   "xy-field",
   "angle-field",
+  "settings-panel",
   "monitor-field",
   "led",
   "lcd",

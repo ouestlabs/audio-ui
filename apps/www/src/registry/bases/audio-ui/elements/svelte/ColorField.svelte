@@ -1,4 +1,7 @@
 <script lang="ts">
+import type { Glyph } from "@audio-ui/icons";
+import { iconElement } from "@audio-ui/icons/dom";
+import { info } from "@audio-ui/icons/glyphs";
 import type { ChangeDetails } from "@ui-sdk/core";
 import {
   ColorPicker,
@@ -20,6 +23,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@ui-sdk/svelte/popover";
+import {
+  Tooltip,
+  TooltipArrow,
+  TooltipContent,
+  TooltipTrigger,
+} from "@ui-sdk/svelte/tooltip";
 import { tick, untrack } from "svelte";
 import ChoiceField from "@/registry/bases/audio-ui/elements/svelte/ChoiceField.svelte";
 
@@ -37,6 +46,8 @@ let {
   defaultValue,
   disabled = false,
   format: initialFormat = "hex",
+  hint,
+  icon,
   label,
   onValueChange,
   onValueCommit,
@@ -52,6 +63,10 @@ let {
   disabled?: boolean;
   /** The format the color's text starts in, in the field and to `onValueChange`: the picker's Format row switches it. */
   format?: ColorFieldFormat;
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** Names the field, shown at its start: the color's text and its picker are named after it. */
   label: string;
   /** Every change of a drag, a key or a typed color. */
@@ -77,11 +92,41 @@ const chooseFormat = async (next: string) => {
   await tick();
   controller.setValue(controller.getValue());
 };
+
+/** Draws a glyph in its slot, at the slot's size. */
+const drawIcon = (shape: Glyph) => (slot: HTMLElement) => {
+  slot.replaceChildren(iconElement(shape, { size: "100%" }));
+};
 </script>
 
 <div data-size={size} data-slot="color-field">
   <Field {disabled}>
-    <FieldLabel>{label}</FieldLabel>
+    <FieldLabel
+      >{#if icon}
+        <span
+          aria-hidden="true"
+          data-slot="setting-field-icon"
+          {@attach drawIcon(icon)}
+        ></span>
+      {/if}
+      {label}</FieldLabel
+    >
+    {#if hint}
+      <Tooltip toggleable>
+        <TooltipTrigger
+          aria-label={`About ${label}`}
+          data-part="setting-field-hint"
+          ><span
+            aria-hidden="true"
+            data-slot="setting-field-hint-icon"
+            {@attach drawIcon(info)}
+          ></span></TooltipTrigger
+        >
+        <TooltipContent data-part="setting-field-hint"
+          >{hint}<TooltipArrow /></TooltipContent
+        >
+      </Tooltip>
+    {/if}
     <!-- The picker is the field's control, which the field names. -->
     <ColorPicker
       {controller}

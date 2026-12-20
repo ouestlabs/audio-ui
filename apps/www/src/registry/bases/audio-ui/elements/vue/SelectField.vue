@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { check, chevronsUpDown } from "@audio-ui/icons/glyphs";
+import type { Glyph } from "@audio-ui/icons";
+import { check, chevronsUpDown, info } from "@audio-ui/icons/glyphs";
 import { iconVNode } from "@audio-ui/icons/vue";
 import type { ChangeDetails } from "@ui-sdk/core";
 import {
@@ -12,12 +13,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui-sdk/vue/select";
+import {
+  Tooltip,
+  TooltipArrow,
+  TooltipContent,
+  TooltipTrigger,
+} from "@ui-sdk/vue/tooltip";
 
 const props = withDefaults(
   defineProps<{
     /** The value it starts at, when it keeps its own value. */
     defaultValue?: string;
     disabled?: boolean;
+    /** A short note on what the setting does, shown by an info button after its name. */
+    hint?: string;
+    /** A glyph before its name, from `@audio-ui/icons`. */
+    icon?: Glyph;
     /** Names the field, shown at its start: the trigger's accessible name too. */
     label: string;
     /** Its values, in the order the menu lists them. */
@@ -45,10 +56,36 @@ const choose = (next: string | null, details: ChangeDetails) => {
     emit("valueChange", next, details);
   }
 };
+
+/** A glyph, drawn at its slot's size. */
+const GlyphOf = (attrs: { glyph: Glyph }) =>
+  iconVNode(attrs.glyph, { size: "100%" });
 </script>
 
 <template>
-  <div data-slot="select-field" :data-size="size">
+  <!-- The row holds the name, its hint and the trigger, whose box reaches over the row: a press anywhere opens the menu. -->
+  <div
+    data-slot="select-field"
+    :data-disabled="disabled ? '' : undefined"
+    :data-size="size"
+  >
+    <span aria-hidden="true" data-slot="select-field-label"
+      ><span aria-hidden="true" data-slot="setting-field-icon" v-if="icon"
+        ><GlyphOf :glyph="icon" /></span
+      >{{ label }}</span
+    >
+    <Tooltip toggleable v-if="hint">
+      <TooltipTrigger
+        data-part="setting-field-hint"
+        :aria-label="`About ${label}`"
+        ><span aria-hidden="true" data-slot="setting-field-hint-icon"
+          ><GlyphOf :glyph="info" /></span
+        ></TooltipTrigger
+      >
+      <TooltipContent data-part="setting-field-hint"
+        >{{ hint }}<TooltipArrow /></TooltipContent
+      >
+    </Tooltip>
     <Select
       :default-value="defaultValue"
       :disabled="disabled"
@@ -57,9 +94,6 @@ const choose = (next: string | null, details: ChangeDetails) => {
       @value-change="choose"
     >
       <SelectTrigger :aria-label="label">
-        <span aria-hidden="true" data-slot="select-field-label">{{
-          label
-        }}</span>
         <span data-slot="select-field-value">
           <SelectValue />
           <span data-slot="select-field-icon"><Arrows /></span>

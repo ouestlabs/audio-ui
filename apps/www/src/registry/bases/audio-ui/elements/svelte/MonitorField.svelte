@@ -1,4 +1,13 @@
 <script lang="ts">
+import type { Glyph } from "@audio-ui/icons";
+import { iconElement } from "@audio-ui/icons/dom";
+import { info } from "@audio-ui/icons/glyphs";
+import {
+  Tooltip,
+  TooltipArrow,
+  TooltipContent,
+  TooltipTrigger,
+} from "@ui-sdk/svelte/tooltip";
 import { untrack } from "svelte";
 import { Plot } from "@/registry/primitives/plot/svelte/index";
 import { createSource, type Source } from "@/registry/primitives/primitive";
@@ -6,6 +15,8 @@ import { createSource, type Source } from "@/registry/primitives/primitive";
 let {
   format = (value: number) => value.toFixed(2),
   interval = 50,
+  hint,
+  icon,
   label,
   max = 1,
   min = 0,
@@ -17,6 +28,10 @@ let {
   format?: (value: number) => string;
   /** How often it reads `source`, in ms. */
   interval?: number;
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** Names the field, shown at its start. */
   label: string;
   /** The value at the top of the field. */
@@ -64,6 +79,11 @@ $effect(() => {
   frame = requestAnimationFrame(read);
   return () => cancelAnimationFrame(frame);
 });
+
+/** Draws a glyph in its slot, at the slot's size. */
+const drawIcon = (shape: Glyph) => (slot: HTMLElement) => {
+  slot.replaceChildren(iconElement(shape, { size: "100%" }));
+};
 </script>
 
 <div data-size={size} data-slot="monitor-field">
@@ -71,6 +91,31 @@ $effect(() => {
     <Plot.Trace fillTo={min} source={history} />
     <Plot.Trace source={history} />
   </Plot.Root>
-  <span data-slot="monitor-field-label">{label}</span>
+  <span data-slot="monitor-field-label"
+    >{#if icon}
+      <span
+        aria-hidden="true"
+        data-slot="setting-field-icon"
+        {@attach drawIcon(icon)}
+      ></span>
+    {/if}
+    {label}</span
+  >
+  {#if hint}
+    <Tooltip toggleable>
+      <TooltipTrigger
+        aria-label={`About ${label}`}
+        data-part="setting-field-hint"
+        ><span
+          aria-hidden="true"
+          data-slot="setting-field-hint-icon"
+          {@attach drawIcon(info)}
+        ></span></TooltipTrigger
+      >
+      <TooltipContent data-part="setting-field-hint"
+        >{hint}<TooltipArrow /></TooltipContent
+      >
+    </Tooltip>
+  {/if}
   <span data-slot="monitor-field-value" bind:this={text}>{first}</span>
 </div>

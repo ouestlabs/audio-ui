@@ -1,5 +1,13 @@
+import type { Glyph } from "@audio-ui/icons";
+import { info } from "@audio-ui/icons/glyphs";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/registry/lib/utils";
 import { Knob } from "@/registry/primitives/knob/react";
 
@@ -28,6 +36,10 @@ const readAngle = (text: string) => Number.parseFloat(text.replace(",", "."));
 export interface AngleFieldProps
   extends Omit<ComponentProps<typeof Knob.Root>, "children">,
     VariantProps<typeof angleFieldVariants> {
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** Its name, at the start of the field: the dial's accessible name too. */
   label: string;
 }
@@ -40,6 +52,8 @@ export interface AngleFieldProps
  */
 export function AngleField({
   className,
+  hint,
+  icon,
   label,
   size,
   ...props
@@ -59,8 +73,27 @@ export function AngleField({
       {...props}
     >
       <span aria-hidden="true" className="cn-setting-field-label">
+        {icon ? (
+          <GlyphIcon
+            aria-hidden="true"
+            className="cn-setting-field-icon"
+            glyph={icon}
+          />
+        ) : null}
         {label}
       </span>
+      {hint ? (
+        <Tooltip toggleable>
+          <TooltipTrigger
+            aria-label={`About ${label}`}
+            className="cn-setting-field-hint"
+            data-part="setting-field-hint"
+          >
+            <GlyphIcon aria-hidden="true" className="size-3.5" glyph={info} />
+          </TooltipTrigger>
+          <TooltipContent>{hint}</TooltipContent>
+        </Tooltip>
+      ) : null}
       <div className="cn-angle-field-control">
         <Knob.Control className="cn-angle-field-dial">
           <Knob.Indicator className="cn-angle-field-arc" strokeWidth={5} />

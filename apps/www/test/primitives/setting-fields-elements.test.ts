@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { lfo } from "@audio-ui/icons/glyphs";
 import {
   flushSync,
   mount,
@@ -13,6 +14,7 @@ import ColorFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/ColorFie
 import MonitorFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/MonitorField.svelte";
 import RangeFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/RangeField.svelte";
 import SelectFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/SelectField.svelte";
+import SettingsPanelSvelte from "@/registry/bases/audio-ui/elements/svelte/SettingsPanel.svelte";
 import SliderFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/SliderField.svelte";
 import SwitchFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/SwitchField.svelte";
 import TextFieldSvelte from "@/registry/bases/audio-ui/elements/svelte/TextField.svelte";
@@ -25,6 +27,7 @@ import ColorFieldVue from "@/registry/bases/audio-ui/elements/vue/ColorField.vue
 import MonitorFieldVue from "@/registry/bases/audio-ui/elements/vue/MonitorField.vue";
 import RangeFieldVue from "@/registry/bases/audio-ui/elements/vue/RangeField.vue";
 import SelectFieldVue from "@/registry/bases/audio-ui/elements/vue/SelectField.vue";
+import SettingsPanelVue from "@/registry/bases/audio-ui/elements/vue/SettingsPanel.vue";
 import SliderFieldVue from "@/registry/bases/audio-ui/elements/vue/SliderField.vue";
 import SwitchFieldVue from "@/registry/bases/audio-ui/elements/vue/SwitchField.vue";
 import TextFieldVue from "@/registry/bases/audio-ui/elements/vue/TextField.vue";
@@ -142,6 +145,22 @@ const TYPES = [
   { label: "lowpass", value: "lowpass" },
   { label: "highpass", value: "highpass" },
 ];
+
+/** What each field needs beyond its name, to be drawn. */
+const LEAST: Record<Field, Record<string, unknown>> = {
+  action: {},
+  angle: {},
+  choice: { options: SLOPES },
+  color: {},
+  monitor: { source: createSource(0) },
+  range: {},
+  select: { options: TYPES },
+  slider: {},
+  switch: {},
+  text: {},
+  vector: {},
+  xy: {},
+};
 
 for (const [framework, render] of Object.entries(renders)) {
   describe(`the setting fields in ${framework}`, () => {
@@ -282,6 +301,26 @@ for (const [framework, render] of Object.entries(renders)) {
       const notes = await render("text", { label: "Notes", multiline: true });
       expect(notes.container.querySelector("textarea")).not.toBeNull();
       notes.unmount();
+    });
+
+    test("a text field commits its text once it is left, or on Enter, once it changed", async () => {
+      const committed: string[] = [];
+      const field = await render("text", {
+        defaultValue: "Bass",
+        label: "Name",
+        onValueCommit: (text: string) => committed.push(text),
+      });
+      const input = field.container.querySelector("input") as HTMLInputElement;
+      input.dispatchEvent(new FocusEvent("focus"));
+      input.dispatchEvent(new FocusEvent("blur"));
+      expect(committed).toEqual([]);
+      input.dispatchEvent(new FocusEvent("focus"));
+      input.value = "Lead";
+      key(input, "Enter");
+      input.dispatchEvent(new FocusEvent("blur"));
+      await field.settle();
+      expect(committed).toEqual(["Lead"]);
+      field.unmount();
     });
 
     test("a color field writes its text in the format its picker's Format row chooses", async () => {
@@ -432,6 +471,177 @@ for (const [framework, render] of Object.entries(renders)) {
       expect(lineAfter).not.toBe(line);
       expect(areaAfter?.endsWith("Z")).toBe(true);
       field.unmount();
+    });
+
+    for (const name of Object.keys(LEAST) as Field[]) {
+      test(`the ${name} field draws its glyph before its name, and its hint's info button after it`, async () => {
+        const field = await render(name, {
+          ...LEAST[name],
+          hint: "How fast it moves.",
+          icon: lfo,
+          label: "Rate",
+        });
+        const glyph = field.container.querySelector(
+          "[data-slot=setting-field-icon] svg"
+        );
+        const button = field.container.querySelector(
+          'button[aria-label="About Rate"]'
+        );
+        expect(glyph).not.toBeNull();
+        expect(button?.querySelector("svg")).toBeTruthy();
+        field.unmount();
+      });
+    }
+
+    test("a press on a hint's info button shows its tip", async () => {
+      const field = await render("slider", {
+        hint: "How fast it moves.",
+        label: "Rate",
+      });
+      const button = field.container.querySelector(
+        'button[aria-label="About Rate"]'
+      ) as HTMLButtonElement;
+      button.click();
+      await field.settle();
+      expect(document.body.textContent).toContain("How fast it moves.");
+      field.unmount();
+    });
+  });
+}
+
+/** A filter's settings, a folder among them. */
+const FILTER = {
+  cutoff: { defaultValue: 1000, max: 8000, min: 20, type: "slider" },
+  mode: { options: TYPES, type: "choice" },
+  rule: { type: "separator" },
+  lfo: {
+    label: "LFO",
+    settings: {
+      lfoRate: { defaultValue: 2, max: 10, min: 0, type: "slider" },
+      bypass: { type: "switch" },
+    },
+    type: "folder",
+  },
+} as const;
+
+type Reported = [key: string, value: unknown, values: Record<string, unknown>];
+
+const panels: Record<
+  string,
+  (props: Record<string, unknown>) => Promise<Rendered>
+> = {
+  Svelte: (props) => {
+    const container = document.body.appendChild(document.createElement("div"));
+    const app = mount(SettingsPanelSvelte as never, {
+      props: props as never,
+      target: container,
+    });
+    flushSync();
+    return Promise.resolve({
+      container,
+      settle: () => {
+        flushSync();
+        return Promise.resolve();
+      },
+      unmount: () => {
+        unmount(app);
+        container.remove();
+      },
+    });
+  },
+  Vue: async (props) => {
+    const container = document.body.appendChild(document.createElement("div"));
+    const app = createApp({ render: () => h(SettingsPanelVue, props) });
+    app.mount(container);
+    await nextTick();
+    return {
+      container,
+      settle: () => nextTick(),
+      unmount: () => {
+        app.unmount();
+        container.remove();
+      },
+    };
+  },
+};
+
+for (const [framework, render] of Object.entries(panels)) {
+  describe(`the settings panel in ${framework}`, () => {
+    test("draws a field per entry, named from its key, a folder's fields under its name", async () => {
+      const panel = await render({ settings: FILTER });
+      const { container } = panel;
+      expect(
+        container.querySelector(
+          '[data-slot=slider-thumb-input][aria-label="Cutoff"]'
+        )
+      ).not.toBeNull();
+      expect(
+        container.querySelector(
+          '[data-slot=slider-thumb-input][aria-label="Lfo rate"]'
+        )
+      ).not.toBeNull();
+      expect(container.querySelector('[role="radiogroup"]')).not.toBeNull();
+      expect(container.querySelector('[role="switch"]')).not.toBeNull();
+      expect(container.querySelector('[role="separator"]')).not.toBeNull();
+      const folder = container.querySelector(
+        "[data-slot=collapsible-trigger]"
+      ) as HTMLButtonElement;
+      expect(folder.textContent).toContain("LFO");
+      expect(folder.getAttribute("aria-expanded")).toBe("true");
+      folder.click();
+      await panel.settle();
+      expect(folder.getAttribute("aria-expanded")).toBe("false");
+      panel.unmount();
+    });
+
+    test("says each change and commit by key, with every value, a folder's beside the others", async () => {
+      const changes: Reported[] = [];
+      const commits: Reported[] = [];
+      const panel = await render({
+        onValueChange: (...change: Reported) => changes.push(change),
+        onValueCommit: (...commit: Reported) => commits.push(commit),
+        settings: FILTER,
+      });
+      const rate = panel.container.querySelector(
+        '[data-slot=slider-thumb-input][aria-label="Lfo rate"]'
+      ) as HTMLInputElement;
+      rate.focus();
+      key(rate, "ArrowRight");
+      await panel.settle();
+      // A key's step is done once the key is up.
+      rate.dispatchEvent(
+        new KeyboardEvent("keyup", { bubbles: true, key: "ArrowRight" })
+      );
+      await panel.settle();
+      expect(changes.at(-1)?.[0]).toBe("lfoRate");
+      expect(changes.at(-1)?.[1]).toBe(3);
+      expect(changes.at(-1)?.[2]).toMatchObject({
+        bypass: false,
+        cutoff: 1000,
+        lfoRate: 3,
+        mode: "lowpass",
+      });
+      expect(commits.at(-1)?.[0]).toBe("lfoRate");
+      const bypass = panel.container.querySelector(
+        '[role="switch"]'
+      ) as HTMLElement;
+      bypass.click();
+      await panel.settle();
+      expect(commits.at(-1)?.slice(0, 2)).toEqual(["bypass", true]);
+      expect(bypass.getAttribute("aria-checked")).toBe("true");
+      panel.unmount();
+    });
+
+    test("shows the values held outside over its own", async () => {
+      const panel = await render({
+        settings: FILTER,
+        values: { cutoff: 4000 },
+      });
+      const cutoff = panel.container.querySelector(
+        '[data-slot=slider-thumb-input][aria-label="Cutoff"]'
+      ) as HTMLInputElement;
+      expect(cutoff.value).toBe("4000");
+      panel.unmount();
     });
   });
 }

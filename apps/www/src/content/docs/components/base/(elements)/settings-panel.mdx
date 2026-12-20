@@ -1,0 +1,130 @@
+---
+title: Settings Panel
+description: A panel of settings drawn from their descriptions, one field per entry, folders by nesting, its values one flat object by key.
+component: true
+base: base
+---
+
+<ComponentPreview styleName="ui-sdk-nova" name="settings-panel-demo" />
+
+A panel of settings drawn from an object of descriptions: one field per entry, in order, a folder for the entries nested in one, a separator where one is asked for. A filter's settings, an inspector, a studio's tools. It is the setting fields in a column, with no wiring: the panel holds their values, typed from the descriptions, and says each change and each commit by key.
+
+## Overview
+
+- **Descriptions:** each entry is a `type` and that field's options: `slider`, `choice`, `switch`, `select`, `range`, `text`, `color`, `vector`, `xy`, `angle`, `monitor`, `action`, then `folder` (its own `settings`) and `separator`.
+- **Names:** a field's `label`, or its key in words: `lfoRate` is "Lfo rate". An `icon`, a glyph of `@audio-ui/icons`, goes before it, on a field or a folder; a choice's options can be glyphs too.
+- **Hints:** a `hint` puts an info button after the name, which shows it in a tooltip on hover, focus or a press.
+- **Values:** one flat object by key, a folder's settings beside the others, typed from the descriptions: a slider's is a `number`, a switch's a `boolean`, a vector's a `number[]`, an XY field's `{ x, y }`. Each starts on its `defaultValue`.
+- **Changes:** `onValueChange(key, value, values)` streams every change, `onValueCommit(key, value, values)` fires once one is done: a drag let go, a key, a choice, a text left.
+- **Agents:** each field is named, and a folder is a section: an agent sets "LFO > Rate" by its name, closed folders included.
+
+## Installation
+
+<Install name="settings-panel" packages="@audio-ui/icons" />
+
+## Usage
+
+```tsx
+import {
+  type Settings,
+  SettingsPanel,
+} from "@/components/audio-ui/settings-panel";
+```
+
+```tsx
+import { lfo, lowpass } from "@audio-ui/icons/glyphs";
+
+const SETTINGS = {
+  cutoff: {
+    defaultValue: 2400,
+    hint: "Where the filter starts to cut.",
+    icon: lowpass,
+    max: 8000,
+    min: 20,
+    type: "slider",
+  },
+  mode: {
+    options: [
+      { label: "LP", value: "lowpass" },
+      { label: "HP", value: "highpass" },
+    ],
+    type: "choice",
+  },
+  lfo: {
+    icon: lfo,
+    label: "LFO",
+    settings: {
+      rate: { defaultValue: 2, max: 10, min: 0.1, step: 0.1, type: "slider" },
+      phase: { type: "angle" },
+    },
+    type: "folder",
+  },
+  rule: { type: "separator" },
+  reset: { label: "Reset filter", onAction: reset, type: "action" },
+} as const satisfies Settings;
+
+<SettingsPanel
+  onValueCommit={(key, value, values) => save(values)}
+  settings={SETTINGS}
+/>
+```
+
+`as const satisfies Settings` keeps the keys and the types, so `values.cutoff` is a `number` and `values.mode` a `string`.
+
+**Held outside:** `values` gives some or all of them, over the panel's own. **Dense:** `size="sm"` for every field. **Closed at first:** `defaultOpen: false` on a folder. **A value to watch:** a `monitor` entry takes a `source` and holds no value.
+
+### In Vue and Svelte
+
+The same descriptions, each field the framework's own: its changes as `valueChange` and `valueCommit` in Vue, `onValueChange` and `onValueCommit` in Svelte, each with the key, its value and every value. Its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/settings-panel.css`, beside each field's sheet.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+```vue
+<SettingsPanel :settings="SETTINGS" @value-commit="(key, value, values) => save(values)" />
+```
+
+<ItemFiles name="settings-panel-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<SettingsPanel settings={SETTINGS} onValueCommit={(key, value, values) => save(values)} />
+```
+
+<ItemFiles name="settings-panel-element-svelte" />
+
+</TabsContent>
+
+</FrameworkTabs>
+
+## API reference
+
+<TypeTable>
+<TypeRow name={"settings"} type={"Settings"}>The descriptions, by key, in the order they are drawn. A `folder` holds its own `settings`.</TypeRow>
+<TypeRow name={"values"} type={"Partial<SettingsValues<S>>"}>The values held outside, by key: those given win over the panel's own.</TypeRow>
+<TypeRow name={"onValueChange"} type={"(key, value, values) => void"}>Every change: a drag's every move, a key, a value typed.</TypeRow>
+<TypeRow name={"onValueCommit"} type={"(key, value, values) => void"}>A change done: a drag let go, a key, a choice, a text left.</TypeRow>
+<TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for every field of a dense panel.</TypeRow>
+</TypeTable>
+
+### A description
+
+<TypeTable>
+<TypeRow name={"type"} type={"\"slider\" | \"choice\" | \"switch\" | \"select\" | \"range\" | \"text\" | \"color\" | \"vector\" | \"xy\" | \"angle\" | \"monitor\" | \"action\" | \"folder\" | \"separator\""}>The field it draws: the [slider](/docs/components/base/slider-field), [choice](/docs/components/base/choice-field), [switch](/docs/components/base/switch-field), [select](/docs/components/base/select-field), [range](/docs/components/base/range-field), [text](/docs/components/base/text-field), [color](/docs/components/base/color-field), [vector](/docs/components/base/vector-field), [XY](/docs/components/base/xy-field), [angle](/docs/components/base/angle-field), [monitor](/docs/components/base/monitor-field) or [action](/docs/components/base/action-field) field, with that field's own options beside it.</TypeRow>
+<TypeRow name={"label"} type={"string"} default={"the key, in words"}>The field's name, which an agent finds it by too.</TypeRow>
+<TypeRow name={"icon"} type={"Glyph"}>A glyph before its name, from `@audio-ui/icons`: a field's or a folder's.</TypeRow>
+<TypeRow name={"hint"} type={"string"}>A short note on what the setting does, shown by an info button after its name.</TypeRow>
+<TypeRow name={"defaultValue"} type={"the field's value"}>The value it starts on: a slider's `min`, a switch off, a choice's first option, an XY field's middle without it.</TypeRow>
+<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Takes no input, dimmed.</TypeRow>
+<TypeRow name={"settings, defaultOpen"} type={"Settings, boolean"} default={"open"}>A folder's own settings, and whether it opens at first.</TypeRow>
+<TypeRow name={"onAction"} type={"(value?: string) => void"}>An action's: pressed, with the `value` of the button in a row of `actions`.</TypeRow>
+</TypeTable>

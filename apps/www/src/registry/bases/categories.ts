@@ -157,6 +157,12 @@ export const categories: CategoryDef[] = [
   },
   {
     description:
+      "A panel of settings drawn from their descriptions: a field per entry, folders and separators, values by key.",
+    label: "Settings panel",
+    name: "settings-panel",
+  },
+  {
+    description:
       "Values that move drawn as fields, read only: a name and the latest reading over the last moments.",
     label: "Monitor field",
     name: "monitor-field",
@@ -346,6 +352,7 @@ export const categoryGroups: { label: string; names: string[] }[] = [
       "xy-field",
       "angle-field",
       "monitor-field",
+      "settings-panel",
       "hardware",
       "piano",
       "pad",

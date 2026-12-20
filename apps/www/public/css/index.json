@@ -24,7 +24,8 @@
     "vector-field",
     "xy-field",
     "angle-field",
-    "monitor-field"
+    "monitor-field",
+    "settings-panel"
   ],
   "skins": [
     "hardware",

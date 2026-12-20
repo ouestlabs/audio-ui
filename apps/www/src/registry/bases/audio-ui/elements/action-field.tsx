@@ -1,6 +1,14 @@
+import type { Glyph } from "@audio-ui/icons";
+import { info } from "@audio-ui/icons/glyphs";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { Button } from "@ui-sdk/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useCallback, useId } from "react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/registry/lib/utils";
 
 const actionFieldVariants = cva("cn-setting-field cn-action-field", {
@@ -23,6 +31,10 @@ export interface ActionFieldAction<Value extends string = string> {
 interface ActionFieldBase extends VariantProps<typeof actionFieldVariants> {
   className?: string;
   disabled?: boolean;
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** Its name, at the start of the field: alone, what the field's one button says. */
   label: string;
 }
@@ -77,7 +89,7 @@ function ActionFieldButton<Value extends string>({
 export function ActionField<Value extends string = string>(
   props: ActionFieldProps<Value>
 ) {
-  const { className, disabled, label, size } = props;
+  const { className, disabled, hint, icon, label, size } = props;
   const id = useId();
   // Alone, the field's press runs its one action with nothing to tell apart.
   const run = useCallback(
@@ -85,7 +97,7 @@ export function ActionField<Value extends string = string>(
     [props.actions, props.onAction]
   );
   if (!props.actions) {
-    return (
+    const whole = (
       <Button
         className={cn(
           actionFieldVariants({ size }),
@@ -96,8 +108,37 @@ export function ActionField<Value extends string = string>(
         disabled={disabled}
         onClick={run}
       >
-        <span className="cn-setting-field-label">{label}</span>
+        <span className="cn-setting-field-label">
+          {icon ? (
+            <GlyphIcon
+              aria-hidden="true"
+              className="cn-setting-field-icon"
+              glyph={icon}
+            />
+          ) : null}
+          {label}
+        </span>
       </Button>
+    );
+    // With a hint, its info button sits at the end of the button.
+    return hint ? (
+      <div className="cn-action-field-hinted">
+        {whole}
+        {hint ? (
+          <Tooltip toggleable>
+            <TooltipTrigger
+              aria-label={`About ${label}`}
+              className="cn-setting-field-hint"
+              data-part="setting-field-hint"
+            >
+              <GlyphIcon aria-hidden="true" className="size-3.5" glyph={info} />
+            </TooltipTrigger>
+            <TooltipContent>{hint}</TooltipContent>
+          </Tooltip>
+        ) : null}
+      </div>
+    ) : (
+      whole
     );
   }
   return (
@@ -108,8 +149,27 @@ export function ActionField<Value extends string = string>(
       data-size={size ?? "default"}
     >
       <span className="cn-setting-field-label" id={id}>
+        {icon ? (
+          <GlyphIcon
+            aria-hidden="true"
+            className="cn-setting-field-icon"
+            glyph={icon}
+          />
+        ) : null}
         {label}
       </span>
+      {hint ? (
+        <Tooltip toggleable>
+          <TooltipTrigger
+            aria-label={`About ${label}`}
+            className="cn-setting-field-hint"
+            data-part="setting-field-hint"
+          >
+            <GlyphIcon aria-hidden="true" className="size-3.5" glyph={info} />
+          </TooltipTrigger>
+          <TooltipContent>{hint}</TooltipContent>
+        </Tooltip>
+      ) : null}
       <div
         aria-labelledby={id}
         className="cn-action-field-actions"

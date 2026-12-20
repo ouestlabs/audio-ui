@@ -94,6 +94,8 @@ ui-sdk's elements in a `<label data-slot="switch-field">` that names the switch,
 
 <TypeTable>
 <TypeRow name={"label"} type={"string"}>Names the field, shown at its start: the switch's accessible name too.</TypeRow>
+<TypeRow name={"icon"} type={"Glyph"}>A glyph before its name, from `@audio-ui/icons`.</TypeRow>
+<TypeRow name={"hint"} type={"string"}>A short note on what the setting does: an info button after its name shows it in a tooltip, on hover, focus or a press.</TypeRow>
 <TypeRow name={"checked, onCheckedChange"} type={"boolean, (checked, details) => void"}>Whether it is on, when it is held outside, and each toggle, by a press or Space.</TypeRow>
 <TypeRow name={"defaultChecked"} type={"boolean"} default={"false"}>Whether it starts on, when it keeps its own state.</TypeRow>
 <TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>

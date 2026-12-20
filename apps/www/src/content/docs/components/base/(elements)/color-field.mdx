@@ -110,6 +110,8 @@ ui-sdk's elements in a `<div data-slot="color-field">`, the picker marked `data-
 
 <TypeTable>
 <TypeRow name={"label"} type={"string"}>Names the field, shown at its start: the color's text and its picker are named after it.</TypeRow>
+<TypeRow name={"icon"} type={"Glyph"}>A glyph before its name, from `@audio-ui/icons`.</TypeRow>
+<TypeRow name={"hint"} type={"string"}>A short note on what the setting does: an info button after its name shows it in a tooltip, on hover, focus or a press.</TypeRow>
 <TypeRow name={"value, onValueChange"} type={"string, (value, details) => void"}>The color as a CSS color, when it is held outside, and every change of a drag, a key or a typed color.</TypeRow>
 <TypeRow name={"onValueCommit"} type={"(value, details) => void"}>A gesture that changed the color ended: a drag let go, a key, a swatch picked.</TypeRow>
 <TypeRow name={"defaultValue"} type={"string"} default={"\"black\""}>The color at first, when it keeps its own.</TypeRow>

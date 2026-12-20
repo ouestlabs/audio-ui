@@ -11,7 +11,20 @@ mock.module("@/components/ui/tooltip", () => ({
   TooltipContent: ({ children }: { children: ReactNode }) => (
     <span role="tooltip">{children}</span>
   ),
-  TooltipTrigger: ({ render }: { render: ReactElement }) => render,
+  // Its render, or the button it is: the mock holds for every file of the run, the setting fields' hints among them.
+  TooltipTrigger: ({
+    children,
+    render,
+    ...props
+  }: {
+    children?: ReactNode;
+    render?: ReactElement;
+  }) =>
+    render ?? (
+      <button type="button" {...props}>
+        {children}
+      </button>
+    ),
 }));
 
 const { HistoryButtons } = await import(

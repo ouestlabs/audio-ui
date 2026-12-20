@@ -1,5 +1,13 @@
+import type { Glyph } from "@audio-ui/icons";
+import { info } from "@audio-ui/icons/glyphs";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useEffect, useRef, useState } from "react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/registry/lib/utils";
 import { Plot } from "@/registry/primitives/plot/react";
 import { createSource, type Source } from "@/registry/primitives/primitive";
@@ -20,6 +28,10 @@ export interface MonitorFieldProps
   className?: string;
   /** Writes the value at the field's end. @default two digits after the point */
   format?: (value: number) => string;
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** How often it reads `source`, in ms. @default 50 */
   interval?: number;
   /** Its name, at the start of the field. */
@@ -47,6 +59,8 @@ export function MonitorField({
   className,
   format = twoDigits,
   interval = 50,
+  hint,
+  icon,
   label,
   max = 1,
   min = 0,
@@ -107,7 +121,28 @@ export function MonitorField({
         />
         <Plot.Trace className="cn-monitor-field-line" source={history} />
       </Plot.Root>
-      <span className="cn-setting-field-label">{label}</span>
+      <span className="cn-setting-field-label">
+        {icon ? (
+          <GlyphIcon
+            aria-hidden="true"
+            className="cn-setting-field-icon"
+            glyph={icon}
+          />
+        ) : null}
+        {label}
+      </span>
+      {hint ? (
+        <Tooltip toggleable>
+          <TooltipTrigger
+            aria-label={`About ${label}`}
+            className="cn-setting-field-hint"
+            data-part="setting-field-hint"
+          >
+            <GlyphIcon aria-hidden="true" className="size-3.5" glyph={info} />
+          </TooltipTrigger>
+          <TooltipContent>{hint}</TooltipContent>
+        </Tooltip>
+      ) : null}
       <span className="cn-monitor-field-value" ref={text}>
         {format(source.getSnapshot())}
       </span>

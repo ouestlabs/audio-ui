@@ -96,6 +96,11 @@
     "intro": "Browse {{count}} angle field components for audio/ui, built on top of shadcn/ui.",
     "title": "Angle field"
   },
+  "settings-panel": {
+    "description": "A panel of settings drawn from their descriptions: a field per entry, folders and separators, values by key. {{count}} components.",
+    "intro": "Browse {{count}} settings panel components for audio/ui, built on top of shadcn/ui.",
+    "title": "Settings panel"
+  },
   "monitor-field": {
     "description": "Values that move drawn as fields, read only: a name and the latest reading over the last moments. {{count}} components.",
     "intro": "Browse {{count}} monitor field components for audio/ui, built on top of shadcn/ui.",

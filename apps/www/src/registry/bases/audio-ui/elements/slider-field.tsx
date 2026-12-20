@@ -1,3 +1,6 @@
+import type { Glyph } from "@audio-ui/icons";
+import { info } from "@audio-ui/icons/glyphs";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   Slider,
   SliderControl,
@@ -8,6 +11,11 @@ import {
 } from "@ui-sdk/react/slider";
 import { cva, type VariantProps } from "class-variance-authority";
 import { type ComponentProps, type CSSProperties, useCallback } from "react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/registry/lib/utils";
 
 const sliderFieldVariants = cva("cn-setting-field cn-slider-field", {
@@ -24,6 +32,10 @@ const sliderFieldVariants = cva("cn-setting-field cn-slider-field", {
 export interface SliderFieldProps
   extends Omit<ComponentProps<typeof Slider<number>>, "children">,
     VariantProps<typeof sliderFieldVariants> {
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** Its name, at the start of the field: the slider's accessible name too. */
   label: string;
   /** Where the fill starts, as a value: left out, at `min`; a pan's at 0, so that it goes left or right from the centre. */
@@ -46,6 +58,8 @@ const percentOf = (value: number, min: number, max: number) =>
  */
 export function SliderField({
   className,
+  hint,
+  icon,
   label,
   origin,
   size,
@@ -77,8 +91,27 @@ export function SliderField({
       {...props}
     >
       <span aria-hidden="true" className="cn-setting-field-label">
+        {icon ? (
+          <GlyphIcon
+            aria-hidden="true"
+            className="cn-setting-field-icon"
+            glyph={icon}
+          />
+        ) : null}
         {label}
       </span>
+      {hint ? (
+        <Tooltip toggleable>
+          <TooltipTrigger
+            aria-label={`About ${label}`}
+            className="cn-setting-field-hint"
+            data-part="setting-field-hint"
+          >
+            <GlyphIcon aria-hidden="true" className="size-3.5" glyph={info} />
+          </TooltipTrigger>
+          <TooltipContent>{hint}</TooltipContent>
+        </Tooltip>
+      ) : null}
       <SliderControl className="cn-slider-field-control">
         <SliderTrack className="cn-slider-field-track" style={span}>
           {from === null ? (

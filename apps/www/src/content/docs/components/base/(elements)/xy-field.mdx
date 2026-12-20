@@ -98,6 +98,8 @@ The XY pad's tags in a `<div data-slot="xy-field">`, the header and the two line
 
 <TypeTable>
 <TypeRow name={"label"} type={"string"}>Names the field, shown at its start: the point's accessible name too.</TypeRow>
+<TypeRow name={"icon"} type={"Glyph"}>A glyph before its name, from `@audio-ui/icons`.</TypeRow>
+<TypeRow name={"hint"} type={"string"}>A short note on what the setting does: an info button after its name shows it in a tooltip, on hover, focus or a press.</TypeRow>
 <TypeRow name={"value, onValueChange"} type={"{ x, y }, (value, details) => void"}>The point, when it is held outside, and every change of a press, a drag or a key.</TypeRow>
 <TypeRow name={"onValueCommit"} type={"(value, details) => void"}>A gesture that moved the point ended.</TypeRow>
 <TypeRow name={"defaultValue"} type={"{ x, y }"}>The point at first, when it keeps its own.</TypeRow>

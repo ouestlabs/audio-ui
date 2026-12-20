@@ -1,6 +1,14 @@
+import type { Glyph } from "@audio-ui/icons";
+import { info } from "@audio-ui/icons/glyphs";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { type ComponentProps, useId } from "react";
 import { Switch } from "@/components/ui/switch";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/registry/lib/utils";
 
 const switchFieldVariants = cva("cn-setting-field cn-switch-field", {
@@ -17,6 +25,10 @@ const switchFieldVariants = cva("cn-setting-field cn-switch-field", {
 export interface SwitchFieldProps
   extends Omit<ComponentProps<typeof Switch>, "children" | "size">,
     VariantProps<typeof switchFieldVariants> {
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** Its name, at the start of the field: the switch's accessible name too. */
   label: string;
 }
@@ -31,6 +43,8 @@ export function SwitchField({
   className,
   disabled,
   id,
+  hint,
+  icon,
   label,
   size,
   ...props
@@ -44,7 +58,28 @@ export function SwitchField({
       data-part="switch-field"
       htmlFor={switchId}
     >
-      <span className="cn-setting-field-label">{label}</span>
+      <span className="cn-setting-field-label">
+        {icon ? (
+          <GlyphIcon
+            aria-hidden="true"
+            className="cn-setting-field-icon"
+            glyph={icon}
+          />
+        ) : null}
+        {label}
+      </span>
+      {hint ? (
+        <Tooltip toggleable>
+          <TooltipTrigger
+            aria-label={`About ${label}`}
+            className="cn-setting-field-hint"
+            data-part="setting-field-hint"
+          >
+            <GlyphIcon aria-hidden="true" className="size-3.5" glyph={info} />
+          </TooltipTrigger>
+          <TooltipContent>{hint}</TooltipContent>
+        </Tooltip>
+      ) : null}
       <Switch
         className="cn-switch-field-switch"
         disabled={disabled}

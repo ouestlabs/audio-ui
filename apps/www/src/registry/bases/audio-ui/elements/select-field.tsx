@@ -1,4 +1,5 @@
-import { chevronsUpDown } from "@audio-ui/icons/glyphs";
+import type { Glyph } from "@audio-ui/icons";
+import { chevronsUpDown, info } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import type { ChangeDetails } from "@ui-sdk/core";
 import {
@@ -14,6 +15,11 @@ import {
   SelectItem,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/registry/lib/utils";
 
 const selectFieldVariants = cva("cn-setting-field cn-select-field", {
@@ -39,6 +45,10 @@ export interface SelectFieldProps<Value extends string = string>
   /** The value it starts at, when it keeps its own. */
   defaultValue?: Value;
   disabled?: boolean;
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** Its name, at the start of the field: the trigger's accessible name too. */
   label: string;
   /** A value chosen in the menu, by a press or the keys. */
@@ -62,6 +72,8 @@ export function SelectField<Value extends string = string>({
   className,
   defaultValue,
   disabled,
+  hint,
+  icon,
   label,
   onValueChange,
   options,
@@ -79,41 +91,63 @@ export function SelectField<Value extends string = string>({
     },
     [onValueChange]
   );
+  // The row holds the name, its hint and the trigger, whose box reaches over the row: a press anywhere opens the menu.
   return (
-    <Select<Value>
-      defaultValue={defaultValue}
-      disabled={disabled}
-      items={items}
-      onValueChange={choose}
-      value={value}
+    <div
+      className={cn(selectFieldVariants({ size }), className)}
+      data-disabled={disabled ? "" : undefined}
+      data-part="select-field"
     >
-      <SelectTrigger
-        aria-label={label}
-        className={cn(selectFieldVariants({ size }), className)}
-        data-part="select-field"
-      >
-        <span aria-hidden="true" className="cn-setting-field-label">
-          {label}
-        </span>
-        <span className="cn-select-field-value">
-          <SelectValue />
+      <span aria-hidden="true" className="cn-setting-field-label">
+        {icon ? (
           <GlyphIcon
             aria-hidden="true"
-            className="cn-select-field-icon"
-            glyph={chevronsUpDown}
+            className="cn-setting-field-icon"
+            glyph={icon}
           />
-        </span>
-      </SelectTrigger>
-      <SelectContent>
-        <SelectGroup>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
+        ) : null}
+        {label}
+      </span>
+      {hint ? (
+        <Tooltip toggleable>
+          <TooltipTrigger
+            aria-label={`About ${label}`}
+            className="cn-setting-field-hint"
+            data-part="setting-field-hint"
+          >
+            <GlyphIcon aria-hidden="true" className="size-3.5" glyph={info} />
+          </TooltipTrigger>
+          <TooltipContent>{hint}</TooltipContent>
+        </Tooltip>
+      ) : null}
+      <Select<Value>
+        defaultValue={defaultValue}
+        disabled={disabled}
+        items={items}
+        onValueChange={choose}
+        value={value}
+      >
+        <SelectTrigger aria-label={label} className="cn-select-field-trigger">
+          <span className="cn-select-field-value">
+            <SelectValue />
+            <GlyphIcon
+              aria-hidden="true"
+              className="cn-select-field-icon"
+              glyph={chevronsUpDown}
+            />
+          </span>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 

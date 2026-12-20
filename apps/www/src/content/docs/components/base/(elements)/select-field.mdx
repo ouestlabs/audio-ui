@@ -74,14 +74,14 @@ ui-sdk's select, its menu drawn as the style's, with the props of the React fiel
 
 <TabsContent value="web">
 
-ui-sdk's elements in a `data-slot="select-field"`, the trigger a button the field's name labels, the menu marked `data-part="select-field"` for its sheet, as it leaves the field. The glyphs come from `@audio-ui/icons`.
+ui-sdk's elements in a `data-slot="select-field"`: the field's name, then the trigger, a button the name labels whose box reaches over the field, and the menu marked `data-part="select-field"` for its sheet, as it leaves the field. The glyphs come from `@audio-ui/icons`.
 
 ```html
 <div data-slot="select-field">
+  <span aria-hidden="true" data-slot="select-field-label">Type</span>
   <ui-select default-value="lowpass">
     <ui-select-trigger>
       <button aria-label="Type">
-        <span aria-hidden="true" data-slot="select-field-label">Type</span>
         <span data-slot="select-field-value">
           <ui-select-value></ui-select-value>
           <span data-slot="select-field-icon"></span>
@@ -133,6 +133,8 @@ ui-sdk's elements in a `data-slot="select-field"`, the trigger a button the fiel
 
 <TypeTable>
 <TypeRow name={"label"} type={"string"}>Names the field, shown at its start: the trigger's accessible name too.</TypeRow>
+<TypeRow name={"icon"} type={"Glyph"}>A glyph before its name, from `@audio-ui/icons`.</TypeRow>
+<TypeRow name={"hint"} type={"string"}>A short note on what the setting does: an info button after its name shows it in a tooltip, on hover, focus or a press.</TypeRow>
 <TypeRow name={"options"} type={"{ label: string; value: string }[]"}>Its values, in the order the menu lists them.</TypeRow>
 <TypeRow name={"value, onValueChange"} type={"string, (value, details) => void"}>The value, when it is held outside, and each value chosen in the menu.</TypeRow>
 <TypeRow name={"defaultValue"} type={"string"}>The value it starts at, when it keeps its own value.</TypeRow>

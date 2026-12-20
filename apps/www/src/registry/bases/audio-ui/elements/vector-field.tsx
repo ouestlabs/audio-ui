@@ -1,4 +1,5 @@
-import { link } from "@audio-ui/icons/glyphs";
+import type { Glyph } from "@audio-ui/icons";
+import { info, link } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   NumberInput,
@@ -8,6 +9,11 @@ import {
 import { Toggle } from "@ui-sdk/react/toggle";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useCallback, useId, useRef, useState } from "react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/registry/lib/utils";
 
 const vectorFieldVariants = cva("cn-setting-field cn-vector-field", {
@@ -30,6 +36,10 @@ export interface VectorFieldProps
   /** The values at first, one an axis, when the field keeps its own: two to four of them. */
   defaultValue?: readonly number[];
   disabled?: boolean;
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** Its name, at the start of the field: each axis is named after it and its letter. */
   label: string;
   /** The letters of the axes, which a drag scrubs. @default ["X", "Y", "Z", "W"] */
@@ -92,6 +102,8 @@ export function VectorField({
   className,
   defaultValue = [0, 0],
   disabled,
+  hint,
+  icon,
   label,
   labels = AXES,
   linkable = false,
@@ -145,8 +157,27 @@ export function VectorField({
       role="group"
     >
       <span className="cn-setting-field-label" id={id}>
+        {icon ? (
+          <GlyphIcon
+            aria-hidden="true"
+            className="cn-setting-field-icon"
+            glyph={icon}
+          />
+        ) : null}
         {label}
       </span>
+      {hint ? (
+        <Tooltip toggleable>
+          <TooltipTrigger
+            aria-label={`About ${label}`}
+            className="cn-setting-field-hint"
+            data-part="setting-field-hint"
+          >
+            <GlyphIcon aria-hidden="true" className="size-3.5" glyph={info} />
+          </TooltipTrigger>
+          <TooltipContent>{hint}</TooltipContent>
+        </Tooltip>
+      ) : null}
       <div className="cn-vector-field-axes">
         {linkable ? (
           <Toggle

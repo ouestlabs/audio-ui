@@ -97,6 +97,8 @@ The knob's tags in a `<div data-slot="angle-field">`, the name and the box of th
 
 <TypeTable>
 <TypeRow name={"label"} type={"string"}>Names the field, shown at its start: the dial's accessible name too.</TypeRow>
+<TypeRow name={"icon"} type={"Glyph"}>A glyph before its name, from `@audio-ui/icons`.</TypeRow>
+<TypeRow name={"hint"} type={"string"}>A short note on what the setting does: an info button after its name shows it in a tooltip, on hover, focus or a press.</TypeRow>
 <TypeRow name={"value, onValueChange"} type={"number, (value, details) => void"}>The angle, when it is held outside, and every change of a drag, a key or a typed angle.</TypeRow>
 <TypeRow name={"onValueCommit"} type={"(value, details) => void"}>A drag, a run of keys or a typed angle ended.</TypeRow>
 <TypeRow name={"defaultValue"} type={"number"} default={"0"}>The angle at first, when it keeps its own, and where a reset returns.</TypeRow>
