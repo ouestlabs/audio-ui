@@ -184,3 +184,9 @@ export function Envelope({
     </div>
   );
 }
+
+// Exported here too, where a project imported them before they had a file of their own.
+export {
+  envelopeParts,
+  envelopeSizes,
+} from "@/registry/bases/audio-ui/elements/envelope-parts";

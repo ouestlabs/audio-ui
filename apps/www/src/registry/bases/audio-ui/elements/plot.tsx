@@ -315,6 +315,8 @@ function useValueAtPointer() {
   );
 }
 
+// Exported here too, where a project imported them before they had a file of their own.
+export { plotParts } from "@/registry/bases/audio-ui/elements/plot-parts";
 export {
   Plot,
   PlotArea,

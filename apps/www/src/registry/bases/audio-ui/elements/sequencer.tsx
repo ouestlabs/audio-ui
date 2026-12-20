@@ -210,4 +210,6 @@ function Sequencer({
   );
 }
 
+// Exported here too, where a project imported them before they had a file of their own.
+export { sequencerParts } from "@/registry/bases/audio-ui/elements/sequencer-parts";
 export { Sequencer };

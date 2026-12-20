@@ -40,6 +40,7 @@ await import("@/registry/bases/audio-ui/elements/web/piano-roll");
 await import("@/registry/bases/audio-ui/elements/web/piano");
 await import("@/registry/bases/audio-ui/elements/web/timeline");
 await import("@/registry/bases/audio-ui/elements/web/transport");
+await import("@/registry/bases/audio-ui/elements/web/waveform");
 
 afterEach(cleanup);
 
@@ -189,6 +190,68 @@ describe("a styled editor in Vue and as a custom element", () => {
     );
     expect(compared(react, web)).toStrictEqual({ differ: {}, missing: [] });
     expect(compared(react, vue)).toStrictEqual({ differ: {}, missing: [] });
+  });
+
+  test("the custom element's lanes follow its velocity and chance, and its lines its grid step, as the React roll's follow its props", async () => {
+    const container = document.body.appendChild(document.createElement("div"));
+    container.innerHTML = `<audio-ui-piano-roll default-value='${JSON.stringify(NOTES)}' max-pitch="67" min-pitch="60" velocity grid-step="1"></audio-ui-piano-roll>`;
+    await wait(60);
+    const roll = container.querySelector("audio-ui-piano-roll") as HTMLElement;
+    const lanes = () =>
+      [
+        ...container.querySelectorAll('[data-slot="piano-roll-velocity-lane"]'),
+      ].map((lane) => lane.getAttribute("aria-label"));
+    expect(lanes()).toEqual(["Velocity"]);
+    const lines = () =>
+      [...container.querySelectorAll<HTMLElement>("[data-lane-stretch]")].map(
+        (layer) => layer.style.backgroundSize
+      );
+    expect(lines()).toEqual([
+      "calc(var(--timeline-unit) * 1) 100%",
+      "calc(var(--timeline-unit) * 1) 100%",
+    ]);
+    roll.setAttribute("grid-step", "0.5");
+    await wait(10);
+    expect(new Set(lines())).toEqual(
+      new Set(["calc(var(--timeline-unit) * 0.5) 100%"])
+    );
+    roll.setAttribute("chance", "");
+    await wait(10);
+    expect(lanes()).toEqual(["Velocity", "Chance"]);
+    roll.removeAttribute("velocity");
+    roll.removeAttribute("chance");
+    await wait(10);
+    expect(lanes()).toEqual([]);
+    expect(
+      container.querySelector('[data-slot="piano-roll-lanes"]')
+    ).toBeNull();
+    container.remove();
+  });
+
+  test("the custom element paints its sound on the GPU unless given another paint, as the React waveform does", async () => {
+    const asked = new Set<string | null>();
+    const before = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string
+    ) {
+      if (kind === "webgl2") {
+        asked.add(this.getAttribute("data-slot"));
+      }
+      return null;
+    } as typeof before;
+    const container = document.body.appendChild(document.createElement("div"));
+    try {
+      container.innerHTML = `<audio-ui-waveform duration="2"><audio-ui-waveform-control><audio-ui-waveform-wave></audio-ui-waveform-wave></audio-ui-waveform-control></audio-ui-waveform>`;
+      Object.assign(container.firstElementChild as HTMLElement, {
+        channels: [new Float32Array(64)],
+      });
+      await wait(60);
+      expect(asked.has("waveform-wave")).toBe(true);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = before;
+      container.remove();
+    }
   });
 
   test("the timeline dresses the parts its author writes in the React timeline's classes", async () => {

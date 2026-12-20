@@ -20,37 +20,20 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 type Anatomy = Map<string, Set<string>>;
 
 /**
- * The primitives the studio's own look draws in Vue and on the web
- * (`src/lab/look/`), over the registry's cores, where React wears the
- * registry's styled elements: the two looks part ways until the registry has
- * styled Vue and web elements (#1036). Their parts, and what the transport
- * holds, are left out; everything else a bench draws is written once for both.
+ * The field the transport bar holds, its tempo and its volume: React's
+ * `TransportBar` is the registry's, which holds the registry's React
+ * `ParameterField` (shadcn's input group), where the Vue and web bars hold the
+ * studio's own field, as the registry ships no web field drawn as React's.
  */
-const STUDIO_LOOK = [
-  "envelope",
-  "fader",
-  "knob",
-  "meter",
-  "pad",
-  "piano",
-  "piano-roll",
-  "sequencer",
-  "timeline",
-  "transport",
-  "xypad",
-];
-const IN_TRANSPORT = '[data-slot="transport"] *';
-
-const isStudioLook = (element: Element, slot: string) =>
-  element.matches(IN_TRANSPORT) ||
-  STUDIO_LOOK.some((name) => slot === name || slot.startsWith(`${name}-`));
+const BAR_FIELD =
+  '[data-slot="transport"] :is([data-slot^="number-input"], [data-slot^="input-group"])';
 
 /** Each `data-slot` of what a bench drew, with every class any element of that part wears. */
 function anatomyOf(root: ParentNode): Anatomy {
   const found: Anatomy = new Map();
   for (const element of root.querySelectorAll("[data-slot]")) {
     const slot = element.getAttribute("data-slot") ?? "";
-    if (isStudioLook(element, slot)) {
+    if (element.matches(BAR_FIELD)) {
       continue;
     }
     const classes = found.get(slot) ?? new Set<string>();
@@ -114,16 +97,20 @@ const KNOWN: Record<string, { onlyReact: string[]; onlyWeb: string[] }> = {
   "Audio editor": { onlyReact: [], onlyWeb: [] },
 };
 
-// What ui-sdk draws on one side only: React mounts the scrub cursor while a number is scrubbed, and a menu's content while it is open; the custom element writes them in the markup. React's segmented control holds a native input, where the custom element's items take part in the form themselves.
+// What ui-sdk draws on one side only: React mounts the scrub cursor while a number is scrubbed, a menu's content while it is open and a tooltip's while it shows; the custom element writes them in the markup. React's segmented control holds a native input, where the custom element's items take part in the form themselves.
 const FROM_UI_SDK = new Set([
   "menu-checkbox-item",
   "menu-content",
+  "menu-group",
+  "menu-group-label",
   "menu-item-indicator",
   "menu-radio-group",
   "menu-radio-item",
+  "menu-separator",
   "number-input-hidden-input",
   "number-input-scrub-area-cursor",
   "segmented-control-input",
+  "tooltip-shortcut",
 ]);
 
 const BENCHES: [string, ComponentType<BenchProps>][] = [

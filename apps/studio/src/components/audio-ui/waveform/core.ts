@@ -8902,8 +8902,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
             () => {
               const { channels, soundDuration, tracks } = part.store.get();
               // By sample, not by list: the rows of the tracks are listed again at each render.
-              const { view } = part.store.get();
+              const { paint, view } = part.store.get();
+              // A paint given after the samples, such as a styled element's default, paints them too.
               return [
+                paint,
                 soundDuration,
                 tracks.length > 0,
                 view,
@@ -9093,8 +9095,9 @@ export const waveform: WaveformPrimitive = definePrimitive({
             () => {
               const { channels, soundDuration, tracks } = part.store.get();
               // By sample, not by list: the rows of the tracks are listed again at each render.
-              const { frequencyScale, view } = part.store.get();
+              const { frequencyScale, paint, view } = part.store.get();
               return [
+                paint,
                 soundDuration,
                 tracks.length > 0,
                 view,

@@ -8,8 +8,9 @@ import {
   openExtra,
   SWITCHES,
   transportGlyphs,
-} from "@/registry/bases/audio-ui/elements/transport-bar";
+} from "@/registry/bases/audio-ui/elements/transport-common";
 import {
+  ghostButton,
   transportChrome,
   transportMore,
   transportParts,
@@ -101,15 +102,16 @@ const SHOWN_BY: Record<(typeof SWITCHES)[number]["slot"], string | undefined> =
  * What a narrow bar folds into a menu, as the React one does: the switches
  * it shows, each item pressing its own part, which the bar hides but keeps,
  * so the part stays what changes and what reports the change. Narrower
- * still, what the app put in the bar is an item too, which opens it. An item
- * reads its part's `aria-pressed` as the menu opens.
+ * still, what the app put in the bar is an item too, which opens it; then
+ * the app's own items, `own`, which keep the menu there. An item reads its
+ * part's `aria-pressed` as the menu opens.
  */
-function more(el: HTMLElement, extra: string | null) {
+function more(el: HTMLElement, extra: string | null, own: Element[]) {
   const menu = made("ui-menu", { style: "display: contents" });
   const trigger = made("ui-menu-trigger", { style: "display: contents" });
   const opener = made("button", {
     "aria-label": "More",
-    class: transportMore,
+    class: own.length > 0 ? ghostButton : transportMore,
     "data-part": "transport-more",
     type: "button",
   });
@@ -148,9 +150,22 @@ function more(el: HTMLElement, extra: string | null) {
     fold.append(extra);
     fold.addEventListener("select", () => openExtra(el, opener));
   }
+  const ends =
+    own.length > 0
+      ? [
+          made("ui-menu-separator", {
+            class: transportChrome["menu-separator"],
+          }),
+          ...own,
+        ]
+      : [];
+  for (const end of ends) {
+    end.removeAttribute("slot");
+    content.appendChild(end);
+  }
   const look = () => {
     if (extra && isExtraFolded(el)) {
-      content.appendChild(fold);
+      content.insertBefore(fold, ends[0] ?? null);
     } else {
       fold.remove();
     }
@@ -184,12 +199,16 @@ const shortcutsOf = (el: HTMLElement): Record<string, string | undefined> =>
  * count-in with `countable`, the automation arm with `automatable`, the
  * position, a seek unless `seekable="false"`, the time, what the app put in
  * the bar (folded into the menu under the name `extra` says while it has no
- * room) and the ⋯ menu. Play says Stop with `stops`, and `shortcuts` the
- * keys the app answers for the buttons in their hints. Returns how to stop
- * folding.
+ * room) and the ⋯ menu, ending with the app's own items, its children with
+ * `slot="menu"`. Play says Stop with `stops`, and `shortcuts` the keys the
+ * app answers for the buttons in their hints. Returns how to stop folding.
  */
 function compose(el: HTMLElement) {
   const extra = el.getAttribute("extra");
+  const own = [...el.querySelectorAll(':scope > [slot="menu"]')];
+  for (const item of own) {
+    item.remove();
+  }
   const keys = shortcutsOf(el);
   const stops = el.hasAttribute("stops");
   let unfold: () => void = () => undefined;
@@ -267,7 +286,7 @@ function compose(el: HTMLElement) {
     el.insertBefore(part, el.firstChild);
   }
   // The menu comes after what the app put in the bar.
-  el.appendChild(more(el, extra));
+  el.appendChild(more(el, extra, own));
   return unfold;
 }
 

@@ -11,8 +11,8 @@ import { parts } from "@/registry/primitives/envelope/web";
  * React envelope's frame, made around it, which takes its classes and the
  * grid of its `snap`, and gets the graph with its fill and its line, a label
  * on each point and on each segment's handle, and every part its classes. Its
- * attributes are the React envelope's props: `size`, `grid="none"` for a frame
- * with no grid, `x-domain` and `y-domain` (JSON: `[min, max]`), `x-unit` and
+ * attributes are the React envelope's props: `size`, `curves="false"` for no
+ * handle on the segments, `grid="none"` for a frame with no grid, `x-domain` and `y-domain` (JSON: `[min, max]`), `x-unit` and
  * `y-unit`. As properties, `formatValue(point, index)` and
  * `getPointLabel(index)` name a point as the React props do.
  */

@@ -3,9 +3,11 @@ import { cn } from "@/registry/lib/utils";
 /** shadcn's `buttonVariants`, written out so that Vue and the custom elements wear it with no React. */
 const BUTTON =
   "cn-button group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0";
-/** A ghost icon button, as `buttonVariants({ size: "icon-sm", variant: "ghost" })` draws it. */
-export const ghostButton = `${BUTTON} cn-button-variant-ghost cn-button-size-icon-sm`;
-const PLAY = `${BUTTON} cn-button-variant-default cn-button-size-icon-sm`;
+/** A ghost icon button, as `buttonVariants({ size: "icon-sm", variant: "ghost" })` draws it, merged as shadcn's `Button` merges it. */
+export const ghostButton = cn(
+  `${BUTTON} cn-button-variant-ghost cn-button-size-icon-sm`
+);
+const PLAY = cn(`${BUTTON} cn-button-variant-default cn-button-size-icon-sm`);
 
 /**
  * How each part of the transport is drawn, by its `data-slot`. A part's look
@@ -73,6 +75,10 @@ export const transportChrome = Object.freeze({
     "cn-menu-target cn-menu-translucent",
   ].join(" "),
   "menu-indicator": "cn-dropdown-menu-item-indicator pointer-events-none",
+  "menu-label": "cn-dropdown-menu-label",
   "menu-item":
     "cn-dropdown-menu-checkbox-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "menu-radio-item":
+    "cn-dropdown-menu-radio-item relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "menu-separator": "cn-dropdown-menu-separator",
 });

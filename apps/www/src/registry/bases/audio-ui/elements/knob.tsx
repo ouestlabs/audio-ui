@@ -141,4 +141,9 @@ function Knob({
   );
 }
 
+// Exported here too, where a project imported them before they had a file of their own.
+export {
+  knobParts,
+  knobSizes,
+} from "@/registry/bases/audio-ui/elements/knob-parts";
 export { Knob, knobVariants };

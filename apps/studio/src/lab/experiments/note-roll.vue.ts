@@ -1,8 +1,8 @@
 import { h, onScopeDispose, shallowRef, type VNode } from "vue";
+import { PianoRoll } from "@/components/audio-ui/piano-roll/PianoRoll";
 import type { PositionSource } from "@/components/audio-ui/timeline/core";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
-import { PianoRoll } from "@/lab/look/piano-roll.vue";
-import { timelineParts } from "@/lab/look/timeline";
+import { timelineParts } from "@/components/audio-ui/timeline-parts";
 import type { NoteEditor } from "@/lib/models/note-editor";
 import { bindNoteRows } from "@/lib/models/note-editor/rows";
 import { useSequence } from "@/lib/models/vue";
@@ -130,7 +130,8 @@ export function useNoteRoll(editor: NoteEditor) {
                   ...tools.roll(),
                   chance: lanes.includes("chance"),
                   class: "h-full rounded-none border-0",
-                  gridLines: { accent: BEATS_PER_BAR, step: state.lines },
+                  accentStep: BEATS_PER_BAR,
+                  gridStep: state.lines,
                   // A key pressed, a note drawn or moved is heard while the tools preview, as in React and on the web.
                   onNoteOff: (pitch: number) => editor.audition(pitch, 0),
                   onNoteOn: (pitch: number, details: { velocity: number }) =>

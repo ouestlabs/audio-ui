@@ -3,13 +3,13 @@ import "@ui-sdk/web/popover";
 import "@ui-sdk/web/toggle";
 import { glyphs } from "@audio-ui/icons";
 import { iconElement } from "@audio-ui/icons/dom";
-import "@/lab/look/envelope.web";
-import "@/lab/look/fader.web";
-import "@/lab/look/knob.web";
-import "@/lab/look/meter.web";
-import "@/lab/look/piano.web";
+import "@/components/audio-ui/envelope/element";
+import "@/components/audio-ui/fader/element";
+import "@/components/audio-ui/knob/element";
+import "@/components/audio-ui/meter/element";
+import "@/components/audio-ui/piano/element";
 import "@/components/audio-ui/plot/web";
-import "@/lab/look/xypad.web";
+import "@/components/audio-ui/xypad/element";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
@@ -390,7 +390,7 @@ export function mountInstrumentElements(
   // The envelope drawn before its knobs, with no grid: a person moves its points, its parameters follow.
   const envelopeControl = (envelope: DeviceEnvelope) => {
     const element = tag("audio-ui-envelope", ENVELOPE_CLASS);
-    element.style.backgroundImage = "none";
+    element.setAttribute("grid", "none");
     unbind.push(bindEnvelope(element, envelope, history));
     return element;
   };

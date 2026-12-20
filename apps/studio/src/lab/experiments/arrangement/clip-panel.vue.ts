@@ -2,7 +2,7 @@ import { glyphs } from "@audio-ui/icons";
 import { iconVNode } from "@audio-ui/icons/vue";
 import { h, onScopeDispose, ref, type VNode } from "vue";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
-import { Waveform } from "@/components/audio-ui/waveform/vue";
+import { Waveform } from "@/components/audio-ui/waveform/Waveform";
 import {
   clipNotesWear,
   clipSoundWear,
@@ -10,10 +10,10 @@ import {
 import {
   editorControlVue,
   editorFootVue,
+  WAVEFORM_FRAME,
   wear,
 } from "@/lab/experiments/audio-editor/audio-editor.picture";
 import { useNoteRoll } from "@/lab/experiments/note-roll.vue";
-import { WAVEFORM_PAINT } from "@/lab/look/waveform-paint";
 import type { ClipEditor } from "@/lib/clip-editor";
 import { CLIP_EDGE_LABELS, editorPropsOf, placeIn } from "@/lib/clip-editor";
 import {
@@ -107,50 +107,51 @@ function soundOf(models: Models, position: ReturnType<typeof clipPositionOf>) {
         },
         { default: () => [edge("start"), edge("end")] }
       );
-  return h(
-    Waveform.Root,
-    {
-      ...editorPropsOf(editor),
-      channels: sound.channels,
-      class: wear.root,
-      cues: sound.cues,
-      duration: sound.duration,
-      gainLine: sound.gainLine,
-      guides: editor.guides.get(),
-      largeStep: sound.steps.large,
-      notes: editor.notes(),
-      paint: WAVEFORM_PAINT,
-      onRegionChange: (
-        value: readonly [number, number],
-        details: { reason?: string; region?: string }
-      ) =>
-        details.region === CLIP_LOOP_REGION
-          ? loopFromRegion(clipView, sources, value, details)
-          : trimFromRegion(clipView, sources, value, details),
-      onRegionCommitted: sequence.end,
-      onValueChange: (value: number, details: { reason?: string }) =>
-        seekInClip(clipView, transport, sources, value, details),
-      pauses: sound.pauses,
-      source: position,
-      step: sound.steps.small,
-    },
-    {
-      default: () => [
-        h(
-          Waveform.Control,
-          {
-            "aria-label": sound.label,
-            class: wear.control,
-            getAriaValueText: place,
-          },
-          {
-            default: () => [...editorControlVue(false), region],
-          }
-        ),
-        ...editorFootVue(),
-      ],
-    }
-  );
+  return h("div", { class: WAVEFORM_FRAME }, [
+    h(
+      Waveform.Root,
+      {
+        ...editorPropsOf(editor),
+        channels: sound.channels,
+        class: wear.root,
+        cues: sound.cues,
+        duration: sound.duration,
+        gainLine: sound.gainLine,
+        guides: editor.guides.get(),
+        largeStep: sound.steps.large,
+        notes: editor.notes(),
+        onRegionChange: (
+          value: readonly [number, number],
+          details: { reason?: string; region?: string }
+        ) =>
+          details.region === CLIP_LOOP_REGION
+            ? loopFromRegion(clipView, sources, value, details)
+            : trimFromRegion(clipView, sources, value, details),
+        onRegionCommitted: sequence.end,
+        onValueChange: (value: number, details: { reason?: string }) =>
+          seekInClip(clipView, transport, sources, value, details),
+        pauses: sound.pauses,
+        source: position,
+        step: sound.steps.small,
+      },
+      {
+        default: () => [
+          h(
+            Waveform.Control,
+            {
+              "aria-label": sound.label,
+              class: wear.control,
+              getAriaValueText: place,
+            },
+            {
+              default: () => [...editorControlVue(false), region],
+            }
+          ),
+          ...editorFootVue(),
+        ],
+      }
+    ),
+  ]);
 }
 
 /** What a clip's notes show of the clip: the stretch it loops while it loops, else the stretch of its source it plays. */

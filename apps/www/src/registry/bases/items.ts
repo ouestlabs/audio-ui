@@ -435,7 +435,8 @@ export function styledItems(
 /**
  * A styled editor's Vue and web items, `<name>-element-vue` and
  * `<name>-element-web`, over its headless adapter: the Vue module installs
- * as `<name>/element.vue.ts`, the web one as `<name>/element.ts`, each with
+ * as `<name>/<Name>.ts` (`piano-roll/PianoRoll.ts`), the web one as
+ * `<name>/element.ts`, each with
  * the parts file the React element reads and the `shared` files of
  * `audio-ui/elements/`, and `dress.ts` where it dresses the parts. `dressed` gives the Vue one a root that
  * dresses the parts its author composes; `uses` names the adapters each
@@ -463,6 +464,10 @@ export function editorItems(
       `components/audio-ui/${file}`
     );
   const common = [`${name}-parts.ts`, ...shared].map(own);
+  const pascal = name
+    .split("-")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join("");
   return (["vue", "web"] as const).map((framework): RegistryItem => {
     const vue = framework === "vue";
     return {
@@ -473,7 +478,7 @@ export function editorItems(
         fileOf(
           `audio-ui/elements/${framework}/${name}.ts`,
           "registry:ui",
-          `components/audio-ui/${name}/${vue ? "element.vue.ts" : "element.ts"}`
+          `components/audio-ui/${name}/${vue ? `${pascal}.ts` : "element.ts"}`
         ),
         ...(vue && dressed
           ? [

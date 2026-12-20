@@ -70,6 +70,7 @@ import {
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { benchSources } from "@/lab/experiments/arrangement/arrangement.sounds";
 import { clipSoundWear } from "@/lab/experiments/arrangement/clip-sound";
+import { WAVEFORM_FRAME } from "@/lab/experiments/audio-editor/audio-editor.picture";
 import { Mounted } from "@/lab/experiments/mounted";
 import type { BenchProps } from "@/lab/types";
 import {
@@ -859,7 +860,7 @@ function ClipSound({
     return null;
   }
   return (
-    <div className="h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto]">
+    <div className={WAVEFORM_FRAME}>
       <Waveform
         {...editorPropsOf(editor)}
         aria-label={sound.label}

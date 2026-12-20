@@ -46,4 +46,6 @@ function PadItem({ className, ...props }: PadItemProps) {
   );
 }
 
+// Exported here too, where a project imported them before they had a file of their own.
+export { padParts } from "@/registry/bases/audio-ui/elements/pad-parts";
 export { Pad, PadItem };

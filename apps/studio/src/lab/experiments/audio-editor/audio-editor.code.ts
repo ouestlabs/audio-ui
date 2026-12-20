@@ -227,8 +227,8 @@ function vueCode(settings: Settings) {
   return `<script setup lang="ts">
 import { createAgent } from "@ui-sdk/vue/agent";
 import { computed, onScopeDispose, shallowRef } from "vue";
-import { Waveform } from "@/components/audio-ui/waveform/vue";
-import { Transport } from "@/lab/look/transport.vue";
+import { Waveform } from "@/components/audio-ui/waveform/Waveform";
+import { Transport } from "@/components/audio-ui/transport/Transport";
 ${importsOf(settings.gainLine ? ["withCues"] : ["withCues", "withoutLine"])}${PAINT_IMPORTS}
 
 ${headOf(settings)}
@@ -304,8 +304,8 @@ const audio = computed(() => made.value && withCues(${shownOf(settings, "made.va
 
 /** The audio editor on the web, its custom elements bound to the same sound. */
 function webCode(settings: Settings) {
-  return `import "@/components/audio-ui/waveform/web";
-import "@/lab/look/transport.web";
+  return `import "@/components/audio-ui/waveform/element";
+import "@/components/audio-ui/transport/element";
 import { createAgent } from "@ui-sdk/web/agent";
 ${importsOf(settings.gainLine ? ["withCues"] : ["withCues", "withoutLine"])}${PAINT_IMPORTS}
 

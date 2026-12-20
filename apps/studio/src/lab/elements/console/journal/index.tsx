@@ -9,7 +9,7 @@ import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
-} from "@/lab/look/segmented-control";
+} from "@/lab/elements/segmented-control";
 
 /** Whose changes the journal shows. */
 export type Filter = "agent" | "all" | "app" | "person";

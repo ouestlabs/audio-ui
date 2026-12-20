@@ -1,6 +1,6 @@
 import { glyphs } from "@audio-ui/icons";
 import "@/components/audio-ui/timeline/web";
-import "@/components/audio-ui/waveform/web";
+import "@/components/audio-ui/waveform/element";
 import {
   bindEditorElement,
   clipNotesWear,
@@ -9,10 +9,10 @@ import {
 import {
   editorControlWeb,
   editorFootWeb,
+  WAVEFORM_FRAME,
   wear,
 } from "@/lab/experiments/audio-editor/audio-editor.picture";
 import { noteRoll } from "@/lab/experiments/note-roll.web";
-import { WAVEFORM_PAINT } from "@/lab/look/waveform-paint";
 import type { ClipEditor } from "@/lib/clip-editor";
 import { CLIP_EDGE_LABELS, placeIn } from "@/lib/clip-editor";
 import {
@@ -227,7 +227,6 @@ function soundWaveform(models: Models) {
   const root = tag("audio-ui-waveform", { class: wear.root });
   root.append(control, ...editorFootWeb());
   Object.assign(root, {
-    paint: WAVEFORM_PAINT,
     source: clipPositionOf(clipView, transport, sources),
   });
   const unbind = bindEditorElement(root, editor);
@@ -277,11 +276,13 @@ function soundWaveform(models: Models) {
     Object.assign(shown, { value: sound.loop ?? sound.window });
   };
   show();
+  const frame = tag("div", { class: WAVEFORM_FRAME });
+  frame.appendChild(root);
   return {
-    element: root,
+    element: frame,
     remove: () => {
       unbind();
-      root.remove();
+      frame.remove();
     },
     show,
   };

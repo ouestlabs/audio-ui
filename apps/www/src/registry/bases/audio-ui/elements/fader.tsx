@@ -157,3 +157,9 @@ export function Fader({
     </FaderPrimitive.Root>
   );
 }
+
+// Exported here too, where a project imported them before they had a file of their own.
+export {
+  faderParts,
+  faderSizes,
+} from "@/registry/bases/audio-ui/elements/fader-parts";

@@ -21,10 +21,9 @@ import {
   SPECTROGRAM_LOOK,
   WAVE_LOOK,
 } from "@/components/audio-ui/waveform/look";
-import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
+import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/Waveform";
 import { waveformParts } from "@/components/audio-ui/waveform-parts";
-import "@/components/audio-ui/waveform/web";
-import { WAVEFORM_PAINT } from "@/lab/look/waveform-paint";
+import "@/components/audio-ui/waveform/element";
 import {
   type Audio,
   beatsOf,
@@ -43,7 +42,11 @@ export interface Look {
   waveLook: WaveformWaveLook;
 }
 
-/** What the picture wears: the same classes as the React one. */
+/** What holds a waveform, as tall as it is: the root takes the height and its rows from it, in every framework. */
+export const WAVEFORM_FRAME =
+  "h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto] *:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]";
+
+/** What the picture wears: the same classes as the React one, the styled waveform giving each part its own and these after them. */
 export const wear = {
   warp: waveformParts["waveform-warp"],
   box: waveformParts["waveform-box"],
@@ -73,11 +76,10 @@ export const wear = {
   scrollbar: waveformParts["waveform-scrollbar"],
   scrollThumb: waveformParts["waveform-scroll-thumb"],
   ruler: waveformParts["waveform-ruler"],
-  control:
-    "relative col-start-1 min-h-0 w-full min-w-0 cursor-pointer touch-none select-none overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50 data-aiming:cursor-crosshair data-cue:cursor-col-resize data-[press=add]:cursor-copy data-[press=extend]:cursor-text data-[grab=move]:cursor-grab data-[grab=copy]:cursor-copy data-[grab=open]:cursor-col-resize data-dragging:data-[grab=move]:cursor-grabbing data-[gain=line]:cursor-ns-resize data-[gain=point]:cursor-move",
+  control: "h-auto min-h-0 rounded-none",
   playhead:
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
-  root: "group/waveform grid h-full w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto_auto] has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]",
+  root: "",
   handle:
     "bg-primary/60 has-focus-visible:bg-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50 pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
   region:
@@ -273,7 +275,6 @@ export function mountPictureVue(
           guides: marks.value,
           markers: lined ? places.value : undefined,
           onMarkersChange: marked,
-          paint: WAVEFORM_PAINT,
           onTrackChange: editTrack,
           onTrackSettingsChange: settings.set,
           recording: take.value,
@@ -615,7 +616,6 @@ export function mountPictureElement(
   };
   show(audio);
   Object.assign(root, {
-    paint: WAVEFORM_PAINT,
     source: positionOf(player),
   });
   root.addEventListener("edit", (event: Event) => {

@@ -41,3 +41,9 @@ export function Piano({ className, size, ...props }: PianoProps) {
     </PianoPrimitive.Root>
   );
 }
+
+// Exported here too, where a project imported them before they had a file of their own.
+export {
+  pianoParts,
+  pianoSizes,
+} from "@/registry/bases/audio-ui/elements/piano-parts";

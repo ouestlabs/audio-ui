@@ -19,10 +19,7 @@ import {
   PianoRollVelocityScale,
   PianoRollViewport,
 } from "@/components/audio-ui/piano-roll";
-import {
-  Timeline,
-  TimelinePlayhead,
-} from "@/components/audio-ui/timeline";
+import { Timeline, TimelinePlayhead } from "@/components/audio-ui/timeline";
 
 /** A bar is four beats: the grid is firmer there. */
 const BEATS_PER_BAR = 4;

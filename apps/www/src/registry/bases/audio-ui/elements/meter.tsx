@@ -91,3 +91,9 @@ export function Meter({
     </MeterPrimitive.Root>
   );
 }
+
+// Exported here too, where a project imported them before they had a file of their own.
+export {
+  meterParts,
+  meterSizes,
+} from "@/registry/bases/audio-ui/elements/meter-parts";

@@ -1328,7 +1328,7 @@
     "components/audio-ui/piano-roll/rows.ts"
   ],
   "piano-roll-element-vue": [
-    "components/audio-ui/piano-roll/element.vue.ts",
+    "components/audio-ui/piano-roll/PianoRoll.ts",
     "components/audio-ui/piano-roll-parts.ts"
   ],
   "piano-roll-element-web": [
@@ -1449,7 +1449,7 @@
     "components/examples/plot-demo.tsx"
   ],
   "plot-element-vue": [
-    "components/audio-ui/plot/element.vue.ts",
+    "components/audio-ui/plot/Plot.ts",
     "components/audio-ui/dressed.ts",
     "components/audio-ui/dress.ts",
     "components/audio-ui/plot-parts.ts"
@@ -1803,7 +1803,7 @@
     "components/audio-ui/timeline/locators.ts"
   ],
   "timeline-element-vue": [
-    "components/audio-ui/timeline/element.vue.ts",
+    "components/audio-ui/timeline/Timeline.ts",
     "components/audio-ui/dressed.ts",
     "components/audio-ui/dress.ts",
     "components/audio-ui/timeline-parts.ts"
@@ -1965,15 +1965,15 @@
     "components/examples/transport-demo.tsx"
   ],
   "transport-element-vue": [
-    "components/audio-ui/transport/element.vue.ts",
+    "components/audio-ui/transport/Transport.ts",
     "components/audio-ui/transport-parts.ts",
-    "components/audio-ui/transport-bar.ts"
+    "components/audio-ui/transport-common.ts"
   ],
   "transport-element-web": [
     "components/audio-ui/transport/element.ts",
     "components/audio-ui/dress.ts",
     "components/audio-ui/transport-parts.ts",
-    "components/audio-ui/transport-bar.ts"
+    "components/audio-ui/transport-common.ts"
   ],
   "transport-react": [
     "components/audio-ui/transport/core.ts",
@@ -2012,7 +2012,7 @@
   "transport": [
     "components/audio-ui/transport.tsx",
     "components/audio-ui/transport-parts.ts",
-    "components/audio-ui/transport-bar.ts",
+    "components/audio-ui/transport-common.ts",
     "components/audio-ui/transport-default.tsx"
   ],
   "tuner-demo": [
@@ -2180,7 +2180,7 @@
     "components/audio-ui/waveform/warp.ts"
   ],
   "waveform-element-vue": [
-    "components/audio-ui/waveform/element.vue.ts",
+    "components/audio-ui/waveform/Waveform.ts",
     "components/audio-ui/dressed.ts",
     "components/audio-ui/dress.ts",
     "components/audio-ui/waveform-parts.ts",

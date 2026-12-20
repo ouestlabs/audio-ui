@@ -37,11 +37,8 @@ function strip(classes: string, lead: Node[], lanes: Node[]) {
   return made;
 }
 
-/** Lines every `grid-step` units of the roll, firmer every `accent-step`, sized from the lane's own unit so they follow the zoom. */
-function linesOf(roll: HTMLElement) {
-  const lines = box(pianoRollLayout.lines);
-  lines.setAttribute("aria-hidden", "true");
-  lines.setAttribute("data-lane-stretch", "");
+/** Draws lines every `grid-step` units of the roll, firmer every `accent-step`, sized from the lane's own unit so they follow the zoom. */
+function drawLines(lines: HTMLElement, roll: HTMLElement) {
   const layers = [
     {
       color: "var(--timeline-grid-accent-color)",
@@ -61,6 +58,14 @@ function linesOf(roll: HTMLElement) {
   lines.style.backgroundSize = layers
     .map(({ step }) => `calc(var(--timeline-unit) * ${step}) 100%`)
     .join(", ");
+}
+
+/** The layer of a lane's lines, which a zoom stretches. */
+function linesOf(roll: HTMLElement) {
+  const lines = box(pianoRollLayout.lines);
+  lines.setAttribute("aria-hidden", "true");
+  lines.setAttribute("data-lane-stretch", "");
+  drawLines(lines, roll);
   return lines;
 }
 
@@ -150,8 +155,8 @@ function labelKeys(keys: Element, names: Record<number, string>) {
  * the keys down its left edge and the grid beside them, with its lines, its
  * rows, its selection, its notes with an edge each and its marquee, and under
  * it the lanes `velocity` and `chance` ask for, stuck to the bottom, each with
- * its scale. `grid-step` and `accent-step` draw lines across the grid and the
- * lanes, `size` sizes the rows. With `viewport`, it sits in an
+ * its scale, drawn again as they change. `grid-step` and `accent-step` draw lines across the grid and the
+ * lanes, again as they change, `size` sizes the rows. With `viewport`, it sits in an
  * `audio-ui-timeline` and scrolls in its viewport, which zooms it: its
  * children with `slot="top"` go in a strip over the grid, stuck to the top,
  * and those with `slot="grid"` on the grid. Returns how to stop.
@@ -191,24 +196,52 @@ function compose(el: HTMLElement) {
   ]) {
     grid.appendChild(part);
   }
-  const lanes = LEVELS.filter((level) => el.hasAttribute(level)).map((level) =>
-    laneStrip(el, level)
-  );
   const strips = [
     ...(top.length > 0 ? [strip(pianoRollLayout["strip-top"], [], top)] : []),
     strip("flex-1", [keys], [grid]),
   ];
-  if (lanes.length > 0) {
-    const under = box(pianoRollLayout.lanes, "piano-roll-lanes");
-    for (const lane of lanes) {
-      under.appendChild(lane.strip);
-    }
-    strips.push(under);
-  }
   const wide = box(pianoRollLayout.wide);
   for (const each of strips) {
     wide.appendChild(each);
   }
+  // The lanes follow the roll's `velocity` and `chance`, and the lines its `grid-step` and `accent-step`, as the React roll draws them again when its props change.
+  const under = box(pianoRollLayout.lanes, "piano-roll-lanes");
+  const lanes = new Map<Level, ReturnType<typeof laneStrip>>();
+  const showLanes = () => {
+    for (const level of LEVELS) {
+      const lane = lanes.get(level);
+      if (el.hasAttribute(level) && !lane) {
+        lanes.set(level, laneStrip(el, level));
+      } else if (!el.hasAttribute(level) && lane) {
+        lane.stop();
+        lane.strip.remove();
+        lanes.delete(level);
+      }
+    }
+    for (const level of LEVELS) {
+      const lane = lanes.get(level);
+      if (lane) {
+        under.appendChild(lane.strip);
+      }
+    }
+    if (lanes.size > 0) {
+      wide.appendChild(under);
+    } else {
+      under.remove();
+    }
+  };
+  showLanes();
+  const asked = new MutationObserver(() => {
+    showLanes();
+    for (const lines of el.querySelectorAll<HTMLElement>(
+      "[data-lane-stretch]"
+    )) {
+      drawLines(lines, el);
+    }
+  });
+  asked.observe(el, {
+    attributeFilter: [...LEVELS, "accent-step", "grid-step"],
+  });
   // In a timeline, its viewport scrolls and zooms the roll; alone, a box of its own scrolls the rows, the lanes under them staying in view.
   const viewport = el.hasAttribute("viewport")
     ? piece("audio-ui-timeline-viewport", "piano-roll-viewport")
@@ -218,7 +251,8 @@ function compose(el: HTMLElement) {
   el.appendChild(viewport);
   return () => {
     labelled.disconnect();
-    for (const lane of lanes) {
+    asked.disconnect();
+    for (const lane of lanes.values()) {
       lane.stop();
     }
   };

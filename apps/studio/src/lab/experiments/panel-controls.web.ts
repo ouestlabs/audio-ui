@@ -1,5 +1,5 @@
-import "@/lab/look/knob.web";
-import "@/lab/look/meter.web";
+import "@/components/audio-ui/knob/element";
+import "@/components/audio-ui/meter/element";
 import type { Parameter } from "@/lib/models/parameter";
 import type { Levels } from "@/lib/models/signal/levels";
 import { bindParameter } from "@/lib/models/web";

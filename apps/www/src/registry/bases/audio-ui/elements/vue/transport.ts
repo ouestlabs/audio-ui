@@ -11,6 +11,7 @@ import {
   MenuContent,
   MenuItem,
   MenuItemIndicator,
+  MenuSeparator,
   MenuTrigger,
 } from "@ui-sdk/vue/menu";
 import {
@@ -29,8 +30,9 @@ import {
   playLabel,
   SWITCHES,
   transportGlyphs,
-} from "@/registry/bases/audio-ui/elements/transport-bar";
+} from "@/registry/bases/audio-ui/elements/transport-common";
 import {
+  ghostButton,
   transportChrome,
   transportMore,
   transportParts,
@@ -120,13 +122,15 @@ const shown = (slot: Switch, showing: Shown) =>
 /**
  * What a narrow bar folds into a menu, as the React one does: the switches it
  * shows, each item pressing its own part, which the bar hides but keeps.
- * Narrower still, what the app put in the bar is an item too, which opens it.
+ * Narrower still, what the app put in the bar is an item too, which opens it;
+ * then the app's own items, its `menu` slot, which keep the menu there.
  */
 const more = (
   on: Record<Switch, boolean>,
   showing: Shown,
   press: (slot: Switch) => void,
-  extra: { folded: string | undefined; look: () => void; show: () => void }
+  extra: { folded: string | undefined; look: () => void; show: () => void },
+  menu: (() => unknown) | undefined
 ) =>
   h(
     Menu,
@@ -137,7 +141,7 @@ const more = (
           MenuTrigger,
           {
             "aria-label": "More",
-            class: transportMore,
+            class: menu ? ghostButton : transportMore,
             "data-part": "transport-more",
           },
           "more",
@@ -185,6 +189,14 @@ const more = (
                     { default: () => [glyph("controls"), extra.folded] }
                   )
                 : null,
+              ...(menu
+                ? [
+                    h(MenuSeparator, {
+                      class: transportChrome["menu-separator"],
+                    }),
+                    menu(),
+                  ]
+                : []),
             ],
           }
         ),
@@ -202,7 +214,9 @@ const given = (value: unknown) => value !== undefined && value !== false;
  * the punch buttons, `metronomable` the metronome, `countable` the count-in,
  * `automatable` the automation arm, `shortcuts` the keys the app answers for
  * them, said in their hints. Its default slot is what sits at the end of the
- * bar, folded into the menu under the name `extra` says while it has no room.
+ * bar, folded into the menu under the name `extra` says while it has no room;
+ * its `menu` slot holds items of the app's own at the end of the ⋯ menu, which
+ * is then always there.
  */
 export const Transport = defineComponent(
   (_props, { attrs, slots }) => {
@@ -375,7 +389,8 @@ export const Transport = defineComponent(
                   : undefined,
                 look,
                 show,
-              }
+              },
+              slots.menu
             ),
           ],
         }

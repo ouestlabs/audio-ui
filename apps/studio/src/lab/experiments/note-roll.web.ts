@@ -1,9 +1,9 @@
 // The roll's keys are a piano.
-import "@/lab/look/piano.web";
-import "@/lab/look/piano-roll.web";
+import "@/components/audio-ui/piano/element";
+import "@/components/audio-ui/piano-roll/element";
 import "@/components/audio-ui/timeline/web";
 import type { PositionSource } from "@/components/audio-ui/timeline/core";
-import { timelineParts } from "@/lab/look/timeline";
+import { timelineParts } from "@/components/audio-ui/timeline-parts";
 import type { NoteEditor } from "@/lib/models/note-editor";
 import { bindNoteRows } from "@/lib/models/note-editor/rows";
 import { bindSequence, bindTimeAxis } from "@/lib/models/web";
@@ -125,10 +125,8 @@ export function noteRoll(
     });
     roll.toggleAttribute("velocity", lanes.includes("velocity"));
     roll.toggleAttribute("chance", lanes.includes("chance"));
-    roll.setAttribute(
-      "grid-lines",
-      JSON.stringify({ accent: BEATS_PER_BAR, step: state.lines })
-    );
+    roll.setAttribute("accent-step", String(BEATS_PER_BAR));
+    roll.setAttribute("grid-step", String(state.lines));
   };
   follow();
   const stops = [

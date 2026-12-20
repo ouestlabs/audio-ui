@@ -3,6 +3,8 @@ import { iconVNode } from "@audio-ui/icons/vue";
 import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
+import { timelineParts } from "@/components/audio-ui/timeline-parts";
+import { Transport as TransportView } from "@/components/audio-ui/transport/Transport";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   COLUMN_CLASS,
@@ -10,8 +12,7 @@ import {
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { useClipPanel } from "@/lab/experiments/arrangement/clip-panel.vue";
-import { timelineParts } from "@/lab/look/timeline";
-import { Transport as TransportView } from "@/lab/look/transport.vue";
+import { countInBars } from "@/lab/experiments/transport-bar.vue";
 import type { ClipEditor } from "@/lib/clip-editor";
 import { createArrangementHandlers } from "@/lib/models/arrangement";
 import {
@@ -908,6 +909,7 @@ export function mountArrangementVue(
                   },
                   [fieldOf(transport.tempo), fieldOf(volume)]
                 ),
+              menu: () => countInBars(transport),
             }
           )
         );
@@ -1029,7 +1031,9 @@ export function mountArrangementVue(
                                         h("span", {
                                           "aria-hidden": "true",
                                           class:
-                                            "bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/range:hidden",
+                                            timelineParts[
+                                              "timeline-region-extent"
+                                            ],
                                           "data-slot": "timeline-region-extent",
                                         }),
                                         h(Timeline.RegionHandle, {

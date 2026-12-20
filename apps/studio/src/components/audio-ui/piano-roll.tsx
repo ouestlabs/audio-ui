@@ -8,7 +8,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { type Note, type NoteLevel, scaleMarks } from "@/components/audio-ui/piano-roll/core";
+import {
+  type Note,
+  type NoteLevel,
+  scaleMarks,
+} from "@/components/audio-ui/piano-roll/core";
 import {
   NOTE_HANDLE,
   pianoRollLayout,

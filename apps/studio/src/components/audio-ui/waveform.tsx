@@ -10,21 +10,11 @@ import {
   useId,
   useRef,
 } from "react";
-import { createSpectralStretches, weighedLeaves } from "@/lib/engine/analysis";
-import {
-  HANDLE,
-  waveformParts,
-} from "@/components/audio-ui/waveform-parts";
+import { waveformPaint } from "@/components/audio-ui/waveform-paint";
+import { HANDLE, waveformParts } from "@/components/audio-ui/waveform-parts";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/components/audio-ui/waveform/core";
 import { Waveform as WaveformPrimitive } from "@/components/audio-ui/waveform/react";
-import { createWaveformPaint } from "@/lib/webgl/editor";
-
-/** The wave and the spectrogram drawn on the GPU, coloured and weighted by the engine's analysis. */
-const PAINT = createWaveformPaint({
-  stretches: createSpectralStretches,
-  weigh: weighedLeaves,
-});
 
 type RootProps = ComponentProps<typeof WaveformPrimitive.Root>;
 type RegionCallbacks = Pick<RootProps, "onRegionChange" | "onRegionCommitted">;
@@ -203,7 +193,7 @@ function Waveform({
   levelRuler = false,
   onRegionChange,
   onRegionCommitted,
-  paint = PAINT,
+  paint = waveformPaint,
   ruler = false,
   thumb = true,
   variant = "default",

@@ -1,6 +1,9 @@
-import "@/lab/look/transport.web";
+import { iconElement } from "@audio-ui/icons/dom";
+import { check } from "@audio-ui/icons/glyphs";
+import "@/components/audio-ui/transport/element";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import type { TransportShortcuts } from "@/components/audio-ui/transport/core";
+import { transportChrome } from "@/components/audio-ui/transport-parts";
 import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
 import type { Meter } from "@/lib/models/meter";
 import type { Parameter } from "@/lib/models/parameter";
@@ -17,6 +20,58 @@ const askedOf = (event: Event) => {
   }>;
   return { ...detail, cancel: () => event.preventDefault() };
 };
+
+/** How long a count-in may be, in bars. */
+const COUNT_BARS = [1, 2, 4] as const;
+
+/** An element made with its attributes. */
+function made(tag: string, attributes: Record<string, string> = {}) {
+  const element = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    element.setAttribute(name, value);
+  }
+  return element;
+}
+
+/** The count-in's length in the ⋯ menu, as React's bar draws it: one picked switches it on. Returns the group, and how to show the length the transport holds. */
+export function countInBars(transport: Transport) {
+  const group = made("ui-menu-group", { slot: "menu" });
+  const label = made("ui-menu-group-label", {
+    class: transportChrome["menu-label"],
+  });
+  label.textContent = "Count-in";
+  const radios = made("ui-menu-radio-group") as HTMLElement & {
+    value: string;
+  };
+  for (const bars of COUNT_BARS) {
+    const item = made("ui-menu-radio-item", {
+      class: transportChrome["menu-radio-item"],
+      value: String(bars),
+    });
+    const indicator = made("span", {
+      class: transportChrome["menu-indicator"],
+    });
+    const mark = made("ui-menu-item-indicator");
+    mark.appendChild(iconElement(check, { className: "size-4" }));
+    indicator.appendChild(mark);
+    item.appendChild(indicator);
+    item.appendChild(
+      document.createTextNode(bars === 1 ? "1 bar" : `${bars} bars`)
+    );
+    radios.appendChild(item);
+  }
+  radios.addEventListener("valuechange", (event) => {
+    const { value } = (event as CustomEvent<{ value: string }>).detail;
+    transport.countIn(Number(value), { source: "pointer" });
+  });
+  group.appendChild(label);
+  group.appendChild(radios);
+  const show = () => {
+    radios.value = String(transport.state().countIn.bars);
+  };
+  show();
+  return { group, show };
+}
 
 /**
  * The Transport primitive's element over the models, as React's
@@ -95,6 +150,10 @@ export function transportBarElement({
     }
   );
   element.append(fields);
+  const count = countable ? countInBars(transport) : undefined;
+  if (count) {
+    element.appendChild(count.group);
+  }
   const handlers: Record<
     string,
     (value: never, details: ReturnType<typeof askedOf>) => void
@@ -114,7 +173,10 @@ export function transportBarElement({
     element.addEventListener(type, listener);
     return () => element.removeEventListener(type, listener);
   });
-  const show = () => Object.assign(element, bar.held());
+  const show = () => {
+    Object.assign(element, bar.held());
+    count?.show();
+  };
   const stops = [
     transport.subscribe(show),
     recording?.subscribe(show) ?? (() => undefined),

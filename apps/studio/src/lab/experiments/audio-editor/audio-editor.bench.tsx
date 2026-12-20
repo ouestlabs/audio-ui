@@ -44,6 +44,7 @@ import {
   type Look,
   mountPictureElement,
   mountPictureVue,
+  WAVEFORM_FRAME,
 } from "@/lab/experiments/audio-editor/audio-editor.picture";
 import {
   createStepsModel,
@@ -381,10 +382,10 @@ function Picture({
     [player]
   );
   if (framework !== "react") {
-    return <div className="h-full" ref={into} />;
+    return <div className={WAVEFORM_FRAME} ref={into} />;
   }
   return (
-    <div className="h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[minmax(0,1fr)_auto_auto] *:data-[slot=waveform]:has-data-[slot=waveform-markers]:grid-rows-[auto_minmax(0,1fr)_auto_auto]">
+    <div className={WAVEFORM_FRAME}>
       <Waveform
         aria-label="Song"
         channels={audio.channels}

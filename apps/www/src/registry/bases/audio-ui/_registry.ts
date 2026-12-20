@@ -128,7 +128,7 @@ export const audioUi: RegistryItem[] = [
     "A transport bar over a player, with its hints and its menu.",
     {
       dependencies: ["@audio-ui/icons"],
-      shared: ["transport-bar.ts"],
+      shared: ["transport-common.ts"],
     }
   ),
   ...editorItems(
@@ -881,7 +881,7 @@ export const audioUi: RegistryItem[] = [
         type: "registry:ui",
       },
       {
-        path: "audio-ui/elements/transport-bar.ts",
+        path: "audio-ui/elements/transport-common.ts",
         type: "registry:ui",
       },
       {

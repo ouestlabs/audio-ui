@@ -125,3 +125,9 @@ export function XYPad({
     </XYPadPrimitive.Root>
   );
 }
+
+// Exported here too, where a project imported them before they had a file of their own.
+export {
+  xypadParts,
+  xypadSizes,
+} from "@/registry/bases/audio-ui/elements/xypad-parts";

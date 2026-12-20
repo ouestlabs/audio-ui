@@ -63,7 +63,7 @@ import {
   playLabel,
   SWITCHES,
   transportGlyphs,
-} from "@/registry/bases/audio-ui/elements/transport-bar";
+} from "@/registry/bases/audio-ui/elements/transport-common";
 import {
   ghostButton,
   transportMore,
@@ -661,3 +661,6 @@ export function TransportRhythm({
     </DropdownMenu>
   );
 }
+
+// Exported here too, where a project imported them before they had a file of their own.
+export { transportParts } from "@/registry/bases/audio-ui/elements/transport-parts";
