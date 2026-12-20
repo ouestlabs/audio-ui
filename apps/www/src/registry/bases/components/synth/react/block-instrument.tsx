@@ -40,7 +40,7 @@ import { sayNotes } from "@/models/trigger/said";
 import { bindSustain } from "@/models/trigger/sustain";
 import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/models/view/fold";
 import { ParameterField } from "@/registry/bases/audio-ui/elements/parameter-field";
-import { pianoParts } from "@/registry/bases/audio-ui/elements/piano";
+import { pianoParts } from "@/registry/bases/audio-ui/elements/piano-parts";
 import {
   ChoiceMenu,
   MenuCaret,

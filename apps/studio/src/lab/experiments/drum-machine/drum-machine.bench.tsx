@@ -19,6 +19,11 @@ import { Sequencer } from "@/components/audio-ui/sequencer";
 import { TransportBar } from "@/components/audio-ui/transport-bar";
 import { getAgent } from "@/lab/agent/bridge";
 import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@/lab/elements/segmented-control";
+import {
   FIELD_AREA_CLASS,
   GRID_AREA_CLASS,
   GRID_CLASS,
@@ -43,11 +48,6 @@ import { Mounted } from "@/lab/experiments/mounted";
 import { useKeyboardLayout } from "@/lab/experiments/use-keyboard-layout";
 import { useMidiDevices } from "@/lab/experiments/use-midi-devices";
 import { choose, chosen as chosenIn } from "@/lab/lib/search";
-import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from "@/lab/look/segmented-control";
 import type { BenchProps } from "@/lab/types";
 import {
   choosePadsStruck,

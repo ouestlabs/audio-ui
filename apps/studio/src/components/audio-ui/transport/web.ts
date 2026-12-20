@@ -12,6 +12,50 @@ const button = (tag: string) => ({
 });
 
 /**
+ * What a styled element draws on a transport as it connects, and how it takes it
+ * off: the styled custom element (`audio-ui/transport/element.ts`) sets it on
+ * the transport's class, `Root.look`.
+ */
+type Look = (
+  root: HTMLElement,
+  instance: {
+    get: () => object;
+    subscribe: (listener: () => void) => () => void;
+  }
+) => () => void;
+
+/**
+ * Wears the transport's look, if a styled element gave it one, once the modules
+ * that import this one have run, and takes it off with `stop` when the
+ * transport leaves.
+ */
+function wearLook(
+  el: HTMLElement,
+  instance: {
+    get: () => object;
+    subscribe: (listener: () => void) => () => void;
+  },
+  stop?: () => void
+) {
+  let off: (() => void) | undefined;
+  let gone = false;
+  queueMicrotask(() => {
+    if (!gone) {
+      off = (el.constructor as { look?: Look }).look?.(el, instance);
+    }
+    // A look that moved the element has seen it leave already.
+    if (gone) {
+      off?.();
+    }
+  });
+  return () => {
+    gone = true;
+    stop?.();
+    off?.();
+  };
+}
+
+/**
  * The whole web adapter of the transport: a tag for each part, and how
  * attributes read. The player, and the functions that count the time
  * through an app's own meter, are properties.
@@ -44,17 +88,23 @@ export const parts = createParts(transport, {
       punch: jsonAttribute,
     },
     properties: [
+      "automationArm",
       "beatsAt",
       "countdown",
+      "countIn",
       "defaultLoop",
       "defaultPunch",
       "loop",
+      "metronome",
       "metronomeBeats",
       "nameOf",
       "player",
       "punch",
+      "recording",
+      "recordWaiting",
       "secondsAt",
     ],
+    render: (el, instance) => wearLook(el, instance),
     tag: "audio-ui-transport",
   },
   seek: {

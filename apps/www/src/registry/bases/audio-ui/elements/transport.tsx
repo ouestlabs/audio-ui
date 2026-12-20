@@ -1,19 +1,4 @@
-import {
-  automationArm as automationArmGlyph,
-  chevronDown,
-  countIn as countInGlyph,
-  ellipsis,
-  faders,
-  loop as loopGlyph,
-  metronome as metronomeGlyph,
-  pause,
-  play,
-  punchIn as punchInGlyph,
-  punchOut as punchOutGlyph,
-  record,
-  skipBack,
-  stop,
-} from "@audio-ui/icons/glyphs";
+import { chevronDown } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ComponentProps,
@@ -70,85 +55,23 @@ import {
   type TransportShortcuts,
 } from "@/primitives/transport";
 import { BpmControl } from "@/registry/bases/audio-ui/elements/bpm-control";
+import {
+  foldExtra,
+  isExtraFolded,
+  openExtra,
+  playGlyph,
+  playLabel,
+  SWITCHES,
+  transportGlyphs,
+} from "@/registry/bases/audio-ui/elements/transport-common";
+import {
+  ghostButton,
+  transportMore,
+  transportParts,
+} from "@/registry/bases/audio-ui/elements/transport-parts";
 import { cn } from "@/registry/lib/utils";
 import type { Source } from "@/registry/primitives/primitive";
 import { Transport as TransportPrimitive } from "@/registry/primitives/transport/react";
-
-/**
- * How each part of the transport is drawn, by its `data-slot`. A part's look
- * follows its attributes, never the options: `data-playing` and `data-loop`
- * on the root and the buttons, `aria-pressed` on the switches.
- */
-export const transportParts = Object.freeze({
-  transport:
-    "@container/transport flex w-full min-w-0 items-center gap-3 @max-3xs/transport:gap-1",
-  "transport-automation-arm": cn(
-    buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
-  ),
-  "transport-count-in": cn(
-    buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
-  ),
-  "transport-extra":
-    "m-0 shrink-0 overflow-visible border-0 p-0 text-inherit not-in-data-extra-folded:static not-in-data-extra-folded:block not-in-data-extra-folded:bg-transparent in-data-extra-folded:rounded-lg in-data-extra-folded:bg-popover in-data-extra-folded:p-2.5 in-data-extra-folded:shadow-md in-data-extra-folded:ring-1 in-data-extra-folded:ring-foreground/10",
-  "transport-loop": cn(
-    buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
-  ),
-  "transport-metronome": cn(
-    buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-muted aria-pressed:text-foreground"
-  ),
-  "transport-needle":
-    "origin-[12.1px_15.1px] [transform-box:view-box] motion-safe:in-data-metronome:in-data-playing:rotate-(--transport-swing)",
-  "transport-play": cn(
-    buttonVariants({ size: "icon-sm", variant: "default" }),
-    "[--icon-accent:currentColor]"
-  ),
-  "transport-punch-in": cn(
-    buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
-  ),
-  "transport-punch-out": cn(
-    buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "@max-lg/transport:hidden in-data-extra-folded:hidden aria-pressed:bg-destructive/15 aria-pressed:text-destructive"
-  ),
-  "transport-position":
-    "w-16 shrink-0 font-mono text-sm tabular-nums in-data-counting:text-destructive",
-  "transport-record": cn(
-    buttonVariants({ size: "icon-sm", variant: "ghost" }),
-    "text-destructive aria-pressed:bg-destructive! aria-pressed:text-background! aria-pressed:[--icon-record:currentColor] motion-safe:data-counting:animate-pulse motion-safe:data-record-waiting:animate-pulse"
-  ),
-  "transport-rewind": buttonVariants({ size: "icon-sm", variant: "ghost" }),
-  "transport-seek":
-    "cn-transport-seek min-w-24 flex-1 @max-2xl/transport:hidden",
-  "transport-time":
-    "whitespace-nowrap font-mono text-muted-foreground text-xs tabular-nums @max-2xl/transport:hidden",
-});
-
-/** The More menu's trigger, a ui component, named by `data-part`. */
-const MORE_CLASS = cn(
-  buttonVariants({ size: "icon-sm", variant: "ghost" }),
-  "not-in-data-extra-folded:@min-lg/transport:hidden"
-);
-
-/** The glyphs of the transport's buttons, by the name of the part they draw. */
-const ICONS = {
-  "automation-arm": automationArmGlyph,
-  controls: faders,
-  "count-in": countInGlyph,
-  loop: loopGlyph,
-  metronome: metronomeGlyph,
-  more: ellipsis,
-  pause,
-  play,
-  "punch-in": punchInGlyph,
-  "punch-out": punchOutGlyph,
-  record,
-  rewind: skipBack,
-  stop,
-};
 
 const NEEDLE = {
   needle: {
@@ -157,23 +80,15 @@ const NEEDLE = {
   },
 };
 
-/** What the play button says: Stop or Pause while it plays, as `stops` says. */
-const playLabel = (playing: boolean, stops: boolean) => {
-  if (!playing) {
-    return "Play";
-  }
-  return stops ? "Stop" : "Pause";
-};
-const playGlyph = (playing: boolean, stops: boolean) => {
-  if (!playing) {
-    return "play";
-  }
-  return stops ? "stop" : "pause";
-};
-
 /** A glyph of the transport's buttons: the metronome's with its needle, which swings while it clicks. */
-function Glyph({ name }: { name: keyof typeof ICONS }) {
-  return <GlyphIcon className="size-4" glyph={ICONS[name]} parts={NEEDLE} />;
+function Glyph({ name }: { name: keyof typeof transportGlyphs }) {
+  return (
+    <GlyphIcon
+      className="size-4"
+      glyph={transportGlyphs[name]}
+      parts={NEEDLE}
+    />
+  );
 }
 
 /** A button's hint: its name, and its key when it has one. */
@@ -198,81 +113,6 @@ function Hint({
 }
 
 const BAR = '[data-slot="transport"]';
-const EXTRA = '[data-slot="transport-extra"]';
-/** px kept between the folded controls and the window's edges. */
-const MARGIN = 8;
-
-const extraOf = (bar: Element | null | undefined) =>
-  bar?.querySelector<HTMLElement>(EXTRA) ?? null;
-
-/** Whether the bar is too narrow for what the app put in it: a popover is out of the row, where the bar's own classes put it back. */
-function isExtraFolded(bar: Element | null | undefined) {
-  const extra = extraOf(bar);
-  return extra !== null && getComputedStyle(extra).position === "fixed";
-}
-
-/** Opens what was folded under `button`, once the menu that asked has closed and given the focus back, and focuses its field. */
-function openExtra(bar: Element | null | undefined, button: Element) {
-  const extra = extraOf(bar);
-  if (!extra) {
-    return;
-  }
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      extra.showPopover?.();
-      const under = button.getBoundingClientRect();
-      const { width } = extra.getBoundingClientRect();
-      const left = Math.min(under.left, window.innerWidth - width - MARGIN);
-      Object.assign(extra.style, {
-        insetInline: "auto",
-        left: `${Math.max(MARGIN, left)}px`,
-        top: `${under.bottom + MARGIN / 2}px`,
-      });
-      extra.querySelector<HTMLElement>("input, button")?.focus();
-    })
-  );
-}
-
-/**
- * Folds what the app put at the end of the bar while the bar has no room for
- * it, `data-extra-folded` on the bar (its switches go into the menu with it),
- * and unfolds it once the bar is as wide as the row it took. Returns how to
- * stop.
- */
-function foldExtra(bar: HTMLElement) {
-  if (typeof ResizeObserver === "undefined") {
-    return () => undefined;
-  }
-  let needed = 0;
-  const look = () => {
-    if (!bar.hasAttribute("data-extra-folded")) {
-      needed = bar.scrollWidth;
-    }
-    bar.toggleAttribute("data-extra-folded", bar.clientWidth < needed);
-  };
-  // Looked at on the frame after the observer first sees the bar, and after each resize, outside the layout pass: folding the bar there lays it out again, which the browser reports as a ResizeObserver loop. Not at once: a read while the page mounts lays it out again.
-  let frame = 0;
-  const observer = new ResizeObserver(() => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(look);
-  });
-  observer.observe(bar);
-  return () => {
-    cancelAnimationFrame(frame);
-    observer.disconnect();
-  };
-}
-
-/** The switches a narrow bar has no room for, by the part each one presses. */
-const SWITCHES = [
-  { label: "Loop", slot: "loop" },
-  { label: "Punch in", slot: "punch-in" },
-  { label: "Punch out", slot: "punch-out" },
-  { label: "Metronome", slot: "metronome" },
-  { label: "Count-in", slot: "count-in" },
-  { label: "Automation arm", slot: "automation-arm" },
-] as const;
-
 type Switch = (typeof SWITCHES)[number]["slot"];
 
 /** An item of the menu: a switch, which presses its part. */
@@ -367,11 +207,7 @@ function More({
       <Hint label="More">
         <DropdownMenuTrigger
           aria-label="More"
-          className={
-            menu
-              ? buttonVariants({ size: "icon-sm", variant: "ghost" })
-              : MORE_CLASS
-          }
+          className={menu ? ghostButton : transportMore}
           data-part="transport-more"
           ref={trigger}
           render={<button type="button" />}
@@ -825,3 +661,6 @@ export function TransportRhythm({
     </DropdownMenu>
   );
 }
+
+// Exported here too, where a project imported them before they had a file of their own.
+export { transportParts } from "@/registry/bases/audio-ui/elements/transport-parts";

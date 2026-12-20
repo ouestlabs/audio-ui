@@ -1,5 +1,10 @@
 <script lang="ts" setup>
 import { computed } from "vue";
+import {
+  knobParts,
+  knobSizes,
+} from "@/registry/bases/audio-ui/elements/knob-parts";
+import { cn } from "@/registry/lib/utils";
 import { Knob } from "@/registry/primitives/knob/vue";
 
 /** A graduation around the dial: a value, or a value and its label. */
@@ -22,11 +27,12 @@ const props = withDefaults(
 
 defineOptions({ inheritAttrs: false });
 
-// The knob's options go to its root, its name to the thumb's input.
+// The knob's options go to its root, its name to the thumb's input, its classes after the knob's own.
 const forRoot = ({
   "aria-describedby": _describedBy,
   "aria-label": _label,
   "aria-labelledby": _labelledBy,
+  class: _class,
   ...rest
 }: Record<string, unknown>) => rest;
 
@@ -64,23 +70,33 @@ const ariaValueText = computed(() => {
 <template>
   <Knob.Root
     v-bind="forRoot($attrs)"
+    :class="cn(knobParts.knob, knobSizes.knob[size], $attrs.class as string)"
     :data-marks="scale"
     :data-readout="valueLabel === 'hidden' ? undefined : valueLabel"
     :data-size="size"
     :editable="editableValue"
     :format="valueFormat($attrs)"
   >
-    <Knob.Control>
-      <div data-slot="knob-body" />
-      <Knob.Track />
-      <Knob.Indicator />
+    <Knob.Control :class="knobParts['knob-control']">
+      <div
+        data-slot="knob-body"
+        :class="cn(knobParts['knob-body'], knobSizes['knob-body'][size])"
+      />
+      <Knob.Track :class="knobParts['knob-track']" />
+      <Knob.Indicator :class="knobParts['knob-indicator']" />
       <Knob.Thumb
         :aria-describedby="$attrs['aria-describedby']"
         :aria-label="$attrs['aria-label']"
         :aria-labelledby="$attrs['aria-labelledby']"
+        :class="knobParts['knob-thumb']"
         :get-aria-value-text="ariaValueText"
       >
-        <svg aria-hidden="true" data-slot="knob-needle" viewBox="0 0 48 48">
+        <svg
+          aria-hidden="true"
+          data-slot="knob-needle"
+          viewBox="0 0 48 48"
+          :class="knobParts['knob-needle']"
+        >
           <line
             stroke="currentColor"
             stroke-linecap="round"
@@ -98,12 +114,17 @@ const ariaValueText = computed(() => {
       :key="markValue(mark)"
       :value="markValue(mark)"
     >
-      <span data-slot="knob-mark-tick" />
-      <span data-slot="knob-mark-label" v-if="markLabel(mark) !== undefined">{{
-        markLabel(mark)
-      }}</span>
+      <span data-slot="knob-mark-tick" :class="knobParts['knob-mark-tick']" />
+      <span
+        data-slot="knob-mark-label"
+        v-if="markLabel(mark) !== undefined"
+        :class="knobParts['knob-mark-label']"
+        >{{
+          markLabel(mark)
+        }}</span
+      >
     </Knob.Mark>
-    <Knob.Value v-if="valueLabel !== 'hidden'">
+    <Knob.Value v-if="valueLabel !== 'hidden'" :class="knobParts['knob-value']">
       <template #default="{ state }">{{
         formatValue ? formatValue(state.value) : state.formatted
       }}</template>

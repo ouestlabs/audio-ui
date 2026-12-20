@@ -252,6 +252,39 @@ Both are served at `https://www.audio-ui.dev/css/`.
 
 </ForFrameworks>
 
+<ForFrameworks only="vue web">
+
+### 6. The styled component
+
+Optional: the transport bar as the registry draws it in React, in the same classes: a Tailwind project needs nothing more.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+`Transport` from `Transport.ts`, drawn as the React bar: back, play (Stop with `stops`), the loop, the position, a seek unless `seekable` is `false`, the time and the ⋯ menu; `recordable`, `punchable`, `metronomable`, `countable` and `automatable` add their buttons, `shortcuts` the keys they say in their hints. Its default slot is what sits at the end of the bar, folded into the menu under the name `extra` gives while the bar has no room; its `menu` slot holds items of the app's own at the end of the ⋯ menu (ui-sdk's `MenuGroup`, `MenuRadioGroup`…), which is then always there.
+
+<ItemFiles name="transport-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+One module over the custom elements, imported once: an `audio-ui-transport` written with no parts gets the React bar's, and every part wears its classes. Its attributes are the React bar's props: `recordable`, `punchable`, `metronomable`, `countable`, `automatable`, `stops`, `seekable="false"`, `extra`, and `shortcuts`, written `record: F9; loop: L`. What the bar holds is what sits at its end, but for its children with `slot="menu"`: ui-sdk's menu items (`ui-menu-group`, `ui-menu-radio-group`…), placed at the end of the ⋯ menu, which is then always there.
+
+<ItemFiles name="transport-element-web" />
+
+</TabsContent>
+
+</FrameworkTabs>
+
+</ForFrameworks>
+
 </TabsContent>
 
 <TabsContent value="agent">

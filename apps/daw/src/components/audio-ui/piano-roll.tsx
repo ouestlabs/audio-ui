@@ -8,32 +8,26 @@ import {
   useRef,
   useState,
 } from "react";
-import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
-import {
-  type Note,
-  type NoteLevel,
-  scaleMarks,
-} from "@/components/audio-ui/piano-roll/core";
-import { PianoRoll as PianoRollPrimitive } from "@/components/audio-ui/piano-roll/react";
+import { type Note, type NoteLevel, scaleMarks } from "@/components/audio-ui/piano-roll/core";
 import {
   NOTE_HANDLE,
+  pianoRollLayout,
   pianoRollParts,
+  pianoRollSizes,
   STRETCH_HANDLE,
 } from "@/components/audio-ui/piano-roll-parts";
 import { useTimelineOptions } from "@/components/audio-ui/timeline";
-import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
 import { cn } from "@/lib/utils";
+import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
+import { PianoRoll as PianoRollPrimitive } from "@/components/audio-ui/piano-roll/react";
+import { Timeline as TimelinePrimitive } from "@/components/audio-ui/timeline/react";
 
 const pianoRollVariants = cva("", {
   defaultVariants: {
     size: "default",
   },
   variants: {
-    size: {
-      default: "min-h-[calc(var(--piano-roll-rows)*0.75rem)]",
-      lg: "min-h-[calc(var(--piano-roll-rows)*1rem)]",
-      sm: "min-h-[calc(var(--piano-roll-rows)*0.5rem)]",
-    },
+    size: pianoRollSizes,
   },
 });
 
@@ -82,17 +76,12 @@ function PianoRollViewport({
 }) {
   return (
     <TimelinePrimitive.Viewport
-      className={cn(
-        "relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain scrollbar-none [&::-webkit-scrollbar]:hidden",
-        className
-      )}
+      className={cn(pianoRollLayout.viewport, className)}
       data-slot="piano-roll-viewport"
       {...props}
     >
       {/* As wide as the lanes, so the sticky keys stay put however far it scrolls. */}
-      <div className="flex min-h-full w-max min-w-full shrink-0 grow flex-col">
-        {children}
-      </div>
+      <div className={pianoRollLayout.wide}>{children}</div>
     </TimelinePrimitive.Viewport>
   );
 }
@@ -115,18 +104,16 @@ function PianoRollStrip({
   return (
     <div
       className={cn(
-        "flex min-w-full",
-        sticky === "top" && "sticky top-0 z-30",
-        sticky === "bottom" && "sticky bottom-0 z-30 mt-auto",
+        pianoRollLayout.strip,
+        sticky === "top" && pianoRollLayout["strip-top"],
+        sticky === "bottom" && pianoRollLayout["strip-bottom"],
         className
       )}
       data-slot="piano-roll-strip"
       {...props}
     >
-      <div className="sticky left-0 z-20 flex w-(--piano-roll-keys-width) shrink-0 flex-col border-e bg-background">
-        {lead}
-      </div>
-      <div className="flex flex-1 flex-col">{children}</div>
+      <div className={pianoRollLayout.lead}>{lead}</div>
+      <div className={pianoRollLayout.side}>{children}</div>
     </div>
   );
 }
@@ -135,10 +122,7 @@ function PianoRollStrip({
 function PianoRollLanes({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
-      className={cn(
-        "sticky bottom-0 z-30 mt-auto flex min-w-full flex-col",
-        className
-      )}
+      className={cn(pianoRollLayout.lanes, className)}
       data-slot="piano-roll-lanes"
       {...props}
     />
@@ -307,7 +291,7 @@ const GridNotes = memo(() => (
 const Lines = memo(({ accentStep, gridStep }: LinesProps) => (
   <div
     aria-hidden="true"
-    className="pointer-events-none absolute inset-0 -z-10 origin-top-left"
+    className={pianoRollLayout.lines}
     data-lane-stretch=""
     style={gridLines(gridStep, accentStep)}
   />

@@ -650,10 +650,6 @@
     outline-width: 1px;
   }
   & [data-slot=waveform-box-rect] {
-    outline-style: var(--tw-outline-style);
-    outline-width: 1px;
-  }
-  & [data-slot=waveform-box-rect] {
     outline-color: var(--primary);
   }
 }

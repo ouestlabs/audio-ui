@@ -34,7 +34,8 @@ export const plotParts = Object.freeze({
   "plot-trace":
     "stroke-primary/40 stroke-1 fill-none [stroke-linecap:round] [stroke-linejoin:round]",
   "plot-trace[data-fill]": "fill-primary/10 stroke-none",
-  "plot-dot": "rounded-full bg-primary ring-4 ring-primary/25 size-2.5 rounded-full",
+  "plot-dot":
+    "rounded-full bg-primary ring-4 ring-primary/25 size-2.5 rounded-full",
   "plot-line": "stroke-border",
   "plot-band": "fill-foreground/5",
   "plot-mark":

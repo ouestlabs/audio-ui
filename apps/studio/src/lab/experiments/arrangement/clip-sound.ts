@@ -1,3 +1,4 @@
+import { timelineParts } from "@/components/audio-ui/timeline-parts";
 import type {
   ScrubDetails,
   WaveformAudition,
@@ -11,7 +12,6 @@ import type {
   WaveformWaveLook,
 } from "@/components/audio-ui/waveform/core";
 import { waveformParts } from "@/components/audio-ui/waveform-parts";
-import { timelineParts } from "@/lab/look/timeline";
 import type { ClipEditor } from "@/lib/clip-editor";
 import {
   CLIP_BRACE_CLASS,

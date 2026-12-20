@@ -11,7 +11,11 @@ import {
   onScopeDispose,
   shallowRef,
 } from "vue";
+import Pad from "@/components/audio-ui/pad/Pad.vue";
+import PadItem from "@/components/audio-ui/pad/PadItem.vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
+import Sequencer from "@/components/audio-ui/sequencer/Sequencer.vue";
+import { segmentedControlVariants } from "@/lab/elements/segmented-control";
 import {
   FIELD_AREA_CLASS,
   GRID_AREA_CLASS,
@@ -39,9 +43,6 @@ import {
   VolumeControl,
 } from "@/lab/experiments/panel-controls.vue";
 import { TransportBar } from "@/lab/experiments/transport-bar.vue";
-import { Pad, PadItem } from "@/lab/look/pad.vue";
-import { segmentedControlVariants } from "@/lab/look/segmented-control";
-import { Sequencer } from "@/lab/look/sequencer.vue";
 import {
   type Kit,
   LENGTHS,

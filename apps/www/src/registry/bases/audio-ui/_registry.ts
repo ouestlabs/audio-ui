@@ -1,5 +1,5 @@
 import type { RegistryItem } from "shadcn/schema";
-import { styledItems, UI_SDK } from "../items";
+import { editorItems, styledItems, UI_SDK } from "../items";
 import { HARDWARE_CSS } from "./skins/hardware-css.ts";
 import { NEU_CSS } from "./skins/neu-css.ts";
 
@@ -116,6 +116,41 @@ export const audioUi: RegistryItem[] = [
     "Piano",
     "A piano keyboard to play with the pointer or the keys: its white and black keys, lit while held."
   ),
+  ...editorItems(
+    "timeline",
+    "A zoomable timeline for arrangement views and editors.",
+    {
+      dressed: true,
+    }
+  ),
+  ...editorItems(
+    "transport",
+    "A transport bar over a player, with its hints and its menu.",
+    {
+      dependencies: ["@audio-ui/icons"],
+      shared: ["transport-common.ts"],
+    }
+  ),
+  ...editorItems(
+    "piano-roll",
+    "A note editor on a grid, with a playable keyboard and its lanes.",
+    {
+      uses: {
+        vue: ["piano-vue", "timeline-vue"],
+        web: ["piano-web", "timeline-web"],
+      },
+    }
+  ),
+  ...editorItems(
+    "plot",
+    "Curves and draggable points, for equalizers, filters and compressors.",
+    { dressed: true }
+  ),
+  ...editorItems(
+    "waveform",
+    "A sound as an audio editor shows it, painted on the GPU.",
+    { dressed: true, shared: ["waveform-paint.ts"] }
+  ),
   {
     css: HARDWARE_CSS,
     dependencies: [],
@@ -145,6 +180,10 @@ export const audioUi: RegistryItem[] = [
         path: "audio-ui/elements/envelope.tsx",
         type: "registry:ui",
       },
+      {
+        path: "audio-ui/elements/envelope-parts.ts",
+        type: "registry:ui",
+      },
     ],
     css: ENVELOPE_SHAKE,
     name: "envelope",
@@ -160,6 +199,10 @@ export const audioUi: RegistryItem[] = [
         path: "audio-ui/elements/knob.tsx",
         type: "registry:ui",
       },
+      {
+        path: "audio-ui/elements/knob-parts.ts",
+        type: "registry:ui",
+      },
     ],
     name: "knob",
     registryDependencies: ["@audio-ui/knob-react"],
@@ -171,6 +214,10 @@ export const audioUi: RegistryItem[] = [
     files: [
       {
         path: "audio-ui/elements/fader.tsx",
+        type: "registry:ui",
+      },
+      {
+        path: "audio-ui/elements/fader-parts.ts",
         type: "registry:ui",
       },
     ],
@@ -187,6 +234,10 @@ export const audioUi: RegistryItem[] = [
         path: "audio-ui/elements/xypad.tsx",
         type: "registry:ui",
       },
+      {
+        path: "audio-ui/elements/xypad-parts.ts",
+        type: "registry:ui",
+      },
     ],
     name: "xypad",
     registryDependencies: ["@audio-ui/xypad-react"],
@@ -201,6 +252,10 @@ export const audioUi: RegistryItem[] = [
         path: "audio-ui/elements/pad.tsx",
         type: "registry:ui",
       },
+      {
+        path: "audio-ui/elements/pad-parts.ts",
+        type: "registry:ui",
+      },
     ],
     name: "pad",
     registryDependencies: ["@audio-ui/pad-react"],
@@ -213,6 +268,10 @@ export const audioUi: RegistryItem[] = [
     files: [
       {
         path: "audio-ui/elements/piano.tsx",
+        type: "registry:ui",
+      },
+      {
+        path: "audio-ui/elements/piano-parts.ts",
         type: "registry:ui",
       },
     ],
@@ -615,6 +674,10 @@ export const audioUi: RegistryItem[] = [
         path: "audio-ui/elements/plot.tsx",
         type: "registry:ui",
       },
+      {
+        path: "audio-ui/elements/plot-parts.ts",
+        type: "registry:ui",
+      },
     ],
     name: "plot",
     registryDependencies: ["@audio-ui/plot-react"],
@@ -641,6 +704,10 @@ export const audioUi: RegistryItem[] = [
     files: [
       {
         path: "audio-ui/elements/meter.tsx",
+        type: "registry:ui",
+      },
+      {
+        path: "audio-ui/elements/meter-parts.ts",
         type: "registry:ui",
       },
     ],
@@ -674,6 +741,10 @@ export const audioUi: RegistryItem[] = [
         path: "audio-ui/elements/waveform-parts.ts",
         type: "registry:ui",
       },
+      {
+        path: "audio-ui/elements/waveform-paint.ts",
+        type: "registry:ui",
+      },
     ],
     name: "waveform",
     registryDependencies: ["@audio-ui/waveform-react"],
@@ -686,6 +757,10 @@ export const audioUi: RegistryItem[] = [
     files: [
       {
         path: "audio-ui/elements/timeline.tsx",
+        type: "registry:ui",
+      },
+      {
+        path: "audio-ui/elements/timeline-parts.ts",
         type: "registry:ui",
       },
     ],
@@ -755,6 +830,10 @@ export const audioUi: RegistryItem[] = [
         type: "registry:ui",
       },
       {
+        path: "audio-ui/elements/sequencer-parts.ts",
+        type: "registry:ui",
+      },
+      {
         path: "components/sequencer/react/sequencer-demo.tsx",
         target: "components/audio-ui/sequencer-default.tsx",
         type: "registry:component",
@@ -795,6 +874,14 @@ export const audioUi: RegistryItem[] = [
     files: [
       {
         path: "audio-ui/elements/transport.tsx",
+        type: "registry:ui",
+      },
+      {
+        path: "audio-ui/elements/transport-parts.ts",
+        type: "registry:ui",
+      },
+      {
+        path: "audio-ui/elements/transport-common.ts",
         type: "registry:ui",
       },
       {

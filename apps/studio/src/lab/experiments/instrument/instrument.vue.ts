@@ -19,8 +19,13 @@ import {
   onMounted,
   shallowRef,
 } from "vue";
+import Envelope from "@/components/audio-ui/envelope/Envelope.vue";
+import Fader from "@/components/audio-ui/fader/Fader.vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
+import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/vue";
+import { pianoParts } from "@/components/audio-ui/piano-parts";
 import { Plot } from "@/components/audio-ui/plot/vue";
+import XYPad from "@/components/audio-ui/xypad/XYPad.vue";
 import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
@@ -69,10 +74,6 @@ import {
   CONTROL_LABEL_CLASS,
   shortLabel,
 } from "@/lab/experiments/panel-look";
-import { Envelope } from "@/lab/look/envelope.vue";
-import { Fader } from "@/lab/look/fader.vue";
-import { PianoPrimitive, pianoParts } from "@/lab/look/piano.vue";
-import { XYPad } from "@/lab/look/xypad.vue";
 import {
   type FilterPad,
   filterResponse,

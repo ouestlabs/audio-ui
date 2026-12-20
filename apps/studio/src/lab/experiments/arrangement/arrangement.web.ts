@@ -1,7 +1,8 @@
 import { glyphs } from "@audio-ui/icons";
 import "@/components/audio-ui/timeline/web";
-import "@/lab/look/transport.web";
+import "@/components/audio-ui/transport/element";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
+import { timelineParts } from "@/components/audio-ui/timeline-parts";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
   ARRANGEMENT,
@@ -10,7 +11,7 @@ import {
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { mountClipPanel } from "@/lab/experiments/arrangement/clip-panel.web";
-import { timelineParts } from "@/lab/look/timeline";
+import { countInBars } from "@/lab/experiments/transport-bar.web";
 import type { ClipEditor } from "@/lib/clip-editor";
 import { createArrangementHandlers } from "@/lib/models/arrangement";
 import {
@@ -276,8 +277,7 @@ export function mountArrangementElements(
   region.append(
     tag("span", {
       "aria-hidden": "true",
-      class:
-        "bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(var(--timeline-unit)*var(--timeline-length))] @min-[4rem]/range:hidden",
+      class: timelineParts["timeline-region-extent"],
       "data-slot": "timeline-region-extent",
     }),
     part("region-start", {
@@ -620,6 +620,8 @@ export function mountArrangementElements(
       ]
     )
   );
+  const countIn = countInBars(transport);
+  transportBar.appendChild(countIn.group);
   const barRow = tag(
     "div",
     {
@@ -1054,6 +1056,7 @@ export function mountArrangementElements(
 
   const show = () => {
     Object.assign(transportBar, bar.held());
+    countIn.show();
     const wanted = view.asked();
     if (wanted && timeline.reveal !== wanted) {
       Object.assign(timeline, { reveal: wanted });

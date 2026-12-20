@@ -64,9 +64,10 @@ function syncGenerated(
 
 /**
  * What React renders as children, the envelope draws here: the polylines of
- * the line and the fill, and one point for each point and one handle for each
- * segment, which a double click adds and removes. The envelope connects before
- * its parts are parsed, so it draws again once they bind.
+ * the line and the fill, and one point for each point and, unless `curves` is
+ * `"false"`, one handle for each segment, which a double click adds and
+ * removes. The envelope connects before its parts are parsed, so it draws
+ * again once they bind.
  */
 function draw(
   el: HTMLElement,
@@ -91,7 +92,9 @@ function draw(
     syncGenerated(
       el,
       "audio-ui-envelope-segment",
-      Math.max(0, view.value.length - 1),
+      el.getAttribute("curves") === "false"
+        ? 0
+        : Math.max(0, view.value.length - 1),
       "Curve"
     );
   };
@@ -102,6 +105,50 @@ function draw(
 
 const jsonAttribute = (value: string | null) =>
   value ? JSON.parse(value) : undefined;
+
+/**
+ * What a styled element draws on an envelope as it connects, and how it takes it
+ * off: the styled custom element (`audio-ui/envelope/element.ts`) sets it on
+ * the envelope's class, `Root.look`.
+ */
+type Look = (
+  root: HTMLElement,
+  instance: {
+    get: () => object;
+    subscribe: (listener: () => void) => () => void;
+  }
+) => () => void;
+
+/**
+ * Wears the envelope's look, if a styled element gave it one, once the modules
+ * that import this one have run, and takes it off with `stop` when the
+ * envelope leaves.
+ */
+function wearLook(
+  el: HTMLElement,
+  instance: {
+    get: () => object;
+    subscribe: (listener: () => void) => () => void;
+  },
+  stop?: () => void
+) {
+  let off: (() => void) | undefined;
+  let gone = false;
+  queueMicrotask(() => {
+    if (!gone) {
+      off = (el.constructor as { look?: Look }).look?.(el, instance);
+    }
+    // A look that moved the element has seen it leave already.
+    if (gone) {
+      off?.();
+    }
+  });
+  return () => {
+    gone = true;
+    stop?.();
+    off?.();
+  };
+}
 
 /** The whole web adapter of the envelope: a tag for each part, and how attributes read. */
 export const parts = createParts(envelope, {
@@ -122,7 +169,7 @@ export const parts = createParts(envelope, {
     },
     // `format` is also a property, over the attribute: Intl options as JSON in HTML, a function from a script.
     properties: ["format"],
-    render: draw,
+    render: (el, instance) => wearLook(el, instance, draw(el, instance)),
     state: {
       value: {
         get: (api) => api.value(),

@@ -1,5 +1,10 @@
 <script lang="ts">
 import type { ComponentProps } from "svelte";
+import {
+  envelopeParts,
+  envelopeSizes,
+} from "@/registry/bases/audio-ui/elements/envelope-parts";
+import { cn } from "@/registry/lib/utils";
 import { Envelope } from "@/registry/primitives/envelope/svelte/index";
 
 type Domain = readonly [number, number];
@@ -9,6 +14,7 @@ let {
   class: className,
   curves = true,
   formatValue,
+  getPointLabel,
   size = "default",
   snap,
   xDomain,
@@ -21,7 +27,9 @@ let {
   /** Whether a handle on each segment bends it. */
   curves?: boolean;
   /** Prints a point's value in the label that shows while it is dragged or focused, and in its accessible value text. Defaults to the values in `xDomain` and `yDomain`, or percentages. */
-  formatValue?: (point: { x: number; y: number }) => string;
+  formatValue?: (point: { x: number; y: number }, index: number) => string;
+  /** The name of the point at \`index\`, as its handle is read: "Attack". Defaults to "Point 2 of 5". */
+  getPointLabel?: (index: number) => string;
   size?: "sm" | "default" | "lg";
   /** Grid points snap to, in normalized units, one step for both axes or one for each: the grid's lines are the snapping ones. */
   snap?: Snap;
@@ -59,9 +67,9 @@ function describeAxis(share: number, domain?: Domain, unit = "") {
   return suffix === "%" ? `${text}%` : `${text} ${suffix}`.trim();
 }
 
-const describe = (point: { x: number; y: number }) =>
+const describe = (point: { x: number; y: number }, index: number) =>
   formatValue
-    ? formatValue(point)
+    ? formatValue(point, index)
     : `${describeAxis(point.x, xDomain, xUnit)} · ${describeAxis(point.y, yDomain, yUnit)}`;
 
 /** A segment's bend as a signed percentage: positive holds the start of the segment, negative the end. */
@@ -70,23 +78,34 @@ const describeCurve = (curve = 0) =>
 </script>
 
 <div
-  class={className}
+  class={cn(
+    envelopeParts["envelope-frame"],
+    envelopeSizes["envelope-frame"][size],
+    className
+  )}
   data-size={size}
   data-slot="envelope-frame"
   style={gridLines}
 >
-  <Envelope.Root {...rest} role="group" {snap}>
+  <Envelope.Root {...rest} class={envelopeParts.envelope} role="group" {snap}>
     {#snippet children(
       state
     )}
-      <Envelope.Graph>
-        <Envelope.Fill />
-        <Envelope.Line />
+      <Envelope.Graph class={envelopeParts["envelope-graph"]}>
+        <Envelope.Fill class={envelopeParts["envelope-fill"]} />
+        <Envelope.Line class={envelopeParts["envelope-line"]} />
       </Envelope.Graph>
       {#if curves}
         {#each state.value.slice(0, -1) as segment, index (index)}
-          <Envelope.Segment aria-label={`Curve ${index + 1}`} {index}>
-            <span aria-hidden="true" data-slot="envelope-segment-value"
+          <Envelope.Segment
+            aria-label={`Curve ${index + 1}`}
+            class={envelopeParts["envelope-segment"]}
+            {index}
+          >
+            <span
+              aria-hidden="true"
+              class={envelopeParts["envelope-segment-value"]}
+              data-slot="envelope-segment-value"
               >{describeCurve(segment.curve)}</span
             >
           </Envelope.Segment>
@@ -94,15 +113,19 @@ const describeCurve = (curve = 0) =>
       {/if}
       {#each state.value as point, index (index)}
         <Envelope.Point
-          aria-label={`Point ${index + 1} of ${state.value.length}`}
-          getAriaValueText={describe}
+          aria-label={getPointLabel?.(index) ??
+            `Point ${index + 1} of ${state.value.length}`}
+          class={envelopeParts["envelope-point"]}
+          getAriaValueText={(at: { x: number; y: number }) =>
+            describe(at, index)}
           {index}
         >
           <span
             aria-hidden="true"
+            class={envelopeParts["envelope-point-value"]}
             data-below={point.y > LABEL_FLIP_ABOVE ? "" : undefined}
             data-slot="envelope-point-value"
-            >{describe(point)}</span
+            >{describe(point, index)}</span
           >
         </Envelope.Point>
       {/each}

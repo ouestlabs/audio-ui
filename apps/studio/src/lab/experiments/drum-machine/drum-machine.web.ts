@@ -1,7 +1,8 @@
 import "@ui-sdk/web/segmented-control";
-import "@/lab/look/pad.web";
-import "@/lab/look/sequencer.web";
+import "@/components/audio-ui/pad/element";
+import "@/components/audio-ui/sequencer/element";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
+import { segmentedControlVariants } from "@/lab/elements/segmented-control";
 import {
   FIELD_AREA_CLASS,
   GRID_AREA_CLASS,
@@ -28,7 +29,6 @@ import {
   volumeControl,
 } from "@/lab/experiments/panel-controls.web";
 import { transportBarElement } from "@/lab/experiments/transport-bar.web";
-import { segmentedControlVariants } from "@/lab/look/segmented-control";
 import {
   type Kit,
   LENGTH,

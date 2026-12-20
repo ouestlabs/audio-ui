@@ -199,6 +199,27 @@ describe("a project with no alias", () => {
     );
   });
 
+  const VUE_KNOB = "src/components/audio-ui/knob/Knob.vue";
+  const SVELTE_KNOB = "src/lib/components/audio-ui/knob/Knob.svelte";
+
+  test.each([
+    ["vue", VUE_KNOB, "../../../lib/utils"],
+    ["svelte", SVELTE_KNOB, "../../../utils"],
+    ["@sveltejs/kit", SVELTE_KNOB, "$lib/utils"],
+    [undefined, "src/components/audio-ui/dress.ts", "../../lib/utils"],
+  ])("a styled knob comes with cn (%p)", async (dependency, file, from) => {
+    const cwd = project({
+      "package.json": {
+        dependencies: dependency ? { [dependency]: "latest" } : {},
+      },
+      "src/main.ts": "",
+    });
+    const result = await run(cwd, ["knob"]);
+    expect(read(cwd, "src/lib/utils.ts")).toBe(UTILS);
+    expect(result.packages).toContain("cn");
+    expect(read(cwd, file)).toContain(`from "${from}"`);
+  });
+
   test("React with no alias reaches cn from its folder", async () => {
     const cwd = project({
       "package.json": { dependencies: { react: "^19" } },
@@ -260,12 +281,15 @@ describe("in React", () => {
 });
 
 describe("in plain web", () => {
-  test("a knob is the custom elements and their sheet", async () => {
+  test("a knob is the styled element over the custom elements, and their sheet", async () => {
     const cwd = project({ "index.html": "", "package.json": {} });
     const result = await run(cwd, ["knob"]);
     expect(result.config.framework).toBe("web");
-    expect(result.items).toEqual(["knob-web"]);
+    expect(result.items).toEqual(["knob-web", "knob-element-web"]);
     expect(existsSync(join(cwd, "components/audio-ui/knob/web.ts"))).toBe(true);
+    expect(existsSync(join(cwd, "components/audio-ui/knob/element.ts"))).toBe(
+      true
+    );
     expect(result.index).toBe("components/audio-ui/css/index.css");
   });
 });

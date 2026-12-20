@@ -363,18 +363,27 @@ export function primitiveItems(
 }
 
 /**
- * A styled element in Vue and in Svelte, `<name>-element-vue` and
- * `<name>-element-svelte`: the framework's component over the primitive's
- * adapter, installed beside it, or its components for an element of several
- * (`Pad` and `PadItem`). It draws no style of its own: its look is the
- * element's sheet, plain CSS on its parts (`/css/<style>/<name>.css`).
+ * A styled element in Vue, in Svelte and as a custom element,
+ * `<name>-element-vue`, `<name>-element-svelte` and `<name>-element-web`:
+ * the framework's component over the primitive's adapter, installed beside
+ * it, or its components for an element of several (`Pad` and `PadItem`), and
+ * for the web a module that dresses the adapter's custom elements
+ * (`<name>/element.ts`). Each one wears the React element's classes, from
+ * `<name>-parts.ts`, which it installs too; a page without Tailwind takes the
+ * element's sheet instead, plain CSS on its parts (`/css/<style>/<name>.css`).
  */
 export function styledItems(
   name: string,
   components: string | readonly string[],
   description: string
 ): RegistryItem[] {
-  return (["vue", "svelte"] as const).map((framework) => {
+  const parts = (root: string, type: FileType) =>
+    fileOf(
+      `audio-ui/elements/${name}-parts.ts`,
+      type,
+      `${root}audio-ui/${name}-parts.ts`
+    );
+  const sfc = (["vue", "svelte"] as const).map((framework): RegistryItem => {
     const svelte = framework === "svelte";
     const type = svelte ? "registry:component" : "registry:ui";
     const root = svelte ? "~/src/lib/components/" : "components/";
@@ -390,11 +399,105 @@ export function styledItems(
     return {
       categories: [name, framework],
       dependencies: [],
-      description: `${description} Its ${framework} ${files.length > 1 ? "components" : "component"}, drawn by the element's sheet.`,
-      files,
+      description: `${description} Its ${framework} ${files.length > 1 ? "components" : "component"}, in the React element's classes.`,
+      files: [...files, parts(root, type)],
       name: `${name}-element-${framework}`,
       registryDependencies: [`@audio-ui/${name}-${framework}`],
       type,
+    };
+  });
+  return [
+    ...sfc,
+    {
+      categories: [name, "web"],
+      dependencies: [],
+      description: `${description} Its custom element, in the React element's anatomy and classes.`,
+      files: [
+        fileOf(
+          `audio-ui/elements/web/${name}.ts`,
+          "registry:ui",
+          `components/audio-ui/${name}/element.ts`
+        ),
+        fileOf(
+          "audio-ui/elements/dress.ts",
+          "registry:ui",
+          "components/audio-ui/dress.ts"
+        ),
+        parts("components/", "registry:ui"),
+      ],
+      name: `${name}-element-web`,
+      registryDependencies: [`@audio-ui/${name}-web`],
+      type: "registry:ui",
+    },
+  ];
+}
+
+/**
+ * A styled editor's Vue and web items, `<name>-element-vue` and
+ * `<name>-element-web`, over its headless adapter: the Vue module installs
+ * as `<name>/<Name>.ts` (`piano-roll/PianoRoll.ts`), the web one as
+ * `<name>/element.ts`, each with
+ * the parts file the React element reads and the `shared` files of
+ * `audio-ui/elements/`, and `dress.ts` where it dresses the parts. `dressed` gives the Vue one a root that
+ * dresses the parts its author composes; `uses` names the adapters each
+ * draws besides its own.
+ */
+export function editorItems(
+  name: string,
+  description: string,
+  {
+    dependencies = [],
+    dressed = false,
+    shared = [],
+    uses = {},
+  }: {
+    dependencies?: string[];
+    dressed?: boolean;
+    shared?: string[];
+    uses?: { vue?: string[]; web?: string[] };
+  } = {}
+): RegistryItem[] {
+  const own = (file: string) =>
+    fileOf(
+      `audio-ui/elements/${file}`,
+      "registry:ui",
+      `components/audio-ui/${file}`
+    );
+  const common = [`${name}-parts.ts`, ...shared].map(own);
+  const pascal = name
+    .split("-")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join("");
+  return (["vue", "web"] as const).map((framework): RegistryItem => {
+    const vue = framework === "vue";
+    return {
+      categories: [name, framework],
+      dependencies,
+      description: `${description} Its ${vue ? "Vue component" : "custom element"}, in the React element's anatomy and classes.`,
+      files: [
+        fileOf(
+          `audio-ui/elements/${framework}/${name}.ts`,
+          "registry:ui",
+          `components/audio-ui/${name}/${vue ? `${pascal}.ts` : "element.ts"}`
+        ),
+        ...(vue && dressed
+          ? [
+              fileOf(
+                "audio-ui/elements/vue/dressed.ts",
+                "registry:ui",
+                "components/audio-ui/dressed.ts"
+              ),
+            ]
+          : []),
+        ...(vue && !dressed ? [] : [own("dress.ts")]),
+        ...common,
+      ],
+      name: `${name}-element-${framework}`,
+      registryDependencies: [
+        `@audio-ui/${name}-${framework}`,
+        ...(uses[framework] ?? []).map((item) => `@audio-ui/${item}`),
+      ],
+      type: "registry:ui",
     };
   });
 }

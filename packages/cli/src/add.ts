@@ -184,7 +184,7 @@ function writeItems(
 /**
  * The packages the items need: the ones they declare, with their pinned
  * versions, any other one their files import, and `cn`'s when the CLI writes
- * it for a React project that has none.
+ * it for a project that has none.
  */
 function packagesOf(
   items: RegistryItem[],
@@ -201,7 +201,7 @@ function packagesOf(
     }
   }
   const utils = utilsPath(config, cwd);
-  if (config.framework === "react" && needsUtils(files) && !utils.exists) {
+  if (needsUtils(files) && !utils.exists) {
     writeFile(utils.path, UTILS, cwd, false, report);
     for (const name of UTILS_PACKAGES) {
       packages.add(name);

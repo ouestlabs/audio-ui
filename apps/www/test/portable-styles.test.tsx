@@ -9,25 +9,36 @@ mock.module("@/lib/utils", () => ({
   cn: (...classes: unknown[]) => classes.filter(Boolean).join(" "),
 }));
 
-const { Knob, knobParts } = await import(
-  "@/registry/bases/audio-ui/elements/knob"
+const { Knob } = await import("@/registry/bases/audio-ui/elements/knob");
+const { knobParts } = await import(
+  "@/registry/bases/audio-ui/elements/knob-parts"
 );
-const { Fader, faderParts } = await import(
-  "@/registry/bases/audio-ui/elements/fader"
+const { Fader } = await import("@/registry/bases/audio-ui/elements/fader");
+const { faderParts } = await import(
+  "@/registry/bases/audio-ui/elements/fader-parts"
 );
-const { Meter, meterParts } = await import(
-  "@/registry/bases/audio-ui/elements/meter"
+const { Meter } = await import("@/registry/bases/audio-ui/elements/meter");
+const { meterParts } = await import(
+  "@/registry/bases/audio-ui/elements/meter-parts"
 );
-const { Envelope, envelopeParts } = await import(
+const { Envelope } = await import(
   "@/registry/bases/audio-ui/elements/envelope"
 );
-const { Pad, PadItem, padParts } = await import(
-  "@/registry/bases/audio-ui/elements/pad"
+const { envelopeParts } = await import(
+  "@/registry/bases/audio-ui/elements/envelope-parts"
 );
-const { Piano, pianoParts } = await import(
-  "@/registry/bases/audio-ui/elements/piano"
+const { Pad, PadItem } = await import("@/registry/bases/audio-ui/elements/pad");
+const { padParts } = await import(
+  "@/registry/bases/audio-ui/elements/pad-parts"
+);
+const { Piano } = await import("@/registry/bases/audio-ui/elements/piano");
+const { pianoParts } = await import(
+  "@/registry/bases/audio-ui/elements/piano-parts"
 );
 const Plot = await import("@/registry/bases/audio-ui/elements/plot");
+const { plotParts } = await import(
+  "@/registry/bases/audio-ui/elements/plot-parts"
+);
 const Wave = await import("@/registry/bases/audio-ui/elements/waveform");
 const WaveParts = await import(
   "@/registry/bases/audio-ui/elements/waveform-parts"
@@ -37,11 +48,15 @@ const Roll = await import("@/registry/bases/audio-ui/elements/piano-roll");
 const RollParts = await import(
   "@/registry/bases/audio-ui/elements/piano-roll-parts"
 );
-const { Sequencer, sequencerParts } = await import(
+const { Sequencer } = await import(
   "@/registry/bases/audio-ui/elements/sequencer"
 );
-const { XYPad, xypadParts } = await import(
-  "@/registry/bases/audio-ui/elements/xypad"
+const { sequencerParts } = await import(
+  "@/registry/bases/audio-ui/elements/sequencer-parts"
+);
+const { XYPad } = await import("@/registry/bases/audio-ui/elements/xypad");
+const { xypadParts } = await import(
+  "@/registry/bases/audio-ui/elements/xypad-parts"
 );
 
 const { partSelector } = await import("../scripts/portable-css.ts");
@@ -137,7 +152,7 @@ const ELEMENTS = [
   },
   {
     name: "plot",
-    parts: Plot.plotParts,
+    parts: plotParts,
     root: {},
     render: () => {
       const line = (x: number) => x;

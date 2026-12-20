@@ -256,6 +256,39 @@ The sheet draws the parts; the sound is the `paint`'s, which the sheet colours t
 
 </ForFrameworks>
 
+<ForFrameworks only="vue web">
+
+### 6. The styled component
+
+Optional: the waveform as the registry draws it in React, in the same classes: a Tailwind project needs nothing more.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+The adapter's parts, with a `Root` that gives every part composed in it the React waveform's classes and paints the sound on the GPU as the React one does, unless given another `paint`: `Waveform` from `Waveform.ts`.
+
+<ItemFiles name="waveform-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+One module over the custom elements, imported once: every part written in an `audio-ui-waveform` wears the React waveform's classes, and the waveform paints its sound on the GPU as the React one does, unless given another `paint`.
+
+<ItemFiles name="waveform-element-web" />
+
+</TabsContent>
+
+</FrameworkTabs>
+
+</ForFrameworks>
+
 </TabsContent>
 
 <TabsContent value="agent">

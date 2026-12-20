@@ -1,18 +1,7 @@
 import type { ComponentProps, CSSProperties } from "react";
+import { padParts } from "@/registry/bases/audio-ui/elements/pad-parts";
 import { cn } from "@/registry/lib/utils";
 import { Pad as PadPrimitive } from "@/registry/primitives/pad/react";
-
-/**
- * How each part of the pads is drawn, by its `data-slot`. A part's look
- * follows its attributes, never the props: the React pads apply these classes,
- * and `registry:build` writes them as plain CSS on the parts for every other
- * framework. The root reads its columns from `--pad-columns`.
- */
-export const padParts = Object.freeze({
-  pad: "grid w-full select-none grid-cols-[repeat(var(--pad-columns),minmax(0,1fr))] gap-2 data-disabled:opacity-50",
-  "pad-item":
-    "cn-pad-item flex aspect-square min-w-0 cursor-pointer items-end justify-start p-2 text-left font-medium text-xs data-disabled:pointer-events-none",
-});
 
 type PadProps = Omit<
   ComponentProps<typeof PadPrimitive.Root>,
@@ -57,4 +46,6 @@ function PadItem({ className, ...props }: PadItemProps) {
   );
 }
 
+// Exported here too, where a project imported them before they had a file of their own.
+export { padParts } from "@/registry/bases/audio-ui/elements/pad-parts";
 export { Pad, PadItem };

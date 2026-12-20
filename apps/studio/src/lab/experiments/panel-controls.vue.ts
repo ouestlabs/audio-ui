@@ -1,6 +1,6 @@
 import { defineComponent, h } from "vue";
-import { Knob } from "@/lab/look/knob.vue";
-import { Meter } from "@/lab/look/meter.vue";
+import Knob from "@/components/audio-ui/knob/Knob.vue";
+import Meter from "@/components/audio-ui/meter/Meter.vue";
 import type { Parameter } from "@/lib/models/parameter";
 import type { Levels } from "@/lib/models/signal/levels";
 import { useChoice, useParameter } from "@/lib/models/vue";
