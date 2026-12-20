@@ -50,6 +50,7 @@ const drawIcon = (shape: Glyph) => (slot: HTMLElement) => {
     defaultValue={0}
     editable
     format={DEGREES}
+    largeStep={(rest.step ?? 1) * 10}
     max={360}
     min={0}
     parse={readAngle}

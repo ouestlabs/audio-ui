@@ -675,6 +675,10 @@
     @apply pointer-events-none relative z-1 shrink-0 font-mono text-foreground tabular-nums;
   }
 
+  .cn-slider-field-input {
+    @apply pointer-events-auto w-[7ch] min-w-0 select-text bg-transparent text-end outline-none aria-invalid:text-destructive;
+  }
+
   .cn-slider-field-control {
     @apply absolute inset-0 cursor-ew-resize;
   }

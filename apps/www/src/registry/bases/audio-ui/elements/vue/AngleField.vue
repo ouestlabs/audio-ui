@@ -30,6 +30,10 @@ defineOptions({ inheritAttrs: false });
 /** Reads a typed angle, with its unit or without: `90`, `90°`, `-45`. */
 const readAngle = (text: string) => Number.parseFloat(text.replace(",", "."));
 
+/** Ten steps, which Shift and Page take, whatever the step: a `largeStep` given wins. */
+const largeStepOf = (attrs: Record<string, unknown>) =>
+  (Number(attrs.step) || 1) * 10;
+
 /** A glyph, drawn at its slot's size. */
 const GlyphOf = (attrs: { glyph: Glyph }) =>
   iconVNode(attrs.glyph, { size: "100%" });
@@ -42,6 +46,7 @@ const GlyphOf = (attrs: { glyph: Glyph }) =>
       wrap
       :default-value="0"
       :format="{ maximumFractionDigits: 0, style: 'unit', unit: 'degree', unitDisplay: 'narrow' }"
+      :large-step="largeStepOf($attrs)"
       :max="360"
       :min="0"
       :parse="readAngle"

@@ -105,8 +105,63 @@ const change = (index: number, next: number | null) => {
   own.value = updated;
   emit("valueChange", updated);
 };
+// The scrub under way: Escape gives it up, the vector back where the press found it.
+let scrub: { canceled: boolean } | null = null;
 const commit = () => {
-  emit("valueCommit", [...latest]);
+  // A scrub given up commits nothing.
+  if (!scrub?.canceled) {
+    emit("valueCommit", [...latest]);
+  }
+};
+
+/**
+ * Follows a scrub from the press `down` on an axis letter: Escape gives it up.
+ * The scrub ends as when the platform takes the pointer away, then `restore`
+ * puts the vector back. The gesture says whether it was given up, so its
+ * commit is skipped.
+ */
+const followScrub = (down: PointerEvent, restore: () => void) => {
+  const gesture = { canceled: false };
+  const doc = (down.currentTarget as Element).ownerDocument;
+  const view = doc.defaultView ?? window;
+  const stop = () => {
+    doc.removeEventListener("keydown", escape, true);
+    doc.removeEventListener("pointerup", lift, true);
+    doc.removeEventListener("pointercancel", lift, true);
+  };
+  const lift = (event: PointerEvent) => {
+    if (event.pointerId === down.pointerId) {
+      stop();
+    }
+  };
+  const escape = (key: KeyboardEvent) => {
+    if (key.key !== "Escape") {
+      return;
+    }
+    key.preventDefault();
+    key.stopPropagation();
+    gesture.canceled = true;
+    doc.dispatchEvent(
+      new view.PointerEvent("pointercancel", { pointerId: down.pointerId })
+    );
+    restore();
+  };
+  doc.addEventListener("keydown", escape, true);
+  doc.addEventListener("pointerup", lift, true);
+  doc.addEventListener("pointercancel", lift, true);
+  return gesture;
+};
+
+const scrubFrom = (down: PointerEvent) => {
+  if (down.button !== 0 || props.disabled) {
+    return;
+  }
+  const from = latest;
+  scrub = followScrub(down, () => {
+    latest = from;
+    own.value = [...from];
+    emit("valueChange", [...from]);
+  });
 };
 const setLinked = (pressed: boolean) => {
   proportions.value = pressed ? latest : null;
@@ -169,7 +224,7 @@ const GlyphOf = (attrs: { glyph: Glyph }) =>
         @value-change="(next: number | null) => change(index, next)"
         @value-commit="commit"
       >
-        <NumberInputScrubArea aria-hidden="true">
+        <NumberInputScrubArea aria-hidden="true" @pointerdown="scrubFrom">
           <span data-slot="vector-field-letter">{{ letterOf(index) }}</span>
         </NumberInputScrubArea>
         <NumberInputControl :aria-label="`${label} ${letterOf(index)}`" />

@@ -14,7 +14,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@ui-sdk/svelte/tooltip";
-import { untrack } from "svelte";
+import { flushSync, untrack } from "svelte";
 
 const AXES = ["X", "Y", "Z", "W"];
 
@@ -109,7 +109,66 @@ const change = (index: number, next: number | null) => {
   own = updated;
   onValueChange?.(updated);
 };
-const commit = () => onValueCommit?.([...latest]);
+// The scrub under way: Escape gives it up, the vector back where the press found it.
+let scrub: { canceled: boolean } | null = null;
+// A scrub given up commits nothing.
+const commit = () => {
+  if (!scrub?.canceled) {
+    onValueCommit?.([...latest]);
+  }
+};
+
+/**
+ * Follows a scrub from the press `down` on an axis letter: Escape gives it up.
+ * The scrub ends as when the platform takes the pointer away, then `restore`
+ * puts the vector back. The gesture says whether it was given up, so its
+ * commit is skipped.
+ */
+const followScrub = (down: PointerEvent, restore: () => void) => {
+  const gesture = { canceled: false };
+  const doc = (down.currentTarget as Element).ownerDocument;
+  const view = doc.defaultView ?? window;
+  const stop = () => {
+    doc.removeEventListener("keydown", escape, true);
+    doc.removeEventListener("pointerup", lift, true);
+    doc.removeEventListener("pointercancel", lift, true);
+  };
+  const lift = (event: PointerEvent) => {
+    if (event.pointerId === down.pointerId) {
+      stop();
+    }
+  };
+  const escape = (key: KeyboardEvent) => {
+    if (key.key !== "Escape") {
+      return;
+    }
+    key.preventDefault();
+    key.stopPropagation();
+    gesture.canceled = true;
+    doc.dispatchEvent(
+      new view.PointerEvent("pointercancel", { pointerId: down.pointerId })
+    );
+    restore();
+  };
+  doc.addEventListener("keydown", escape, true);
+  doc.addEventListener("pointerup", lift, true);
+  doc.addEventListener("pointercancel", lift, true);
+  return gesture;
+};
+
+const scrubFrom = (down: PointerEvent) => {
+  if (down.button !== 0 || disabled) {
+    return;
+  }
+  const from = latest;
+  scrub = followScrub(down, () => {
+    // The scrub's last move lands as it ends: drawn first, the axis then sees the vector go back.
+    flushSync();
+    latest = from;
+    own = from;
+    onValueChange?.([...from]);
+  });
+};
 
 // The glyph drawn into the slot that holds it, at its size.
 const glyph = (slot: HTMLElement) => {
@@ -184,7 +243,7 @@ const drawIcon = (shape: Glyph) => (slot: HTMLElement) => {
         value={axis}
         wheel={false}
       >
-        <NumberInputScrubArea aria-hidden="true">
+        <NumberInputScrubArea aria-hidden="true" onpointerdown={scrubFrom}>
           <span data-slot="vector-field-letter">{letterOf(index)}</span>
         </NumberInputScrubArea>
         <NumberInputControl aria-label="{label} {letterOf(index)}" />

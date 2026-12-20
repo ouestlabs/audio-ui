@@ -12,7 +12,7 @@ A setting that is an angle as one field: its name, then a small dial that goes a
 ## Overview
 
 - **Pointer:** a drag around the dial turns it, a whole turn being the whole range. It goes on round past 0°. Escape puts back the angle a drag started from, and a double tap returns to `defaultValue`.
-- **Keys:** the dial is one tab stop. The arrows step it by `step`, Shift and Page Up or Page Down by `largeStep`, and a step past 359° lands on 0°. Enter or F2 types the angle.
+- **Keys:** the dial is one tab stop. The arrows step it by `step`, Shift and Page Up or Page Down by `largeStep`, ten steps unless given, and a step past 359° lands on 0°. Enter or F2 types the angle.
 - **Typing:** a double click on the angle, or Enter or F2, types it, with the unit or without (`90`, `90°`, `-45`). An angle out of the range is brought into it: 370 is 10°.
 - **Changes:** `onValueChange` streams every change, `onValueCommit` fires once a drag, a run of keys or a typed angle ends.
 
@@ -102,7 +102,7 @@ The knob's tags in a `<div data-slot="angle-field">`, the name and the box of th
 <TypeRow name={"value, onValueChange"} type={"number, (value, details) => void"}>The angle, when it is held outside, and every change of a drag, a key or a typed angle.</TypeRow>
 <TypeRow name={"onValueCommit"} type={"(value, details) => void"}>A drag, a run of keys or a typed angle ended.</TypeRow>
 <TypeRow name={"defaultValue"} type={"number"} default={"0"}>The angle at first, when it keeps its own, and where a reset returns.</TypeRow>
-<TypeRow name={"step, largeStep"} type={"number"} default={"1, 10"}>The step of the arrows, and of Shift or Page Up and Page Down.</TypeRow>
+<TypeRow name={"step, largeStep"} type={"number"} default={"1, step × 10"}>The step of the arrows, and of Shift or Page Up and Page Down.</TypeRow>
 <TypeRow name={"min, max"} type={"number"} default={"0, 360"}>The range a whole turn spans; `max` is `min` again.</TypeRow>
 <TypeRow name={"format"} type={"Intl.NumberFormatOptions | (value: number) => string"} default={"whole degrees"}>How the angle is written.</TypeRow>
 <TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>

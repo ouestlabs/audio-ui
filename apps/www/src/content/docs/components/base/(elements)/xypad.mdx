@@ -455,6 +455,7 @@ The Thumb is the pad's one focusable part: a slider of two axes, named by its ow
 <KeyRow gesture={"Clamping"}>Values always clamp to the configured axis ranges and snap to `stepX` / `stepY`.</KeyRow>
 <KeyRow gesture={"Commit event"}>`onValueCommit` fires when a gesture that changed the value ends.</KeyRow>
 <KeyRow gesture={"Alt + press"}>Returns to `defaultValue`, as a `"reset"`. A double click is two presses, and moves the point.</KeyRow>
+<KeyRow gesture={"`Escape` during a drag"}>Gives the drag up: the point goes back where the press found it, as a change with reason `"cancel"`, and nothing is committed.</KeyRow>
 <KeyRow gesture={"Lagging value"}>While dragging, the cursor follows the pointer even if a controlled `value` updates late. Reject a value with `eventDetails.cancel()`.</KeyRow>
 </KeyTable>
 
@@ -536,7 +537,7 @@ The Value shows both axes as one text, with the separator of the locale. Its con
 
 `details` carries what moved the point and how:
 
-- `reason`: `"track-press"`, `"drag"`, `"step-key"`, `"wheel"` or `"reset"`.
+- `reason`: `"track-press"`, `"drag"`, `"step-key"`, `"wheel"`, `"reset"` or `"cancel"` (a drag given up with Escape, the point back where it began).
 - `source`: `"mouse"`, `"touch"`, `"pen"`, `"keyboard"`, `"programmatic"` or `"agent"`.
 - `event`: the DOM event behind it, when there is one.
 - `cancel()`: refuses the change. A controlled pad keeps the point you give it.
