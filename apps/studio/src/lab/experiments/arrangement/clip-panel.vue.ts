@@ -3,14 +3,9 @@ import { iconVNode } from "@audio-ui/icons/vue";
 import { h, onScopeDispose, ref, type VNode } from "vue";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
 import { Waveform } from "@/components/audio-ui/waveform/vue";
-import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
-import {
-  CLIP_EDGE_LABELS,
-  clipNotesWear,
-  clipSoundWear,
-  editorPropsOf,
-  placeIn,
-} from "@/lab/experiments/arrangement/clip-sound";
+import type { ClipEditor } from "@/lib/clip-editor";
+import { clipNotesWear, clipSoundWear } from "@/lab/experiments/arrangement/clip-sound";
+import { CLIP_EDGE_LABELS, editorPropsOf, placeIn } from "@/lib/clip-editor";
 import {
   editorControlVue,
   editorFootVue,
@@ -39,13 +34,13 @@ import {
   loopFromRegion,
   seekInClip,
   trimFromRegion,
-} from "@/models/arrangement/clip-panel";
-import type { ClipView } from "@/models/clip-view";
-import type { Clips } from "@/models/clips";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
-import type { Sequence } from "@/models/sequence";
-import type { Sources } from "@/models/sources";
-import type { Transport } from "@/models/transport";
+} from "@/lib/models/arrangement/clip-panel";
+import type { ClipView } from "@/lib/models/clip-view";
+import type { Clips } from "@/lib/models/clips";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/arrangement/note-bar";
+import type { Sequence } from "@/lib/models/sequence";
+import type { Sources } from "@/lib/models/sources";
+import type { Transport } from "@/lib/models/transport";
 
 /** What the clip view is made of. */
 interface Models {

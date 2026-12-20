@@ -1,12 +1,12 @@
 import { h, onScopeDispose, shallowRef, type VNode } from "vue";
 import { PianoRoll } from "@/components/audio-ui/piano-roll/vue";
 import type { PositionSource } from "@/components/audio-ui/timeline/core";
-import { timelineParts } from "@/components/audio-ui/timeline/react";
+import { timelineParts } from "@/lab/look/timeline";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
 import { cn } from "@/lib/utils";
-import type { NoteEditor } from "@/models/note-editor";
-import { bindNoteRows } from "@/models/note-editor/rows";
-import { useSequence } from "@/models/vue";
+import type { NoteEditor } from "@/lib/models/note-editor";
+import { bindNoteRows } from "@/lib/models/note-editor/rows";
+import { useSequence } from "@/lib/models/vue";
 
 /** A bar is four beats: the grid is firmer there. */
 const BEATS_PER_BAR = 4;

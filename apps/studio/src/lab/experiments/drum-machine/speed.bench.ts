@@ -26,7 +26,7 @@ import {
   followPadSounds,
 } from "@/lab/experiments/drum-machine/drum-machine.sound";
 import { installStandInAudio, perCall } from "@/lab/experiments/stand-in-audio";
-import { createStepPlayer } from "@/models/player/steps";
+import { createStepPlayer } from "@/lib/models/player/steps";
 
 installStandInAudio();
 

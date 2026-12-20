@@ -2,7 +2,7 @@ import type {
   WaveformEdit,
   WaveformGuide,
 } from "@/components/audio-ui/waveform/core";
-import { guidesOf, peakIn } from "@/components/audio-ui/waveform/core/guides";
+import { guidesOf, peakIn } from "@/components/audio-ui/waveform/guides";
 import type { Edits } from "@/lab/experiments/audio-editor/audio-editor.edits";
 import type { Audio } from "@/lab/experiments/audio-editor/audio-editor.sound";
 

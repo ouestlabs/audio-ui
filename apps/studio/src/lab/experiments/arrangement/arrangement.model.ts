@@ -1,5 +1,5 @@
 import type { ParameterDescriptor } from "@/lib/engine/device";
-import type { Item, SequenceSpec } from "@/models/sequence";
+import type { Item, SequenceSpec } from "@/lib/models/sequence";
 
 /** Eight bars of 4/4 on three tracks, on a grid of beats. */
 export const ARRANGEMENT: SequenceSpec = {
@@ -163,4 +163,9 @@ export const MARKERS = [
   { at: 0, name: "Intro" },
   { at: 8, name: "Verse" },
   { at: 16, name: "Chorus" },
+] as const;
+
+/** The offsets of a recording the bench offers, in milliseconds: 0 first, its default. */
+export const RECORD_OFFSETS = [
+  0, -50, -40, -30, -20, -15, -10, -5, 5, 10, 15, 20, 30, 40, 50,
 ] as const;

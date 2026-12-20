@@ -7,7 +7,7 @@ import {
 } from "@/lab/experiments/instrument/instrument.model";
 import { choiceOn, chosen, nameOfSetting } from "@/lab/lib/search";
 import type { Settings } from "@/lab/types";
-import { INIT_PRESET } from "@/models/device/presets";
+import { INIT_PRESET } from "@/lib/models/device/presets";
 
 /** A dash and the letter after it, in an instrument's id. */
 const DASHED = /-(\w)/g;
@@ -49,7 +49,7 @@ await midi.connect();
 bindMidiKeys(midi, { ${when(device, `device: ${JSON.stringify(device)}, `)}hold, trigger: keys });
 `,
     imports: `
-import { bindMidiKeys } from "@/models/trigger/midi-keys";
+import { bindMidiKeys } from "@/lib/models/trigger/midi-keys";
 import { createMidiInput } from "@/lib/engine/midi";`,
   };
 }
@@ -199,26 +199,26 @@ function modelImportsOf(settings: Settings, chosenOne: Chosen) {
     `
 import { biquadResponse } from "@/lib/engine/analysis";`
   )}
-import { createModelAgent } from "@/models/agent";
-import { createDeviceControls } from "@/models/device";${when(
+import { createModelAgent } from "@/lib/models/agent";
+import { createDeviceControls } from "@/lib/models/device";${when(
     drawn,
     `
-import { createDeviceEnvelope } from "@/models/device/envelope";`
+import { createDeviceEnvelope } from "@/lib/models/device/envelope";`
   )}${when(
     presets,
     `
-import { createDevicePresets } from "@/models/device/presets";`
+import { createDevicePresets } from "@/lib/models/device/presets";`
   )}
-import { createModelHistory } from "@/models/history";
-import { createParameter${when(viewed && !web, ", type Parameter")} } from "@/models/parameter";
-import { createLevels } from "@/models/signal/levels";
-import { createTrigger } from "@/models/trigger";${when(
+import { createModelHistory } from "@/lib/models/history";
+import { createParameter${when(viewed && !web, ", type Parameter")} } from "@/lib/models/parameter";
+import { createLevels } from "@/lib/models/signal/levels";
+import { createTrigger } from "@/lib/models/trigger";${when(
     viewed,
     `
-import { bindComputerKeys } from "@/models/trigger/computer-keys";`
+import { bindComputerKeys } from "@/lib/models/trigger/computer-keys";`
   )}${midiCodeOf(settings).imports}
-import { sayNotes } from "@/models/trigger/said";
-import { bindSustain } from "@/models/trigger/sustain";`;
+import { sayNotes } from "@/lib/models/trigger/said";
+import { bindSustain } from "@/lib/models/trigger/sustain";`;
 }
 
 /** The instrument as an app would write it for these settings: its keys, the instrument's controls and presets, its bar, its sound and its views. */
@@ -361,13 +361,13 @@ function reactCode(chosenOne: Chosen, head: string, models: string) {
           ))}`;
   return `import { createAgent } from "@ui-sdk/react/agent";
 import { useEffect, useRef${when(presets, ", useSyncExternalStore")} } from "react";
-${when(poly, 'import { Envelope } from "@/components/audio-ui/envelope/react";\n')}${when(drawbars, 'import { Fader } from "@/components/audio-ui/fader/react";\n')}import { Knob } from "@/components/audio-ui/knob/react";
-import { Meter } from "@/components/audio-ui/meter/react";
+${when(poly, 'import { Envelope } from "@/components/audio-ui/envelope";\n')}${when(drawbars, 'import { Fader } from "@/components/audio-ui/fader";\n')}import { Knob } from "@/components/audio-ui/knob";
+import { Meter } from "@/components/audio-ui/meter";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
-import { Piano } from "@/components/audio-ui/piano/react";
-${when(poly, 'import { PlotPrimitive } from "@/components/audio-ui/plot/react";\nimport { XYPad } from "@/components/audio-ui/xypad/react";\n')}import { Toggle } from "@/components/ui/toggle";
+import { Piano } from "@/components/audio-ui/piano";
+${when(poly, 'import { PlotPrimitive } from "@/components/audio-ui/plot";\nimport { XYPad } from "@/components/audio-ui/xypad";\n')}import { Toggle } from "@/components/ui/toggle";
 ${models}
-import { ${hooks.join(", ")} } from "@/models/react";
+import { ${hooks.join(", ")} } from "@/lib/models/react";
 
 ${head}${when(
   poly,
@@ -486,7 +486,7 @@ ${elements.map((name) => `import "@/components/audio-ui/${name}/web";`).join("\n
 import { createAgent } from "@ui-sdk/web/agent";
 import { parameterField } from "@/components/audio-ui/parameter-field/web";
 ${models}
-import { ${binds.join(", ")} } from "@/models/web";
+import { ${binds.join(", ")} } from "@/lib/models/web";
 
 ${head}${when(
   chosenOne.presets,

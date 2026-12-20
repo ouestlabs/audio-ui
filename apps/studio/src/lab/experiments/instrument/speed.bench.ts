@@ -21,7 +21,7 @@ import {
 } from "@/lab/experiments/instrument/instrument.model";
 import { createInstrumentSound } from "@/lab/experiments/instrument/instrument.sound";
 import { installStandInAudio, perCall } from "@/lab/experiments/stand-in-audio";
-import { createLevels } from "@/models/signal/levels";
+import { createLevels } from "@/lib/models/signal/levels";
 
 const NOTES = 16;
 const FRAME_SAMPLES = 2048;

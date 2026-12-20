@@ -21,7 +21,7 @@ import {
   stringMachineDevice,
 } from "@/components/audio-ui/devices/string-machine/device";
 import { tapeKeysDevice } from "@/components/audio-ui/devices/tape-keys/device";
-import type { KeysInstrumentId } from "@/lab/experiments/arrangement/keys-instrument";
+import type { KeysInstrumentId } from "@/lib/keys-instrument";
 import { biquadResponse } from "@/lib/engine/analysis";
 import type {
   ChoiceParameter,
@@ -31,29 +31,29 @@ import type {
   ParameterDescriptor,
   ToggleParameter,
 } from "@/lib/engine/device";
-import { createDeviceControls, type DeviceControls } from "@/models/device";
+import { createDeviceControls, type DeviceControls } from "@/lib/models/device";
 import {
   createDeviceEnvelope,
   type DeviceEnvelope,
-} from "@/models/device/envelope";
+} from "@/lib/models/device/envelope";
 import {
   createDevicePresets,
   type DevicePreset,
   type DevicePresets,
   INIT_PRESET,
-} from "@/models/device/presets";
-import { createModelHistory, type ModelHistory } from "@/models/history";
+} from "@/lib/models/device/presets";
+import { createModelHistory, type ModelHistory } from "@/lib/models/history";
 import {
   createParameter,
   followChoice,
   type Parameter,
-} from "@/models/parameter";
+} from "@/lib/models/parameter";
 import {
   createTrigger,
   type NoteTriggerSpec,
   type Trigger,
-} from "@/models/trigger";
-import { COMPUTER_KEY_MOVES, letterOf } from "@/models/trigger/computer-keys";
+} from "@/lib/models/trigger";
+import { COMPUTER_KEY_MOVES, letterOf } from "@/lib/models/trigger/computer-keys";
 
 /** What any instrument's controls make for its engine. */
 type InstrumentState = DeviceState<readonly ParameterDescriptor[]>;

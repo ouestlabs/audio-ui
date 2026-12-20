@@ -2,6 +2,7 @@ export {
   type AutoWarp,
   autoWarp,
   detectTransients,
+  detectTransientsPaced,
   type TempoEstimate,
 } from "./beat";
 export {
@@ -31,6 +32,7 @@ export {
   type LoudnessMeter,
   loudnessGain,
   measureLoudness,
+  measureTruePeak,
 } from "./loudness";
 export { type FoundNote, findNotes } from "./notes";
 export {
@@ -56,7 +58,11 @@ export {
   reportSound,
   type SoundReport,
 } from "./report";
-export { detectSilences, type SilenceOptions } from "./silence";
+export {
+  detectSilences,
+  type SilenceBlocks,
+  type SilenceOptions,
+} from "./silence";
 export {
   SPECTRA_SIZE,
   type Spectra,
@@ -72,10 +78,19 @@ export {
 } from "./spectrum";
 export { stereoCorrelation } from "./stereo";
 export {
+  BAND_SPLIT,
   type BandShares,
   type Bands,
   bandShares,
   createBandSplit,
+  createSpectralStretches,
+  measureSpectrum,
+  measureStretch,
+  octavePlace,
+  SPECTRUM_SIZE,
+  type SpectralMeasure,
+  type SpectralStretch,
   type SplitBands,
   splitBands,
 } from "./tint";
+export { WEIGHED_LEAF, weighedLeaves } from "./weighting";

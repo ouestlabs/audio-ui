@@ -82,10 +82,10 @@ function streamSamplers(
               index -
               page * pageFrames;
             return cubic(
-              samples[base - 1],
-              samples[base],
-              samples[base + 1],
-              samples[base + 2],
+              samples[base - 1] as number,
+              samples[base] as number,
+              samples[base + 1] as number,
+              samples[base + 2] as number,
               at - index
             );
           }
@@ -254,7 +254,7 @@ function alignedAt(
     let sum = 0;
     for (let point = 0; point < COMPARE_POINTS; point += 1) {
       sum +=
-        comparing[point] *
+        (comparing[point] as number) *
         nearest(here + shift + (point * spacing - hop) * step);
     }
     return sum;
@@ -314,9 +314,9 @@ function renderStretchedClip(
     ? lookAheadShare(clip) * hop
     : Number.POSITIVE_INFINITY;
   const add = (out: number, l: number, r: number, gain: number) => {
-    outLeft[out] += l * gain;
+    outLeft[out] = (outLeft[out] as number) + l * gain;
     if (outRight) {
-      outRight[out] += r * gain;
+      outRight[out] = (outRight[out] as number) + r * gain;
     }
   };
   let grain = -1;
@@ -415,9 +415,10 @@ function renderClip(
       const index = at + frame - position;
       const gain = gainAt(clip, frame);
       const source = locate(read);
-      outLeft[index] += sample(left, source) * gain;
+      outLeft[index] = (outLeft[index] as number) + sample(left, source) * gain;
       if (outRight) {
-        outRight[index] += sample(right, source) * gain;
+        outRight[index] =
+          (outRight[index] as number) + sample(right, source) * gain;
       }
     }
   }
@@ -466,9 +467,9 @@ function renderStreamedClip(
     if (!Number.isNaN(source)) {
       const index = at + frame - position;
       const gain = gainAt(clip, frame);
-      outLeft[index] += left(source) * gain;
+      outLeft[index] = (outLeft[index] as number) + left(source) * gain;
       if (outRight) {
-        outRight[index] += right(source) * gain;
+        outRight[index] = (outRight[index] as number) + right(source) * gain;
       }
     }
   }
@@ -551,7 +552,7 @@ export class TrackRenderer {
     const index = this.queue.findIndex((queued) => queued.at >= state.at);
     if (index === -1) {
       this.queue.push(state);
-    } else if (this.queue[index].at === state.at) {
+    } else if ((this.queue[index] as PlaybackState).at === state.at) {
       this.queue[index] = state;
     } else {
       this.queue.splice(index, 0, state);
@@ -635,7 +636,9 @@ export class TrackRenderer {
         continue;
       }
       for (let index = at; index < at + length; index += 1) {
-        buffer[index] += scratch[index] * ramp(frame + index);
+        buffer[index] =
+          (buffer[index] as number) +
+          (scratch[index] as number) * ramp(frame + index);
       }
     }
   }

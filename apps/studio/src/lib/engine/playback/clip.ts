@@ -212,14 +212,17 @@ export function createWarpReader(
       return target - first.target + first.source;
     }
     const last = markers.length - 2;
-    while (index > 0 && target < markers[index].target) {
+    while (index > 0 && target < (markers[index] as WarpMarker).target) {
       index -= 1;
     }
-    while (index < last && target >= markers[index + 1].target) {
+    while (
+      index < last &&
+      target >= (markers[index + 1] as WarpMarker).target
+    ) {
       index += 1;
     }
-    const a = markers[index];
-    const b = markers[index + 1];
+    const a = markers[index] as WarpMarker;
+    const b = markers[index + 1] as WarpMarker;
     return (
       a.source +
       ((target - a.target) * (b.source - a.source)) / (b.target - a.target)

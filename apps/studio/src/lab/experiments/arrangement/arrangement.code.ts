@@ -35,11 +35,11 @@ export function arrangementCode(settings: Settings) {
     </Timeline>
   );`;
   return `import { createAgent } from "@ui-sdk/react/agent";
-import { createModelAgent } from "@/models/agent";
-import { useSequence, useTransport } from "@/models/react";
-import { createSequence } from "@/models/sequence";
-import { createTracks } from "@/models/tracks";
-import { createTransport } from "@/models/transport";
+import { createModelAgent } from "@/lib/models/agent";
+import { useSequence, useTransport } from "@/lib/models/react";
+import { createSequence } from "@/lib/models/sequence";
+import { createTracks } from "@/lib/models/tracks";
+import { createTransport } from "@/lib/models/transport";
 
 const arrangement = createSequence(
   {

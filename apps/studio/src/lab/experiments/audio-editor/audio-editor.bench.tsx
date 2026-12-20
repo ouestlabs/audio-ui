@@ -11,7 +11,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { TransportLoop } from "@/components/audio-ui/transport/core";
-import { Transport } from "@/components/audio-ui/transport/react";
+import { Transport } from "@/components/audio-ui/transport";
 import {
   VIEW_KINDS,
   type WaveformFrameLook,
@@ -20,12 +20,12 @@ import {
   type WaveformViewKind,
   type WaveformWaveLook,
 } from "@/components/audio-ui/waveform/core";
-import { FREQUENCY_SCALES } from "@/components/audio-ui/waveform/core/frequencies";
+import { FREQUENCY_SCALES } from "@/components/audio-ui/waveform/frequencies";
 import {
   Waveform,
   WaveformRegion,
   WaveformRegionHandle,
-} from "@/components/audio-ui/waveform/react";
+} from "@/components/audio-ui/waveform";
 import { Button } from "@/components/ui/button";
 import { getAgent } from "@/lab/agent/bridge";
 import { cuesBy } from "@/lab/experiments/audio-editor/audio-editor.edits";
@@ -65,7 +65,7 @@ import {
 } from "@/lab/experiments/audio-editor/audio-editor.sound";
 import { choose, chosen } from "@/lab/lib/search";
 import type { BenchProps } from "@/lab/types";
-import { positionOf } from "@/models/player";
+import { positionOf } from "@/lib/models/player";
 
 /** Whether an edit is heard while it is made. */
 const AUDITIONS = ["on", "off"] as const;

@@ -1,3 +1,4 @@
+import { webAudio } from "@/lib/web-audio";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
 import { getAgent } from "@/lab/agent/bridge";
 import {
@@ -5,41 +6,41 @@ import {
   createCodeNotes,
   createDeviceNotes,
   noteInputOf,
-} from "@/lab/experiments/arrangement/note-input";
-import { HistoryButtons } from "@/lab/experiments/history-buttons";
+} from "@/lib/note-input";
+import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
-import { NoteRoll } from "@/lab/experiments/note-roll";
+import { NoteRoll } from "@/components/audio-ui/note-roll";
 import {
   MELODY,
   MELODY_HEAD_CLASS,
   MELODY_TITLE_CLASS,
   PHRASE,
 } from "@/lab/experiments/piano-roll/piano-roll.model";
-import { createMelodyPlayer } from "@/lab/experiments/piano-roll/piano-roll.player";
-import { TransportBar } from "@/lab/experiments/transport-bar";
+import { createMelodyPlayer } from "@/lib/arrangement-player";
+import { TransportBar } from "@/components/audio-ui/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { createMidiInput } from "@/lib/engine/midi";
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/models/arrangement/transport-keys";
-import { createModelHistory } from "@/models/history";
-import { createMeter, type Meter } from "@/models/meter";
-import { createNoteEditor, type NoteEditor } from "@/models/note-editor";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
-import { bindRecordingNotes } from "@/models/note-editor/recording-notes";
+} from "@/lib/models/arrangement/transport-keys";
+import { createModelHistory } from "@/lib/models/history";
+import { createMeter, type Meter } from "@/lib/models/meter";
+import { createNoteEditor, type NoteEditor } from "@/lib/models/note-editor";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/arrangement/note-bar";
+import { bindRecordingNotes } from "@/lib/models/note-editor/recording-notes";
 import {
   createNoteRecording,
   type NoteEvent,
   type NoteRecording,
-} from "@/models/recording";
-import { createSequence } from "@/models/sequence";
-import { placesOf } from "@/models/time";
+} from "@/lib/models/recording";
+import { createSequence } from "@/lib/models/sequence";
+import { placesOf } from "@/lib/models/time";
 import {
   createTransport,
   positionSourceOf,
   type Transport,
-} from "@/models/transport";
+} from "@/lib/models/transport";
 
 /** Where the melody is, in bars of four beats, as an agent names a place: it ends with the melody. */
 const PLACES = {
@@ -132,7 +133,12 @@ export function PianoRollBench({ confirm, onChange, settings }: BenchProps) {
   }, [confirm]);
   // Heard through the arrangement's player, one MIDI track of the melody's notes; nothing rings on once the melody goes.
   useEffect(() => {
-    const player = createMelodyPlayer({ meter, notes: sequence, transport });
+    const player = createMelodyPlayer({
+      context: () => webAudio.getContext(),
+      meter,
+      notes: sequence,
+      transport,
+    });
     played.current = player.play;
     return () => {
       played.current = undefined;

@@ -4,8 +4,7 @@ import { stftAnalyse } from "@audio/stft";
  * A recording summed up as spectra, for a spectrogram drawn on the GPU that
  * does not hold the recording: a column every `hop` frames, each bin's level
  * from DC to Nyquist over windows of `size` frames, a byte each. This is the
- * form `gl-spectrogram` takes them in, and `LaneSamples.spectra` of
- * `@/webgl/lane`.
+ * form `gl-spectrogram` takes them in.
  */
 export interface Spectra {
   hop: number;

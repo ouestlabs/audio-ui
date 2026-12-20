@@ -5,7 +5,7 @@ import {
   createScriptModel,
   stepsOf,
 } from "@/lab/experiments/audio-editor/audio-editor.script";
-import { createModelAgent } from "@/models/agent";
+import { createModelAgent } from "@/lib/models/agent";
 
 const louder: WaveformEdit = {
   db: 3,

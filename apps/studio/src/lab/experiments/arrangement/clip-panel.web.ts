@@ -1,14 +1,9 @@
 import { glyphs } from "@audio-ui/icons";
 import "@/components/audio-ui/timeline/web";
 import "@/components/audio-ui/waveform/web";
-import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
-import {
-  bindEditorElement,
-  CLIP_EDGE_LABELS,
-  clipNotesWear,
-  clipSoundWear,
-  placeIn,
-} from "@/lab/experiments/arrangement/clip-sound";
+import type { ClipEditor } from "@/lib/clip-editor";
+import { bindEditorElement, clipNotesWear, clipSoundWear } from "@/lab/experiments/arrangement/clip-sound";
+import { CLIP_EDGE_LABELS, placeIn } from "@/lib/clip-editor";
 import {
   editorControlWeb,
   editorFootWeb,
@@ -37,14 +32,14 @@ import {
   loopFromRegion,
   seekInClip,
   trimFromRegion,
-} from "@/models/arrangement/clip-panel";
-import { glyphOf } from "@/models/arrangement/menu-parts";
-import type { ClipView } from "@/models/clip-view";
-import type { Clips } from "@/models/clips";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
-import type { Sequence } from "@/models/sequence";
-import type { Sources } from "@/models/sources";
-import type { Transport } from "@/models/transport";
+} from "@/lib/models/arrangement/clip-panel";
+import { glyphOf } from "@/lib/models/arrangement/menu-parts";
+import type { ClipView } from "@/lib/models/clip-view";
+import type { Clips } from "@/lib/models/clips";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/arrangement/note-bar";
+import type { Sequence } from "@/lib/models/sequence";
+import type { Sources } from "@/lib/models/sources";
+import type { Transport } from "@/lib/models/transport";
 
 /** What the details of an event of a part hold. */
 const detailOf = (event: Event) =>

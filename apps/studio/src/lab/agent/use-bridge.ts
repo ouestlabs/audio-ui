@@ -12,7 +12,7 @@ import { createApprovals, type Verdict } from "@/lab/agent/approvals";
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import type { Policy } from "@/lab/lib/search";
 import type { Query } from "@/lab/types";
-import { registerModelTools } from "@/models/agent";
+import { registerModelTools } from "@/lib/models/agent";
 
 /** One change to a component, as the journal shows it. */
 interface Change {

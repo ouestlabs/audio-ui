@@ -69,22 +69,22 @@ import {
   shortLabel,
 } from "@/lab/experiments/panel-look";
 import { cn } from "@/lib/utils";
-import type { DeviceEnvelope } from "@/models/device/envelope";
-import type { Parameter } from "@/models/parameter";
-import type { Levels } from "@/models/signal/levels";
+import type { DeviceEnvelope } from "@/lib/models/device/envelope";
+import type { Parameter } from "@/lib/models/parameter";
+import type { Levels } from "@/lib/models/signal/levels";
 import {
   bindComputerKeys,
   computerKeyLetters,
   keyboardLayout,
-} from "@/models/trigger/computer-keys";
-import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/models/view/fold";
+} from "@/lib/models/trigger/computer-keys";
+import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/lib/models/view/fold";
 import {
   bindEnvelope,
   bindParameter,
   bindToggle,
   bindTrigger,
   bindXY,
-} from "@/models/web";
+} from "@/lib/models/web";
 
 /** An element of `tag` with `classes`, holding `children`. */
 function tag(name: string, classes: string, children: (Node | string)[] = []) {

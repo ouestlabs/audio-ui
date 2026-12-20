@@ -38,7 +38,7 @@ import {
 import { detectTransients } from "@/lib/engine/analysis/beat";
 import { findNotes } from "@/lib/engine/analysis/notes";
 import { detectSilences } from "@/lib/engine/analysis/silence";
-import { createSilentPlayer, type Player, playerOf } from "@/models/player";
+import { createSilentPlayer, type Player, playerOf } from "@/lib/models/player";
 
 /** Where audio.js's elements are served from: `bun run audiojs:build` puts them in the bench's public folder, on its own origin, so their engine can start its worker. */
 const ELEMENTS = "/audiojs/elements/index.js";

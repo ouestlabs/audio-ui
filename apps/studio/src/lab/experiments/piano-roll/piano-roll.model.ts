@@ -1,4 +1,4 @@
-import type { Item, SequenceSpec } from "@/models/sequence";
+import type { Item, SequenceSpec } from "@/lib/models/sequence";
 
 /** Four bars of notes over five octaves, C2 to C7, on a grid of sixteenths. */
 export const MELODY: SequenceSpec = {

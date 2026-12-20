@@ -1,8 +1,8 @@
 import "@/components/audio-ui/knob/web";
 import "@/components/audio-ui/meter/web";
-import type { Parameter } from "@/models/parameter";
-import type { Levels } from "@/models/signal/levels";
-import { bindParameter } from "@/models/web";
+import type { Parameter } from "@/lib/models/parameter";
+import type { Levels } from "@/lib/models/signal/levels";
+import { bindParameter } from "@/lib/models/web";
 import {
   CONTROL_CLASS,
   CONTROL_LABEL_CLASS,

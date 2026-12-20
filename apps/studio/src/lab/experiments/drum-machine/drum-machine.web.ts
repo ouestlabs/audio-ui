@@ -36,20 +36,20 @@ import { transportBarElement } from "@/lab/experiments/transport-bar.web";
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/models/arrangement/transport-keys";
-import { bindRecordingSteps } from "@/models/sequence/recording-steps";
-import type { Levels } from "@/models/signal/levels";
+} from "@/lib/models/arrangement/transport-keys";
+import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
+import type { Levels } from "@/lib/models/signal/levels";
 import {
   bindPadKeys,
   keyboardLayout,
   padKeyLetters,
-} from "@/models/trigger/computer-keys";
+} from "@/lib/models/trigger/computer-keys";
 import {
   bindChoice,
   bindParameter,
   bindSequence,
   bindTrigger,
-} from "@/models/web";
+} from "@/lib/models/web";
 
 /** An element of `tag` with `classes`, holding `children`. */
 function tag(name: string, classes: string, children: (Node | string)[] = []) {

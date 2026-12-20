@@ -17,12 +17,12 @@ import {
 } from "@/lab/experiments/drum-machine/drum-machine.model";
 import type { Rack, RackChain } from "@/lib/arrangement";
 import { createMasterBus, type MasterBus } from "@/lib/master-bus";
-import type { Parameter } from "@/models/parameter";
-import { createStepPlayer } from "@/models/player/steps";
-import type { Sequence } from "@/models/sequence";
-import type { Levels } from "@/models/signal/levels";
-import type { Transport } from "@/models/transport";
-import type { TriggerEvent } from "@/models/trigger";
+import type { Parameter } from "@/lib/models/parameter";
+import { createStepPlayer } from "@/lib/models/player/steps";
+import type { Sequence } from "@/lib/models/sequence";
+import type { Levels } from "@/lib/models/signal/levels";
+import type { Transport } from "@/lib/models/transport";
+import type { TriggerEvent } from "@/lib/models/trigger";
 
 /** The level the kit plays at, under the bus's limiter. */
 const LEVEL = 0.8;

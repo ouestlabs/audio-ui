@@ -3,11 +3,11 @@ import "@/components/audio-ui/piano/web";
 import "@/components/audio-ui/piano-roll/web";
 import "@/components/audio-ui/timeline/web";
 import type { PositionSource } from "@/components/audio-ui/timeline/core";
-import { timelineParts } from "@/components/audio-ui/timeline/react";
+import { timelineParts } from "@/lab/look/timeline";
 import { cn } from "@/lib/utils";
-import type { NoteEditor } from "@/models/note-editor";
-import { bindNoteRows } from "@/models/note-editor/rows";
-import { bindSequence, bindTimeAxis } from "@/models/web";
+import type { NoteEditor } from "@/lib/models/note-editor";
+import { bindNoteRows } from "@/lib/models/note-editor/rows";
+import { bindSequence, bindTimeAxis } from "@/lib/models/web";
 
 /** A bar is four beats: the grid is firmer there. */
 const BEATS_PER_BAR = 4;

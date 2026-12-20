@@ -6,7 +6,7 @@ import {
   type WaveformMarker,
 } from "@/components/audio-ui/waveform/core";
 
-import { overOf } from "@/components/audio-ui/waveform/core/edits";
+import { overOf } from "@/components/audio-ui/waveform/edits";
 
 /** A time as a script has it: to the microsecond, finer than a sample. */
 const time = (seconds: number) => Number(seconds.toFixed(6));

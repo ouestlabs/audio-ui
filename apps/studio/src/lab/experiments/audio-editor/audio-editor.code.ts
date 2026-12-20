@@ -4,7 +4,7 @@ import type { Settings } from "@/lab/types";
 export function audioEditorCode(settings: Settings) {
   if (settings.web) {
     return `import "@/components/audio-ui/transport/web";
-import { playerOf } from "@/models/player";
+import { playerOf } from "@/lib/models/player";
 
 const sound = document.querySelector("audio-sound");
 const bar = document.createElement("audio-ui-transport");
@@ -15,7 +15,7 @@ document.body.append(bar);`;
   if (settings.vue) {
     return `<script setup lang="ts">
 import { Transport } from "@/components/audio-ui/transport/vue";
-import { playerOf } from "@/models/player";
+import { playerOf } from "@/lib/models/player";
 
 const player = playerOf(document.querySelector("audio-sound"));
 </script>
@@ -24,8 +24,8 @@ const player = playerOf(document.querySelector("audio-sound"));
   <Transport aria-label="Transport" :player="player" :tempo="120" />
 </template>`;
   }
-  return `import { Transport } from "@/components/audio-ui/transport/react";
-import { playerOf } from "@/models/player";
+  return `import { Transport } from "@/components/audio-ui/transport";
+import { playerOf } from "@/lib/models/player";
 
 const player = playerOf(document.querySelector("audio-sound"));
 

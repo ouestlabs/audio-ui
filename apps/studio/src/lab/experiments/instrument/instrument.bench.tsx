@@ -8,12 +8,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Envelope } from "@/components/audio-ui/envelope/react";
-import { Fader } from "@/components/audio-ui/fader/react";
+import { Envelope } from "@/components/audio-ui/envelope";
+import { Fader } from "@/components/audio-ui/fader";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
-import { PianoPrimitive, pianoParts } from "@/components/audio-ui/piano/react";
-import { PlotPrimitive } from "@/components/audio-ui/plot/react";
-import { XYPad } from "@/components/audio-ui/xypad/react";
+import { pianoParts } from "@/components/audio-ui/piano";
+import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
+import { Plot as PlotPrimitive } from "@/components/audio-ui/plot/react";
+import { XYPad } from "@/components/audio-ui/xypad";
 import { Button } from "@/components/ui/button";
 import {
   Menu,
@@ -30,7 +31,7 @@ import {
 } from "@/components/ui/popover";
 import { Toggle } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
-import { HistoryButtons } from "@/lab/experiments/history-buttons";
+import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import {
   ALL_PRESET_NAMES,
   BAR_ITEM_CLASS,
@@ -84,7 +85,7 @@ import {
   ChoiceControl,
   NumberControl,
   VolumeControl,
-} from "@/lab/experiments/panel-controls";
+} from "@/components/audio-ui/panel-controls";
 import {
   CONTROL_CLASS,
   CONTROL_LABEL_CLASS,
@@ -95,25 +96,25 @@ import { useMidiDevices } from "@/lab/experiments/use-midi-devices";
 import { choiceOn, choose, chosen } from "@/lab/lib/search";
 import type { BenchProps } from "@/lab/types";
 import { cn } from "@/lib/utils";
-import type { DeviceEnvelope } from "@/models/device/envelope";
-import { INIT_PRESET } from "@/models/device/presets";
-import type { Parameter } from "@/models/parameter";
+import type { DeviceEnvelope } from "@/lib/models/device/envelope";
+import { INIT_PRESET } from "@/lib/models/device/presets";
+import type { Parameter } from "@/lib/models/parameter";
 import {
   useEnvelope,
   useParameter,
   useToggle,
   useTrigger,
   useXY,
-} from "@/models/react";
-import { createLevels, type Levels } from "@/models/signal/levels";
+} from "@/lib/models/react";
+import { createLevels, type Levels } from "@/lib/models/signal/levels";
 import {
   bindComputerKeys,
   computerKeyLetters,
-} from "@/models/trigger/computer-keys";
-import { bindMidiKeys } from "@/models/trigger/midi-keys";
-import { sayNotes } from "@/models/trigger/said";
-import { bindSustain } from "@/models/trigger/sustain";
-import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/models/view/fold";
+} from "@/lib/models/trigger/computer-keys";
+import { bindMidiKeys } from "@/lib/models/trigger/midi-keys";
+import { sayNotes } from "@/lib/models/trigger/said";
+import { bindSustain } from "@/lib/models/trigger/sustain";
+import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/lib/models/view/fold";
 
 /** The instrument's preset by name, a star after it once a control moved since it was loaded. */
 function PresetName({ presets }: Pick<Synth, "presets">) {

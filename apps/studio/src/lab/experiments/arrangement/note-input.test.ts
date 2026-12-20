@@ -4,10 +4,10 @@ import {
   createCodeNotes,
   createDeviceNotes,
   noteInputOf,
-} from "@/lab/experiments/arrangement/note-input";
+} from "@/lib/note-input";
 import type { MidiInput, MidiMessage } from "@/lib/engine/midi";
-import type { NoteEvent } from "@/models/recording";
-import type { Track } from "@/models/tracks";
+import type { NoteEvent } from "@/lib/models/recording";
+import type { Track } from "@/lib/models/tracks";
 
 const ticks = (milliseconds = 60) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));

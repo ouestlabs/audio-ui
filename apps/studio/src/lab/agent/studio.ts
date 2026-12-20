@@ -1,7 +1,7 @@
 import type { ColorScheme } from "@ui-sdk/core";
 import type { FrameRate } from "@/lab/lib/frame-rate";
 import type { Framework } from "@/lab/lib/search";
-import type { Model, ModelCallResult, ModelChange } from "@/models/model";
+import type { Model, ModelCallResult, ModelChange } from "@/lib/models/model";
 
 const FRAMEWORKS: readonly Framework[] = ["react", "vue", "web"];
 const THEMES = ["system", "light", "dark"] as const;

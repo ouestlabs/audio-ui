@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { keyboardLayout } from "@/models/trigger/computer-keys";
+import { keyboardLayout } from "@/lib/models/trigger/computer-keys";
 
 /** The page's keyboard layout, once the browser tells it: the letter each key writes, by its place. */
 export function useKeyboardLayout() {

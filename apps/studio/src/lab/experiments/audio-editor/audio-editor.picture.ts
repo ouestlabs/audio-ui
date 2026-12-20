@@ -20,8 +20,8 @@ import {
   FRAME_LOOK,
   SPECTROGRAM_LOOK,
   WAVE_LOOK,
-} from "@/components/audio-ui/waveform/core/look";
-import { waveformParts } from "@/components/audio-ui/waveform/react";
+} from "@/components/audio-ui/waveform/look";
+import { waveformParts } from "@/components/audio-ui/waveform-parts";
 import { Waveform as VueWaveform } from "@/components/audio-ui/waveform/vue";
 import "@/components/audio-ui/waveform/web";
 import {
@@ -34,7 +34,7 @@ import {
   notesIn,
   type Sound,
 } from "@/lab/experiments/audio-editor/audio-editor.sound";
-import { type Player, positionOf } from "@/models/player";
+import { type Player, positionOf } from "@/lib/models/player";
 
 /** What the rows draw, how a spectrogram spaces its frequencies and how it is drawn. */
 export interface Look {

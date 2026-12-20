@@ -48,16 +48,16 @@ import { TransportBar } from "@/lab/experiments/transport-bar.vue";
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/models/arrangement/transport-keys";
-import type { Parameter } from "@/models/parameter";
-import { bindRecordingSteps } from "@/models/sequence/recording-steps";
-import type { Levels } from "@/models/signal/levels";
+} from "@/lib/models/arrangement/transport-keys";
+import type { Parameter } from "@/lib/models/parameter";
+import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
+import type { Levels } from "@/lib/models/signal/levels";
 import {
   bindPadKeys,
   keyboardLayout,
   padKeyLetters,
-} from "@/models/trigger/computer-keys";
-import { useChoice, useParameter, useSequence, useTrigger } from "@/models/vue";
+} from "@/lib/models/trigger/computer-keys";
+import { useChoice, useParameter, useSequence, useTrigger } from "@/lib/models/vue";
 
 /** The bar in Vue, as the React one is: the transport. Returns how to take it away. */
 export function mountDrumMachineBarVue(

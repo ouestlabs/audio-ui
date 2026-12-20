@@ -47,14 +47,27 @@ export interface MasterBus {
  * then the destination. Every source of a screen (synth voices, drum hits, a
  * device) connects to `input`, so one control governs the level and a loud
  * mix cannot clip the output. The limiter delays the sound by a few
- * milliseconds.
+ * milliseconds. With `limit: false` it is the volume alone, the sound
+ * passing as it is: what a mix whose meters show its peaks wants.
  */
 export function createMasterBus(
   ctx: BaseAudioContext,
-  volume: number
+  volume: number,
+  { limit = true }: { limit?: boolean } = {}
 ): MasterBus {
   const input = ctx.createGain();
   input.gain.value = volume;
+  const setVolume = (next: number) =>
+    input.gain.setTargetAtTime(next, ctx.currentTime, VOLUME_RAMP_SECONDS);
+  if (!limit) {
+    input.connect(ctx.destination);
+    return {
+      dispose: () => input.disconnect(),
+      input,
+      setVolume,
+      settledAt: ctx.currentTime,
+    };
+  }
   const limiter = ctx.createDynamicsCompressor();
   limiter.attack.value = LIMITER.attack;
   limiter.knee.value = LIMITER.knee;
@@ -73,8 +86,7 @@ export function createMasterBus(
       trim.disconnect();
     },
     input,
-    setVolume: (next) =>
-      input.gain.setTargetAtTime(next, ctx.currentTime, VOLUME_RAMP_SECONDS),
+    setVolume,
     settledAt,
   };
 }

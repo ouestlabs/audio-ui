@@ -1,3 +1,4 @@
+import { webAudio } from "@/lib/web-audio";
 import { glyphs } from "@audio-ui/icons";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
@@ -14,8 +15,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { PianoRollStrip } from "@/components/audio-ui/piano-roll/react";
-import type { TimelineWindow } from "@/components/audio-ui/timeline/core/window";
+import { PianoRollStrip } from "@/components/audio-ui/piano-roll";
+import type { TimelineWindow } from "@/components/audio-ui/timeline/window";
 import {
   Timeline,
   TimelineClip,
@@ -36,12 +37,12 @@ import {
   TimelineTrackResizeHandle,
   TimelineTrackScrollbar,
   TimelineViewport,
-} from "@/components/audio-ui/timeline/react";
+} from "@/components/audio-ui/timeline";
 import {
   Waveform,
   WaveformRegion,
   WaveformRegionHandle,
-} from "@/components/audio-ui/waveform/react";
+} from "@/components/audio-ui/waveform";
 import { toggleVariants } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import {
@@ -63,42 +64,36 @@ import {
   POINTS,
   ROOM,
   TAKES,
+  RECORD_OFFSETS,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { benchSources } from "@/lab/experiments/arrangement/arrangement.sounds";
 import {
   type ArrangementPlayer,
   createArrangementPlayer,
-} from "@/lab/experiments/arrangement/arrangement-player";
+} from "@/lib/arrangement-player";
 import {
   type ClipEditor,
-  createAudioJsEngine,
   createClipEditor,
-} from "@/lab/experiments/arrangement/clip-editor";
-import {
-  CLIP_EDGE_LABELS,
-  clipSoundWear,
-  editorPropsOf,
-  placeIn,
-} from "@/lab/experiments/arrangement/clip-sound";
+  createSoundEngine,
+  type SoundNames,
+} from "@/lib/clip-editor";
+import { clipSoundWear } from "@/lab/experiments/arrangement/clip-sound";
+import { CLIP_EDGE_LABELS, editorPropsOf, placeIn } from "@/lib/clip-editor";
 import {
   DEFAULT_KEYS_INSTRUMENT,
   KEYS_INSTRUMENT_CHOICES,
-} from "@/lab/experiments/arrangement/keys-instrument";
+} from "@/lib/keys-instrument";
 import {
   bindMonitor,
   createCodeNotes,
   createDeviceNotes,
   noteInputOf,
-} from "@/lab/experiments/arrangement/note-input";
-import {
-  createMicInput,
-  createToneInput,
-  RECORD_OFFSETS,
-} from "@/lab/experiments/arrangement/record-input";
-import { HistoryButtons } from "@/lab/experiments/history-buttons";
+} from "@/lib/note-input";
+import { createMicInput, createToneInput } from "@/lib/record-input";
+import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import { Mounted } from "@/lab/experiments/mounted";
-import { NoteRoll } from "@/lab/experiments/note-roll";
-import { TransportBar } from "@/lab/experiments/transport-bar";
+import { NoteRoll } from "@/components/audio-ui/note-roll";
+import { TransportBar } from "@/components/audio-ui/transport-bar";
 import type { BenchProps } from "@/lab/types";
 import { createMidiInput } from "@/lib/engine/midi";
 import { cn } from "@/lib/utils";
@@ -107,7 +102,7 @@ import {
   createArrangementHandlers,
   keyOnMarker,
   markerOnLane,
-} from "@/models/arrangement";
+} from "@/lib/models/arrangement";
 import {
   AUTOMATION_HEADER_CLASS,
   AUTOMATION_LANE_CLASS,
@@ -119,19 +114,19 @@ import {
   automationAfter,
   automationToggle,
   bindAutomation,
-} from "@/models/arrangement/automation-lane";
+} from "@/lib/models/arrangement/automation-lane";
 import {
   bindClipContent,
   CLIP_CONTENT_CLASS,
   CLIP_TURNS_CLASS,
-} from "@/models/arrangement/clip-content";
-import { snapPointsOf } from "@/models/arrangement/clip-drag";
-import { bindClips } from "@/models/arrangement/clip-gestures";
+} from "@/lib/models/arrangement/clip-content";
+import { snapPointsOf } from "@/lib/models/clips/clip-drag";
+import { bindClips } from "@/lib/models/arrangement/clip-gestures";
 import {
   CLIP_LOOK_CLASS,
   clipLook,
   reachesOf,
-} from "@/models/arrangement/clip-look";
+} from "@/lib/models/arrangement/clip-look";
 import {
   bindClipView,
   CLIP_BRACE_CLASS,
@@ -159,21 +154,21 @@ import {
   loopFromRegion,
   seekInClip,
   trimFromRegion,
-} from "@/models/arrangement/clip-panel";
+} from "@/lib/models/arrangement/clip-panel";
 import {
   HEAD_CORNER_CLASS,
   LOOP_CLASS,
   LOOP_OFF_CLASS,
   METER_START_CLASS,
   nameField,
-} from "@/models/arrangement/gestures";
-import { bindGrid } from "@/models/arrangement/grid-menu";
-import { bindLocators } from "@/models/arrangement/locators";
-import { bindMeterLane } from "@/models/arrangement/meter-lane";
-import { arrangementPictureOf } from "@/models/arrangement/picture";
-import { timeMapOf } from "@/models/arrangement/playback";
-import { bindRecordingTake } from "@/models/arrangement/recording-take";
-import { bindSelection } from "@/models/arrangement/selection-gestures";
+} from "@/lib/models/arrangement/gestures";
+import { bindGrid } from "@/lib/models/arrangement/grid-menu";
+import { bindLocators } from "@/lib/models/arrangement/locators";
+import { bindMeterLane } from "@/lib/models/arrangement/meter-lane";
+import { arrangementPictureOf } from "@/lib/models/arrangement/picture";
+import { timeMapOf } from "@/lib/models/player/playback";
+import { bindRecordingTake } from "@/lib/models/arrangement/recording-take";
+import { bindSelection } from "@/lib/models/arrangement/selection-gestures";
 import {
   AUDITION_CLASS,
   auditionToggle,
@@ -183,7 +178,7 @@ import {
   TAKE_ROW_CLASS,
   TAKES_TOGGLE_CLASS,
   takesToggle,
-} from "@/models/arrangement/take-gestures";
+} from "@/lib/models/arrangement/take-gestures";
 import {
   bindTracks,
   clipColorOn,
@@ -196,43 +191,43 @@ import {
   trackKindLabel,
   trackLook,
   UNDER_TRACKS_CLASS,
-} from "@/models/arrangement/track-gestures";
+} from "@/lib/models/arrangement/track-gestures";
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/models/arrangement/transport-keys";
-import { bindViewKeys } from "@/models/arrangement/view-keys";
+} from "@/lib/models/arrangement/transport-keys";
+import { bindViewKeys } from "@/lib/models/arrangement/view-keys";
 import {
   type Automation,
   type AutomationLane,
   createAutomation,
-} from "@/models/automation";
-import { createTimeAxis, type TimeAxis } from "@/models/axis";
-import { type ClipView, createClipView } from "@/models/clip-view";
-import { createClipboard } from "@/models/clipboard";
-import { type Clips, createClips } from "@/models/clips";
-import { createGrid, type GridModel } from "@/models/grid";
-import { createModelHistory } from "@/models/history";
-import { createMarkers, type Marker, type Markers } from "@/models/markers";
-import { createMeter, lengthenTo, type Meter } from "@/models/meter";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/note-editor/bar";
-import { createParameter } from "@/models/parameter";
+} from "@/lib/models/automation";
+import { createTimeAxis, type TimeAxis } from "@/lib/models/axis";
+import { type ClipView, createClipView } from "@/lib/models/clip-view";
+import { createClipboard } from "@/lib/models/clipboard";
+import { type Clips, createClips } from "@/lib/models/clips";
+import { createGrid, type GridModel } from "@/lib/models/grid";
+import { createModelHistory } from "@/lib/models/history";
+import { createMarkers, type Marker, type Markers } from "@/lib/models/markers";
+import { createMeter, lengthenTo, type Meter } from "@/lib/models/meter";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/arrangement/note-bar";
+import { createParameter } from "@/lib/models/parameter";
 import {
   useSequence,
   useTimeAxis,
   useTransport,
   useView,
-} from "@/models/react";
-import { createRecording, type Recording } from "@/models/recording";
-import { createSelection, type Selection } from "@/models/selection";
+} from "@/lib/models/react";
+import { createRecording, type Recording } from "@/lib/models/recording";
+import { createSelection, type Selection } from "@/lib/models/selection";
 import {
   createSequence,
   type Sequence,
   type tracksOf,
-} from "@/models/sequence";
-import { createSources, holdKinds, type Sources } from "@/models/sources";
-import { createTakes, type Takes } from "@/models/takes";
-import { createTimeCommands, type TimeCommands } from "@/models/time-commands";
+} from "@/lib/models/sequence";
+import { createSources, holdKinds, type Sources } from "@/lib/models/sources";
+import { createTakes, type Takes } from "@/lib/models/takes";
+import { createTimeCommands, type TimeCommands } from "@/lib/models/time-commands";
 import {
   createTracks,
   playedLane,
@@ -241,15 +236,15 @@ import {
   type Track as TrackState,
   type Tracks,
   takeLabel,
-} from "@/models/tracks";
+} from "@/lib/models/tracks";
 import {
   COUNT_IN_BARS,
   createTransport,
   type LoopModel,
   loopOf,
   type Transport,
-} from "@/models/transport";
-import { createView, type View } from "@/models/view";
+} from "@/lib/models/transport";
+import { createView, type View } from "@/lib/models/view";
 
 type Track = ReturnType<typeof tracksOf>[number];
 
@@ -1517,7 +1512,7 @@ export function ArrangementBench({
   // How a key of the clip view is heard, once the player is made after it.
   const played = useRef<ArrangementPlayer["monitor"]>(undefined);
   // The tracks, the sources and the history are made together: a duplicate, a delete or a clip's own notes is one step of it.
-  const { clipView, editor, history, sources, tracks } = useMemo(() => {
+  const { clipView, editor, history, names, sources, tracks } = useMemo(() => {
     const made = createModelHistory();
     const heard = createSources({
       batch: made.batch,
@@ -1564,9 +1559,12 @@ export function ArrangementBench({
       sources: heard,
     });
     // What edits the sound of the audio clip shown: an edit is a step of the same history.
+    // The sounds the scripts open by name: the editor fills it, the engine reads it.
+    const opened: SoundNames = {};
     const edits = createClipEditor({
       batch: made.batch,
       clipView: shows,
+      names: opened,
       sequence,
       sources: heard,
     });
@@ -1574,6 +1572,7 @@ export function ArrangementBench({
       clipView: shows,
       editor: edits,
       history: made,
+      names: opened,
       sources: heard,
       tracks: own,
     };
@@ -1601,27 +1600,13 @@ export function ArrangementBench({
       tracks: tracks.get(),
       window: shown,
     });
-  // audio.js's engine makes and plays the clip's edits, its elements out of sight.
+  // audio.js's engine makes and plays the clip's edits.
   useEffect(() => {
-    const host = document.createElement("div");
-    host.hidden = true;
-    document.body.append(host);
-    let live = true;
-    createAudioJsEngine(host)
-      .then((engine) => {
-        if (live) {
-          editor.connect(engine);
-        } else {
-          engine?.remove();
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-      editor.connect(null);
-      host.remove();
-    };
-  }, [editor]);
+    editor.connect(
+      createSoundEngine({ context: () => webAudio.getContext(), sources: names })
+    );
+    return () => editor.connect(null);
+  }, [editor, names]);
   // A control moved writes while the transport records with the automation arm on: the recording is made later, a ref reads it.
   const recorded = useRef<Recording | null>(null);
   const automation = useMemo(
@@ -1703,7 +1688,7 @@ export function ArrangementBench({
   // What a recording takes in, as the settings say: the microphone, or a sound made in code.
   const inputs = useMemo(
     () => ({
-      mic: createMicInput(),
+      mic: createMicInput(() => webAudio.getContext()),
       tone: createToneInput(transport),
     }),
     [transport]
@@ -1785,6 +1770,9 @@ export function ArrangementBench({
   useEffect(() => {
     const made = createArrangementPlayer({
       automation,
+      context: () => webAudio.getContext(),
+      // The bench's tracks hold no device: none is installed for them.
+      devices: () => undefined,
       instrument: heard.current,
       meter,
       sequence,

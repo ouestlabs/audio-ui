@@ -1,4 +1,4 @@
-import { timelineParts } from "@/components/audio-ui/timeline/react";
+import { timelineParts } from "@/lab/look/timeline";
 import type {
   ScrubDetails,
   WaveformAudition,
@@ -11,17 +11,16 @@ import type {
   WaveformViewKind,
   WaveformWaveLook,
 } from "@/components/audio-ui/waveform/core";
-import { waveformParts } from "@/components/audio-ui/waveform/react";
-import type { ClipEditor } from "@/lab/experiments/arrangement/clip-editor";
+import { waveformParts } from "@/components/audio-ui/waveform-parts";
+import type { ClipEditor } from "@/lib/clip-editor";
 import { cn } from "@/lib/utils";
 import {
   CLIP_BRACE_CLASS,
   CLIP_BRACE_EDGE_CLASS,
   CLIP_BRACE_LANE_CLASS,
   CLIP_TRIM_CLASS,
-} from "@/models/arrangement/clip-panel";
-import { LOOP_CLASS } from "@/models/arrangement/gestures";
-import type { ClipView } from "@/models/clip-view";
+} from "@/lib/models/arrangement/clip-panel";
+import { LOOP_CLASS } from "@/lib/models/arrangement/gestures";
 
 /**
  * The stretch an audio clip plays, over the editor's waveform in the clip
@@ -48,45 +47,6 @@ export const clipNotesWear = {
   brace: cn(timelineParts["timeline-region"], LOOP_CLASS),
   trim: cn(timelineParts["timeline-region"], CLIP_TRIM_CLASS),
 };
-
-/** What its edges are called, to a person and to a screen reader. */
-export const CLIP_EDGE_LABELS = { end: "Clip end", start: "Clip start" };
-
-/** A moment of the clip's sound, in its seconds, said in bars and beats of its source, as the clip view says them. */
-export const placeIn =
-  (clipView: Pick<ClipView, "nameOf">, editor: Pick<ClipEditor, "sound">) =>
-  (time: number) =>
-    clipView.nameOf((time * (editor.sound()?.tempo ?? 60)) / 60);
-
-/**
- * What the editor's waveform takes from the clip editor, in React and in Vue
- * by the same names: how it draws the sound, and where its edits, what it
- * copies, the marks of an edit, the stretch heard and the moment scrubbed go.
- * It edits, selects and zooms as the transport's does.
- */
-export function editorPropsOf(editor: ClipEditor) {
-  return {
-    ...editor.look(),
-    editable: true,
-    onAudition: editor.audition,
-    onClipChange: editor.copied,
-    onEdit: (edit: WaveformEdit, details: { source: string }) => {
-      editor.ask(edit, details.source).catch(() => undefined);
-    },
-    onFrameLookChange: (frameLook: WaveformFrameLook) =>
-      editor.turn({ frameLook }),
-    onFrequencyScaleChange: (frequencyScale: WaveformFrequencyScale) =>
-      editor.turn({ frequencyScale }),
-    onGuidesChange: editor.guides.set,
-    onScrub: editor.scrub,
-    onSpectrogramLookChange: (spectrogramLook: WaveformSpectrogramLook) =>
-      editor.turn({ spectrogramLook }),
-    onViewChange: (view: WaveformViewKind) => editor.turn({ view }),
-    onWaveLookChange: (waveLook: WaveformWaveLook) => editor.turn({ waveLook }),
-    selectable: true,
-    zoomable: true,
-  };
-}
 
 /** The same for `audio-ui-waveform`: it edits, selects and zooms, its events go to the clip editor, and it draws as the editor says. Returns how to stop. */
 export function bindEditorElement(root: HTMLElement, editor: ClipEditor) {

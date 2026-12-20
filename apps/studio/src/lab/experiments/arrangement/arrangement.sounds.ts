@@ -1,5 +1,5 @@
-import type { Item } from "@/models/sequence";
-import type { ClipSource } from "@/models/sources";
+import type { Item } from "@/lib/models/sequence";
+import type { ClipSource } from "@/lib/models/sources";
 
 /** What the bench's sounds are made at: a sample rate light enough to make at load, and the song's tempo. */
 const RATE = 22_050;

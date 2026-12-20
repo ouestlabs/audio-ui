@@ -6,7 +6,7 @@ import {
   type LoopStore,
   TEMPO,
 } from "@/lab/experiments/audio-editor/audio-editor.loop";
-import type { Player } from "@/models/player";
+import type { Player } from "@/lib/models/player";
 
 /** What the transport's record button starts and stops: a take at the playhead, taken from the microphone. */
 export interface TransportRecord {
