@@ -5,9 +5,9 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { prepareAnnouncements } from "@ui-sdk/core";
+import { Preferences } from "@ui-sdk/react/preferences";
 import { type ReactNode, useEffect } from "react";
 import { SiteError, SiteNotFound } from "@/components/site-fallback";
-import { Preferences } from "@/components/ui/preferences";
 import { colorScheme } from "@/lib/site/color-scheme";
 import { focusTitle } from "@/lib/site/focus-title";
 import { HIGHLIGHT_CSS } from "@/lib/site/highlight";

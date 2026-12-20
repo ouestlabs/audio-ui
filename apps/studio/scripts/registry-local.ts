@@ -11,9 +11,9 @@
  * install writes it over the studio's, which is ahead of it: the studio's
  * versions are put back afterwards.
  *
- * The registry's ui components install at \`components/ui\`, where the
- * studio's own are (they come from ui-lab). Its own keep their place: the ones
- * the studio already has are put back, and the others stay.
+ * The registry's ui components are shadcn's, as `bun run ui:sync` writes
+ * them: an install brings the ones its items import, and those nothing in the
+ * studio imports go again.
  *
  * Once the fix is deployed, `bunx shadcn@latest add @audio-ui/<name>` from
  * production must write the same files.
@@ -50,31 +50,6 @@ async function sdkVersions(): Promise<Record<string, string>> {
   );
 }
 
-/** The text of each of the studio's ui components, by file name. */
-async function ownUi(): Promise<Map<string, string>> {
-  const files = await Array.fromAsync(new Bun.Glob("*.tsx").scan(UI));
-  return new Map(
-    await Promise.all(
-      files.map(
-        async (name) =>
-          [name, await Bun.file(`${UI}/${name}`).text()] as [string, string]
-      )
-    )
-  );
-}
-
-/** Gives the studio's own ui components back their text. */
-async function keepOwnUi(kept: Map<string, string>) {
-  await Promise.all(
-    [...kept].map(async ([name, text]) => {
-      const path = `${UI}/${name}`;
-      if ((await Bun.file(path).text()) !== text) {
-        await Bun.write(path, text);
-      }
-    })
-  );
-}
-
 /** The text of every source file of the app. */
 async function sourceTexts(): Promise<string[]> {
   const files = await Array.fromAsync(
@@ -86,7 +61,7 @@ async function sourceTexts(): Promise<string[]> {
 }
 
 /** Removes the ui components an install brought that nothing imports, until none is left. */
-async function dropUnusedUi(kept: Map<string, string>): Promise<void> {
+async function dropUnusedUi(kept: Set<string>): Promise<void> {
   const files = await Array.fromAsync(new Bun.Glob("*.tsx").scan(UI));
   const brought = files.filter((name) => !kept.has(name));
   const texts = await sourceTexts();
@@ -104,7 +79,7 @@ async function dropUnusedUi(kept: Map<string, string>): Promise<void> {
 }
 
 const pinned = await sdkVersions();
-const own = await ownUi();
+const own = new Set(await Array.fromAsync(new Bun.Glob("*.tsx").scan(UI)));
 const original = await Bun.file(CONFIG).text();
 if (!original.includes(DEPLOYED)) {
   console.error(`components.json does not name ${DEPLOYED}`);
@@ -129,7 +104,6 @@ try {
   server.stop(true);
 }
 
-await keepOwnUi(own);
 await dropUnusedUi(own);
 const manifest = await Bun.file(MANIFEST).json();
 Object.assign(manifest.dependencies, pinned);

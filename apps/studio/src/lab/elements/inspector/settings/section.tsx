@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
 import {
-  AccordionHeader,
+  AccordionContent,
   AccordionItem,
-  AccordionPanel,
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
@@ -20,20 +19,18 @@ export function Section({
 }) {
   return (
     <AccordionItem className="last:border-b" value={value}>
-      <AccordionHeader>
-        <AccordionTrigger className="cursor-pointer" variant="section">
-          <span className="flex-1">{title}</span>
-          {active > 0 ? (
-            <span className="rounded-sm bg-primary px-1 text-primary-foreground tabular-nums">
-              {active}
-              <span className="sr-only"> active</span>
-            </span>
-          ) : null}
-        </AccordionTrigger>
-      </AccordionHeader>
-      <AccordionPanel className="mx-0 *:flex *:flex-col *:gap-2 *:p-2">
+      <AccordionTrigger className="h-8 cursor-pointer items-center gap-2 rounded-none px-3 text-xs hover:bg-muted hover:no-underline focus-visible:ring-inset">
+        <span className="flex-1">{title}</span>
+        {active > 0 ? (
+          <span className="rounded-sm bg-primary px-1 text-primary-foreground tabular-nums">
+            {active}
+            <span className="sr-only"> active</span>
+          </span>
+        ) : null}
+      </AccordionTrigger>
+      <AccordionContent className="flex flex-col gap-2 p-2">
         {children}
-      </AccordionPanel>
+      </AccordionContent>
     </AccordionItem>
   );
 }

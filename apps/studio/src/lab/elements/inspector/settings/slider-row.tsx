@@ -1,3 +1,4 @@
+import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field";
 import {
   Slider,
   SliderControl,
@@ -6,10 +7,9 @@ import {
   SliderTrack,
   SliderValue,
 } from "@ui-sdk/react/slider";
+import { cn } from "cn";
 import { useCallback, useMemo } from "react";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { LABEL, ROW } from "@/lab/elements/inspector/settings/row";
-import { cx } from "@/lib/cx";
 
 /** A value as it is ordered: a word, like `auto`, before the numbers. */
 const orderOf = (value: string) => {
@@ -64,14 +64,14 @@ export function SliderRow({
   const under = at > 0 && at / last < CLEAR[0];
   return (
     <Field
-      className={cx(
+      className={cn(
         ROW,
         "group/row justify-between overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
       )}
       title={description}
     >
       <FieldLabel
-        className={cx(
+        className={cn(
           `${LABEL} pointer-events-none relative z-1 ps-1.5 transition-opacity`,
           under ? "group-has-data-dragging/row:opacity-0" : undefined
         )}

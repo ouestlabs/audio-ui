@@ -1,7 +1,7 @@
-import * as React from "react"
-import * as TabsPrimitive from "@ui-sdk/react/tabs"
-import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "cn"
+import * as TabsPrimitive from "@ui-sdk/react/tabs";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "cn";
+import type * as React from "react";
 
 function Tabs({
   className,
@@ -10,14 +10,14 @@ function Tabs({
 }: React.ComponentProps<typeof TabsPrimitive.Tabs>) {
   return (
     <TabsPrimitive.Tabs
-      orientation={orientation}
       className={cn(
         "group/tabs flex gap-2 data-horizontal:flex-col",
         className
       )}
+      orientation={orientation}
       {...props}
     />
-  )
+  );
 }
 
 const tabsListVariants = cva(
@@ -33,7 +33,7 @@ const tabsListVariants = cva(
       variant: "default",
     },
   }
-)
+);
 
 function TabsList({
   className,
@@ -43,11 +43,11 @@ function TabsList({
   VariantProps<typeof tabsListVariants>) {
   return (
     <TabsPrimitive.TabsList
-      data-variant={variant}
       className={cn(tabsListVariants({ variant }), className)}
+      data-variant={variant}
       {...props}
     />
-  )
+  );
 }
 
 function TabsTrigger({
@@ -65,7 +65,7 @@ function TabsTrigger({
       )}
       {...props}
     />
-  )
+  );
 }
 
 function TabsContent({
@@ -77,7 +77,7 @@ function TabsContent({
       className={cn("flex-1 text-xs/relaxed outline-none", className)}
       {...props}
     />
-  )
+  );
 }
 
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants }
+export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants };

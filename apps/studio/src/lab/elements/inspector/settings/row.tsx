@@ -1,6 +1,6 @@
+import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field";
+import { cn } from "cn";
 import type { ReactNode } from "react";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { cx } from "@/lib/cx";
 
 /** A setting's pill: a wash of the text colour, a hairline of a little more, a little more again under the pointer or the keys. The row is the control, as settings-panel's studio has it. */
 export const ROW =
@@ -25,8 +25,8 @@ export function Row({
   labelClassName?: string;
 }) {
   return (
-    <Field className={cx(ROW, className)} title={description}>
-      <FieldLabel className={cx(`${LABEL} leading-none`, labelClassName)}>
+    <Field className={cn(ROW, className)} title={description}>
+      <FieldLabel className={cn(`${LABEL} leading-none`, labelClassName)}>
         {label}
       </FieldLabel>
       <div className="ms-auto flex min-w-0 items-center">{children}</div>

@@ -35,6 +35,7 @@ bun run dev             # Start all apps
 bun run build:pkg       # Build the published package (icons)
 bun run lint:fix        # Auto-fix with Biome
 bun run changeset       # Describe a change to a published package
+bun run ui:sync         # Write every app's components/ui from shadcn's ui-sdk base
 ```
 
 From `apps/www/`:
@@ -64,7 +65,7 @@ bun test
 
 `registry/` holds the design system (`styles/`, `icons/`, `fonts.ts`, `themes.ts`, `config.ts`: started as a fork of shadcn/ui, now audio/ui's own, so edit it freely) and, in `bases/`, everything the registry publishes, **the contribution surface**.
 
-The registry is built on one shadcn **base**, ui-sdk (styles `ui-sdk-<style>`): a project on another base installs none of its items (`/r/styles/base-*` answers 404). `bases/` holds every item by kind, beside `lib/` and `primitives/` at the registry root, and a file imports another item by its path there (`@/registry/bases/audio-ui/elements/knob`), which the build rewrites to where it installs. The ui components are shadcn's, served as it publishes them (`@shadcn/<name>` in `registryDependencies`, imported as `@/components/ui/<name>`); a ui-sdk component shadcn does not publish is imported from `@ui-sdk/react/<name>` itself, with `@ui-sdk/core` and `@ui-sdk/react` in the item's `dependencies`, never re-exported as an item of ours. In this repo, `bun run ui:sync` writes `components/ui/` from shadcn's own source for the base, its `cn-*` classes left as they are, and shadcn's style sheets, `styles/style-<style>.css`, which resolve them on the page: the whole site takes the style and the menus the customizer picks. The style hooks of the audio components are `styles/audio/style-<style>.css`.
+The registry is built on one shadcn **base**, ui-sdk (styles `ui-sdk-<style>`): a project on another base installs none of its items (`/r/styles/base-*` answers 404). `bases/` holds every item by kind, beside `lib/` and `primitives/` at the registry root, and a file imports another item by its path there (`@/registry/bases/audio-ui/elements/knob`), which the build rewrites to where it installs. The ui components are shadcn's, served as it publishes them (`@shadcn/<name>` in `registryDependencies`, imported as `@/components/ui/<name>`); a ui-sdk component shadcn does not publish is imported from `@ui-sdk/react/<name>` itself, with `@ui-sdk/core` and `@ui-sdk/react` in the item's `dependencies`, never re-exported as an item of ours. In this repo, `bun run ui:sync` writes `components/ui/` from shadcn's own source for the base, its `cn-*` classes left as they are, and shadcn's style sheets, `styles/style-<style>.css`, which resolve them on the page: the whole site takes the style and the menus the customizer picks. The style hooks of the audio components are `styles/audio/style-<style>.css`. The other apps (`apps/studio`, `apps/lab`, `apps/daw`) take their `components/ui` from the same base, in their own style, as the CLI writes them: `bun run ui:sync` in an app runs `scripts/sync-ui.ts`, which installs the components the app imports and drops the others, and from the root it runs in every app and the site. Keep an app's own components out of its `components/ui`.
 
 ```
 registry/bases/

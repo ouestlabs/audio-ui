@@ -1,4 +1,4 @@
-import { numberInput, scrubArea } from "@/components/ui/number-input/web";
+import { numberInput, scrubArea } from "@/lab/look/number-input/web";
 
 /** How the parts of the field are drawn, beyond the number input's: its name, its unit, the strip a scrub starts on. The React field wears the same. */
 const parameterFieldParts = Object.freeze({

@@ -17,7 +17,7 @@ import {
   NumberInputControl,
   NumberInputGroup,
   NumberInputScrubArea,
-} from "@/components/ui/number-input/vue";
+} from "@/lab/look/number-input/vue";
 import { cn } from "@/lib/utils";
 
 /** How the parts of the field are drawn, beyond the number input's: its name, its unit, the strip a scrub starts on. The React and web fields wear the same. */

@@ -12,7 +12,6 @@ import {
   shallowRef,
 } from "vue";
 import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
-import { segmentedControlVariants } from "@/components/ui/segmented-control";
 import {
   FIELD_AREA_CLASS,
   GRID_AREA_CLASS,
@@ -44,6 +43,7 @@ import {
 } from "@/lab/experiments/panel-controls.vue";
 import { TransportBar } from "@/lab/experiments/transport-bar.vue";
 import { Pad, PadItem } from "@/lab/look/pad.vue";
+import { segmentedControlVariants } from "@/lab/look/segmented-control";
 import { Sequencer } from "@/lab/look/sequencer.vue";
 import {
   bindTransportKeys,

@@ -1,8 +1,10 @@
+import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
+import { cn } from "cn";
 import {
   type FocusEvent,
   type KeyboardEvent,
@@ -13,9 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { LABEL, ROW } from "@/lab/elements/inspector/settings/row";
-import { cx } from "@/lib/cx";
 
 /** How far a press goes before it is a drag, in pixels. */
 const SLOP = 4;
@@ -142,7 +142,7 @@ export function OpeningRow({
   const chosen = options.find((option) => option.value === value);
   return (
     <Field
-      className={cx(
+      className={cn(
         ROW,
         "group/row cursor-pointer touch-pan-y select-none justify-between overflow-hidden has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
       )}
@@ -159,7 +159,7 @@ export function OpeningRow({
       title={description}
     >
       <FieldLabel
-        className={cx(
+        className={cn(
           LABEL,
           "pointer-events-none leading-none transition-[opacity,translate] duration-200 ease-out group-data-open/row:-translate-x-2 group-data-open/row:opacity-0 motion-reduce:transition-none"
         )}

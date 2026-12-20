@@ -411,7 +411,7 @@ function TrackRow({
           aria-expanded={!folded}
           aria-label={`Fold ${own.name}`}
           className={cn(
-            toggleVariants({ size: "sm", variant: "ghost" }),
+            toggleVariants({ size: "sm" }),
             FOLD_CLASS,
             "size-6 min-w-6 px-0"
           )}
@@ -433,10 +433,7 @@ function TrackRow({
           <button
             aria-expanded={toggle.expanded}
             aria-label={toggle.label}
-            className={cn(
-              toggleVariants({ size: "sm", variant: "ghost" }),
-              TAKES_TOGGLE_CLASS
-            )}
+            className={cn(toggleVariants({ size: "sm" }), TAKES_TOGGLE_CLASS)}
             data-slot="toggle"
             data-take-action="toggle"
             type="button"
@@ -448,7 +445,7 @@ function TrackRow({
           aria-expanded={shown.expanded}
           aria-label={shown.label}
           className={cn(
-            toggleVariants({ size: "sm", variant: "ghost" }),
+            toggleVariants({ size: "sm" }),
             AUTOMATION_TOGGLE_CLASS
           )}
           data-automation-action="toggle"
@@ -675,7 +672,7 @@ function AutomationRow({
         <button
           aria-label="Re-enable automation"
           className={cn(
-            toggleVariants({ size: "sm", variant: "ghost" }),
+            toggleVariants({ size: "sm" }),
             AUTOMATION_REENABLE_CLASS
           )}
           data-automation-reenable=""

@@ -3,21 +3,8 @@ import { useCallback } from "react";
 import { CopyButton } from "@/components/code/copy-button";
 import { Hint } from "@/components/hint";
 import { Button } from "@/components/ui/button";
-import {
-  ScrollArea,
-  ScrollAreaContent,
-  ScrollAreaCorner,
-  ScrollAreaScrollbar,
-  ScrollAreaThumb,
-  ScrollAreaViewport,
-} from "@/components/ui/scroll-area";
-import {
-  Tabs,
-  TabsList,
-  TabsPanel,
-  TabsTab,
-  TabsTabIcon,
-} from "@/components/ui/tabs";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRunner } from "@/lab/elements/console/runner/context";
 import { History } from "@/lab/elements/console/runner/output/history";
 import { RunResult } from "@/lab/elements/console/runner/output/run-result";
@@ -43,18 +30,14 @@ export function Output() {
       value={output}
     >
       <TabsList aria-label="Output" className="m-1 shrink-0">
-        <TabsTab value="result">
-          <TabsTabIcon>
-            <BracketsCurlyIcon weight="fill" />
-          </TabsTabIcon>
+        <TabsTrigger value="result">
+          <BracketsCurlyIcon aria-hidden weight="fill" />
           Result
-        </TabsTab>
-        <TabsTab value="history">
-          <TabsTabIcon>
-            <ClockIcon weight="fill" />
-          </TabsTabIcon>
+        </TabsTrigger>
+        <TabsTrigger value="history">
+          <ClockIcon aria-hidden weight="fill" />
           History ({runs.length})
-        </TabsTab>
+        </TabsTrigger>
       </TabsList>
       {output === "result" && shown !== null && !running ? (
         <CopyButton
@@ -77,29 +60,21 @@ export function Output() {
           </Button>
         </Hint>
       ) : null}
-      <TabsPanel
+      <TabsContent
         className="flex min-h-0 flex-col not-data-selected:hidden"
         keepMounted
         value="result"
       >
         <RunResult />
-      </TabsPanel>
-      <TabsPanel className="flex min-h-0 flex-col border-t" value="history">
+      </TabsContent>
+      <TabsContent className="flex min-h-0 flex-col border-t" value="history">
         <ScrollArea className="min-h-0 flex-1">
-          <ScrollAreaViewport aria-label="Runs" render={<section />}>
-            <ScrollAreaContent>
-              <History />
-            </ScrollAreaContent>
-          </ScrollAreaViewport>
-          <ScrollAreaScrollbar orientation="vertical">
-            <ScrollAreaThumb />
-          </ScrollAreaScrollbar>
-          <ScrollAreaScrollbar orientation="horizontal">
-            <ScrollAreaThumb />
-          </ScrollAreaScrollbar>
-          <ScrollAreaCorner />
+          <section aria-label="Runs">
+            <History />
+          </section>{" "}
+          <ScrollBar orientation="horizontal" />
         </ScrollArea>
-      </TabsPanel>
+      </TabsContent>
     </Tabs>
   );
 }

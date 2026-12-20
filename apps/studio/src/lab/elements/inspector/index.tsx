@@ -5,13 +5,7 @@ import {
 } from "@phosphor-icons/react";
 import { useCallback } from "react";
 import { Sidebar, SidebarContent, SidebarHeader } from "@/components/sidebar";
-import {
-  Tabs,
-  TabsList,
-  TabsPanel,
-  TabsTab,
-  TabsTabIcon,
-} from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLab } from "@/lab/context";
 import { AgentView } from "@/lab/elements/inspector/agent-view";
 import { CodeView } from "@/lab/elements/inspector/code-view";
@@ -46,31 +40,29 @@ export function Inspector() {
         <SidebarHeader className="@container px-3">
           <TabsList aria-label="Inspector">
             {TABS.map(({ Icon, label, value }) => (
-              <TabsTab className="group/tab" key={value} value={value}>
-                <TabsTabIcon>
-                  <Icon weight="fill" />
-                </TabsTabIcon>
+              <TabsTrigger className="group/tab" key={value} value={value}>
+                <Icon aria-hidden weight="fill" />
                 <span className="@max-xs:group-not-data-selected/tab:sr-only">
                   {label}
                 </span>
-              </TabsTab>
+              </TabsTrigger>
             ))}
           </TabsList>
         </SidebarHeader>
         <SidebarContent className="gap-0 p-0">
-          <TabsPanel
+          <TabsContent
             className="flex min-h-0 flex-col not-data-selected:hidden"
             keepMounted
             value="settings"
           >
             <Settings />
-          </TabsPanel>
-          <TabsPanel className="flex min-h-0 flex-col" value="agent">
+          </TabsContent>
+          <TabsContent className="flex min-h-0 flex-col" value="agent">
             <AgentView />
-          </TabsPanel>
-          <TabsPanel className="flex min-h-0 flex-col" value="code">
+          </TabsContent>
+          <TabsContent className="flex min-h-0 flex-col" value="code">
             <CodeView />
-          </TabsPanel>
+          </TabsContent>
         </SidebarContent>
       </Tabs>
     </Sidebar>

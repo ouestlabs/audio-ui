@@ -1,17 +1,15 @@
-import { CaretUpDownIcon } from "@phosphor-icons/react";
+import { cn } from "cn";
 import { useCallback } from "react";
 import {
   Select,
   SelectContent,
   SelectGroup,
   SelectItem,
-  SelectItemIndicator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { OpeningRow } from "@/lab/elements/inspector/settings/opening-row";
 import { LABEL, ROW } from "@/lab/elements/inspector/settings/row";
-import { cx } from "@/lib/cx";
 
 /** Up to this many values fit in the row, which opens on them; more come in a menu. */
 const MOST_WORDS = 3;
@@ -46,26 +44,18 @@ export function ChoiceRow({
       <Select items={options} onValueChange={choose} value={value}>
         <SelectTrigger
           aria-label={label}
-          className={cx(
+          className={cn(
             ROW,
             "h-auto cursor-pointer justify-between border-0 inset-ring-foreground/4 font-normal aria-expanded:bg-foreground/10 dark:inset-ring-foreground/4"
           )}
           title={description}
         >
-          {() => (
-            <>
-              <span aria-hidden className={LABEL}>
-                {label}
-              </span>
-              <span className="ms-auto flex min-w-0 items-center gap-1.5 font-medium text-foreground tabular-nums">
-                <SelectValue />
-                <CaretUpDownIcon
-                  aria-hidden
-                  className="size-3.5 text-muted-foreground"
-                />
-              </span>
-            </>
-          )}
+          <span aria-hidden className={LABEL}>
+            {label}
+          </span>
+          <span className="ms-auto flex min-w-0 items-center font-medium text-foreground tabular-nums">
+            <SelectValue />
+          </span>
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
@@ -77,7 +67,6 @@ export function ChoiceRow({
                 value={option.value}
               >
                 {option.label}
-                <SelectItemIndicator />
               </SelectItem>
             ))}
           </SelectGroup>

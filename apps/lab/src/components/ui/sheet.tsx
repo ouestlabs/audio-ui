@@ -1,5 +1,3 @@
-"use client";
-
 import { XIcon } from "@phosphor-icons/react";
 import * as SheetPrimitive from "@ui-sdk/react/dialog";
 import { cn } from "cn";
@@ -111,7 +109,10 @@ function SheetTitle({
 }: React.ComponentProps<typeof SheetPrimitive.DialogTitle>) {
   return (
     <SheetPrimitive.DialogTitle
-      className={cn("text-base font-medium text-foreground", className)}
+      className={cn(
+        "font-heading text-base font-medium text-foreground",
+        className
+      )}
       {...props}
     />
   );

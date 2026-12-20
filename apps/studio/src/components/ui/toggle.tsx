@@ -1,133 +1,43 @@
-import {
-  ToggleGroup as ToggleGroupPrimitive,
-  ToggleIcon as ToggleIconPrimitive,
-  Toggle as TogglePrimitive,
-} from "@ui-sdk/react/toggle";
+import { Toggle as TogglePrimitive } from "@ui-sdk/react/toggle";
 import { cva, type VariantProps } from "class-variance-authority";
-import { type ComponentProps, useCallback, useRef } from "react";
-import { cx } from "@/lib/cx";
-import { useMergedRef } from "@/lib/use-merged-ref";
+import { cn } from "cn";
+import type * as React from "react";
 
 const toggleVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1 rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap select-none transition-[color,background-color,border-color,box-shadow,opacity,translate,scale] ease-out outline-none motion-reduce:transition-none active:not-data-disabled:translate-y-px focus-visible:inset-ring focus-visible:inset-ring-foreground/50 focus-visible:ring-3 focus-visible:ring-ring/50 data-disabled:cursor-default data-disabled:opacity-50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/toggle inline-flex items-center justify-center gap-1 rounded-lg text-sm font-medium whitespace-nowrap transition-all outline-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 aria-pressed:bg-muted data-[state=on]:bg-muted dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
-    defaultVariants: {
-      size: "default",
-      variant: "default",
-    },
     variants: {
-      size: {
-        default: "h-8 min-w-8 px-2.5",
-        icon: "size-8",
-        sm: "h-7 min-w-7 px-2 text-[0.8rem]",
-      },
       variant: {
+        default: "bg-transparent",
+        outline: "border border-input bg-transparent hover:bg-muted",
+      },
+      size: {
         default:
-          "not-data-disabled:hover:bg-muted data-pressed:bg-primary data-pressed:text-primary-foreground data-pressed:not-data-disabled:hover:bg-primary/80 data-pressed:focus-visible:inset-ring-2 data-pressed:focus-visible:inset-ring-background",
-        ghost:
-          "not-data-disabled:hover:bg-muted dark:not-data-disabled:hover:bg-muted/50",
-        outline:
-          "border-border bg-transparent not-data-disabled:hover:bg-muted data-pressed:bg-muted",
+          "h-8 min-w-8 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+        sm: "h-7 min-w-7 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+        lg: "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
       },
     },
-  }
-);
-
-const Toggle = ({
-  className,
-  variant,
-  size,
-  ...props
-}: ComponentProps<typeof TogglePrimitive> &
-  VariantProps<typeof toggleVariants>) => (
-  <TogglePrimitive
-    className={cx(toggleVariants({ size, variant }), className)}
-    data-value={props.value}
-    {...props}
-  />
-);
-
-// Left alone, an agent's `setValue([])` releases a disabled toggle: vercel-labs/ui#1659.
-const canBePressed = (
-  next: unknown[],
-  toggles: HTMLElement[],
-  keepsOne: boolean,
-  multiple: boolean
-) => {
-  const pressed = toggles.filter(
-    (toggle) => toggle.getAttribute("aria-pressed") === "true"
-  );
-  if (keepsOne && next.length === 0 && pressed.length > 0) {
-    return false;
-  }
-  if (!multiple && next.length > 0) {
-    return true;
-  }
-  return pressed.every(
-    (toggle) =>
-      !Object.hasOwn(toggle.dataset, "disabled") ||
-      next.includes(toggle.dataset.value)
-  );
-};
-
-const ToggleGroup = ({
-  className,
-  ref,
-  onValueChange,
-  ...props
-}: ComponentProps<typeof ToggleGroupPrimitive>) => {
-  const group = useRef<HTMLDivElement | null>(null);
-  const keep = useCallback((node: HTMLDivElement) => {
-    group.current = node;
-  }, []);
-  const attach = useMergedRef(ref, keep);
-  const { deselectable, multiple: multipleProp } = props;
-  const handleValueChange = useCallback<
-    NonNullable<ComponentProps<typeof ToggleGroupPrimitive>["onValueChange"]>
-  >(
-    (value, details) => {
-      const multiple = multipleProp === true;
-      const toggles = [
-        ...(group.current?.querySelectorAll<HTMLElement>("[data-value]") ?? []),
-      ];
-      if (
-        details.source === "agent" &&
-        !canBePressed(
-          value,
-          toggles,
-          !multiple && deselectable === false,
-          multiple
-        )
-      ) {
-        details.cancel();
-        return;
-      }
-      onValueChange?.(value, details);
+    defaultVariants: {
+      variant: "default",
+      size: "default",
     },
-    [deselectable, multipleProp, onValueChange]
-  );
+  }
+);
 
+function Toggle({
+  className,
+  variant = "default",
+  size = "default",
+  ...props
+}: React.ComponentProps<typeof TogglePrimitive> &
+  VariantProps<typeof toggleVariants>) {
   return (
-    <ToggleGroupPrimitive
-      className={cx(
-        "flex w-fit items-center gap-1 data-[orientation=vertical]:flex-col",
-        className
-      )}
-      onValueChange={handleValueChange}
-      ref={attach}
+    <TogglePrimitive
+      className={cn(toggleVariants({ variant, size, className }))}
       {...props}
     />
   );
-};
+}
 
-const ToggleIcon = ({
-  className,
-  ...props
-}: ComponentProps<typeof ToggleIconPrimitive>) => (
-  <ToggleIconPrimitive
-    className={cx("inline-flex rtl:data-mirror:-scale-x-100", className)}
-    {...props}
-  />
-);
-
-export { Toggle, ToggleGroup, ToggleIcon, toggleVariants };
+export { Toggle, toggleVariants };

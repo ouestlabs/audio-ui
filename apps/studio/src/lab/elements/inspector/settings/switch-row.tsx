@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { Switch, SwitchThumb } from "@/components/ui/switch";
+import { Switch } from "@/components/ui/switch";
 import { Row } from "@/lab/elements/inspector/settings/row";
 import type { Control } from "@/lab/types";
 
@@ -29,9 +29,7 @@ export function SwitchRow({
         checked={checked}
         className="relative cursor-pointer"
         onCheckedChange={change}
-      >
-        <SwitchThumb />
-      </Switch>
+      />
     </Row>
   );
 }

@@ -1,13 +1,7 @@
 import type { ComponentProps } from "react";
 import { type Language, Tokens } from "@/components/code/code-block";
 import { CodeField } from "@/components/code/code-field";
-import {
-  ScrollArea,
-  ScrollAreaContent,
-  ScrollAreaScrollbar,
-  ScrollAreaThumb,
-  ScrollAreaViewport,
-} from "@/components/ui/scroll-area";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 /** What the highlighted copy and the field share, so their letters fall on each other. */
 const METRICS =
@@ -26,30 +20,21 @@ export function CodeEditor({
   value: string;
 }) {
   return (
-    <ScrollArea className="min-h-0 flex-1">
-      <ScrollAreaViewport className="scroll-fade">
-        <ScrollAreaContent className="grid min-h-full grid-cols-1">
-          <pre
-            aria-hidden
-            className={METRICS}
-            data-slot="code-editor-highlight"
-          >
-            <Tokens code={value} lang={lang} />{" "}
-          </pre>
-          <CodeField
-            autoCapitalize="off"
-            autoCorrect="off"
-            className={METRICS}
-            spellCheck={false}
-            value={value}
-            variant="overlay"
-            {...props}
-          />
-        </ScrollAreaContent>
-      </ScrollAreaViewport>
-      <ScrollAreaScrollbar orientation="vertical">
-        <ScrollAreaThumb />
-      </ScrollAreaScrollbar>
+    <ScrollArea className="min-h-0 flex-1 *:data-[slot=scroll-area-viewport]:scroll-fade">
+      <div className="grid min-h-full grid-cols-1">
+        <pre aria-hidden className={METRICS} data-slot="code-editor-highlight">
+          <Tokens code={value} lang={lang} />{" "}
+        </pre>
+        <CodeField
+          autoCapitalize="off"
+          autoCorrect="off"
+          className={METRICS}
+          spellCheck={false}
+          value={value}
+          variant="overlay"
+          {...props}
+        />
+      </div>
     </ScrollArea>
   );
 }
