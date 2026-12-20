@@ -1,14 +1,17 @@
+import { arrowRight, bot, component } from "@audio-ui/icons/glyphs";
 import { useCallback, useMemo } from "react";
+import { SwitchField } from "@/components/audio-ui/switch-field";
 import { Hint } from "@/components/hint";
 import { Accordion } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useLab } from "@/lab/context";
-import { ChoiceRow } from "@/lab/elements/inspector/settings/choice-row";
+import {
+  ChoiceControl,
+  OrderedControl,
+} from "@/lab/elements/inspector/settings/control-field";
 import { Section } from "@/lab/elements/inspector/settings/section";
-import { SliderRow } from "@/lab/elements/inspector/settings/slider-row";
-import { SwitchRow } from "@/lab/elements/inspector/settings/switch-row";
-import { WidthRow } from "@/lab/elements/inspector/settings/width-row";
+import { WidthControl } from "@/lab/elements/inspector/settings/width-control";
 import { PaneHeader } from "@/lab/elements/inspector/shared/pane-header";
 import { guards } from "@/lab/lib/guards";
 import {
@@ -56,6 +59,31 @@ function controlsShown(controls: Control[], settings: SettingsOn) {
     );
   };
   return controls.filter(isShown);
+}
+
+/** A setting that is on or off. */
+function SwitchControl({
+  checked,
+  control,
+  onCheckedChange,
+}: {
+  checked: boolean;
+  control: Control;
+  onCheckedChange: (key: string, checked: boolean) => void;
+}) {
+  const change = useCallback(
+    (next: boolean) => onCheckedChange(control.key, next),
+    [control.key, onCheckedChange]
+  );
+  return (
+    <SwitchField
+      checked={checked}
+      hint={control.description}
+      icon={control.icon}
+      label={control.label}
+      onCheckedChange={change}
+    />
+  );
 }
 
 /** The settings of the bench: the component's own, its direction and width, and what an agent may do. They are in the link, so someone else sees the same. */
@@ -136,7 +164,7 @@ export function Settings() {
     items.map((control) => {
       if (!control.options) {
         return (
-          <SwitchRow
+          <SwitchControl
             checked={settings[control.key] ?? false}
             control={control}
             key={control.key}
@@ -144,10 +172,11 @@ export function Settings() {
           />
         );
       }
-      const Choice = control.slider ? SliderRow : ChoiceRow;
+      const Choice = control.slider ? OrderedControl : ChoiceControl;
       return (
         <Choice
-          description={control.description}
+          hint={control.description}
+          icon={control.icon}
           key={control.key}
           label={control.label}
           name={control.key}
@@ -178,20 +207,22 @@ export function Settings() {
             {rows(controls)}
           </Section>
           <Section active={environment} title="Environment" value="environment">
-            <ChoiceRow
+            <ChoiceControl
+              icon={component}
               label="Framework"
               onValueChange={choose}
               options={FRAMEWORKS}
               value={framework}
             />
-            <ChoiceRow
+            <ChoiceControl
+              icon={arrowRight}
               label="Direction"
               onValueChange={turn}
               options={DIRECTIONS}
               value={settings.rtl ? "rtl" : "ltr"}
             />
             {fill ? null : (
-              <WidthRow
+              <WidthControl
                 onWidthChange={setWidth}
                 onWidthPreview={previewWidth}
                 width={width}
@@ -199,7 +230,8 @@ export function Settings() {
             )}
           </Section>
           <Section active={count(guards)} title="Agent" value="agent">
-            <ChoiceRow
+            <ChoiceControl
+              icon={bot}
               label="Agent steps"
               onValueChange={decide}
               options={POLICIES}

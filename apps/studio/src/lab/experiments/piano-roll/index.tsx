@@ -1,3 +1,4 @@
+import { noteKeys, window } from "@audio-ui/icons/glyphs";
 import { lazy } from "react";
 import { pianoRollCode } from "@/lab/experiments/piano-roll/piano-roll.code";
 import type { Experiment } from "@/lab/types";
@@ -16,12 +17,14 @@ export const pianoRoll: Experiment = {
   controls: [
     {
       description: "The roll leaves the page; the sequence stays.",
+      icon: window,
       key: "offscreen",
       label: "no view",
     },
     {
       description:
         "Where the notes recorded come from: an arpeggio made in code, a note on each beat as the transport plays, heard while it records, or the page's MIDI devices, heard as they are played, which the browser asks for first.",
+      icon: noteKeys,
       key: "notes",
       label: "notes",
       options: [

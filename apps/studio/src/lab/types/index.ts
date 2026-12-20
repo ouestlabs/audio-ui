@@ -1,3 +1,4 @@
+import type { Glyph } from "@audio-ui/icons";
 import type { AgentStep, createAgent } from "@ui-sdk/react/agent";
 import type { ComponentType } from "react";
 
@@ -20,6 +21,8 @@ export type Example = {
 /** A switch of the inspector. The bench reads it as `settings[key]`. */
 export interface Control {
   description: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon: Glyph;
   key: string;
   label: string;
   /** Turning it on closes the bottom panel, for a component that needs the room. */

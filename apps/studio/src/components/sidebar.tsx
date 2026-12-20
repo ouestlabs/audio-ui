@@ -216,7 +216,7 @@ export function Sidebar({
         defaultSize={firstSize}
         id={panelId(side)}
         maxSize={side === "left" ? "400px" : "640px"}
-        minSize={side === "left" ? "200px" : "280px"}
+        minSize={side === "left" ? "200px" : "320px"}
       >
         <aside
           aria-label={title}

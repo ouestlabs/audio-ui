@@ -1,3 +1,4 @@
+import { faders, midi, window } from "@audio-ui/icons/glyphs";
 import { lazy } from "react";
 import { instrumentCode } from "@/lab/experiments/instrument/instrument.code";
 import type { Experiment } from "@/lab/types";
@@ -17,12 +18,14 @@ export const instrument: Experiment = {
     {
       description:
         "The panel, the keyboard and the bar leave the page; the keys and the controls stay.",
+      icon: window,
       key: "offscreen",
       label: "no view",
     },
     {
       description:
         "The MIDI devices that play the keys, their sustain pedal Hold: every one, or one alone, by its name once the browser lets the page reach them.",
+      icon: midi,
       key: "midi",
       label: "MIDI device",
       options: [
@@ -33,6 +36,7 @@ export const instrument: Experiment = {
     {
       description:
         "The instrument's sound: Init, its defaults, or one of its presets, the instrument chosen in the bar's. One loaded is a step of undo, and the bar stars it once a control moves.",
+      icon: faders,
       key: "preset",
       label: "preset",
       options: [{ label: INIT_PRESET, value: INIT_PRESET }],

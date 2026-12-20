@@ -49,7 +49,7 @@ export const sliderFieldParts = Object.freeze({
   "slider-field-fill": "cn-slider-field-indicator cn-slider-field-span",
   "slider-field slider-thumb": "cn-slider-field-thumb",
   "slider-field slider-value": "cn-slider-field-value",
-  "slider-field-input": "cn-slider-field-value cn-slider-field-input",
+  "slider-field-input": "cn-slider-field-input",
   ...NAME,
 });
 

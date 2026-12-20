@@ -676,7 +676,7 @@
   }
 
   .cn-slider-field-input {
-    @apply pointer-events-auto w-[7ch] min-w-0 select-text bg-transparent text-end outline-none aria-invalid:text-destructive;
+    @apply relative z-1 w-[7ch] min-w-0 shrink-0 select-text bg-transparent text-end font-mono text-foreground tabular-nums outline-none aria-invalid:text-destructive;
   }
 
   .cn-slider-field-control {
