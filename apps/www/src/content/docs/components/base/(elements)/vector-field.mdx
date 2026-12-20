@@ -1,0 +1,111 @@
+---
+title: Vector Field
+description: A setting that is two to four numbers drawn as a field, its name and an axis a number, each letter scrubbed by a drag, with a link that keeps their proportions.
+component: true
+base: base
+---
+
+<ComponentPreview styleName="ui-sdk-nova" name="vector-field-demo" />
+
+A setting that is two to four numbers as one field: its name at the start, an axis a number at the end, each with its letter. A panner's position, a width and a height, a stereo spread.
+
+## Overview
+
+- **Scrub:** a drag on an axis's letter scrubs its number, one step every few pixels, as a [parameter field](/docs/components/base/parameter-field)'s label does.
+- **Keys:** each axis is a tab stop. The arrows step it by `step`, Shift by ten steps, and a value is typed in place, read on Enter or blur.
+- **Link:** with `linkable`, a toggle before the axes keeps their proportions while it is pressed: one axis scaled by a change scales the others as much. An axis at zero moves alone.
+- **Names:** the field is a group named by `label`, each axis named after it and its letter: "Position X", "Size H".
+- **Changes:** `onValueChange` gives the whole vector on every change, `onValueCommit` once a gesture ends.
+
+## Installation
+
+<Install name="vector-field" packages="@ui-sdk/core@0.1.0-beta.26 @ui-sdk/react@0.1.0-beta.26 @audio-ui/icons class-variance-authority" />
+
+## Usage
+
+```tsx
+import { VectorField } from "@/components/audio-ui/vector-field";
+```
+
+```tsx
+const [position, setPosition] = useState([0, 1.5, -2]);
+
+<VectorField label="Position" max={10} min={-10} onValueChange={setPosition} step={0.1} value={position} />
+<VectorField defaultValue={[640, 360]} label="Size" labels={["W", "H"]} linkable min={1} />
+```
+
+**Uncontrolled:** `defaultValue` alone. **Dense:** `size="sm"`.
+
+### In Vue, Svelte and plain HTML
+
+ui-sdk's number inputs and toggle, drawn by the field's sheet, with the props of the React field: `label`, `value` or `defaultValue`, `labels`, `linkable`, `min`, `max`, `step`, `size` and `disabled`, each change as `valueChange` and each end of a gesture as `valueCommit` in Vue, `onValueChange` and `onValueCommit` in Svelte. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/vector-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+```vue
+<VectorField label="Position" :max="10" :min="-10" :step="0.1" :value="position" @value-change="setPosition" />
+```
+
+<ItemFiles name="vector-field-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<VectorField label="Position" max={10} min={-10} step={0.1} value={position} onValueChange={setPosition} />
+```
+
+<ItemFiles name="vector-field-element-svelte" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+ui-sdk's elements in a `<div data-slot="vector-field">`, a number input an axis, its letter in a scrub area. The link keeps proportions in the components; in plain HTML, scale the others from each `valuechange`.
+
+```html
+<div data-slot="vector-field" data-size="default" role="group" aria-label="Position">
+  <span aria-hidden="true" data-slot="vector-field-label">Position</span>
+  <div data-slot="vector-field-axes">
+    <ui-number-input value="0" step="0.1">
+      <ui-number-input-scrub-area aria-hidden="true"><span data-slot="vector-field-letter">X</span></ui-number-input-scrub-area>
+      <ui-number-input-control><input aria-label="Position X" /></ui-number-input-control>
+    </ui-number-input>
+    <ui-number-input value="1.5" step="0.1">
+      <ui-number-input-scrub-area aria-hidden="true"><span data-slot="vector-field-letter">Y</span></ui-number-input-scrub-area>
+      <ui-number-input-control><input aria-label="Position Y" /></ui-number-input-control>
+    </ui-number-input>
+  </div>
+</div>
+
+<script type="module">
+  import "@ui-sdk/web/number-input";
+</script>
+```
+
+</TabsContent>
+
+</FrameworkTabs>
+
+## API reference
+
+<TypeTable>
+<TypeRow name={"label"} type={"string"}>Names the field, shown at its start: each axis is named after it and its letter.</TypeRow>
+<TypeRow name={"value, onValueChange"} type={"number[], (value: number[]) => void"}>The values, one an axis, when they are held outside, and every change of one, as the whole vector.</TypeRow>
+<TypeRow name={"onValueCommit"} type={"(value: number[]) => void"}>A gesture that changed it ended: a scrub let go, a step, a value typed.</TypeRow>
+<TypeRow name={"defaultValue"} type={"number[]"} default={"[0, 0]"}>The values at first, two to four of them, when it keeps its own.</TypeRow>
+<TypeRow name={"labels"} type={"string[]"} default={"[\"X\", \"Y\", \"Z\", \"W\"]"}>The letters of the axes.</TypeRow>
+<TypeRow name={"linkable"} type={"boolean"} default={"false"}>A toggle that keeps the axes' proportions while it is pressed.</TypeRow>
+<TypeRow name={"min, max, step"} type={"number"} default={"none, none, 1"}>The range of every axis and the step of the arrows.</TypeRow>
+<TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>
+<TypeRow name={"disabled"} type={"boolean"} default={"false"}>Takes no input, dimmed.</TypeRow>
+</TypeTable>

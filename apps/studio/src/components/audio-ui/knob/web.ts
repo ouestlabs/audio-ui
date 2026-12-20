@@ -43,9 +43,9 @@ const widthOf = (part: Element) =>
   Number(part.getAttribute("stroke-width")) || DEFAULT_ARC_STROKE_WIDTH;
 
 /** Draws an arc in an `<svg>` the part holds, made on first draw, or takes it away. */
-function drawArc(part: Element, from: number, to: number) {
+function drawArc(part: Element, from: number, to: number, wrap: boolean) {
   const width = widthOf(part);
-  const d = arcOf(width, from, to);
+  const d = arcOf(width, from, to, wrap);
   let svg = part.querySelector("svg");
   if (!svg) {
     svg = document.createElementNS(SVG, "svg");
@@ -97,10 +97,10 @@ function drawParts(
     const state = instance.get() as KnobState;
     const view = viewOf(state);
     for (const track of el.querySelectorAll("audio-ui-knob-track")) {
-      drawArc(track, 0, 1);
+      drawArc(track, 0, 1, state.wrap);
     }
     for (const indicator of el.querySelectorAll("audio-ui-knob-indicator")) {
-      drawArc(indicator, ...indicatorSpan(view));
+      drawArc(indicator, ...indicatorSpan(view), state.wrap);
     }
     // While the reader types a value, the readout holds its field in place of the text.
     for (const value of el.querySelectorAll("audio-ui-knob-value")) {

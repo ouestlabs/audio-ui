@@ -1434,6 +1434,7 @@ export const plot: PlotPrimitive = definePrimitive({
       trace: slot<
         {
           fillTo?: number;
+          id?: string;
           max?: number;
           min?: number;
           source: PlotSource<ArrayLike<number>>;
@@ -1461,6 +1462,8 @@ export const plot: PlotPrimitive = definePrimitive({
         },
         props: {
           fillTo: "number",
+          // Each trace its own: a part is known by its id, and two traces of a plot, a line over its area, are two.
+          id: "id",
           max: "number",
           min: "number",
           source: "value",

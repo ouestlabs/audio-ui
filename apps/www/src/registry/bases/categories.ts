@@ -139,6 +139,30 @@ export const categories: CategoryDef[] = [
   },
   {
     description:
+      "Settings that are two to four numbers drawn as fields: a name and an axis a number, each letter scrubbed, with a link that keeps their proportions.",
+    label: "Vector field",
+    name: "vector-field",
+  },
+  {
+    description:
+      "Settings that are a point on two axes drawn as fields: a name and the point over a pad, edge to edge.",
+    label: "XY field",
+    name: "xy-field",
+  },
+  {
+    description:
+      "Settings that are an angle drawn as fields: a name, a dial that goes all the way round and the angle in degrees.",
+    label: "Angle field",
+    name: "angle-field",
+  },
+  {
+    description:
+      "Values that move drawn as fields, read only: a name and the latest reading over the last moments.",
+    label: "Monitor field",
+    name: "monitor-field",
+  },
+  {
+    description:
       "Decibel meter components for monitoring stereo and multi-channel audio levels.",
     label: "Meter",
     name: "meter",
@@ -318,6 +342,10 @@ export const categoryGroups: { label: string; names: string[] }[] = [
       "text-field",
       "color-field",
       "action-field",
+      "vector-field",
+      "xy-field",
+      "angle-field",
+      "monitor-field",
       "hardware",
       "piano",
       "pad",

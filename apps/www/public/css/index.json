@@ -20,7 +20,11 @@
     "range-field",
     "text-field",
     "color-field",
-    "action-field"
+    "action-field",
+    "vector-field",
+    "xy-field",
+    "angle-field",
+    "monitor-field"
   ],
   "skins": [
     "hardware",

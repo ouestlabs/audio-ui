@@ -436,6 +436,12 @@ export const editors: Record<string, Picture> = {
     box("hl", 4.75, 10.5, 14.5, 10, 2),
     path("br rn", dots([[12, 15.5]]), 2.5)
   ),
+  link: picture(
+    "Linked: two links of a chain, held together, such as values that keep their proportions.",
+    path("hl", "M10 8.25H7.25a3.75 3.75 0 0 0 0 7.5H10"),
+    path("hl", "M14 8.25h2.75a3.75 3.75 0 0 1 0 7.5H14"),
+    path("hl cy", "M8.5 12h7")
+  ),
   power: picture(
     "On and off.",
     path("hl cy", "M12 3.25V11", 1.75),

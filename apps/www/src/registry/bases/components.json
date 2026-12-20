@@ -198,6 +198,30 @@
     "title": "Action field demo"
   },
   {
+    "categories": ["vector-field"],
+    "description": "Vector fields for a panner's position, a linked width and height and a stereo spread: one column of settings",
+    "name": "vector-field-demo",
+    "title": "Vector field demo"
+  },
+  {
+    "categories": ["xy-field"],
+    "description": "XY fields for a filter's cutoff and resonance and a surround pan: one column of settings",
+    "name": "xy-field-demo",
+    "title": "Xy field demo"
+  },
+  {
+    "categories": ["angle-field"],
+    "description": "Angle fields for a source's azimuth, an LFO's phase and a stereo rotation: one column of settings",
+    "name": "angle-field-demo",
+    "title": "Angle field demo"
+  },
+  {
+    "categories": ["monitor-field"],
+    "description": "Monitor fields for an LFO, the audio thread's load and a level, each read from a source: one column of settings",
+    "name": "monitor-field-demo",
+    "title": "Monitor field demo"
+  },
+  {
     "categories": ["knob"],
     "description": "Knob component example",
     "name": "knob-demo",

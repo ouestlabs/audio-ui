@@ -81,6 +81,26 @@
     "intro": "Browse {{count}} action field components for audio/ui, built on top of shadcn/ui.",
     "title": "Action field"
   },
+  "vector-field": {
+    "description": "Settings that are two to four numbers drawn as fields: a name and an axis a number, each letter scrubbed, with a link that keeps their proportions. {{count}} components.",
+    "intro": "Browse {{count}} vector field components for audio/ui, built on top of shadcn/ui.",
+    "title": "Vector field"
+  },
+  "xy-field": {
+    "description": "Settings that are a point on two axes drawn as fields: a name and the point over a pad, edge to edge. {{count}} components.",
+    "intro": "Browse {{count}} xy field components for audio/ui, built on top of shadcn/ui.",
+    "title": "XY field"
+  },
+  "angle-field": {
+    "description": "Settings that are an angle drawn as fields: a name, a dial that goes all the way round and the angle in degrees. {{count}} components.",
+    "intro": "Browse {{count}} angle field components for audio/ui, built on top of shadcn/ui.",
+    "title": "Angle field"
+  },
+  "monitor-field": {
+    "description": "Values that move drawn as fields, read only: a name and the latest reading over the last moments. {{count}} components.",
+    "intro": "Browse {{count}} monitor field components for audio/ui, built on top of shadcn/ui.",
+    "title": "Monitor field"
+  },
   "meter": {
     "description": "Decibel meter components for monitoring stereo and multi-channel audio levels. {{count}} components.",
     "intro": "Browse {{count}} meter components for audio/ui, built on top of shadcn/ui.",

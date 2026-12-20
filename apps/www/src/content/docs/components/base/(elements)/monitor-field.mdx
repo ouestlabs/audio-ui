@@ -1,0 +1,117 @@
+---
+title: Monitor Field
+description: A value that moves drawn as a field, read only, its name and the latest reading over the readings of the last moments.
+component: true
+base: base
+---
+
+<ComponentPreview styleName="ui-sdk-nova" name="monitor-field-demo" />
+
+A value that moves as one field, read only: its name at the start, the latest reading at the end, the readings of the last moments drawn behind them by the [plot](/docs/components/base/plot), from `min` at the foot to `max` at the top, the newest at the end. An LFO, the audio thread's load, a level beside the settings it follows from.
+
+## Overview
+
+- **Source:** it reads `source`, a `Source<number>` such as `createSource`'s, once every `interval` ms on the animation frame. It keeps `samples` readings.
+- **No render:** the text and the line follow the source on the frame, written in place, so a panel of them costs no React render while they move.
+- **Value:** `format` writes the latest reading, two digits after the point without it.
+
+## Installation
+
+<Install name="monitor-field" packages="class-variance-authority" />
+
+## Usage
+
+```tsx
+import { MonitorField } from "@/components/audio-ui/monitor-field";
+import { createSource } from "@/components/audio-ui/primitive";
+```
+
+```tsx
+const [load] = useState(() => createSource(0));
+// From the engine: load.set(reading)
+
+<MonitorField format={(value) => `${Math.round(value)}%`} label="CPU" max={100} source={load} />
+```
+
+**Dense:** `size="sm"`.
+
+### In Vue, Svelte and plain HTML
+
+The plot's adapter, drawn by the field's sheet, with the props of the React field: `label`, `source`, `min`, `max`, `format`, `interval`, `samples` and `size`. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/monitor-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+```vue
+<MonitorField label="CPU" :format="percent" :max="100" :source="load" />
+```
+
+<ItemFiles name="monitor-field-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+```svelte
+<MonitorField label="CPU" format={percent} max={100} source={load} />
+```
+
+<ItemFiles name="monitor-field-element-svelte" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+The plot's tags in a `<div data-slot="monitor-field">`: the page keeps the readings and writes the text, and the traces follow the readings as a source.
+
+```html
+<div data-slot="monitor-field" data-size="default">
+  <audio-ui-plot aria-hidden="true" min-x="0" max-x="1" min-y="0" max-y="100">
+    <audio-ui-plot-trace fill-to="0"></audio-ui-plot-trace>
+    <audio-ui-plot-trace></audio-ui-plot-trace>
+  </audio-ui-plot>
+  <span data-slot="monitor-field-label">CPU</span>
+  <span data-slot="monitor-field-value">0%</span>
+</div>
+
+<script type="module">
+  import "@/components/audio-ui/plot/web";
+  import { createSource } from "@/components/audio-ui/primitive";
+
+  const field = document.querySelector('[data-slot="monitor-field"]');
+  const readings = new Float32Array(64);
+  const history = createSource(readings);
+  for (const trace of field.querySelectorAll("audio-ui-plot-trace")) trace.source = history;
+  const text = field.querySelector('[data-slot="monitor-field-value"]').firstChild;
+  setInterval(() => {
+    const load = readLoad(); // from the engine
+    readings.copyWithin(0, 1);
+    readings[readings.length - 1] = load;
+    history.set(readings);
+    text.data = `${Math.round(load)}%`;
+  }, 50);
+</script>
+```
+
+</TabsContent>
+
+</FrameworkTabs>
+
+## API reference
+
+<TypeTable>
+<TypeRow name={"label"} type={"string"}>Names the field, shown at its start.</TypeRow>
+<TypeRow name={"source"} type={"Source<number>"}>The value it watches, read without a render.</TypeRow>
+<TypeRow name={"min, max"} type={"number"} default={"0, 1"}>The values at the foot and at the top of the field.</TypeRow>
+<TypeRow name={"format"} type={"(value: number) => string"}>Writes the latest reading at the field's end.</TypeRow>
+<TypeRow name={"interval"} type={"number"} default={"50"}>How often it reads the source, in ms.</TypeRow>
+<TypeRow name={"samples"} type={"number"} default={"64"}>How many readings it draws, the oldest first.</TypeRow>
+<TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>
+</TypeTable>

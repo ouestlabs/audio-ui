@@ -170,3 +170,57 @@ export const actionFieldSizes = Object.freeze({
   "action-field-row": SMALL,
   [WHOLE]: SMALL,
 });
+
+export const vectorFieldParts = Object.freeze({
+  "vector-field": "cn-setting-field cn-vector-field",
+  "vector-field-label": "cn-setting-field-label",
+  "vector-field-axes": "cn-vector-field-axes",
+  "vector-field toggle": "cn-vector-field-link",
+  "vector-field-link-icon": "block size-3.5",
+  "vector-field number-input": "cn-vector-field-axis",
+  "vector-field-letter": "cn-vector-field-letter",
+  "vector-field number-input-control": "cn-vector-field-input",
+});
+
+export const vectorFieldSizes = Object.freeze({ "vector-field": SMALL });
+
+/** The XY pad's parts, as the field draws them: its root the field's shell, its control the pad. */
+export const xyFieldParts = Object.freeze({
+  "xy-field": "block w-full min-w-0",
+  "xy-field xypad": "cn-setting-field cn-xy-field",
+  "xy-field-header": "cn-xy-field-header",
+  "xy-field-label": "cn-setting-field-label",
+  "xy-field xypad-value": "cn-xy-field-value",
+  "xy-field xypad-control": "cn-xy-field-pad",
+  "xy-field-line": "cn-xy-field-line",
+  "xy-field xypad-thumb": "cn-xy-field-thumb",
+});
+
+export const xyFieldSizes = Object.freeze({ xypad: SMALL });
+
+/** The knob's parts, as the field draws them: a dial that goes round, its needle and the angle typed in place. */
+export const angleFieldParts = Object.freeze({
+  "angle-field": "block w-full min-w-0",
+  "angle-field knob": "cn-setting-field cn-angle-field",
+  "angle-field-label": "cn-setting-field-label",
+  "angle-field-control": "cn-angle-field-control",
+  // A custom element is inline: the dial takes the box a div has.
+  "angle-field knob-control": "cn-angle-field-dial block",
+  "angle-field knob-indicator": "cn-angle-field-arc block",
+  "angle-field knob-thumb": "cn-angle-field-needle block",
+  "angle-field knob-value": "cn-angle-field-value",
+});
+
+export const angleFieldSizes = Object.freeze({ knob: SMALL });
+
+/** The plot's parts, as the field draws them: a filled trace and its line, behind the name and the value. */
+export const monitorFieldParts = Object.freeze({
+  "monitor-field": "cn-setting-field cn-monitor-field",
+  "monitor-field-label": "cn-setting-field-label",
+  "monitor-field plot": "cn-monitor-field-plot",
+  "monitor-field plot-trace": "cn-monitor-field-line",
+  "monitor-field plot-trace[data-fill]": "cn-monitor-field-area",
+  "monitor-field-value": "cn-monitor-field-value",
+});
+
+export const monitorFieldSizes = Object.freeze({ "monitor-field": SMALL });
