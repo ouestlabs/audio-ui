@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { link } from "@audio-ui/icons/glyphs";
+import type { Glyph } from "@audio-ui/icons";
+import { info, link } from "@audio-ui/icons/glyphs";
 import { iconVNode } from "@audio-ui/icons/vue";
 import {
   NumberInput,
@@ -7,6 +8,12 @@ import {
   NumberInputScrubArea,
 } from "@ui-sdk/vue/number-input";
 import { Toggle } from "@ui-sdk/vue/toggle";
+import {
+  Tooltip,
+  TooltipArrow,
+  TooltipContent,
+  TooltipTrigger,
+} from "@ui-sdk/vue/tooltip";
 import { computed, ref, watch } from "vue";
 
 const AXES = ["X", "Y", "Z", "W"];
@@ -16,6 +23,10 @@ const props = withDefaults(
     /** The values at first, one an axis, when the field keeps its own: two to four of them. */
     defaultValue?: number[];
     disabled?: boolean;
+    /** A short note on what the setting does, shown by an info button after its name. */
+    hint?: string;
+    /** A glyph before its name, from `@audio-ui/icons`. */
+    icon?: Glyph;
     /** Names the field, shown at its start: each axis is named after it and its letter. */
     label: string;
     /** The letters of the axes, which a drag scrubs. */
@@ -102,6 +113,10 @@ const setLinked = (pressed: boolean) => {
 };
 
 const Link = () => iconVNode(link, { size: "100%" });
+
+/** A glyph, drawn at its slot's size. */
+const GlyphOf = (attrs: { glyph: Glyph }) =>
+  iconVNode(attrs.glyph, { size: "100%" });
 </script>
 
 <template>
@@ -112,7 +127,23 @@ const Link = () => iconVNode(link, { size: "100%" });
     :data-disabled="disabled ? '' : undefined"
     :data-size="size"
   >
-    <span aria-hidden="true" data-slot="vector-field-label">{{ label }}</span>
+    <span aria-hidden="true" data-slot="vector-field-label"
+      ><span aria-hidden="true" data-slot="setting-field-icon" v-if="icon"
+        ><GlyphOf :glyph="icon" /></span
+      >{{ label }}</span
+    >
+    <Tooltip toggleable v-if="hint">
+      <TooltipTrigger
+        data-part="setting-field-hint"
+        :aria-label="`About ${label}`"
+        ><span aria-hidden="true" data-slot="setting-field-hint-icon"
+          ><GlyphOf :glyph="info" /></span
+        ></TooltipTrigger
+      >
+      <TooltipContent data-part="setting-field-hint"
+        >{{ hint }}<TooltipArrow /></TooltipContent
+      >
+    </Tooltip>
     <div data-slot="vector-field-axes">
       <Toggle
         v-if="linkable"

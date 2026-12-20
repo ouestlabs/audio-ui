@@ -169,6 +169,8 @@ ui-sdk's elements in a `data-slot="slider-field"`. The fill from an origin is tw
 
 <TypeTable>
 <TypeRow name={"label"} type={"string"}>Names the field, shown at its start: the slider's accessible name too.</TypeRow>
+<TypeRow name={"icon"} type={"Glyph"}>A glyph before its name, from `@audio-ui/icons`.</TypeRow>
+<TypeRow name={"hint"} type={"string"}>A short note on what the setting does: an info button after its name shows it in a tooltip, on hover, focus or a press.</TypeRow>
 <TypeRow name={"value, onValueChange"} type={"number, (value, details) => void"}>The value, when it is held outside, and every change, as a drag or a key goes. `details.reason` says what moved it.</TypeRow>
 <TypeRow name={"defaultValue"} type={"number"}>The value it starts at, when it keeps its own value.</TypeRow>
 <TypeRow name={"onValueCommit"} type={"(value, details) => void"}>A gesture that changed the value ended: a drag let go, a key.</TypeRow>

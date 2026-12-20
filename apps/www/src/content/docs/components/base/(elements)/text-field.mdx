@@ -98,6 +98,8 @@ ui-sdk's elements in a `<div data-slot="text-field">`: the field ties its label 
 
 <TypeTable>
 <TypeRow name={"label"} type={"string"}>Names the field, shown at its start, or above the text with lines: the text's accessible name too.</TypeRow>
+<TypeRow name={"icon"} type={"Glyph"}>A glyph before its name, from `@audio-ui/icons`.</TypeRow>
+<TypeRow name={"hint"} type={"string"}>A short note on what the setting does: an info button after its name shows it in a tooltip, on hover, focus or a press.</TypeRow>
 <TypeRow name={"value, onValueChange"} type={"string, (value, details) => void"}>The text, when it is held outside, and every change of it.</TypeRow>
 <TypeRow name={"defaultValue"} type={"string"}>The text at first, when it keeps its own.</TypeRow>
 <TypeRow name={"placeholder"} type={"string"}>What goes there, shown while it is empty.</TypeRow>

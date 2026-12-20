@@ -92,7 +92,7 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 | Need | Use |
 | --- | --- |
 | One continuous parameter (level, cutoff, pan) | `knob` (rotary) or `fader` (linear) |
-| A panel of settings, each a row you drag, a few values to choose, a switch, a menu of many values, a range, a name, a color, an action, a vector, a point, an angle or a value to watch (an effect's settings, an inspector) | `slider-field`, `choice-field`, `switch-field`, `select-field`, `range-field`, `text-field`, `color-field`, `action-field`, `vector-field`, `xy-field`, `angle-field`, `monitor-field` |
+| A panel of settings, each a row you drag, a few values to choose, a switch, a menu of many values, a range, a name, a color, an action, a vector, a point, an angle or a value to watch (an effect's settings, an inspector) | `slider-field`, `choice-field`, `switch-field`, `select-field`, `range-field`, `text-field`, `color-field`, `action-field`, `vector-field`, `xy-field`, `angle-field`, `monitor-field`, or all of them from descriptions: `settings-panel` |
 | Two parameters on one surface | `xypad` |
 | ADSR or any breakpoint shape | `envelope` |
 | Level in dB with peak hold | `meter` |

@@ -189,6 +189,25 @@ describe("TextField", () => {
     rerender(<TextField label="Notes" multiline />);
     expect(getByRole("textbox", { name: "Notes" }).tagName).toBe("TEXTAREA");
   });
+
+  it("commits its text once it is left, or on Enter, once it changed", () => {
+    const committed: string[] = [];
+    const keep = (text: string) => {
+      committed.push(text);
+    };
+    const { getByRole } = render(
+      <TextField defaultValue="Bass" label="Name" onValueCommit={keep} />
+    );
+    const line = getByRole("textbox", { name: "Name" });
+    fireEvent.focus(line);
+    fireEvent.blur(line);
+    expect(committed).toEqual([]);
+    fireEvent.focus(line);
+    fireEvent.change(line, { target: { value: "Lead" } });
+    fireEvent.keyDown(line, { key: "Enter" });
+    fireEvent.blur(line);
+    expect(committed).toEqual(["Lead"]);
+  });
 });
 
 describe("ColorField", () => {
@@ -359,5 +378,28 @@ describe("MonitorField", () => {
     expect(areaAfter).not.toBe(area);
     expect(lineAfter).not.toBe(line);
     expect(areaAfter.endsWith("Z")).toBe(true);
+  });
+});
+
+describe("a field's hint", () => {
+  it("is an info button after its name, which the press shows", async () => {
+    const { findByText, getByRole } = render(
+      <SliderField hint="How fast it moves." label="Rate" />
+    );
+    const button = getByRole("button", { name: "About Rate" });
+    fireEvent.click(button);
+    expect(await findByText("How fast it moves.")).toBeTruthy();
+  });
+
+  it("sits beside the select's trigger, which keeps its name", () => {
+    const { getByRole } = render(
+      <SelectField
+        hint="Which side it cuts."
+        label="Type"
+        options={[{ label: "lowpass", value: "lowpass" }]}
+      />
+    );
+    expect(getByRole("button", { name: "About Type" })).toBeTruthy();
+    expect(getByRole("combobox", { name: "Type" })).toBeTruthy();
   });
 });

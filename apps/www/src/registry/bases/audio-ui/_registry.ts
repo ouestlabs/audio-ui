@@ -1038,7 +1038,7 @@ export const audioUi: RegistryItem[] = [
     type: "registry:ui",
   },
   {
-    dependencies: [...SDK, "class-variance-authority"],
+    dependencies: ["@audio-ui/icons", ...SDK, "class-variance-authority"],
     description:
       "A setting's field that is its slider: its name and its value over a fill from its origin to the value, a press setting it, a drag moving it and the arrows stepping it, shaped as the style's input.",
     files: [
@@ -1048,10 +1048,11 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "slider-field",
+    registryDependencies: ["@shadcn/tooltip"],
     type: "registry:ui",
   },
   {
-    dependencies: [...SDK, "class-variance-authority"],
+    dependencies: ["@audio-ui/icons", ...SDK, "class-variance-authority"],
     description:
       "A setting with a few values as a field: its name at the start, its values at the end, the one it has pressed in, chosen by a press or the arrows as a radio group, shaped as the style's input.",
     files: [
@@ -1061,10 +1062,11 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "choice-field",
+    registryDependencies: ["@shadcn/tooltip"],
     type: "registry:ui",
   },
   {
-    dependencies: [...SDK, "class-variance-authority"],
+    dependencies: ["@audio-ui/icons", ...SDK, "class-variance-authority"],
     description:
       "A setting on or off as a field: its name at the start, the style's switch at the end, a press anywhere in the field toggling it, shaped as the style's input.",
     files: [
@@ -1074,7 +1076,7 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "switch-field",
-    registryDependencies: ["@shadcn/switch"],
+    registryDependencies: ["@shadcn/switch", "@shadcn/tooltip"],
     type: "registry:ui",
   },
   {
@@ -1088,11 +1090,11 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "select-field",
-    registryDependencies: ["@shadcn/select"],
+    registryDependencies: ["@shadcn/select", "@shadcn/tooltip"],
     type: "registry:ui",
   },
   {
-    dependencies: [...SDK, "class-variance-authority"],
+    dependencies: ["@audio-ui/icons", ...SDK, "class-variance-authority"],
     description:
       "A setting that is a span between two values as a field: its name and both values over a fill from one to the other, a press moving the nearer end, a drag moving it, the arrows stepping it, shaped as the style's input.",
     files: [
@@ -1102,10 +1104,11 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "range-field",
+    registryDependencies: ["@shadcn/tooltip"],
     type: "registry:ui",
   },
   {
-    dependencies: [...SDK, "class-variance-authority"],
+    dependencies: ["@audio-ui/icons", ...SDK, "class-variance-authority"],
     description:
       "A setting that is text as a field: its name at the start, the text at the end, edited in place, or its name above and lines of text below that grow as they are written, shaped as the style's input.",
     files: [
@@ -1115,10 +1118,11 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "text-field",
+    registryDependencies: ["@shadcn/tooltip"],
     type: "registry:ui",
   },
   {
-    dependencies: [...SDK, "class-variance-authority"],
+    dependencies: ["@audio-ui/icons", ...SDK, "class-variance-authority"],
     description:
       "A setting that is a color as a field: its name at the start, the color as text edited in place and its swatch at the end, a press on the swatch opening a picker of two channels, the hue, the opacity and a palette, shaped as the style's input.",
     files: [
@@ -1128,11 +1132,15 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "color-field",
-    registryDependencies: ["@audio-ui/choice-field", "@shadcn/popover"],
+    registryDependencies: [
+      "@audio-ui/choice-field",
+      "@shadcn/popover",
+      "@shadcn/tooltip",
+    ],
     type: "registry:ui",
   },
   {
-    dependencies: [...SDK, "class-variance-authority"],
+    dependencies: ["@audio-ui/icons", ...SDK, "class-variance-authority"],
     description:
       "A setting that is something to do as a field: alone, the field is the button; with actions, its name at the start and its buttons at the end, shaped as the style's input.",
     files: [
@@ -1142,6 +1150,7 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "action-field",
+    registryDependencies: ["@shadcn/tooltip"],
     type: "registry:ui",
   },
   {
@@ -1155,10 +1164,11 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "vector-field",
+    registryDependencies: ["@shadcn/tooltip"],
     type: "registry:ui",
   },
   {
-    dependencies: ["class-variance-authority"],
+    dependencies: ["@audio-ui/icons", "class-variance-authority"],
     description:
       "A setting that is a point on two axes as a field: its name and the point at the top, the XY pad under them, edge to edge, shaped as the style's input.",
     files: [
@@ -1168,11 +1178,11 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "xy-field",
-    registryDependencies: ["@audio-ui/xypad-react"],
+    registryDependencies: ["@audio-ui/xypad-react", "@shadcn/tooltip"],
     type: "registry:ui",
   },
   {
-    dependencies: ["class-variance-authority"],
+    dependencies: ["@audio-ui/icons", "class-variance-authority"],
     description:
       "A setting that is an angle as a field: its name, then a knob that goes all the way round and the angle in degrees, typed in place, shaped as the style's input.",
     files: [
@@ -1182,11 +1192,40 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "angle-field",
-    registryDependencies: ["@audio-ui/knob-react"],
+    registryDependencies: ["@audio-ui/knob-react", "@shadcn/tooltip"],
     type: "registry:ui",
   },
   {
-    dependencies: ["class-variance-authority"],
+    dependencies: ["@audio-ui/icons"],
+    description:
+      "A panel of settings drawn from their descriptions: one field per entry, folders by nesting, separators, its values one flat object typed from the descriptions, each change and commit by key, each field reached by an agent by its name.",
+    files: [
+      {
+        path: "audio-ui/elements/settings-panel.tsx",
+        type: "registry:ui",
+      },
+    ],
+    name: "settings-panel",
+    registryDependencies: [
+      "@audio-ui/action-field",
+      "@audio-ui/angle-field",
+      "@audio-ui/choice-field",
+      "@audio-ui/color-field",
+      "@audio-ui/monitor-field",
+      "@audio-ui/range-field",
+      "@audio-ui/select-field",
+      "@audio-ui/slider-field",
+      "@audio-ui/switch-field",
+      "@audio-ui/text-field",
+      "@audio-ui/vector-field",
+      "@audio-ui/xy-field",
+      "@shadcn/collapsible",
+      "@shadcn/separator",
+    ],
+    type: "registry:ui",
+  },
+  {
+    dependencies: ["@audio-ui/icons", "class-variance-authority"],
     description:
       "A value that moves as a field, read only: its name at the start, the latest reading at the end, the last moments drawn behind them by the plot, without a render.",
     files: [
@@ -1196,7 +1235,7 @@ export const audioUi: RegistryItem[] = [
       },
     ],
     name: "monitor-field",
-    registryDependencies: ["@audio-ui/plot-react"],
+    registryDependencies: ["@audio-ui/plot-react", "@shadcn/tooltip"],
     type: "registry:ui",
   },
   // The setting fields in these frameworks are ui-sdk's parts, drawn by each field's sheet.
@@ -1227,9 +1266,8 @@ export const audioUi: RegistryItem[] = [
         dependencies: [
           `@ui-sdk/core@${UI_SDK}`,
           `@ui-sdk/${framework}@${UI_SDK}`,
-          ...(name === "select-field" || name === "vector-field"
-            ? ["@audio-ui/icons"]
-            : []),
+          // Every field draws its glyph and its hint's.
+          "@audio-ui/icons",
           ...(svelte ? [] : ["vue"]),
           // A Svelte field that reads `svelte` itself: the color field switches its format, the others read their first values once.
           ...(svelte && READS_SVELTE.has(name) ? ["svelte"] : []),
@@ -1255,6 +1293,48 @@ export const audioUi: RegistryItem[] = [
       };
     })
   ),
+  // The panel in these frameworks: the same descriptions, each field the framework's own.
+  ...(["vue", "svelte"] as const).map((framework): RegistryItem => {
+    const svelte = framework === "svelte";
+    const type = svelte
+      ? ("registry:component" as const)
+      : ("registry:ui" as const);
+    const file = `SettingsPanel.${framework}`;
+    return {
+      categories: ["settings-panel", framework],
+      dependencies: [
+        `@ui-sdk/core@${UI_SDK}`,
+        `@ui-sdk/${framework}@${UI_SDK}`,
+        "@audio-ui/icons",
+        // The Svelte panel reads its settings' first values once.
+        svelte ? "svelte" : "vue",
+      ],
+      description: `A panel of settings drawn from their descriptions: one field per entry, folders by nesting, separators, each change and commit by key. Its ${framework} component, over the ${framework} fields.`,
+      files: [
+        {
+          path: `audio-ui/elements/${framework}/${file}`,
+          target: `${svelte ? "~/src/lib/components/" : "components/"}audio-ui/settings-panel/${file}`,
+          type,
+        },
+      ],
+      name: `settings-panel-element-${framework}`,
+      registryDependencies: [
+        "action-field",
+        "angle-field",
+        "choice-field",
+        "color-field",
+        "monitor-field",
+        "range-field",
+        "select-field",
+        "slider-field",
+        "switch-field",
+        "text-field",
+        "vector-field",
+        "xy-field",
+      ].map((field) => `@audio-ui/${field}-element-${framework}`),
+      type,
+    };
+  }),
   {
     dependencies: [...SDK, "class-variance-authority"],
     description:

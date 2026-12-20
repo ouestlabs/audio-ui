@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import type { Glyph } from "@audio-ui/icons";
+import { info } from "@audio-ui/icons/glyphs";
+import { iconVNode } from "@audio-ui/icons/vue";
 import type { ChangeDetails } from "@ui-sdk/core";
 import {
   ColorPicker,
@@ -16,6 +19,12 @@ import {
 } from "@ui-sdk/vue/color-picker";
 import { Field, FieldLabel } from "@ui-sdk/vue/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/vue/popover";
+import {
+  Tooltip,
+  TooltipArrow,
+  TooltipContent,
+  TooltipTrigger,
+} from "@ui-sdk/vue/tooltip";
 import { nextTick, ref } from "vue";
 import ChoiceField from "@/registry/bases/audio-ui/elements/vue/ChoiceField.vue";
 
@@ -37,6 +46,10 @@ const props = withDefaults(
     disabled?: boolean;
     /** The format the color's text starts in, in the field and to `valueChange`: the picker's Format row switches it. */
     format?: ColorFieldFormat;
+    /** A short note on what the setting does, shown by an info button after its name. */
+    hint?: string;
+    /** A glyph before its name, from `@audio-ui/icons`. */
+    icon?: Glyph;
     /** Names the field, shown at its start: the color's text and its picker are named after it. */
     label: string;
     /** "sm" for a dense panel. */
@@ -73,12 +86,32 @@ const onValueChange = (next: string, details: ChangeDetails) => {
 const onValueCommit = (next: string) => {
   emit("valueCommit", next);
 };
+
+/** A glyph, drawn at its slot's size. */
+const GlyphOf = (attrs: { glyph: Glyph }) =>
+  iconVNode(attrs.glyph, { size: "100%" });
 </script>
 
 <template>
   <div data-slot="color-field" :data-size="size">
     <Field :disabled="disabled">
-      <FieldLabel>{{ label }}</FieldLabel>
+      <FieldLabel
+        ><span aria-hidden="true" data-slot="setting-field-icon" v-if="icon"
+          ><GlyphOf :glyph="icon" /></span
+        >{{ label }}</FieldLabel
+      >
+      <Tooltip toggleable v-if="hint">
+        <TooltipTrigger
+          data-part="setting-field-hint"
+          :aria-label="`About ${label}`"
+          ><span aria-hidden="true" data-slot="setting-field-hint-icon"
+            ><GlyphOf :glyph="info" /></span
+          ></TooltipTrigger
+        >
+        <TooltipContent data-part="setting-field-hint"
+          >{{ hint }}<TooltipArrow /></TooltipContent
+        >
+      </Tooltip>
       <!-- The picker is the field's control, which the field names. -->
       <ColorPicker
         :controller="controller"

@@ -100,6 +100,8 @@ ui-sdk's elements in a `<div data-slot="vector-field">`, a number input an axis,
 
 <TypeTable>
 <TypeRow name={"label"} type={"string"}>Names the field, shown at its start: each axis is named after it and its letter.</TypeRow>
+<TypeRow name={"icon"} type={"Glyph"}>A glyph before its name, from `@audio-ui/icons`.</TypeRow>
+<TypeRow name={"hint"} type={"string"}>A short note on what the setting does: an info button after its name shows it in a tooltip, on hover, focus or a press.</TypeRow>
 <TypeRow name={"value, onValueChange"} type={"number[], (value: number[]) => void"}>The values, one an axis, when they are held outside, and every change of one, as the whole vector.</TypeRow>
 <TypeRow name={"onValueCommit"} type={"(value: number[]) => void"}>A gesture that changed it ended: a scrub let go, a step, a value typed.</TypeRow>
 <TypeRow name={"defaultValue"} type={"number[]"} default={"[0, 0]"}>The values at first, two to four of them, when it keeps its own.</TypeRow>

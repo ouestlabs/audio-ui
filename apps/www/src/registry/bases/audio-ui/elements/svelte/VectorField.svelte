@@ -1,12 +1,19 @@
 <script lang="ts">
+import type { Glyph } from "@audio-ui/icons";
 import { iconElement } from "@audio-ui/icons/dom";
-import { link } from "@audio-ui/icons/glyphs";
+import { info, link } from "@audio-ui/icons/glyphs";
 import {
   NumberInput,
   NumberInputControl,
   NumberInputScrubArea,
 } from "@ui-sdk/svelte/number-input";
 import { Toggle } from "@ui-sdk/svelte/toggle";
+import {
+  Tooltip,
+  TooltipArrow,
+  TooltipContent,
+  TooltipTrigger,
+} from "@ui-sdk/svelte/tooltip";
 import { untrack } from "svelte";
 
 const AXES = ["X", "Y", "Z", "W"];
@@ -14,6 +21,8 @@ const AXES = ["X", "Y", "Z", "W"];
 let {
   defaultValue = [0, 0],
   disabled = false,
+  hint,
+  icon,
   label,
   labels = AXES,
   linkable = false,
@@ -28,6 +37,10 @@ let {
   /** The values at first, one an axis, when the field keeps its own: two to four of them. */
   defaultValue?: readonly number[];
   disabled?: boolean;
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** Names the field, shown at its start: each axis is named after it and its letter. */
   label: string;
   /** The letters of the axes, which a drag scrubs. */
@@ -102,6 +115,11 @@ const commit = () => onValueCommit?.([...latest]);
 const glyph = (slot: HTMLElement) => {
   slot.replaceChildren(iconElement(link, { size: "100%" }));
 };
+
+/** Draws a glyph in its slot, at the slot's size. */
+const drawIcon = (shape: Glyph) => (slot: HTMLElement) => {
+  slot.replaceChildren(iconElement(shape, { size: "100%" }));
+};
 </script>
 
 <div
@@ -111,7 +129,32 @@ const glyph = (slot: HTMLElement) => {
   data-slot="vector-field"
   role="group"
 >
-  <span aria-hidden="true" data-slot="vector-field-label">{label}</span>
+  <span aria-hidden="true" data-slot="vector-field-label"
+    >{#if icon}
+      <span
+        aria-hidden="true"
+        data-slot="setting-field-icon"
+        {@attach drawIcon(icon)}
+      ></span>
+    {/if}
+    {label}</span
+  >
+  {#if hint}
+    <Tooltip toggleable>
+      <TooltipTrigger
+        aria-label={`About ${label}`}
+        data-part="setting-field-hint"
+        ><span
+          aria-hidden="true"
+          data-slot="setting-field-hint-icon"
+          {@attach drawIcon(info)}
+        ></span></TooltipTrigger
+      >
+      <TooltipContent data-part="setting-field-hint"
+        >{hint}<TooltipArrow /></TooltipContent
+      >
+    </Tooltip>
+  {/if}
   <div data-slot="vector-field-axes">
     {#if linkable}
       <Toggle

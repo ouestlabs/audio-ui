@@ -1,5 +1,13 @@
+import type { Glyph } from "@audio-ui/icons";
+import { info } from "@audio-ui/icons/glyphs";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps, ReactNode } from "react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/registry/lib/utils";
 import { XYPad } from "@/registry/primitives/xypad/react";
 
@@ -19,6 +27,10 @@ export interface XYFieldProps
     VariantProps<typeof xyFieldVariants> {
   /** Writes the point at the field's end. @default "x, y" in the pad's format */
   formatValue?: (value: { x: number; y: number }) => ReactNode;
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** Its name, at the start of the field: the pad's accessible name too. */
   label: string;
 }
@@ -32,6 +44,8 @@ export interface XYFieldProps
 export function XYField({
   className,
   formatValue,
+  hint,
+  icon,
   label,
   size,
   ...props
@@ -48,8 +62,27 @@ export function XYField({
     >
       <div className="cn-xy-field-header">
         <span aria-hidden="true" className="cn-setting-field-label">
+          {icon ? (
+            <GlyphIcon
+              aria-hidden="true"
+              className="cn-setting-field-icon"
+              glyph={icon}
+            />
+          ) : null}
           {label}
         </span>
+        {hint ? (
+          <Tooltip toggleable>
+            <TooltipTrigger
+              aria-label={`About ${label}`}
+              className="cn-setting-field-hint"
+              data-part="setting-field-hint"
+            >
+              <GlyphIcon aria-hidden="true" className="size-3.5" glyph={info} />
+            </TooltipTrigger>
+            <TooltipContent>{hint}</TooltipContent>
+          </Tooltip>
+        ) : null}
         <XYPad.Value aria-hidden="true" className="cn-xy-field-value">
           {written}
         </XYPad.Value>

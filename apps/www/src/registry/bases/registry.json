@@ -98,6 +98,12 @@
     },
     {
       "count": 1,
+      "description": "A panel of settings drawn from their descriptions: a field per entry, folders and separators, values by key.",
+      "label": "Settings panel",
+      "name": "settings-panel"
+    },
+    {
+      "count": 1,
       "description": "Values that move drawn as fields, read only: a name and the latest reading over the last moments.",
       "label": "Monitor field",
       "name": "monitor-field"
@@ -253,5 +259,5 @@
       "name": "xypad"
     }
   ],
-  "totalComponents": 139
+  "totalComponents": 140
 }

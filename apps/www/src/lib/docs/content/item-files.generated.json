@@ -1606,6 +1606,18 @@
     "components/audio-ui/sequencer.tsx",
     "components/audio-ui/sequencer-default.tsx"
   ],
+  "settings-panel-demo": [
+    "components/examples/settings-panel-demo.tsx"
+  ],
+  "settings-panel-element-svelte": [
+    "~/src/lib/components/audio-ui/settings-panel/SettingsPanel.svelte"
+  ],
+  "settings-panel-element-vue": [
+    "components/audio-ui/settings-panel/SettingsPanel.vue"
+  ],
+  "settings-panel": [
+    "components/audio-ui/settings-panel.tsx"
+  ],
   "signal-plot": [
     "components/audio-ui/signal-plot.tsx"
   ],

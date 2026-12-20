@@ -13,6 +13,30 @@ import type { CssObject } from "./portable-css.ts";
 /** A field's size, on its root's `data-size`. */
 const SMALL = Object.freeze({ sm: "cn-setting-field-size-sm" });
 
+/** A hint's tip, as shadcn's `TooltipContent` draws the style's: it leaves the field for the page's top layer, found by its `data-part`. */
+const TIP = "tooltip-content[data-part=setting-field-hint]";
+
+/** What every field draws beside its name: its glyph, then its hint's info button, and the tip it opens. */
+const NAME = {
+  "setting-field-icon": "cn-setting-field-icon",
+  "tooltip-trigger[data-part=setting-field-hint]": "cn-setting-field-hint",
+  "setting-field-hint-icon": "block size-3.5",
+  [TIP]:
+    "cn-tooltip-content w-fit max-w-xs origin-(--transform-origin) bg-foreground text-background",
+  [`${TIP} tooltip-arrow`]:
+    "cn-tooltip-arrow bg-foreground fill-foreground data-[side=bottom]:top-1 data-[side=left]:top-1/2! data-[side=left]:-right-1 data-[side=left]:-translate-y-1/2 data-[side=right]:top-1/2! data-[side=right]:-left-1 data-[side=right]:-translate-y-1/2 data-[side=top]:-bottom-2.5",
+};
+
+/** What a page without Tailwind lacks in a hint's tip, as the field's root has it: the tip is not inside the root. */
+export const hintTip: CssObject = Object.freeze({
+  ":where([data-slot=tooltip-content][data-part=setting-field-hint], [data-slot=tooltip-content][data-part=setting-field-hint] *)":
+    Object.freeze({
+      border: "0 solid var(--border)",
+      "box-sizing": "border-box",
+      margin: "0",
+    }),
+});
+
 export const sliderFieldParts = Object.freeze({
   "slider-field": "block w-full min-w-0",
   "slider-field slider": "cn-setting-field cn-slider-field",
@@ -25,6 +49,7 @@ export const sliderFieldParts = Object.freeze({
   "slider-field-fill": "cn-slider-field-indicator cn-slider-field-span",
   "slider-field slider-thumb": "cn-slider-field-thumb",
   "slider-field slider-value": "cn-slider-field-value",
+  ...NAME,
 });
 
 export const sliderFieldSizes = Object.freeze({ slider: SMALL });
@@ -36,6 +61,7 @@ export const choiceFieldParts = Object.freeze({
   // A custom element is inline: an option takes the box a button has, its text centred.
   "choice-field radio":
     "cn-choice-field-option inline-flex items-center justify-center",
+  ...NAME,
 });
 
 export const choiceFieldSizes = Object.freeze({ "choice-field": SMALL });
@@ -48,6 +74,7 @@ export const switchFieldParts = Object.freeze({
     "cn-switch cn-switch-field-switch group/switch relative inline-flex items-center transition-all outline-none after:absolute after:-inset-x-3 after:-inset-y-2 data-disabled:cursor-not-allowed data-disabled:opacity-50",
   "switch-field switch-thumb":
     "cn-switch-thumb pointer-events-none block ring-0 transition-transform",
+  ...NAME,
 });
 
 export const switchFieldSizes = Object.freeze({ "switch-field": SMALL });
@@ -56,9 +83,9 @@ export const switchFieldSizes = Object.freeze({ "switch-field": SMALL });
 const MENU = "select-content[data-part=select-field]";
 
 export const selectFieldParts = Object.freeze({
-  "select-field": "block w-full min-w-0",
-  "select-field select-trigger": "cn-setting-field cn-select-field",
+  "select-field": "cn-setting-field cn-select-field",
   "select-field-label": "cn-setting-field-label",
+  "select-field select-trigger": "cn-select-field-trigger",
   "select-field-value": "cn-select-field-value",
   "select-field-icon": "cn-select-field-icon",
   [MENU]:
@@ -70,9 +97,10 @@ export const selectFieldParts = Object.freeze({
     "cn-select-item-text shrink-0 whitespace-nowrap",
   [`${MENU} select-item-indicator`]: "cn-select-item-indicator",
   [`${MENU} select-field-check`]: "cn-select-item-indicator-icon",
+  ...NAME,
 });
 
-export const selectFieldSizes = Object.freeze({ "select-trigger": SMALL });
+export const selectFieldSizes = Object.freeze({ "select-field": SMALL });
 
 /** What a page without Tailwind lacks in the menu, as the field's root has it: the menu is not inside the root. */
 export const selectFieldMenu: CssObject = Object.freeze({
@@ -96,6 +124,7 @@ export const rangeFieldParts = Object.freeze({
   "range-field slider-indicator": "cn-slider-field-indicator",
   "range-field slider-thumb": "cn-slider-field-thumb cn-range-field-thumb",
   "range-field slider-value": "cn-slider-field-value",
+  ...NAME,
 });
 
 export const rangeFieldSizes = Object.freeze({ slider: SMALL });
@@ -107,6 +136,7 @@ export const textFieldParts = Object.freeze({
   "text-field field-label": "cn-setting-field-label cn-text-field-label",
   "text-field input": "cn-text-field-input",
   "text-field textarea": "cn-text-field-input",
+  ...NAME,
 });
 
 export const textFieldSizes = Object.freeze({ field: SMALL });
@@ -138,6 +168,7 @@ export const colorFieldParts = Object.freeze({
     "cn-color-field-thumb-color",
   [`${PICKER} color-picker-swatches`]: "cn-color-field-swatches",
   [`${PICKER} color-picker-swatch-item`]: "cn-color-field-swatch-item block",
+  ...NAME,
 });
 
 export const colorFieldSizes = Object.freeze({ field: SMALL });
@@ -156,7 +187,8 @@ export const colorFieldPicker: CssObject = Object.freeze({
 const WHOLE = "button[data-part=action-field-whole]";
 
 export const actionFieldParts = Object.freeze({
-  "action-field": "block w-full min-w-0",
+  // Alone, the button's hint sits at its end.
+  "action-field": "block w-full min-w-0 cn-action-field-hinted",
   "action-field-row": "cn-setting-field cn-action-field",
   "action-field-label": "cn-setting-field-label",
   "action-field-actions": "cn-action-field-actions",
@@ -164,6 +196,7 @@ export const actionFieldParts = Object.freeze({
   "action-field-actions button":
     "cn-action-field-action inline-flex items-center justify-center",
   [WHOLE]: "cn-setting-field cn-action-field cn-action-field-whole",
+  ...NAME,
 });
 
 export const actionFieldSizes = Object.freeze({
@@ -180,6 +213,7 @@ export const vectorFieldParts = Object.freeze({
   "vector-field number-input": "cn-vector-field-axis",
   "vector-field-letter": "cn-vector-field-letter",
   "vector-field number-input-control": "cn-vector-field-input",
+  ...NAME,
 });
 
 export const vectorFieldSizes = Object.freeze({ "vector-field": SMALL });
@@ -194,6 +228,7 @@ export const xyFieldParts = Object.freeze({
   "xy-field xypad-control": "cn-xy-field-pad",
   "xy-field-line": "cn-xy-field-line",
   "xy-field xypad-thumb": "cn-xy-field-thumb",
+  ...NAME,
 });
 
 export const xyFieldSizes = Object.freeze({ xypad: SMALL });
@@ -209,6 +244,7 @@ export const angleFieldParts = Object.freeze({
   "angle-field knob-indicator": "cn-angle-field-arc block",
   "angle-field knob-thumb": "cn-angle-field-needle block",
   "angle-field knob-value": "cn-angle-field-value",
+  ...NAME,
 });
 
 export const angleFieldSizes = Object.freeze({ knob: SMALL });
@@ -221,6 +257,21 @@ export const monitorFieldParts = Object.freeze({
   "monitor-field plot-trace": "cn-monitor-field-line",
   "monitor-field plot-trace[data-fill]": "cn-monitor-field-area",
   "monitor-field-value": "cn-monitor-field-value",
+  ...NAME,
 });
 
 export const monitorFieldSizes = Object.freeze({ "monitor-field": SMALL });
+
+/** The panel's parts: its fields in a column, a folder's name over its fields, a rule between them. Each field is drawn by its own sheet. */
+export const settingsPanelParts = Object.freeze({
+  "settings-panel": "cn-settings-panel",
+  "settings-panel separator":
+    "block h-px w-full shrink-0 bg-border cn-settings-panel-separator",
+  "settings-panel collapsible": "cn-settings-panel-folder",
+  "settings-panel collapsible-trigger": "cn-settings-panel-folder-trigger",
+  "settings-panel-folder-label": "cn-settings-panel-folder-label",
+  "settings-panel-folder-caret": "cn-settings-panel-folder-caret block",
+  "settings-panel collapsible-panel": "cn-settings-panel-folder-content",
+  "settings-panel-folder-fields": "cn-settings-panel-folder-fields",
+  "setting-field-icon": "cn-setting-field-icon",
+});

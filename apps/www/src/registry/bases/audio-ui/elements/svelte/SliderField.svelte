@@ -1,4 +1,7 @@
 <script lang="ts">
+import type { Glyph } from "@audio-ui/icons";
+import { iconElement } from "@audio-ui/icons/dom";
+import { info } from "@audio-ui/icons/glyphs";
 import type { ChangeDetails } from "@ui-sdk/core";
 import {
   Slider,
@@ -8,11 +11,19 @@ import {
   SliderTrack,
   SliderValue,
 } from "@ui-sdk/svelte/slider";
+import {
+  Tooltip,
+  TooltipArrow,
+  TooltipContent,
+  TooltipTrigger,
+} from "@ui-sdk/svelte/tooltip";
 
 let {
   defaultValue,
   disabled = false,
   format,
+  hint,
+  icon,
   label,
   largeStep,
   max = 100,
@@ -29,6 +40,10 @@ let {
   disabled?: boolean;
   /** Writes the value, at the end of the field and as the slider's value text: a unit, a sign, a pan's side. */
   format?: (value: number) => string;
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** Names the field, shown at its start: the slider's accessible name too. */
   label: string;
   /** What Shift and the Page keys step by. */
@@ -74,6 +89,11 @@ const handleValueChange = (next: number | number[], details: ChangeDetails) => {
 const handleValueCommit = (next: number | number[]) => {
   onValueCommit?.(Array.isArray(next) ? (next[0] ?? min) : next);
 };
+
+/** Draws a glyph in its slot, at the slot's size. */
+const drawIcon = (shape: Glyph) => (slot: HTMLElement) => {
+  slot.replaceChildren(iconElement(shape, { size: "100%" }));
+};
 </script>
 
 <div data-size={size} data-slot="slider-field">
@@ -88,7 +108,32 @@ const handleValueCommit = (next: number | number[]) => {
     {step}
     value={current}
   >
-    <span aria-hidden="true" data-slot="slider-field-label">{label}</span>
+    <span aria-hidden="true" data-slot="slider-field-label"
+      >{#if icon}
+        <span
+          aria-hidden="true"
+          data-slot="setting-field-icon"
+          {@attach drawIcon(icon)}
+        ></span>
+      {/if}
+      {label}</span
+    >
+    {#if hint}
+      <Tooltip toggleable>
+        <TooltipTrigger
+          aria-label={`About ${label}`}
+          data-part="setting-field-hint"
+          ><span
+            aria-hidden="true"
+            data-slot="setting-field-hint-icon"
+            {@attach drawIcon(info)}
+          ></span></TooltipTrigger
+        >
+        <TooltipContent data-part="setting-field-hint"
+          >{hint}<TooltipArrow /></TooltipContent
+        >
+      </Tooltip>
+    {/if}
     <SliderControl>
       <SliderTrack style={span}>
         {#if from === null}

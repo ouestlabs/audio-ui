@@ -646,9 +646,18 @@
 
   /* MARK: Setting field (a setting's row, shaped as the input: its name at the start, its control at the end) */
   .cn-setting-field {
-    @apply relative flex w-full min-w-0 items-center justify-between gap-3 overflow-hidden text-xs h-10 rounded-none px-1 border-b border-input bg-transparent transition-[border-color] has-focus-visible:border-b-ring data-disabled:opacity-50;
+    @apply relative flex w-full min-w-0 items-center justify-between gap-3 overflow-hidden text-xs h-10 rounded-none px-1 border-b border-input bg-transparent transition-[border-color] has-[:focus-visible:not([data-part=setting-field-hint])]:border-b-ring data-disabled:opacity-50;
   }
 
+  .cn-setting-field-icon {
+    @apply me-1.5 inline-block size-3.5 shrink-0 align-[-0.175em];
+  }
+  .cn-setting-field-hint {
+    @apply relative z-1 -ms-2 me-auto flex size-4 shrink-0 cursor-help items-center justify-center rounded-none text-muted-foreground outline-none transition-colors duration-100 before:absolute before:-inset-1.5 hover:text-foreground focus-visible:text-foreground focus-visible:ring-1 focus-visible:ring-ring in-data-multiline:absolute in-data-multiline:end-2.5 in-data-multiline:top-2 in-data-multiline:m-0 motion-reduce:transition-none;
+  }
+  .cn-choice-field-option-icon {
+    @apply size-4 shrink-0 in-data-[size=sm]:size-3.5;
+  }
   .cn-setting-field-size-sm {
     @apply h-8;
   }
@@ -701,7 +710,7 @@
 
   /* MARK: Switch field (the row toggles the style's switch at its end, which shows the focus) */
   .cn-switch-field {
-    @apply cursor-pointer select-none has-focus-visible:border-b-input;
+    @apply cursor-pointer select-none has-[:focus-visible:not([data-part=setting-field-hint])]:border-b-input;
   }
 
   .cn-switch-field-switch {
@@ -710,7 +719,11 @@
 
   /* MARK: Select field (the row opens the style's menu of its values, the one it has at its end) */
   .cn-select-field {
-    @apply cursor-pointer select-none text-start outline-none focus-visible:border-b-ring aria-expanded:border-b-ring;
+    @apply cursor-pointer select-none has-aria-expanded:border-b-ring;
+  }
+
+  .cn-select-field-trigger {
+    @apply flex min-w-0 cursor-pointer items-center outline-none before:absolute before:inset-0;
   }
 
   .cn-select-field-value {
@@ -810,7 +823,11 @@
 
   /* MARK: Action field (alone, the row is the button; with actions, its buttons at its end) */
   .cn-action-field {
-    @apply select-none has-focus-visible:border-b-input;
+    @apply select-none has-[:focus-visible:not([data-part=setting-field-hint])]:border-b-input;
+  }
+
+  .cn-action-field-hinted {
+    @apply relative w-full *:data-[part=setting-field-hint]:absolute *:data-[part=setting-field-hint]:end-2.5 *:data-[part=setting-field-hint]:top-1/2 *:data-[part=setting-field-hint]:m-0 *:data-[part=setting-field-hint]:-translate-y-1/2;
   }
 
   .cn-action-field-whole {
@@ -827,7 +844,7 @@
 
   /* MARK: Vector field (an axis a number at the row's end, each letter scrubbed by a drag; a link that keeps their proportions) */
   .cn-vector-field {
-    @apply pe-0 has-focus-visible:ring-0;
+    @apply pe-0 has-[:focus-visible:not([data-part=setting-field-hint])]:ring-0;
   }
   .cn-vector-field-axes {
     @apply relative z-1 flex min-w-0 items-center gap-1;
@@ -897,6 +914,31 @@
   }
   .cn-monitor-field-value {
     @apply pointer-events-none relative z-1 shrink-0 font-mono text-foreground tabular-nums;
+  }
+  /* MARK: Settings panel (fields from their descriptions, a folder's name over its fields, a rule between them) */
+  .cn-settings-panel {
+    @apply flex w-full min-w-0 flex-col gap-0 data-[size=sm]:gap-1;
+  }
+  .cn-settings-panel-separator {
+    @apply my-1;
+  }
+  .cn-settings-panel-folder {
+    @apply flex min-w-0 flex-col;
+  }
+  .cn-settings-panel-folder-trigger {
+    @apply flex w-full min-w-0 cursor-pointer items-center justify-between gap-3 h-10 rounded-none px-1 in-data-[size=sm]:h-8 in-data-[size=sm]:px-1 text-start font-medium text-muted-foreground text-xs outline-none transition-colors duration-150 hover:text-foreground focus-visible:underline motion-reduce:transition-none;
+  }
+  .cn-settings-panel-folder-label {
+    @apply min-w-0 truncate;
+  }
+  .cn-settings-panel-folder-caret {
+    @apply size-3.5 shrink-0 transition-transform duration-200 ease-out in-data-closed:-rotate-90 motion-reduce:transition-none;
+  }
+  .cn-settings-panel-folder-content {
+    @apply h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 ease-out data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none;
+  }
+  .cn-settings-panel-folder-fields {
+    @apply flex min-w-0 flex-col gap-0 pb-1 in-data-[size=sm]:gap-1;
   }
   /* MARK: LED (lit, it glows in its tone; off, a dim dot) */
   .cn-led {

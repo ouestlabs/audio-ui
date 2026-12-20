@@ -1,4 +1,7 @@
 <script lang="ts" setup>
+import type { Glyph } from "@audio-ui/icons";
+import { info } from "@audio-ui/icons/glyphs";
+import { iconVNode } from "@audio-ui/icons/vue";
 import type { ChangeDetails } from "@ui-sdk/core";
 import {
   Slider,
@@ -8,6 +11,12 @@ import {
   SliderTrack,
   SliderValue,
 } from "@ui-sdk/vue/slider";
+import {
+  Tooltip,
+  TooltipArrow,
+  TooltipContent,
+  TooltipTrigger,
+} from "@ui-sdk/vue/tooltip";
 import { computed, ref } from "vue";
 
 const props = withDefaults(
@@ -17,6 +26,10 @@ const props = withDefaults(
     disabled?: boolean;
     /** Writes the value, at the end of the field and as the slider's value text: a unit, a sign, a pan's side. */
     format?: (value: number) => string;
+    /** A short note on what the setting does, shown by an info button after its name. */
+    hint?: string;
+    /** A glyph before its name, from `@audio-ui/icons`. */
+    icon?: Glyph;
     /** Names the field, shown at its start: the slider's accessible name too. */
     label: string;
     /** What Shift and the Page keys step by. */
@@ -77,6 +90,10 @@ const onValueChange = (next: number | number[], details: ChangeDetails) => {
 const onValueCommit = (next: number | number[]) => {
   emit("valueCommit", Array.isArray(next) ? (next[0] ?? props.min) : next);
 };
+
+/** A glyph, drawn at its slot's size. */
+const GlyphOf = (attrs: { glyph: Glyph }) =>
+  iconVNode(attrs.glyph, { size: "100%" });
 </script>
 
 <template>
@@ -92,7 +109,23 @@ const onValueCommit = (next: number | number[]) => {
       @value-change="onValueChange"
       @value-commit="onValueCommit"
     >
-      <span aria-hidden="true" data-slot="slider-field-label">{{ label }}</span>
+      <span aria-hidden="true" data-slot="slider-field-label"
+        ><span aria-hidden="true" data-slot="setting-field-icon" v-if="icon"
+          ><GlyphOf :glyph="icon" /></span
+        >{{ label }}</span
+      >
+      <Tooltip toggleable v-if="hint">
+        <TooltipTrigger
+          data-part="setting-field-hint"
+          :aria-label="`About ${label}`"
+          ><span aria-hidden="true" data-slot="setting-field-hint-icon"
+            ><GlyphOf :glyph="info" /></span
+          ></TooltipTrigger
+        >
+        <TooltipContent data-part="setting-field-hint"
+          >{{ hint }}<TooltipArrow /></TooltipContent
+        >
+      </Tooltip>
       <SliderControl>
         <SliderTrack :style="span">
           <SliderIndicator v-if="from === null" />

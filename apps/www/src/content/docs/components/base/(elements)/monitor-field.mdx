@@ -108,6 +108,8 @@ The plot's tags in a `<div data-slot="monitor-field">`: the page keeps the readi
 
 <TypeTable>
 <TypeRow name={"label"} type={"string"}>Names the field, shown at its start.</TypeRow>
+<TypeRow name={"icon"} type={"Glyph"}>A glyph before its name, from `@audio-ui/icons`.</TypeRow>
+<TypeRow name={"hint"} type={"string"}>A short note on what the setting does: an info button after its name shows it in a tooltip, on hover, focus or a press.</TypeRow>
 <TypeRow name={"source"} type={"Source<number>"}>The value it watches, read without a render.</TypeRow>
 <TypeRow name={"min, max"} type={"number"} default={"0, 1"}>The values at the foot and at the top of the field.</TypeRow>
 <TypeRow name={"format"} type={"(value: number) => string"}>Writes the latest reading at the field's end.</TypeRow>

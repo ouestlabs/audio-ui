@@ -112,6 +112,8 @@ ui-sdk's buttons in a `<div data-slot="action-field">`, each a native `<button>`
 
 <TypeTable>
 <TypeRow name={"label"} type={"string"}>Names the field, shown at its start: alone, what its one button says; with actions, the group's name.</TypeRow>
+<TypeRow name={"icon"} type={"Glyph"}>A glyph before its name, from `@audio-ui/icons`.</TypeRow>
+<TypeRow name={"hint"} type={"string"}>A short note on what the setting does: an info button after its name shows it in a tooltip, on hover, focus or a press.</TypeRow>
 <TypeRow name={"actions"} type={"{ label, value, disabled? }[]"}>Its buttons, at the end of the field, in this order.</TypeRow>
 <TypeRow name={"onAction"} type={"() => void | (value) => void"}>A press, by the pointer, Enter or Space: with actions, the value of the button pressed.</TypeRow>
 <TypeRow name={"size"} type={"\"default\" | \"sm\""} default={"\"default\""}>"sm" for a dense panel.</TypeRow>

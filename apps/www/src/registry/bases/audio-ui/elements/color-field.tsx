@@ -1,3 +1,6 @@
+import type { Glyph } from "@audio-ui/icons";
+import { info } from "@audio-ui/icons/glyphs";
+import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   ColorPicker,
   ColorPickerArea,
@@ -20,6 +23,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { ChoiceField } from "@/registry/bases/audio-ui/elements/choice-field";
 import { cn } from "@/registry/lib/utils";
 
@@ -53,6 +61,10 @@ export interface ColorFieldProps
   alpha?: boolean;
   /** The format the color's text starts in: `hex` (the default), `oklch` or `display-p3`. The picker's Format row switches it. */
   format?: ColorFieldFormat;
+  /** A short note on what the setting does, shown by an info button after its name. */
+  hint?: string;
+  /** A glyph before its name, from `@audio-ui/icons`. */
+  icon?: Glyph;
   /** Its name, at the start of the field: the color's text and its picker are named after it. */
   label: string;
   /** Colors to pick in one press, under the picker's sliders: a track's palette. */
@@ -72,6 +84,8 @@ export function ColorField({
   className,
   disabled,
   format: initialFormat = "hex",
+  hint,
+  icon,
   label,
   size,
   swatches,
@@ -94,7 +108,28 @@ export function ColorField({
       data-part="color-field"
       disabled={disabled}
     >
-      <FieldLabel className="cn-setting-field-label">{label}</FieldLabel>
+      <FieldLabel className="cn-setting-field-label">
+        {icon ? (
+          <GlyphIcon
+            aria-hidden="true"
+            className="cn-setting-field-icon"
+            glyph={icon}
+          />
+        ) : null}
+        {label}
+      </FieldLabel>
+      {hint ? (
+        <Tooltip toggleable>
+          <TooltipTrigger
+            aria-label={`About ${label}`}
+            className="cn-setting-field-hint"
+            data-part="setting-field-hint"
+          >
+            <GlyphIcon aria-hidden="true" className="size-3.5" glyph={info} />
+          </TooltipTrigger>
+          <TooltipContent>{hint}</TooltipContent>
+        </Tooltip>
+      ) : null}
       {/* The picker is the field's control, which the field names. */}
       <ColorPicker
         className="cn-color-field-value"

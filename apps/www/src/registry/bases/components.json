@@ -216,6 +216,12 @@
     "title": "Angle field demo"
   },
   {
+    "categories": ["settings-panel"],
+    "description": "A filter's settings drawn from their descriptions: a cutoff, a type, an LFO in a folder, a level to watch and a reset",
+    "name": "settings-panel-demo",
+    "title": "Settings panel demo"
+  },
+  {
     "categories": ["monitor-field"],
     "description": "Monitor fields for an LFO, the audio thread's load and a level, each read from a source: one column of settings",
     "name": "monitor-field-demo",
