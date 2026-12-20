@@ -8,19 +8,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Envelope } from "@/components/audio-ui/envelope";
-import { Fader } from "@/components/audio-ui/fader";
 import { HistoryButtons } from "@/components/audio-ui/history-buttons";
-import {
-  ChoiceControl,
-  NumberControl,
-  VolumeControl,
-} from "@/components/audio-ui/panel-controls";
+import { InstrumentPanel } from "@/components/audio-ui/instrument-panel";
 import { ParameterField } from "@/components/audio-ui/parameter-field/react";
 import { pianoParts } from "@/components/audio-ui/piano";
 import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
-import { Plot as PlotPrimitive } from "@/components/audio-ui/plot/react";
-import { XYPad } from "@/components/audio-ui/xypad";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -37,74 +29,44 @@ import {
 import { Toggle } from "@/components/ui/toggle";
 import { getAgent } from "@/lab/agent/bridge";
 import {
-  ALL_PRESET_NAMES,
   BAR_ITEM_CLASS,
   BAR_ITEMS,
   BAR_ROW_CLASS,
   COMPUTER_KEY_CLASS,
-  createPlaying,
-  createSynths,
   DEVICE_NAME_CLASS,
   DOCKED_PIANO_CLASS,
   EDITED_MARK,
-  ENVELOPE_CLASS,
-  FADER_CLASS,
-  FADER_COLUMN_CLASS,
-  FILTER_CONTROL_CLASS,
-  FILTER_PAD_CLASS,
-  FILTER_PAD_HEIGHT,
-  FILTER_VALUES_CLASS,
-  type FilterPad,
-  filterResponse,
-  followInstrument,
-  GROUP_CLASS,
-  GROUP_ROW_CLASS,
-  GROUP_TITLE_CLASS,
   INSTRUMENT_CARET_CLASS,
-  INSTRUMENT_IDS,
   INSTRUMENT_TRIGGER_CLASS,
-  INSTRUMENTS,
   KBD_CLASS,
   KEYBOARD_CLASS,
   MORE_LABEL,
-  movesOf,
-  NO_GRID,
   PANEL_AREA_CLASS,
-  PANEL_CLASS,
-  type Playing,
   PRESET_NAME_CLASS,
-  presetNamesOf,
-  RESPONSE_AXES,
-  RESPONSE_CLASSES,
-  RESPONSE_FRAME_CLASS,
-  RESPONSE_GRID,
-  type Synth,
-  sectionsOf,
-  TITLE_GLYPH_CLASS,
-  TOGGLE_CONTROL_CLASS,
-} from "@/lab/experiments/instrument/instrument.model";
-import { createInstrumentSound } from "@/lab/experiments/instrument/instrument.sound";
-import { Mounted } from "@/lab/experiments/mounted";
+} from "@/lab/experiments/instrument/instrument.look";
 import {
-  CONTROL_CLASS,
-  CONTROL_LABEL_CLASS,
-  shortLabel,
-} from "@/lab/experiments/panel-look";
+  ALL_PRESET_NAMES,
+  INSTRUMENT_IDS,
+  presetNamesOf,
+} from "@/lab/experiments/instrument/instrument.model";
+import { Mounted } from "@/lab/experiments/mounted";
 import { useKeyboardLayout } from "@/lab/experiments/use-keyboard-layout";
 import { useMidiDevices } from "@/lab/experiments/use-midi-devices";
 import { choiceOn, choose, chosen } from "@/lab/lib/search";
 import type { BenchProps } from "@/lab/types";
-import type { DeviceEnvelope } from "@/lib/models/device/envelope";
-import { INIT_PRESET } from "@/lib/models/device/presets";
-import type { Parameter } from "@/lib/models/parameter";
 import {
-  useEnvelope,
-  useParameter,
-  useToggle,
-  useTrigger,
-  useXY,
-} from "@/lib/models/react";
-import { createLevels, type Levels } from "@/lib/models/signal/levels";
+  createPlaying,
+  createSynths,
+  followInstrument,
+  INSTRUMENTS,
+  movesOf,
+  type Playing,
+  type Synth,
+} from "@/lib/instrument-controls";
+import { createInstrumentSound } from "@/lib/instrument-sound";
+import { INIT_PRESET } from "@/lib/models/device/presets";
+import { useParameter, useToggle, useTrigger } from "@/lib/models/react";
+import { createLevels } from "@/lib/models/signal/levels";
 import {
   bindComputerKeys,
   computerKeyLetters,
@@ -114,6 +76,7 @@ import { sayNotes } from "@/lib/models/trigger/said";
 import { bindSustain } from "@/lib/models/trigger/sustain";
 import { bindFold, FOLD_HEAD, FOLD_ITEM } from "@/lib/models/view/fold";
 import { cn } from "@/lib/utils";
+import { webAudio } from "@/lib/web-audio";
 
 /** The instrument's preset by name, a star after it once a control moved since it was loaded. */
 function PresetName({ presets }: Pick<Synth, "presets">) {
@@ -288,191 +251,6 @@ function Bar({
   );
 }
 
-/** The filter's cutoff and resonance on a pad over its response, in place of their knobs: a drag one gesture of both, the curve moving as either does, the peak under the thumb, their values under it. */
-function FilterControl({
-  cutoff,
-  history,
-  resonance,
-}: FilterPad & Pick<Synth, "history">) {
-  const { values, ...pad } = useXY(cutoff, resonance, history);
-  const response = useMemo(
-    () => filterResponse(Number(values.x), Number(values.y)),
-    [values.x, values.y]
-  );
-  return (
-    <div className={FILTER_CONTROL_CLASS}>
-      <div className={RESPONSE_FRAME_CLASS}>
-        <PlotPrimitive.Root
-          {...RESPONSE_AXES}
-          aria-hidden="true"
-          className={RESPONSE_CLASSES.root}
-          data-agent-hidden=""
-        >
-          <PlotPrimitive.Grid
-            className={RESPONSE_CLASSES.grid}
-            {...RESPONSE_GRID}
-          />
-          <PlotPrimitive.Curve
-            className={RESPONSE_CLASSES.area}
-            fillTo={RESPONSE_AXES.minY}
-            fn={response}
-            samples={192}
-          />
-          <PlotPrimitive.Curve
-            className={RESPONSE_CLASSES.curve}
-            fn={response}
-            samples={192}
-          />
-        </PlotPrimitive.Root>
-        <div className={FILTER_PAD_CLASS} style={{ height: FILTER_PAD_HEIGHT }}>
-          <XYPad {...pad} valueDisplay="hidden" />
-        </div>
-      </div>
-      <div aria-hidden="true" className={FILTER_VALUES_CLASS}>
-        <span>{`${cutoff.label} ${cutoff.display(values.x)}`}</span>
-        <span>{`${resonance.label} ${resonance.display(values.y)}`}</span>
-      </div>
-    </div>
-  );
-}
-
-/** The synth's envelope before its knobs, as in Vue and on the web: its attack, decay, sustain and release drawn, a handle for each point a person moves, a drag one gesture of its parameters, the knobs following. */
-function EnvelopeControl({
-  envelope,
-  history,
-}: { envelope: DeviceEnvelope } & Pick<Synth, "history">) {
-  const bound = useEnvelope(envelope, history);
-  return <Envelope {...bound} className={ENVELOPE_CLASS} grid={NO_GRID} />;
-}
-
-/** A toggle of the instrument on a button, its name over it, as in Vue and on the web: the organ's percussion. */
-function ToggleControl({
-  group,
-  parameter,
-}: {
-  group: string;
-  parameter: Parameter;
-}) {
-  const toggle = useToggle(parameter);
-  return (
-    <div className={CONTROL_CLASS}>
-      <span
-        aria-hidden="true"
-        className={CONTROL_LABEL_CLASS}
-        title={parameter.label}
-      >
-        {shortLabel(parameter.label, group)}
-      </span>
-      <Toggle
-        {...toggle}
-        className={TOGGLE_CONTROL_CLASS}
-        size="sm"
-        variant="outline"
-      >
-        <GlyphIcon glyph={glyphs.power} />
-      </Toggle>
-    </div>
-  );
-}
-
-/** A control of the instrument on a fader by its travel, its name over it, as in Vue and on the web: the organ's drawbars, each by its footage. */
-function FaderControl({
-  group,
-  parameter,
-}: {
-  group: string;
-  parameter: Parameter;
-}) {
-  const { travel } = useParameter(parameter);
-  return (
-    <div className={FADER_COLUMN_CLASS}>
-      <span
-        aria-hidden="true"
-        className={CONTROL_LABEL_CLASS}
-        title={parameter.label}
-      >
-        {shortLabel(parameter.label, group)}
-      </span>
-      <Fader {...travel} className={FADER_CLASS} size="sm" />
-    </div>
-  );
-}
-
-/** The instrument's panel, as in Vue and on the web: its sections flat to the bench's edges, each titled, the poly synth's filter pad and envelope drawn, the organ's drawbars on faders, a knob per other control, a choice's with a detent per option, a toggle on a button, the output's meter beside the volume's. */
-function Panel({
-  history,
-  levels,
-  synth,
-}: Pick<Synth, "history"> & { levels: Levels; synth: Synth }) {
-  const sections = useMemo(() => sectionsOf(synth), [synth]);
-  return (
-    <div className={PANEL_CLASS}>
-      {sections.map((section) => (
-        <div
-          aria-label={section.label}
-          className={GROUP_CLASS}
-          key={section.label}
-          role="group"
-          style={{ flexGrow: section.grow }}
-        >
-          <span aria-hidden="true" className={GROUP_TITLE_CLASS}>
-            {section.glyph ? (
-              <GlyphIcon className={TITLE_GLYPH_CLASS} glyph={section.glyph} />
-            ) : null}
-            {section.label}
-          </span>
-          <div className={GROUP_ROW_CLASS}>
-            {section.pad ? (
-              <FilterControl {...section.pad} history={history} />
-            ) : null}
-            {section.envelope ? (
-              <EnvelopeControl envelope={section.envelope} history={history} />
-            ) : null}
-            {section.faders?.map((parameter) => (
-              <FaderControl
-                group={section.prefix}
-                key={parameter.id}
-                parameter={parameter}
-              />
-            ))}
-            {section.parameters.map((parameter) => {
-              const { kind } = parameter.descriptor;
-              if (kind === "choice") {
-                return (
-                  <ChoiceControl
-                    group={section.prefix}
-                    key={parameter.id}
-                    parameter={parameter}
-                  />
-                );
-              }
-              if (kind === "toggle") {
-                return (
-                  <ToggleControl
-                    group={section.prefix}
-                    key={parameter.id}
-                    parameter={parameter}
-                  />
-                );
-              }
-              return (
-                <NumberControl
-                  group={section.prefix}
-                  key={parameter.id}
-                  parameter={parameter}
-                />
-              );
-            })}
-            {section.volume ? (
-              <VolumeControl levels={levels} volume={section.volume} />
-            ) : null}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** The keyboard across the instrument, each key the computer's keys play marked with its letter; the computer's keys play it over the page. */
 function Keyboard({
   keys,
@@ -572,7 +350,10 @@ export function InstrumentBench({
     () => createLevels({ id: "output", label: "Output level" }),
     []
   );
-  const sound = useMemo(() => createInstrumentSound(levels), [levels]);
+  const sound = useMemo(
+    () => createInstrumentSound(levels, () => webAudio.getContext()),
+    [levels]
+  );
   useEffect(() => () => sound.dispose(), [sound]);
   // Heard as it is played, a note let go kept while Hold is on.
   useEffect(() => bindSustain(keys, hold, sound.play), [hold, keys, sound]);
@@ -741,7 +522,7 @@ export function InstrumentBench({
   let views = (
     <div className="flex h-full flex-col">
       <div className={PANEL_AREA_CLASS}>
-        <Panel history={history} levels={levels} synth={synth} />
+        <InstrumentPanel levels={levels} synth={synth} />
       </div>
       <div className={KEYBOARD_CLASS}>
         <Keyboard

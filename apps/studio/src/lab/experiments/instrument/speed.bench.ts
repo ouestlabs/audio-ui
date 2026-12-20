@@ -15,23 +15,22 @@
  * take 0.31 ms of each 2.67 ms quantum; the meter changes on 111 frames of 121.
  */
 
-import {
-  createSynth,
-  INSTRUMENT_IDS,
-} from "@/lab/experiments/instrument/instrument.model";
-import { createInstrumentSound } from "@/lab/experiments/instrument/instrument.sound";
+import { INSTRUMENT_IDS } from "@/lab/experiments/instrument/instrument.model";
 import { installStandInAudio, perCall } from "@/lab/experiments/stand-in-audio";
+import { createSynth } from "@/lib/instrument-controls";
+import { createInstrumentSound } from "@/lib/instrument-sound";
 import { createLevels } from "@/lib/models/signal/levels";
 
 const NOTES = 16;
 const FRAME_SAMPLES = 2048;
 
 installStandInAudio();
+const context = new AudioContext();
 
 const rows: Record<string, string>[] = [];
 for (const id of INSTRUMENT_IDS) {
   const levels = createLevels({ id: "output", label: "Output level" });
-  const sound = createInstrumentSound(levels);
+  const sound = createInstrumentSound(levels, () => context);
   const synth = createSynth(undefined, undefined, id);
   sound.use(synth.id, synth.controls.state());
   const stop = synth.controls.subscribe(sound.update);

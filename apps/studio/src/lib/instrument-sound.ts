@@ -34,13 +34,18 @@ interface Voicing {
 
 /**
  * The instrument chosen heard from the page, a voice per note, with the
- * controls last given, its output measured into `levels` before the page's
- * bus, as a plugin meters what it puts out: its audio is made at the first
- * note, which a gesture strikes, since a page sounds only after one. Another
+ * controls last given, its output measured into `levels` before its bus, as
+ * a plugin meters what it puts out. Its audio is made on the `context` the
+ * first note asks for, which a gesture strikes, since a page sounds only
+ * after one: `() => webAudio.getContext()` for the page's own. Another
  * instrument chosen plays the notes sounding at once, the one before fading
- * out in 30 ms. Where there is no audio, as in a test, it stays silent.
+ * out in 30 ms. Where there is no context, as in a test, it stays silent;
+ * disposed, it leaves the context running for the rest of the page.
  */
-export function createInstrumentSound(levels: Levels): InstrumentSound {
+export function createInstrumentSound(
+  levels: Levels,
+  context: () => AudioContext | null
+): InstrumentSound {
   let made: {
     bus: MasterBus;
     ctx: AudioContext;
@@ -62,8 +67,8 @@ export function createInstrumentSound(levels: Levels): InstrumentSound {
     return { gain, player };
   };
   const ready = () => {
-    if (!made && typeof AudioContext !== "undefined") {
-      const ctx = new AudioContext({ latencyHint: "interactive" });
+    const ctx = made ? null : context();
+    if (ctx) {
       const bus = createMasterBus(ctx, LEVEL);
       // The instrument's output, after its volume: what its meter shows.
       const output = ctx.createGain();
@@ -83,8 +88,8 @@ export function createInstrumentSound(levels: Levels): InstrumentSound {
     dispose: () => {
       made?.unmeter();
       made?.voicing.player.dispose();
+      made?.output.disconnect();
       made?.bus.dispose();
-      made?.ctx.close().catch(() => undefined);
       made = null;
       sounding.clear();
     },

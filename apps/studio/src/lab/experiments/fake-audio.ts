@@ -1,3 +1,5 @@
+import { webAudio } from "@/lib/web-audio";
+
 /** A call made on a param of the stand-in: the method's name, then its arguments. */
 type ParamCall = [string, ...unknown[]];
 
@@ -24,8 +26,9 @@ function fakeParam(log: ParamCall[]) {
 /**
  * The page's audio in a test, which has none: a stand-in whose nodes take
  * whatever the synth asks of them, its analysers giving the samples `heard`
- * holds, the left channel's first. Gives how to take it away, and counts
- * of what it was asked.
+ * holds, the left channel's first. It is the context `webAudio` gives too,
+ * which keeps the one it made for as long as the page is: a test's own ends
+ * with it. Gives how to take it away, and counts of what it was asked.
  */
 export function fakeAudio() {
   const heard = [0, 0];
@@ -138,10 +141,14 @@ export function fakeAudio() {
   }
   const before = globalThis.AudioContext;
   globalThis.AudioContext = FakeAudioContext as unknown as typeof AudioContext;
+  const context = new AudioContext();
+  webAudio.getContext = () => context;
   return {
     heard,
     remove: () => {
       globalThis.AudioContext = before;
+      // The one of its class again.
+      Reflect.deleteProperty(webAudio, "getContext");
     },
     /** The calls made on any param with the method `name`, each its arguments. */
     calls: (name: string) =>
