@@ -1,13 +1,9 @@
 import { type EnvelopeState, viewOf } from "@/primitives/envelope";
+import { dress, piece, wear } from "@/registry/bases/audio-ui/elements/dress";
 import {
   envelopeParts,
   envelopeSizes,
 } from "@/registry/bases/audio-ui/elements/envelope-parts";
-import {
-  dress,
-  piece,
-  wear,
-} from "@/registry/bases/audio-ui/elements/web/dress";
 import { parts } from "@/registry/primitives/envelope/web";
 
 /**

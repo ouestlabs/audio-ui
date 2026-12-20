@@ -20,6 +20,7 @@ import {
   ContextMenuRadioItem,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { timelineParts } from "@/components/audio-ui/timeline-parts";
 import { cn } from "@/lib/utils";
 import {
   FADE_SHAPES,
@@ -340,10 +341,7 @@ function Timeline({
     <TimelineRegistry value={registry}>
       <TimelineValuesContext value={values}>
         <TimelinePrimitive.Root
-          className={cn(
-            "[--timeline-grid-color:color-mix(in_oklab,var(--border)_70%,transparent)] [--timeline-grid-accent-color:color-mix(in_oklab,var(--foreground)_16%,transparent)] flex w-full min-w-0 flex-col data-disabled:opacity-50",
-            className
-          )}
+          className={cn(timelineParts.timeline, className)}
           data-slot="timeline"
           {...routes}
           defaultZoom={defaultZoom}
@@ -371,7 +369,7 @@ function TimelineViewport({
   return (
     <TimelinePrimitive.Viewport
       className={cn(
-        "bg-background relative min-h-0 min-w-0 overscroll-x-contain",
+        timelineParts["timeline-viewport"],
         scrollbar === "hidden" &&
           "scrollbar-none [&::-webkit-scrollbar]:hidden",
         className
@@ -401,11 +399,7 @@ function TimelineRuler({
   }, [onSelectionChange, onSelectionCommitted, registry]);
   return (
     <TimelinePrimitive.Ruler
-      className={cn(
-        "h-7 border-b bg-background text-muted-foreground text-xs has-focus-visible:bg-muted shrink-0 cursor-pointer touch-none select-none",
-        "data-disabled:pointer-events-none",
-        className
-      )}
+      className={cn(timelineParts["timeline-ruler"], className)}
       data-slot="timeline-ruler"
       {...props}
     />
@@ -452,7 +446,7 @@ function TimelineLane({
   }, [onSelectionChange, onSelectionCommitted, registry]);
   return (
     <TimelinePrimitive.Lane
-      className={cn("h-14 border-b bg-muted/30", className)}
+      className={cn(timelineParts["timeline-lane"], className)}
       data-slot="timeline-lane"
       selects={Boolean(onSelectionChange)}
       style={{ ...gridLines(gridStep), ...style }}
@@ -502,10 +496,7 @@ function TimelineTrackHeader({
 }: ComponentProps<typeof TimelinePrimitive.TrackHeader>) {
   return (
     <TimelinePrimitive.TrackHeader
-      className={cn(
-        "w-(--timeline-header-width,11rem) border-e bg-background text-sm data-[selected]:bg-muted hover:[--timeline-track-header-z:30] focus-within:[--timeline-track-header-z:30]",
-        className
-      )}
+      className={cn(timelineParts["timeline-track-header"], className)}
       data-slot="timeline-track-header"
       {...props}
     />
@@ -519,10 +510,7 @@ function TimelineTrackResizeHandle({
   const track = use(TrackName);
   return (
     <TimelinePrimitive.TrackResizeHandle
-      className={cn(
-        "-bottom-px inset-x-0 z-10 h-0.5 cursor-row-resize bg-primary/0 hover:bg-primary/40 has-focus-visible:bg-primary/60 data-[resizing]:bg-primary/60 absolute touch-none outline-none before:absolute before:inset-x-0 before:-top-2 before:bottom-0 before:content-['']",
-        className
-      )}
+      className={cn(timelineParts["timeline-track-resize-handle"], className)}
       data-slot="timeline-track-resize-handle"
       track={track}
       {...props}
@@ -556,10 +544,7 @@ function TimelineMark({
   useRegistered("marks", name, callbacks);
   return (
     <TimelinePrimitive.Mark
-      className={cn(
-        "border-s ps-1.5 tabular-nums pointer-events-none inset-y-0 flex items-center data-dragging:z-10",
-        className
-      )}
+      className={cn(timelineParts["timeline-mark"], className)}
       data-slot="timeline-mark"
       mark={name}
       // A mark that is told of its moves can be dragged.
@@ -575,10 +560,7 @@ function TimelinePlayhead({
 }: ComponentProps<typeof TimelinePrimitive.Playhead>) {
   return (
     <TimelinePrimitive.Playhead
-      className={cn(
-        "bg-primary pointer-events-none inset-y-0 w-px",
-        className
-      )}
+      className={cn(timelineParts["timeline-playhead"], className)}
       data-slot="timeline-playhead"
       {...props}
     />
@@ -612,10 +594,7 @@ function TimelineRegion({
   return (
     <RegionName value={name}>
       <TimelinePrimitive.Region
-        className={cn(
-          "bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @container/region inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
-          className
-        )}
+        className={cn(timelineParts["timeline-region"], className)}
         data-slot="timeline-region"
         minDrawnWidth={32}
         region={name}
@@ -624,7 +603,7 @@ function TimelineRegion({
         {/* Its true length against the ruler, while it is drawn wider to keep its handles apart: half of it, and 32px. */}
         <span
           aria-hidden="true"
-          className="bg-primary pointer-events-none absolute start-0 bottom-0 h-0.5 w-[calc(200%-64px)] @min-[4rem]/region:hidden"
+          className={timelineParts["timeline-region-extent"]}
           data-slot="timeline-region-extent"
         />
         {children}
@@ -640,13 +619,7 @@ function TimelineRegionHandle({
   const region = use(RegionName);
   return (
     <TimelinePrimitive.RegionHandle
-      className={cn(
-        // Over a marker's label at the same place (z-10), under the sticky track headers (z-20). The edge that punches in or out is wider.
-        "bg-primary/60 transition-colors hover:bg-primary has-focus-visible:bg-primary active:bg-primary motion-reduce:transition-none in-data-punch-in:data-[edge=start]:bg-destructive in-data-punch-out:data-[edge=end]:bg-destructive absolute inset-y-0 z-15 w-0.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 in-data-punch-in:data-[edge=start]:w-1 in-data-punch-out:data-[edge=end]:w-1",
-        // The room to aim at grows away from the other handle, never over it.
-        "after:absolute after:inset-y-0 data-[edge=end]:after:-right-1.5 data-[edge=end]:after:left-0 data-[edge=start]:after:right-0 data-[edge=start]:after:-left-1.5 pointer-coarse:data-[edge=end]:after:-right-3 pointer-coarse:data-[edge=start]:after:-left-3",
-        className
-      )}
+      className={cn(timelineParts["timeline-region-handle"], className)}
       data-slot="timeline-region-handle"
       region={region}
       {...props}
@@ -710,11 +683,7 @@ function TimelineClip({
   return (
     <ClipName value={name}>
       <TimelinePrimitive.Clip
-        className={cn(
-          // Its outline is drawn over what it holds (a waveform, notes), from a layer of its own.
-          "overflow-clip bg-primary/25 data-[selected]:bg-primary/40 after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] data-carried:z-10 data-dragging:z-10 data-disabled:cursor-not-allowed",
-          className
-        )}
+        className={cn(timelineParts["timeline-clip"], className)}
         clip={name}
         data-slot="timeline-clip"
         {...props}
@@ -757,10 +726,7 @@ function TimelineClipHeader({
   const clip = use(ClipName);
   return (
     <TimelinePrimitive.ClipHeader
-      className={cn(
-        "bg-primary/30 data-[selected]:bg-primary/50 border-primary/60 border-b relative z-10 flex h-5 cursor-grab items-center overflow-clip px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
-        className
-      )}
+      className={cn(timelineParts["timeline-clip-header"], className)}
       clip={clip}
       data-slot="timeline-clip-header"
       {...props}
@@ -768,7 +734,7 @@ function TimelineClipHeader({
       {(state) => (
         <span
           // Past the track headers, as wide as `--timeline-header-width`.
-          className="sticky left-2 min-w-0 truncate [[data-slot=timeline-track-header]~*_&]:left-[calc(var(--timeline-header-width,11rem)+0.5rem)]"
+          className={timelineParts["timeline-clip-title"]}
           data-slot="timeline-clip-title"
         >
           {titleOf(children, state)}
@@ -785,11 +751,7 @@ function TimelineClipHandle({
   const clip = use(ClipName);
   return (
     <TimelinePrimitive.ClipHandle
-      className={cn(
-        "bg-primary/0 hover:bg-primary/60 has-focus-visible:bg-primary absolute inset-y-0 z-10 w-2 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0",
-        "after:absolute after:-inset-x-1.5 after:inset-y-0 pointer-coarse:after:-inset-x-3",
-        className
-      )}
+      className={cn(timelineParts["timeline-clip-handle"], className)}
       clip={clip}
       data-slot="timeline-clip-handle"
       {...props}
@@ -810,10 +772,7 @@ function TimelineClipFade({
   const clip = use(ClipName);
   return (
     <TimelinePrimitive.ClipFade
-      className={cn(
-        "text-primary/60 [--clip-fade-shade:color-mix(in_oklab,var(--background)_55%,transparent)] !top-[calc(var(--clip-fade-top)-0.5px)] !h-[calc(100%-var(--clip-fade-top)+0.5px)] overflow-visible [&_path]:[stroke-linecap:round] [&_path]:[stroke-width:1px]",
-        className
-      )}
+      className={cn(timelineParts["timeline-clip-fade"], className)}
       clip={clip}
       data-slot="timeline-clip-fade"
       {...props}
@@ -858,11 +817,7 @@ function TimelineClipFadeHandle({
   );
   const handle = (
     <TimelinePrimitive.ClipFadeHandle
-      className={cn(
-        // A flat square at the clip's top corner with the fade's curve drawn in it: dragged for its length, clicked for the next curve.
-        "bg-background/90 text-muted-foreground hover:text-foreground data-dragging:text-foreground has-focus-visible:text-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50 top-(--clip-fade-top) z-20 size-4 cursor-ew-resize outline-none after:absolute after:-inset-0.5 pointer-coarse:after:-inset-2 [&>svg]:size-full",
-        className
-      )}
+      className={cn(timelineParts["timeline-clip-fade-handle"], className)}
       clip={clip}
       data-slot="timeline-clip-fade-handle"
       {...props}
@@ -908,7 +863,7 @@ function TimelineTicks({
     scale === "time" ? TimelinePrimitive.TimeTicks : TimelinePrimitive.BarTicks;
   return (
     <Ticks
-      className={cn("border-foreground/30 text-[0.625rem] text-muted-foreground", className)}
+      className={cn(timelineParts["timeline-ticks"], className)}
       data-slot="timeline-ticks"
       {...props}
     />
@@ -923,15 +878,12 @@ function TimelineScrollbar({
   return (
     <TimelinePrimitive.Scrollbar
       aria-label="Scroll"
-      className={cn(
-        "h-2 border-y bg-muted has-focus-visible:ring-3 has-focus-visible:ring-ring/50 w-full shrink-0 cursor-pointer data-whole:cursor-default",
-        className
-      )}
+      className={cn(timelineParts["timeline-scrollbar"], className)}
       data-slot="timeline-scrollbar"
       {...props}
     >
       <TimelinePrimitive.ScrollThumb
-        className="bg-foreground/25 hover:bg-foreground/40 inset-y-0 min-w-2 in-data-whole:invisible"
+        className={timelineParts["timeline-scroll-thumb"]}
         data-slot="timeline-scroll-thumb"
       />
     </TimelinePrimitive.Scrollbar>
@@ -945,10 +897,7 @@ function TimelineTrackScrollbar({
 }: ComponentProps<typeof TimelinePrimitive.TrackScrollbar>) {
   return (
     <TimelinePrimitive.TrackScrollbar
-      className={cn(
-        "w-2 border-s bg-muted [&>[data-slot=timeline-track-scroll-thumb]]:bg-foreground/25 [&>[data-slot=timeline-track-scroll-thumb]]:hover:bg-foreground/40 shrink-0 cursor-pointer [&[hidden]]:hidden [&>[data-slot=timeline-track-scroll-thumb]]:min-h-2",
-        className
-      )}
+      className={cn(timelineParts["timeline-track-scrollbar"], className)}
       data-slot="timeline-track-scrollbar"
       {...props}
     />

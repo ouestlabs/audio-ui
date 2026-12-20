@@ -26,33 +26,56 @@ export function wear(Root: CustomElementConstructor | undefined, look: Look) {
   }
 }
 
-/** A part's name and the attributes a key adds to it: `sequencer-cell[data-beat]`. */
-const QUALIFIED = /^([^[]+)(\[.+)$/;
+/** A key that names a part by more than its `data-slot`: an attribute it has, its size, or the part it is in (`piano-roll-keys piano-key`). */
+const SELECTOR = /[\s[:]/;
+const NAME = /^([a-z][\w-]*)/;
 const ATTRIBUTE = /\[([\w-]+)/g;
+
+/** A key as a selector: each name in it is a `data-slot`, and the last one is the part it dresses. */
+function selectorOf(key: string) {
+  const names = key.split(" ").map((token) => {
+    const [, name = ""] = NAME.exec(token) ?? [];
+    return { name, selector: token.replace(NAME, `[data-slot="${name}"]`) };
+  });
+  return {
+    selector: names.map((name) => name.selector).join(" "),
+    slot: names.at(-1)?.name ?? "",
+  };
+}
 
 /**
  * Writes on the root and on every part inside it the classes its `data-slot`
  * wears, with those of the root's size and those of a key that names the part
- * with an attribute it has (`sequencer-cell[data-beat]`), after the classes
- * the author gave it, as the React element merges its `className`: now, and
- * on each part that comes, is named or changes such an attribute later.
- * Returns how to stop.
+ * by more than its slot (`sequencer-cell[data-beat]`,
+ * `piano-roll-keys piano-key`), after the classes the author gave it, as the
+ * React element merges its `className`: now, and on each part that comes, is
+ * named, changes such an attribute or is given other classes later. The
+ * parts inside what `skip` selects, another element of their own, are left
+ * as they are. Returns how to stop.
  */
-export function dress(root: HTMLElement, parts: Parts, sizes: Sizes = {}) {
-  const qualified = Object.keys(parts).flatMap((key) => {
-    const [, slot, attributes] = QUALIFIED.exec(key) ?? [];
-    return slot
-      ? [{ key, selector: `[data-slot="${slot}"]${attributes}`, slot }]
-      : [];
-  });
+export function dress(
+  root: HTMLElement,
+  parts: Parts,
+  sizes: Sizes = {},
+  skip?: string
+) {
+  const qualified = Object.keys(parts)
+    .filter((key) => SELECTOR.test(key))
+    .map((key) => ({ key, ...selectorOf(key) }));
+  const slots = new Set([
+    ...Object.keys(parts).filter((key) => !SELECTOR.test(key)),
+    ...qualified.map((q) => q.slot),
+  ]);
   const own = new WeakMap<Element, string>();
+  const written = new WeakMap<Element, string>();
   const classes = (element: Element) => {
     const slot = element.getAttribute("data-slot");
-    if (!(slot && (slot in parts || qualified.some((q) => q.slot === slot)))) {
+    if (!(slot && slots.has(slot)) || (skip && element.closest(skip))) {
       return;
     }
-    if (!own.has(element)) {
-      own.set(element, element.getAttribute("class") ?? "");
+    const now = element.getAttribute("class") ?? "";
+    if (!own.has(element) || written.get(element) !== now) {
+      own.set(element, now);
     }
     const size = root.getAttribute("data-size") ?? "default";
     const next = cn(
@@ -63,7 +86,8 @@ export function dress(root: HTMLElement, parts: Parts, sizes: Sizes = {}) {
       sizes[slot]?.[size],
       own.get(element)
     );
-    if (element.getAttribute("class") !== next) {
+    written.set(element, next);
+    if (now !== next) {
       element.setAttribute("class", next);
     }
   };
@@ -92,7 +116,7 @@ export function dress(root: HTMLElement, parts: Parts, sizes: Sizes = {}) {
       }
     }
   });
-  const attributes = new Set(["data-size", "data-slot"]);
+  const attributes = new Set(["class", "data-size", "data-slot"]);
   for (const { key } of qualified) {
     for (const [, name] of key.matchAll(ATTRIBUTE)) {
       attributes.add(name ?? "");

@@ -1327,6 +1327,15 @@
     "components/audio-ui/piano-roll/edits.ts",
     "components/audio-ui/piano-roll/rows.ts"
   ],
+  "piano-roll-element-vue": [
+    "components/audio-ui/piano-roll/element.vue.ts",
+    "components/audio-ui/piano-roll-parts.ts"
+  ],
+  "piano-roll-element-web": [
+    "components/audio-ui/piano-roll/element.ts",
+    "components/audio-ui/dress.ts",
+    "components/audio-ui/piano-roll-parts.ts"
+  ],
   "piano-roll-midi-file-demo": [
     "components/examples/piano-roll-midi-file-demo.tsx"
   ],
@@ -1439,6 +1448,17 @@
   "plot-demo": [
     "components/examples/plot-demo.tsx"
   ],
+  "plot-element-vue": [
+    "components/audio-ui/plot/element.vue.ts",
+    "components/audio-ui/dressed.ts",
+    "components/audio-ui/dress.ts",
+    "components/audio-ui/plot-parts.ts"
+  ],
+  "plot-element-web": [
+    "components/audio-ui/plot/element.ts",
+    "components/audio-ui/dress.ts",
+    "components/audio-ui/plot-parts.ts"
+  ],
   "plot-react": [
     "components/audio-ui/plot/core.ts",
     "components/audio-ui/adaptive-samples.ts",
@@ -1478,7 +1498,8 @@
     "components/audio-ui/plot/web.ts"
   ],
   "plot": [
-    "components/audio-ui/plot.tsx"
+    "components/audio-ui/plot.tsx",
+    "components/audio-ui/plot-parts.ts"
   ],
   "pocket-synth-device": [
     "components/audio-ui/devices/pocket-synth/device.ts"
@@ -1781,6 +1802,17 @@
     "components/audio-ui/timeline/clip.ts",
     "components/audio-ui/timeline/locators.ts"
   ],
+  "timeline-element-vue": [
+    "components/audio-ui/timeline/element.vue.ts",
+    "components/audio-ui/dressed.ts",
+    "components/audio-ui/dress.ts",
+    "components/audio-ui/timeline-parts.ts"
+  ],
+  "timeline-element-web": [
+    "components/audio-ui/timeline/element.ts",
+    "components/audio-ui/dress.ts",
+    "components/audio-ui/timeline-parts.ts"
+  ],
   "timeline-layout": [
     "components/audio-ui/frame.ts",
     "components/audio-ui/timeline/layout.ts",
@@ -1911,7 +1943,8 @@
     "components/audio-ui/timeline/web.ts"
   ],
   "timeline": [
-    "components/audio-ui/timeline.tsx"
+    "components/audio-ui/timeline.tsx",
+    "components/audio-ui/timeline-parts.ts"
   ],
   "track-chain": [
     "components/audio-ui/track-chain.tsx"
@@ -1930,6 +1963,17 @@
   ],
   "transport-demo": [
     "components/examples/transport-demo.tsx"
+  ],
+  "transport-element-vue": [
+    "components/audio-ui/transport/element.vue.ts",
+    "components/audio-ui/transport-parts.ts",
+    "components/audio-ui/transport-bar.ts"
+  ],
+  "transport-element-web": [
+    "components/audio-ui/transport/element.ts",
+    "components/audio-ui/dress.ts",
+    "components/audio-ui/transport-parts.ts",
+    "components/audio-ui/transport-bar.ts"
   ],
   "transport-react": [
     "components/audio-ui/transport/core.ts",
@@ -1967,6 +2011,8 @@
   ],
   "transport": [
     "components/audio-ui/transport.tsx",
+    "components/audio-ui/transport-parts.ts",
+    "components/audio-ui/transport-bar.ts",
     "components/audio-ui/transport-default.tsx"
   ],
   "tuner-demo": [
@@ -2132,6 +2178,19 @@
     "components/audio-ui/waveform/markers.ts",
     "components/audio-ui/waveform/notes.ts",
     "components/audio-ui/waveform/warp.ts"
+  ],
+  "waveform-element-vue": [
+    "components/audio-ui/waveform/element.vue.ts",
+    "components/audio-ui/dressed.ts",
+    "components/audio-ui/dress.ts",
+    "components/audio-ui/waveform-parts.ts",
+    "components/audio-ui/waveform-paint.ts"
+  ],
+  "waveform-element-web": [
+    "components/audio-ui/waveform/element.ts",
+    "components/audio-ui/dress.ts",
+    "components/audio-ui/waveform-parts.ts",
+    "components/audio-ui/waveform-paint.ts"
   ],
   "waveform-look": [
     "components/audio-ui/waveform/look.ts",
@@ -2300,7 +2359,8 @@
   ],
   "waveform": [
     "components/audio-ui/waveform.tsx",
-    "components/audio-ui/waveform-parts.ts"
+    "components/audio-ui/waveform-parts.ts",
+    "components/audio-ui/waveform-paint.ts"
   ],
   "web-audio": [
     "lib/web-audio.ts"

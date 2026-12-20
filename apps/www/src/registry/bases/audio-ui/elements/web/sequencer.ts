@@ -1,10 +1,6 @@
 import { type SequencerState, viewOf } from "@/primitives/sequencer";
+import { dress, piece, wear } from "@/registry/bases/audio-ui/elements/dress";
 import { sequencerParts } from "@/registry/bases/audio-ui/elements/sequencer-parts";
-import {
-  dress,
-  piece,
-  wear,
-} from "@/registry/bases/audio-ui/elements/web/dress";
 import { parts } from "@/registry/primitives/sequencer/web";
 
 /**

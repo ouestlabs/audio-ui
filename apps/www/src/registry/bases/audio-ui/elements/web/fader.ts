@@ -1,8 +1,4 @@
 import {
-  faderParts,
-  faderSizes,
-} from "@/registry/bases/audio-ui/elements/fader-parts";
-import {
   dress,
   markParts,
   marksOf,
@@ -10,7 +6,11 @@ import {
   piece,
   unwritten,
   wear,
-} from "@/registry/bases/audio-ui/elements/web/dress";
+} from "@/registry/bases/audio-ui/elements/dress";
+import {
+  faderParts,
+  faderSizes,
+} from "@/registry/bases/audio-ui/elements/fader-parts";
 import { parts } from "@/registry/primitives/fader/web";
 
 /**

@@ -1,8 +1,4 @@
 import {
-  knobParts,
-  knobSizes,
-} from "@/registry/bases/audio-ui/elements/knob-parts";
-import {
   dress,
   markParts,
   marksOf,
@@ -10,7 +6,11 @@ import {
   piece,
   unwritten,
   wear,
-} from "@/registry/bases/audio-ui/elements/web/dress";
+} from "@/registry/bases/audio-ui/elements/dress";
+import {
+  knobParts,
+  knobSizes,
+} from "@/registry/bases/audio-ui/elements/knob-parts";
 import { parts } from "@/registry/primitives/knob/web";
 
 /**

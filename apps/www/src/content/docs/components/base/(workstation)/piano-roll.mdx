@@ -255,6 +255,39 @@ Both are served at `https://www.audio-ui.dev/css/`.
 
 </ForFrameworks>
 
+<ForFrameworks only="vue web">
+
+### 6. The styled component
+
+Optional: the piano roll as the registry draws it in React, in the same classes: a Tailwind project needs nothing more.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+`PianoRoll` from `element.vue.ts`, drawn as the React roll: a strip with the keys down its left edge and the grid beside them, and under it the lanes `velocity` and `chance` ask for, each with its scale. `gridStep` and `accentStep` draw the lines, `size` sizes the rows, `names` names some keys; the rest goes to the roll. With `viewport`, it scrolls in a `Timeline.Root`: its `top` slot is a strip over the grid, its `grid` slot is placed on the grid.
+
+<ItemFiles name="piano-roll-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+One module over the custom elements, imported once: an `audio-ui-piano-roll` written with no parts gets the React roll's keys, grid and lanes, and every part wears its classes. Its attributes are the React props: `velocity`, `chance`, `grid-step`, `accent-step`, `size`, `names` (JSON, by pitch) and `viewport`, inside an `audio-ui-timeline`, where its children with `slot="top"` go in a strip over the grid and those with `slot="grid"` on the grid.
+
+<ItemFiles name="piano-roll-element-web" />
+
+</TabsContent>
+
+</FrameworkTabs>
+
+</ForFrameworks>
+
 </TabsContent>
 
 <TabsContent value="agent">

@@ -245,6 +245,39 @@ Both are served at `https://www.audio-ui.dev/css/`, with the skins in `/css/skin
 
 </ForFrameworks>
 
+<ForFrameworks only="vue web">
+
+### 6. The styled component
+
+Optional: the plot as the registry draws it in React, in the same classes: a Tailwind project needs nothing more.
+
+<FrameworkTabs defaultValue="vue">
+
+<TabsList>
+  <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
+</TabsList>
+
+<TabsContent value="vue">
+
+The adapter's parts, with a `Root` that gives every part composed in it the React plot's classes: `Plot` from `element.vue.ts`.
+
+<ItemFiles name="plot-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="web">
+
+One module over the custom elements, imported once: every part written in an `audio-ui-plot` wears the React plot's classes, an area its own.
+
+<ItemFiles name="plot-element-web" />
+
+</TabsContent>
+
+</FrameworkTabs>
+
+</ForFrameworks>
+
 </TabsContent>
 
 <TabsContent value="agent">

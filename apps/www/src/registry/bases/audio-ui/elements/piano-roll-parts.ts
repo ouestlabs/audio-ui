@@ -51,3 +51,28 @@ export const pianoRollParts = Object.freeze({
   "piano-roll-stretch-start": STRETCH_HANDLE,
   "piano-roll-stretch-end": STRETCH_HANDLE,
 });
+
+/** How the roll lays out what it holds: the viewport that scrolls it, the strips that line it up on the keys' column, the lanes stuck under the grid, and the lines on a lane. */
+export const pianoRollLayout = Object.freeze({
+  /** A lane's lines, under its rows, on a layer the lane stretches through a zoom as it does its notes. */
+  lines: "pointer-events-none absolute inset-0 -z-10 origin-top-left",
+  lanes: "sticky bottom-0 z-30 mt-auto flex min-w-full flex-col",
+  /** The keys' column of a strip, stuck to the left edge as the roll scrolls. */
+  lead: "sticky left-0 z-20 flex w-(--piano-roll-keys-width) shrink-0 flex-col border-e bg-background",
+  /** The lanes' column of a strip, beside the keys'. */
+  side: "flex flex-1 flex-col",
+  strip: "flex min-w-full",
+  "strip-bottom": "sticky bottom-0 z-30 mt-auto",
+  "strip-top": "sticky top-0 z-30",
+  viewport:
+    "relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain scrollbar-none [&::-webkit-scrollbar]:hidden",
+  /** As wide as the lanes, so the sticky keys stay put however far the viewport scrolls. */
+  wide: "flex min-h-full w-max min-w-full shrink-0 grow flex-col",
+});
+
+/** The classes of the keys' and the grid's size, by the size the React roll's `size` gives. */
+export const pianoRollSizes = Object.freeze({
+  default: "cn-piano-roll-size-default",
+  lg: "cn-piano-roll-size-lg",
+  sm: "cn-piano-roll-size-sm",
+});

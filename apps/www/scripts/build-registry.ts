@@ -42,9 +42,9 @@ import {
   pianoSizes,
 } from "../src/registry/bases/audio-ui/elements/piano-parts.ts";
 import { pianoRollParts } from "../src/registry/bases/audio-ui/elements/piano-roll-parts.ts";
-import { plotParts } from "../src/registry/bases/audio-ui/elements/plot.tsx";
+import { plotParts } from "../src/registry/bases/audio-ui/elements/plot-parts.ts";
 import { sequencerParts } from "../src/registry/bases/audio-ui/elements/sequencer-parts.ts";
-import { transportParts } from "../src/registry/bases/audio-ui/elements/transport.tsx";
+import { transportParts } from "../src/registry/bases/audio-ui/elements/transport-parts.ts";
 import { waveformParts } from "../src/registry/bases/audio-ui/elements/waveform-parts.ts";
 import {
   xypadParts,

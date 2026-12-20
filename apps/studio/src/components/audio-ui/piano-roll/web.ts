@@ -216,6 +216,50 @@ const foldedAttribute = (value: string | null) => {
 };
 
 /**
+ * What a styled element draws on a piano roll as it connects, and how it takes it
+ * off: the styled custom element (`audio-ui/piano-roll/element.ts`) sets it on
+ * the piano roll's class, `Root.look`.
+ */
+type Look = (
+  root: HTMLElement,
+  instance: {
+    get: () => object;
+    subscribe: (listener: () => void) => () => void;
+  }
+) => () => void;
+
+/**
+ * Wears the piano roll's look, if a styled element gave it one, once the modules
+ * that import this one have run, and takes it off with `stop` when the
+ * piano roll leaves.
+ */
+function wearLook(
+  el: HTMLElement,
+  instance: {
+    get: () => object;
+    subscribe: (listener: () => void) => () => void;
+  },
+  stop?: () => void
+) {
+  let off: (() => void) | undefined;
+  let gone = false;
+  queueMicrotask(() => {
+    if (!gone) {
+      off = (el.constructor as { look?: Look }).look?.(el, instance);
+    }
+    // A look that moved the element has seen it leave already.
+    if (gone) {
+      off?.();
+    }
+  });
+  return () => {
+    gone = true;
+    stop?.();
+    off?.();
+  };
+}
+
+/**
  * The whole web adapter of the piano roll: a tag for each part. The notes, the
  * rows and the velocity bars are made for you, one for each note or pitch.
  */
@@ -253,7 +297,7 @@ export const parts = createParts(pianoRoll, {
     },
     // A live position, a zoom held outside, the label of a note and the id of a new one are set as properties.
     properties: ["createNoteId", "getNoteLabel", "source", "zoomSource"],
-    render: drawParts,
+    render: (el, instance) => wearLook(el, instance, drawParts(el, instance)),
     tag: "audio-ui-piano-roll",
   },
   row: { display: "block", tag: "audio-ui-piano-roll-row" },

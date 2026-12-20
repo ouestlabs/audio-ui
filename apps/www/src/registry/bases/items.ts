@@ -419,7 +419,7 @@ export function styledItems(
           `components/audio-ui/${name}/element.ts`
         ),
         fileOf(
-          "audio-ui/elements/web/dress.ts",
+          "audio-ui/elements/dress.ts",
           "registry:ui",
           "components/audio-ui/dress.ts"
         ),
@@ -430,6 +430,71 @@ export function styledItems(
       type: "registry:ui",
     },
   ];
+}
+
+/**
+ * A styled editor's Vue and web items, `<name>-element-vue` and
+ * `<name>-element-web`, over its headless adapter: the Vue module installs
+ * as `<name>/element.vue.ts`, the web one as `<name>/element.ts`, each with
+ * the parts file the React element reads and the `shared` files of
+ * `audio-ui/elements/`, and `dress.ts` where it dresses the parts. `dressed` gives the Vue one a root that
+ * dresses the parts its author composes; `uses` names the adapters each
+ * draws besides its own.
+ */
+export function editorItems(
+  name: string,
+  description: string,
+  {
+    dependencies = [],
+    dressed = false,
+    shared = [],
+    uses = {},
+  }: {
+    dependencies?: string[];
+    dressed?: boolean;
+    shared?: string[];
+    uses?: { vue?: string[]; web?: string[] };
+  } = {}
+): RegistryItem[] {
+  const own = (file: string) =>
+    fileOf(
+      `audio-ui/elements/${file}`,
+      "registry:ui",
+      `components/audio-ui/${file}`
+    );
+  const common = [`${name}-parts.ts`, ...shared].map(own);
+  return (["vue", "web"] as const).map((framework): RegistryItem => {
+    const vue = framework === "vue";
+    return {
+      categories: [name, framework],
+      dependencies,
+      description: `${description} Its ${vue ? "Vue component" : "custom element"}, in the React element's anatomy and classes.`,
+      files: [
+        fileOf(
+          `audio-ui/elements/${framework}/${name}.ts`,
+          "registry:ui",
+          `components/audio-ui/${name}/${vue ? "element.vue.ts" : "element.ts"}`
+        ),
+        ...(vue && dressed
+          ? [
+              fileOf(
+                "audio-ui/elements/vue/dressed.ts",
+                "registry:ui",
+                "components/audio-ui/dressed.ts"
+              ),
+            ]
+          : []),
+        ...(vue && !dressed ? [] : [own("dress.ts")]),
+        ...common,
+      ],
+      name: `${name}-element-${framework}`,
+      registryDependencies: [
+        `@audio-ui/${name}-${framework}`,
+        ...(uses[framework] ?? []).map((item) => `@audio-ui/${item}`),
+      ],
+      type: "registry:ui",
+    };
+  });
 }
 
 /**

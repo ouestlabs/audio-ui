@@ -1,14 +1,14 @@
 import { channelLabel, type MeterState } from "@/primitives/meter";
 import {
-  meterParts,
-  meterSizes,
-} from "@/registry/bases/audio-ui/elements/meter-parts";
-import {
   dress,
   piece,
   unwritten,
   wear,
-} from "@/registry/bases/audio-ui/elements/web/dress";
+} from "@/registry/bases/audio-ui/elements/dress";
+import {
+  meterParts,
+  meterSizes,
+} from "@/registry/bases/audio-ui/elements/meter-parts";
 import { parts } from "@/registry/primitives/meter/web";
 
 /**

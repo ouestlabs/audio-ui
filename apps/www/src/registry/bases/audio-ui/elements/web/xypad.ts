@@ -4,7 +4,7 @@ import {
   piece,
   unwritten,
   wear,
-} from "@/registry/bases/audio-ui/elements/web/dress";
+} from "@/registry/bases/audio-ui/elements/dress";
 import {
   xypadParts,
   xypadSizes,

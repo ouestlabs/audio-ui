@@ -36,6 +36,9 @@ const { pianoParts } = await import(
   "@/registry/bases/audio-ui/elements/piano-parts"
 );
 const Plot = await import("@/registry/bases/audio-ui/elements/plot");
+const { plotParts } = await import(
+  "@/registry/bases/audio-ui/elements/plot-parts"
+);
 const Wave = await import("@/registry/bases/audio-ui/elements/waveform");
 const WaveParts = await import(
   "@/registry/bases/audio-ui/elements/waveform-parts"
@@ -149,7 +152,7 @@ const ELEMENTS = [
   },
   {
     name: "plot",
-    parts: Plot.plotParts,
+    parts: plotParts,
     root: {},
     render: () => {
       const line = (x: number) => x;

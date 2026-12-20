@@ -134,6 +134,50 @@ const jsonAttribute = (value: string | null) =>
 const numberAttribute = (value: string | null) =>
   value === null ? undefined : Number(value);
 
+/**
+ * What a styled element draws on a timeline as it connects, and how it takes it
+ * off: the styled custom element (`audio-ui/timeline/element.ts`) sets it on
+ * the timeline's class, `Root.look`.
+ */
+type Look = (
+  root: HTMLElement,
+  instance: {
+    get: () => object;
+    subscribe: (listener: () => void) => () => void;
+  }
+) => () => void;
+
+/**
+ * Wears the timeline's look, if a styled element gave it one, once the modules
+ * that import this one have run, and takes it off with `stop` when the
+ * timeline leaves.
+ */
+function wearLook(
+  el: HTMLElement,
+  instance: {
+    get: () => object;
+    subscribe: (listener: () => void) => () => void;
+  },
+  stop?: () => void
+) {
+  let off: (() => void) | undefined;
+  let gone = false;
+  queueMicrotask(() => {
+    if (!gone) {
+      off = (el.constructor as { look?: Look }).look?.(el, instance);
+    }
+    // A look that moved the element has seen it leave already.
+    if (gone) {
+      off?.();
+    }
+  });
+  return () => {
+    gone = true;
+    stop?.();
+    off?.();
+  };
+}
+
 /** The whole web adapter of the timeline: a tag for each part, and how attributes read. */
 export const parts = createParts(timeline, {
   "bar-ticks": { display: "block", tag: "audio-ui-timeline-bar-ticks" },
@@ -253,6 +297,7 @@ export const parts = createParts(timeline, {
         set: (api, value: number) => api.setPosition(value),
       },
     },
+    render: (el, instance) => wearLook(el, instance),
     tag: "audio-ui-timeline",
   },
   ruler: {
