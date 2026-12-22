@@ -229,6 +229,7 @@ function RegistryComponentPreview({
           <Skinned Component={Component} name={name} />
         </React.Suspense>
       }
+      data-preview={name}
       expand={isExpandable(name)}
       fitContent={isBlock(name)}
       hideCode={hideCode}
