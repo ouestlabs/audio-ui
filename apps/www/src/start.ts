@@ -18,6 +18,7 @@ import { getLlmsTxt } from "@/lib/agents/llms";
 import { negotiate } from "@/lib/agents/negotiate";
 import { registryEvent } from "@/lib/agents/registry-event";
 import { methodResponse, rateLimitedResponse } from "@/lib/agents/rest-api";
+import { keptAsset } from "@/lib/kept-assets";
 import {
   BUILT_STYLES,
   DEFAULT_STYLE,
@@ -308,7 +309,8 @@ async function home(request: Request) {
 
 /**
  * A file of the build that the Worker stands in front of: the registry's, or an
- * llms file, which it runs first for (wrangler.jsonc) only to count the read.
+ * llms file, which it runs first for (wrangler.jsonc) only to count the read. A
+ * script, a style or a font reaches it only when this version has no such file.
  * Nothing means the router answers: in development, and while the build
  * prerenders it.
  */
@@ -320,6 +322,7 @@ async function buildFile(request: Request, url: URL) {
     const file = await env.ASSETS.fetch(request);
     return file.ok ? file : undefined;
   }
+  return keptAsset(env.KEPT_ASSETS, url.pathname);
 }
 
 /**

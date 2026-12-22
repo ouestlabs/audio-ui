@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "scripts": {
-    "build": "bun run images:build && vite build",
+    "build": "bun run images:build && vite build && bun scripts/keep-assets.ts",
     "cf-typegen": "wrangler types",
     "deploy": "bun run build && wrangler deploy",
     "dev": "vite dev",
