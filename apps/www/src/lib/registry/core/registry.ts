@@ -247,7 +247,6 @@ export function getRegistryItemMetadata(
   return items.get(name);
 }
 
-const componentCache = new Map<string, React.LazyExoticComponent<any>>();
 const componentLoaders = new Map<
   string,
   () => Promise<{ default: React.ComponentType<any> }>
@@ -321,7 +320,7 @@ async function frameworkDemo(
 }
 
 /** What loads the module of a registry item's demo or block, by name: once, however many ask. */
-function componentLoader(name: string) {
+export function getRegistryComponentLoader(name: string) {
   const known = componentLoaders.get(name);
   if (known) {
     return known;
@@ -357,26 +356,7 @@ function componentLoader(name: string) {
 /** Starts loading a registry item's demo or block before it renders. */
 export function preloadRegistryComponent(name: string) {
   // A failure is left to the render, which asks again.
-  componentLoader(name)?.().catch(() => undefined);
-}
-
-/** A registry item's demo or block as a lazy component, by name. */
-export function getRegistryComponent(
-  name: string
-): React.LazyExoticComponent<any> | null {
-  const cachedComponent = componentCache.get(name);
-  if (cachedComponent !== undefined) {
-    return cachedComponent;
-  }
-  const load = componentLoader(name);
-  if (!load) {
-    return null;
-  }
-
-  const lazyComponent = React.lazy(load);
-
-  componentCache.set(name, lazyComponent);
-  return lazyComponent;
+  getRegistryComponentLoader(name)?.().catch(() => undefined);
 }
 
 // ============================================================================

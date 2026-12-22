@@ -133,7 +133,7 @@ export function PreviewBar({
         ) : null}
         {takesMicrophone(name) ? <MicrophoneSwitch /> : null}
         {takesMidi(name) ? <MidiConnect /> : null}
-        {expand?.host ? (
+        {expand ? (
           <ExpandPreview hint={hint} label={name} preview={expand} />
         ) : null}
         <CopyRegistry value={`@audio-ui/${name}`} />

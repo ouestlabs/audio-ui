@@ -383,6 +383,15 @@ describe("Arrangement, as an agent sees it", () => {
 });
 
 /** A press on a clip's header, as a pointer makes it, with the keys held. */
+/** The pointer over each menu's button in `scope`: a menu's items come into the page as its button is first reached. */
+const reachMenus = (scope: ParentNode = document) =>
+  act(async () => {
+    for (const trigger of scope.querySelectorAll("ui-menu-trigger")) {
+      fireEvent.pointerOver(trigger);
+    }
+    await wait(0);
+  });
+
 const press = (index: number, keys: { shiftKey?: boolean } = {}) => {
   const header = document.querySelectorAll(
     '[data-slot="timeline-clip-header"]'
@@ -3768,6 +3777,7 @@ describe.each([
       await hit("b", { code: "KeyB" });
       expect(entry("Automation")).toMatchObject({ drawing: true });
       expect(lane.hasAttribute("data-drawing")).toBe(true);
+      await reachMenus();
       const item = document.querySelector(
         '[aria-label="Grid"] ui-menu-checkbox-item[value="draw"]'
       ) as HTMLElement & { checked: boolean };
@@ -4833,6 +4843,7 @@ describe.each([
     expect(
       screen.getByRole("button", { name: "Scale, D dorian" })
     ).not.toBeNull();
+    await reachMenus(panel());
     const lit = panel().querySelector(
       'ui-menu-checkbox-item[value="lit"]'
     ) as HTMLElement & { checked: boolean };
@@ -4966,6 +4977,7 @@ describe.each([
       expect(row.hasAttribute("data-folded")).toBe(true);
       expect(row.inert).toBe(true);
       expect(moreButton()).not.toBeNull();
+      await reachMenus(more);
       // Every tool is in the menu: Draw and its key, Fold, the scale, the lanes and the grid.
       const item = (value: string) =>
         more.querySelector(
@@ -5034,6 +5046,7 @@ describe.each([
     await open();
     await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);
     await act(() => wait(150));
+    await reachMenus(toolsBar());
     const menu = toolsBar().querySelector(
       'ui-menu-content[aria-label="Notes"]'
     ) as HTMLElement;
@@ -5175,6 +5188,7 @@ describe.each([
     expect(preview.getAttribute("aria-pressed")).toBe("false");
     expect(entry("Clip notes tools")).toMatchObject({ preview: false });
     // The ⋯ menu's switch says so too.
+    await reachMenus(panel());
     const previewItem = panel().querySelector(
       'ui-menu-checkbox-item[value="preview"]'
     ) as HTMLElement & { checked: boolean };

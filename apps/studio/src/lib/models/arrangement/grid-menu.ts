@@ -19,6 +19,7 @@ import type { TimeAxis } from "../axis";
 import { DIVISIONS, divisionName, type GridModel } from "../grid";
 import { type KeysFor, sayKeys } from "./gestures";
 import {
+  fillOnReach,
   glyphOf,
   HINT_CLASS,
   HINT_SHORTCUT_CLASS,
@@ -188,12 +189,13 @@ export function bindGrid(
     event.stopPropagation();
     automation?.draw(undefined, pick);
   });
-  const content = make("ui-menu-content", POPUP_CLASS, [
+  const content = make("ui-menu-content", POPUP_CLASS);
+  content.setAttribute("aria-label", label);
+  const menu = make("ui-menu", "flex grow", [trigger, content]);
+  fillOnReach(menu, content, [
     ...listed.items,
     ...(automation ? [line(), draw] : []),
   ]);
-  content.setAttribute("aria-label", label);
-  const menu = make("ui-menu", "flex grow", [trigger, content]);
   menu.setAttribute("data-agent-hidden", "");
   // The padlock, the corner's height, after the grid's button.
   const padlock = make(

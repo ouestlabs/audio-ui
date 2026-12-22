@@ -1,10 +1,19 @@
 import * as React from "react";
 
-/**
- * Applies the customizer's Menu choice to the menus on the page: an inverted
- * menu gets the `dark` class, a translucent one `cn-menu-translucent`. Menus
- * are the `.cn-menu-target` elements, including ones that open later.
- */
+/** Whether a menu does not wear the Menu choice yet. */
+function needsMenuColor(
+  element: HTMLElement,
+  inverted: boolean,
+  translucent: boolean
+) {
+  const { classList } = element;
+  return (
+    (classList.contains("cn-menu-target") &&
+      classList.contains("dark") !== inverted) ||
+    classList.contains("cn-menu-translucent") !== translucent
+  );
+}
+
 /**
  * Applies a Menu choice to one menu. The translucent class is swapped for a
  * data attribute when it is off, so the element stays queryable for the next
@@ -27,6 +36,11 @@ function applyMenuColor(
   }
 }
 
+/**
+ * Applies the customizer's Menu choice to the menus on the page: an inverted
+ * menu gets the `dark` class, a translucent one `cn-menu-translucent`. Menus
+ * are the `.cn-menu-target` elements, including ones that open later.
+ */
 export function useMenuColor(menuColor: string | null | undefined) {
   React.useEffect(() => {
     if (!menuColor) {
@@ -41,26 +55,32 @@ export function useMenuColor(menuColor: string | null | undefined) {
     let frameId = 0;
 
     const updateMenuElements = () => {
-      const allElements = document.querySelectorAll<HTMLElement>(
-        ".cn-menu-target, [data-menu-translucent]"
+      // Only the menus to change: this runs each time the page gains an
+      // element, and the reflow below lays the whole page out.
+      const changing = [
+        ...document.querySelectorAll<HTMLElement>(
+          ".cn-menu-target, [data-menu-translucent]"
+        ),
+      ].filter((element) =>
+        needsMenuColor(element, isInvertedMenu, isTranslucentMenu)
       );
 
-      if (allElements.length === 0) {
+      if (changing.length === 0) {
         return;
       }
 
       // Disable transitions while toggling classes.
-      for (const element of allElements) {
+      for (const element of changing) {
         element.style.transition = "none";
       }
 
-      for (const element of allElements) {
+      for (const element of changing) {
         applyMenuColor(element, isInvertedMenu, isTranslucentMenu);
       }
 
       // Force reflow, then re-enable transitions.
       document.body.getBoundingClientRect();
-      for (const element of allElements) {
+      for (const element of changing) {
         element.style.transition = "";
       }
     };

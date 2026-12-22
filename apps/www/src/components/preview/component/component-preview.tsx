@@ -6,6 +6,7 @@ import {
   PlaygroundPreview,
   PlaygroundSource,
 } from "@/components/preview/playground/playground-preview";
+import { useLoaded } from "@/hooks/use-loaded";
 import { useSkin } from "@/hooks/use-skin";
 import { useSkinAxes } from "@/hooks/use-skin-axes";
 import { chosenAxes } from "@/lib/design-system/look";
@@ -22,7 +23,7 @@ import {
   isPlayground,
 } from "@/lib/docs/playground/playgrounds";
 import { isBlock, isExpandable } from "@/lib/registry/catalog/is-block";
-import { getRegistryComponent } from "@/lib/registry/core/registry";
+import { getRegistryComponentLoader } from "@/lib/registry/core/registry";
 import type { IconLibraryName } from "@/registry/config";
 
 const DEMO_FRAMEWORK = /-(vue|svelte|web)-demo$/;
@@ -165,6 +166,22 @@ function Skinned({
   );
 }
 
+/** The demo once its module is loaded. */
+function LoadedDemo({
+  load,
+  name,
+}: {
+  load: NonNullable<ReturnType<typeof getRegistryComponentLoader>>;
+  name: string;
+}) {
+  const Component = useLoaded(load);
+  return Component ? (
+    <Skinned Component={Component} name={name} />
+  ) : (
+    <PreviewLoading />
+  );
+}
+
 /** A preview of a registry item: its demo, in the skin chosen, and its source. */
 function RegistryComponentPreview({
   name,
@@ -190,7 +207,7 @@ function RegistryComponentPreview({
   previewClassName?: string;
   code?: string;
 }) {
-  const Component = getRegistryComponent(name);
+  const load = getRegistryComponentLoader(name);
   // The code without its own copy button: the panel's bar copies it.
   const source = React.useCallback(
     (onCode: (code: string) => void, shown: boolean) => (
@@ -207,7 +224,7 @@ function RegistryComponentPreview({
     [code, iconLibrary, name, styleName]
   );
 
-  if (!Component) {
+  if (!load) {
     return (
       <p className="mt-6 text-site-muted-foreground text-sm">
         Component{" "}
@@ -226,7 +243,7 @@ function RegistryComponentPreview({
       className={className}
       component={
         <React.Suspense fallback={<PreviewLoading />}>
-          <Skinned Component={Component} name={name} />
+          <LoadedDemo key={name} load={load} name={name} />
         </React.Suspense>
       }
       data-preview={name}

@@ -472,7 +472,6 @@ export function bindClips(
     clipKeys,
     timeKeys
   );
-  placeOver(root, menu.element, menu.picker);
 
   const key = (event: KeyboardEvent) => {
     const target = event.target as Element | null;

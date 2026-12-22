@@ -67,7 +67,7 @@ export function ComponentPreviewTabs({
   // Mounted in a render React can pause: a demo mounted at once held the page in one long task.
   const hasBeenVisible = React.useDeferredValue(near);
 
-  const hosted = usePreviewHost(expand);
+  const hosted = usePreviewHost();
   const shown = expand ? (
     <HostedPreview host={hosted.host} open={hosted.open}>
       {component}
@@ -83,7 +83,12 @@ export function ComponentPreviewTabs({
         data-slot="component-preview"
         {...props}
       >
-        <PreviewBar expand={hosted} hint={hint} name={name} position="header" />
+        <PreviewBar
+          expand={expand ? hosted : undefined}
+          hint={hint}
+          name={name}
+          position="header"
+        />
         {/* The panel is the preview: no container inside it. */}
         <PreviewPanel
           block={fitContent}
