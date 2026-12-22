@@ -3,7 +3,7 @@ import { mount } from "@ui-sdk/core/testing";
 import { waveform } from "@/registry/primitives/waveform/core.ts";
 
 const markup =
-  '<root aria-label="Take"><control><grid/><wave/><take/><marker-lines/><input aria-label="Position"/></control><ruler/></root>';
+  '<root aria-label="Take"><control><grid/><wave/><take/><marker-lines/><cues/><input aria-label="Position"/></control><ruler/></root>';
 
 /** Counts what `run` reads of the layout, each element 800 by 100. */
 function countReads(run: (reads: () => number) => void) {

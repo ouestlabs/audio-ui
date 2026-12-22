@@ -8,8 +8,10 @@ import {
   createViewport,
   css,
   definePrimitive,
+  direct,
   dispatch,
   isFocusFromKeyboard,
+  live,
   matchesShortcut,
   type PointerSample,
   type PrimitiveContext,
@@ -3143,9 +3145,17 @@ function followCues(el: HTMLElement, store: Store<WaveformState>) {
   let drawn = "";
   const paint = () => {
     const state = store.get();
+    const cues = state.aim?.cues ?? [];
+    // With no cue, nothing to measure.
+    if (!cues.length) {
+      if (drawn) {
+        drawn = "";
+        el.replaceChildren();
+      }
+      return;
+    }
     const [start, end] = shownOf(state);
     const pixel = pixelOf(state, el);
-    const cues = state.aim?.cues ?? [];
     const next = `${start} ${end} ${pixel} ${cues}`;
     if (next === drawn) {
       return;
@@ -9768,6 +9778,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
             style: css({ position: "relative", "touch-action": "none" }),
           };
         },
+        // What the window moves is written straight to the element: a step of a zoom or of a scroll renders none of these parts.
+        direct: direct(["data-whole"]),
         on: {
           pointerdown: (event, { api, el }) => {
             if (!el || event.button !== 0) {
@@ -9783,18 +9795,20 @@ export const waveform: WaveformPrimitive = definePrimitive({
         state: (state: WaveformState) => publicState(state),
       }),
       "scroll-thumb": slot<object, WaveformPublicState>({
-        attrs: (state: WaveformState) => {
+        attrs: (state: WaveformState) => ({
+          ...stateAttrs(state),
+          style: css({ position: "absolute" }),
+        }),
+        live: live((state: WaveformState) => {
           const [from, to] = shownOf(state);
           const { duration } = state;
           return {
-            ...stateAttrs(state),
             style: css({
               left: percentOf(duration > 0 ? from / duration : 0),
-              position: "absolute",
               width: percentOf(duration > 0 ? (to - from) / duration : 1),
             }),
           };
-        },
+        }),
         state: (state: WaveformState) => publicState(state),
       }),
       "scroll-input": slot<{ getAriaValueText?: DescribeValue }>({
@@ -9814,6 +9828,13 @@ export const waveform: WaveformPrimitive = definePrimitive({
             value: String(from),
           };
         },
+        direct: direct(["aria-valuetext", "max", "value"]),
+        // Once a person has moved it, an input keeps its value whatever its attribute says.
+        bind: (el, part) =>
+          part.store.subscribe(() => {
+            const [from] = shownOf(part.store.get());
+            (el as HTMLInputElement).value = String(from);
+          }),
         on: {
           change: (event, { api, el }) =>
             api.scrollTo(
@@ -9929,11 +9950,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
           let followed: PositionSource | undefined;
           let unfollow: () => void = noop;
           const watch = () => {
-            const live = part.store.get().source;
-            if (live !== followed) {
+            const { source } = part.store.get();
+            if (source !== followed) {
               unfollow();
-              followed = live;
-              unfollow = live ? live.subscribe(paint) : () => undefined;
+              followed = source;
+              unfollow = source ? source.subscribe(paint) : () => undefined;
             }
             paint();
           };
