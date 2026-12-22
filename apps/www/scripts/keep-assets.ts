@@ -42,9 +42,7 @@ async function openBucket() {
   });
 }
 
-if (
-  ["main", "fix/deploy-assets"].includes(process.env.WORKERS_CI_BRANCH ?? "")
-) {
+if (process.env.WORKERS_CI_BRANCH === "main") {
   const keys = await Array.fromAsync(
     new Glob("assets/*.{js,css,woff2}").scan(CLIENT)
   );
