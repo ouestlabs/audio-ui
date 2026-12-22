@@ -20,7 +20,6 @@
       "!**/.source",
       "!apps/www/public/r",
       "!apps/www/public/css",
-      "!apps/www/public/web",
       "!apps/www/public/*.svg",
       "!apps/www/src/registry/styles/skins",
       "!packages/brand/src/audiojs/*.js"
