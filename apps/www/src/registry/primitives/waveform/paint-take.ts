@@ -97,7 +97,14 @@ export function attachTake(canvas: HTMLCanvasElement, view: () => TakeView) {
   // Nothing to draw on in an element that is not a canvas, or on a server.
   const context =
     typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
+  let blank = true;
   const draw = () => {
+    const { levels, range, recording, rows } = view();
+    // With no take, and none drawn, nothing to measure: a read here would lay the page out at each step of a zoom.
+    if (blank && !recording?.length) {
+      return;
+    }
+    blank = !recording?.length;
     const { height, width } = canvas.getBoundingClientRect();
     const ratio = globalThis.devicePixelRatio || 1;
     const pixels = [Math.round(width * ratio), Math.round(height * ratio)];
@@ -109,7 +116,6 @@ export function attachTake(canvas: HTMLCanvasElement, view: () => TakeView) {
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
-    const { levels, range, recording, rows } = view();
     if (!recording?.length) {
       return;
     }
