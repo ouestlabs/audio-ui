@@ -1,3 +1,4 @@
+import { expect, test } from "bun:test";
 import "@/registry/primitives/plot/web/index.ts";
 import { flush } from "./helpers.ts";
 import { type PlotTree, plotSuite } from "./plot-suite.ts";
@@ -126,4 +127,30 @@ plotSuite("custom elements", async (tree: PlotTree) => {
     container,
     unmount: () => container.remove(),
   };
+});
+
+test("custom elements: a curve given a new function, and a grid new ticks, are drawn again", async () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  container.innerHTML =
+    '<audio-ui-plot max-x="100" max-y="100"><audio-ui-plot-grid></audio-ui-plot-grid><audio-ui-plot-curve></audio-ui-plot-curve></audio-ui-plot>';
+  const curve = container.querySelector("audio-ui-plot-curve") as HTMLElement &
+    Record<string, unknown>;
+  const grid = container.querySelector("audio-ui-plot-grid") as HTMLElement &
+    Record<string, unknown>;
+  const path = () => curve.querySelector("path")?.getAttribute("d");
+
+  curve.fn = (x: number) => x;
+  grid.x = { ticks: [50] };
+  await flush(3);
+  const drawn = path();
+  expect(drawn).toBeTruthy();
+  expect(grid.textContent).toBe("50");
+
+  curve.fn = (x: number) => x / 2;
+  grid.x = { ticks: [25] };
+  await flush(3);
+  expect(path()).not.toBe(drawn);
+  expect(grid.textContent).toContain("25");
+  expect(grid.textContent).not.toContain("50");
+  container.remove();
 });

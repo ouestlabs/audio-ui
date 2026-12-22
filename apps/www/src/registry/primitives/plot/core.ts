@@ -583,23 +583,17 @@ const publicState = (state: PlotState): PlotPublicState => ({
   disabled: state.disabled,
 });
 
-/** Gives each function that reaches a curve an id, so a part that gets a new one is written again. */
-const fnIds = new WeakMap<object, number>();
-let nextFnId = 0;
-const fnId = (value: unknown) => {
-  if (
-    value === null ||
-    (typeof value !== "function" && typeof value !== "object")
-  ) {
-    return "0";
+/**
+ * A short name for what a part draws, so the web adapter sees it change. Made
+ * from the drawing alone: a server and the client that hydrates its page write
+ * the same one.
+ */
+const fingerprint = (drawn: string) => {
+  let hash = 0;
+  for (let index = 0; index < drawn.length; index += 1) {
+    hash = (Math.imul(hash, 31) + drawn.charCodeAt(index)) | 0;
   }
-  let id = fnIds.get(value);
-  if (id === undefined) {
-    nextFnId += 1;
-    id = nextFnId;
-    fnIds.set(value, id);
-  }
-  return String(id);
+  return (hash >>> 0).toString(36);
 };
 
 /** The box every drawing part is: an `<svg>` stretched over the plot, hidden from the pointer. */
@@ -1159,7 +1153,11 @@ export const plot: PlotPrimitive = definePrimitive({
         attrs: (state: PlotState, { props }) => ({
           ...drawingAttrs(state),
           "data-fill": props.fillTo === undefined ? undefined : "",
-          "data-fn": fnId(props.fn),
+          "data-fn": props.fn
+            ? fingerprint(
+                curveOf(state.axes, props.fn, props.samples, props.fillTo)
+              )
+            : undefined,
         }),
         props: { fillTo: "number", fn: "value", samples: "number" },
         state: (state: PlotState, { props }) => ({
@@ -1302,8 +1300,13 @@ export const plot: PlotPrimitive = definePrimitive({
         attrs: (state: PlotState, { props }) => ({
           "aria-hidden": "true",
           "data-disabled": state.disabled ? "" : undefined,
-          // Changes when the ticks are given anew, so a part draws them again.
-          "data-ticks": `${fnId(props.x)}.${fnId(props.y)}`,
+          // Changes when the ticks or their labels do, so a part draws them again.
+          "data-ticks": fingerprint(
+            JSON.stringify([
+              ticksOf(state.axes.x, props.x),
+              ticksOf(state.axes.y, props.y),
+            ])
+          ),
           style: css({
             inset: "0",
             "pointer-events": "none",
