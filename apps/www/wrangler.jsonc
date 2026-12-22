@@ -4,8 +4,11 @@
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
   // A Preview inherits no binding: it gets the API's rate limit here, counted
-  // apart from production's (its own namespace_id).
+  // apart from production's (its own namespace_id), and reads the same kept files.
   "previews": {
+    "r2_buckets": [
+      { "binding": "KEPT_ASSETS", "bucket_name": "audio-ui-assets" }
+    ],
     "ratelimits": [
       {
         "name": "API_RATE_LIMIT",
@@ -28,6 +31,11 @@
     ],
     "html_handling": "drop-trailing-slash"
   },
+  // The build's files of the last 30 days, for the pages of another version
+  // (src/lib/kept-assets.ts). The production build fills it: scripts/keep-assets.ts.
+  "r2_buckets": [
+    { "binding": "KEPT_ASSETS", "bucket_name": "audio-ui-assets" }
+  ],
   // The REST API's quota per client address, per Cloudflare location
   // (approximate): what its RateLimit-Policy header announces.
   "ratelimits": [
