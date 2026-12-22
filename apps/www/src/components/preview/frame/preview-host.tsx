@@ -13,19 +13,22 @@ export interface PreviewHost {
   open: boolean;
 }
 
-export function usePreviewHost(enabled: boolean): PreviewHost {
-  const [host, setHost] = React.useState<HTMLElement | null>(null);
-  const [open, setOpen] = React.useState(false);
-  React.useEffect(() => {
-    if (!enabled) {
-      return;
+/**
+ * The host is there from the first render in the browser, never drawn by the
+ * server: made in an effect, its update waits behind what React holds back
+ * while the page hydrates, and the preview with it.
+ */
+export function usePreviewHost(): PreviewHost {
+  const [host] = React.useState(() => {
+    if (typeof document === "undefined") {
+      return null;
     }
     const element = document.createElement("div");
     element.style.display = "contents";
     element.dataset.previewHost = "";
-    setHost(element);
-    return () => setHost(null);
-  }, [enabled]);
+    return element;
+  });
+  const [open, setOpen] = React.useState(false);
   return { host, onOpenChange: setOpen, open };
 }
 
