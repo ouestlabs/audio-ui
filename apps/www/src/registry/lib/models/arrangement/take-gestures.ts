@@ -526,7 +526,6 @@ export function bindTakes(
     items.set(each.name, item);
     content.appendChild(item);
   }
-  placeOver(root, element);
 
   /** The take lanes' lanes marked while the draw mode is on, their pointer a crosshair. */
   const markDrawing = () => {

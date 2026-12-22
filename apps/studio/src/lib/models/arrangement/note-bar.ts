@@ -32,6 +32,7 @@ import {
   gridShortcuts,
 } from "./grid-menu";
 import {
+  fillOnReach,
   glyphOf,
   HINT_CLASS,
   HINT_SHORTCUT_CLASS,
@@ -100,13 +101,14 @@ function toolOf(className: string, glyph: Glyph, said?: Node | string) {
 
 /** A menu that opens from a button of the bar. */
 function menuOf(button: HTMLElement, label: string, items: readonly Node[]) {
-  const content = make("ui-menu-content", POPUP_CLASS, items);
+  const content = make("ui-menu-content", POPUP_CLASS);
   content.setAttribute("aria-label", label);
   const menu = make("ui-menu", "flex", [
     make("ui-menu-trigger", "flex", [button]),
     content,
   ]);
   menu.setAttribute("data-agent-hidden", "");
+  fillOnReach(menu, content, items);
   return menu;
 }
 

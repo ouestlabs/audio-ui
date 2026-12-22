@@ -807,7 +807,6 @@ export function bindAutomation(
     overClipping,
     items.hideAll
   );
-  placeOver(root, menu);
 
   const automatedMark = () =>
     make("span", "ms-auto ps-6 text-muted-foreground text-xs", ["Automated"]);

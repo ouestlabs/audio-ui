@@ -44,13 +44,39 @@ export function make(
   return element;
 }
 
+/** What reaches a menu before it can open: the pointer over it, the focus in it, or a press with neither, a script's. */
+const REACHES = ["pointerover", "focusin", "pointerdown", "click"] as const;
+
+/**
+ * Puts `items` in the `content` of `menu` as its button is first reached,
+ * and not before: an arrangement and a piano roll have hundreds of items in
+ * menus most people never open, and each one in the page takes its share of
+ * the first render. They keep what they are given meanwhile.
+ */
+export function fillOnReach(
+  menu: HTMLElement,
+  content: HTMLElement,
+  items: readonly Node[]
+) {
+  const fill = () => {
+    for (const type of REACHES) {
+      menu.removeEventListener(type, fill, true);
+    }
+    content.replaceChildren(...items);
+  };
+  for (const type of REACHES) {
+    menu.addEventListener(type, fill, true);
+  }
+}
+
 const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"]';
 
 /**
  * Puts menus out of `root`, in the dialog it is in or else in the page: a
  * modal dialog makes what is out of it inert, so a menu left in the page would
- * show over it and take no press. Called again as a menu opens, since an
- * arrangement can be moved into a dialog after it is bound.
+ * show over it and take no press. Called as a menu opens, each time: an
+ * arrangement can be moved into a dialog after it is bound, and a menu never
+ * opened costs its first render nothing.
  */
 export function placeOver(root: Element, ...menus: readonly Element[]) {
   const host = root.closest(DIALOG) ?? document.body;

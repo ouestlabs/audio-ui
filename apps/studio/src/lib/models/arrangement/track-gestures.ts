@@ -50,6 +50,7 @@ import {
 } from "./gestures";
 import {
   colorChoice,
+  fillOnReach,
   glyphOf,
   itemOf,
   make,
@@ -700,7 +701,6 @@ export function bindTracks(
       run("fit", undefined, "mouse")
     )
   );
-  placeOver(root, menu.element, menu.picker, under.element);
   // The whole corner under the headers, the scrollbar's row and the time's over it (a lane and its top edge): a menu of the tracks to put at the end.
   const adding = make(
     "button",
@@ -713,7 +713,15 @@ export function bindTracks(
   adding.addEventListener("click", (event) => {
     keyed = event.detail === 0;
   });
-  const kinds = make("ui-menu-content", POPUP_CLASS, [
+  const kinds = make("ui-menu-content", POPUP_CLASS);
+  kinds.setAttribute("aria-label", "Add track");
+  const adder = make(
+    "ui-menu",
+    "absolute inset-x-0 bottom-0 z-50 flex h-[calc(100%+1.25rem+1px)] border-foreground/20 border-e border-t bg-background",
+    [make("ui-menu-trigger", "flex grow", [adding]), kinds]
+  );
+  adder.setAttribute("data-agent-hidden", "");
+  fillOnReach(adder, kinds, [
     itemOf({ glyph: addAudioTrack, label: "Audio track" }, "", "add", () =>
       later(() => atEnd("add", keyed ? "keyboard" : "mouse"))
     ),
@@ -730,13 +738,6 @@ export function bindTracks(
       later(() => atEnd("addReturn", keyed ? "keyboard" : "mouse"))
     ),
   ]);
-  kinds.setAttribute("aria-label", "Add track");
-  const adder = make(
-    "ui-menu",
-    "absolute inset-x-0 bottom-0 z-50 flex h-[calc(100%+1.25rem+1px)] border-foreground/20 border-e border-t bg-background",
-    [make("ui-menu-trigger", "flex grow", [adding]), kinds]
-  );
-  adder.setAttribute("data-agent-hidden", "");
   root.querySelector("[data-add-track]")?.appendChild(adder);
 
   const order = bindTrackOrder(root, tracks, (id) => keepFocus(id));
