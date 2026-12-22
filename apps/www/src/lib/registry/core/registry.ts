@@ -248,6 +248,10 @@ export function getRegistryItemMetadata(
 }
 
 const componentCache = new Map<string, React.LazyExoticComponent<any>>();
+const componentLoaders = new Map<
+  string,
+  () => Promise<{ default: React.ComponentType<any> }>
+>();
 
 /** Every registry component a demo or a block can be loaded from, each its own chunk, by its path. */
 const componentModules = import.meta.glob<{ default: React.ComponentType }>([
@@ -316,15 +320,12 @@ async function frameworkDemo(
   };
 }
 
-/** A registry item's demo or block as a lazy component, by name. */
-export function getRegistryComponent(
-  name: string
-): React.LazyExoticComponent<any> | null {
-  const cachedComponent = componentCache.get(name);
-  if (cachedComponent !== undefined) {
-    return cachedComponent;
+/** What loads the module of a registry item's demo or block, by name: once, however many ask. */
+function componentLoader(name: string) {
+  const known = componentLoaders.get(name);
+  if (known) {
+    return known;
   }
-
   const item = getRegistryItemMetadata(name);
   if (!item?.files?.[0]?.path) {
     return null;
@@ -336,6 +337,38 @@ export function getRegistryComponent(
   const load = loadFramework
     ? () => frameworkDemo(loadFramework, path)
     : componentModules[path];
+  if (!load) {
+    return null;
+  }
+
+  let loading: ReturnType<typeof load> | undefined;
+  const loadOnce = () => {
+    loading ??= load().catch((error: unknown) => {
+      // A failure is not kept: the next one to ask tries again.
+      loading = undefined;
+      throw error;
+    });
+    return loading;
+  };
+  componentLoaders.set(name, loadOnce);
+  return loadOnce;
+}
+
+/** Starts loading a registry item's demo or block before it renders. */
+export function preloadRegistryComponent(name: string) {
+  // A failure is left to the render, which asks again.
+  componentLoader(name)?.().catch(() => undefined);
+}
+
+/** A registry item's demo or block as a lazy component, by name. */
+export function getRegistryComponent(
+  name: string
+): React.LazyExoticComponent<any> | null {
+  const cachedComponent = componentCache.get(name);
+  if (cachedComponent !== undefined) {
+    return cachedComponent;
+  }
+  const load = componentLoader(name);
   if (!load) {
     return null;
   }
