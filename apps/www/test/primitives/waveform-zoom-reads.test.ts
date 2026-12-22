@@ -61,7 +61,7 @@ describe("a step of the waveform's window", () => {
         const lines = marksOf("grid-line");
         expect(ticks.size).toBeGreaterThan(2);
         const before = reads();
-        view.api.scrollTo(25);
+        view.api.scrollTo(25, "scroll");
         expect(reads()).toBe(before);
         const labelled = marksOf("tick").filter((mark) => mark.textContent);
         const kept = labelled.filter(

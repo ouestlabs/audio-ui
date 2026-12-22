@@ -198,6 +198,7 @@ import {
 import { pictureOf, type WaveformPicture } from "./picture";
 import { formatTime, frameTicks, type RulerTick, rulerTicks } from "./ruler";
 import { heldList, isCaret, joined, sameStretch } from "./selections";
+import { sizeOf } from "./size";
 import {
   isAlone,
   LEAST_ROW,
@@ -2135,35 +2136,6 @@ function repaint(
 }
 
 /**
- * `el`'s size as its last layout gave it: read once, then again only when it
- * is resized, so a painter that runs on every change of the store reads no
- * layout. `onResize` paints again with the new size.
- */
-function sizeOf(el: HTMLElement, onResize: () => void) {
-  let size: { height: number; width: number } | undefined;
-  const read = () => {
-    size = { height: el.clientHeight, width: el.clientWidth };
-    return size;
-  };
-  // The element's own window's, so an element in a frame is observed there.
-  const Observer =
-    el.ownerDocument.defaultView?.ResizeObserver ??
-    (typeof ResizeObserver === "undefined" ? undefined : ResizeObserver);
-  const observer = Observer
-    ? new Observer(() => {
-        read();
-        onResize();
-      })
-    : undefined;
-  observer?.observe(el);
-  return {
-    // With no observer to say when it changes, read each time.
-    get: () => (observer ? (size ?? read()) : read()),
-    stop: () => observer?.disconnect(),
-  };
-}
-
-/**
  * Fills `el` with a mark for each tick of the window shown, placed across it,
  * again whenever the window moves or the element is resized: the ruler's
  * times and the grid's lines fall at the same places. `dress` gives a mark
@@ -2177,6 +2149,8 @@ function followTicks(
   dress: (mark: HTMLElement, tick: RulerTick) => void = noop
 ) {
   let drawn = "";
+  /** Each tick's mark, by its time: a move of the window moves the marks, and makes only the new ones. */
+  const marks = new Map<number, HTMLElement>();
   const size = sizeOf(el, () => paint());
   const paint = () => {
     const state = store.get();
@@ -2188,22 +2162,24 @@ function followTicks(
       return;
     }
     drawn = next;
-    el.replaceChildren(
-      ...ticksOf(state, width).map((tick) => {
-        const mark = el.ownerDocument.createElement("span");
-        mark.dataset.slot = slot;
-        mark.style.position = "absolute";
-        mark.style.left = `${((tick.value - start) / (end - start)) * 100}%`;
-        if (tick.label !== null) {
-          mark.dataset.major = "";
-        }
-        if (tick.fine) {
-          mark.dataset.fine = "";
-        }
-        dress(mark, tick);
-        return mark;
-      })
-    );
+    const gone = new Set(marks.keys());
+    for (const tick of ticksOf(state, width)) {
+      gone.delete(tick.value);
+      let mark = marks.get(tick.value);
+      if (!mark) {
+        mark = markIn(el, slot, {});
+        marks.set(tick.value, mark);
+        el.appendChild(mark);
+      }
+      mark.style.left = `${((tick.value - start) / (end - start)) * 100}%`;
+      mark.toggleAttribute("data-major", tick.label !== null);
+      mark.toggleAttribute("data-fine", Boolean(tick.fine));
+      dress(mark, tick);
+    }
+    for (const value of gone) {
+      marks.get(value)?.remove();
+      marks.delete(value);
+    }
   };
   paint();
   const off = store.subscribe(paint);
@@ -9751,8 +9727,10 @@ export const waveform: WaveformPrimitive = definePrimitive({
                 ? []
                 : rulerTicks(shownOf(state), width, part.props.format),
             (mark, tick) => {
-              if (part.store.get().frameLook.ruler === "labels") {
-                mark.textContent = tick.label;
+              const { ruler } = part.store.get().frameLook;
+              const text = ruler === "labels" ? (tick.label ?? "") : "";
+              if (mark.textContent !== text) {
+                mark.textContent = text;
               }
             }
           );

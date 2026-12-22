@@ -1,6 +1,8 @@
 import {
   bindDrag,
   css,
+  direct,
+  live,
   type SlotDefinition,
   type SlotFactory,
 } from "@ui-sdk/core";
@@ -260,10 +262,8 @@ export function scrollbarSlots(
         "data-whole": layoutOf(state).whole ? "" : undefined,
         style: css({ position: "relative", "touch-action": "none" }),
       }),
-      bind: (el, part) =>
-        follow(part, (state) => {
-          el.toggleAttribute("data-whole", layoutOf(state).whole);
-        }),
+      // What the window moves is kept current on the element: a step of a zoom, as a scroll, renders none of these parts.
+      direct: direct(["data-whole"]),
       on: {
         pointerdown: (event, { api, el }) => {
           if (!el || event.button !== 0) {
@@ -295,15 +295,11 @@ export function scrollbarSlots(
           value: String(from),
         };
       },
+      direct: direct(["aria-valuetext", "max", "value"]),
+      // Once a person has moved it, an input keeps its value whatever its attribute says.
       bind: (el, part) =>
-        follow(part, ({ duration, range: [from, to] }) => {
-          const input = el as HTMLInputElement;
-          input.max = String(Math.max(0, duration - (to - from)));
-          input.value = String(from);
-          input.setAttribute(
-            "aria-valuetext",
-            (part.props.getAriaValueText ?? describeNumber)(from, duration)
-          );
+        follow(part, ({ range: [from] }) => {
+          (el as HTMLInputElement).value = String(from);
         }),
       on: {
         change: (_event, { api, el }) => {
@@ -318,22 +314,13 @@ export function scrollbarSlots(
       props: { getAriaValueText: "value" },
     }),
     "scroll-thumb": slot<PartProps, TimelinePublicState>({
-      attrs: (state: TimelineState) => {
+      attrs: () => ({ style: css({ position: "absolute" }) }),
+      live: live((state: TimelineState) => {
         const { left, width } = layoutOf(state);
         return {
-          style: css({
-            left: percent(left),
-            position: "absolute",
-            width: percent(width),
-          }),
+          style: css({ left: percent(left), width: percent(width) }),
         };
-      },
-      bind: (el, part) =>
-        follow(part, (state) => {
-          const { left, width } = layoutOf(state);
-          el.style.left = percent(left);
-          el.style.width = percent(width);
-        }),
+      }),
       state: (state: TimelineState) => publicOf(state),
     }),
     // Beside the tracks, when they are more than fit: hidden from a screen reader, as the focus brings each track into view.

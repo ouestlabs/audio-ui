@@ -5,8 +5,11 @@ import { Timeline } from "@/registry/primitives/timeline/react/index.tsx";
 
 /** The parts rendered since the last step, by name, through a Profiler around each. */
 const renders = new Set<string>();
+const onRender = (name: string) => {
+  renders.add(name);
+};
 const counted = (name: string, node: ReactNode) => (
-  <Profiler id={name} onRender={() => renders.add(name)}>
+  <Profiler id={name} onRender={onRender}>
     {node}
   </Profiler>
 );
@@ -53,9 +56,7 @@ test("a step of a zoom renders no part, and the scrollbar follows the window", a
       await settled();
     });
   const part = <Found extends HTMLElement>(slot: string) =>
-    container.querySelector<Found>(
-      `[data-slot="timeline-${slot}"]`
-    ) as Found;
+    container.querySelector<Found>(`[data-slot="timeline-${slot}"]`) as Found;
   try {
     await act(async () => {
       root.render(
@@ -73,7 +74,7 @@ test("a step of a zoom renders no part, and the scrollbar follows the window", a
           <Timeline.Viewport>
             {counted(
               "track",
-              <Timeline.Track>
+              <Timeline.Track track="drums">
                 <Timeline.Lane />
               </Timeline.Track>
             )}
@@ -85,10 +86,7 @@ test("a step of a zoom renders no part, and the scrollbar follows the window", a
     });
     expect(part("scroll-thumb").style.width).toBe("50%");
     await step(200);
-    for (const [next, shown] of [
-      [250, 20],
-      [320, 15.625],
-    ] as const) {
+    const follows = async (next: number, shown: number) => {
       renders.clear();
       await step(next);
       expect([...renders]).toEqual([]);
@@ -101,7 +99,9 @@ test("a step of a zoom renders no part, and the scrollbar follows the window", a
         (Number(input.value) / 16) * 100
       );
       expect(part("scrollbar").hasAttribute("data-whole")).toBe(false);
-    }
+    };
+    await follows(250, 20);
+    await follows(320, 15.625);
     await step(50);
     expect(part("scrollbar").hasAttribute("data-whole")).toBe(true);
   } finally {

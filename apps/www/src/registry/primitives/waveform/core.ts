@@ -197,8 +197,8 @@ import {
 } from "./paint-take";
 import { pictureOf, type WaveformPicture } from "./picture";
 import { formatTime, frameTicks, type RulerTick, rulerTicks } from "./ruler";
-import { sizeOf } from "./size";
 import { heldList, isCaret, joined, sameStretch } from "./selections";
+import { sizeOf } from "./size";
 import {
   isAlone,
   LEAST_ROW,
