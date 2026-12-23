@@ -8,7 +8,7 @@ import { transportBarElement } from "@/lab/experiments/transport-bar.web";
 import {
   bindNoteTools,
   NOTE_TOOLS_CLASS,
-} from "@/lib/models/arrangement/note-bar";
+} from "@/lib/models/menus/note-bar";
 import {
   bindTransportKeys,
   transportSwitchKeys,

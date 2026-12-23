@@ -155,13 +155,13 @@ import {
   METER_START_CLASS,
   nameField,
 } from "@/lib/models/arrangement/gestures";
-import { bindGrid } from "@/lib/models/arrangement/grid-menu";
+import { bindGrid } from "@/lib/models/menus/grid-menu";
 import { bindLocators } from "@/lib/models/arrangement/locators";
 import { bindMeterLane } from "@/lib/models/arrangement/meter-lane";
 import {
   bindNoteTools,
   NOTE_TOOLS_CLASS,
-} from "@/lib/models/arrangement/note-bar";
+} from "@/lib/models/menus/note-bar";
 import { arrangementPictureOf } from "@/lib/models/arrangement/picture";
 import { bindRecordingTake } from "@/lib/models/arrangement/recording-take";
 import { bindSelection } from "@/lib/models/arrangement/selection-gestures";

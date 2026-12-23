@@ -46,7 +46,7 @@ import {
   METER_START_CLASS,
   nameField,
 } from "@/lib/models/arrangement/gestures";
-import { bindGrid } from "@/lib/models/arrangement/grid-menu";
+import { bindGrid } from "@/lib/models/menus/grid-menu";
 import { bindLocators } from "@/lib/models/arrangement/locators";
 import { bindMeterLane } from "@/lib/models/arrangement/meter-lane";
 import {

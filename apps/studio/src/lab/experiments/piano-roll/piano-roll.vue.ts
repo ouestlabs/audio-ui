@@ -9,7 +9,7 @@ import { TransportBar } from "@/lab/experiments/transport-bar.vue";
 import {
   bindNoteTools,
   NOTE_TOOLS_CLASS,
-} from "@/lib/models/arrangement/note-bar";
+} from "@/lib/models/menus/note-bar";
 import {
   bindTransportKeys,
   transportSwitchKeys,

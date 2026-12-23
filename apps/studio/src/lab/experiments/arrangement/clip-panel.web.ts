@@ -38,11 +38,11 @@ import {
   seekInClip,
   trimFromRegion,
 } from "@/lib/models/arrangement/clip-panel";
-import { glyphOf } from "@/lib/models/arrangement/menu-parts";
+import { glyphOf } from "@/lib/models/menus";
 import {
   bindNoteTools,
   NOTE_TOOLS_CLASS,
-} from "@/lib/models/arrangement/note-bar";
+} from "@/lib/models/menus/note-bar";
 import type { ClipView } from "@/lib/models/clip-view";
 import type { Clips } from "@/lib/models/clips";
 import type { Sequence } from "@/lib/models/sequence";
