@@ -41,8 +41,8 @@ async function boxOf({ preview }: Stage, selector: string) {
   return box;
 }
 
-/** Out one way, back, then the other way: ends where it began. */
-const swing = (share: number) => Math.sin(share * Math.PI * 2);
+/** Out one way, back, then the other way: ends an eighth of the way from where it began, since a component can take a press released where it began for a click. */
+const swing = (share: number) => Math.sin(share * Math.PI * 1.96);
 
 /** Holds the element and moves it `x` and `y` pixels both ways, from `at` of its box. */
 export const drag =
