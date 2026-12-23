@@ -28,7 +28,7 @@ const counted = (name: string, node: ReactNode) => (
 );
 const rendered = () => [...renders.keys()].sort();
 
-/** A row's cells, drawn again only when the row changes, as the styled sequencer draws them: what renders a cell then is the cell's own state. */
+/** A row's cells and their velocity bars, drawn again only when the row changes, as the styled sequencer draws them: what renders one then is its own state. */
 const RowCells = memo(function CellsOfRow({
   row,
   steps,
@@ -36,9 +36,10 @@ const RowCells = memo(function CellsOfRow({
   row: number;
   steps: number;
 }) {
-  return range(steps).map((step) =>
-    counted(`${row}:${step}`, <Sequencer.Cell row={row} step={step} />)
-  );
+  return range(steps).map((step) => [
+    counted(`${row}:${step}`, <Sequencer.Cell row={row} step={step} />),
+    counted(`bar ${row}:${step}`, <Sequencer.Velocity row={row} step={step} />),
+  ]);
 });
 
 const EMPTY = [
@@ -49,7 +50,7 @@ const EMPTY = [
 /** A sequencer whose pattern and velocities the app holds, built anew at each change as the models hand them. */
 function HeldSequencer() {
   const [value, setValue] = useState<boolean[][]>(EMPTY);
-  const velocities = value.map((row) => row.map(() => 0.8));
+  const [levels, setLevels] = useState(EMPTY.map((row) => row.map(() => 0.8)));
   const change = useCallback(
     (next: readonly (readonly boolean[])[]) =>
       setValue(next.map((row) => [...row])),
@@ -58,8 +59,9 @@ function HeldSequencer() {
   return (
     <Sequencer.Root
       onValueChange={change}
+      onVelocityChange={setLevels}
       value={value}
-      velocities={velocities}
+      velocities={levels.map((row) => [...row])}
     >
       {({ rows, steps }) =>
         range(rows).map((row) => (
@@ -93,21 +95,34 @@ async function press(el: Element) {
   await act(() => pointer(el, "pointerup", { pointerId: 1 }));
 }
 
-/** Presses the cell at `row` and `step`: whether it is pressed then, and which parts rendered for it. */
-async function pressCell(container: HTMLElement, row: number, step: number) {
+/** The cell at `row` and `step`, and its velocity bar. */
+function partsAt(container: HTMLElement, row: number, step: number) {
   const cell = container.querySelector(
     `[data-row="${row}"][data-step="${step}"]`
   );
-  if (!cell) {
-    throw new Error(`no cell ${row}:${step}`);
+  const bar = container.querySelectorAll('[data-slot="sequencer-velocity"]')[
+    row * 4 + step
+  ];
+  if (!(cell && bar)) {
+    throw new Error(`no step ${row}:${step}`);
   }
+  return { bar, cell };
+}
+
+/** Presses the cell at `row` and `step`: whether it is pressed and holds the tab stop then, and which parts rendered for it. */
+async function pressCell(container: HTMLElement, row: number, step: number) {
+  const { cell } = partsAt(container, row, step);
   renders.clear();
   await press(cell);
-  return { pressed: cell.getAttribute("aria-pressed"), rendered: rendered() };
+  return [
+    cell.getAttribute("aria-pressed"),
+    cell.getAttribute("tabindex"),
+    ...rendered(),
+  ];
 }
 
 describe("a press renders the parts it changes", () => {
-  test("in a sequencer: the cell it flips and the tab stop it leaves", async () => {
+  test("in a sequencer: none, each cell writes what it shows", async () => {
     const { container, unmount } = await mount(
       <Sequencer.Root defaultValue={EMPTY}>
         {({ rows, steps }) =>
@@ -120,22 +135,52 @@ describe("a press renders the parts it changes", () => {
       </Sequencer.Root>
     );
     try {
-      expect(await pressCell(container, 1, 2)).toEqual({
-        pressed: "true",
-        rendered: ["0:0", "1:2"],
-      });
+      expect(await pressCell(container, 1, 2)).toEqual(["true", "0"]);
+      expect(await pressCell(container, 0, 3)).toEqual(["true", "0"]);
+      expect(await pressCell(container, 1, 2)).toEqual(["false", "0"]);
     } finally {
       unmount();
     }
   });
 
-  test("in a sequencer whose pattern the app holds: the same two cells", async () => {
+  test("in a sequencer whose pattern the app holds: none, press after press", async () => {
     const { container, unmount } = await mount(<HeldSequencer />);
     try {
-      expect(await pressCell(container, 1, 2)).toEqual({
-        pressed: "true",
-        rendered: ["0:0", "1:2"],
-      });
+      expect(await pressCell(container, 1, 2)).toEqual(["true", "0"]);
+      expect(await pressCell(container, 0, 3)).toEqual(["true", "0"]);
+      expect(await pressCell(container, 1, 2)).toEqual(["false", "0"]);
+      expect(partsAt(container, 0, 3).cell.getAttribute("aria-pressed")).toBe(
+        "true"
+      );
+      expect(partsAt(container, 0, 3).cell.getAttribute("tabindex")).toBe("-1");
+    } finally {
+      unmount();
+    }
+  });
+
+  test("in a sequencer's velocities: the bar set, with the input that names it", async () => {
+    const { container, unmount } = await mount(<HeldSequencer />);
+    const { bar } = partsAt(container, 1, 2);
+    const input = bar.querySelector("input") as HTMLInputElement;
+    try {
+      for (const [key, velocity] of [
+        ["ArrowDown", "0.75"],
+        ["Home", "0"],
+        ["End", "1"],
+      ]) {
+        renders.clear();
+        // biome-ignore lint/performance/noAwaitInLoops: one key after the other
+        await act(() => {
+          input.dispatchEvent(
+            new KeyboardEvent("keydown", { bubbles: true, key })
+          );
+        });
+        expect([
+          bar.getAttribute("data-velocity"),
+          input.value,
+          ...rendered(),
+        ]).toEqual([velocity, velocity, "bar 1:2"]);
+      }
     } finally {
       unmount();
     }

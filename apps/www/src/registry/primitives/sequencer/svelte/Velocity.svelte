@@ -36,6 +36,7 @@ let {
       {getAriaValueText}
       {row}
       {step}
+      velocity={state.velocity}
     />
   {/snippet}
 </parts.Velocity>
