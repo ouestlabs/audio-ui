@@ -75,7 +75,7 @@ function parameterFieldItems(): RegistryItem[] {
         "@audio-ui/icons",
         `@ui-sdk/core@${UI_SDK}`,
         `@ui-sdk/${framework}@${UI_SDK}`,
-        ...(framework === "vue" ? ["vue"] : []),
+        ...(framework === "web" ? [] : [framework]),
       ],
       description: `A parameter's value as a field: type it, in its unit too (2k, 2 kHz), step it with the arrows, drag its label or unit to scrub it, or double click them to return to its default. Its ${drawn}, in the React element's anatomy and classes.`,
       files: [
