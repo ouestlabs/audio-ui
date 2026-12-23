@@ -3,7 +3,7 @@
  * plays it: on the docs' own pages, in Chrome, on a processor slowed to a
  * modest laptop's. `bun run test:perf` measures them all, `bun run test:perf
  * arrangement pad` the pages named. It fails when one frame in twenty takes
- * longer than 60 frames a second leave it.
+ * longer than 60 frames a second leave it, or than the scenario's own budget.
  *
  * `SITE_URL` is the site measured: production, unless it names another, such
  * as `http://localhost:4000`. Two addresses with a comma are measured in turn,
@@ -68,6 +68,16 @@ function instrument() {
   };
   const next = () => requestAnimationFrame(next);
   next();
+}
+
+const wanted = process.argv.slice(2);
+const unknown = wanted.filter(
+  (name) => !SUBJECTS.some(({ page }) => page === name)
+);
+if (unknown.length > 0) {
+  const pages = SUBJECTS.map(({ page }) => page).join(", ");
+  console.error(`No scenario for ${unknown.join(", ")}. The pages: ${pages}.`);
+  process.exit(1);
 }
 
 const browser = await chromium.launch({
@@ -145,13 +155,18 @@ function figures(rounds: readonly Round[]) {
   };
 }
 
-/** Prints a scenario's figures on one line, and says whether it holds its frames. */
-function report(title: string, got: ReturnType<typeof figures>): boolean {
-  const holds = got.heavy <= BUDGET_MS;
+/** Prints a scenario's figures on one line, and says whether it holds its budget, named when it is its own. */
+function report(
+  title: string,
+  got: ReturnType<typeof figures>,
+  budget?: number
+): boolean {
+  const holds = got.heavy <= (budget ?? BUDGET_MS);
   const ms = (value: number) => value.toFixed(1).padStart(5);
+  const allowed = budget ? ` of${ms(budget)}` : "";
   console.log(
     [
-      `  ${holds ? "pass" : "FAIL"} ${title.padEnd(32)}${ms(got.typical)} ms, 1 in 20 over${ms(got.heavy)}`,
+      `  ${holds ? "pass" : "FAIL"} ${title.padEnd(32)}${ms(got.typical)} ms, 1 in 20 over${ms(got.heavy)}${allowed}`,
       `script${ms(got.script)}, style${ms(got.style)}, layout${ms(got.layout)}, paint${ms(got.paint)}`,
       `${got.elements.toFixed(0).padStart(3)} restyled,${ms(got.forced)} forced, ${got.commits.toFixed(2)} commits`,
     ].join(" | ")
@@ -209,7 +224,7 @@ async function measure(
   await page.waitForTimeout(2500);
   const stage = { page, preview };
   const run = async (scenario: Scenario) => {
-    const { after, before, gesture, playing } = scenario;
+    const { after, before, budget, gesture, playing } = scenario;
     const where = SITES.length > 1 ? ` (${new URL(site).host})` : "";
     const title = `${name}, ${scenario.name}${where}`;
     const make = async <T>(act: () => Promise<T>) => {
@@ -226,7 +241,7 @@ async function measure(
       const rounds = await inTurn(Array.from({ length: ROUNDS }), () =>
         make(() => traced(page, () => gesture(stage)))
       );
-      return report(title, figures(rounds));
+      return report(title, figures(rounds), budget);
     } catch (error) {
       console.log(`  FAIL ${title}: ${(error as Error).message}`);
       return false;
@@ -237,7 +252,6 @@ async function measure(
   return held.filter((holds) => !holds).length;
 }
 
-const wanted = process.argv.slice(2);
 const subjects = SUBJECTS.filter(
   ({ page }) => wanted.length === 0 || wanted.includes(page)
 );
