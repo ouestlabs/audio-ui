@@ -394,8 +394,8 @@ export default function BlockTimeline() {
           <HistoryButtons history={history} />
         </div>
       </div>
-      {/* What it shows takes the height it is given, adding none: the clip view opens in its share of it. */}
-      <div className="relative min-h-0 flex-1">
+      {/* What it shows takes the height it is given, adding none: the clip view opens in its share of it. A basis in px (`flex-1`'s is a share): the browser would otherwise lay the arrangement out twice, first with no height. */}
+      <div className="relative min-h-0 flex-1 basis-0">
         <div className="absolute inset-0">
           <Arrangement session={session} />
         </div>

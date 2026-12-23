@@ -14,19 +14,19 @@ const counted = (name: string, node: ReactNode) => (
   </Profiler>
 );
 
-/** A zoom the page holds, as a time axis hands it. */
-function heldZoom(initial: number) {
-  let zoom = initial;
+/** A number the page holds and moves: a zoom as a time axis hands it, or the position of what plays. */
+function held(initial: number) {
+  let value = initial;
   const listeners = new Set<() => void>();
   return {
     set: (next: number) => {
-      zoom = next;
+      value = next;
       for (const listener of listeners) {
         listener();
       }
     },
     source: {
-      getSnapshot: () => zoom,
+      getSnapshot: () => value,
       subscribe: (listener: () => void) => {
         listeners.add(listener);
         return () => listeners.delete(listener);
@@ -37,7 +37,7 @@ function heldZoom(initial: number) {
 
 const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-test("a step of a zoom renders no part, and the scrollbar follows the window", async () => {
+test("a step of a zoom renders no part while it plays, and the scrollbar follows the window", async () => {
   const width = Object.getOwnPropertyDescriptor(
     HTMLElement.prototype,
     "clientWidth"
@@ -49,7 +49,8 @@ test("a step of a zoom renders no part, and the scrollbar follows the window", a
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  const zoom = heldZoom(100);
+  const zoom = held(100);
+  const position = held(0);
   const step = (next: number) =>
     act(async () => {
       zoom.set(next);
@@ -63,6 +64,7 @@ test("a step of a zoom renders no part, and the scrollbar follows the window", a
         <Timeline.Root
           aria-label="Arrangement"
           duration={16}
+          source={position.source}
           zoomSource={zoom.source}
         >
           {counted(
@@ -88,6 +90,7 @@ test("a step of a zoom renders no part, and the scrollbar follows the window", a
     await step(200);
     const follows = async (next: number, shown: number) => {
       renders.clear();
+      position.set(position.source.getSnapshot() + 0.02);
       await step(next);
       expect([...renders]).toEqual([]);
       const thumb = part("scroll-thumb");

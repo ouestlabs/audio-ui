@@ -32,6 +32,7 @@ import {
 import { GlyphIcon } from "@audio-ui/icons/react";
 import { createController, formatShortcut } from "@ui-sdk/core";
 import {
+  type ComponentProps,
   type CSSProperties,
   createContext,
   Fragment,
@@ -170,6 +171,7 @@ import {
 } from "@/models/arrangement/track-gestures";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { AutomationLane } from "@/models/automation";
+import type { TimeAxis } from "@/models/axis";
 import type { DeviceChains } from "@/models/chain";
 import type { ClipView } from "@/models/clip-view";
 import { type Clips, GAIN_RANGE, TRANSPOSE_RANGE } from "@/models/clips";
@@ -178,6 +180,7 @@ import type { Marker, Markers } from "@/models/markers";
 import { bindGrid } from "@/models/menus/grid-menu";
 import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/menus/note-bar";
 import {
+  useAxisFrame,
   useSequence,
   useTimeAxis,
   useTransport,
@@ -402,11 +405,48 @@ function HeaderMeter({ levels }: { levels: Levels }) {
   );
 }
 
+/**
+ * The timeline over the arrangement's axis, and a lane under its grid's lines.
+ * Each follows the axis by itself: a grid that changes as a zoom goes on
+ * renders these alone, and none of the rows and clips they hold.
+ */
+function AxisTimeline({
+  axis,
+  snapPoints,
+  snapStep,
+  ...props
+}: ComponentProps<typeof Timeline> & { axis: TimeAxis }) {
+  const { snap, timeline } = useTimeAxis(axis, snapStep);
+  return (
+    <Timeline
+      {...props}
+      {...timeline}
+      snapPoints={snap ? snapPoints : undefined}
+    />
+  );
+}
+
+function GridLane({
+  axis,
+  ...props
+}: Omit<ComponentProps<typeof TimelineLane>, "className" | "gridStep"> & {
+  axis: TimeAxis;
+}) {
+  const lines = () => axis.state().lines;
+  return (
+    <TimelineLane
+      className="h-auto flex-1 border-b-0"
+      gridStep={useSyncExternalStore(axis.subscribe, lines, lines)}
+      {...props}
+    />
+  );
+}
+
 /** One track: its header with its fold, its name, mute, solo and arm, its meter, and its lane of clips. */
 function TrackRow({
+  axis,
   children,
   depth,
-  grid,
   levels,
   on,
   automatable,
@@ -417,11 +457,11 @@ function TrackRow({
 }: {
   /** Whether it has parameters to automate: a MIDI track with no output and no device has none, and no automation button. */
   automatable: boolean;
+  axis: TimeAxis;
   /** What a group's lane shows: its tracks' clips. */
   children?: ReactNode;
   /** How many groups it is in. */
   depth: number;
-  grid: number;
   /** What its channel sends on, metered in its header. */
   levels?: Levels;
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
@@ -535,11 +575,7 @@ function TrackRow({
         ))}
         {levels ? <HeaderMeter levels={levels} /> : null}
       </TimelineTrackHeader>
-      <TimelineLane
-        className="h-auto flex-1 border-b-0"
-        data-track={track.id}
-        gridStep={grid}
-      >
+      <GridLane axis={axis} data-track={track.id}>
         <TimelinePlayhead />
         {children}
         <LaneClips
@@ -548,7 +584,7 @@ function TrackRow({
           own={own}
           selection={selection}
         />
-      </TimelineLane>
+      </GridLane>
       {folded ? null : (
         <TimelineTrackResizeHandle aria-label={`${own.name} height`} />
       )}
@@ -645,16 +681,16 @@ function LaneClips({
 
 /** A take lane of a track: its header with its name, and its lane of clips, which `bindTakes` draws what the track plays from in. */
 function TakeRow({
+  axis,
   depth,
-  grid,
   lane,
   on,
   owner,
   selection,
   take,
 }: {
+  axis: TimeAxis;
   depth: number;
-  grid: number;
   lane: Track;
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
   owner: TrackState;
@@ -705,11 +741,7 @@ function TakeRow({
           <GlyphIcon className="size-4 shrink-0" glyph={headphones} />
         </button>
       </TimelineTrackHeader>
-      <TimelineLane
-        className="h-auto flex-1 border-b-0"
-        data-track={take.id}
-        gridStep={grid}
-      >
+      <GridLane axis={axis} data-track={take.id}>
         <TimelinePlayhead />
         <LaneClips
           clips={lane.clips}
@@ -717,7 +749,7 @@ function TakeRow({
           own={owner}
           selection={selection}
         />
-      </TimelineLane>
+      </GridLane>
       <TimelineTrackResizeHandle aria-label={`${label} height`} />
     </TimelineTrack>
   );
@@ -725,13 +757,13 @@ function TakeRow({
 
 /** An automation lane of a track: its header with its parameter and its value at the position, and its lane, which `bindAutomation` draws the line in. */
 function AutomationRow({
+  axis,
   depth,
-  grid,
   lane,
   on,
 }: {
+  axis: TimeAxis;
   depth: number;
-  grid: number;
   lane: AutomationLane;
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
 }) {
@@ -780,10 +812,10 @@ function AutomationRow({
           <GlyphIcon className="size-4 shrink-0" glyph={rotateCcw} />
         </button>
       </TimelineTrackHeader>
-      <TimelineLane className="h-auto flex-1 border-b-0" gridStep={grid}>
+      <GridLane axis={axis}>
         <TimelinePlayhead />
         <div className={AUTOMATION_LANE_CLASS} data-automation-lane={lane.id} />
-      </TimelineLane>
+      </GridLane>
       <TimelineTrackResizeHandle aria-label={`${label} height`} />
     </TimelineTrack>
   );
@@ -2068,6 +2100,9 @@ export function Arrangement({
   /** The keys of every command. @default arrangementShortcuts */
   shortcuts?: ArrangementShortcuts;
 }) {
+  // It reads models that change in place (the snap points, a lane's track): the React Compiler would keep what it first read of each.
+  "use no memo";
+
   const {
     automation,
     axis,
@@ -2152,9 +2187,9 @@ export function Arrangement({
   );
   const play = useTransport(transport);
   const { loop } = play.state;
-  const zoom = useTimeAxis(axis);
+  const frame = useAxisFrame(axis);
   useEffect(() => {
-    const root = zoom.frame.current;
+    const root = frame.current;
     if (!root) {
       return;
     }
@@ -2247,7 +2282,7 @@ export function Arrangement({
     time,
     transport,
     view,
-    zoom.frame,
+    frame,
     session.insertNotes,
   ]);
   const on = useMemo(
@@ -2277,19 +2312,18 @@ export function Arrangement({
       <div
         className={cn(FRAME_CLASS, "min-h-0 w-full flex-1")}
         data-agent-hidden
-        ref={zoom.frame}
+        ref={frame}
       >
-        <Timeline
+        <AxisTimeline
           {...timeline}
           {...play.timeline}
-          {...zoom.timeline}
+          axis={axis}
           className="h-full overflow-hidden rounded-none border-0"
           duration={changes.length}
           onRangeChange={shown.onRangeChange}
           reveal={shown.reveal}
           signatures={changes.signatures}
-          snapPoints={axis.grid().snap ? snapPointsOf(sequence, markers) : []}
-          snapStep={axis.snapStep(sequence.spec.step)}
+          snapPoints={snapPointsOf(sequence, markers)}
           tempi={changes.tempi}
           tempo={play.state.bpm}
         >
@@ -2352,8 +2386,8 @@ export function Arrangement({
                     const depth = groupsAround(states, owned.track.id).length;
                     const row = owned.take ? (
                       <TakeRow
+                        axis={axis}
                         depth={depth}
-                        grid={zoom.state.lines}
                         lane={track}
                         on={on}
                         owner={owned.track}
@@ -2363,8 +2397,8 @@ export function Arrangement({
                     ) : (
                       <TrackRow
                         automatable={own.parameters(owned.track).length > 0}
+                        axis={axis}
                         depth={depth}
-                        grid={zoom.state.lines}
                         levels={levelsOf?.(track.id)}
                         on={on}
                         own={owned.track}
@@ -2395,8 +2429,8 @@ export function Arrangement({
                           automation
                         ).map((lane) => (
                           <AutomationRow
+                            axis={axis}
                             depth={depth}
-                            grid={zoom.state.lines}
                             key={lane.id}
                             lane={lane}
                             on={on}
@@ -2409,12 +2443,9 @@ export function Arrangement({
               </EdgeFade>
               <div className={UNDER_TRACKS_CLASS} data-under-tracks="">
                 <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
-                <TimelineLane
-                  className="h-auto flex-1 border-b-0"
-                  gridStep={zoom.state.lines}
-                >
+                <GridLane axis={axis}>
                   <TimelinePlayhead />
-                </TimelineLane>
+                </GridLane>
               </div>
               <div className="sticky bottom-0 z-40 mt-auto flex w-max min-w-full shrink-0 border-foreground/20 border-t bg-background">
                 <div className={cn(HEADER_CLASS, COLUMN_CLASS)} />
@@ -2433,7 +2464,7 @@ export function Arrangement({
             />
             <TimelineScrollbar className="min-w-0 flex-1" />
           </div>
-        </Timeline>
+        </AxisTimeline>
       </div>
       <ClipPanel
         batch={session.history.batch}

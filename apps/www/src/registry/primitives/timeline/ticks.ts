@@ -54,14 +54,20 @@ function inksOf(el: Element) {
 
 type Inks = ReturnType<typeof inksOf>;
 
+const contextOf = (canvas: HTMLCanvasElement) =>
+  typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
+
 /**
- * What draws ticks over a stretch on `canvas`, `width` by `height` px, each
- * line on a device pixel so it stays sharp. It sets the font only once the
- * canvas is cleared by a new size or the inks change.
+ * What draws ticks over a stretch on the canvas `shown`, `width` by `height`
+ * px, each line on a device pixel so it stays sharp. They are drawn on a canvas
+ * out of the page, then copied: a text written on one in the page has the
+ * browser style and lay the page out first, at every step of a zoom. It sets
+ * the font only once that canvas is cleared by a new size or the inks change.
  */
-function painter(canvas: HTMLCanvasElement) {
-  const context =
-    typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
+function painter(shown: HTMLCanvasElement) {
+  const canvas = shown.ownerDocument.createElement("canvas");
+  const context = contextOf(canvas);
+  const copy = contextOf(shown);
   let styled: Inks | undefined;
   return (
     ticks: readonly RulerTick[],
@@ -73,9 +79,10 @@ function painter(canvas: HTMLCanvasElement) {
     const pixels = [Math.round(width * ratio), Math.round(height * ratio)];
     if (canvas.width !== pixels[0] || canvas.height !== pixels[1]) {
       [canvas.width, canvas.height] = pixels as [number, number];
+      [shown.width, shown.height] = pixels as [number, number];
       styled = undefined;
     }
-    if (!context) {
+    if (!(context && copy)) {
       return;
     }
     if (styled !== inks) {
@@ -103,6 +110,8 @@ function painter(canvas: HTMLCanvasElement) {
         );
       }
     }
+    copy.clearRect(0, 0, shown.width, shown.height);
+    copy.drawImage(canvas, 0, 0);
   };
 }
 

@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { mount } from "@ui-sdk/core/testing";
 import { timeline } from "@/registry/primitives/timeline/core.ts";
 
-/** What a canvas was last asked to draw: each label with its x, each line with its x and top, and how many times it was drawn. */
+/** What a canvas last had drawn or copied on it: each label with its x, each line with its x and top, how many times it was drawn, and how many labels were written on it itself. */
 interface Drawing {
   draws: number;
   labels: { text: string; x: number }[];
   lines: { top: number; x: number }[];
+  written: number;
 }
+
+const blank = (): Drawing => ({ draws: 0, labels: [], lines: [], written: 0 });
 
 const drawings = new WeakMap<HTMLCanvasElement, Drawing>();
 
@@ -18,9 +21,17 @@ const recorder = (drawing: Drawing) => ({
     drawing.labels = [];
     drawing.lines = [];
   },
+  drawImage: (source: HTMLCanvasElement) => {
+    const { labels, lines } = drawings.get(source) ?? blank();
+    drawing.labels = [...labels];
+    drawing.lines = [...lines];
+  },
   fillRect: (x: number, top: number) => drawing.lines.push({ top, x }),
   fillStyle: "",
-  fillText: (text: string, x: number) => drawing.labels.push({ text, x }),
+  fillText: (text: string, x: number) => {
+    drawing.written += 1;
+    drawing.labels.push({ text, x });
+  },
   font: "",
   setTransform: () => undefined,
   textBaseline: "",
@@ -66,7 +77,7 @@ beforeEach(() => {
   HTMLCanvasElement.prototype.getContext = function getContext(
     this: HTMLCanvasElement
   ) {
-    const drawing = drawings.get(this) ?? { draws: 0, labels: [], lines: [] };
+    const drawing = drawings.get(this) ?? blank();
     drawings.set(this, drawing);
     return recorder(drawing) as unknown as CanvasRenderingContext2D;
   } as unknown as HTMLCanvasElement["getContext"];
@@ -103,7 +114,7 @@ function make(options: Record<string, unknown> = {}) {
   const canvasOf = (part: HTMLElement) =>
     part.querySelector("canvas") as HTMLCanvasElement;
   const drawn = (part: HTMLElement): Drawing =>
-    drawings.get(canvasOf(part)) ?? { draws: 0, labels: [], lines: [] };
+    drawings.get(canvasOf(part)) ?? blank();
   const labels = (part: HTMLElement) =>
     drawn(part).labels.map(({ text }) => text);
   /** The value at `x` px across the canvas, at 25 px a unit: it starts where it is placed. */
@@ -190,6 +201,17 @@ describe("the ruler's ticks", () => {
       expect(drawn(bars).draws).toBe(zoomed + 1);
       lay(800, 120);
       expect(drawn(bars).draws).toBeGreaterThan(zoomed + 1);
+    } finally {
+      view.unmount();
+    }
+  });
+
+  it("writes its labels out of the page, which a text drawn in it would have laid out", () => {
+    const { bars, drawn, labels, lay, view } = make();
+    try {
+      lay(0, 100);
+      expect(labels(bars)).toContain("1");
+      expect(drawn(bars).written).toBe(0);
     } finally {
       view.unmount();
     }

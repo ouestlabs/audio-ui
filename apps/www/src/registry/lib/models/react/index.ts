@@ -587,15 +587,11 @@ function withoutZoom(axis: TimeAxis) {
 }
 
 /**
- * A time axis in a React view: a ref for the element it is drawn across,
- * whose width it follows, its state (the grid, the ruler's numbers) and the
- * props that bound a Timeline's zoom to it. The zoom moves at each step of a
- * wheel outside React: the Timeline follows it through `zoomSource`, and the
- * view renders again only when its state changes.
+ * A ref for the element a time axis is drawn across, whose width it follows:
+ * for a view that leaves the axis's state to the parts that draw it, and so
+ * does not render when the grid changes.
  */
-export function useTimeAxis(axis: TimeAxis) {
-  const snapshot = useMemo(() => withoutZoom(axis), [axis]);
-  const state = useSyncExternalStore(axis.subscribe, snapshot, snapshot);
+export function useAxisFrame(axis: TimeAxis) {
   const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = frame.current;
@@ -611,6 +607,24 @@ export function useTimeAxis(axis: TimeAxis) {
       observer.disconnect();
     };
   }, [axis]);
+  return frame;
+}
+
+/**
+ * A time axis in a React view: a ref for the element it is drawn across,
+ * whose width it follows, its state (the grid, the ruler's numbers), whether
+ * a drag is held to the grid (`snap`), and the props that bind a Timeline to
+ * it: its zoom, and the grid its drags are held to, never finer than `step`
+ * while it follows the zoom. The zoom moves at each step of a wheel outside
+ * React: the Timeline follows it through `zoomSource`, and the view renders
+ * again only when its state changes.
+ */
+export function useTimeAxis(axis: TimeAxis, step = 0) {
+  const snapshot = useMemo(() => withoutZoom(axis), [axis]);
+  const state = useSyncExternalStore(axis.subscribe, snapshot, snapshot);
+  const frame = useAxisFrame(axis);
+  const { snap } = axis.grid();
+  const snapStep = axis.snapStep(step);
   const onZoomChange = useCallback((zoom: number) => axis.zoomTo(zoom), [axis]);
   const zoomSource = useMemo(
     () => ({ getSnapshot: () => axis.state().zoom, subscribe: axis.subscribe }),
@@ -621,11 +635,12 @@ export function useTimeAxis(axis: TimeAxis) {
       maxZoom: axis.maxZoom,
       minZoom: state.fit,
       onZoomChange,
+      snapStep,
       zoomSource,
     }),
-    [axis.maxZoom, onZoomChange, state.fit, zoomSource]
+    [axis.maxZoom, onZoomChange, snapStep, state.fit, zoomSource]
   );
-  return { frame, state, timeline };
+  return { frame, snap, state, timeline };
 }
 
 /**

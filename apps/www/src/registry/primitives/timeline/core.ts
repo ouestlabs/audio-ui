@@ -285,6 +285,7 @@ export interface TimelineState {
   source: PositionSource | undefined;
   tempi: readonly TimelineTempoChange[];
   tempo: number;
+  /** The snapshot the parts last rendered: a zoom or a position since is in `frame`. */
   view: TimelineSnapshot;
   zoom: number | null;
 }
@@ -569,7 +570,8 @@ export const timeline: TimelinePrimitive = definePrimitive({
       "zoomBack",
     ],
   },
-  live: ["frame", "range", "camera"],
+  // What moves at every frame of a gesture or of playback: the parts follow it in the DOM, and none renders for it.
+  live: ["camera", "frame", "position", "range", "zoom"],
   api: (context) => {
     const options = () => context.options() as TimelinePrimitiveOptions;
     const controller: TimelineController = createTimelineController({
@@ -579,7 +581,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     });
     const change = createChange(context);
 
-    // The parts render from the snapshot: it is set only when it differs, so a zoom that several things report is one change to them.
+    // The parts render from the snapshot: it is set only when what they draw from it differs. A step of a zoom and a move of the position are theirs to follow with no render.
     const publish = () => {
       const next = controller.getSnapshot();
       const held = context.store.get().view;
@@ -587,7 +589,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
         next.disabled !== held.disabled ||
         next.duration !== held.duration ||
         next.fitted !== held.fitted ||
-        next.position !== held.position ||
         next.scrubbing !== held.scrubbing;
       context.store.set(drawn ? { frame: next, view: next } : { frame: next });
     };
@@ -714,7 +715,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     let toldZoom = lastZoom;
     context.onDestroy(
       context.store.subscribe(() => {
-        const { zoom } = context.store.get().view;
+        const { zoom } = context.store.get().frame;
         if (zoom === toldZoom) {
           return;
         }
