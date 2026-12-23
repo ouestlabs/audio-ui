@@ -38,6 +38,23 @@ export function sayKeys(
   };
 }
 
+/**
+ * Keeps a key from what is under the element hearing it, and gives it to the
+ * page: a key a primitive answers by itself, once its command has another.
+ */
+export function passToPage(event: KeyboardEvent) {
+  event.stopPropagation();
+  const page = (event.currentTarget as Node).ownerDocument;
+  if (
+    !(
+      event.defaultPrevented ||
+      page?.dispatchEvent(new KeyboardEvent(event.type, event))
+    )
+  ) {
+    event.preventDefault();
+  }
+}
+
 /** The transport's keys over the whole page: one name for what answers them, what says them and the bar's hints. */
 export const transportShortcuts = {
   automationArm: "Shift+A",

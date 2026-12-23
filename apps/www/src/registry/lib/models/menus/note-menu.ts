@@ -29,14 +29,7 @@ import type { NoteCommands } from "../note-editor";
 import type { ChangeOrigin } from "../parameter";
 import { rollNotesOf, type Sequence } from "../sequence";
 import type { KeysFor } from "../transport/keys";
-import {
-  glyphOf,
-  ITEM_CLASS,
-  itemOf,
-  make,
-  POPUP_CLASS,
-  separator,
-} from "./menu-parts";
+import { glyphOf, ITEM_CLASS, itemOf, make, POPUP_CLASS, separator } from ".";
 
 /**
  * The keys of the notes' commands, on the panel of their bar while it shows

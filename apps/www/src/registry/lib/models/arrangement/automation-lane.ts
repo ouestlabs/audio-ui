@@ -43,9 +43,20 @@ import {
   ofDevice,
   parametersIn,
 } from "../chain/parameters";
+import {
+  glyphOf,
+  ITEM_CLASS,
+  indicator,
+  itemOf,
+  make,
+  POPUP_CLASS,
+  placeOver,
+  pointerMenu,
+  separator,
+} from "../menus";
 import type { Source } from "../model";
 import type { Selection } from "../selection";
-import type { Item } from "../sequence";
+import { hueOf, type Item } from "../sequence";
 import {
   automationLabel,
   automationLaneId,
@@ -64,19 +75,7 @@ import {
   runStretch,
   stretchShortcuts,
 } from "./automation-gestures";
-import { hueOf } from "./clip-look";
 import { heightStepOf, nameBeside, revealTrack, watchRows } from "./gestures";
-import {
-  glyphOf,
-  ITEM_CLASS,
-  indicator,
-  itemOf,
-  make,
-  POPUP_CLASS,
-  placeOver,
-  pointerMenu,
-  separator,
-} from "./menu-parts";
 
 const SVG = "http://www.w3.org/2000/svg";
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';

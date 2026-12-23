@@ -3281,6 +3281,79 @@
     "audiojs": [],
     "exports": [
       {
+        "kind": "const",
+        "name": "POPUP_CLASS",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "HINT_CLASS",
+        "summary": "A hint's classes, as the transport's and the React `TooltipContent` and `TooltipShortcut`."
+      },
+      {
+        "kind": "const",
+        "name": "HINT_SHORTCUT_CLASS",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "ITEM_CLASS",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "glyphOf",
+        "summary": "A glyph of the package, as the menus draw it."
+      },
+      {
+        "kind": "function",
+        "name": "make",
+        "summary": "An element with its classes and what is in it."
+      },
+      {
+        "kind": "function",
+        "name": "fillOnReach",
+        "summary": "Puts `items` in the `content` of `menu` as its button is first reached, and not before: an arrangement and a piano roll have hundreds of items in menus most people never open, and each one in the page takes its share of the first render."
+      },
+      {
+        "kind": "function",
+        "name": "placeOver",
+        "summary": "Puts menus out of `root`, in the dialog it is in or else in the page: a modal dialog makes what is out of it inert, so a menu left in the page would show over it and take no press."
+      },
+      {
+        "kind": "function",
+        "name": "pointerMenu",
+        "summary": "A menu that opens at the pointer, over an arrangement and out of it (`placeOver`), so the arrangement's keys are not the menu's."
+      },
+      {
+        "kind": "const",
+        "name": "indicator",
+        "summary": "The check of a checkbox or a radio item, at its end."
+      },
+      {
+        "kind": "const",
+        "name": "separator",
+        "summary": "A line between two groups of a menu's items."
+      },
+      {
+        "kind": "function",
+        "name": "itemOf",
+        "summary": "An item of the menu: its glyph, its label and its keys."
+      },
+      {
+        "kind": "function",
+        "name": "colorChoice",
+        "summary": "The Colour… item of a menu, and the picker it opens where that menu was once it has closed: ui-sdk's colour picker in a popover, the hues as swatches, then an area, a hue, the colour as a hex, and None."
+      }
+    ],
+    "from": "@/lib/models/menus",
+    "package": "@audio-ui/models-menus",
+    "usedBy": []
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
         "kind": "interface",
         "name": "MeterValue",
         "summary": "The arrangement's signatures, its tempo changes and its length, in beats (quarter notes) from the start."
@@ -3824,6 +3897,16 @@
         "kind": "type",
         "name": "OwnColor",
         "summary": "A colour of the user's own, as a CSS hex such as `#3e63dd`."
+      },
+      {
+        "kind": "const",
+        "name": "CLIP_HUES",
+        "summary": "Each clip colour, light enough to read on a dark screen and dark enough on a light one."
+      },
+      {
+        "kind": "const",
+        "name": "hueOf",
+        "summary": "The CSS colour a clip or a track is drawn in: its hue's, or its own."
       },
       {
         "kind": "const",

@@ -132,7 +132,6 @@ import {
   METER_START_CLASS,
   nameField,
 } from "@/models/arrangement/gestures";
-import { bindGrid } from "@/models/arrangement/grid-menu";
 import {
   GROUP_CONTENT_CLASS,
   GROUPED_CLIP_CLASS,
@@ -140,7 +139,6 @@ import {
 } from "@/models/arrangement/group-content";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/arrangement/note-bar";
 import { bindRecordingTake } from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
@@ -177,6 +175,8 @@ import type { ClipView } from "@/models/clip-view";
 import { type Clips, GAIN_RANGE, TRANSPOSE_RANGE } from "@/models/clips";
 import { snapPointsOf } from "@/models/clips/clip-drag";
 import type { Marker, Markers } from "@/models/markers";
+import { bindGrid } from "@/models/menus/grid-menu";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/menus/note-bar";
 import {
   useSequence,
   useTimeAxis,

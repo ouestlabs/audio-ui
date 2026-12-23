@@ -27,7 +27,7 @@ import {
   indicator,
   make,
   POPUP_CLASS,
-} from "./menu-parts";
+} from ".";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 

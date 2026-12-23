@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { fillOnReach, make, placeOver, pointerMenu } from "./menu-parts";
+import { fillOnReach, make, placeOver, pointerMenu } from ".";
 
 afterEach(() => document.body.replaceChildren());
 

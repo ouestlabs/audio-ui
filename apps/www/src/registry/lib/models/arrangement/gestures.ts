@@ -138,23 +138,6 @@ export const isFreed = (event: KeyboardEvent, own: string, now: string) =>
   matchesShortcut(event, own) && !matchesShortcut(event, now);
 
 /**
- * Keeps a key from what is under the element hearing it, and gives it to the
- * page: a key a primitive answers by itself, once its command has another.
- */
-export function passToPage(event: KeyboardEvent) {
-  event.stopPropagation();
-  const page = (event.currentTarget as Node).ownerDocument;
-  if (
-    !(
-      event.defaultPrevented ||
-      page?.dispatchEvent(new KeyboardEvent(event.type, event))
-    )
-  ) {
-    event.preventDefault();
-  }
-}
-
-/**
  * Calls `then` when a view adds, moves or takes away a track's row, before the
  * screen is painted: what a binding draws in the rows, it draws in the new
  * ones. Returns how to stop.

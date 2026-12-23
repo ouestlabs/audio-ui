@@ -374,7 +374,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     modules: ["model"],
   },
   arrangement: {
-    dependencies: ["@audio-ui/icons", "@ui-sdk/core", "@ui-sdk/web"],
+    dependencies: ["@audio-ui/icons", "@ui-sdk/core"],
     description:
       "The arrangement's gestures and lanes over the models: clips, takes and selections dragged on the timeline, automation lanes and their controls, a clip's content drawn on one shared GPU canvas, the clip panel, the locators, the meter lane, and the keys of the view.",
     files: [
@@ -387,14 +387,10 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "clip-panel.ts",
       "clip-steps.ts",
       "gestures.ts",
-      "grid-menu.ts",
       "group-content.ts",
       "index.ts",
       "locators.ts",
-      "menu-parts.ts",
       "meter-lane.ts",
-      "note-bar.ts",
-      "note-menu.ts",
       "picture.ts",
       "recording-take.ts",
       "selection-gestures.ts",
@@ -406,16 +402,14 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     ],
     modules: [
       "automation",
-      "axis",
       "chain",
       "clip-view",
       "clips",
       "gesture",
-      "grid",
       "markers",
+      "menus",
       "meter",
       "model",
-      "note-editor",
       "parameter",
       "player",
       "recording",
@@ -532,6 +526,21 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "Named places in the song, where a section begins: added, moved, renamed and removed.",
     files: ["index.ts"],
     modules: ["model", "parameter", "time", "transport"],
+  },
+  menus: {
+    dependencies: ["@audio-ui/icons", "@ui-sdk/core", "@ui-sdk/web"],
+    description:
+      "The menus and the bars a view draws itself, ui-sdk's elements, the same in every framework: the grid's menu, the note tools and their commands, and the parts a menu of your own is made of.",
+    files: ["grid-menu.ts", "index.ts", "note-bar.ts", "note-menu.ts"],
+    modules: [
+      "automation",
+      "axis",
+      "grid",
+      "note-editor",
+      "parameter",
+      "sequence",
+      "transport",
+    ],
   },
   meter: {
     dependencies: [],

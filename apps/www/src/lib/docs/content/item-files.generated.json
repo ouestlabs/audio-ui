@@ -1003,14 +1003,10 @@
     "lib/models/arrangement/clip-panel.ts",
     "lib/models/arrangement/clip-steps.ts",
     "lib/models/arrangement/gestures.ts",
-    "lib/models/arrangement/grid-menu.ts",
     "lib/models/arrangement/group-content.ts",
     "lib/models/arrangement/index.ts",
     "lib/models/arrangement/locators.ts",
-    "lib/models/arrangement/menu-parts.ts",
     "lib/models/arrangement/meter-lane.ts",
-    "lib/models/arrangement/note-bar.ts",
-    "lib/models/arrangement/note-menu.ts",
     "lib/models/arrangement/picture.ts",
     "lib/models/arrangement/recording-take.ts",
     "lib/models/arrangement/selection-gestures.ts",
@@ -1061,6 +1057,12 @@
   ],
   "models-markers": [
     "lib/models/markers/index.ts"
+  ],
+  "models-menus": [
+    "lib/models/menus/grid-menu.ts",
+    "lib/models/menus/index.ts",
+    "lib/models/menus/note-bar.ts",
+    "lib/models/menus/note-menu.ts"
   ],
   "models-meter": [
     "lib/models/meter/index.ts"

@@ -30,23 +30,6 @@ import {
   reorderMessage,
 } from "@ui-sdk/core";
 import type { Automation } from "../automation";
-import type { Source } from "../model";
-import type { Selection } from "../selection";
-import type { ClipColor, OwnColor, Sequence } from "../sequence";
-import type { Takes } from "../takes";
-import { TRACK_HEIGHT, type Track, type Tracks } from "../tracks";
-import { movedByStep, withTheirs } from "../tracks/groups";
-import { type KeysFor, sayKeys } from "../transport/keys";
-import { showsAutomation } from "./automation-lane";
-import { hueOf } from "./clip-look";
-import {
-  HEIGHT_SHORTCUTS,
-  heightStepOf,
-  nameBeside,
-  nameField,
-  revealTrack,
-  watchRows,
-} from "./gestures";
 import {
   colorChoice,
   fillOnReach,
@@ -57,7 +40,28 @@ import {
   placeOver,
   pointerMenu,
   separator,
-} from "./menu-parts";
+} from "../menus";
+import type { Source } from "../model";
+import type { Selection } from "../selection";
+import {
+  type ClipColor,
+  hueOf,
+  type OwnColor,
+  type Sequence,
+} from "../sequence";
+import type { Takes } from "../takes";
+import { TRACK_HEIGHT, type Track, type Tracks } from "../tracks";
+import { movedByStep, withTheirs } from "../tracks/groups";
+import { type KeysFor, sayKeys } from "../transport/keys";
+import { showsAutomation } from "./automation-lane";
+import {
+  HEIGHT_SHORTCUTS,
+  heightStepOf,
+  nameBeside,
+  nameField,
+  revealTrack,
+  watchRows,
+} from "./gestures";
 import { bindTrackOrder } from "./track-order";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';

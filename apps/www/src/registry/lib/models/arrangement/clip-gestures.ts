@@ -20,14 +20,6 @@ import {
 import { matchesShortcut } from "@ui-sdk/core";
 import type { Clips } from "../clips";
 import { openUnderTracks, refuseOtherKinds } from "../clips/clip-drag";
-import type { ModelCallResult } from "../model";
-import type { ChangeOrigin } from "../parameter";
-import type { Selection } from "../selection";
-import type { Sequence } from "../sequence";
-import { type Kinds, playsNotes } from "../sources";
-import type { TimeCommand, TimeCommands } from "../time-commands";
-import { type KeysFor, sayKeys } from "../transport/keys";
-import { isFreed, laneAt, nameField, passToPage } from "./gestures";
 import {
   colorChoice,
   glyphOf,
@@ -39,7 +31,15 @@ import {
   placeOver,
   pointerMenu,
   separator,
-} from "./menu-parts";
+} from "../menus";
+import type { ModelCallResult } from "../model";
+import type { ChangeOrigin } from "../parameter";
+import type { Selection } from "../selection";
+import type { Sequence } from "../sequence";
+import { type Kinds, playsNotes } from "../sources";
+import type { TimeCommand, TimeCommands } from "../time-commands";
+import { type KeysFor, passToPage, sayKeys } from "../transport/keys";
+import { isFreed, laneAt, nameField } from "./gestures";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const LANE = "[data-track]";

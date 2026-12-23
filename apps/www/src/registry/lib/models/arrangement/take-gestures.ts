@@ -23,13 +23,13 @@ import {
   UNIT_PROPERTY,
 } from "@/registry/primitives/timeline/layout";
 import type { Automation } from "../automation";
+import { itemOf, make, placeOver, pointerMenu, separator } from "../menus";
 import type { ModelChange, Source } from "../model";
 import type { Selection } from "../selection";
-import type { Sequence } from "../sequence";
+import { hueOf, type Sequence } from "../sequence";
 import type { CompEdge, Takes } from "../takes";
 import { type Take, TRACK_HEIGHT, type Track, type Tracks } from "../tracks";
 import { type KeysFor, sayKeys } from "../transport/keys";
-import { hueOf } from "./clip-look";
 import {
   HEIGHT_SHORTCUTS,
   heightStepOf,
@@ -38,7 +38,6 @@ import {
   revealTrack,
   watchRows,
 } from "./gestures";
-import { itemOf, make, placeOver, pointerMenu, separator } from "./menu-parts";
 import { gridLineFrom } from "./selection-gestures";
 import { trackShortcuts } from "./track-gestures";
 

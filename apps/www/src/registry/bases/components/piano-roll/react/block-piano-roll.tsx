@@ -18,8 +18,8 @@ import {
 } from "@/components/ui/select";
 import { createMidiInput } from "@/engine/midi";
 import { pageAgent } from "@/models/agent";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/arrangement/note-bar";
 import { createModelHistory } from "@/models/history";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/menus/note-bar";
 import { createMeter, type Meter } from "@/models/meter";
 import { createNoteEditor, type NoteEditor } from "@/models/note-editor";
 import { bindRecordingNotes } from "@/models/note-editor/recording-notes";
