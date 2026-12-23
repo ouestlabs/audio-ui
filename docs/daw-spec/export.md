@@ -25,7 +25,7 @@ Test: apps/daw/test/export.test.ts "EXP-005"; apps/daw/test/browser/run.ts "EXP-
 
 ### EXP-006 The render is what plays
 An export and playback go through the same player, on an offline context for the export: its strips, devices, sends and automation are the ones heard.
-Test: none yet (#999)
+Test: apps/daw/test/browser/run.ts "CLP-025 and EXP-006" (long sounds); none yet for the rest (#999)
 
 ### EXP-007 Neutral export
 Rendered at 32-bit float with no non-neutral operation (CLP-001), a clip's recording comes out bit-identical.
