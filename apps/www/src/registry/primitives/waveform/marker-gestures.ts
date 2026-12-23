@@ -18,6 +18,7 @@ import {
 } from "./markers";
 import type { laneRows } from "./paint";
 import { formatTime } from "./ruler";
+import { sizeOf } from "./size";
 
 /** What the markers add to the waveform's state. */
 export interface MarkersState {
@@ -677,11 +678,12 @@ export function followMarkerLines(
   }
 ) {
   let drawn = "";
+  const size = sizeOf(el, () => paint());
   const paint = () => {
     const now = view();
     const markers = markersShown(now);
     const { edited, marker: active, markerUnder } = now;
-    const { rows, tracks } = rowsAt(el.clientHeight);
+    const { rows, tracks } = rowsAt(size.get().height);
     const lit = litOf(markers, markerUnder);
     const next = JSON.stringify([
       markers,
@@ -736,14 +738,9 @@ export function followMarkerLines(
   };
   paint();
   const off = store.subscribe(paint);
-  const observer =
-    typeof ResizeObserver === "undefined"
-      ? undefined
-      : new ResizeObserver(paint);
-  observer?.observe(el);
   return () => {
     off();
-    observer?.disconnect();
+    size.stop();
     el.replaceChildren();
   };
 }

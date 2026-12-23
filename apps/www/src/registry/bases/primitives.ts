@@ -96,6 +96,7 @@ const MORE_FILES: Record<string, string[]> = {
     "waveform/picture.ts",
     "waveform/ruler.ts",
     "waveform/selections.ts",
+    "waveform/size.ts",
     "waveform/track-settings.ts",
     "waveform/tracks.ts",
     "waveform/warp.ts",

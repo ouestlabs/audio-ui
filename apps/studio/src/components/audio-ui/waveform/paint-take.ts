@@ -89,12 +89,50 @@ export interface TakeView {
   rows: (height: number) => readonly (readonly [number, number, number])[];
 }
 
+/** Draws a row's columns, each from its least level to its most. */
+function drawColumns(
+  context: CanvasRenderingContext2D,
+  columns: ReturnType<typeof takeColumns>,
+  {
+    levels: [low, high],
+    ratio,
+    row: [top, tall],
+  }: Pick<TakeView, "levels"> & {
+    ratio: number;
+    row: readonly [number, number];
+  }
+) {
+  const y = (value: number) =>
+    top + (1 - (value - low) / Math.max(high - low, 1e-9)) * tall;
+  for (let column = 0; column * 2 < columns.length; column += 1) {
+    const least = columns[column * 2] ?? Number.NaN;
+    const most = columns[column * 2 + 1] ?? Number.NaN;
+    if (!Number.isNaN(least)) {
+      const from = Math.max(top, y(most));
+      const to = Math.min(top + tall, y(least));
+      context.fillRect(
+        column / ratio,
+        from,
+        1 / ratio,
+        Math.max(to - from, 1 / ratio)
+      );
+    }
+  }
+}
+
 /** Draws a take on `canvas`, in its text colour, whenever `draw` is called; it fits the canvas to its box. */
 export function attachTake(canvas: HTMLCanvasElement, view: () => TakeView) {
   // Nothing to draw on in an element that is not a canvas, or on a server.
   const context =
     typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
+  let blank = true;
   const draw = () => {
+    const { levels, range, recording, rows } = view();
+    // With no take, and none drawn, nothing to measure: a read here would lay the page out at each step of a zoom.
+    if (blank && !recording?.length) {
+      return;
+    }
+    blank = !recording?.length;
     const { height, width } = canvas.getBoundingClientRect();
     const ratio = globalThis.devicePixelRatio || 1;
     const pixels = [Math.round(width * ratio), Math.round(height * ratio)];
@@ -106,31 +144,14 @@ export function attachTake(canvas: HTMLCanvasElement, view: () => TakeView) {
     }
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
-    const { levels, range, recording, rows } = view();
     if (!recording?.length) {
       return;
     }
     context.fillStyle = getComputedStyle(canvas).color;
-    const [low, high] = levels;
     const count = Math.max(1, Math.round(width * ratio));
     for (const [channel, top, tall] of rows(height)) {
       const columns = takeColumns(recording, channel, range, count);
-      const y = (value: number) =>
-        top + (1 - (value - low) / Math.max(high - low, 1e-9)) * tall;
-      for (let column = 0; column < count; column += 1) {
-        const least = columns[column * 2] ?? Number.NaN;
-        const most = columns[column * 2 + 1] ?? Number.NaN;
-        if (!Number.isNaN(least)) {
-          const from = Math.max(top, y(most));
-          const to = Math.min(top + tall, y(least));
-          context.fillRect(
-            column / ratio,
-            from,
-            1 / ratio,
-            Math.max(to - from, 1 / ratio)
-          );
-        }
-      }
+      drawColumns(context, columns, { levels, ratio, row: [top, tall] });
     }
   };
   const observer =
