@@ -7,6 +7,7 @@ import {
   type SoundScript,
   type SoundValue,
 } from "./script";
+import { createThreads } from "./threads";
 
 type AudioJs = typeof import("audio").default;
 
@@ -153,10 +154,15 @@ function loadEngine(): Promise<Engine> {
           namedByExport({ chirp, kick, modal, noise, osc, pluck, rhythm, sfx })
         )
       );
+      const threads = createThreads();
+      if (typeof Worker === "function") {
+        // The jobs of a long step (a declip) are made in Workers: the page goes on meanwhile. One that gave audio.js its own keeps them.
+        audio.worker ??= threads.make;
+      }
       const named = audio.import;
       audio.import = async (spec) =>
         namedByExport(await (FAMILIES[spec]?.() ?? named(spec)));
-      return { audio, kept: createKept(module) };
+      return { audio, kept: createKept(module, threads.wait) };
     }
   );
   return loading;

@@ -11,6 +11,7 @@ import {
   ScriptSound,
   soundCalls,
 } from "./sound";
+import { createThreads } from "./threads";
 
 /** A name a script writes a call by. */
 const CALL_NAME = /^[a-z][A-Za-z\d]*$/;
@@ -117,7 +118,7 @@ describe("renderScript", () => {
   test("keeps what a step made with the block stats measured as it rendered, the ones audio.js measures of its samples", async () => {
     const module = await import("audio");
     const { default: audio } = module;
-    const kept = createKept(module);
+    const kept = createKept(module, createThreads().wait);
     const root = audio.from(tone(3).channels, { sampleRate: RATE });
     kept.name(root, "tone.wav");
     const made = await kept.make(
@@ -134,7 +135,10 @@ describe("renderScript", () => {
     const { default: audio } = module;
     // Twenty seconds: several parts of the file, measured a turn apart.
     const { channels } = tone(20);
-    const root = await createKept(module).open(channels, RATE);
+    const root = await createKept(module, createThreads().wait).open(
+      channels,
+      RATE
+    );
     expect(root.length).toBe(20 * RATE);
     expect(root.stats).toEqual(
       audio.from(channels, { sampleRate: RATE }).stats
@@ -385,11 +389,84 @@ describe("ScriptSound", () => {
   });
 });
 
+describe("Kept.make", () => {
+  /** A step that prepares until it is told to end, as a declip does while its jobs are made: how many times it was asked to, and its end. */
+  const longStep = async () => {
+    const module = await import("audio");
+    const { default: audio } = module;
+    const { promise, resolve: end } = Promise.withResolvers<void>();
+    const step = { asked: 0, end };
+    const name = `long-step-${crypto.randomUUID()}`;
+    audio.op(name, {
+      prepare: () => {
+        step.asked += 1;
+        return promise;
+      },
+      process: (input, output) => {
+        for (const [index, channel] of output.entries()) {
+          channel.set(input[index] ?? []);
+        }
+      },
+    });
+    const kept = createKept(module, createThreads().wait);
+    const root = await kept.open([...tone().channels], RATE);
+    kept.name(root);
+    return {
+      chain: (gain: number) => audio.from(root).run([name, {}]).gain(gain),
+      kept,
+      step,
+    };
+  };
+  const after = (ms: number) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+
+  test("goes on with a step being made when the script changes after it, and never makes it twice", async () => {
+    const { chain, kept, step } = await longStep();
+    let wanted = true;
+    const first = kept.make(chain(0), [], () => wanted);
+    await after(20);
+    wanted = false;
+    const parts: number[] = [];
+    const second = kept.make(
+      chain(-6),
+      [],
+      () => true,
+      (part) => parts.push(part)
+    );
+    // Past the looks that give up what nothing wants.
+    await after(350);
+    expect(step.asked).toBe(1);
+    step.end();
+    const made = await second;
+    expect(await first).toBeNull();
+    expect(
+      peakOf(made?.channels[0] ?? new Float32Array(), 0, RATE)
+    ).toBeCloseTo(0.25, 1);
+    expect(parts.at(-1)).toBe(1);
+    expect(parts).toEqual(parts.toSorted((a, b) => a - b));
+  });
+
+  test("gives up a step once no script wants it, and makes it again when one does", async () => {
+    const { chain, kept, step } = await longStep();
+    let wanted = true;
+    const first = kept.make(chain(0), [], () => wanted);
+    await after(20);
+    wanted = false;
+    // Given up while it is still being made.
+    expect(await first).toBeNull();
+    const second = kept.make(chain(0), [], () => true);
+    await after(20);
+    expect(step.asked).toBe(2);
+    step.end();
+    expect((await second)?.channels[0]).toHaveLength(RATE);
+  });
+});
+
 describe("Kept.live", () => {
   /** A chain's sounds, opened and kept, as `renderScript` keeps them. */
   const keeping = async (seconds: number) => {
     const module = await import("audio");
-    const kept = createKept(module);
+    const kept = createKept(module, createThreads().wait);
     const root = await kept.open([...tone(seconds).channels], RATE);
     kept.name(root);
     return { from: () => module.default.from(root), kept };

@@ -1,4 +1,5 @@
 import type { AudioInstance, AudioStats, EditOp } from "audio";
+import type { Wait, Waited } from "./threads";
 
 type AudioModule = typeof import("audio");
 
@@ -91,6 +92,13 @@ interface Making {
   /** What each stage left is taken to take, a share of them all. */
   readonly shares: readonly number[];
   readonly sound: AudioInstance;
+}
+
+/** A step being made: whether each chain that waits for it still wants it, how much is made told to each, and what it comes to, `null` once none wants it. */
+interface Flight {
+  readonly made: Promise<Found | null>;
+  readonly tells: Set<(part: number) => void>;
+  readonly wants: Set<() => boolean>;
 }
 
 /** What each step made at the last runs, kept within 256 MiB, the least lately used let go first. */
@@ -190,17 +198,32 @@ const roomy = (
     return more;
   });
 
+/** How many calls for jobs a declip makes of a sound, the one op that makes any: for each channel, two a piece of 28 s, its ways to rebuild it compared, then the best taken. */
+const callsOf = ({ channels, length, sampleRate }: AudioInstance) =>
+  2 * channels * Math.max(1, Math.ceil((length / sampleRate - 4) / 28)) || 1;
+
+/** A sound's blocks: its first waited for, since an op that prepares for its sound does all of its work before it; none once that is given up. */
+async function* blocksOf(sound: AudioInstance, wait: Wait, waited: Waited) {
+  const blocks = sound[Symbol.asyncIterator]();
+  const first = await wait(blocks.next(), waited);
+  if (first && !first.done) {
+    yield first.value;
+    yield* blocks;
+  }
+}
+
 /** A sound's samples, rendered a block at a time into room for as many as audio.js plans, the page taking its turns, how long that took, and their block stats where `measured` measures them as they pass; null once `going()` says to stop. */
 async function samplesOf(
   sound: AudioInstance,
-  going: () => boolean,
-  measured?: StatSession,
-  progress?: (part: number) => void
+  wait: Wait,
+  waited: Waited,
+  measured?: StatSession
 ) {
+  const { going, told } = waited;
   const pace = pacing(going);
   let channels: Float32Array[] = [];
   let length = 0;
-  for await (const block of sound) {
+  for await (const block of blocksOf(sound, wait, waited)) {
     const size = block[0]?.length ?? 0;
     if (length + size > (channels[0]?.length ?? -1)) {
       // Its length is planned once its edits have loaded, by the first block.
@@ -216,10 +239,13 @@ async function samplesOf(
     }
     measured?.page(block);
     length += size;
-    progress?.(Math.min(1, length / Math.max(1, sound.length)));
+    told(Math.min(1, length / Math.max(1, sound.length)));
     if (!(await pace.go())) {
       return null;
     }
+  }
+  if (length === 0 && !going()) {
+    return null;
   }
   const samples =
     channels.length === 0
@@ -334,12 +360,10 @@ export interface Kept {
  * the page taking a turn every few milliseconds, so it never waits on a long
  * one.
  */
-export function createKept({
-  default: audio,
-  keysOf,
-  onto,
-  prefix,
-}: AudioModule): Kept {
+export function createKept(
+  { default: audio, keysOf, onto, prefix }: AudioModule,
+  wait: Wait
+): Kept {
   const recent = audio.store({ max: RECENT });
   const costly = audio.store({ max: COSTLY });
   /** What the steps of long sounds made, made once something is kept there. */
@@ -351,6 +375,8 @@ export function createKept({
   const speeds = new Map<string, number>();
   /** What each step that measures the sound it takes last came to, by the step as written. */
   const lasts = new Map<string, Measured>();
+  /** The steps being made, by what they are kept by and the marks before them. */
+  const flights = new Map<string, Flight>();
   const nameOf = (root: AudioInstance) => names.get(root) ?? null;
   /** What measures a step's output as it renders: its block stats, which audio.js reads with it then. */
   const measuring = (sampleRate: number) =>
@@ -480,6 +506,42 @@ export function createKept({
     }
   };
 
+  /**
+   * What a step comes to, `id` naming it: waited for where another chain is
+   * making it, so a script changed after a long step goes on from it and
+   * never makes it again, else made; `null` once no chain wants it.
+   */
+  const flown = async (
+    id: string,
+    going: () => boolean,
+    tell: (part: number) => void,
+    make: (
+      going: () => boolean,
+      tell: (part: number) => void
+    ) => Promise<Found | null>
+  ): Promise<Found | null> => {
+    const under = flights.get(id);
+    if (under) {
+      under.tells.add(tell);
+      under.wants.add(going);
+      const kept = await under.made;
+      // Given up as this chain came to it, it is made for this one.
+      return kept || !going() ? kept : flown(id, going, tell, make);
+    }
+    const tells = new Set([tell]);
+    const wants = new Set([going]);
+    const made = make(
+      () => [...wants].some((wanted) => wanted()),
+      (part) => {
+        for (const each of tells) {
+          each(part);
+        }
+      }
+    ).finally(() => flights.delete(id));
+    flights.set(id, { made, tells, wants });
+    return await made;
+  };
+
   /** Renders the stages of `making` from its `index`-th, each kept: false once it is told to stop. */
   const stages = async (making: Making, index: number): Promise<boolean> => {
     const end = making.ends[index];
@@ -488,6 +550,8 @@ export function createKept({
     }
     const { current, marks, shares, sound } = making;
     const from = making.next;
+    // Of what the step takes: how long what it makes is, audio.js says once its op has loaded.
+    const calls = callsOf(current);
     const before = shares.slice(0, index).reduce((sum, each) => sum + each, 0);
     for (; making.next < end; making.next += 1) {
       mark(current, marks, making.next);
@@ -496,31 +560,50 @@ export function createKept({
         current.run([type, options ? { ...options } : {}]);
       }
     }
-    const rendered = await samplesOf(
-      current,
-      making.going,
-      measuring(current.sampleRate),
-      (part) => making.progress(before + (shares[index] ?? 0) * part)
-    );
-    if (!rendered) {
+    let most = 0;
+    const tell = (part: number) => {
+      most = Math.max(most, part);
+      making.progress(before + (shares[index] ?? 0) * most);
+    };
+    const key = making.keys[end];
+    const marked = markedBefore(marks, end);
+    const render = async (
+      going: () => boolean,
+      told: (part: number) => void
+    ): Promise<Found | null> => {
+      const rendered = await samplesOf(
+        current,
+        wait,
+        { calls, going, told },
+        measuring(current.sampleRate)
+      );
+      if (!rendered) {
+        return null;
+      }
+      const made: Found = {
+        meta: {
+          channels: rendered.channels,
+          marks: marked,
+          most: Math.max(making.most, rendered.busy),
+          ...marksOn(current),
+        },
+        sound: soundOver(rendered.channels, current.sampleRate, rendered.stats),
+      };
+      await note(making, from, end, rendered.busy, made.sound);
+      await keep(key, made, rendered.busy > making.most);
+      return made;
+    };
+    const kept = await (key === undefined
+      ? render(making.going, tell)
+      : flown(`${key} ${marked}`, making.going, tell, render));
+    // Made for another chain, it may no longer be wanted by this one.
+    if (!(kept && making.going())) {
       return false;
     }
-    const meta: StepMeta = {
-      channels: rendered.channels,
-      marks: markedBefore(marks, end),
-      most: Math.max(making.most, rendered.busy),
-      ...marksOn(current),
-    };
-    const kept: Found = {
-      meta,
-      sound: soundOver(rendered.channels, current.sampleRate, rendered.stats),
-    };
-    await note(making, from, end, rendered.busy, kept.sound);
-    await keep(making.keys[end], kept, rendered.busy > making.most);
     current.dispose();
     making.current = onto(kept, []);
     making.kept = kept;
-    ({ most: making.most } = meta);
+    ({ most: making.most } = kept.meta);
     return stages(making, index + 1);
   };
 
@@ -606,7 +689,13 @@ export function createKept({
         (await stages(making, 0)) &&
         // A sound with no edits renders as it is.
         (making.kept?.meta.channels ??
-          (await samplesOf(making.current, going))?.channels);
+          (
+            await samplesOf(making.current, wait, {
+              calls: 1,
+              going,
+              told: progress,
+            })
+          )?.channels);
       if (!channels) {
         making.current.dispose();
         return null;
