@@ -146,7 +146,7 @@
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-router-devtools": "catalog:",
     "@tanstack/react-start": "catalog:",
-    "audio": "2.19.2",
+    "audio": "2.20.0",
     "audio-buffer": "7.3.2",
     "class-variance-authority": "catalog:",
     "cmdk": "^1.1.1",

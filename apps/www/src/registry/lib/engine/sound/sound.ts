@@ -13,7 +13,7 @@ import {
   type SoundScript,
   type SoundValue,
 } from "./script";
-import { createThreads } from "./threads";
+import { createThreads, type Prepare } from "./threads";
 
 type AudioJs = typeof import("audio").default;
 
@@ -21,6 +21,13 @@ type AudioJs = typeof import("audio").default;
 interface Engine {
   readonly audio: AudioJs;
   readonly kept: Kept;
+}
+
+/** What audio.js adds to the ops it takes from other packages, by their name: its own `prepare`, for one it makes ahead of its render. */
+interface Hosting {
+  readonly hosted: Partial<
+    Record<string, (op: object) => { readonly prepare: Prepare }>
+  >;
 }
 
 /** A sound's samples, a channel each, at their rate. */
@@ -87,8 +94,9 @@ let loading: Promise<Engine> | null = null;
  * Where audio.js loads each family of its processors from, as a bundler sees
  * it: audio.js imports a family by its name the first time one of its
  * processors is made (`compressor()` loads `@audio/dynamics/audio`), a name no
- * bundle follows, so a page could not make it. Its neural ones are the page's
- * to install, as audio.js says when one is called.
+ * bundle follows, so a page could not make it. The meters `enhance` plans
+ * with are loaded so too. Its neural ones are the page's to install, as
+ * audio.js says when one is called.
  */
 export const FAMILIES: Readonly<Record<string, () => Promise<unknown>>> = {
   "@audio/amp/audio": () => import("@audio/amp/audio"),
@@ -99,6 +107,7 @@ export const FAMILIES: Readonly<Record<string, () => Promise<unknown>>> = {
   "@audio/effect/audio": () => import("@audio/effect/audio"),
   "@audio/eq/audio": () => import("@audio/eq/audio"),
   "@audio/filter/audio": () => import("@audio/filter/audio"),
+  "@audio/loudness": () => import("@audio/loudness"),
   "@audio/loudness/audio": () => import("@audio/loudness/audio"),
   "@audio/mir/audio": () => import("@audio/mir/audio"),
   "@audio/reverb/audio": () => import("@audio/reverb/audio"),
@@ -168,6 +177,15 @@ function loadEngine(): Promise<Engine> {
         )
       );
       const threads = createThreads();
+      const { hosted } = audio as unknown as Hosting;
+      const { declip } = hosted;
+      if (declip) {
+        // `enhance` runs its declip to plan, then again as it lands: it is made once.
+        hosted.declip = (op) => {
+          const made = declip(op);
+          return { ...made, prepare: threads.once(made.prepare) };
+        };
+      }
       if (typeof Worker === "function") {
         // The jobs of a long step (a declip) are made in Workers: the page goes on meanwhile. One that gave audio.js its own keeps them.
         audio.worker ??= threads.make;
@@ -200,6 +218,7 @@ const NOT_EDITS: ReadonlySet<string> = new Set([
   "off",
   "on",
   "pause",
+  "plan",
   "play",
   "push",
   "read",
@@ -247,6 +266,8 @@ export async function soundCalls(): Promise<readonly SoundCallInfo[]> {
       (value as { op?: unknown }).op !== null &&
       CALL_NAME.test(name) &&
       !NOT_EDITS.has(name) &&
+      // What `enhance` was called: a script that has it is made, none is offered it.
+      name !== "auto" &&
       // A reading of the sound, which gives a value and no sound.
       !ops.stat?.(name) &&
       !made?.hidden
@@ -350,6 +371,9 @@ async function chainOf(
       sound = next;
     }
   }
+  // A sound with a recipe to land (`enhance`) is a thenable: given back by an async function, it would be waited for, the recipe planned here, with no progress told and no way to give it up. Without these, audio.js lands it as its step is made.
+  Reflect.deleteProperty(sound, "then");
+  Reflect.deleteProperty(sound, "catch");
   return sound;
 }
 

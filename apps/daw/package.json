@@ -99,7 +99,7 @@
     "@ui-sdk/core": "catalog:",
     "@ui-sdk/react": "catalog:",
     "@ui-sdk/web": "catalog:",
-    "audio": "2.19.2",
+    "audio": "2.20.0",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
     "fflate": "catalog:",

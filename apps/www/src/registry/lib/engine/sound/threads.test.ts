@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { solve } from "@audio/denoise-declip";
+import type { AudioInstance } from "audio";
 import { BUNDLES, inputsHash } from "../../../../../scripts/engine/worklet.ts";
 import { JOBS_WORKER_INPUTS } from "./jobs-worker-source";
 import { createThreads } from "./threads";
@@ -183,6 +184,32 @@ describe("createThreads", () => {
     expect(answers).toHaveLength(0);
     made.resolve("made");
     expect(await kept).toBe("made");
+  });
+
+  test("lays what a long op last made on the next edit that has it, while a sound is waited for", async () => {
+    const { once, wait } = fakes();
+    const MADE = Symbol("made");
+    const pcm = [new Float32Array(1)];
+    /** What the op found on its edit each time it was prepared, as audio.js looks for it. */
+    const found: unknown[] = [];
+    const prepare = once((sound, index) => {
+      const settings = sound.edits[index]?.[1] as Record<symbol, unknown>;
+      found.push(settings[MADE]);
+      settings[MADE] = { key: "a", pcm, stamp: "1:1:0" };
+      return Promise.resolve(true);
+    });
+    const edited = () =>
+      ({ edits: [["declip", {}]] }) as unknown as AudioInstance;
+    const twice = async () => {
+      expect(await prepare(edited(), 0)).toBe(true);
+      await prepare(edited(), 0);
+    };
+    await wait(twice(), wanted);
+    // Its samples, not the sound it was looked for on.
+    expect(found).toEqual([undefined, { key: "a", pcm, stamp: "" }]);
+    // Nothing is held once the sound is made, nor for one made outside a wait.
+    await twice();
+    expect(found.slice(2)).toEqual([undefined, undefined]);
   });
 
   test("says what went wrong with a worker the page could not start", () => {

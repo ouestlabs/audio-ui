@@ -3,9 +3,10 @@ import type { Wait, Waited } from "./threads";
 
 type AudioModule = typeof import("audio");
 
-/** What audio.js says of an op a live sound may go through: whether it reads the whole sound, prepares for it, or measures it before it renders. */
+/** What audio.js says of an op a live sound may go through: whether it reads the whole sound, prepares for it, plans what it does from it (a recipe), or measures it before it renders. */
 interface LiveOp {
   readonly prepare?: unknown;
+  readonly recipe?: unknown;
   readonly resolve?: unknown;
   readonly whole?: unknown;
 }
@@ -673,7 +674,7 @@ export function createKept(
     for (const [left, [type, options]] of edits.entries()) {
       const op = ops.op(type);
       work += speeds.get(type) ?? 0;
-      if (!op || op.whole || op.prepare || work > LIVE_WORK) {
+      if (!op || op.whole || op.prepare || op.recipe || work > LIVE_WORK) {
         return null;
       }
       if (left === 0 || !op.resolve) {

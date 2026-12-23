@@ -1,3 +1,4 @@
+import type { AudioInstance } from "audio";
 import { JOBS_WORKER } from "./jobs-worker-source";
 
 /** What audio.js posts to a thread: a call's sound, some of its jobs to make, or its end. */
@@ -29,6 +30,25 @@ export type Wait = <Value>(
   made: Promise<Value>,
   waited: Waited
 ) => Promise<Value | null>;
+
+/** What audio.js runs before the edit of `sound` at `index` renders, for an op that makes its whole output ahead: it writes what it made on the edit's settings. */
+export type Prepare = (sound: AudioInstance, index: number) => Promise<unknown>;
+
+/** What such an op made, as audio.js writes it on the edit's settings, under a symbol of its own. */
+interface Prepared {
+  /** What it was made of: a digest of the samples it took, and its settings. */
+  readonly key: string;
+  readonly pcm: readonly Float32Array[];
+  /** The sound it was last looked for on, by the count of its changes: the same on another sound says nothing. */
+  readonly stamp: string;
+}
+
+const isPrepared = (value: unknown): value is Prepared => {
+  const { key, pcm, stamp } = (value ?? {}) as Partial<Prepared>;
+  return (
+    typeof key === "string" && typeof stamp === "string" && Array.isArray(pcm)
+  );
+};
 
 /** How often a wait looks at whether it is still wanted, and tells how much is made, in milliseconds. */
 const LOOK = 100;
@@ -62,6 +82,8 @@ export function createThreads(start: () => Worker = startWorker) {
   const waits = new Set<Waited>();
   /** How many of the sounds waited for are not made yet, those given up with them. */
   let making = 0;
+  /** What the last op prepared through `once` made, and the symbol audio.js keeps it under: held while something is waited for. */
+  let last: readonly [symbol, Prepared] | null = null;
 
   const stopAll = () => {
     calls.clear();
@@ -165,10 +187,39 @@ export function createThreads(start: () => Worker = startWorker) {
       clearInterval(looking);
       waits.delete(waited);
       if (waits.size === 0) {
+        last = null;
         stopAll();
       }
     }
   };
 
-  return { make, wait };
+  /**
+   * `prepare`, run once where a sound being made asks for the same twice in
+   * a row: `enhance` runs its declip to plan what follows it, then lands it
+   * as an edit, on the same samples. What the last one made is laid on the
+   * edit, and audio.js, which knows it by those samples and its settings,
+   * takes it as it is or makes its own.
+   */
+  const once =
+    (prepare: Prepare): Prepare =>
+    async (sound, index) => {
+      const settings = sound.edits[index]?.[1] as
+        | Record<symbol, unknown>
+        | undefined;
+      if (!settings) {
+        return prepare(sound, index);
+      }
+      if (last) {
+        const [name, made] = last;
+        settings[name] ??= { ...made, stamp: "" };
+      }
+      const changes = await prepare(sound, index);
+      const name = Object.getOwnPropertySymbols(settings).find((each) =>
+        isPrepared(settings[each])
+      );
+      last = name && waits.size > 0 ? [name, settings[name] as Prepared] : null;
+      return changes;
+    };
+
+  return { make, once, wait };
 }

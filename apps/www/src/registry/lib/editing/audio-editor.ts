@@ -1470,7 +1470,8 @@ const LISTED: readonly (readonly [
   ["opto", "Dynamics", "Smooth optical compressor (LA-2A style)"],
   ["varimu", "Dynamics", "Tube vari-mu compressor"],
   ["vca", "Dynamics", "Clean bus compressor", [], "VCA"],
-  ["auto", "Dynamics", "Measure and build a chain automatically"],
+  ["enhance", "Dynamics", "Repair and level a voice by what it measures"],
+  ["deslop", "Dynamics", "Remaster a generated track by what it measures"],
   [
     "denoise",
     "Repair",
@@ -2019,11 +2020,11 @@ export function readListedCall(call: string) {
 const CALL = /^([A-Za-z][\w]*)(?:\(([^(){}[\]]*)\))?$/;
 const QUOTED = /^['"]([\w.-]*)['"]$/;
 
-/** The one automatic edit: audio.js's auto, which measures the sound and builds its chain, a song's at −14 LUFS. */
+/** The one automatic edit: audio.js's enhance, which measures the sound and builds its chain, a song's at −14 LUFS. */
 export const AUTO_EDIT = {
   about:
     "Repairs what it finds, −14 LUFS. One edit: its chain is what it measures",
-  call: "auto('music')",
+  call: "enhance('music')",
   label: "Repair and level this sound",
   values: "music",
 } as const;

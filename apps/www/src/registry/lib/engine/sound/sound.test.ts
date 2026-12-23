@@ -30,6 +30,18 @@ const peakOf = (samples: Float32Array, from: number, to: number) =>
     .subarray(from, to)
     .reduce((most, value) => Math.max(most, Math.abs(value)), 0);
 
+/** Gives audio.js a recipe, `name`, that plans a sound half as loud, once `ready`. */
+const halving = async (
+  name: string,
+  ready: Promise<void> = Promise.resolve()
+) => {
+  const audio = await loadAudio();
+  audio.recipe(name, async () => {
+    await ready;
+    return { stages: [{ args: [-20 * Math.log10(2)], op: "gain", why: "" }] };
+  });
+};
+
 describe("renderScript", () => {
   test("makes a sound a script opens by name, with its edits", async () => {
     const output = await renderScript(
@@ -190,6 +202,15 @@ describe("renderScript", () => {
         "audio(0.25).pluck({ freq: 220 }).compressor().freeverb()"
       );
       expect(output.length).toBeGreaterThanOrEqual(0.25 * output.sampleRate);
+      // What a recipe measures the sound with, audio.js loads by its name too.
+      const repaired = await minified.renderScript(
+        "audio(0.5).osc({ freq: 220 }).enhance('music')"
+      );
+      expect(repaired.length).toBe(0.5 * repaired.sampleRate);
+      const mastered = await minified.renderScript(
+        "audio(0.5).osc({ freq: 220 }).deslop()"
+      );
+      expect(mastered.length).toBe(0.5 * mastered.sampleRate);
     } finally {
       await Bun.file(file).delete();
     }
@@ -294,6 +315,52 @@ describe("renderScript", () => {
     expect(output.length).toBe(RATE * 1.25);
   });
 
+  test("lands a recipe as its step is made, on the sound the steps before it make, and on one a call takes", async () => {
+    await halving("halved");
+    const alone = await renderScript("audio('tone.wav').gain(-6).halved()", {
+      "tone.wav": tone(),
+    });
+    expect(
+      peakOf(alone.channels[0] ?? new Float32Array(), 0, RATE)
+    ).toBeCloseTo(0.125, 2);
+    const taken = await renderScript(
+      "audio('tone.wav').gain(-200).mix(audio('tone.wav').halved(), 0)",
+      { "tone.wav": tone() }
+    );
+    expect(
+      peakOf(taken.channels[0] ?? new Float32Array(), 0, RATE)
+    ).toBeCloseTo(0.25, 2);
+  });
+
+  test("repairs a clipped recording once, though enhance() runs the repair to plan it, then lands it", async () => {
+    const repairs = spyOn(await import("@audio/denoise-declip"), "declipAsync");
+    const loud = Float32Array.from({ length: 2 * RATE }, (_, index) =>
+      Math.max(-0.5, Math.min(0.5, Math.sin(index / 20)))
+    );
+    const output = await renderScript("audio('loud.wav').enhance('music')", {
+      "loud.wav": { channels: [loud], sampleRate: RATE },
+    });
+    expect(output.length).toBe(2 * RATE);
+    expect(repairs).toHaveBeenCalledTimes(1);
+    // Another sound is repaired in its turn, though the last was as long.
+    await renderScript("audio('loud.wav').gain(-1).declip()", {
+      "loud.wav": { channels: [loud], sampleRate: RATE },
+    });
+    expect(repairs).toHaveBeenCalledTimes(2);
+    repairs.mockRestore();
+  });
+
+  test("still makes a script that calls enhance() by the name it had, auto()", async () => {
+    const [now, was] = await Promise.all(
+      ["enhance", "auto"].map((name) =>
+        renderScript(`audio('tone.wav').${name}('music')`, {
+          "tone.wav": tone(),
+        })
+      )
+    );
+    expect(was?.channels).toEqual(now?.channels as Float32Array[]);
+  });
+
   test("refuses a call that is not an edit, and one audio.js has not", async () => {
     const sources = { "tone.wav": tone() };
     await expect(
@@ -369,6 +436,22 @@ describe("ScriptSound", () => {
     sound.script = "audio('tone.wav').play()";
     expect(await sound.run()).toBeNull();
     expect(sound.error).toContain("play() is not an edit");
+    sound.dispose();
+  });
+
+  test("gives up a recipe being planned once its script changes", async () => {
+    const plan = Promise.withResolvers<void>();
+    await halving("halved-late", plan.promise);
+    const sound = new ScriptSound({
+      script: "audio('tone.wav').halvedLate()",
+      sources: { "tone.wav": tone() },
+    });
+    const first = sound.run();
+    const late = new Promise((resolve) => setTimeout(resolve, 1000, "late"));
+    sound.script = "audio('tone.wav')";
+    expect(await sound.run()).toMatchObject({ length: RATE });
+    expect(await Promise.race([first, late])).toBeNull();
+    plan.resolve();
     sound.dispose();
   });
 
@@ -574,6 +657,11 @@ describe("Kept.live", () => {
     const dehumLast = (hz: number) => from().highpass(hz).run(["dehum", {}]);
     await kept.make(dehumLast(80), [], always);
     expect(await kept.live(dehumLast(100), [])).toBeNull();
+    // A recipe is planned on the whole sound before any of it renders.
+    await halving("halved-live");
+    const recipeLast = (hz: number) =>
+      from().highpass(hz).run(["halved-live", {}]);
+    expect(await kept.live(recipeLast(100), [])).toBeNull();
     const dehumFirst = (hz: number) => from().run(["dehum", {}]).highpass(hz);
     await kept.make(dehumFirst(80), [], always);
     expect(
@@ -664,7 +752,17 @@ describe("soundCalls", () => {
     // A plugin's, loaded when it is first called: its parameters unknown till then.
     expect(named.has("compressor")).toBe(true);
     expect(named.has("pluck")).toBe(true);
-    for (const name of ["play", "save", "on", "stat", "spectrum"]) {
+    expect(named.has("enhance")).toBe(true);
+    // A plan is no sound; `auto` is what `enhance` was called.
+    for (const name of [
+      "play",
+      "save",
+      "on",
+      "stat",
+      "spectrum",
+      "plan",
+      "auto",
+    ]) {
       expect(named.has(name)).toBe(false);
     }
     expect(calls.every((call) => CALL_NAME.test(call.name))).toBe(true);
