@@ -44,6 +44,7 @@ From `apps/www/`:
 ```sh
 bun run registry:build  # Regenerate registry JSON + site manifests, after any registry change
 bun run icons:build     # Regenerate icon mappings, after adding icons
+bun run test:perf       # The work of a frame, gesture by gesture, against its budget (docs/performance.md)
 bun run typecheck
 bun test
 ```
@@ -176,7 +177,8 @@ A primitive has one page: the component's (`components/base/(elements|workstatio
    ```
    For `apps/www`: `bun run typecheck` and `bun test`.
    For the primitives: `bun run test:primitives` in `apps/www`, which drives the same scenarios against the adapters of React, Vue, Svelte and custom elements in `registry/primitives/`. It runs apart from `bun test` because Svelte needs its browser build.
-4. For UI changes, look at the page in a browser (dev server on :4000) and tab through the controls.
+4. For a change to what is dragged, zoomed or played: `bun run test:perf <page>` in `apps/www`, against the dev server with `SITE_URL=http://localhost:4000`. [docs/performance.md](docs/performance.md) has the budgets and the patterns that hold them.
+5. For UI changes, look at the page in a browser (dev server on :4000) and tab through the controls.
 
 ---
 

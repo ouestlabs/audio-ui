@@ -81,6 +81,8 @@ if (unknown.length > 0) {
 }
 
 const browser = await chromium.launch({
+  // A machine with no graphics card, such as CI's, draws WebGL on its processor.
+  args: ["--enable-unsafe-swiftshader"],
   channel: "chrome",
   executablePath: process.env.CHROME_PATH,
 });
@@ -217,11 +219,14 @@ async function measure(
       demo ? `[data-preview="${demo}"]` : '[data-slot="component-preview"]'
     )
     .first();
-  await preview.evaluate((element) =>
-    element.scrollIntoView({ block: "center" })
-  );
-  // The demo mounts, makes its sounds, and the page settles.
-  await page.waitForTimeout(2500);
+  const show = () =>
+    preview.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  // On a busy machine the site takes the page back to its top as it starts, after it loaded: the demo is shown again, and mounts there.
+  await show();
+  await page.waitForTimeout(1000);
+  await show();
+  // It makes its sounds, and the page settles.
+  await page.waitForTimeout(2000);
   const stage = { page, preview };
   const run = async (scenario: Scenario) => {
     const { after, before, budget, gesture, playing } = scenario;

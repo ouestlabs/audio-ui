@@ -1,0 +1,53 @@
+name: Performance
+
+# Measures the work of a frame on the live site's own component pages, gesture
+# by gesture, and fails when one goes over its budget. Never on a pull
+# request: it would measure the site as it was before it.
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      site:
+        description: The site to measure
+        default: https://www.audio-ui.dev
+      pages:
+        description: Component pages, all of them when empty
+        default: ""
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    name: Frames
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v6
+
+      - name: Setup bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Measure
+        working-directory: apps/www
+        env:
+          PAGES: ${{ inputs.pages }}
+          SITE_URL: ${{ inputs.site || 'https://www.audio-ui.dev' }}
+        run: |
+          set -o pipefail
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          bun run test:perf $PAGES | tee -a "$GITHUB_STEP_SUMMARY" || status=$?
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit $status
