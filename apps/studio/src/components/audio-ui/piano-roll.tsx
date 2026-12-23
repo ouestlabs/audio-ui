@@ -8,11 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  type Note,
-  type NoteLevel,
-  scaleMarks,
-} from "@/components/audio-ui/piano-roll/core";
+import { type Note, type NoteLevel, scaleMarks } from "@/components/audio-ui/piano-roll/core";
 import {
   NOTE_HANDLE,
   pianoRollLayout,
@@ -143,6 +139,37 @@ type PianoRollKeysProps = Omit<
     names?: Readonly<Record<number, string>>;
   };
 
+/** The keys of a keyboard, which follow the piano they are in alone: a pitch that sounds draws none of them again. */
+const KeysDrawn = memo(
+  ({
+    names,
+    pitches,
+  }: Pick<PianoRollKeysProps, "names"> & { pitches: readonly number[] }) =>
+    // The piano's own order, the lowest first.
+    [...pitches].reverse().map((pitch) => (
+      <PianoPrimitive.Key
+        className={pianoRollParts["piano-roll-keys piano-key"]}
+        key={pitch}
+        pitch={pitch}
+      >
+        {/* A key with a name of its own, such as a drum rack's pad, says it; else only C, where octaves are counted from, and folded, every row names itself. */}
+        {names?.[pitch] === undefined ? (
+          <PianoPrimitive.Label
+            className={
+              pitch % 12 === 0
+                ? pianoRollParts["piano-roll-keys piano-label[data-octave]"]
+                : pianoRollParts["piano-roll-keys piano-label"]
+            }
+            data-octave={pitch % 12 === 0 ? "" : undefined}
+            pitch={pitch}
+          />
+        ) : (
+          <span className="truncate">{names[pitch]}</span>
+        )}
+      </PianoPrimitive.Key>
+    ))
+);
+
 /** Draws the keys: see `PianoRollKeys`. */
 function PianoRollKeysOf({
   className,
@@ -171,32 +198,7 @@ function PianoRollKeysOf({
           orientation="vertical"
           pitches={pitches}
         >
-          {({ pitches: rows }) =>
-            rows.map((pitch) => (
-              <PianoPrimitive.Key
-                className={pianoRollParts["piano-roll-keys piano-key"]}
-                key={pitch}
-                pitch={pitch}
-              >
-                {/* A key with a name of its own, such as a drum rack's pad, says it; else only C, where octaves are counted from, and folded, every row names itself. */}
-                {names?.[pitch] === undefined ? (
-                  <PianoPrimitive.Label
-                    className={
-                      pitch % 12 === 0
-                        ? pianoRollParts[
-                            "piano-roll-keys piano-label[data-octave]"
-                          ]
-                        : pianoRollParts["piano-roll-keys piano-label"]
-                    }
-                    data-octave={pitch % 12 === 0 ? "" : undefined}
-                    pitch={pitch}
-                  />
-                ) : (
-                  <span className="truncate">{names[pitch]}</span>
-                )}
-              </PianoPrimitive.Key>
-            ))
-          }
+          <KeysDrawn names={names} pitches={pitches} />
         </PianoPrimitive.Root>
       )}
     </PianoRollPrimitive.Keys>

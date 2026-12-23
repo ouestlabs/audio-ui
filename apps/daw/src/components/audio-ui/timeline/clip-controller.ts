@@ -558,6 +558,15 @@ export function createClipController(initial: ClipOptions): ClipController {
       return;
     }
     handle.setPointerCapture?.(event.pointerId);
+    // The timeline's own view holds every lane of it: where a clip moved off them finds the nearest.
+    const view = handle.closest<HTMLElement>("[data-timeline-viewport]");
+    // A move or a trim taken near an edge of the view scrolls it, and a move scrolls down to the lanes below too. The views are read before the press is written: after it, the browser would lay the page out at once to answer.
+    const edges = createEdgeScroll(
+      target === "move" || target === "trim-start" || target === "trim-end"
+        ? edgeViews(view, handle, lane, target === "move")
+        : {},
+      () => place(last)
+    );
     const started: ClipGesture = {
       changed: false,
       copy: target === "move" && event.altKey,
@@ -570,8 +579,6 @@ export function createClipController(initial: ClipOptions): ClipController {
     select(event);
     dragging = true;
     notify();
-    // The timeline's own view holds every lane of it: where a clip moved off them finds the nearest.
-    const view = handle.closest<HTMLElement>("[data-timeline-viewport]");
     let last = event;
     let travelled = false;
     // The lane the move last told: taken to another one, the move is told again, its value the same or not.
@@ -620,13 +627,6 @@ export function createClipController(initial: ClipOptions): ClipController {
       }
       told = over;
     };
-    // A move or a trim taken near an edge of the view scrolls it, and a move scrolls down to the lanes below too.
-    const edges = createEdgeScroll(
-      target === "move" || target === "trim-start" || target === "trim-end"
-        ? edgeViews(view, handle, lane, target === "move")
-        : {},
-      () => place(last)
-    );
     stop?.();
     stop = bindDrag(handle, event, {
       onEnd: (end, canceled) => {

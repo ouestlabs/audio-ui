@@ -76,6 +76,7 @@ function Velocity({
             getAriaValueText={getAriaValueText}
             row={row}
             step={step}
+            velocity={state.velocity}
           />
         </>
       )}

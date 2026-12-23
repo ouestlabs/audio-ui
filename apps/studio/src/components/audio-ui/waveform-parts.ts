@@ -37,9 +37,9 @@ export const waveformParts = Object.freeze({
   "waveform-playhead":
     "inset-y-0 w-0.5 -translate-x-1/2 bg-primary group-data-outside/waveform:hidden",
   // Its edges part the sound from the times, there or not a thumb to drag.
-  // The grid's lines are its own spans, at the ruler's times.
+  // The grid draws its lines in its border colour, at the ruler's times: a labelled time's whole, the others softer.
   "waveform-grid":
-    "*:inset-y-0 *:w-px *:bg-foreground/5 [&>[data-major]]:bg-foreground/10 data-[grid=paper]:*:bg-foreground/10 data-[grid=paper]:[&>[data-fine]]:bg-foreground/5 data-[grid=paper]:[&>[data-major]]:bg-foreground/20",
+    "border-foreground/10 data-[grid=paper]:border-foreground/20",
   // Draws nothing itself: its `data-start` and `data-end` fade the sound's own layers, so the lines around the sound stay whole, on any ground.
   "waveform-edges": "",
   // Its marks are its own: the stretch that clips, where it crosses full scale, and what is past it.
@@ -115,9 +115,9 @@ export const waveformParts = Object.freeze({
     "col-start-1 h-2 w-full cursor-pointer border-y bg-muted data-whole:cursor-default has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
   "waveform-scroll-thumb":
     "inset-y-0 min-w-2 bg-foreground/25 hover:bg-foreground/40 in-data-whole:invisible",
-  // The ticks are the ruler's own spans: a major one carries its label.
+  // The ruler draws its ticks in its border colour, and its times in its text's.
   "waveform-ruler":
-    "col-start-1 h-5 w-full select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-0 *:h-1 *:border-border *:border-l *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:pl-1 [&>[data-major]]:leading-5",
+    "col-start-1 h-5 w-full select-none text-[0.625rem] text-muted-foreground",
   "waveform-thumb": "inset-y-0 my-auto size-3.5 rounded-sm border-2 border-background bg-primary shadow-md group-data-outside/waveform:hidden",
   "waveform-region": "rounded-[min(var(--radius-sm),6px)] bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
   "waveform-region-start": HANDLE,

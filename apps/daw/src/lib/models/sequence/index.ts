@@ -1350,28 +1350,40 @@ export interface TimelineClipValue {
   start: number;
 }
 
+const clipFrom = (item: Item) => ({
+  color: item.color,
+  id: item.id,
+  muted: item.muted === true,
+  name: item.name ?? "Clip",
+  reversed: item.reversed === true,
+  value: {
+    fadeIn: item.fadeIn ?? 0,
+    ...(item.fadeInShape ? { fadeInShape: item.fadeInShape } : {}),
+    fadeOut: item.fadeOut ?? 0,
+    ...(item.fadeOutShape ? { fadeOutShape: item.fadeOutShape } : {}),
+    length: item.length,
+    offset: item.offset ?? 0,
+    start: item.start,
+  } satisfies TimelineClipValue,
+});
+
+const drawn = new WeakMap<Item, ReturnType<typeof clipFrom>>();
+
+/** The clip an item is: the same one while the item is, so a view renders the clips that changed and no other. */
+function clipOf(item: Item) {
+  let clip = drawn.get(item);
+  if (!clip) {
+    clip = clipFrom(item);
+    drawn.set(item, clip);
+  }
+  return clip;
+}
+
 /** A clip sequence's tracks and their clips, as a timeline draws them. */
 export function tracksOf(sequence: Sequence) {
   const items = sequence.get();
   return sequence.lanes().map((lane) => ({
-    clips: items
-      .filter((item) => item.lane === lane.id)
-      .map((item) => ({
-        color: item.color,
-        id: item.id,
-        muted: item.muted === true,
-        name: item.name ?? "Clip",
-        reversed: item.reversed === true,
-        value: {
-          fadeIn: item.fadeIn ?? 0,
-          ...(item.fadeInShape ? { fadeInShape: item.fadeInShape } : {}),
-          fadeOut: item.fadeOut ?? 0,
-          ...(item.fadeOutShape ? { fadeOutShape: item.fadeOutShape } : {}),
-          length: item.length,
-          offset: item.offset ?? 0,
-          start: item.start,
-        } satisfies TimelineClipValue,
-      })),
+    clips: items.filter((item) => item.lane === lane.id).map(clipOf),
     id: lane.id,
     label: lane.label,
   }));
