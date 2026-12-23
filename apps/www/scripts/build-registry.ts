@@ -520,8 +520,8 @@ async function buildFile(
       file.path.includes("/svelte/") || file.path.endsWith(".svelte")
     );
   }
-  // 7. A Svelte file reads what it installs beside it under `$lib`, where shadcn-svelte puts it, and `cn` too.
-  if (file.path.endsWith(".svelte")) {
+  // 7. A Svelte file, or one that installs beside it, reads what is there under `$lib`, where shadcn-svelte puts it, and `cn` too.
+  if (file.path.endsWith(".svelte") || SVELTE_ROOT.test(file.target ?? "")) {
     content = content
       .replace(INSTALLED_AUDIO_UI, '"$$lib/components/audio-ui/')
       .replaceAll('"@/lib/utils"', '"$$lib/utils"');

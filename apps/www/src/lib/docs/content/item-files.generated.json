@@ -1327,6 +1327,11 @@
     "components/audio-ui/piano-roll/edits.ts",
     "components/audio-ui/piano-roll/rows.ts"
   ],
+  "piano-roll-element-svelte": [
+    "~/src/lib/components/audio-ui/piano-roll/PianoRoll.svelte",
+    "~/src/lib/components/audio-ui/piano-roll/PianoRollScale.svelte",
+    "~/src/lib/components/audio-ui/piano-roll-parts.ts"
+  ],
   "piano-roll-element-vue": [
     "components/audio-ui/piano-roll/PianoRoll.ts",
     "components/audio-ui/piano-roll-parts.ts"
@@ -1447,6 +1452,12 @@
   ],
   "plot-demo": [
     "components/examples/plot-demo.tsx"
+  ],
+  "plot-element-svelte": [
+    "~/src/lib/components/audio-ui/plot/Plot.ts",
+    "~/src/lib/components/audio-ui/plot/PlotRoot.svelte",
+    "~/src/lib/components/audio-ui/dress.ts",
+    "~/src/lib/components/audio-ui/plot-parts.ts"
   ],
   "plot-element-vue": [
     "components/audio-ui/plot/Plot.ts",
@@ -1802,6 +1813,12 @@
     "components/audio-ui/timeline/clip.ts",
     "components/audio-ui/timeline/locators.ts"
   ],
+  "timeline-element-svelte": [
+    "~/src/lib/components/audio-ui/timeline/Timeline.ts",
+    "~/src/lib/components/audio-ui/timeline/TimelineRoot.svelte",
+    "~/src/lib/components/audio-ui/dress.ts",
+    "~/src/lib/components/audio-ui/timeline-parts.ts"
+  ],
   "timeline-element-vue": [
     "components/audio-ui/timeline/Timeline.ts",
     "components/audio-ui/dressed.ts",
@@ -1963,6 +1980,13 @@
   ],
   "transport-demo": [
     "components/examples/transport-demo.tsx"
+  ],
+  "transport-element-svelte": [
+    "~/src/lib/components/audio-ui/transport/Transport.svelte",
+    "~/src/lib/components/audio-ui/transport/TransportButton.svelte",
+    "~/src/lib/components/audio-ui/transport/TransportGlyph.svelte",
+    "~/src/lib/components/audio-ui/transport-parts.ts",
+    "~/src/lib/components/audio-ui/transport-common.ts"
   ],
   "transport-element-vue": [
     "components/audio-ui/transport/Transport.ts",
@@ -2178,6 +2202,13 @@
     "components/audio-ui/waveform/markers.ts",
     "components/audio-ui/waveform/notes.ts",
     "components/audio-ui/waveform/warp.ts"
+  ],
+  "waveform-element-svelte": [
+    "~/src/lib/components/audio-ui/waveform/Waveform.ts",
+    "~/src/lib/components/audio-ui/waveform/WaveformRoot.svelte",
+    "~/src/lib/components/audio-ui/dress.ts",
+    "~/src/lib/components/audio-ui/waveform-parts.ts",
+    "~/src/lib/components/audio-ui/waveform-paint.ts"
   ],
   "waveform-element-vue": [
     "components/audio-ui/waveform/Waveform.ts",

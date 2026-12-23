@@ -128,6 +128,7 @@ export const audioUi: RegistryItem[] = [
     "A transport bar over a player, with its hints and its menu.",
     {
       dependencies: ["@audio-ui/icons"],
+      pieces: ["TransportButton", "TransportGlyph"],
       shared: ["transport-common.ts"],
     }
   ),
@@ -135,10 +136,8 @@ export const audioUi: RegistryItem[] = [
     "piano-roll",
     "A note editor on a grid, with a playable keyboard and its lanes.",
     {
-      uses: {
-        vue: ["piano-vue", "timeline-vue"],
-        web: ["piano-web", "timeline-web"],
-      },
+      pieces: ["PianoRollScale"],
+      uses: ["piano", "timeline"],
     }
   ),
   ...editorItems(

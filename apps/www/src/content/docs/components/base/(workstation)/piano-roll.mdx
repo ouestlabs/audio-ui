@@ -255,7 +255,7 @@ Both are served at `https://www.audio-ui.dev/css/`.
 
 </ForFrameworks>
 
-<ForFrameworks only="vue web">
+<ForFrameworks only="vue svelte web">
 
 ### 6. The styled component
 
@@ -265,6 +265,7 @@ Optional: the piano roll as the registry draws it in React, in the same classes:
 
 <TabsList>
   <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
   <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
 </TabsList>
 
@@ -273,6 +274,14 @@ Optional: the piano roll as the registry draws it in React, in the same classes:
 `PianoRoll` from `PianoRoll.ts`, drawn as the React roll: a strip with the keys down its left edge and the grid beside them, and under it the lanes `velocity` and `chance` ask for, each with its scale. `gridStep` and `accentStep` draw the lines, `size` sizes the rows, `names` names some keys; the rest goes to the roll. With `viewport`, it scrolls in a `Timeline.Root`: its `top` slot is a strip over the grid, its `grid` slot is placed on the grid.
 
 <ItemFiles name="piano-roll-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+`PianoRoll` from `PianoRoll.svelte`, drawn as the React roll: a strip with the keys down its left edge and the grid beside them, and under it the lanes `velocity` and `chance` ask for, each with its scale. `gridStep` and `accentStep` draw the lines, `size` sizes the rows, `names` names some keys; the rest goes to the roll. With `viewport`, it scrolls in a `Timeline.Root`: its `top` snippet is a strip over the grid, its `grid` snippet is placed on the grid.
+
+<ItemFiles name="piano-roll-element-svelte" />
 
 </TabsContent>
 
