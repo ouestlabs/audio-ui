@@ -163,6 +163,7 @@ A primitive has one page: the component's (`components/base/(elements|workstatio
 - No em dashes. Use a comma, a colon or a period.
 - Describe audio/ui's own API. Don't name the DAWs a feature is modeled on.
 - Quote an MDX frontmatter `description:` that contains `": "`, or every docs page 500s.
+- No AI attribution in a commit or a pull request: no `Co-Authored-By` trailer for an agent, no "Generated with" line, no session link.
 
 ### Before you call it done
 
