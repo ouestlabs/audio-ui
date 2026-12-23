@@ -20,7 +20,7 @@ import {
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/lib/models/arrangement/transport-keys";
+} from "@/lib/models/transport/keys";
 import { createModelHistory } from "@/lib/models/history";
 import { createMeter, type Meter } from "@/lib/models/meter";
 import { createNoteEditor, type NoteEditor } from "@/lib/models/note-editor";

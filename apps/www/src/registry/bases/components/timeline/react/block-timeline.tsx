@@ -12,11 +12,11 @@ import {
 import type { ChoiceParameter, ParameterDescriptor } from "@/engine/device";
 import { createMidiInput } from "@/engine/midi";
 import { pageAgent } from "@/models/agent";
-import { transportSwitchKeys } from "@/models/arrangement/transport-keys";
 import { createParameter, type Parameter } from "@/models/parameter";
 import type { RecordInput } from "@/models/recording";
 import type { Item } from "@/models/sequence";
 import type { Track as TrackState } from "@/models/tracks";
+import { transportSwitchKeys } from "@/models/transport/keys";
 import { useFolded } from "@/registry/bases/audio-ui/elements/transport";
 import {
   Arrangement,

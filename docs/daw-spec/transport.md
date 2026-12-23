@@ -13,7 +13,7 @@ Test: apps/www/src/registry/lib/models/transport/transport.test.ts "TRN-001 and 
 ### TRN-003 The start marker
 A click in a lane moves the start marker (and the cursor) there without starting playback; while it plays, playback goes on, and the next play starts there. Home, or Fn+Left on a Mac keyboard, moves it to the start of the arrangement, and so does a second press of Stop while stopped.
 Deviation: the play button is one button, Play then Stop, so it has no second press of Stop while stopped: the Back to the start button, Home's, does it.
-Test: apps/www/src/registry/lib/models/arrangement/transport-keys.test.ts; apps/daw/test/browser/run.ts "TRN-003"; apps/daw/test/browser/run.ts "ARR-018"
+Test: apps/www/src/registry/lib/models/transport/keys.test.ts; apps/daw/test/browser/run.ts "TRN-003"; apps/daw/test/browser/run.ts "ARR-018"
 
 ### TRN-004 Playing from the ruler
 A click in the ruler starts playback from the point clicked. While playing, a click jumps there.

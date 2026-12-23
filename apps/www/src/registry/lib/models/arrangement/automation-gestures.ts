@@ -29,7 +29,7 @@ import type { Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
 import type { Selection } from "../selection";
 import type { Item } from "../sequence";
-import type { KeysFor } from "./gestures";
+import type { KeysFor } from "../transport/keys";
 
 /** Where a lane's line is drawn, the lane's id in it: its points, its line's wide stroke, its range input and the value written as a point goes are in it. */
 const DRAWN = "[data-automation-lane]";

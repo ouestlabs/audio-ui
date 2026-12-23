@@ -1,4 +1,4 @@
-import { ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
+import { matchesShortcut } from "@ui-sdk/core";
 import {
   scrollParent,
   seenRows,
@@ -131,41 +131,6 @@ export function heightStepOf(event: KeyboardEvent): -1 | 0 | 1 {
     return 1;
   }
   return SHORTER.has(event.key) ? -1 : 0;
-}
-
-/**
- * Keys an app gives a map's commands in place of its own: `"Mod+K"`,
- * alternatives apart by a space, none when empty.
- */
-export type KeysFor<Shortcuts> = Readonly<Record<keyof Shortcuts, string>>;
-
-/** The keys said on each element, a list for each who says some. */
-const saidOn = new WeakMap<HTMLElement, Set<readonly string[]>>();
-
-/** Says the keys something answers over the arrangement, beside the ones already said, each once. Returns how to take them back. */
-export function sayKeys(
-  root: HTMLElement,
-  shortcuts: Readonly<Record<string, string>>
-) {
-  const said = saidOn.get(root) ?? new Set();
-  saidOn.set(root, said);
-  const keys = ariaKeyshortcuts(Object.values(shortcuts).join(" "))
-    .split(" ")
-    .filter(Boolean);
-  const write = () => {
-    const all = new Set([...said].flat());
-    if (all.size > 0) {
-      root.setAttribute("aria-keyshortcuts", [...all].join(" "));
-    } else {
-      root.removeAttribute("aria-keyshortcuts");
-    }
-  };
-  said.add(keys);
-  write();
-  return () => {
-    said.delete(keys);
-    write();
-  };
 }
 
 /** Whether a key is one a command had, `own`, and has no more, its keys being `now`. */

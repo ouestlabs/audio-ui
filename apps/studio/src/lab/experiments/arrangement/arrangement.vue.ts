@@ -80,8 +80,8 @@ import {
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/lib/models/arrangement/transport-keys";
-import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
+} from "@/lib/models/transport/keys";
+import { transportOptionsOf } from "@/lib/models/recording/transport-options";
 import { bindViewKeys } from "@/lib/models/arrangement/view-keys";
 import type { Automation, AutomationLane } from "@/lib/models/automation";
 import type { TimeAxis } from "@/lib/models/axis";

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { createTransport } from "../transport";
-import { bindPageKeys, bindTransportKeys } from "./transport-keys";
+import { createTransport } from ".";
+import { bindPageKeys, bindTransportKeys } from "./keys";
 
 const press = (
   target: EventTarget,

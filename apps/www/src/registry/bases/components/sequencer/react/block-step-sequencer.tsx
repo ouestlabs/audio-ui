@@ -2,11 +2,14 @@ import { chevronDown, chevronUp, ellipsis, plus } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ChangeEvent,
+  type ComponentType,
   type CSSProperties,
   type DragEvent,
   type FocusEvent,
   type KeyboardEvent,
+  lazy,
   type PointerEvent,
+  type ReactNode,
   Suspense,
   startTransition,
   useCallback,
@@ -38,10 +41,6 @@ import type { ParameterValue } from "@/engine/device";
 import { decodeAudioChannels } from "@/engine/files";
 import { createMidiInput, type MidiInput } from "@/engine/midi";
 import { pageAgent } from "@/models/agent";
-import {
-  bindTransportKeys,
-  transportSwitchKeys,
-} from "@/models/arrangement/transport-keys";
 import type { DeviceChains } from "@/models/chain";
 import type { RackChain, TrackDevice } from "@/models/chain/rack";
 import { followChoice, type Parameter } from "@/models/parameter";
@@ -53,13 +52,16 @@ import {
 } from "@/models/react";
 import { bindRecordingSteps } from "@/models/recording/recording-steps";
 import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/models/transport/keys";
+import {
   bindPadKeys,
   padKeyLetters,
   padKeysOf,
 } from "@/models/trigger/computer-keys";
 import { bindMidiKeys } from "@/models/trigger/midi-keys";
 import { sayNotes } from "@/models/trigger/said";
-import { devicePanel } from "@/registry/bases/audio-ui/device-panels";
 import { Knob } from "@/registry/bases/audio-ui/elements/knob";
 import { Pad, PadItem } from "@/registry/bases/audio-ui/elements/pad";
 import { ParameterField } from "@/registry/bases/audio-ui/elements/parameter-field";
@@ -81,10 +83,33 @@ import {
   formatPan,
 } from "@/registry/bases/audio-ui/panels/rack-panel";
 import { TransportBar } from "@/registry/bases/audio-ui/panels/transport-bar";
-import {
-  DEVICE_LIBRARY,
-  libraryDevice,
-} from "@/registry/lib/devices/device-library";
+import { drumSynthDevice } from "@/registry/bases/devices/drum-synth/device";
+import { createDrumSynthEngine } from "@/registry/bases/devices/drum-synth/engine";
+import { electricPianoDevice } from "@/registry/bases/devices/electric-piano/device";
+import { createElectricPianoEngine } from "@/registry/bases/devices/electric-piano/engine";
+import { fmSynthDevice } from "@/registry/bases/devices/fm-synth/device";
+import { createFmSynthEngine } from "@/registry/bases/devices/fm-synth/engine";
+import { guitarDevice } from "@/registry/bases/devices/guitar/device";
+import { createGuitarEngine } from "@/registry/bases/devices/guitar/engine";
+import { monoSynthDevice } from "@/registry/bases/devices/mono-synth/device";
+import { createMonoSynthEngine } from "@/registry/bases/devices/mono-synth/engine";
+import { organDevice } from "@/registry/bases/devices/organ/device";
+import { createOrganEngine } from "@/registry/bases/devices/organ/engine";
+import { pocketSynthDevice } from "@/registry/bases/devices/pocket-synth/device";
+import { createPocketSynthEngine } from "@/registry/bases/devices/pocket-synth/engine";
+import { polySynthDevice } from "@/registry/bases/devices/poly-synth/device";
+import { createPolySynthEngine } from "@/registry/bases/devices/poly-synth/engine";
+import { reverbDevice } from "@/registry/bases/devices/reverb/device";
+import { createReverbEngine } from "@/registry/bases/devices/reverb/engine";
+import { samplerDevice } from "@/registry/bases/devices/sampler/device";
+import { createSamplerEngine } from "@/registry/bases/devices/sampler/engine";
+import { stringMachineDevice } from "@/registry/bases/devices/string-machine/device";
+import { createStringMachineEngine } from "@/registry/bases/devices/string-machine/engine";
+import { tapeKeysDevice } from "@/registry/bases/devices/tape-keys/device";
+import { createTapeKeysEngine } from "@/registry/bases/devices/tape-keys/engine";
+import { waveShaperDevice } from "@/registry/bases/devices/wave-shaper/device";
+import { createWaveShaperEngine } from "@/registry/bases/devices/wave-shaper/engine";
+import { deviceFinder, playableDevice } from "@/registry/lib/devices/rack";
 import {
   choosePadsStruck,
   createKit,
@@ -110,10 +135,46 @@ import { startSortableDrag } from "@/registry/lib/sortable-drag";
 import { cn } from "@/registry/lib/utils";
 import { webAudio } from "@/registry/lib/web-audio";
 
-/** Every device of the library, by id: what a row may play, a sample's chain's effects too. */
-const LIBRARY_DEVICES = new Map(
-  DEVICE_LIBRARY.map((entry) => [entry.device.id, entry.device])
+/** The devices the rows play, the only ones the block installs: the instruments of a row's Sound menu, in its order, and the kit's room. */
+const ROW_DEVICES = [
+  playableDevice(polySynthDevice, createPolySynthEngine),
+  playableDevice(monoSynthDevice, createMonoSynthEngine, { mono: true }),
+  playableDevice(electricPianoDevice, createElectricPianoEngine),
+  playableDevice(organDevice, createOrganEngine),
+  playableDevice(stringMachineDevice, createStringMachineEngine),
+  playableDevice(tapeKeysDevice, createTapeKeysEngine),
+  playableDevice(guitarDevice, createGuitarEngine),
+  playableDevice(drumSynthDevice, createDrumSynthEngine, { mono: true }),
+  playableDevice(fmSynthDevice, createFmSynthEngine),
+  playableDevice(samplerDevice, createSamplerEngine),
+  playableDevice(pocketSynthDevice, createPocketSynthEngine),
+  playableDevice(waveShaperDevice, createWaveShaperEngine),
+  playableDevice(reverbDevice, createReverbEngine),
+];
+const KIT_DEVICES = new Map(
+  ROW_DEVICES.map(({ device }) => [device.id, device])
 );
+const findDevice = deviceFinder(ROW_DEVICES);
+
+/** What an effect's face takes: its state as any device's, what changes it, and what its title bar holds. */
+interface EffectFaceProps {
+  children?: ReactNode;
+  className?: string;
+  onValueChange: (state: Readonly<Record<string, ParameterValue>>) => void;
+  value: Readonly<Record<string, ParameterValue>>;
+}
+
+/** An effect's own face, by its device's id, loaded the first time one opens. */
+const EFFECT_FACES: Readonly<Record<string, ComponentType<EffectFaceProps>>> = {
+  [reverbDevice.id]: lazy(async () => {
+    const { ReverbPanel } = await import(
+      "@/registry/bases/devices/reverb/panel"
+    );
+    return {
+      default: ReverbPanel as unknown as ComponentType<EffectFaceProps>,
+    };
+  }),
+};
 
 /** How many pads a row of pads holds: three while nine fit, then four, as the computer's keys run from Q to R. */
 const padColumnsOf = (pads: number) => (pads > 9 ? 4 : PAD_COLUMNS);
@@ -611,8 +672,8 @@ function EffectFace({
   chains,
   device,
 }: Pick<Kit, "chains"> & { device: TrackDevice }) {
-  const face = devicePanel(device.device);
-  const entry = libraryDevice(device.device);
+  const Face = EFFECT_FACES[device.device];
+  const entry = findDevice(device.device);
   const name = entry?.device.name ?? device.device;
   const [open, setOpen] = useState(false);
   // The focus goes with a fold or an unfold to the button that undoes it, once it is drawn: a face loads the first time it opens.
@@ -648,13 +709,13 @@ function EffectFace({
       }),
     [chains, device.id, turn]
   );
-  if (!face) {
+  if (!Face) {
     return null;
   }
   return open ? (
     // Its face loads the first time an effect of its kind opens.
     <Suspense fallback={null}>
-      <face.Panel className="w-full" onValueChange={change} value={shown}>
+      <Face className="w-full" onValueChange={change} value={shown}>
         <Button
           aria-expanded
           aria-label={`Fold ${name}`}
@@ -665,7 +726,7 @@ function EffectFace({
         >
           <GlyphIcon aria-hidden="true" className="size-4" glyph={chevronUp} />
         </Button>
-      </face.Panel>
+      </Face>
     </Suspense>
   ) : (
     <Button
@@ -1639,7 +1700,7 @@ function Grid({
  */
 export default function BlockStepSequencer() {
   const kit = useMemo(
-    () => createKit(undefined, {}, { devices: LIBRARY_DEVICES }),
+    () => createKit(undefined, {}, { devices: KIT_DEVICES }),
     []
   );
   const {
@@ -1676,7 +1737,7 @@ export default function BlockStepSequencer() {
     () =>
       createKitSound(kit.rack(), {
         context: () => webAudio.getContext(),
-        find: libraryDevice,
+        find: findDevice,
         levels,
       }),
     [kit, levels]

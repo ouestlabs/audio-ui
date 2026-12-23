@@ -28,15 +28,14 @@ import type { Selection } from "../selection";
 import type { Sequence } from "../sequence";
 import type { CompEdge, Takes } from "../takes";
 import { type Take, TRACK_HEIGHT, type Track, type Tracks } from "../tracks";
+import { type KeysFor, sayKeys } from "../transport/keys";
 import { hueOf } from "./clip-look";
 import {
   HEIGHT_SHORTCUTS,
   heightStepOf,
-  type KeysFor,
   nameBeside,
   nameField,
   revealTrack,
-  sayKeys,
   watchRows,
 } from "./gestures";
 import { itemOf, make, placeOver, pointerMenu, separator } from "./menu-parts";

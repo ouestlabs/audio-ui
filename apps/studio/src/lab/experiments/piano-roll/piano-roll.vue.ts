@@ -13,7 +13,7 @@ import {
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/lib/models/arrangement/transport-keys";
+} from "@/lib/models/transport/keys";
 import type { Meter } from "@/lib/models/meter";
 import type { NoteEditor } from "@/lib/models/note-editor";
 import { bindRecordingNotes } from "@/lib/models/note-editor/recording-notes";

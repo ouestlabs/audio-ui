@@ -1018,8 +1018,6 @@
     "lib/models/arrangement/take-gestures.ts",
     "lib/models/arrangement/track-gestures.ts",
     "lib/models/arrangement/track-order.ts",
-    "lib/models/arrangement/transport-keys.ts",
-    "lib/models/arrangement/transport-options.ts",
     "lib/models/arrangement/view-keys.ts"
   ],
   "models-automation": [
@@ -1094,7 +1092,8 @@
   "models-recording": [
     "lib/models/recording/index.ts",
     "lib/models/recording/note-passes.ts",
-    "lib/models/recording/recording-steps.ts"
+    "lib/models/recording/recording-steps.ts",
+    "lib/models/recording/transport-options.ts"
   ],
   "models-selection": [
     "lib/models/selection/index.ts"
@@ -1131,7 +1130,8 @@
     "lib/models/tracks/index.ts"
   ],
   "models-transport": [
-    "lib/models/transport/index.ts"
+    "lib/models/transport/index.ts",
+    "lib/models/transport/keys.ts"
   ],
   "models-trigger": [
     "lib/models/trigger/computer-keys.ts",

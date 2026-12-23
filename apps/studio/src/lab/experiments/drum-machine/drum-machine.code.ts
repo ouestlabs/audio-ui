@@ -112,7 +112,7 @@ function importsOf(settings: Settings) {
   return `import { ${kit.join(", ")} } from "@/lib/drum-machine";
 import { createKitSound, followRows, playPattern } from "@/lib/drum-machine-sound";
 ${when(midi, 'import { createMidiInput } from "@/lib/engine/midi";\n')}import { createModelAgent } from "@/lib/models/agent";
-${when(seen, 'import { bindTransportKeys } from "@/lib/models/arrangement/transport-keys";\n')}import { followChoice } from "@/lib/models/parameter";
+${when(seen, 'import { bindTransportKeys } from "@/lib/models/transport/keys";\n')}import { followChoice } from "@/lib/models/parameter";
 ${when(
   seen,
   `import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";

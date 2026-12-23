@@ -69,7 +69,7 @@ import {
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/lib/models/arrangement/transport-keys";
+} from "@/lib/models/transport/keys";
 import { followChoice, type Parameter } from "@/lib/models/parameter";
 import { useParameter, useSequence, useTrigger } from "@/lib/models/react";
 import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";

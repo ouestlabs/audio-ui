@@ -28,7 +28,7 @@ import {
 import type { NoteCommands } from "../note-editor";
 import type { ChangeOrigin } from "../parameter";
 import { rollNotesOf, type Sequence } from "../sequence";
-import type { KeysFor } from "./gestures";
+import type { KeysFor } from "../transport/keys";
 import {
   glyphOf,
   ITEM_CLASS,

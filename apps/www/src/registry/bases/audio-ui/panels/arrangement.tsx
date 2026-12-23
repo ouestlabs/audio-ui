@@ -170,7 +170,6 @@ import {
   trackLook,
   UNDER_TRACKS_CLASS,
 } from "@/models/arrangement/track-gestures";
-import { bindTransportKeys } from "@/models/arrangement/transport-keys";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { AutomationLane } from "@/models/automation";
 import type { DeviceChains } from "@/models/chain";
@@ -203,6 +202,7 @@ import {
   takeLabel,
 } from "@/models/tracks";
 import type { Transport } from "@/models/transport";
+import { bindTransportKeys } from "@/models/transport/keys";
 import { Meter } from "@/registry/bases/audio-ui/elements/meter";
 import { ParameterField } from "@/registry/bases/audio-ui/elements/parameter-field";
 import { PianoRollStrip } from "@/registry/bases/audio-ui/elements/piano-roll";

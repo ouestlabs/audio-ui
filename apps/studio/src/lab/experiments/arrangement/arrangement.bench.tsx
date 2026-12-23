@@ -191,7 +191,7 @@ import {
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/lib/models/arrangement/transport-keys";
+} from "@/lib/models/transport/keys";
 import { bindViewKeys } from "@/lib/models/arrangement/view-keys";
 import {
   type Automation,

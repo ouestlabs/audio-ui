@@ -3304,6 +3304,11 @@
         "kind": "function",
         "name": "lengthenTo",
         "summary": "Makes the arrangement last until `end` at least, as a recording that went past its end asks: the meter's length to the bar line at or after it, in the last signature's bars, one change."
+      },
+      {
+        "kind": "function",
+        "name": "clicksBefore",
+        "summary": "The metronome's beats from the start to `beats` (in quarter notes), through each signature as `sections` count them: an eighth a beat in 6/8, a part of one between two."
       }
     ],
     "from": "@/lib/models/meter",

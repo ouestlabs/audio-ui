@@ -23,7 +23,8 @@ import {
   scaleNameOf,
 } from "../note-editor";
 import type { ChangeOrigin } from "../parameter";
-import { type KeysFor, passToPage, sayKeys } from "./gestures";
+import { type KeysFor, sayKeys } from "../transport/keys";
+import { passToPage } from "./gestures";
 import {
   bindGrid,
   drawShortcuts,

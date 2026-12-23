@@ -1,15 +1,15 @@
+import type { KeysFor } from "../transport/keys";
+import { transportShortcuts } from "../transport/keys";
 import { stretchShortcuts } from "./automation-gestures";
 import { automationShortcuts } from "./automation-lane";
 import { clipShortcuts, timeShortcuts } from "./clip-gestures";
 import { clipViewShortcuts } from "./clip-panel";
-import type { KeysFor } from "./gestures";
 import { drawShortcuts, gridShortcuts, lockShortcuts } from "./grid-menu";
 import { locatorShortcuts } from "./locators";
 import { noteShortcuts } from "./note-menu";
 import { selectionShortcuts } from "./selection-gestures";
 import { compShortcuts, takeShortcuts } from "./take-gestures";
 import { trackShortcuts } from "./track-gestures";
-import { transportShortcuts } from "./transport-keys";
 import { viewShortcuts } from "./view-keys";
 
 /**

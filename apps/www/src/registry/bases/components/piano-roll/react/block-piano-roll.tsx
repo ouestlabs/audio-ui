@@ -19,10 +19,6 @@ import {
 import { createMidiInput } from "@/engine/midi";
 import { pageAgent } from "@/models/agent";
 import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/arrangement/note-bar";
-import {
-  bindTransportKeys,
-  transportSwitchKeys,
-} from "@/models/arrangement/transport-keys";
 import { createModelHistory } from "@/models/history";
 import { createMeter, type Meter } from "@/models/meter";
 import { createNoteEditor, type NoteEditor } from "@/models/note-editor";
@@ -44,6 +40,10 @@ import {
   positionSourceOf,
   type Transport,
 } from "@/models/transport";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/models/transport/keys";
 import { useFolded } from "@/registry/bases/audio-ui/elements/transport";
 import {
   HistoryButtons,

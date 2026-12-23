@@ -56,7 +56,7 @@ import {
 import {
   bindTransportKeys,
   transportSwitchKeys,
-} from "@/lib/models/arrangement/transport-keys";
+} from "@/lib/models/transport/keys";
 import type { Parameter } from "@/lib/models/parameter";
 import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
 import type { Levels } from "@/lib/models/signal/levels";

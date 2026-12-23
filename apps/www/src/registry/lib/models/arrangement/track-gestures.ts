@@ -36,16 +36,15 @@ import type { ClipColor, OwnColor, Sequence } from "../sequence";
 import type { Takes } from "../takes";
 import { TRACK_HEIGHT, type Track, type Tracks } from "../tracks";
 import { movedByStep, withTheirs } from "../tracks/groups";
+import { type KeysFor, sayKeys } from "../transport/keys";
 import { showsAutomation } from "./automation-lane";
 import { hueOf } from "./clip-look";
 import {
   HEIGHT_SHORTCUTS,
   heightStepOf,
-  type KeysFor,
   nameBeside,
   nameField,
   revealTrack,
-  sayKeys,
   watchRows,
 } from "./gestures";
 import {

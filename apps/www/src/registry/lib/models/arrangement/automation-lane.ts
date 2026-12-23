@@ -54,6 +54,7 @@ import {
   type Tracks,
 } from "../tracks";
 import type { Transport } from "../transport";
+import { type KeysFor, sayKeys } from "../transport/keys";
 import {
   automationValueShortcuts,
   bindAutomationControls,
@@ -64,14 +65,7 @@ import {
   stretchShortcuts,
 } from "./automation-gestures";
 import { hueOf } from "./clip-look";
-import {
-  heightStepOf,
-  type KeysFor,
-  nameBeside,
-  revealTrack,
-  sayKeys,
-  watchRows,
-} from "./gestures";
+import { heightStepOf, nameBeside, revealTrack, watchRows } from "./gestures";
 import {
   glyphOf,
   ITEM_CLASS,

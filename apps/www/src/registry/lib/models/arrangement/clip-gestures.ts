@@ -26,14 +26,8 @@ import type { Selection } from "../selection";
 import type { Sequence } from "../sequence";
 import { type Kinds, playsNotes } from "../sources";
 import type { TimeCommand, TimeCommands } from "../time-commands";
-import {
-  isFreed,
-  type KeysFor,
-  laneAt,
-  nameField,
-  passToPage,
-  sayKeys,
-} from "./gestures";
+import { type KeysFor, sayKeys } from "../transport/keys";
+import { isFreed, laneAt, nameField, passToPage } from "./gestures";
 import {
   colorChoice,
   glyphOf,

@@ -376,7 +376,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
   arrangement: {
     dependencies: ["@audio-ui/icons", "@ui-sdk/core", "@ui-sdk/web"],
     description:
-      "The arrangement's gestures and lanes over the models: clips, takes and selections dragged on the timeline, automation lanes and their controls, a clip's content drawn on one shared GPU canvas, the clip panel, the locators, the meter lane, and the keys of the transport and the view.",
+      "The arrangement's gestures and lanes over the models: clips, takes and selections dragged on the timeline, automation lanes and their controls, a clip's content drawn on one shared GPU canvas, the clip panel, the locators, the meter lane, and the keys of the view.",
     files: [
       "automation-control.ts",
       "automation-gestures.ts",
@@ -402,8 +402,6 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "take-gestures.ts",
       "track-gestures.ts",
       "track-order.ts",
-      "transport-keys.ts",
-      "transport-options.ts",
       "view-keys.ts",
     ],
     modules: [
@@ -624,8 +622,13 @@ export const MODELS_MODULES: Record<string, LibModule> = {
   recording: {
     dependencies: [],
     description:
-      "Recording: the tracks armed, the count-in and the punch, the samples or notes coming in, and the take or the notes they leave when it stops.",
-    files: ["index.ts", "note-passes.ts", "recording-steps.ts"],
+      "Recording: the tracks armed, the count-in and the punch, the samples or notes coming in, the take or the notes they leave when it stops, and the options of a transport's bar over the models.",
+    files: [
+      "index.ts",
+      "note-passes.ts",
+      "recording-steps.ts",
+      "transport-options.ts",
+    ],
     modules: [
       "meter",
       "model",
@@ -734,10 +737,10 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     ],
   },
   transport: {
-    dependencies: [],
+    dependencies: ["@ui-sdk/core"],
     description:
-      "The transport as a model: play and stop, the position, the loop, the metronome and the count-in, what runs on play and at the end, and the player it drives.",
-    files: ["index.ts"],
+      "The transport as a model: play and stop, the position, the loop, the metronome and the count-in, what runs on play and at the end, the player it drives, and its keys over the page.",
+    files: ["index.ts", "keys.ts"],
     modules: ["meter", "model", "parameter", "time"],
   },
   trigger: {
