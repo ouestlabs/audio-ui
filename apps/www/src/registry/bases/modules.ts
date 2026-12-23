@@ -44,14 +44,17 @@ export interface LibModule {
   description: string;
   /** Its files, by path from `registry/lib/<set>/<module>/`. */
   files: string[];
-  /** The other modules its files import. */
+  /** The other modules its files import, a piece of one by its file: `time`, `analysis-level`. */
   modules: string[];
   /**
    * Each of its files but `index.ts` installs on its own, as the item
    * `<set>-<module>-<file>`, and its `index.ts` installs them all: a device
-   * takes the kernels it runs, not every device's.
+   * takes the kernels it runs, not every device's. What a file imports is
+   * said here by its name; one that imports nothing is left out.
    */
-  pieces?: true;
+  pieces?: Readonly<
+    Record<string, Partial<Pick<LibModule, "dependencies" | "modules">>>
+  >;
 }
 
 export const ENGINE_MODULES: Record<string, LibModule> = {
@@ -92,6 +95,50 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "weighting.ts",
     ],
     modules: ["pitch", "time", "worklet"],
+    pieces: {
+      beat: {
+        modules: ["analysis-turn", "time"],
+      },
+      loudness: {
+        dependencies: [
+          "@audio/loudness-lufs",
+          "@audio/loudness-truepeak",
+          "@audio/weighting-k",
+        ],
+        modules: ["analysis-level", "analysis-turn", "worklet"],
+      },
+      notes: {
+        dependencies: ["@audio/pitch-pyin"],
+      },
+      pitch: {
+        dependencies: ["@audio/pitch-yin"],
+      },
+      recording: {
+        dependencies: ["@audio/beat-detect", "@audio/mir-chroma"],
+        modules: ["analysis-beat"],
+      },
+      report: {
+        modules: [
+          "analysis-level",
+          "analysis-loudness",
+          "analysis-recording",
+          "analysis-silence",
+          "pitch",
+        ],
+      },
+      silence: {
+        modules: ["analysis-level"],
+      },
+      spectra: {
+        dependencies: ["@audio/stft"],
+      },
+      tint: {
+        dependencies: ["@audio/biquad", "@audio/eq-crossover", "@audio/stft"],
+      },
+      weighting: {
+        dependencies: ["@audio/weighting-a", "@audio/weighting-k"],
+      },
+    },
   },
   device: {
     dependencies: [
@@ -142,9 +189,57 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "@audio/reverb-spring",
     ],
     description:
-      "The audio.js processors the registry's devices are built on: compressor and expander models, the gain curves of dynamics, filter circuits, reverbs and biquad shelves, under one dependency.",
-    files: ["index.ts"],
+      "The audio.js processors the registry's devices are built on: compressor and expander models, the gain curves of dynamics, filter circuits, reverbs and biquad shelves, a file for each family.",
+    files: [
+      "biquad.ts",
+      "compander.ts",
+      "compressor-models.ts",
+      "compressor.ts",
+      "deesser.ts",
+      "distortion.ts",
+      "expander.ts",
+      "filters.ts",
+      "index.ts",
+      "limiter.ts",
+      "reverbs.ts",
+      "unlimiter.ts",
+    ],
     modules: [],
+    pieces: {
+      biquad: { dependencies: ["@audio/biquad"] },
+      compander: { dependencies: ["@audio/dynamics-compand"] },
+      compressor: { dependencies: ["@audio/dynamics-compressor"] },
+      "compressor-models": {
+        dependencies: [
+          "@audio/dynamics-fet",
+          "@audio/dynamics-opto",
+          "@audio/dynamics-varimu",
+          "@audio/dynamics-vca",
+        ],
+      },
+      deesser: { dependencies: ["@audio/dynamics-deesser"] },
+      distortion: { dependencies: ["@audio/effect-distortion"] },
+      expander: { dependencies: ["@audio/dynamics-expander"] },
+      filters: {
+        dependencies: [
+          "@audio/filter-diode-ladder",
+          "@audio/filter-korg35",
+          "@audio/filter-moog-ladder",
+          "@audio/filter-oberheim",
+        ],
+      },
+      limiter: { dependencies: ["@audio/dynamics-limiter"] },
+      reverbs: {
+        dependencies: [
+          "@audio/reverb-dattorro",
+          "@audio/reverb-fdn",
+          "@audio/reverb-freeverb",
+          "@audio/reverb-schroeder",
+          "@audio/reverb-spring",
+        ],
+      },
+      unlimiter: { dependencies: ["@audio/dynamics-unlimit"] },
+    },
   },
   files: {
     dependencies: [
@@ -174,7 +269,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "process.ts",
       "time-pitch.ts",
     ],
-    modules: ["analysis", "playback"],
+    modules: ["analysis-loudness", "playback"],
   },
   format: {
     dependencies: [],
@@ -215,7 +310,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "wah.ts",
     ],
     modules: [],
-    pieces: true,
+    pieces: {},
   },
   midi: {
     dependencies: [],
@@ -251,7 +346,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "worklet-source.ts",
       "worklet.ts",
     ],
-    modules: ["analysis", "time"],
+    modules: ["analysis-level", "time"],
   },
   repair: {
     dependencies: ["@audio/denoise"],
@@ -374,9 +469,9 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     modules: ["model"],
   },
   arrangement: {
-    dependencies: ["@audio-ui/icons", "@ui-sdk/core", "@ui-sdk/web"],
+    dependencies: ["@audio-ui/icons", "@ui-sdk/core"],
     description:
-      "The arrangement's gestures and lanes over the models: clips, takes and selections dragged on the timeline, automation lanes and their controls, a clip's content drawn on one shared GPU canvas, the clip panel, the locators, the meter lane, and the keys of the transport and the view.",
+      "The arrangement's gestures and lanes over the models: clips, takes and selections dragged on the timeline, automation lanes and their controls, a clip's content drawn on one shared GPU canvas, the clip panel, the locators, the meter lane, and the keys of the view.",
     files: [
       "automation-control.ts",
       "automation-gestures.ts",
@@ -387,14 +482,10 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "clip-panel.ts",
       "clip-steps.ts",
       "gestures.ts",
-      "grid-menu.ts",
       "group-content.ts",
       "index.ts",
       "locators.ts",
-      "menu-parts.ts",
       "meter-lane.ts",
-      "note-bar.ts",
-      "note-menu.ts",
       "picture.ts",
       "recording-take.ts",
       "selection-gestures.ts",
@@ -402,22 +493,18 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "take-gestures.ts",
       "track-gestures.ts",
       "track-order.ts",
-      "transport-keys.ts",
-      "transport-options.ts",
       "view-keys.ts",
     ],
     modules: [
       "automation",
-      "axis",
       "chain",
       "clip-view",
       "clips",
       "gesture",
-      "grid",
       "markers",
+      "menus",
       "meter",
       "model",
-      "note-editor",
       "parameter",
       "player",
       "recording",
@@ -535,6 +622,21 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     files: ["index.ts"],
     modules: ["model", "parameter", "time", "transport"],
   },
+  menus: {
+    dependencies: ["@audio-ui/icons", "@ui-sdk/core", "@ui-sdk/web"],
+    description:
+      "The menus and the bars a view draws itself, ui-sdk's elements, the same in every framework: the grid's menu, the note tools and their commands, and the parts a menu of your own is made of.",
+    files: ["grid-menu.ts", "index.ts", "note-bar.ts", "note-menu.ts"],
+    modules: [
+      "automation",
+      "axis",
+      "grid",
+      "note-editor",
+      "parameter",
+      "sequence",
+      "transport",
+    ],
+  },
   meter: {
     dependencies: [],
     description:
@@ -624,8 +726,13 @@ export const MODELS_MODULES: Record<string, LibModule> = {
   recording: {
     dependencies: [],
     description:
-      "Recording: the tracks armed, the count-in and the punch, the samples or notes coming in, and the take or the notes they leave when it stops.",
-    files: ["index.ts", "note-passes.ts", "recording-steps.ts"],
+      "Recording: the tracks armed, the count-in and the punch, the samples or notes coming in, the take or the notes they leave when it stops, and the options of a transport's bar over the models.",
+    files: [
+      "index.ts",
+      "note-passes.ts",
+      "recording-steps.ts",
+      "transport-options.ts",
+    ],
     modules: [
       "meter",
       "model",
@@ -734,10 +841,10 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     ],
   },
   transport: {
-    dependencies: [],
+    dependencies: ["@ui-sdk/core"],
     description:
-      "The transport as a model: play and stop, the position, the loop, the metronome and the count-in, what runs on play and at the end, and the player it drives.",
-    files: ["index.ts"],
+      "The transport as a model: play and stop, the position, the loop, the metronome and the count-in, what runs on play and at the end, the player it drives, and its keys over the page.",
+    files: ["index.ts", "keys.ts"],
     modules: ["meter", "model", "parameter", "time"],
   },
   trigger: {

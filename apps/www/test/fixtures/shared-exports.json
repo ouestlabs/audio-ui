@@ -1,4 +1,5 @@
 {
+  "adaptive-samples.ts": ["adaptiveSamples"],
   "envelope/geometry.ts": [
     "Breakpoint",
     "CURVE_EPSILON",
@@ -89,6 +90,7 @@
     "snapEdgeDelta",
     "spatialOrder",
     "splitNotes",
+    "stepNotes",
     "stretchNotes",
     "toggleMuted"
   ],
@@ -160,7 +162,9 @@
     "LENGTH_PROPERTY",
     "OFFSET_PROPERTY",
     "UNIT_PROPERTY",
+    "UNIT_X_PROPERTY",
     "laneOf",
+    "movedTo",
     "paintScale",
     "placedAt",
     "placedOver",

@@ -1,6 +1,10 @@
 import { unlimiter } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
-import { unlimit, unlimitDeficitGain, unlimitGain } from "@/lib/engine/dsp";
+import {
+  unlimit,
+  unlimitDeficitGain,
+  unlimitGain,
+} from "@/lib/engine/dsp/unlimiter";
 import { UNLIMITER_KERNELS } from "@/lib/engine/kernels/unlimiter";
 import { manifestWorklet } from "@/lib/manifest-worklet";
 

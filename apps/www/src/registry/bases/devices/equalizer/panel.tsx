@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Toggle } from "@/components/ui/toggle";
-import { bandGainForHandle, bandHandleDb } from "@/engine/analysis";
+import { bandGainForHandle, bandHandleDb } from "@/engine/analysis/filter";
 import { formatFrequency, formatLevel } from "@/engine/format";
 import { FilterTypeSelect } from "@/registry/bases/audio-ui/elements/filter-type-select";
 import {

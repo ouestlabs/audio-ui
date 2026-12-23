@@ -1,9 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  DEFAULT_TEMPO,
-  type MetronomeRhythm,
-  type Tempo,
-} from "@/lib/engine/time";
+import { DEFAULT_TEMPO, type MetronomeRhythm, type Tempo } from "@/lib/engine/time";
 import { createSilentPlayer } from "@/components/audio-ui/transport/core";
 import {
   Transport,

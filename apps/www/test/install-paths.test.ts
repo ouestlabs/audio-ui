@@ -63,6 +63,20 @@ const ICON_EXPRESSION =
 
 // A relative import in an installed file: `./parts`, `../core`.
 const RELATIVE_IMPORT = /(?:from|import)\s*\(?\s*["'](\.\.?\/[^"']+)["']/g;
+// Every import of a project's file, by an alias, SvelteKit's `$lib` or a relative path.
+const FILE_IMPORT =
+  /(?:from|import)\s*\(?\s*["']((?:@\/|\$lib\/|\.\.?\/)[^"']+)["']/g;
+// The start of a relative path: `./parts`, `../core`.
+const DOT_START = /^\.\.?\//;
+const INDEX_FILE = /\/index$/;
+const WEB = /-web$/;
+// A piece of a module of the engine, `engine-analysis-level`, and the module.
+const PIECE = /^(engine-[a-z]+)-/;
+// Every import of a package: `from "react"`, `import "@ui-sdk/web/menu"`, `import("@audio/encode")`.
+const PACKAGE_READ =
+  /(?:from|import)\s*\(?\s*["']((?:@[a-z][^"'/]*\/)?[a-z][^"']*)["']/g;
+// What another package of the item asks its project for: the framework, and the kernel.
+const PEER_PACKAGE = /^(?:react|vue|svelte|@ui-sdk\/.+)$/;
 // `@/components/audio-ui/<name>/<name>`, which the shadcn CLI shortens to `@/components/audio-ui/<name>`.
 const REPEATED_IMPORT = /["']@\/components\/audio-ui\/([a-z-]+)\/\1["']/g;
 
@@ -462,6 +476,101 @@ test("no installed file imports by a relative path that leaves its alias folder"
     })
   );
   expect(leaving).toEqual([]);
+});
+
+test("a file an item installs brings the files it imports beside it", () => {
+  // Where each item writes: `components/audio-ui/envelope/geometry` for its files, without their extension.
+  const pathsOf = new Map(
+    items.map((item) => [
+      item.name ?? "",
+      (item.files ?? []).map((file) =>
+        normalize(file.target ?? "").replace(EXTENSION, "")
+      ),
+    ])
+  );
+  const lost = items.flatMap((item) => {
+    const brought = new Set(
+      [...withDependencies(item.name ?? "")].flatMap(
+        (name) => pathsOf.get(name) ?? []
+      )
+    );
+    return (item.files ?? []).flatMap((file) => {
+      const target = normalize(file.target ?? "");
+      const folder = target.slice(0, target.lastIndexOf("/"));
+      return [...(file.content ?? "").matchAll(RELATIVE_IMPORT)]
+        .map((match) => normalize(`${folder}/${match[1]}`))
+        .filter(
+          (path) =>
+            !(
+              brought.has(path) ||
+              brought.has(`${path}/index`) ||
+              brought.has(path.replace(EXTENSION, ""))
+            )
+        )
+        .map((path) => `${item.name}: ${target} imports ${path}`);
+    });
+  });
+  expect(lost).toEqual([]);
+});
+
+test("an item asks for no item of ours that none of its files uses", () => {
+  const idle = items.flatMap((item) => {
+    const files = item.files ?? [];
+    const imported = new Set(
+      files.flatMap((file) => {
+        const target = normalize(file.target ?? "");
+        const folder = target.slice(0, target.lastIndexOf("/"));
+        return [...(file.content ?? "").matchAll(FILE_IMPORT)].map((match) =>
+          normalize(
+            (match[1] ?? "")
+              .replace(DOT_START, `${folder}/$&`)
+              .replace("@/", "")
+              .replace("$lib/", "~/src/lib/")
+          ).replace(EXTENSION, "")
+        );
+      })
+    );
+    const uses = (name: string) =>
+      (byName.get(name)?.files ?? []).some((file) => {
+        const target = normalize(file.target ?? "").replace(EXTENSION, "");
+        return (
+          imported.has(target) || imported.has(target.replace(INDEX_FILE, ""))
+        );
+      }) ||
+      // A web element makes another by its tag, `audio-ui-piano`, which `piano-web` defines.
+      files.some((file) =>
+        file.content?.includes(`"audio-ui-${name.replace(WEB, "")}`)
+      );
+    // An item with no file of its own, a whole device, is the items it names; a module in pieces names each of them.
+    return files.length === 0
+      ? []
+      : (item.registryDependencies ?? []).flatMap((each) => {
+          const name = each.match(AUDIO_UI_DEPENDENCY)?.[1] ?? "";
+          return !name || name.match(PIECE)?.[1] === item.name || uses(name)
+            ? []
+            : [`${item.name}: ${name}`];
+        });
+  });
+  expect(idle).toEqual([]);
+});
+
+test("an item asks for no npm package that none of its files imports", () => {
+  const idle = items.flatMap((item) => {
+    const imported = new Set(
+      (item.files ?? []).flatMap((file) =>
+        [...(file.content ?? "").matchAll(PACKAGE_READ)].map((match) =>
+          packageOf(match[1] ?? "")
+        )
+      )
+    );
+    return (item.files ?? []).length === 0
+      ? []
+      : (item.dependencies ?? [])
+          .map((each) => packageOf(each.replace(VERSION_SUFFIX, "$1")))
+          .filter((name) => !(imported.has(name) || PEER_PACKAGE.test(name)))
+          .map((name) => `${item.name}: ${name}`);
+  });
+  expect(idle).toEqual([]);
 });
 
 test("no installed file imports a path the shadcn CLI shortens to another file", () => {

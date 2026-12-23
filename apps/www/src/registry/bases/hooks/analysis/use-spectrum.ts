@@ -5,7 +5,7 @@ import {
   logSpectrum,
   type PeakHoldOptions,
   SPECTRUM_FLOOR_DB,
-} from "@/engine/analysis";
+} from "@/engine/analysis/spectrum";
 import { createSource, type Source } from "@/registry/primitives/primitive";
 
 export interface UseSpectrumOptions extends LogSpectrumOptions {

@@ -10,9 +10,10 @@ import {
   entryOf,
   entryUrl,
   importLine,
+  itemUrl,
+  moduleInstall,
   moduleOf,
 } from "@/lib/docs/content/entries";
-import { MODULE_SETS } from "@/registry/bases/modules";
 
 /** A line of TypeScript as the page's fences draw it. */
 function Code({ code }: { code: string }) {
@@ -136,21 +137,13 @@ function Exports({ exports }: { exports: EntryData["exports"] }) {
   );
 }
 
-const ITEM_PREFIX = /^(engine|webgl|models)-/;
-
-/** Where an item the reader also copies is documented: a hook's or a lib's page, or a module's. */
-function itemUrl(name: string): string | undefined {
-  const module = ITEM_PREFIX.exec(name);
-  return module
-    ? `/docs/${module[1]}/${name.slice(module[0].length)}`
-    : entryUrl(name);
-}
-
 interface ItemInstallProps {
   /** The npm packages its files import. */
   dependencies: readonly string[];
   /** Its files, where they land in a project: `lib/engine/time/index.ts`. */
   files: readonly string[];
+  /** The item each file is in, for a module that comes in pieces. */
+  items?: readonly string[];
   /** The registry item: `engine-time`. */
   name: string;
   /** The other items of ours it needs, copied the same way. */
@@ -162,7 +155,13 @@ interface ItemInstallProps {
  * ours in the other frameworks, then, outside React, what to copy by hand:
  * the packages, each file at its path, and the items it needs.
  */
-function ItemInstall({ dependencies, files, name, needs }: ItemInstallProps) {
+function ItemInstall({
+  dependencies,
+  files,
+  items,
+  name,
+  needs,
+}: ItemInstallProps) {
   const [framework] = useFramework();
   if (!framework || framework === "react") {
     return <Command code={`npx shadcn@latest add @audio-ui/${name}`} />;
@@ -182,7 +181,7 @@ function ItemInstall({ dependencies, files, name, needs }: ItemInstallProps) {
       {dependencies.length > 0 ? (
         <Command code={`npm install ${dependencies.join(" ")}`} />
       ) : null}
-      <FileStack name={name} paths={files} />
+      <FileStack items={items} name={name} paths={files} />
       {own.length > 0 ? (
         <p>
           It needs{" "}
@@ -249,22 +248,6 @@ export function Entry({ name }: { name: string }) {
   );
 }
 
-const MODULE_FROM = /^@\/lib\/(engine|webgl|models)\/([a-z-]+)$/;
-
-/** The install of a module of the engine or of webgl, from the registry's list of them. */
-function ModuleInstall({ from }: { from: string }) {
-  const [, set = "engine", module = ""] = MODULE_FROM.exec(from) ?? [];
-  const spec = MODULE_SETS[set as keyof typeof MODULE_SETS][module];
-  return (
-    <ItemInstall
-      dependencies={spec?.dependencies ?? []}
-      files={(spec?.files ?? []).map((file) => `lib/${set}/${module}/${file}`)}
-      name={`${set}-${module}`}
-      needs={(spec?.modules ?? []).map((each) => `${set}-${each}`)}
-    />
-  );
-}
-
 /**
  * The head of a module's page, such as `@/lib/engine/time`, read from its
  * sources: the install of its registry item, the import, the
@@ -278,7 +261,7 @@ export function Module({ from }: { from: string }) {
   const usedBy = framework && framework !== "react" ? [] : packageModule.usedBy;
   return (
     <>
-      <ModuleInstall from={from} />
+      <ItemInstall {...moduleInstall(from)} />
       <Code code={importLine(packageModule)} />
       <Facts
         rows={[

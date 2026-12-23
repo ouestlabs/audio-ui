@@ -1,5 +1,5 @@
 import { effect } from "@audio-ui/icons/glyphs";
-import { type BiquadType, biquadResponse } from "@/engine/analysis";
+import { type BiquadType, biquadResponse } from "@/engine/analysis/filter";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
 import { oversamplingSeconds } from "@/registry/lib/devices/oversampling";

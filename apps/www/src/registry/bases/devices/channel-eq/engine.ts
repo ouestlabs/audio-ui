@@ -1,4 +1,4 @@
-import { toWebAudioQ, WEB_AUDIO_FILTER_TYPES } from "@/engine/analysis";
+import { toWebAudioQ, WEB_AUDIO_FILTER_TYPES } from "@/engine/analysis/filter";
 import type { EffectEngine } from "@/engine/device";
 import {
   type ChannelEqState,

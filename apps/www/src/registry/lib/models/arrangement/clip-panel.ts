@@ -13,7 +13,7 @@ import {
   type TrackKind,
 } from "../sources";
 import { positionSourceOf, type Transport } from "../transport";
-import { type KeysFor, sayKeys } from "./gestures";
+import { type KeysFor, sayKeys } from "../transport/keys";
 
 /** The clip view under an arrangement: its bar always, what it shows under it once open. */
 export const CLIP_PANEL_CLASS =

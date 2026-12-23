@@ -1,6 +1,7 @@
 import { compressor as compressorGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
-import { compressor, fet, opto, varimu, vca } from "@/lib/engine/dsp";
+import { compressor } from "@/lib/engine/dsp/compressor";
+import { fet, opto, varimu, vca } from "@/lib/engine/dsp/compressor-models";
 import { COMPRESSOR_KERNELS } from "@/lib/engine/kernels/compressor";
 import {
   MANIFEST_HOST,

@@ -1,4 +1,4 @@
-import { dbToGain } from "@/lib/engine/analysis";
+import { dbToGain } from "@/lib/engine/analysis/level";
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import type { ArrangedAudio } from "@/lib/engine/playback";
 import type { WarpMarker } from "@/lib/engine/time";
@@ -432,26 +432,6 @@ export function clicksInRun(
     }
   }
   return out;
-}
-
-/**
- * The metronome's beats from the start to `beats` (in quarter notes), through
- * each signature as `sections` count them: an eighth a beat in 6/8, a part of
- * one between two. Where its needle stands, as `clicksInRun` clicks. Pure.
- */
-export function clicksBefore(
-  sections: readonly MeterSection[],
-  beats: number
-): number {
-  let count = 0;
-  for (const [index, section] of sections.entries()) {
-    const next = sections[index + 1]?.at ?? Number.POSITIVE_INFINITY;
-    if (beats < next) {
-      return count + (beats - section.at) / section.beat;
-    }
-    count += (next - section.at) / section.beat;
-  }
-  return count;
 }
 
 /**

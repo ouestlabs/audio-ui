@@ -75,7 +75,7 @@ export const waveformParts = Object.freeze({
     "@container bg-primary/15 inset-y-0 data-band:bg-transparent",
   // A box of the spectrogram: its band of the time range, in each row it is in.
   "waveform-box":
-    "z-10 has-focus-visible:ring-3 has-focus-visible:ring-inset has-focus-visible:ring-ring/50 [&_[data-slot=waveform-box-rect]]:bg-primary/20 [&_[data-slot=waveform-box-rect]]:outline [&_[data-slot=waveform-box-rect]]:outline-1 [&_[data-slot=waveform-box-rect]]:outline-primary",
+    "z-10 has-focus-visible:ring-3 has-focus-visible:ring-inset has-focus-visible:ring-ring/50 [&_[data-slot=waveform-box-rect]]:bg-primary/20 [&_[data-slot=waveform-box-rect]]:outline-1 [&_[data-slot=waveform-box-rect]]:outline-primary",
   // A corner of the selection: the curve of its fade, against the line of the edge and never over it.
   "waveform-fade-in": `${FADE} ml-0.5`,
   "waveform-fade-out": `${FADE} -ml-0.5`,

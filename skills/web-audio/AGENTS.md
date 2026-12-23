@@ -443,12 +443,12 @@ const pitch = usePitch(microphone.analyser); // a source: no render per reading
 <TunerDisplay source={pitch} />;
 ```
 
-For a frequency from samples you already have, `detectPitch` from `@/lib/engine/analysis` and `cents(frequency)` from `@/lib/engine/pitch` are pure functions, with no React and no Web Audio: they work in any framework. The analyser's `fftSize` must hold two periods of the lowest pitch: 4096 at 48 kHz reaches about 40 Hz.
+For a frequency from samples you already have, `detectPitch` from `@/lib/engine/analysis/pitch` and `cents(frequency)` from `@/lib/engine/pitch` are pure functions, with no React and no Web Audio: they work in any framework. The analyser's `fftSize` must hold two periods of the lowest pitch: 4096 at 48 kHz reaches about 40 Hz.
 
 Without the registry, `detectPitch(samples, sampleRate, { minHz, maxHz, minLevel, threshold })` returns `{ frequency, confidence }`, or `null` when the signal is quieter than `minLevel` (an RMS level) or has no clear pitch (noise, a chord); it is YIN, from `@audio/pitch-yin`. `cents(frequency)` returns `{ midi, name, hz, cents }` (`name` carries the octave, `"A#4"`, and positive `cents` means sharp), so guard a frequency that is not positive and finite. Feed an `AnalyserNode` that is never connected to the speakers, read it in a `requestAnimationFrame` loop, and publish the reading through a source:
 
 ```ts
-import { detectPitch } from "@/lib/engine/analysis";
+import { detectPitch } from "@/lib/engine/analysis/pitch";
 import { cents } from "@/lib/engine/pitch";
 import { createSource } from "@/components/audio-ui/primitive";
 
@@ -562,7 +562,7 @@ A mono source through a `ChannelSplitterNode` leaves the second analyser at zero
 Without the registry, the same loop is a few lines per channel:
 
 ```ts
-import { peakDb, rmsDb } from "@/lib/engine/analysis";
+import { peakDb, rmsDb } from "@/lib/engine/analysis/level";
 import { createSource } from "@/components/audio-ui/primitive";
 
 const buffer = new Float32Array(analyser.fftSize);
@@ -793,11 +793,11 @@ const spectrum = useSpectrum(analyser); // Source<Float32Array>, dB per point on
 <PlotTraceArea fillTo={-100} max={-10} min={-100} source={spectrum} />
 ```
 
-Without the registry, the same loop uses `logSpectrum` and `holdPeaks` from `@/lib/engine/analysis`, and a `Plot.Trace` on the source. Set the analyser's `minDecibels` and `maxDecibels` first, or `getFloatFrequencyData` reads a different range than the plot shows:
+Without the registry, the same loop uses `logSpectrum` and `holdPeaks` from `@/lib/engine/analysis/spectrum`, and a `Plot.Trace` on the source. Set the analyser's `minDecibels` and `maxDecibels` first, or `getFloatFrequencyData` reads a different range than the plot shows:
 
 ```ts
 import { createSource } from "@/components/audio-ui/primitive";
-import { holdPeaks, logSpectrum } from "@/lib/engine/analysis";
+import { holdPeaks, logSpectrum } from "@/lib/engine/analysis/spectrum";
 
 analyser.fftSize = 4096;
 analyser.minDecibels = -96;

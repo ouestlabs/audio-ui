@@ -132,7 +132,6 @@ import {
   METER_START_CLASS,
   nameField,
 } from "@/models/arrangement/gestures";
-import { bindGrid } from "@/models/arrangement/grid-menu";
 import {
   GROUP_CONTENT_CLASS,
   GROUPED_CLIP_CLASS,
@@ -140,7 +139,6 @@ import {
 } from "@/models/arrangement/group-content";
 import { bindLocators } from "@/models/arrangement/locators";
 import { bindMeterLane } from "@/models/arrangement/meter-lane";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/arrangement/note-bar";
 import { bindRecordingTake } from "@/models/arrangement/recording-take";
 import { bindSelection } from "@/models/arrangement/selection-gestures";
 import {
@@ -170,7 +168,6 @@ import {
   trackLook,
   UNDER_TRACKS_CLASS,
 } from "@/models/arrangement/track-gestures";
-import { bindTransportKeys } from "@/models/arrangement/transport-keys";
 import { bindViewKeys } from "@/models/arrangement/view-keys";
 import type { AutomationLane } from "@/models/automation";
 import type { DeviceChains } from "@/models/chain";
@@ -178,6 +175,8 @@ import type { ClipView } from "@/models/clip-view";
 import { type Clips, GAIN_RANGE, TRANSPOSE_RANGE } from "@/models/clips";
 import { snapPointsOf } from "@/models/clips/clip-drag";
 import type { Marker, Markers } from "@/models/markers";
+import { bindGrid } from "@/models/menus/grid-menu";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/menus/note-bar";
 import {
   useSequence,
   useTimeAxis,
@@ -203,6 +202,7 @@ import {
   takeLabel,
 } from "@/models/tracks";
 import type { Transport } from "@/models/transport";
+import { bindTransportKeys } from "@/models/transport/keys";
 import { Meter } from "@/registry/bases/audio-ui/elements/meter";
 import { ParameterField } from "@/registry/bases/audio-ui/elements/parameter-field";
 import { PianoRollStrip } from "@/registry/bases/audio-ui/elements/piano-roll";

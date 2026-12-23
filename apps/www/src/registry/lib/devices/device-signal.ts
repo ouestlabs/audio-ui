@@ -1,11 +1,10 @@
+import { peakDb, rmsDb } from "@/engine/analysis/level";
 import {
   type LogSpectrumOptions,
   logSpectrum,
-  peakDb,
-  rmsDb,
   SPECTRUM_FLOOR_DB,
-  stereoCorrelation,
-} from "@/engine/analysis";
+} from "@/engine/analysis/spectrum";
+import { stereoCorrelation } from "@/engine/analysis/stereo";
 import type {
   Device,
   DeviceReadings,

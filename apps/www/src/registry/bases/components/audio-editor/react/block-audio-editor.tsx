@@ -192,7 +192,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { measureTruePeak } from "@/engine/analysis";
+import { measureTruePeak } from "@/engine/analysis/loudness";
 import {
   type AudioFileFormat,
   decodeAudioChannels,
@@ -200,13 +200,10 @@ import {
 } from "@/engine/files";
 import { type SoundStep, soundCalls } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
-import {
-  bindPageKeys,
-  transportShortcuts,
-} from "@/models/arrangement/transport-keys";
 import type { Parameter } from "@/models/parameter";
 import { positionOf } from "@/models/player";
 import { useChoice } from "@/models/react";
+import { bindPageKeys, transportShortcuts } from "@/models/transport/keys";
 import { ChoiceField } from "@/registry/bases/audio-ui/elements/choice-field";
 import { SelectField } from "@/registry/bases/audio-ui/elements/select-field";
 import { SliderField } from "@/registry/bases/audio-ui/elements/slider-field";

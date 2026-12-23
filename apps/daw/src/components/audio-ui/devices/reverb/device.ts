@@ -1,6 +1,12 @@
 import { reverb } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
-import { dattorro, fdn, freeverb, schroeder, spring } from "@/lib/engine/dsp";
+import {
+  dattorro,
+  fdn,
+  freeverb,
+  schroeder,
+  spring,
+} from "@/lib/engine/dsp/reverbs";
 import { formatFrequency } from "@/lib/engine/format";
 
 /** The level a tail has fallen to when its decay time is over, in dB: what "decay time" means in a room. */

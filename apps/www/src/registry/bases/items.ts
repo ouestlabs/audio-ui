@@ -259,31 +259,39 @@ export function libModuleItems(): RegistryItem[] {
         ? spec.files.filter((file) => file !== "index.ts")
         : [];
       const pieceName = (file: string) => `${name}-${file.replace(".ts", "")}`;
+      // The kernel at the version the site is built with, as a primitive asks for it.
+      const packages = (names: readonly string[] = []) =>
+        names.map((dependency) =>
+          dependency.startsWith("@ui-sdk/")
+            ? `${dependency}@${UI_SDK}`
+            : dependency
+        );
+      const others = (names: readonly string[] = []) =>
+        names.map((other) => `@audio-ui/${set}-${other}`);
       return [
         {
-          // The kernel at the version the site is built with, as a primitive asks for it.
-          dependencies: spec.dependencies.map((dependency) =>
-            dependency.startsWith("@ui-sdk/")
-              ? `${dependency}@${UI_SDK}`
-              : dependency
-          ),
+          // A module in pieces is its index: each piece brings what it imports.
+          dependencies: spec.pieces ? [] : packages(spec.dependencies),
           description: spec.description,
           files: spec.files
             .filter((file) => !pieces.includes(file))
             .map(fileItem),
           name,
-          registryDependencies: [
-            ...spec.modules.map((other) => `@audio-ui/${set}-${other}`),
-            ...pieces.map((file) => `@audio-ui/${pieceName(file)}`),
-          ],
+          registryDependencies: spec.pieces
+            ? pieces.map((file) => `@audio-ui/${pieceName(file)}`)
+            : others(spec.modules),
           type: "registry:lib" as const,
         },
         ...pieces.map((file) => ({
-          dependencies: [],
+          dependencies: packages(
+            spec.pieces?.[file.replace(".ts", "")]?.dependencies
+          ),
           description: `One file of ${name}: ${file}, installed alone by what imports it.`,
           files: [fileItem(file)],
           name: pieceName(file),
-          registryDependencies: [],
+          registryDependencies: others(
+            spec.pieces?.[file.replace(".ts", "")]?.modules
+          ),
           type: "registry:lib" as const,
         })),
       ];

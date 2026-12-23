@@ -12,10 +12,10 @@ import ParameterField from "@/components/audio-ui/parameter-field/ParameterField
 import type { TransportShortcuts } from "@/components/audio-ui/transport/core";
 import { Transport as TransportView } from "@/components/audio-ui/transport/Transport";
 import { transportChrome } from "@/components/audio-ui/transport-parts";
-import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
 import type { Meter } from "@/lib/models/meter";
 import type { Parameter } from "@/lib/models/parameter";
 import type { Recording } from "@/lib/models/recording";
+import { transportOptionsOf } from "@/lib/models/recording/transport-options";
 import type { Transport } from "@/lib/models/transport";
 import { useParameter } from "@/lib/models/vue";
 

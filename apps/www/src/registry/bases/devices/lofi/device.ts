@@ -1,5 +1,5 @@
 import { vinylRecord } from "@audio-ui/icons/glyphs";
-import { SAMPLE_RATE } from "@/engine/analysis";
+import { SAMPLE_RATE } from "@/engine/analysis/filter";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
 import { LOFI_KERNELS } from "@/engine/kernels/lofi";

@@ -4,10 +4,10 @@ import {
   type ReorderDraft,
 } from "@ui-sdk/core";
 import { screenScale } from "@/components/audio-ui/timeline/edge-scroll";
+import { make } from "../menus";
 import { laned, type Tracks, tracksFoldedIn } from "../tracks";
 import { withTheirs } from "../tracks/groups";
 import { watchRows } from "./gestures";
-import { make } from "./menu-parts";
 
 /** How a row slides to its place, and a header lands in its own. */
 const SLIDE: KeyframeAnimationOptions = {

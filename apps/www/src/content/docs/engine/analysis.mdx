@@ -9,6 +9,8 @@ description: "Reading a signal: levels in dB, a spectrum on a log axis and its h
 
 The functions take samples, bins or settings and return numbers, with no Web Audio node in them, so they run wherever the data is.
 
+Each file is an item of its own, `engine-analysis-<file>`: a component that reads a level installs `engine-analysis-level`, imported from `@/lib/engine/analysis/level`, with no package for tempo or pitch. `@/lib/engine/analysis`, the item `engine-analysis`, installs them all.
+
 ## Levels
 
 ```ts

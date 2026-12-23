@@ -13,29 +13,7 @@ import {
   tremolo,
   waveSine,
 } from "@audio-ui/icons/glyphs";
-import {
-  ELECTRIC_PIANO_PRESETS,
-  electricPianoDevice,
-} from "@/components/audio-ui/devices/electric-piano/device";
-import {
-  ORGAN_PRESETS,
-  organDevice,
-} from "@/components/audio-ui/devices/organ/device";
-import {
-  attackSeconds,
-  cutoffHertz,
-  decaySeconds,
-  POLY_SYNTH_PRESETS,
-  polySynthDevice,
-  releaseSeconds,
-  resonanceDecibels,
-} from "@/components/audio-ui/devices/poly-synth/device";
-import {
-  STRING_MACHINE_PRESETS,
-  stringMachineDevice,
-} from "@/components/audio-ui/devices/string-machine/device";
-import { tapeKeysDevice } from "@/components/audio-ui/devices/tape-keys/device";
-import { biquadResponse } from "@/lib/engine/analysis";
+import { biquadResponse } from "@/lib/engine/analysis/filter";
 import type {
   ChoiceParameter,
   Device,
@@ -44,7 +22,6 @@ import type {
   ParameterDescriptor,
   ToggleParameter,
 } from "@/lib/engine/device";
-import type { KeysInstrumentId } from "@/lib/keys-instrument";
 import { createDeviceControls, type DeviceControls } from "@/lib/models/device";
 import {
   createDeviceEnvelope,
@@ -67,10 +44,30 @@ import {
   type NoteTriggerSpec,
   type Trigger,
 } from "@/lib/models/trigger";
+import { COMPUTER_KEY_MOVES, letterOf } from "@/lib/models/trigger/computer-keys";
 import {
-  COMPUTER_KEY_MOVES,
-  letterOf,
-} from "@/lib/models/trigger/computer-keys";
+  ELECTRIC_PIANO_PRESETS,
+  electricPianoDevice,
+} from "@/components/audio-ui/devices/electric-piano/device";
+import {
+  ORGAN_PRESETS,
+  organDevice,
+} from "@/components/audio-ui/devices/organ/device";
+import {
+  attackSeconds,
+  cutoffHertz,
+  decaySeconds,
+  POLY_SYNTH_PRESETS,
+  polySynthDevice,
+  releaseSeconds,
+  resonanceDecibels,
+} from "@/components/audio-ui/devices/poly-synth/device";
+import {
+  STRING_MACHINE_PRESETS,
+  stringMachineDevice,
+} from "@/components/audio-ui/devices/string-machine/device";
+import { tapeKeysDevice } from "@/components/audio-ui/devices/tape-keys/device";
+import type { KeysInstrumentId } from "@/lib/keys-instrument";
 
 /** What any instrument's controls make for its engine. */
 type InstrumentState = DeviceState<readonly ParameterDescriptor[]>;

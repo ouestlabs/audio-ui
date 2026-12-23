@@ -9,6 +9,7 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import vue from "@vitejs/plugin-vue";
 import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { defineConfig } from "vite";
+import { REGISTRY_ALIASES } from "./scripts/aliases.mts";
 import { hasDescendants } from "./scripts/has-descendants.mts";
 import { prerenderPages } from "./scripts/site-paths.mts";
 
@@ -27,12 +28,6 @@ const deploymentId =
 // The day of the build, read in Node: the same string in the server's bundle and in the browser's (see menu-updates.ts).
 const buildDay = new Date().toISOString().slice(0, 10);
 
-// What a demo of Vue, Svelte or the web imports a module of the engine, of webgl or of the models as.
-const MODULE_IMPORT = /^@\/(engine|webgl|models)\/([a-z-]+)$/;
-// A file of a model's module, `@/models/note-editor/bar`, as the TypeScript paths have it.
-const MODEL_FILE_IMPORT = /^@\/models\/([a-z-]+)\/([a-z-]+)$/;
-// What a demo of Vue, Svelte or the web imports a primitive as.
-const PRIMITIVE_IMPORT = /^@\/primitives\/([a-z-]+)$/;
 // Each entry of the icons, as its source in packages/icons: the deploy builds no dist of the package.
 const ICON_SOURCES = {
   "@audio-ui/icons": "core/index.ts",
@@ -85,26 +80,8 @@ export default defineConfig({
     entries: ["src/router.tsx", "src/routes/**/*.tsx"],
   },
   resolve: {
-    // The demos of Vue and Svelte are not read by the TypeScript paths the dependency scan uses.
     alias: [
-      {
-        find: "@/registry",
-        replacement: fileURLToPath(new URL("./src/registry", import.meta.url)),
-      },
-      // A module of the engine, of webgl or of the models, `@/engine/analysis`, is its index, as the TypeScript paths have it.
-      {
-        find: MODULE_IMPORT,
-        replacement: `${fileURLToPath(new URL("./src/registry/lib", import.meta.url))}/$1/$2/index.ts`,
-      },
-      {
-        find: MODEL_FILE_IMPORT,
-        replacement: `${fileURLToPath(new URL("./src/registry/lib/models", import.meta.url))}/$1/$2.ts`,
-      },
-      // A primitive, `@/primitives/transport`, is its core, as the TypeScript paths have it.
-      {
-        find: PRIMITIVE_IMPORT,
-        replacement: `${fileURLToPath(new URL("./src/registry/primitives", import.meta.url))}/$1/core.ts`,
-      },
+      ...REGISTRY_ALIASES,
       // The icons from every file, the plain-JS demos and the entries the TypeScript paths leave out (dom, vue) among them.
       ...Object.entries(ICON_SOURCES).map(([name, file]) => ({
         find: new RegExp(`^${name}$`),

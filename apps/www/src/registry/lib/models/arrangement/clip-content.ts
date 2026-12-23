@@ -1,4 +1,4 @@
-import { createSpectralStretches } from "@/engine/analysis";
+import { createSpectralStretches } from "@/engine/analysis/tint";
 import {
   createSharedWaveform,
   type WaveformStretch,

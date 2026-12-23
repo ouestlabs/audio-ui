@@ -1,5 +1,5 @@
 import { multiband } from "@audio-ui/icons/glyphs";
-import { biquadResponse } from "@/lib/engine/analysis";
+import { biquadResponse } from "@/lib/engine/analysis/filter";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
 import { formatFrequency } from "@/lib/engine/format";
 

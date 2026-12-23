@@ -194,7 +194,7 @@ export const SHARED_ITEMS: Record<
   "envelope-geometry": {
     description:
       "The points of a breakpoint envelope and how a segment between two of them bends, with no view: the level at a point, where a point is added, the polyline that draws it.",
-    files: ["envelope/geometry.ts"],
+    files: ["envelope/geometry.ts", "adaptive-samples.ts"],
     uiSdk: true,
   },
   "meter-levels": {

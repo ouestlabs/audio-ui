@@ -1,5 +1,5 @@
 import { channelEq } from "@audio-ui/icons/glyphs";
-import { type EqBand, eqResponse } from "@/engine/analysis";
+import { type EqBand, eqResponse } from "@/engine/analysis/filter";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
 

@@ -4,10 +4,10 @@ import "@/components/audio-ui/parameter-field/element";
 import "@/components/audio-ui/transport/element";
 import type { TransportShortcuts } from "@/components/audio-ui/transport/core";
 import { transportChrome } from "@/components/audio-ui/transport-parts";
-import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
 import type { Meter } from "@/lib/models/meter";
 import type { Parameter } from "@/lib/models/parameter";
 import type { Recording } from "@/lib/models/recording";
+import { transportOptionsOf } from "@/lib/models/recording/transport-options";
 import type { Transport } from "@/lib/models/transport";
 import { bindParameter } from "@/lib/models/web";
 

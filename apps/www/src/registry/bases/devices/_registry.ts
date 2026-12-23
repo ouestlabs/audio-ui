@@ -242,11 +242,7 @@ export const devices: RegistryItem[] = [
       dependencies: [],
       description:
         "The face of the Electric Piano device: its four presets, its controls by what they do (tone, pickup, tremolo, output) and a keyboard that plays it. Controlled, with the notes leaving through onNoteOn and onNoteOff.",
-      registryDependencies: [
-        "@audio-ui/piano",
-        "@shadcn/select",
-        "@audio-ui/signal-plot",
-      ],
+      registryDependencies: ["@audio-ui/piano", "@shadcn/select"],
     },
   }),
   ...deviceItems("equalizer", {
@@ -362,11 +358,7 @@ export const devices: RegistryItem[] = [
       dependencies: [],
       description:
         "The face of the FM Synth device: its eight presets, what every operator shares, each operator's four controls and a keyboard that plays it. Controlled, with the notes leaving through onNoteOn and onNoteOff.",
-      registryDependencies: [
-        "@audio-ui/piano",
-        "@shadcn/select",
-        "@audio-ui/signal-plot",
-      ],
+      registryDependencies: ["@audio-ui/piano", "@shadcn/select"],
     },
   }),
   ...deviceItems("gate", {
@@ -410,10 +402,7 @@ export const devices: RegistryItem[] = [
       dependencies: [],
       description:
         "The limiter as a device: an input gain, a ceiling and a release, the lookahead brickwall limiter of @audio/dynamics-limiter with its look-ahead and true peak, the numbers that go on the nodes for a state, the curve a state plays and the source of its worklet, with no panel and no audio in it.",
-      registryDependencies: [
-        "@audio-ui/oversampling",
-        "@audio-ui/manifest-worklet",
-      ],
+      registryDependencies: ["@audio-ui/manifest-worklet"],
     },
     engine: {
       description:
@@ -489,7 +478,6 @@ export const devices: RegistryItem[] = [
         "@audio-ui/piano",
         "@shadcn/select",
         "@shadcn/toggle-group",
-        "@audio-ui/signal-plot",
       ],
     },
   }),
@@ -515,7 +503,6 @@ export const devices: RegistryItem[] = [
         "@audio-ui/piano",
         "@shadcn/select",
         "@shadcn/toggle-group",
-        "@audio-ui/signal-plot",
       ],
     },
   }),
@@ -536,11 +523,7 @@ export const devices: RegistryItem[] = [
       dependencies: [],
       description:
         "The face of the String Machine device: its eight presets, its controls by what they do (registers, tone, bow and output) and a keyboard that plays it. Controlled, with the notes leaving through onNoteOn and onNoteOff.",
-      registryDependencies: [
-        "@audio-ui/piano",
-        "@shadcn/select",
-        "@audio-ui/signal-plot",
-      ],
+      registryDependencies: ["@audio-ui/piano", "@shadcn/select"],
     },
   }),
   ...deviceItems("tape-keys", {
@@ -560,11 +543,7 @@ export const devices: RegistryItem[] = [
       dependencies: [],
       description:
         "The face of the Tape Keys device: the track its heads read in its title bar, the tape's speed, wow and tone, the volume, and its 35 keys. Controlled, with the notes leaving through onNoteOn and onNoteOff.",
-      registryDependencies: [
-        "@audio-ui/piano",
-        "@shadcn/toggle-group",
-        "@audio-ui/signal-plot",
-      ],
+      registryDependencies: ["@audio-ui/piano", "@shadcn/toggle-group"],
     },
   }),
   ...deviceItems("tilt-eq", {
@@ -678,11 +657,7 @@ export const devices: RegistryItem[] = [
       categories: ["device", "plot", "knob"],
       description:
         "The face of the phaser-flanger device: the sweep of its oscillator over two seconds, over the device knobs, with the ones the mode does not use drawn off, and the mode picked in its title bar.",
-      registryDependencies: [
-        "@audio-ui/plot",
-        "@shadcn/select",
-        "@audio-ui/signal-plot",
-      ],
+      registryDependencies: ["@audio-ui/plot", "@shadcn/select"],
     },
   }),
   ...deviceItems("pocket-synth", {
@@ -699,7 +674,7 @@ export const devices: RegistryItem[] = [
     },
     panel: {
       categories: ["device", "synth", "xypad"],
-      dependencies: ["@audio-ui/icons"],
+      dependencies: [],
       description:
         "The face of the Pocket Synth device: a pad that plays it, its waveform and filter, and its volume. Controlled, with the notes leaving through onNoteOn and onNoteOff.",
       registryDependencies: [
@@ -707,7 +682,6 @@ export const devices: RegistryItem[] = [
         "@audio-ui/waveform-select",
         "@audio-ui/xypad",
         "@shadcn/toggle-group",
-        "@audio-ui/signal-plot",
       ],
     },
   }),
@@ -728,11 +702,7 @@ export const devices: RegistryItem[] = [
       dependencies: [],
       description:
         "The face of the Poly Synth device: its eight presets, its controls by what they do (oscillators, filter, envelope, vibrato and chorus) and a keyboard that plays it. Controlled, with the notes leaving through onNoteOn and onNoteOff.",
-      registryDependencies: [
-        "@audio-ui/piano",
-        "@shadcn/select",
-        "@audio-ui/signal-plot",
-      ],
+      registryDependencies: ["@audio-ui/piano", "@shadcn/select"],
     },
   }),
   ...deviceItems("redux", {
@@ -804,11 +774,7 @@ export const devices: RegistryItem[] = [
       dependencies: [],
       description:
         "The face of the Sampler device: its sample in its title bar, its controls and sixteen pads, one a slice, that play it. Controlled, with the notes leaving through onNoteOn and onNoteOff.",
-      registryDependencies: [
-        "@audio-ui/pad",
-        "@shadcn/select",
-        "@audio-ui/signal-plot",
-      ],
+      registryDependencies: ["@audio-ui/pad", "@shadcn/select"],
     },
   }),
   ...deviceItems("stutter", {
@@ -863,11 +829,7 @@ export const devices: RegistryItem[] = [
       categories: ["device", "plot", "knob"],
       description:
         "The face of the transient shaper device: a square with the sustain across and the attack up, and a handle to drag to both at once, over the output knob.",
-      registryDependencies: [
-        "@audio-ui/plot",
-        "@shadcn/select",
-        "@audio-ui/signal-plot",
-      ],
+      registryDependencies: ["@audio-ui/plot", "@shadcn/select"],
     },
   }),
   ...deviceItems("unlimiter", {
@@ -886,7 +848,7 @@ export const devices: RegistryItem[] = [
       categories: ["device", "plot", "knob"],
       description:
         "The face of the unlimiter device: the lift it gives an attack for its size, with the crest an attack is lifted to, over the device knobs and switches.",
-      registryDependencies: ["@audio-ui/plot", "@audio-ui/signal-plot"],
+      registryDependencies: ["@audio-ui/plot"],
     },
   }),
   ...deviceItems("utility", {
@@ -964,11 +926,7 @@ export const devices: RegistryItem[] = [
       dependencies: [],
       description:
         "The face of the Wave Shaper device: a pad that plays it, its waveform and its knobs. Controlled, with the notes leaving through onNoteOn and onNoteOff.",
-      registryDependencies: [
-        "@audio-ui/waveform-select",
-        "@audio-ui/xypad",
-        "@audio-ui/signal-plot",
-      ],
+      registryDependencies: ["@audio-ui/waveform-select", "@audio-ui/xypad"],
     },
   }),
 ];

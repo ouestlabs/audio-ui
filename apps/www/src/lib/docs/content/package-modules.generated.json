@@ -421,7 +421,6 @@
       }
     ],
     "from": "@/lib/engine/analysis",
-    "package": "@audio-ui/engine-analysis",
     "usedBy": [
       "arrangement-player",
       "audio-editor-sound",
@@ -781,7 +780,6 @@
       }
     ],
     "from": "@/lib/engine/device",
-    "package": "@audio-ui/engine-device",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -864,19 +862,49 @@
         "summary": "{ write, flush } streaming primitive underlying the default export's streaming form."
       },
       {
+        "kind": "const",
+        "name": "compressor",
+        "summary": ""
+      },
+      {
         "kind": "function",
         "name": "compressorGain",
         "summary": "Soft-knee downward compression curve."
       },
       {
         "kind": "const",
-        "name": "compressor",
-        "summary": "The smooth compressor's manifest: an AudioWorklet processor's parameters and state, as its package publishes them."
+        "name": "fet",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "opto",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "varimu",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "vca",
+        "summary": ""
       },
       {
         "kind": "const",
         "name": "deesser",
-        "summary": "The de-esser's manifest: its processor's parameters and latency."
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "distortion",
+        "summary": "Mutates `data` in place and returns the same reference."
+      },
+      {
+        "kind": "const",
+        "name": "expander",
+        "summary": ""
       },
       {
         "kind": "function",
@@ -889,74 +917,29 @@
         "summary": "Soft-knee upward expansion curve — the above-threshold complement of expanderGain."
       },
       {
-        "kind": "const",
-        "name": "expander",
-        "summary": "The expander's manifest: its processor's parameters and modes."
+        "kind": "function",
+        "name": "diodeLadder",
+        "summary": ""
       },
       {
-        "kind": "const",
-        "name": "fet",
-        "summary": "The FET compressor model's manifest."
+        "kind": "function",
+        "name": "korg35",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "moogLadder",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "oberheim",
+        "summary": ""
       },
       {
         "kind": "function",
         "name": "limiterLatency",
         "summary": "Samples the output trails the input by: the lookahead, and 96 with `truePeak`."
-      },
-      {
-        "kind": "const",
-        "name": "opto",
-        "summary": "The opto compressor model's manifest."
-      },
-      {
-        "kind": "function",
-        "name": "unlimitDeficitGain",
-        "summary": "adaptive (default) pure mapping: transient deficit (crestTarget − peak-held transientness) → target lift (dB), gated by onset presence."
-      },
-      {
-        "kind": "function",
-        "name": "unlimitGain",
-        "summary": "adaptive:false pure mapping: transientness (fast-over-slow envelope gap, dB) → target lift (dB), before ballistic smoothing."
-      },
-      {
-        "kind": "const",
-        "name": "unlimit",
-        "summary": "The de-limiter's manifest: its processor's parameters."
-      },
-      {
-        "kind": "const",
-        "name": "varimu",
-        "summary": "The vari-mu compressor model's manifest."
-      },
-      {
-        "kind": "const",
-        "name": "vca",
-        "summary": "The VCA compressor model's manifest."
-      },
-      {
-        "kind": "function",
-        "name": "distortion",
-        "summary": "Mutates `data` in place and returns the same reference."
-      },
-      {
-        "kind": "function",
-        "name": "diodeLadder",
-        "summary": "The diode ladder filter, run over a buffer in place."
-      },
-      {
-        "kind": "function",
-        "name": "korg35",
-        "summary": "The Korg35 filter, run over a buffer in place."
-      },
-      {
-        "kind": "function",
-        "name": "moogLadder",
-        "summary": "The Moog ladder filter, two or four poles, run over a buffer in place."
-      },
-      {
-        "kind": "function",
-        "name": "oberheim",
-        "summary": "The Oberheim SEM state-variable filter, run over a buffer in place."
       },
       {
         "kind": "function",
@@ -982,10 +965,24 @@
         "kind": "function",
         "name": "spring",
         "summary": "Process a mono buffer in place; returns the same array."
+      },
+      {
+        "kind": "const",
+        "name": "unlimit",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "unlimitDeficitGain",
+        "summary": "adaptive (default) pure mapping: transient deficit (crestTarget − peak-held transientness) → target lift (dB), gated by onset presence."
+      },
+      {
+        "kind": "function",
+        "name": "unlimitGain",
+        "summary": "adaptive:false pure mapping: transientness (fast-over-slow envelope gap, dB) → target lift (dB), before ballistic smoothing."
       }
     ],
     "from": "@/lib/engine/dsp",
-    "package": "@audio-ui/engine-dsp",
     "usedBy": []
   },
   {
@@ -1226,7 +1223,6 @@
       }
     ],
     "from": "@/lib/engine/files",
-    "package": "@audio-ui/engine-files",
     "usedBy": [
       "audio-editor-sound",
       "audio-export"
@@ -1332,7 +1328,6 @@
       }
     ],
     "from": "@/lib/engine/format",
-    "package": "@audio-ui/engine-format",
     "usedBy": [
       "drum-machine"
     ]
@@ -1502,7 +1497,6 @@
       }
     ],
     "from": "@/lib/engine/kernels",
-    "package": "@audio-ui/engine-kernels",
     "usedBy": []
   },
   {
@@ -1545,7 +1539,6 @@
       }
     ],
     "from": "@/lib/engine/midi",
-    "package": "@audio-ui/engine-midi",
     "usedBy": [
       "models-trigger",
       "note-input",
@@ -1625,7 +1618,6 @@
       }
     ],
     "from": "@/lib/engine/pitch",
-    "package": "@audio-ui/engine-pitch",
     "usedBy": [
       "keys-instrument",
       "models-clip-view",
@@ -1948,7 +1940,6 @@
       }
     ],
     "from": "@/lib/engine/playback",
-    "package": "@audio-ui/engine-playback",
     "usedBy": [
       "arrangement-player",
       "clip-player",
@@ -1980,7 +1971,6 @@
       }
     ],
     "from": "@/lib/engine/repair",
-    "package": "@audio-ui/engine-repair",
     "usedBy": []
   },
   {
@@ -2030,7 +2020,6 @@
       }
     ],
     "from": "@/lib/engine/scrub",
-    "package": "@audio-ui/engine-scrub",
     "usedBy": [
       "audio-editor",
       "audio-editor-sound",
@@ -2211,7 +2200,6 @@
       }
     ],
     "from": "@/lib/engine/sound",
-    "package": "@audio-ui/engine-sound",
     "usedBy": [
       "audio-editor",
       "audio-editor-sound",
@@ -2244,7 +2232,6 @@
       }
     ],
     "from": "@/lib/engine/synth",
-    "package": "@audio-ui/engine-synth",
     "usedBy": [
       "demo-arrangement",
       "demo-sound",
@@ -2536,7 +2523,6 @@
       }
     ],
     "from": "@/lib/engine/time",
-    "package": "@audio-ui/engine-time",
     "usedBy": [
       "arrangement-session",
       "demo-sound",
@@ -2566,7 +2552,6 @@
       }
     ],
     "from": "@/lib/engine/worklet",
-    "package": "@audio-ui/engine-worklet",
     "usedBy": [
       "audio-editor-sound",
       "clip-player",
@@ -2708,7 +2693,6 @@
       }
     ],
     "from": "@/lib/webgl/editor",
-    "package": "@audio-ui/webgl-editor",
     "usedBy": [
       "models-arrangement"
     ]
@@ -2738,7 +2722,6 @@
       }
     ],
     "from": "@/lib/models/agent",
-    "package": "@audio-ui/models-agent",
     "usedBy": [
       "arrangement-session",
       "use-device-controls"
@@ -2784,7 +2767,6 @@
       }
     ],
     "from": "@/lib/models/arrangement",
-    "package": "@audio-ui/models-arrangement",
     "usedBy": [
       "arrangement-session"
     ]
@@ -2874,7 +2856,6 @@
       }
     ],
     "from": "@/lib/models/automation",
-    "package": "@audio-ui/models-automation",
     "usedBy": [
       "arrangement-player",
       "arrangement-session"
@@ -2915,7 +2896,6 @@
       }
     ],
     "from": "@/lib/models/axis",
-    "package": "@audio-ui/models-axis",
     "usedBy": [
       "arrangement-session"
     ]
@@ -2955,7 +2935,6 @@
       }
     ],
     "from": "@/lib/models/clip-view",
-    "package": "@audio-ui/models-clip-view",
     "usedBy": [
       "arrangement-session",
       "clip-editor"
@@ -3036,7 +3015,6 @@
       }
     ],
     "from": "@/lib/models/chain",
-    "package": "@audio-ui/models-chain",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -3079,7 +3057,6 @@
       }
     ],
     "from": "@/lib/models/clipboard",
-    "package": "@audio-ui/models-clipboard",
     "usedBy": [
       "arrangement-session"
     ]
@@ -3129,7 +3106,6 @@
       }
     ],
     "from": "@/lib/models/clips",
-    "package": "@audio-ui/models-clips",
     "usedBy": [
       "arrangement-session"
     ]
@@ -3154,7 +3130,6 @@
       }
     ],
     "from": "@/lib/models/device",
-    "package": "@audio-ui/models-device",
     "usedBy": [
       "drum-machine",
       "instrument-controls",
@@ -3181,7 +3156,6 @@
       }
     ],
     "from": "@/lib/models/gesture",
-    "package": "@audio-ui/models-gesture",
     "usedBy": []
   },
   {
@@ -3209,7 +3183,6 @@
       }
     ],
     "from": "@/lib/models/grid",
-    "package": "@audio-ui/models-grid",
     "usedBy": [
       "arrangement-session"
     ]
@@ -3244,7 +3217,6 @@
       }
     ],
     "from": "@/lib/models/history",
-    "package": "@audio-ui/models-history",
     "usedBy": [
       "arrangement-session",
       "drum-machine",
@@ -3272,10 +3244,81 @@
       }
     ],
     "from": "@/lib/models/markers",
-    "package": "@audio-ui/models-markers",
     "usedBy": [
       "arrangement-session"
     ]
+  },
+  {
+    "audiojs": [],
+    "exports": [
+      {
+        "kind": "const",
+        "name": "POPUP_CLASS",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "HINT_CLASS",
+        "summary": "A hint's classes, as the transport's and the React `TooltipContent` and `TooltipShortcut`."
+      },
+      {
+        "kind": "const",
+        "name": "HINT_SHORTCUT_CLASS",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "ITEM_CLASS",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "glyphOf",
+        "summary": "A glyph of the package, as the menus draw it."
+      },
+      {
+        "kind": "function",
+        "name": "make",
+        "summary": "An element with its classes and what is in it."
+      },
+      {
+        "kind": "function",
+        "name": "fillOnReach",
+        "summary": "Puts `items` in the `content` of `menu` as its button is first reached, and not before: an arrangement and a piano roll have hundreds of items in menus most people never open, and each one in the page takes its share of the first render."
+      },
+      {
+        "kind": "function",
+        "name": "placeOver",
+        "summary": "Puts menus out of `root`, in the dialog it is in or else in the page: a modal dialog makes what is out of it inert, so a menu left in the page would show over it and take no press."
+      },
+      {
+        "kind": "function",
+        "name": "pointerMenu",
+        "summary": "A menu that opens at the pointer, over an arrangement and out of it (`placeOver`), so the arrangement's keys are not the menu's."
+      },
+      {
+        "kind": "const",
+        "name": "indicator",
+        "summary": "The check of a checkbox or a radio item, at its end."
+      },
+      {
+        "kind": "const",
+        "name": "separator",
+        "summary": "A line between two groups of a menu's items."
+      },
+      {
+        "kind": "function",
+        "name": "itemOf",
+        "summary": "An item of the menu: its glyph, its label and its keys."
+      },
+      {
+        "kind": "function",
+        "name": "colorChoice",
+        "summary": "The Colour… item of a menu, and the picker it opens where that menu was once it has closed: ui-sdk's colour picker in a popover, the hues as swatches, then an area, a hue, the colour as a hex, and None."
+      }
+    ],
+    "from": "@/lib/models/menus",
+    "usedBy": []
   },
   {
     "audiojs": [],
@@ -3304,10 +3347,14 @@
         "kind": "function",
         "name": "lengthenTo",
         "summary": "Makes the arrangement last until `end` at least, as a recording that went past its end asks: the meter's length to the bar line at or after it, in the last signature's bars, one change."
+      },
+      {
+        "kind": "function",
+        "name": "clicksBefore",
+        "summary": "The metronome's beats from the start to `beats` (in quarter notes), through each signature as `sections` count them: an eighth a beat in 6/8, a part of one between two."
       }
     ],
     "from": "@/lib/models/meter",
-    "package": "@audio-ui/models-meter",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -3344,7 +3391,6 @@
       }
     ],
     "from": "@/lib/models/model",
-    "package": "@audio-ui/models-model",
     "usedBy": [
       "arrangement-player",
       "audio-editor",
@@ -3429,7 +3475,6 @@
       }
     ],
     "from": "@/lib/models/note-editor",
-    "package": "@audio-ui/models-note-editor",
     "usedBy": []
   },
   {
@@ -3482,7 +3527,6 @@
       }
     ],
     "from": "@/lib/models/parameter",
-    "package": "@audio-ui/models-parameter",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -3554,7 +3598,6 @@
       }
     ],
     "from": "@/lib/models/plane",
-    "package": "@audio-ui/models-plane",
     "usedBy": []
   },
   {
@@ -3582,7 +3625,6 @@
       }
     ],
     "from": "@/lib/models/player",
-    "package": "@audio-ui/models-player",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -3655,7 +3697,6 @@
       }
     ],
     "from": "@/lib/models/react",
-    "package": "@audio-ui/models-react",
     "usedBy": []
   },
   {
@@ -3758,7 +3799,6 @@
       }
     ],
     "from": "@/lib/models/recording",
-    "package": "@audio-ui/models-recording",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -3797,7 +3837,6 @@
       }
     ],
     "from": "@/lib/models/selection",
-    "package": "@audio-ui/models-selection",
     "usedBy": [
       "arrangement-session"
     ]
@@ -3819,6 +3858,16 @@
         "kind": "type",
         "name": "OwnColor",
         "summary": "A colour of the user's own, as a CSS hex such as `#3e63dd`."
+      },
+      {
+        "kind": "const",
+        "name": "CLIP_HUES",
+        "summary": "Each clip colour, light enough to read on a dark screen and dark enough on a light one."
+      },
+      {
+        "kind": "const",
+        "name": "hueOf",
+        "summary": "The CSS colour a clip or a track is drawn in: its hue's, or its own."
       },
       {
         "kind": "const",
@@ -3962,7 +4011,6 @@
       }
     ],
     "from": "@/lib/models/sequence",
-    "package": "@audio-ui/models-sequence",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -4012,7 +4060,6 @@
       }
     ],
     "from": "@/lib/models/signal",
-    "package": "@audio-ui/models-signal",
     "usedBy": [
       "arrangement-player",
       "drum-machine",
@@ -4255,7 +4302,6 @@
       }
     ],
     "from": "@/lib/models/sources",
-    "package": "@audio-ui/models-sources",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -4304,7 +4350,6 @@
       }
     ],
     "from": "@/lib/models/svelte",
-    "package": "@audio-ui/models-svelte",
     "usedBy": []
   },
   {
@@ -4327,7 +4372,6 @@
       }
     ],
     "from": "@/lib/models/takes",
-    "package": "@audio-ui/models-takes",
     "usedBy": [
       "arrangement-session"
     ]
@@ -4387,7 +4431,6 @@
       }
     ],
     "from": "@/lib/models/time",
-    "package": "@audio-ui/models-time",
     "usedBy": [
       "drum-machine"
     ]
@@ -4412,7 +4455,6 @@
       }
     ],
     "from": "@/lib/models/time-commands",
-    "package": "@audio-ui/models-time-commands",
     "usedBy": [
       "arrangement-session"
     ]
@@ -4542,7 +4584,6 @@
       }
     ],
     "from": "@/lib/models/tracks",
-    "package": "@audio-ui/models-tracks",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -4666,7 +4707,6 @@
       }
     ],
     "from": "@/lib/models/transport",
-    "package": "@audio-ui/models-transport",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -4731,7 +4771,6 @@
       }
     ],
     "from": "@/lib/models/trigger",
-    "package": "@audio-ui/models-trigger",
     "usedBy": [
       "drum-machine",
       "drum-machine-sound",
@@ -4764,7 +4803,6 @@
       }
     ],
     "from": "@/lib/models/view",
-    "package": "@audio-ui/models-view",
     "usedBy": [
       "arrangement-session"
     ]
@@ -4809,7 +4847,6 @@
       }
     ],
     "from": "@/lib/models/vue",
-    "package": "@audio-ui/models-vue",
     "usedBy": []
   },
   {
@@ -4862,7 +4899,6 @@
       }
     ],
     "from": "@/lib/models/web",
-    "package": "@audio-ui/models-web",
     "usedBy": []
   }
 ]

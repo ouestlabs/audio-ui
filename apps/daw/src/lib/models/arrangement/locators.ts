@@ -1,7 +1,7 @@
 import { matchesShortcut } from "@ui-sdk/core";
 import type { Markers } from "../markers";
 import type { Transport } from "../transport";
-import { type KeysFor, sayKeys } from "./gestures";
+import { type KeysFor, sayKeys } from "../transport/keys";
 
 /** The keys of the markers, the waveform's: one name for what answers them and what says them. */
 export const locatorShortcuts = {

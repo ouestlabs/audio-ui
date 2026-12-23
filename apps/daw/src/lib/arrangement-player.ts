@@ -1,18 +1,4 @@
-import { drumSynthDevice } from "@/components/audio-ui/devices/drum-synth/device";
-import { sectionsOf } from "@/components/audio-ui/timeline/meter";
-import {
-  type ClipPlayer,
-  createClipPlayer,
-  forgetRecording,
-  loadClipPlayer,
-  type RecordingSource,
-  type StreamedSource,
-  streamedRecording,
-  wantPages,
-} from "@/lib/clip-player";
-import { createDrumRackEngine, type PadRecording } from "@/lib/drum-rack";
-import { triggerClick } from "@/lib/drum-synthesis";
-import { dbToGain } from "@/lib/engine/analysis";
+import { dbToGain } from "@/lib/engine/analysis/level";
 import type { ParameterDescriptor, ParameterValue } from "@/lib/engine/device";
 import {
   arrangementFrame,
@@ -28,14 +14,6 @@ import {
   STOPPED,
   toFrames,
 } from "@/lib/engine/playback";
-import { createInstrumentRackEngine } from "@/lib/instrument-rack";
-import {
-  createKeysPlayer,
-  DEFAULT_KEYS_INSTRUMENT,
-  type KeysInstrumentId,
-  type KeysPlayer,
-} from "@/lib/keys-instrument";
-import { createMasterBus, type MasterBus } from "@/lib/master-bus";
 import type { Automation } from "@/lib/models/automation";
 import { numberAt, valueOfNumber } from "@/lib/models/automation/line";
 import { type MovedParameter, movedIn } from "@/lib/models/automation/played";
@@ -68,11 +46,7 @@ import {
 import type { NoteEvent } from "@/lib/models/recording";
 import type { Sequence } from "@/lib/models/sequence";
 import type { Levels } from "@/lib/models/signal/levels";
-import {
-  type AudioSource,
-  playsNotes,
-  type Sources,
-} from "@/lib/models/sources";
+import { type AudioSource, playsNotes, type Sources } from "@/lib/models/sources";
 import { notesIn } from "@/lib/models/sources/played";
 import {
   MAIN_TRACK,
@@ -81,13 +55,44 @@ import {
   type Tracks,
 } from "@/lib/models/tracks";
 import type { Countdown, Transport } from "@/lib/models/transport";
+import { drumSynthDevice } from "@/components/audio-ui/devices/drum-synth/device";
+import {
+  type ClipPlayer,
+  createClipPlayer,
+  forgetRecording,
+  loadClipPlayer,
+  type RecordingSource,
+  type StreamedSource,
+  streamedRecording,
+  wantPages,
+} from "@/lib/clip-player";
+import { createInstrumentRackEngine } from "@/lib/instrument-rack";
+import {
+  createKeysPlayer,
+  DEFAULT_KEYS_INSTRUMENT,
+  type KeysInstrumentId,
+  type KeysPlayer,
+} from "@/lib/keys-instrument";
+import {
+  createMasterBus,
+  type MasterBus,
+} from "@/lib/master-bus";
 import {
   type AnyDeviceState,
   createRackEngine,
   deviceLatency,
   type FindDevice,
 } from "@/lib/rack";
-import { createVoicePool, type NotePlayer } from "@/lib/voice-pool";
+import {
+  createVoicePool,
+  type NotePlayer,
+} from "@/lib/voice-pool";
+import {
+  createDrumRackEngine,
+  type PadRecording,
+} from "@/lib/drum-rack";
+import { triggerClick } from "@/lib/drum-synthesis";
+import { sectionsOf } from "@/components/audio-ui/timeline/meter";
 
 /** How far ahead a play starts, so every player has heard of it before its first frame, in seconds. */
 const LEAD = 0.02;

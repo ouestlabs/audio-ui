@@ -1,6 +1,6 @@
 import { distortion as distortionGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
-import { distortion } from "@/lib/engine/dsp";
+import { distortion } from "@/lib/engine/dsp/distortion";
 import { formatFrequency } from "@/lib/engine/format";
 import { oversamplingSeconds } from "@/lib/oversampling";
 

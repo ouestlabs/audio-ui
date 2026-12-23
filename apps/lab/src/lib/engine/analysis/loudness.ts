@@ -12,6 +12,7 @@ import lufs from "@audio/loudness-lufs";
 import truepeak from "@audio/loudness-truepeak";
 import kWeighting from "@audio/weighting-k";
 import { peakDb } from "./level";
+import { turn } from "./turn";
 
 /** Targets in LUFS: what streaming services, podcasts and broadcast (EBU R 128) ask a file to be. */
 export const LOUDNESS_TARGETS = {
@@ -51,6 +52,57 @@ export function measureLoudness(
     peak: Math.max(...channels.map((channel) => peakDb(channel))),
     truePeak: truepeak([...channels], { fs: sampleRate }),
   };
+}
+
+/** How many samples of each channel the true peak reads at a time, before the page takes a turn. */
+const TRUE_PEAK_PART = 2 ** 15;
+/** How far either side of a sample the true peak's filter reads it from. */
+const TRUE_PEAK_TAPS = 48;
+
+/** `samples` faded in over their first `TRUE_PEAK_TAPS` where they `start` cut from the sound, and out over their last where they `end` so. */
+function faded(samples: Float32Array, start: boolean, end: boolean) {
+  for (let index = 0; index < TRUE_PEAK_TAPS; index += 1) {
+    const gain = 0.5 - 0.5 * Math.cos((Math.PI * index) / TRUE_PEAK_TAPS);
+    if (start) {
+      samples[index] = (samples[index] as number) * gain;
+    }
+    if (end) {
+      const last = samples.length - 1 - index;
+      samples[last] = (samples[last] as number) * gain;
+    }
+  }
+  return samples;
+}
+
+/**
+ * The true peak of whole channels in dBTP, as `measureLoudness` reads it, a
+ * part at a time, the page taking a turn after each, so that a long sound is
+ * measured without the page waiting on it. Each part is read with the samples
+ * the filter reads either side of it, and as many again faded out, so where
+ * it is cut reads no higher than the sound does there, and the parts agree
+ * with the whole. `null` once `going()` says to stop.
+ */
+export function measureTruePeak(
+  channels: readonly Float32Array[],
+  sampleRate: number,
+  going: () => boolean = () => true
+): Promise<number | null> {
+  const length = channels[0]?.length ?? 0;
+  const margin = 2 * TRUE_PEAK_TAPS;
+  const read = async (from: number, most: number): Promise<number | null> => {
+    if (from >= length) {
+      return most;
+    }
+    const start = Math.max(0, from - margin);
+    const end = Math.min(length, from + TRUE_PEAK_PART + margin);
+    const part = channels.map((channel) =>
+      faded(channel.slice(start, end), start > 0, end < length)
+    );
+    const peak = Math.max(most, truepeak(part, { fs: sampleRate }));
+    await turn();
+    return going() ? read(from + TRUE_PEAK_PART, peak) : null;
+  };
+  return read(0, Number.NEGATIVE_INFINITY);
 }
 
 /**

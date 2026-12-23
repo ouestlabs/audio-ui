@@ -1,12 +1,12 @@
 import {
-  detectSilences,
   detectTransients,
   detectTransientsPaced,
-  findNotes,
-  measureLoudness,
-  rmsDb,
-  stereoCorrelation,
-} from "@/engine/analysis";
+} from "@/engine/analysis/beat";
+import { rmsDb } from "@/engine/analysis/level";
+import { measureLoudness } from "@/engine/analysis/loudness";
+import { findNotes } from "@/engine/analysis/notes";
+import { detectSilences } from "@/engine/analysis/silence";
+import { stereoCorrelation } from "@/engine/analysis/stereo";
 import { decodeAudioChannels } from "@/engine/files";
 import { createScrub, type ScrubMethod } from "@/engine/scrub";
 import {
