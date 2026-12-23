@@ -270,16 +270,16 @@ export function libModuleItems(): RegistryItem[] {
         names.map((other) => `@audio-ui/${set}-${other}`);
       return [
         {
-          dependencies: packages(spec.dependencies),
+          // A module in pieces is its index: each piece brings what it imports.
+          dependencies: spec.pieces ? [] : packages(spec.dependencies),
           description: spec.description,
           files: spec.files
             .filter((file) => !pieces.includes(file))
             .map(fileItem),
           name,
-          registryDependencies: [
-            ...others(spec.modules),
-            ...pieces.map((file) => `@audio-ui/${pieceName(file)}`),
-          ],
+          registryDependencies: spec.pieces
+            ? pieces.map((file) => `@audio-ui/${pieceName(file)}`)
+            : others(spec.modules),
           type: "registry:lib" as const,
         },
         ...pieces.map((file) => ({

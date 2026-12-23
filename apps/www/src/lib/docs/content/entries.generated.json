@@ -974,11 +974,6 @@
       "drum-synthesis"
     ],
     "usedBy": [
-      "block-auto-pan",
-      "block-chorus",
-      "block-delay",
-      "block-phaser",
-      "block-vibe",
       "use-demo-source"
     ]
   },
@@ -2003,7 +1998,6 @@
     "usedBy": [
       "distortion-device",
       "distortion-engine",
-      "limiter-device",
       "overdrive-device",
       "overdrive-engine",
       "saturator-device",
