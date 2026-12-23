@@ -1613,9 +1613,6 @@
   "primitive": [
     "components/audio-ui/primitive.ts"
   ],
-  "primitives-css": [
-    "~/src/audio-ui-primitives.css"
-  ],
   "rack-panel": [
     "components/audio-ui/rack-panel.tsx"
   ],
@@ -1921,6 +1918,7 @@
     "components/audio-ui/primitive.ts",
     "components/audio-ui/frame.ts",
     "components/audio-ui/grid.ts",
+    "components/audio-ui/ruling.ts",
     "components/audio-ui/timeline/clip-controller.ts",
     "components/audio-ui/timeline/clip.ts",
     "components/audio-ui/timeline/clips.ts",
@@ -1949,6 +1947,7 @@
     "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/frame.ts",
     "~/src/lib/components/audio-ui/grid.ts",
+    "~/src/lib/components/audio-ui/ruling.ts",
     "~/src/lib/components/audio-ui/timeline/clip-controller.ts",
     "~/src/lib/components/audio-ui/timeline/clip.ts",
     "~/src/lib/components/audio-ui/timeline/clips.ts",
@@ -1988,6 +1987,7 @@
     "components/audio-ui/primitive.ts",
     "components/audio-ui/frame.ts",
     "components/audio-ui/grid.ts",
+    "components/audio-ui/ruling.ts",
     "components/audio-ui/timeline/clip-controller.ts",
     "components/audio-ui/timeline/clip.ts",
     "components/audio-ui/timeline/clips.ts",
@@ -2016,6 +2016,7 @@
     "components/audio-ui/primitive.ts",
     "components/audio-ui/frame.ts",
     "components/audio-ui/grid.ts",
+    "components/audio-ui/ruling.ts",
     "components/audio-ui/timeline/clip-controller.ts",
     "components/audio-ui/timeline/clip.ts",
     "components/audio-ui/timeline/clips.ts",
@@ -2308,6 +2309,7 @@
     "components/audio-ui/waveform/core.ts",
     "components/audio-ui/primitive.ts",
     "components/audio-ui/grid.ts",
+    "components/audio-ui/ruling.ts",
     "components/audio-ui/waveform/aim.ts",
     "components/audio-ui/waveform/audition.ts",
     "components/audio-ui/waveform/boxes.ts",
@@ -2351,6 +2353,7 @@
     "~/src/lib/components/audio-ui/waveform/core.ts",
     "~/src/lib/components/audio-ui/primitive.ts",
     "~/src/lib/components/audio-ui/grid.ts",
+    "~/src/lib/components/audio-ui/ruling.ts",
     "~/src/lib/components/audio-ui/waveform/aim.ts",
     "~/src/lib/components/audio-ui/waveform/audition.ts",
     "~/src/lib/components/audio-ui/waveform/boxes.ts",
@@ -2402,6 +2405,7 @@
     "components/audio-ui/waveform/core.ts",
     "components/audio-ui/primitive.ts",
     "components/audio-ui/grid.ts",
+    "components/audio-ui/ruling.ts",
     "components/audio-ui/waveform/aim.ts",
     "components/audio-ui/waveform/audition.ts",
     "components/audio-ui/waveform/boxes.ts",
@@ -2439,6 +2443,7 @@
     "components/audio-ui/waveform/core.ts",
     "components/audio-ui/primitive.ts",
     "components/audio-ui/grid.ts",
+    "components/audio-ui/ruling.ts",
     "components/audio-ui/waveform/aim.ts",
     "components/audio-ui/waveform/audition.ts",
     "components/audio-ui/waveform/boxes.ts",

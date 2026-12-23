@@ -87,11 +87,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/waveform-react
 ```
 
-It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages. The primitive draws nothing by itself: give it a `paint`, such as `@audio-ui/webgl-editor`'s. The optional styles are one more command:
-
-```bash component
-npx shadcn@latest add @audio-ui/primitives-css
-```
+It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages. The primitive draws nothing by itself: give it a `paint`, such as `@audio-ui/webgl-editor`'s.
 
 </TabsContent>
 
@@ -213,17 +209,9 @@ Import it once, and it registers the `audio-ui-waveform` tags.
 
 </FrameworkTabs>
 
-### 4. The styles
-
-Optional, and the same for every framework: the anatomy of the primitives, drawn flat and square, in the look of the UI SDK docs. It reads the tokens of the UI SDK stylesheet (`--ui-*`) when the page has it, and falls back to its own. Every rule is in the `ui-sdk` layer, so a rule of yours outside the layer wins.
-
-<ItemFiles name="primitives-css" />
-
-Import it once.
-
 <ForFrameworks only="react">
 
-### 5. The styled component
+### 4. The styled component
 
 Optional: the editor as the registry draws it, its rulers, its tracks' buttons and its handles, with the GPU painters and the engine's analysis as its `paint`.
 
@@ -233,7 +221,7 @@ Optional: the editor as the registry draws it, its rulers, its tracks' buttons a
 
 <ForFrameworks only="vue svelte web">
 
-### 5. The styles
+### 4. The styles
 
 Optional: the waveform as the registry draws it in React, with no classes and no Tailwind. Its look is one sheet of plain CSS on the adapter's own parts, a sheet for each style (`nova`, `vega`, `maia`, `lyra`, `mira`, `luma`, `rhea`, `sera`): compose the parts as the example above does, and the sheet draws them. Only what you write yourself carries a slot of yours: `data-slot="waveform-marker-label"` on a marker's label.
 
@@ -258,7 +246,7 @@ The sheet draws the parts; the sound is the `paint`'s, which the sheet colours t
 
 <ForFrameworks only="vue svelte web">
 
-### 6. The styled component
+### 5. The styled component
 
 Optional: the waveform as the registry draws it in React, in the same classes: a Tailwind project needs nothing more.
 
@@ -373,7 +361,7 @@ A Root owns the position, the selections and what is shown. Everything else is a
 - **Wave**, **Spectrogram**, **Notes** and **Take**: canvases. The `paint` draws the first two, the primitive the notes and a take being recorded.
 - **Playhead** and **Thumb**: follow the position through the `--waveform-position` CSS variable. **Hover** follows the pointer, with the time `format` writes.
 - **Grid**, **LevelLines**, **Edges**, **Clipping** and **Gaps**: what stands around the sound, its lines, its edges, where it clips and the strips between channels.
-- **Ruler**, **Scrollbar** with its **ScrollThumb**, and **LevelRuler**: the time and the levels, each zoomed and scrolled from itself.
+- **Ruler**, **Scrollbar** with its **ScrollThumb**, and **LevelRuler**: the time and the levels, each zoomed and scrolled from itself. The Ruler and the Grid draw on a canvas with no render: their lines in the part's `border-color`, the times in its `color` and font.
 - **Selection** with a **SelectionHandle** per edge, and **Others** for the other ranges; **EditHandle** (`fade-in`, `fade-out`, `gain`, `move`), **Edit**, **GainLine**, **Warp**, **Box**: the edits, with `editable`.
 - **Cues**, **Snap**, **Measure** and **Guides**: what the pointer reads with `mod` held, and the marks of an edit.
 - **Markers** (their names, with one input) and **MarkerLines**; **Marker**, a line at a `value` of yours.
