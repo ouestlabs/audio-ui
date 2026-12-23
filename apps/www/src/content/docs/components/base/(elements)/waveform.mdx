@@ -256,7 +256,7 @@ The sheet draws the parts; the sound is the `paint`'s, which the sheet colours t
 
 </ForFrameworks>
 
-<ForFrameworks only="vue web">
+<ForFrameworks only="vue svelte web">
 
 ### 6. The styled component
 
@@ -266,6 +266,7 @@ Optional: the waveform as the registry draws it in React, in the same classes: a
 
 <TabsList>
   <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
   <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
 </TabsList>
 
@@ -274,6 +275,14 @@ Optional: the waveform as the registry draws it in React, in the same classes: a
 The adapter's parts, with a `Root` that gives every part composed in it the React waveform's classes and paints the sound on the GPU as the React one does, unless given another `paint`: `Waveform` from `Waveform.ts`.
 
 <ItemFiles name="waveform-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+The adapter's parts, with a `Root` that gives every part composed in it the React waveform's classes and paints the sound on the GPU as the React one does, unless given another `paint`: `Waveform` from `Waveform.ts`.
+
+<ItemFiles name="waveform-element-svelte" />
 
 </TabsContent>
 

@@ -252,7 +252,7 @@ Both are served at `https://www.audio-ui.dev/css/`.
 
 </ForFrameworks>
 
-<ForFrameworks only="vue web">
+<ForFrameworks only="vue svelte web">
 
 ### 6. The styled component
 
@@ -262,6 +262,7 @@ Optional: the transport bar as the registry draws it in React, in the same class
 
 <TabsList>
   <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
   <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
 </TabsList>
 
@@ -270,6 +271,14 @@ Optional: the transport bar as the registry draws it in React, in the same class
 `Transport` from `Transport.ts`, drawn as the React bar: back, play (Stop with `stops`), the loop, the position, a seek unless `seekable` is `false`, the time and the ⋯ menu; `recordable`, `punchable`, `metronomable`, `countable` and `automatable` add their buttons, `shortcuts` the keys they say in their hints. Its default slot is what sits at the end of the bar, folded into the menu under the name `extra` gives while the bar has no room; its `menu` slot holds items of the app's own at the end of the ⋯ menu (ui-sdk's `MenuGroup`, `MenuRadioGroup`…), which is then always there.
 
 <ItemFiles name="transport-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+`Transport` from `Transport.svelte`, drawn as the React bar: back, play (Stop with `stops`), the loop, the position, a seek unless `seekable` is `false`, the time and the ⋯ menu; `recordable`, `punchable`, `metronomable`, `countable` and `automatable` add their buttons, `shortcuts` the keys they say in their hints. Its children are what sits at the end of the bar, folded into the menu under the name `extra` gives while the bar has no room; its `menu` snippet holds items of the app's own at the end of the ⋯ menu (ui-sdk's `MenuGroup`, `MenuRadioGroup`…), which is then always there.
+
+<ItemFiles name="transport-element-svelte" />
 
 </TabsContent>
 

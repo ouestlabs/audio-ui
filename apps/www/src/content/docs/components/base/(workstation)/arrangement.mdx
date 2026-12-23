@@ -226,7 +226,7 @@ Optional: size variants and theme styles over the primitive.
 
 </ForFrameworks>
 
-<ForFrameworks only="vue web">
+<ForFrameworks only="vue svelte web">
 
 ### 5. The styled component
 
@@ -236,6 +236,7 @@ Optional: the timeline as the registry draws it in React, in the same classes: a
 
 <TabsList>
   <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
   <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
 </TabsList>
 
@@ -244,6 +245,14 @@ Optional: the timeline as the registry draws it in React, in the same classes: a
 The adapter's parts, with a `Root` that gives every part composed in it the React timeline's classes, the author's own after them: `Timeline` from `Timeline.ts`. A piano roll in it lays out its own.
 
 <ItemFiles name="timeline-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+The adapter's parts, with a `Root` that gives every part composed in it the React timeline's classes, the author's own after them: `Timeline` from `Timeline.ts`. A piano roll in it lays out its own.
+
+<ItemFiles name="timeline-element-svelte" />
 
 </TabsContent>
 
