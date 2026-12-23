@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { peakDb, rmsDb } from "@/engine/analysis";
+import { peakDb, rmsDb } from "@/engine/analysis/level";
 import type { MeterFrame } from "@/registry/primitives/meter/levels";
 import { createSource } from "@/registry/primitives/primitive";
 

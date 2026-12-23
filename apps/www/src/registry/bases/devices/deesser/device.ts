@@ -1,5 +1,5 @@
 import { deEsser } from "@audio-ui/icons/glyphs";
-import { biquadResponse } from "@/engine/analysis";
+import { biquadResponse } from "@/engine/analysis/filter";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { deesser } from "@/engine/dsp";
 import { formatFrequency } from "@/engine/format";

@@ -192,7 +192,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { measureTruePeak } from "@/engine/analysis";
+import { measureTruePeak } from "@/engine/analysis/loudness";
 import {
   type AudioFileFormat,
   decodeAudioChannels,

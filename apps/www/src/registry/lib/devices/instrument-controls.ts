@@ -13,7 +13,7 @@ import {
   tremolo,
   waveSine,
 } from "@audio-ui/icons/glyphs";
-import { biquadResponse } from "@/engine/analysis";
+import { biquadResponse } from "@/engine/analysis/filter";
 import type {
   ChoiceParameter,
   Device,

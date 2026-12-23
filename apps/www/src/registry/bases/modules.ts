@@ -44,14 +44,17 @@ export interface LibModule {
   description: string;
   /** Its files, by path from `registry/lib/<set>/<module>/`. */
   files: string[];
-  /** The other modules its files import. */
+  /** The other modules its files import, a piece of one by its file: `time`, `analysis-level`. */
   modules: string[];
   /**
    * Each of its files but `index.ts` installs on its own, as the item
    * `<set>-<module>-<file>`, and its `index.ts` installs them all: a device
-   * takes the kernels it runs, not every device's.
+   * takes the kernels it runs, not every device's. What a file imports is
+   * said here by its name; one that imports nothing is left out.
    */
-  pieces?: true;
+  pieces?: Readonly<
+    Record<string, Partial<Pick<LibModule, "dependencies" | "modules">>>
+  >;
 }
 
 export const ENGINE_MODULES: Record<string, LibModule> = {
@@ -92,6 +95,50 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "weighting.ts",
     ],
     modules: ["pitch", "time", "worklet"],
+    pieces: {
+      beat: {
+        modules: ["analysis-turn", "time"],
+      },
+      loudness: {
+        dependencies: [
+          "@audio/loudness-lufs",
+          "@audio/loudness-truepeak",
+          "@audio/weighting-k",
+        ],
+        modules: ["analysis-level", "analysis-turn", "worklet"],
+      },
+      notes: {
+        dependencies: ["@audio/pitch-pyin"],
+      },
+      pitch: {
+        dependencies: ["@audio/pitch-yin"],
+      },
+      recording: {
+        dependencies: ["@audio/beat-detect", "@audio/mir-chroma"],
+        modules: ["analysis-beat"],
+      },
+      report: {
+        modules: [
+          "analysis-level",
+          "analysis-loudness",
+          "analysis-recording",
+          "analysis-silence",
+          "pitch",
+        ],
+      },
+      silence: {
+        modules: ["analysis-level"],
+      },
+      spectra: {
+        dependencies: ["@audio/stft"],
+      },
+      tint: {
+        dependencies: ["@audio/biquad", "@audio/eq-crossover", "@audio/stft"],
+      },
+      weighting: {
+        dependencies: ["@audio/weighting-a", "@audio/weighting-k"],
+      },
+    },
   },
   device: {
     dependencies: [
@@ -174,7 +221,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "process.ts",
       "time-pitch.ts",
     ],
-    modules: ["analysis", "playback"],
+    modules: ["analysis-loudness", "playback"],
   },
   format: {
     dependencies: [],
@@ -215,7 +262,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "wah.ts",
     ],
     modules: [],
-    pieces: true,
+    pieces: {},
   },
   midi: {
     dependencies: [],
@@ -251,7 +298,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "worklet-source.ts",
       "worklet.ts",
     ],
-    modules: ["analysis", "time"],
+    modules: ["analysis-level", "time"],
   },
   repair: {
     dependencies: ["@audio/denoise"],

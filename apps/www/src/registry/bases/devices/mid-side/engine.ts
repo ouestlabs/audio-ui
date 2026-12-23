@@ -1,4 +1,4 @@
-import { toWebAudioQ } from "@/engine/analysis";
+import { toWebAudioQ } from "@/engine/analysis/filter";
 import type { EffectEngine } from "@/engine/device";
 import { createFeed, type Feed } from "@/engine/device";
 import { loadWorklet } from "@/engine/worklet";

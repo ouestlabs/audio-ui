@@ -1,4 +1,4 @@
-import { dbToGain } from "@/engine/analysis";
+import { dbToGain } from "@/engine/analysis/level";
 import type { ParameterDescriptor } from "@/engine/device";
 import type { ArrangedAudio } from "@/engine/playback";
 import type { WarpMarker } from "@/engine/time";

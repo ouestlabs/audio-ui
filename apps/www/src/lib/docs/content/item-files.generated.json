@@ -413,25 +413,59 @@
   "electric-piano-panel": [
     "components/audio-ui/devices/electric-piano/panel.tsx"
   ],
-  "engine-analysis": [
-    "lib/engine/analysis/beat.ts",
-    "lib/engine/analysis/compressor.ts",
-    "lib/engine/analysis/filter.ts",
-    "lib/engine/analysis/index.ts",
-    "lib/engine/analysis/level.ts",
-    "lib/engine/analysis/loudness.ts",
-    "lib/engine/analysis/notes.ts",
-    "lib/engine/analysis/peaks.ts",
-    "lib/engine/analysis/pitch.ts",
-    "lib/engine/analysis/recording.ts",
-    "lib/engine/analysis/report.ts",
-    "lib/engine/analysis/silence.ts",
-    "lib/engine/analysis/spectra.ts",
-    "lib/engine/analysis/spectrum.ts",
-    "lib/engine/analysis/stereo.ts",
-    "lib/engine/analysis/tint.ts",
-    "lib/engine/analysis/turn.ts",
+  "engine-analysis-beat": [
+    "lib/engine/analysis/beat.ts"
+  ],
+  "engine-analysis-compressor": [
+    "lib/engine/analysis/compressor.ts"
+  ],
+  "engine-analysis-filter": [
+    "lib/engine/analysis/filter.ts"
+  ],
+  "engine-analysis-level": [
+    "lib/engine/analysis/level.ts"
+  ],
+  "engine-analysis-loudness": [
+    "lib/engine/analysis/loudness.ts"
+  ],
+  "engine-analysis-notes": [
+    "lib/engine/analysis/notes.ts"
+  ],
+  "engine-analysis-peaks": [
+    "lib/engine/analysis/peaks.ts"
+  ],
+  "engine-analysis-pitch": [
+    "lib/engine/analysis/pitch.ts"
+  ],
+  "engine-analysis-recording": [
+    "lib/engine/analysis/recording.ts"
+  ],
+  "engine-analysis-report": [
+    "lib/engine/analysis/report.ts"
+  ],
+  "engine-analysis-silence": [
+    "lib/engine/analysis/silence.ts"
+  ],
+  "engine-analysis-spectra": [
+    "lib/engine/analysis/spectra.ts"
+  ],
+  "engine-analysis-spectrum": [
+    "lib/engine/analysis/spectrum.ts"
+  ],
+  "engine-analysis-stereo": [
+    "lib/engine/analysis/stereo.ts"
+  ],
+  "engine-analysis-tint": [
+    "lib/engine/analysis/tint.ts"
+  ],
+  "engine-analysis-turn": [
+    "lib/engine/analysis/turn.ts"
+  ],
+  "engine-analysis-weighting": [
     "lib/engine/analysis/weighting.ts"
+  ],
+  "engine-analysis": [
+    "lib/engine/analysis/index.ts"
   ],
   "engine-device": [
     "lib/engine/device/contract.ts",

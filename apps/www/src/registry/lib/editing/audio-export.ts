@@ -4,12 +4,12 @@
  * then encoded. What a host's export asks for, such as the audio editor's
  * Save menu, and a render gives.
  */
+import { dbToGain } from "@/engine/analysis/level";
 import {
-  dbToGain,
   type Loudness,
   loudnessGain,
   measureLoudness,
-} from "@/engine/analysis";
+} from "@/engine/analysis/loudness";
 import { type AudioFileFormat, encodeAudio } from "@/engine/files";
 
 /** How an export is brought to a level: left as it is, its loudest sample to 0 dBFS, or to a loudness in LUFS with its true peak at -1 dBTP at most. */
