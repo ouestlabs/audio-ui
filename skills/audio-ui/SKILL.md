@@ -60,6 +60,8 @@ The CRITICAL rules (sound without clicks, live data without re-renders) are in t
 - `values-anchor-bipolar` - `anchor={0}` for pan and detune
 - `values-editable-readout` - `editable` on `Knob.Value` and `Fader.Value` lets people type an exact number
 - `values-knob-drag-mode` - `dragMode="vertical"` on knobs: up and down, not around the dial
+- `values-render-one-item` - Clips, notes, tracks: one memoized component each, so a drag renders the one it moves
+- `values-read-then-write` - A gesture of your own: measure at the press, then write once a frame
 
 ### 2. Accessibility (HIGH)
 
