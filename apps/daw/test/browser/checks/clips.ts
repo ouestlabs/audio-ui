@@ -182,14 +182,14 @@ const samplesKept = (page: Page) =>
   });
 
 /** The workstation listened to, with a sound of 70 seconds on the first audio track, kept in the storage. */
-async function keptLong(browser: Browser) {
+async function keptLong(browser: Browser, track = "track-1") {
   const context = await browser.newContext({
     viewport: { height: 1000, width: 1440 },
   });
   const shared = await context.newPage();
   await recordOutput(shared);
   const page = await open(browser, { shared });
-  await dropChord(page, '[data-track="track-1"]', "long", 70);
+  await dropChord(page, `[data-track="${track}"]`, "long", 70);
   await page
     .locator('[data-slot="timeline-clip"]', { hasText: "long" })
     .waitFor({ timeout: 30_000 });
@@ -263,6 +263,20 @@ async function longDrawn(page: Page) {
     y: box.y + 20,
   });
   return drawn;
+}
+
+/** The peak of what plays over a play of a few seconds: called where the output is recorded. */
+async function playedPeak(page: Page) {
+  await forgetOutput(page);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(2500);
+  await page.keyboard.press("Space");
+  const { samples } = await outputHeard(page);
+  let peak = 0;
+  for (const sample of samples) {
+    peak = Math.max(peak, Math.abs(sample));
+  }
+  return peak;
 }
 
 /** The peak of the song exported as a WAV file of 24-bit samples, over its first `seconds`. */
@@ -658,6 +672,38 @@ export const checks: Checks = {
       assert(back > 0.05, `the sound undone plays at ${back.toFixed(3)}`);
       // A redo can still bring the edit back: both files stay.
       await keptFiles(page, 2);
+    },
+  "CLP-025: a second tab on the project plays a sound the first streams from its file":
+    async (browser) => {
+      const first = await keptLong(browser);
+      const before = await playedPeak(first);
+      assert(before > 0.05, `the first tab plays at ${before.toFixed(3)}`);
+      const second = await first.context().newPage();
+      await recordOutput(second);
+      await open(browser, { shared: second });
+      await second
+        .locator('[data-slot="timeline-clip"]', { hasText: "long" })
+        .waitFor({ timeout: 30_000 });
+      await second.waitForTimeout(800);
+      const peak = await playedPeak(second);
+      assert(peak > 0.05, `the second tab plays at ${peak.toFixed(3)}`);
+      const again = await playedPeak(first);
+      assert(again > 0.05, `the first tab then plays at ${again.toFixed(3)}`);
+    },
+  "CLP-025 and EXP-006: a long sound dropped above one already played is exported with it, as they play":
+    async (browser) => {
+      const page = await keptLong(browser, "track-2");
+      const alone = await playedPeak(page);
+      assert(alone > 0.05, `the first plays at ${alone.toFixed(3)}`);
+      await dropChord(page, '[data-track="track-1"]', "above", 70);
+      await page
+        .locator('[data-slot="timeline-clip"]', { hasText: "above" })
+        .waitFor({ timeout: 30_000 });
+      await keptFiles(page, 2);
+      const played = await playedPeak(page);
+      assert(played > 0.05, `they play at ${played.toFixed(3)}`);
+      const exported = await exportedPeak(page, 3);
+      assert(exported > 0.05, `they are exported at ${exported.toFixed(3)}`);
     },
   "CLP-025: a sound edited before a reload is edited again, its first sound kept in a file of the project":
     async (browser) => {
