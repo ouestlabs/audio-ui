@@ -1,11 +1,11 @@
 name: Performance
 
 # Measures the work of a frame on the live site's own component pages, gesture
-# by gesture, and fails when one goes over its budget. Never on a pull
-# request: it would measure the site as it was before it.
+# by gesture, and fails when one goes over its budget. Run by hand: GitHub's
+# machines do not judge a budget (no graphics card on Linux, a shared one that
+# drops frames on macOS), so what counts is a figure against another of the
+# same machine. A run every night waits for one that does.
 on:
-  schedule:
-    - cron: "0 5 * * *"
   workflow_dispatch:
     inputs:
       site:
@@ -25,7 +25,7 @@ permissions:
 jobs:
   frames:
     name: Frames
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout Repo
