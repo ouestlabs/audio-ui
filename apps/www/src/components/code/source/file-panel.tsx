@@ -8,7 +8,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
+import {
+  AHEAD,
+  useIntersectionObserver,
+} from "@/hooks/use-intersection-observer";
 import { cn } from "@/lib/utils";
 
 const EXTENSION = /\.([a-z]+)$/;
@@ -44,7 +47,7 @@ export function FilePanel({
   }, []);
   const near = useIntersectionObserver(ref, {
     freezeOnceVisible: true,
-    rootMargin: "800px",
+    rootMargin: AHEAD,
     threshold: 0,
   });
   const parts = path.split("/");
