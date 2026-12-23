@@ -3,21 +3,11 @@ import { HighlightedCode } from "@/components/code/block/highlighted-code";
 import { CopyButton } from "@/components/code/copy/copy-button";
 import { getIconForLanguageExtension } from "@/components/site/icons";
 import { useConfig } from "@/hooks/use-config";
-import { transformStyleClassNames } from "@/lib/code/code-utils";
-import {
-  getIconLibraryFromStyle,
-  transformIcons,
-} from "@/lib/registry/core/icons";
-import {
-  getRegistryDeploymentId,
-  getRegistryJsonUrl,
-} from "@/lib/registry/core/registry";
+import { type CodeLook, codeInLook, readItemCode } from "@/lib/code/item-code";
 import { cn } from "@/lib/utils";
 import type { IconLibraryName } from "@/registry/config";
 
 const DEFAULT_STYLE_NAME = "ui-sdk-nova";
-
-const clientCodeCache = new Map<string, string>();
 
 export interface ComponentSourceProps {
   className?: string;
@@ -39,6 +29,23 @@ export interface ComponentSourceProps {
   title?: string;
 }
 
+/** The file of the item, or `code` with no item or one that does not load. */
+async function loadSource(
+  look: CodeLook,
+  file: number,
+  name?: string,
+  code?: string
+) {
+  if (name) {
+    try {
+      return await readItemCode(name, file, look);
+    } catch (error) {
+      console.error("Error fetching registry item:", error);
+    }
+  }
+  return code && codeInLook(code, look);
+}
+
 export function ComponentSource({
   name,
   src,
@@ -48,7 +55,7 @@ export function ComponentSource({
   language,
   className,
   styleName = DEFAULT_STYLE_NAME,
-  iconLibrary: _iconLibrary,
+  iconLibrary,
   maxLines,
   code: initialCode,
   eventName,
@@ -61,86 +68,33 @@ export function ComponentSource({
   const [code, setCode] = React.useState<string | undefined>();
   const [isLoading, setIsLoading] = React.useState(!initialCode);
 
-  const abortControllerRef = React.useRef<AbortController | null>(null);
-
   React.useEffect(() => {
     let isMounted = true;
 
-    // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: sequential fetch/cache/transform/highlight pipeline with layered fallbacks; splitting it would obscure the loading flow
     async function loadCode() {
-      // Abort any previous request
-      abortControllerRef.current?.abort();
-      abortControllerRef.current = new AbortController();
-
       setIsLoading(true);
-      let currentCode = initialCode;
-
-      if (name) {
-        if (styleName.includes("undefined")) {
-          return;
-        }
-
-        const cacheKey = `${getRegistryDeploymentId()}:${styleName}:${name}:${file}`;
-
-        if (clientCodeCache.has(cacheKey)) {
-          currentCode = clientCodeCache.get(cacheKey);
-        } else {
-          try {
-            const url = getRegistryJsonUrl(styleName, name);
-            const res = await fetch(url, {
-              signal: abortControllerRef.current.signal,
-            });
-
-            if (res.ok) {
-              const data = (await res.json()) as {
-                files?: { content?: string }[];
-              };
-              currentCode = data.files?.[file]?.content;
-              if (currentCode) {
-                clientCodeCache.set(cacheKey, currentCode);
-              }
-            }
-          } catch (error) {
-            if (error instanceof Error && error.name === "AbortError") {
-              return;
-            }
-            console.error("Error fetching registry item:", error);
-          }
-        }
+      if (name && styleName.includes("undefined")) {
+        return;
       }
 
+      const loaded = await loadSource(
+        { iconLibrary, styleName },
+        file,
+        name,
+        initialCode
+      );
       if (!isMounted) {
         return;
       }
 
-      if (!currentCode && src) {
+      if (!loaded && src) {
         console.warn("src prop is not supported in client component");
       }
 
-      if (!isMounted) {
-        return;
-      }
-
-      if (currentCode) {
-        currentCode = currentCode.replaceAll(
-          "/* eslint-disable react/no-children-prop */\n",
-          ""
+      if (loaded) {
+        setCode(
+          maxLines ? loaded.split("\n").slice(0, maxLines).join("\n") : loaded
         );
-
-        currentCode = transformStyleClassNames(currentCode, styleName);
-        const effectiveIconLibrary =
-          _iconLibrary ?? getIconLibraryFromStyle(styleName);
-        currentCode = transformIcons(currentCode, effectiveIconLibrary);
-
-        if (maxLines) {
-          currentCode = currentCode.split("\n").slice(0, maxLines).join("\n");
-        }
-
-        if (!isMounted) {
-          return;
-        }
-
-        setCode(currentCode);
       }
       setIsLoading(false);
     }
@@ -149,9 +103,8 @@ export function ComponentSource({
 
     return () => {
       isMounted = false;
-      abortControllerRef.current?.abort();
     };
-  }, [name, src, file, initialCode, styleName, _iconLibrary, maxLines]);
+  }, [name, src, file, initialCode, styleName, iconLibrary, maxLines]);
 
   React.useEffect(() => {
     if (code) {
