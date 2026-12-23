@@ -1,7 +1,6 @@
 import { glyphs } from "@audio-ui/icons";
 import "@/components/audio-ui/timeline/web";
 import "@/components/audio-ui/transport/element";
-import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { timelineParts } from "@/components/audio-ui/timeline-parts";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
@@ -11,7 +10,7 @@ import {
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { mountClipPanel } from "@/lab/experiments/arrangement/clip-panel.web";
-import { countInBars } from "@/lab/experiments/transport-bar.web";
+import { barField, countInBars } from "@/lab/experiments/transport-bar.web";
 import type { ClipEditor } from "@/lib/clip-editor";
 import { createArrangementHandlers } from "@/lib/models/arrangement";
 import {
@@ -604,12 +603,8 @@ export function mountArrangementElements(
     ...barOptions
   } = bar.options;
   Object.assign(transportBar, barOptions, bar.held());
-  const fieldOf = (parameter: Parameter) =>
-    parameterField(parameter.label, {
-      unit: (parameter.descriptor as { unit?: string }).unit,
-    });
-  const tempoField = fieldOf(transport.tempo);
-  const volumeField = fieldOf(volume);
+  const tempoField = barField(transport.tempo);
+  const volumeField = barField(volume);
   transportBar.append(
     tag(
       "div",

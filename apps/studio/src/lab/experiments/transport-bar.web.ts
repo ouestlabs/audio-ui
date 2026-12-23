@@ -1,7 +1,7 @@
 import { iconElement } from "@audio-ui/icons/dom";
 import { check } from "@audio-ui/icons/glyphs";
+import "@/components/audio-ui/parameter-field/element";
 import "@/components/audio-ui/transport/element";
-import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import type { TransportShortcuts } from "@/components/audio-ui/transport/core";
 import { transportChrome } from "@/components/audio-ui/transport-parts";
 import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
@@ -31,6 +31,15 @@ function made(tag: string, attributes: Record<string, string> = {}) {
     element.setAttribute(name, value);
   }
   return element;
+}
+
+/** A parameter's field in the bar, as React's: its name, its number, its unit. */
+export function barField(parameter: Parameter) {
+  const { unit } = parameter.descriptor as { unit?: string };
+  return made("audio-ui-parameter-field", {
+    label: parameter.label,
+    ...(unit === undefined ? {} : { unit }),
+  });
 }
 
 /** The count-in's length in the ⋯ menu, as React's bar draws it: one picked switches it on. Returns the group, and how to show the length the transport holds. */
@@ -139,9 +148,7 @@ export function transportBarElement({
   fields.className = "flex items-center gap-3 @max-sm/transport:flex-col";
   const unbind = [transport.tempo, ...(volume ? [volume] : [])].map(
     (parameter) => {
-      const field = parameterField(parameter.label, {
-        unit: (parameter.descriptor as { unit?: string }).unit,
-      });
+      const field = barField(parameter);
       const holder = document.createElement("div");
       holder.className = "w-44";
       holder.append(field);

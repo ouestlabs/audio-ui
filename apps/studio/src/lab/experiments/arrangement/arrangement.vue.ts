@@ -1,7 +1,7 @@
 import { type Glyph, glyphs } from "@audio-ui/icons";
 import { iconVNode } from "@audio-ui/icons/vue";
 import { createApp, defineComponent, h, onBeforeUnmount, ref } from "vue";
-import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
+import ParameterField from "@/components/audio-ui/parameter-field/ParameterField.vue";
 import { Timeline } from "@/components/audio-ui/timeline/vue";
 import { timelineParts } from "@/components/audio-ui/timeline-parts";
 import { Transport as TransportView } from "@/components/audio-ui/transport/Transport";

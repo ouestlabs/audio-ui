@@ -318,8 +318,8 @@ function NumberParameterField({
     typeof steppers === "object" ? steppers.icons : undefined;
   return (
     <NumberInput
+      data-part="parameter-field"
       data-size={size}
-      data-slot="parameter-field"
       disabled={disabled}
       format={shown}
       largeStep={largeStep}
