@@ -34,9 +34,11 @@ const INPUTS = [
   "input",
 ];
 
-/** The value `share` of the way through `values`, once sorted. */
-const at = (values: readonly number[], share: number) =>
-  values.toSorted((a, b) => a - b)[Math.floor(values.length * share)] ?? 0;
+const ascending = (values: readonly number[]) =>
+  values.toSorted((a, b) => a - b);
+/** The value `share` of the way through `sorted`. */
+const at = (sorted: readonly number[], share: number) =>
+  sorted[Math.floor(sorted.length * share)] ?? 0;
 
 /**
  * Reads the page's own frames, and reports them every `every` ms. A frame's
@@ -77,18 +79,15 @@ export function watchFrames(
   let calledAt: number | undefined;
 
   const say = (now: number) => {
-    const intervals = frames.map((frame) => frame.interval);
+    const intervals = ascending(frames.map((frame) => frame.interval));
     budget = Math.min(budget, at(intervals, 0.5));
-    const heavy = at(
-      frames.map((frame) => frame.work),
-      0.95
-    );
+    const heavy = at(ascending(frames.map((frame) => frame.work)), 0.95);
     const drawing = frames.find((frame) => frame.work === heavy)?.drawing ?? 0;
     report({
       budget,
       fps: Math.round((frames.length * 1000) / (now - since)),
       heavy: measured ? { drawing, script: heavy - drawing } : undefined,
-      longest: Math.max(...intervals),
+      longest: intervals.at(-1) ?? 0,
     });
   };
   const rest = () => {
