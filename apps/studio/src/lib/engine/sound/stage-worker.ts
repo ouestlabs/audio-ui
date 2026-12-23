@@ -30,9 +30,11 @@ const REST = 30_000;
  * What a Worker starts from: it imports the engine from the page's own file
  * of it, at `address`, which serves the page from then on (`serveStages`),
  * then says whether it does. Its `document` is what Vite loads a file with,
- * by links to what the file needs, and no more: a bundler may put what the
- * engine shares with a page in the page's own first file (Rollup does), and
- * that one stops here at its first line, before it runs any of the page.
+ * by links to what the file needs, what the client Vite serves in development
+ * looks for as it loads, and no more: a bundler may put what the engine shares
+ * with a page in the page's own first file (Rollup does), which starts by
+ * watching the page for such links and stops there, a Worker having no
+ * `MutationObserver`, before it runs any of the page.
  */
 const sourceOf = (address: string) => `
 const serves = Symbol.for("${SERVES}");
@@ -42,6 +44,7 @@ globalThis.document = {
   getElementsByTagName: () => [],
   head: { appendChild() {} },
   querySelector: () => null,
+  querySelectorAll: () => [],
 };
 const say = () => postMessage({ started: globalThis[serves] });
 import(${JSON.stringify(address)}).then(say, say);
