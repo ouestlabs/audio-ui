@@ -79,7 +79,8 @@ export function ComponentPreviewTabs({
   return (
     <AudioSessionProvider>
       <Frame
-        className={cn("group mt-4 mb-12", className)}
+        // Painted after the page around it: the browser then finds the layer of what comes next, and what is under the pointer, without going through the demo's own layers, at each frame of a zoom.
+        className={cn("group relative z-1 mt-4 mb-12", className)}
         data-slot="component-preview"
         {...props}
       >
