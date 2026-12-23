@@ -11,7 +11,7 @@ import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { arrangement } from "@/lab/experiments/arrangement";
 import { ArrangementBench } from "@/lab/experiments/arrangement/arrangement.bench";
 import type { BenchChange, Settings } from "@/lab/types";
-import { CLIP_HUES } from "@/lib/models/arrangement/clip-look";
+import { CLIP_HUES } from "@/lib/models/sequence";
 import type { ArrangementPicture } from "@/lib/models/arrangement/picture";
 
 const DEACTIVATE = /Deactivate/;

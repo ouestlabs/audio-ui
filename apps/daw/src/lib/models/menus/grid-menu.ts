@@ -17,7 +17,7 @@ import "@ui-sdk/web/tooltip";
 import type { Automation } from "../automation";
 import type { TimeAxis } from "../axis";
 import { DIVISIONS, divisionName, type GridModel } from "../grid";
-import { type KeysFor, sayKeys } from "./gestures";
+import { type KeysFor, sayKeys } from "../transport/keys";
 import {
   fillOnReach,
   glyphOf,
@@ -27,7 +27,7 @@ import {
   indicator,
   make,
   POPUP_CLASS,
-} from "./menu-parts";
+} from ".";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 

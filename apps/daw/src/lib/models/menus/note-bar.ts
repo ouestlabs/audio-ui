@@ -23,14 +23,7 @@ import {
   scaleNameOf,
 } from "../note-editor";
 import type { ChangeOrigin } from "../parameter";
-import { type KeysFor, passToPage, sayKeys } from "./gestures";
-import {
-  bindGrid,
-  drawShortcuts,
-  GRID_HOST,
-  gridItems,
-  gridShortcuts,
-} from "./grid-menu";
+import { type KeysFor, passToPage, sayKeys } from "../transport/keys";
 import {
   fillOnReach,
   glyphOf,
@@ -41,7 +34,14 @@ import {
   make,
   POPUP_CLASS,
   separator,
-} from "./menu-parts";
+} from ".";
+import {
+  bindGrid,
+  drawShortcuts,
+  GRID_HOST,
+  gridItems,
+  gridShortcuts,
+} from "./grid-menu";
 import {
   type KeyedNoteCommand,
   noteCommandItems,

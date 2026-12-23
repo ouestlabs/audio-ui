@@ -4,7 +4,7 @@ import {
   type DeviceState,
   defineDevice,
 } from "@/lib/engine/device";
-import { compressorGain } from "@/lib/engine/dsp";
+import { compressorGain } from "@/lib/engine/dsp/compressor";
 import { DUCKER_KERNELS } from "@/lib/engine/kernels/ducker";
 import { manifestWorklet } from "@/lib/manifest-worklet";
 

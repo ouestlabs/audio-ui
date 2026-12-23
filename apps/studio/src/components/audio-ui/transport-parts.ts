@@ -7,9 +7,7 @@ const BUTTON =
 export const ghostButton = cn(
   `${BUTTON} hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 aria-expanded:bg-muted aria-expanded:text-foreground size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg`
 );
-const PLAY = cn(
-  `${BUTTON} bg-primary text-primary-foreground hover:bg-primary/80 size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg`
-);
+const PLAY = cn(`${BUTTON} bg-primary text-primary-foreground hover:bg-primary/80 size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg`);
 
 /**
  * How each part of the transport is drawn, by its `data-slot`. A part's look
@@ -76,10 +74,8 @@ export const transportChrome = Object.freeze({
     "data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 ring-foreground/10 bg-popover text-popover-foreground min-w-32 rounded-lg p-1 shadow-md ring-1 duration-100 max-h-(--available-height) w-max origin-(--transform-origin) overflow-x-hidden overflow-y-auto outline-none data-closed:overflow-hidden",
     "",
   ].join(" "),
-  "menu-indicator":
-    "absolute right-2 flex items-center justify-center pointer-events-none",
-  "menu-label":
-    "text-muted-foreground px-1.5 py-1 text-xs font-medium data-inset:pl-7",
+  "menu-indicator": "absolute right-2 flex items-center justify-center pointer-events-none",
+  "menu-label": "text-muted-foreground px-1.5 py-1 text-xs font-medium data-inset:pl-7",
   "menu-item":
     "focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm data-inset:pl-7 [&_svg:not([class*='size-'])]:size-4 relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   "menu-radio-item":

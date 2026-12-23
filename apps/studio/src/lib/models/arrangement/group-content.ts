@@ -1,6 +1,5 @@
-import type { Item } from "../sequence";
+import { hueOf, type Item } from "../sequence";
 import { playedLane, type Track, tracksIn } from "../tracks";
-import { hueOf } from "./clip-look";
 import { clipColorOn } from "./track-gestures";
 
 /** A clip drawn small in its group's lane: where it is in the time and down the lane, and its colour. */

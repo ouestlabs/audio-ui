@@ -1,8 +1,59 @@
-import { matchesShortcut } from "@ui-sdk/core";
+import { ariaKeyshortcuts, matchesShortcut } from "@ui-sdk/core";
 import type { Meter } from "../meter";
-import type { Recording } from "../recording";
-import type { Transport } from "../transport";
-import { type KeysFor, sayKeys } from "./gestures";
+import type { ChangeOrigin } from "../parameter";
+import type { Transport } from ".";
+
+/**
+ * Keys an app gives a map's commands in place of its own: `"Mod+K"`,
+ * alternatives apart by a space, none when empty.
+ */
+export type KeysFor<Shortcuts> = Readonly<Record<keyof Shortcuts, string>>;
+
+/** The keys said on each element, a list for each who says some. */
+const saidOn = new WeakMap<HTMLElement, Set<readonly string[]>>();
+
+/** Says the keys something answers over `root`, beside the ones already said, each once. Returns how to take them back. */
+export function sayKeys(
+  root: HTMLElement,
+  shortcuts: Readonly<Record<string, string>>
+) {
+  const said = saidOn.get(root) ?? new Set();
+  saidOn.set(root, said);
+  const keys = ariaKeyshortcuts(Object.values(shortcuts).join(" "))
+    .split(" ")
+    .filter(Boolean);
+  const write = () => {
+    const all = new Set([...said].flat());
+    if (all.size > 0) {
+      root.setAttribute("aria-keyshortcuts", [...all].join(" "));
+    } else {
+      root.removeAttribute("aria-keyshortcuts");
+    }
+  };
+  said.add(keys);
+  write();
+  return () => {
+    said.delete(keys);
+    write();
+  };
+}
+
+/**
+ * Keeps a key from what is under the element hearing it, and gives it to the
+ * page: a key a primitive answers by itself, once its command has another.
+ */
+export function passToPage(event: KeyboardEvent) {
+  event.stopPropagation();
+  const page = (event.currentTarget as Node).ownerDocument;
+  if (
+    !(
+      event.defaultPrevented ||
+      page?.dispatchEvent(new KeyboardEvent(event.type, event))
+    )
+  ) {
+    event.preventDefault();
+  }
+}
 
 /** The transport's keys over the whole page: one name for what answers them, what says them and the bar's hints. */
 export const transportShortcuts = {
@@ -149,7 +200,8 @@ export function bindTransportKeys(
     transport,
   }: {
     meter: Pick<Meter, "length">;
-    recording?: Pick<Recording, "record">;
+    /** What F9 starts and stops, such as a `Recording`. */
+    recording?: { record: (origin: ChangeOrigin) => unknown };
     transport: Transport;
   },
   {

@@ -1,7 +1,10 @@
 import type { DeviceContext } from "@/lib/engine/device";
 import { midiToHz } from "@/lib/engine/pitch";
 import { createPolyphony } from "@/lib/polyphony";
-import type { AnyDeviceState, PlayableDevice } from "@/lib/rack";
+import type {
+  AnyDeviceState,
+  PlayableDevice,
+} from "@/lib/rack";
 
 /** A note to play: its pitch and velocity, 0 to 1, and the instrument's own note parameters it sets over them, such as a pad's frequency and cutoff. */
 export interface PlayedNote {

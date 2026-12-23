@@ -1,7 +1,7 @@
 import { tiltEq } from "@audio-ui/icons/glyphs";
-import { SAMPLE_RATE } from "@/lib/engine/analysis";
+import { SAMPLE_RATE } from "@/lib/engine/analysis/filter";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
-import { highshelf, lowshelf, magnitude } from "@/lib/engine/dsp";
+import { highshelf, lowshelf, magnitude } from "@/lib/engine/dsp/biquad";
 import { formatFrequency } from "@/lib/engine/format";
 import { TILT_EQ_KERNELS } from "@/lib/engine/kernels/tilt-eq";
 

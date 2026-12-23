@@ -8,10 +8,9 @@ import { formatShortcut } from "@ui-sdk/core";
 import { colorDistance, parseColor } from "@ui-sdk/core/color";
 import type { UiColorPickerElement } from "@ui-sdk/web/color-picker";
 import type { UiPopoverElement } from "@ui-sdk/web/popover";
-import { CLIP_COLORS, wearable } from "../sequence";
-import { CLIP_HUES, hueOf } from "./clip-look";
+import { CLIP_COLORS, CLIP_HUES, hueOf, wearable } from "../sequence";
 
-/** What an arrangement's own menus are made of, ui-sdk's elements, the same in every view: the style's shape, in the menus' color and surface. */
+/** What the menus a view draws itself are made of, ui-sdk's elements, the same in every view: the style's shape, in the menus' color and surface. */
 
 /** The menus' color and surface: the theme's popover while it is empty. The shadcn CLI writes a project's `menuColor` into the menus made in JSX, and these are not: set them alike here, with `dark` for inverted ones. */
 const MENU_LOOK = "";

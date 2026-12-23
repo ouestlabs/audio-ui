@@ -5,6 +5,10 @@ import {
   useMemo,
   useSyncExternalStore,
 } from "react";
+import type { NoteEditor } from "@/lib/models/note-editor";
+import { bindNoteRows } from "@/lib/models/note-editor/rows";
+import { useSequence, useTimeAxis, useView } from "@/lib/models/react";
+import type { PositionSource } from "@/components/audio-ui/timeline/core";
 import {
   PianoRoll,
   PianoRollGrid,
@@ -15,11 +19,10 @@ import {
   PianoRollVelocityScale,
   PianoRollViewport,
 } from "@/components/audio-ui/piano-roll";
-import { Timeline, TimelinePlayhead } from "@/components/audio-ui/timeline";
-import type { PositionSource } from "@/components/audio-ui/timeline/core";
-import type { NoteEditor } from "@/lib/models/note-editor";
-import { bindNoteRows } from "@/lib/models/note-editor/rows";
-import { useSequence, useTimeAxis, useView } from "@/lib/models/react";
+import {
+  Timeline,
+  TimelinePlayhead,
+} from "@/components/audio-ui/timeline";
 
 /** A bar is four beats: the grid is firmer there. */
 const BEATS_PER_BAR = 4;

@@ -118,10 +118,8 @@ export const waveformParts = Object.freeze({
   // The ticks are the ruler's own spans: a major one carries its label.
   "waveform-ruler":
     "col-start-1 h-5 w-full select-none text-[0.625rem] text-muted-foreground tabular-nums *:top-0 *:h-1 *:border-border *:border-l *:whitespace-nowrap [&>[data-major]]:h-full [&>[data-major]]:pl-1 [&>[data-major]]:leading-5",
-  "waveform-thumb":
-    "inset-y-0 my-auto size-3.5 rounded-sm border-2 border-background bg-primary shadow-md group-data-outside/waveform:hidden",
-  "waveform-region":
-    "rounded-[min(var(--radius-sm),6px)] bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
+  "waveform-thumb": "inset-y-0 my-auto size-3.5 rounded-sm border-2 border-background bg-primary shadow-md group-data-outside/waveform:hidden",
+  "waveform-region": "rounded-[min(var(--radius-sm),6px)] bg-primary/15 ring-1 ring-primary/40 ring-inset pointer-events-none inset-y-0",
   "waveform-region-start": HANDLE,
   "waveform-region-end": HANDLE,
   // The markers' names in a strip over the sound: a range's over its stretch, its ends to drag.

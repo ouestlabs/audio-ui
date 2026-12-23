@@ -23,23 +23,21 @@ import {
   UNIT_PROPERTY,
 } from "@/components/audio-ui/timeline/layout";
 import type { Automation } from "../automation";
+import { itemOf, make, placeOver, pointerMenu, separator } from "../menus";
 import type { ModelChange, Source } from "../model";
 import type { Selection } from "../selection";
-import type { Sequence } from "../sequence";
+import { hueOf, type Sequence } from "../sequence";
 import type { CompEdge, Takes } from "../takes";
 import { type Take, TRACK_HEIGHT, type Track, type Tracks } from "../tracks";
-import { hueOf } from "./clip-look";
+import { type KeysFor, sayKeys } from "../transport/keys";
 import {
   HEIGHT_SHORTCUTS,
   heightStepOf,
-  type KeysFor,
   nameBeside,
   nameField,
   revealTrack,
-  sayKeys,
   watchRows,
 } from "./gestures";
-import { itemOf, make, placeOver, pointerMenu, separator } from "./menu-parts";
 import { gridLineFrom } from "./selection-gestures";
 import { trackShortcuts } from "./track-gestures";
 
