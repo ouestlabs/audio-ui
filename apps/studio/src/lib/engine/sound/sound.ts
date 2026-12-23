@@ -1,5 +1,11 @@
 import type { AudioInstance, AudioStats } from "audio";
-import { type ChainMark, createKept, type Kept, type Made } from "./kept";
+import {
+  type ChainMark,
+  createKept,
+  type Kept,
+  type Made,
+  type SlowStep,
+} from "./kept";
 import {
   isChain,
   readScript,
@@ -7,6 +13,7 @@ import {
   type SoundScript,
   type SoundValue,
 } from "./script";
+import { createThreads, type Prepare } from "./threads";
 
 type AudioJs = typeof import("audio").default;
 
@@ -14,6 +21,13 @@ type AudioJs = typeof import("audio").default;
 interface Engine {
   readonly audio: AudioJs;
   readonly kept: Kept;
+}
+
+/** What audio.js adds to the ops it takes from other packages, by their name: its own `prepare`, for one it makes ahead of its render. */
+interface Hosting {
+  readonly hosted: Partial<
+    Record<string, (op: object) => { readonly prepare: Prepare }>
+  >;
 }
 
 /** A sound's samples, a channel each, at their rate. */
@@ -65,6 +79,13 @@ export interface SoundOutput {
   readonly markers: readonly SoundMarker[];
   readonly regions: readonly SoundRegion[];
   readonly sampleRate: number;
+  /** Its steps worth keeping between visits, one a sound at most, so that it is made again from there (`adoptStep`): each with its sound, `null` where the engine let go of it since. None where it takes a moment to make. */
+  readonly slow?: readonly (SlowStep & { sound: AudioInstance | null })[];
+}
+
+/** What a script came to as it was made: its sound still open, to be disposed, and the steps of its chains worth keeping. */
+interface ScriptMade extends Omit<Made, "slow"> {
+  readonly slow?: SoundOutput["slow"];
 }
 
 let loading: Promise<Engine> | null = null;
@@ -73,8 +94,9 @@ let loading: Promise<Engine> | null = null;
  * Where audio.js loads each family of its processors from, as a bundler sees
  * it: audio.js imports a family by its name the first time one of its
  * processors is made (`compressor()` loads `@audio/dynamics/audio`), a name no
- * bundle follows, so a page could not make it. Its neural ones are the page's
- * to install, as audio.js says when one is called.
+ * bundle follows, so a page could not make it. The meters `enhance` plans
+ * with are loaded so too. Its neural ones are the page's to install, as
+ * audio.js says when one is called.
  */
 export const FAMILIES: Readonly<Record<string, () => Promise<unknown>>> = {
   "@audio/amp/audio": () => import("@audio/amp/audio"),
@@ -85,6 +107,7 @@ export const FAMILIES: Readonly<Record<string, () => Promise<unknown>>> = {
   "@audio/effect/audio": () => import("@audio/effect/audio"),
   "@audio/eq/audio": () => import("@audio/eq/audio"),
   "@audio/filter/audio": () => import("@audio/filter/audio"),
+  "@audio/loudness": () => import("@audio/loudness"),
   "@audio/loudness/audio": () => import("@audio/loudness/audio"),
   "@audio/mir/audio": () => import("@audio/mir/audio"),
   "@audio/reverb/audio": () => import("@audio/reverb/audio"),
@@ -153,10 +176,24 @@ function loadEngine(): Promise<Engine> {
           namedByExport({ chirp, kick, modal, noise, osc, pluck, rhythm, sfx })
         )
       );
+      const threads = createThreads();
+      const { hosted } = audio as unknown as Hosting;
+      const { declip } = hosted;
+      if (declip) {
+        // `enhance` runs its declip to plan, then again as it lands: it is made once.
+        hosted.declip = (op) => {
+          const made = declip(op);
+          return { ...made, prepare: threads.once(made.prepare) };
+        };
+      }
+      if (typeof Worker === "function") {
+        // The jobs of a long step (a declip) are made in Workers: the page goes on meanwhile. One that gave audio.js its own keeps them.
+        audio.worker ??= threads.make;
+      }
       const named = audio.import;
       audio.import = async (spec) =>
         namedByExport(await (FAMILIES[spec]?.() ?? named(spec)));
-      return { audio, kept: createKept(module) };
+      return { audio, kept: createKept(module, threads.wait) };
     }
   );
   return loading;
@@ -181,6 +218,7 @@ const NOT_EDITS: ReadonlySet<string> = new Set([
   "off",
   "on",
   "pause",
+  "plan",
   "play",
   "push",
   "read",
@@ -228,6 +266,8 @@ export async function soundCalls(): Promise<readonly SoundCallInfo[]> {
       (value as { op?: unknown }).op !== null &&
       CALL_NAME.test(name) &&
       !NOT_EDITS.has(name) &&
+      // What `enhance` was called: a script that has it is made, none is offered it.
+      name !== "auto" &&
       // A reading of the sound, which gives a value and no sound.
       !ops.stat?.(name) &&
       !made?.hidden
@@ -270,16 +310,6 @@ async function valueOf(
 /** Each file's samples as a sound of audio.js, made once: what every chain that opens it starts from, so what its steps made is kept by the file. */
 const opened = new WeakMap<SoundSamples, Promise<AudioInstance>>();
 
-/** A file's samples as a sound of audio.js, measured a part at a time, so that a long file never blocks the page as it opens, and named for what is kept of its steps. */
-async function rootOf(
-  { kept }: Engine,
-  { channels, sampleRate }: SoundSamples
-) {
-  const root = await kept.open([...channels], sampleRate);
-  kept.name(root);
-  return root;
-}
-
 /**
  * The sound a chain starts from: a file's samples by its name, seconds of
  * silence, an address audio.js opens, or an empty sound. A file and silence
@@ -296,7 +326,7 @@ async function sourceOf(
   if (named) {
     let root = opened.get(named);
     if (!root) {
-      root = rootOf(engine, named);
+      root = kept.open([...named.channels], named.sampleRate);
       opened.set(named, root);
     }
     return audio.from(await root);
@@ -341,6 +371,9 @@ async function chainOf(
       sound = next;
     }
   }
+  // A sound with a recipe to land (`enhance`) is a thenable: given back by an async function, it would be waited for, the recipe planned here, with no progress told and no way to give it up. Without these, audio.js lands it as its step is made.
+  Reflect.deleteProperty(sound, "then");
+  Reflect.deleteProperty(sound, "catch");
   return sound;
 }
 
@@ -362,7 +395,7 @@ async function madeOf(
   sources: SoundSources,
   going: () => boolean,
   progress: (part: number) => void = () => undefined
-): Promise<Made | null> {
+): Promise<ScriptMade | null> {
   const engine = await loadEngine();
   const { sounds } = typeof script === "string" ? readScript(script) : script;
   // Each sound's part made, then the mix's.
@@ -410,14 +443,16 @@ async function madeOf(
       sound: empty,
     };
   }
+  const slow = made.flatMap((each) => each.slow ?? []);
   if (others.length === 0) {
-    return longest;
+    return { ...longest, slow };
   }
   try {
     for (const other of others) {
       longest.sound.mix(other.sound, 0);
     }
-    return await engine.kept.make(longest.sound, [], going);
+    const mix = await engine.kept.make(longest.sound, [], going);
+    return mix && { ...mix, slow: [...slow, ...(mix.slow ? [mix.slow] : [])] };
   } finally {
     for (const each of made) {
       each.sound.dispose();
@@ -513,7 +548,7 @@ async function levelsOf({
   channels,
   sampleRate,
   sound,
-}: Made): Promise<SoundLevels> {
+}: Pick<Made, "channels" | "sampleRate" | "sound">): Promise<SoundLevels> {
   const all = channels.map((_, index) => index);
   const [loudness, peak, rms, each, correlation] = await Promise.all([
     sound.stat("loudness"),
@@ -534,8 +569,8 @@ async function levelsOf({
 }
 
 /** What a chain made, as a script's output, with how it reads where it has samples to read. */
-const outputOfMade = async (made: Made): Promise<SoundOutput> => {
-  const { channels, markers, regions, sampleRate } = made;
+const outputOfMade = async (made: ScriptMade): Promise<SoundOutput> => {
+  const { channels, markers, regions, sampleRate, slow } = made;
   const length = channels[0]?.length ?? 0;
   return {
     channels,
@@ -544,6 +579,7 @@ const outputOfMade = async (made: Made): Promise<SoundOutput> => {
     markers,
     regions,
     sampleRate,
+    ...(slow?.length ? { slow } : {}),
   };
 };
 
@@ -559,7 +595,7 @@ export async function soundOf(
   sources: SoundSources = {}
 ): Promise<AudioInstance> {
   // Never told to stop, it comes to a sound.
-  const made = (await madeOf(script, sources, always)) as Made;
+  const made = (await madeOf(script, sources, always)) as ScriptMade;
   return made.sound;
 }
 
@@ -590,12 +626,23 @@ export async function renderScript(
   sources: SoundSources = {}
 ): Promise<SoundOutput> {
   // Never told to stop, it comes to a sound.
-  const made = (await madeOf(script, sources, always)) as Made;
+  const made = (await madeOf(script, sources, always)) as ScriptMade;
   try {
     return await outputOfMade(made);
   } finally {
     made.sound.dispose();
   }
+}
+
+/**
+ * Takes what a step came to at a visit before (an output's `slow`, its
+ * samples with it) as if this page had just made it: a script that has the
+ * step, on the same samples, is made from there. One that no script has is
+ * never read, and let go in its turn.
+ */
+export async function adoptStep(step: SlowStep & SoundSamples): Promise<void> {
+  const { kept } = await loadEngine();
+  await kept.adopt(step);
 }
 
 /** An edit as audio.js plans it: its op's name and its settings. */

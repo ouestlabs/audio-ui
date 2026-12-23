@@ -52,7 +52,7 @@ function played(processor: FakeProcessor, blocks: number) {
 describe("the scrub's worklet", () => {
   test("is bundled from its sources as they are: run `bun run engine:worklet` after changing them", async () => {
     const scrub = BUNDLES.find(({ constant }) => constant === "SCRUB_WORKLET");
-    expect(scrub && (await inputsHash(scrub.entry))).toBe(SCRUB_WORKLET_INPUTS);
+    expect(scrub && (await inputsHash(scrub))).toBe(SCRUB_WORKLET_INPUTS);
   });
 
   test("plays the moment held of the sound it was sent, and falls silent once let go", () => {

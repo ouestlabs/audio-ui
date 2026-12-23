@@ -64,7 +64,7 @@ calls.find(({ name }) => name === "normalize"); // { name: "normalize", params: 
 
 `ScriptSound` is one sound as `<audio-sound>` is, with no element and nothing to serve: it runs its script, plays it on the context `context` gives, and is a player as a media element is (`play`, `pause`, `time`, `playing`, `duration`, their events), so [`playerOf`](/docs/models/player) makes a transport's player of it. It is `muted` as a media element is, told by `volumechange`, its volume kept, the sound a run makes muted too. Once it has run, a new script runs again, and what plays gives way to the new sound where it is.
 
-While it plays, `follow(script)` plays a script at once, before it is made: from what was kept of its start, each step after it as audio.js renders it just ahead of what plays, about 50 ms from the change to the ear. A step that measures the sound it takes (a normalize) plays as it last came to, its gain and its peaks held, until a run measures it again. It gives `false`, and the script is heard once a run has made it, for several sounds, where a step ahead reads the whole sound (`dehum()`, `declip()`, `auto()`), or where its steps render too slowly to play. A run that takes more than a moment follows its script this way by itself; `making` is how much of it is made, told by the event `making`.
+While it plays, `follow(script)` plays a script at once, before it is made: from what was kept of its start, each step after it as audio.js renders it just ahead of what plays, about 50 ms from the change to the ear. A step that measures the sound it takes (a normalize) plays as it last came to, its gain and its peaks held, until a run measures it again. It gives `false`, and the script is heard once a run has made it, for several sounds, where a step ahead reads the whole sound (`dehum()`, `declip()`, `enhance()`), or where its steps render too slowly to play. A run that takes more than a moment follows its script this way by itself; `making` is how much of it is made, told by the event `making`.
 
 ```ts
 import { playerOf } from "@/lib/models/player";
@@ -103,11 +103,39 @@ A number of seconds is silence to begin from, and audio.js's generators are call
 
 audio.js loads with the first sound made, with its generators, so a page that makes none never loads it. Its edits run on the main thread, a block at a time: each step renders while the page takes a turn every 8 ms, so a long stretch takes its time without the page waiting on it, and a run a newer one replaces stops at its next turn. A file a script opens is measured so too, a part at a time, the first time it is opened.
 
-What each step made is kept, by audio.js's checkpoints (`keysOf`: the sound a chain opens and its edits up to the step, as written), so a script changed renders from the first step it changes: a call added at the end renders that call alone, a value typed in the last step that step alone, the same script made again nothing. What each step made at the last runs is kept within 256 MiB, the least lately used let go first, and what the slowest step of a chain made within 128 MiB, so an edit after a stretch renders from it. What a step made of more than 8 MiB of samples, a long sound's, is kept in the browser's files instead, within 1 GiB, the oldest let go first, written as the next step renders: in a folder of the page's own (`audio-steps-<id>`), held by a lock of the same name while the page is open, since steps are kept by names the page gives; a folder no open page holds is let go once a page keeps a long step. Where there are no such files (a server, a test), it is kept in memory within the same bound. A copy or a cut renders with the pastes that read it. A `mark()` changes no samples: one added or moved after the steps renders none of them.
+`declip()`, which `enhance()` runs on a clipped sound, is the one step that asks for more: it rebuilds each block of the sound several ways and keeps the best, on one thread about 15 seconds of work for each second of a clipped stereo song. It is made in Workers, one fewer than the cores, eight at most, while the page goes on. They start from a source the module holds, whatever the bundler (a page with a content security policy allows `blob:` in its `worker-src`), and stop once the step is made or no script wants it any more. A script changed after such a step waits for it and never makes it again. `making` says how much is made. A page that gives audio.js workers of its own (`audio.worker`) keeps them.
+
+`enhance()` and `deslop()` are recipes: each measures the sound the steps before it make, plans the edits that sound needs, then runs them as one step. A recipe is planned as its step is made, so `making` tells it, a script changed meanwhile gives it up, and the declip it runs to plan the rest is not made again as it lands. `auto()`, what `enhance()` was called before audio.js 2.20, still runs in a script that has it.
+
+What each step made is kept, by audio.js's checkpoints (`keysOf`: the sound a chain opens and its edits up to the step, as written), so a script changed renders from the first step it changes: a call added at the end renders that call alone, a value typed in the last step that step alone, the same script made again nothing. What each step made at the last runs is kept within 256 MiB, the least lately used let go first, and what the slowest step of a chain made within 128 MiB, so an edit after a stretch renders from it. What a step made of more than 8 MiB of samples, a long sound's, is kept in the browser's files instead, within 1 GiB, the oldest let go first, written as the next step renders: in a folder of the page's own (`audio-steps-<id>`), held by a lock of the same name while the page is open; a folder no open page holds is let go once a page keeps a long step. Where there are no such files (a server, a test), it is kept in memory within the same bound. A copy or a cut renders with the pastes that read it. A `mark()` changes no samples: one added or moved after the steps renders none of them.
 
 ```ts
 await renderScript("audio('take.wav').stretch(1.25).gain(-3)", sources); // the stretch, then the gain
 await renderScript("audio('take.wav').stretch(1.25).gain(-6)", sources); // the gain alone, on the stretch kept
+```
+
+A step can be kept past the page too. A file is known by what it holds, so a step has the same key at every visit, and what a script comes to gives the steps worth keeping (`slow`): for each sound, the last one with less than 5 seconds of work after it; none where the whole of it takes less. Each comes with its sound, `null` where the engine let go of it since. Given back with its samples before the script is made again, `adoptStep` makes the script from there. Another version of audio.js makes the step anew.
+
+```ts
+import { adoptStep, loadAudio, renderScript } from "@/lib/engine/sound";
+
+const kept = (await loadAudio()).store("my-steps"); // the browser's own files
+const { slow = [] } = await renderScript("audio('take.wav').declip()", sources);
+for (const { sound, ...step } of slow) {
+  if (sound) {
+    await kept.set(step.key, sound, step);
+  }
+}
+
+// At the next visit
+for (const key of await kept.keys()) {
+  const step = await kept.open(key);
+  if (step) {
+    const { meta, sound } = step;
+    const channels = await sound.read();
+    await adoptStep({ ...meta, channels, sampleRate: sound.sampleRate });
+  }
+}
 ```
 
 What `renderScript` and `ScriptSound` give comes with how it reads (`levels`): its loudness, peak and where it is, RMS, each channel's level, how alike two channels are, and the loudest sample of each block (`blocks`, what [detectSilences](/docs/engine/analysis) finds the pauses in), as audio.js measured each block of it as it was made, so none of it reads the samples again. What each step made is measured so, a block at a time as it renders: keeping it takes no task of its own. Its samples are those kept: read them, never write into them.

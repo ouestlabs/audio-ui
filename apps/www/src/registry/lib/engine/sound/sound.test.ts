@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { tmpdir } from "node:os";
 import { createKept, stagesOf } from "./kept";
 import { readScript } from "./script";
@@ -11,6 +11,7 @@ import {
   ScriptSound,
   soundCalls,
 } from "./sound";
+import { createThreads } from "./threads";
 
 /** A name a script writes a call by. */
 const CALL_NAME = /^[a-z][A-Za-z\d]*$/;
@@ -28,6 +29,18 @@ const peakOf = (samples: Float32Array, from: number, to: number) =>
   samples
     .subarray(from, to)
     .reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+
+/** Gives audio.js a recipe, `name`, that plans a sound half as loud, once `ready`. */
+const halving = async (
+  name: string,
+  ready: Promise<void> = Promise.resolve()
+) => {
+  const audio = await loadAudio();
+  audio.recipe(name, async () => {
+    await ready;
+    return { stages: [{ args: [-20 * Math.log10(2)], op: "gain", why: "" }] };
+  });
+};
 
 describe("renderScript", () => {
   test("makes a sound a script opens by name, with its edits", async () => {
@@ -117,7 +130,7 @@ describe("renderScript", () => {
   test("keeps what a step made with the block stats measured as it rendered, the ones audio.js measures of its samples", async () => {
     const module = await import("audio");
     const { default: audio } = module;
-    const kept = createKept(module);
+    const kept = createKept(module, createThreads().wait);
     const root = audio.from(tone(3).channels, { sampleRate: RATE });
     kept.name(root, "tone.wav");
     const made = await kept.make(
@@ -134,7 +147,10 @@ describe("renderScript", () => {
     const { default: audio } = module;
     // Twenty seconds: several parts of the file, measured a turn apart.
     const { channels } = tone(20);
-    const root = await createKept(module).open(channels, RATE);
+    const root = await createKept(module, createThreads().wait).open(
+      channels,
+      RATE
+    );
     expect(root.length).toBe(20 * RATE);
     expect(root.stats).toEqual(
       audio.from(channels, { sampleRate: RATE }).stats
@@ -186,6 +202,15 @@ describe("renderScript", () => {
         "audio(0.25).pluck({ freq: 220 }).compressor().freeverb()"
       );
       expect(output.length).toBeGreaterThanOrEqual(0.25 * output.sampleRate);
+      // What a recipe measures the sound with, audio.js loads by its name too.
+      const repaired = await minified.renderScript(
+        "audio(0.5).osc({ freq: 220 }).enhance('music')"
+      );
+      expect(repaired.length).toBe(0.5 * repaired.sampleRate);
+      const mastered = await minified.renderScript(
+        "audio(0.5).osc({ freq: 220 }).deslop()"
+      );
+      expect(mastered.length).toBe(0.5 * mastered.sampleRate);
     } finally {
       await Bun.file(file).delete();
     }
@@ -290,6 +315,76 @@ describe("renderScript", () => {
     expect(output.length).toBe(RATE * 1.25);
   });
 
+  test("lands a recipe as its step is made, on the sound the steps before it make, and on one a call takes", async () => {
+    await halving("halved");
+    const alone = await renderScript("audio('tone.wav').gain(-6).halved()", {
+      "tone.wav": tone(),
+    });
+    expect(
+      peakOf(alone.channels[0] ?? new Float32Array(), 0, RATE)
+    ).toBeCloseTo(0.125, 2);
+    const taken = await renderScript(
+      "audio('tone.wav').gain(-200).mix(audio('tone.wav').halved(), 0)",
+      { "tone.wav": tone() }
+    );
+    expect(
+      peakOf(taken.channels[0] ?? new Float32Array(), 0, RATE)
+    ).toBeCloseTo(0.25, 2);
+  });
+
+  test("measures what a normalize is given where it renders with the calls before it: a recipe's, on a sound in memory or in a file, those of a sound a call takes, and those from a copy to its paste", async () => {
+    const audio = await loadAudio();
+    audio.recipe("levelled", async () => ({
+      stages: [
+        { args: [40], op: "highpass", why: "" },
+        { args: [-20, "lufs"], op: "normalize", why: "" },
+      ],
+    }));
+    // The long one's first step is kept in a file, over 8 MiB of samples.
+    const sources = { "long.wav": tone(140), "tone.wav": tone(2) };
+    const levels = await Promise.all(
+      [
+        "audio('tone.wav').levelled()",
+        "audio('long.wav').gain(-6).levelled()",
+        "audio('tone.wav').gain(-200).mix(audio('tone.wav').highpass(40).normalize(-20, 'lufs'), 0)",
+        "audio('tone.wav').copy({ at: 0, d: 0.5 }).highpass(40).normalize(-20, 'lufs').paste(0).crop({ at: 0.5, d: 2 })",
+      ].map(async (script) => {
+        const { levels: made } = await renderScript(script, sources);
+        return Math.round(made?.loudness ?? 0);
+      })
+    );
+    expect(levels).toEqual([-20, -20, -20, -20]);
+  });
+
+  test("repairs a clipped recording once, though enhance() runs the repair to plan it, then lands it", async () => {
+    const repairs = spyOn(await import("@audio/denoise-declip"), "declipAsync");
+    const loud = Float32Array.from({ length: 2 * RATE }, (_, index) =>
+      Math.max(-0.5, Math.min(0.5, Math.sin(index / 20)))
+    );
+    const output = await renderScript("audio('loud.wav').enhance('music')", {
+      "loud.wav": { channels: [loud], sampleRate: RATE },
+    });
+    expect(output.length).toBe(2 * RATE);
+    expect(repairs).toHaveBeenCalledTimes(1);
+    // Another sound is repaired in its turn, though the last was as long.
+    await renderScript("audio('loud.wav').gain(-1).declip()", {
+      "loud.wav": { channels: [loud], sampleRate: RATE },
+    });
+    expect(repairs).toHaveBeenCalledTimes(2);
+    repairs.mockRestore();
+  });
+
+  test("still makes a script that calls enhance() by the name it had, auto()", async () => {
+    const [now, was] = await Promise.all(
+      ["enhance", "auto"].map((name) =>
+        renderScript(`audio('tone.wav').${name}('music')`, {
+          "tone.wav": tone(),
+        })
+      )
+    );
+    expect(was?.channels).toEqual(now?.channels as Float32Array[]);
+  });
+
   test("refuses a call that is not an edit, and one audio.js has not", async () => {
     const sources = { "tone.wav": tone() };
     await expect(
@@ -368,6 +463,22 @@ describe("ScriptSound", () => {
     sound.dispose();
   });
 
+  test("gives up a recipe being planned once its script changes", async () => {
+    const plan = Promise.withResolvers<void>();
+    await halving("halved-late", plan.promise);
+    const sound = new ScriptSound({
+      script: "audio('tone.wav').halvedLate()",
+      sources: { "tone.wav": tone() },
+    });
+    const first = sound.run();
+    const late = new Promise((resolve) => setTimeout(resolve, 1000, "late"));
+    sound.script = "audio('tone.wav')";
+    expect(await sound.run()).toMatchObject({ length: RATE });
+    expect(await Promise.race([first, late])).toBeNull();
+    plan.resolve();
+    sound.dispose();
+  });
+
   test("plays samples given in place of what its script makes, until it runs again", async () => {
     const sound = new ScriptSound({
       script: "audio('tone.wav')",
@@ -385,13 +496,135 @@ describe("ScriptSound", () => {
   });
 });
 
+describe("Kept.make", () => {
+  const always = () => true;
+  /** A step that prepares until it is told to end, as a declip does while its jobs are made: how many times it was asked to, and its end; on a page that opens the tone, or on another (`page`), which keeps what it makes apart. */
+  const longStep = async () => {
+    const module = await import("audio");
+    const { default: audio } = module;
+    const { promise, resolve: end } = Promise.withResolvers<void>();
+    const step = { asked: 0, end };
+    const name = `long-step-${crypto.randomUUID()}`;
+    audio.op(name, {
+      prepare: () => {
+        step.asked += 1;
+        return promise;
+      },
+      process: (input, output) => {
+        for (const [index, channel] of output.entries()) {
+          channel.set(input[index] ?? []);
+        }
+      },
+    });
+    const page = async () => {
+      const kept = createKept(module, createThreads().wait);
+      const [root, over] = await Promise.all(
+        [1, 0.5].map((seconds) => kept.open([...tone(seconds).channels], RATE))
+      );
+      return {
+        chain: (gain: number) =>
+          audio
+            .from(root)
+            .mix(audio.from(over), 0.5)
+            .run([name, {}])
+            .gain(gain),
+        kept,
+      };
+    };
+    return { ...(await page()), page, step };
+  };
+  /** Makes the clock say that ten seconds went by, till the test ends. */
+  const wait10 = () => {
+    const now = performance.now.bind(performance);
+    return spyOn(performance, "now").mockImplementation(() => now() + 10_000);
+  };
+  const pause = (ms: number) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+
+  test("goes on with a step being made when the script changes after it, and never makes it twice", async () => {
+    const { chain, kept, step } = await longStep();
+    let wanted = true;
+    const first = kept.make(chain(0), [], () => wanted);
+    await pause(20);
+    wanted = false;
+    const parts: number[] = [];
+    const second = kept.make(chain(-6), [], always, (part) => parts.push(part));
+    // Past the looks that give up what nothing wants.
+    await pause(350);
+    expect(step.asked).toBe(1);
+    step.end();
+    const made = await second;
+    expect(await first).toBeNull();
+    expect(
+      peakOf(made?.channels[0] ?? new Float32Array(), 0, RATE / 2)
+    ).toBeCloseTo(0.25, 1);
+    expect(parts.at(-1)).toBe(1);
+    expect(parts).toEqual(parts.toSorted((a, b) => a - b));
+  });
+
+  test("gives up a step once no script wants it, and makes it again when one does", async () => {
+    const { chain, kept, step } = await longStep();
+    let wanted = true;
+    const first = kept.make(chain(0), [], () => wanted);
+    await pause(20);
+    wanted = false;
+    // Given up while it is still being made.
+    expect(await first).toBeNull();
+    const second = kept.make(chain(0), [], always);
+    await pause(20);
+    expect(step.asked).toBe(2);
+    step.end();
+    expect((await second)?.channels[0]).toHaveLength(RATE);
+  });
+
+  test("says the last step that took long, which a page at another visit makes the chain from", async () => {
+    const { chain, kept, page, step } = await longStep();
+    const making = kept.make(chain(-6), [], always);
+    await pause(20);
+    const clock = wait10();
+    step.end();
+    const made = await making;
+    clock.mockRestore();
+    const { sound, ...slow } = made?.slow ?? {
+      key: "",
+      markers: [],
+      marks: "",
+      most: 0,
+      regions: [],
+      sound: null,
+    };
+    expect(slow.most).toBeGreaterThan(9000);
+    const channels = (await sound?.read()) as Float32Array[];
+    const { asked } = step;
+
+    const other = await page();
+    await other.kept.adopt({ ...slow, channels, sampleRate: RATE });
+    const again = await other.kept.make(other.chain(-12), [], always);
+    expect(step.asked).toBe(asked);
+    // The tone alone at first, 12 dB down, then the other over it.
+    const [left = new Float32Array()] = again?.channels ?? [];
+    expect(peakOf(left, 0, RATE / 2)).toBeCloseTo(0.125, 2);
+    expect(peakOf(left, RATE / 2, RATE)).toBeGreaterThan(0.2);
+    expect(again?.slow).toMatchObject(slow);
+    // It is said as long as the chain has it, made again or not.
+    const last = await other.kept.make(other.chain(-12), [], always);
+    expect(last?.slow?.key).toBe(slow.key);
+    expect(last?.slow?.sound).not.toBeNull();
+  });
+
+  test("says none of a chain made in a moment", async () => {
+    const { chain, kept, step } = await longStep();
+    step.end();
+    expect((await kept.make(chain(-6), [], always))?.slow).toBeUndefined();
+  });
+});
+
 describe("Kept.live", () => {
   /** A chain's sounds, opened and kept, as `renderScript` keeps them. */
   const keeping = async (seconds: number) => {
     const module = await import("audio");
-    const kept = createKept(module);
+    const kept = createKept(module, createThreads().wait);
     const root = await kept.open([...tone(seconds).channels], RATE);
-    kept.name(root);
     return { from: () => module.default.from(root), kept };
   };
   const always = () => true;
@@ -448,6 +681,11 @@ describe("Kept.live", () => {
     const dehumLast = (hz: number) => from().highpass(hz).run(["dehum", {}]);
     await kept.make(dehumLast(80), [], always);
     expect(await kept.live(dehumLast(100), [])).toBeNull();
+    // A recipe is planned on the whole sound before any of it renders.
+    await halving("halved-live");
+    const recipeLast = (hz: number) =>
+      from().highpass(hz).run(["halved-live", {}]);
+    expect(await kept.live(recipeLast(100), [])).toBeNull();
     const dehumFirst = (hz: number) => from().run(["dehum", {}]).highpass(hz);
     await kept.make(dehumFirst(80), [], always);
     expect(
@@ -538,7 +776,17 @@ describe("soundCalls", () => {
     // A plugin's, loaded when it is first called: its parameters unknown till then.
     expect(named.has("compressor")).toBe(true);
     expect(named.has("pluck")).toBe(true);
-    for (const name of ["play", "save", "on", "stat", "spectrum"]) {
+    expect(named.has("enhance")).toBe(true);
+    // A plan is no sound; `auto` is what `enhance` was called.
+    for (const name of [
+      "play",
+      "save",
+      "on",
+      "stat",
+      "spectrum",
+      "plan",
+      "auto",
+    ]) {
       expect(named.has(name)).toBe(false);
     }
     expect(calls.every((call) => CALL_NAME.test(call.name))).toBe(true);

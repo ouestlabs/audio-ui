@@ -1,8 +1,9 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { loadAudio, renderScript } from "@/engine/sound";
 import {
   createAudition,
   createSound,
+  forgetKept,
   linkOfScript,
   listened,
   readingsOf,
@@ -754,6 +755,7 @@ describe("kept between visits", () => {
       source: "agent",
     });
     await written();
+    await first.run();
     first.dispose();
 
     const second = visit("visits-left");
@@ -790,6 +792,264 @@ describe("kept between visits", () => {
     ).toEqual([]);
   });
 
+  const keyOf = (name: string) => `audio-ui-audio-editor:${name}`;
+  /** What a visit left in the page's storage. */
+  const leftBy = (name: string) =>
+    JSON.parse(localStorage.getItem(keyOf(name)) ?? "null");
+  /** Leaves `script` as a page that froze as it made it does, `ago` milliseconds after it last said it was. */
+  const freezeOn = (name: string, script: string, ago = 10_000) =>
+    localStorage.setItem(
+      keyOf(name),
+      JSON.stringify({
+        ...leftBy(name),
+        making: { at: Date.now() - ago, script },
+        script,
+      })
+    );
+
+  it("opens on the last sound made where what was left was not, then makes that, one change to undo", async () => {
+    const first = visit("visits-unmade");
+    await first.ready;
+    first.open(
+      { file: { name: "voice.wav", samples: struck() }, name: "voice.wav" },
+      "agent"
+    );
+    await written();
+    const left = "audio('voice.wav')\n  .gain(-3)";
+    first.document.write(left, { name: "Gain", source: "agent" });
+    first.dispose();
+
+    const second = visit("visits-unmade");
+    expect(second.frozen).toBe(false);
+    expect(second.document.text()).toBe("audio('a.wav')");
+    expect(second.document.history.canUndo()).toBe(false);
+    // Left again before it is made, none of it is lost.
+    expect(leftBy("visits-unmade").script).toBe(left);
+    expect((await second.ready)?.duration).toBe(2);
+    await tick();
+    expect(second.document.text()).toBe(left);
+    expect(second.opened.get().name).toBe("voice.wav");
+    expect((await second.run())?.duration).toBe(2);
+    second.document.history.undo();
+    expect(second.document.text()).toBe("audio('a.wav')");
+    expect(second.document.history.canUndo()).toBe(false);
+    second.dispose();
+  });
+
+  it("leaves what was left to a redo where another change was made meanwhile", async () => {
+    const first = visit("visits-changed");
+    await first.ready;
+    const left = "audio('a.wav')\n  .gain(-3)";
+    first.document.write(left, { name: "Gain", source: "agent" });
+    first.dispose();
+    const second = visit("visits-changed");
+    const other = "audio('a.wav')\n  .gain(-1)";
+    second.document.write(other, { name: "Gain", source: "agent" });
+    await second.ready;
+    await tick();
+    expect(second.document.text()).toBe(other);
+    second.dispose();
+  });
+
+  /** Runs `page` with audio.js's stores of sounds kept in `files`, each written once `writing` is done, as a browser keeps them past a visit. */
+  const withFiles = async (
+    files: Map<string, Float32Array[]>,
+    page: () => Promise<void>,
+    writing: Promise<void> = Promise.resolve()
+  ) => {
+    const audio = await loadAudio();
+    const { store } = audio;
+    audio.store = (() => ({
+      delete: (key: string) => Promise.resolve(files.delete(key)),
+      get: (key: string) => Promise.resolve(files.get(key) ?? null),
+      keys: () => Promise.resolve([...files.keys()]),
+      set: async (
+        key: string,
+        sound: Float32Array[] | { read: () => Promise<Float32Array[]> }
+      ) => {
+        await writing;
+        files.set(key, "read" in sound ? await sound.read() : sound);
+      },
+    })) as unknown as typeof store;
+    try {
+      await page();
+    } finally {
+      audio.store = store;
+    }
+  };
+
+  it("makes the sound from what its long step came to at the visit before, let go once the sound has it no more", async () => {
+    const audio = await loadAudio();
+    const now = performance.now.bind(performance);
+    let late = 0;
+    const clock = spyOn(performance, "now").mockImplementation(
+      () => now() + late
+    );
+    // A step that takes ten seconds, by the page's clock.
+    audio.op("takesLong", (input: Float32Array[], output: Float32Array[]) => {
+      late += 10_000;
+      for (const [index, channel] of input.entries()) {
+        output[index]?.set(channel);
+      }
+    });
+    const files = new Map<string, Float32Array[]>();
+    await withFiles(files, async () => {
+      const first = visit("visits-long");
+      await first.ready;
+      expect(files.size).toBe(0);
+      const long = "audio('a.wav')\n  .takesLong()";
+      first.document.write(long, { name: "Long", source: "agent" });
+      await first.run();
+      await written();
+      first.dispose();
+      const [[file, kept] = ["", []]] = files;
+      expect(Object.keys(leftBy("visits-long").steps)).toEqual([file]);
+      expect(kept[0]).toHaveLength(2 * RATE);
+
+      // Half of it, to tell it from the step made again.
+      files.set(
+        file,
+        kept.map((channel) => channel.slice(0, RATE))
+      );
+      const second = visit("visits-long");
+      expect(second.document.text()).toBe(long);
+      expect((await second.ready)?.duration).toBe(1);
+      await written();
+      expect([...files.keys()]).toEqual([file]);
+      second.document.write("audio('a.wav')\n  .gain(-3)", {
+        name: "Gain",
+        source: "agent",
+      });
+      expect((await second.run())?.duration).toBe(2);
+      await written();
+      expect(files.size).toBe(0);
+      expect(leftBy("visits-long").steps).toEqual({});
+      second.dispose();
+    });
+    clock.mockRestore();
+  });
+
+  it("keeps nothing of a sound let go of as it is being kept", async () => {
+    const files = new Map<string, Float32Array[]>();
+    const { promise: writing, resolve: write } = Promise.withResolvers<void>();
+    await withFiles(
+      files,
+      async () => {
+        const sound = visit("visits-closed");
+        await sound.ready;
+        sound.open(
+          { file: { name: "voice.wav", samples: struck() }, name: "voice.wav" },
+          "agent"
+        );
+        await tick();
+        sound.dispose();
+        await forgetKept("visits-closed");
+        write();
+        await written();
+      },
+      writing
+    );
+    expect(files.size).toBe(0);
+    expect(leftBy("visits-closed")).toBeNull();
+  });
+
+  it("says it is making the sound while it does, and no more once it is made or let go of", async () => {
+    const first = visit("visits-making");
+    const long = "audio('a.wav')\n  .gain(-3)";
+    await first.ready;
+    expect(leftBy("visits-making")).toMatchObject({
+      made: { script: "audio('a.wav')" },
+      script: "audio('a.wav')",
+    });
+    expect(leftBy("visits-making").making).toBeUndefined();
+    first.document.write(long, { name: "Gain", source: "agent" });
+    const run = first.run();
+    await tick();
+    expect(leftBy("visits-making").making).toMatchObject({ script: long });
+    expect(leftBy("visits-making").made.script).toBe("audio('a.wav')");
+    await run;
+    expect(leftBy("visits-making").making).toBeUndefined();
+    expect(leftBy("visits-making").made.script).toBe(long);
+    first.run().catch(() => undefined);
+    await tick();
+    first.dispose();
+    expect(leftBy("visits-making").making).toBeUndefined();
+    await written();
+    expect(leftBy("visits-making").making).toBeUndefined();
+  });
+
+  it("opens the sound before the one its page froze on, which redo gives back, the files it opens kept", async () => {
+    const first = visit("visits-frozen");
+    await first.ready;
+    first.open(
+      { file: { name: "voice.wav", samples: struck() }, name: "voice.wav" },
+      "agent"
+    );
+    await written();
+    first.dispose();
+    freezeOn("visits-frozen", "audio('voice.wav')");
+
+    const second = visit("visits-frozen");
+    expect(second.frozen).toBe(true);
+    expect(second.document.text()).toBe("audio('a.wav')");
+    expect(second.opened.get().name).toBe("a.wav");
+    await second.ready;
+    expect(second.document.history.canUndo()).toBe(false);
+    second.document.history.redo();
+    expect(second.document.text()).toBe("audio('voice.wav')");
+    expect(second.opened.get().name).toBe("voice.wav");
+    expect((await second.run())?.duration).toBe(2);
+    second.dispose();
+
+    // Made to its end this time, it opens as it was left.
+    const third = visit("visits-frozen");
+    expect(third.frozen).toBe(false);
+    expect(third.document.text()).toBe("audio('voice.wav')");
+    third.dispose();
+  });
+
+  it("opens the sound as it was opened, then the page's own, where the page froze on what was made before", async () => {
+    const first = visit("visits-frozen-again");
+    await first.ready;
+    first.document.write("audio('a.wav')\n  .gain(-3)", {
+      name: "Gain",
+      source: "agent",
+    });
+    await first.run();
+    first.dispose();
+    freezeOn("visits-frozen-again", "audio('a.wav')\n  .gain(-3)");
+    const second = visit("visits-frozen-again");
+    expect(second.document.text()).toBe("audio('a.wav')");
+    second.dispose();
+
+    localStorage.setItem(
+      keyOf("visits-frozen-again"),
+      JSON.stringify({
+        making: { at: 0, script: "audio('endless.wav')" },
+        opened: { name: "Endless", script: "audio('endless.wav')" },
+        script: "audio('endless.wav')",
+      })
+    );
+    const third = visit("visits-frozen-again");
+    expect(third.frozen).toBe(true);
+    expect(third.document.text()).toBe("audio('a.wav')");
+    expect(third.opened.get().name).toBe("a.wav");
+    third.dispose();
+  });
+
+  it("takes a sound another page is making for no freeze", async () => {
+    const first = visit("visits-elsewhere");
+    await first.ready;
+    first.dispose();
+    freezeOn("visits-elsewhere", "audio('a.wav')\n  .gain(-3)", 500);
+    const second = visit("visits-elsewhere");
+    expect(second.frozen).toBe(false);
+    await second.ready;
+    await tick();
+    expect(second.document.text()).toBe("audio('a.wav')\n  .gain(-3)");
+    second.dispose();
+  });
+
   it("keeps nothing where it is not asked to", async () => {
     const before = localStorage.length;
     const sound = soundOf();
@@ -818,6 +1078,7 @@ describe("kept between visits", () => {
       );
       await written();
       expect(sound.unkept.get()).toEqual(["voice.wav"]);
+      await sound.run();
       sound.dispose();
       expect(visit("visits-full").document.text()).toBe("audio('voice.wav')");
     } finally {

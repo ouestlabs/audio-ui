@@ -491,7 +491,7 @@
       {
         "kind": "const",
         "name": "AUTO_EDIT",
-        "summary": "The one automatic edit: audio.js's auto, which measures the sound and builds its chain, a song's at −14 LUFS."
+        "summary": "The one automatic edit: audio.js's enhance, which measures the sound and builds its chain, a song's at −14 LUFS."
       },
       {
         "kind": "interface",

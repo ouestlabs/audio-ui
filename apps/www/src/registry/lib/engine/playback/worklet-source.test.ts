@@ -44,10 +44,8 @@ afterAll(() => {
 });
 
 describe("the shipped worklet", () => {
-  test("is bundled from the sources as they are, with the loader: run `bun run worklet:build` after changing them", async () => {
-    const [worklet, loader] = await Promise.all(
-      BUNDLES.map(({ entry }) => inputsHash(entry))
-    );
+  test("is bundled from the sources as they are, with the loader: run `bun run engine:worklet` after changing them", async () => {
+    const [worklet, loader] = await Promise.all(BUNDLES.map(inputsHash));
     expect(worklet).toBe(CLIP_PLAYER_WORKLET_INPUTS);
     expect(loader).toBe(RECORDING_LOADER_WORKER_INPUTS);
   });

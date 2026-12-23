@@ -2059,6 +2059,11 @@
     ],
     "exports": [
       {
+        "kind": "interface",
+        "name": "SlowStep",
+        "summary": "A step worth keeping past the page, as what follows the last one before it took over `SLOW` to make: all but its samples, for `Kept.adopt`."
+      },
+      {
         "kind": "const",
         "name": "isChain",
         "summary": "Whether a value of a script is a sound."
@@ -2117,6 +2122,11 @@
         "kind": "interface",
         "name": "ValuePlace",
         "summary": "Where a value stands in a script's text, with where each item of a list, and each value of an object by its key, stands."
+      },
+      {
+        "kind": "function",
+        "name": "adoptStep",
+        "summary": "Takes what a step came to at a visit before (an output's `slow`, its samples with it) as if this page had just made it: a script that has the step, on the same samples, is made from there."
       },
       {
         "kind": "function",
