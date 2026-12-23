@@ -2033,11 +2033,91 @@ function MakingLine({ sound }: { sound: Sound }) {
   );
 }
 
+/** How long a run takes before the status bar says how much of it is made, in milliseconds. */
+const MAKING_SAID = 1000;
+
+/** Whether the sound has been in the making for a while: a long repair, made as the page goes on. */
+function useLongMaking(sound: Sound | null) {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    if (!sound) {
+      return;
+    }
+    const { making } = sound;
+    let waiting: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      if (making.get() === null) {
+        clearTimeout(waiting);
+        waiting = undefined;
+        setLong(false);
+      } else {
+        waiting ??= setTimeout(() => setLong(true), MAKING_SAID);
+      }
+    };
+    look();
+    const stop = making.subscribe(look);
+    return () => {
+      clearTimeout(waiting);
+      stop();
+      setLong(false);
+    };
+  }, [sound]);
+  return long;
+}
+
+/** How much of the sound is made, and the way out of a long run: the last change undone, what plays left as it was. */
+function MakingFact({ sound }: { sound: Sound }) {
+  const said = useRef<HTMLSpanElement>(null);
+  const { history } = sound.document;
+  const undoable = useSyncExternalStore(
+    history.subscribe,
+    history.canUndo,
+    history.canUndo
+  );
+  const cancel = useCallback(() => {
+    history.undo("programmatic");
+  }, [history]);
+  useEffect(() => {
+    const { making } = sound;
+    const text = said.current?.firstChild as Text;
+    const draw = () => {
+      const part = making.get();
+      if (part !== null) {
+        text.data = `${Math.round(part * 100)}%`;
+      }
+    };
+    draw();
+    return making.subscribe(draw);
+  }, [sound]);
+  return (
+    <>
+      <span aria-hidden="true" className="font-mono tabular-nums" ref={said}>
+        0%
+      </span>
+      {undoable ? (
+        <Button
+          className="ml-1"
+          data-agent-hidden=""
+          onClick={cancel}
+          size="xs"
+          variant="outline"
+        >
+          Cancel
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
 /** How long typing pauses before the sound follows it, in milliseconds. */
 const TYPING_RUN = 300;
 
 /** What the status bar says when an edit cannot be made. */
 const UNMADE = "audio.js could not make the last edit: undo it";
+
+/** What the status bar says where the page froze at the last visit as it made the sound. */
+const FROZEN =
+  "The last change froze the page and was undone: redo to try it again";
 
 /** What the status bar says of a link that opens files the page has not. */
 const lackingFrom = (files: readonly string[]) =>
@@ -4027,6 +4107,8 @@ function StatusBar({
   view: Parameter;
 }) {
   const [readings, setReadings] = useState<SoundReadings | null>(null);
+  const making = useLongMaking(sound);
+  const said = making ? "Making the sound" : notice;
   const tips = useMemo(() => createTooltipController<readonly FactRow[]>(), []);
   const rate = audio?.duration
     ? Math.round((audio.channels[0]?.length ?? 0) / audio.duration)
@@ -4085,12 +4167,13 @@ function StatusBar({
   return (
     <div className="flex h-8 shrink-0 items-center gap-2 border-t px-1.5 text-muted-foreground text-xs">
       <div className="flex min-w-0 flex-1 items-center">
-        {readings && !notice ? (
+        {readings && !said ? (
           <LevelFact readings={readings} tips={tips} />
         ) : null}
         <p className="min-w-0 truncate px-1.5 font-mono" role="status">
-          {notice ?? ""}
+          {said ?? ""}
         </p>
+        {making && sound ? <MakingFact sound={sound} /> : null}
       </div>
       {audio && sound ? (
         <RateFact
@@ -4905,13 +4988,16 @@ export default function BlockAudioEditor() {
   const { dropped, dropping, left, over } = useFileDrop(picture, open);
   // Each tab's sound as it was last made, shown at once when its tab is shown again; what was asked of the tab before let go.
   const made = useRef(new WeakMap<Sound, Audio>());
-  const tabShown = useCallback((last: Audio | null) => {
-    setBefore(null);
-    setDifference(null);
-    setNotice(null);
-    setSelection(null);
-    setAudio(last);
-  }, []);
+  const tabShown = useCallback(
+    (last: Audio | null) => {
+      setBefore(null);
+      setDifference(null);
+      setNotice(sound?.frozen && !last ? FROZEN : null);
+      setSelection(null);
+      setAudio(last);
+    },
+    [sound]
+  );
   const unkept = useCallback((file: string) => {
     setNotice(`${file} could not be kept for the next visit`);
   }, []);
@@ -4954,7 +5040,7 @@ export default function BlockAudioEditor() {
         made.current.set(sound, samples);
         setAudio(samples);
         lacking.current = [];
-        setNotice((said) => (said === UNMADE ? null : said));
+        setNotice((said) => (said === UNMADE || said === FROZEN ? null : said));
       } else if (!byKeys && document.text() === text && document.read().ok) {
         // What was typed is said under the code; the sound made before it is heard meanwhile.
         setNotice(

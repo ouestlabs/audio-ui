@@ -1,3 +1,4 @@
+export type { SlowStep } from "./kept";
 export {
   isChain,
   readScript,
@@ -13,6 +14,7 @@ export {
   type ValuePlace,
 } from "./script";
 export {
+  adoptStep,
   differenceOf,
   loadAudio,
   outputOf,

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { tmpdir } from "node:os";
 import { createKept, stagesOf } from "./kept";
 import { readScript } from "./script";
@@ -390,7 +390,8 @@ describe("ScriptSound", () => {
 });
 
 describe("Kept.make", () => {
-  /** A step that prepares until it is told to end, as a declip does while its jobs are made: how many times it was asked to, and its end. */
+  const always = () => true;
+  /** A step that prepares until it is told to end, as a declip does while its jobs are made: how many times it was asked to, and its end; on a page that opens the tone, or on another (`page`), which keeps what it makes apart. */
   const longStep = async () => {
     const module = await import("audio");
     const { default: audio } = module;
@@ -408,39 +409,47 @@ describe("Kept.make", () => {
         }
       },
     });
-    const kept = createKept(module, createThreads().wait);
-    const root = await kept.open([...tone().channels], RATE);
-    kept.name(root);
-    return {
-      chain: (gain: number) => audio.from(root).run([name, {}]).gain(gain),
-      kept,
-      step,
+    const page = async () => {
+      const kept = createKept(module, createThreads().wait);
+      const [root, over] = await Promise.all(
+        [1, 0.5].map((seconds) => kept.open([...tone(seconds).channels], RATE))
+      );
+      return {
+        chain: (gain: number) =>
+          audio
+            .from(root)
+            .mix(audio.from(over), 0.5)
+            .run([name, {}])
+            .gain(gain),
+        kept,
+      };
     };
+    return { ...(await page()), page, step };
   };
-  const after = (ms: number) =>
+  /** Makes the clock say that ten seconds went by, till the test ends. */
+  const wait10 = () => {
+    const now = performance.now.bind(performance);
+    return spyOn(performance, "now").mockImplementation(() => now() + 10_000);
+  };
+  const pause = (ms: number) =>
     new Promise((resolve) => setTimeout(resolve, ms));
 
   test("goes on with a step being made when the script changes after it, and never makes it twice", async () => {
     const { chain, kept, step } = await longStep();
     let wanted = true;
     const first = kept.make(chain(0), [], () => wanted);
-    await after(20);
+    await pause(20);
     wanted = false;
     const parts: number[] = [];
-    const second = kept.make(
-      chain(-6),
-      [],
-      () => true,
-      (part) => parts.push(part)
-    );
+    const second = kept.make(chain(-6), [], always, (part) => parts.push(part));
     // Past the looks that give up what nothing wants.
-    await after(350);
+    await pause(350);
     expect(step.asked).toBe(1);
     step.end();
     const made = await second;
     expect(await first).toBeNull();
     expect(
-      peakOf(made?.channels[0] ?? new Float32Array(), 0, RATE)
+      peakOf(made?.channels[0] ?? new Float32Array(), 0, RATE / 2)
     ).toBeCloseTo(0.25, 1);
     expect(parts.at(-1)).toBe(1);
     expect(parts).toEqual(parts.toSorted((a, b) => a - b));
@@ -450,15 +459,56 @@ describe("Kept.make", () => {
     const { chain, kept, step } = await longStep();
     let wanted = true;
     const first = kept.make(chain(0), [], () => wanted);
-    await after(20);
+    await pause(20);
     wanted = false;
     // Given up while it is still being made.
     expect(await first).toBeNull();
-    const second = kept.make(chain(0), [], () => true);
-    await after(20);
+    const second = kept.make(chain(0), [], always);
+    await pause(20);
     expect(step.asked).toBe(2);
     step.end();
     expect((await second)?.channels[0]).toHaveLength(RATE);
+  });
+
+  test("says the last step that took long, which a page at another visit makes the chain from", async () => {
+    const { chain, kept, page, step } = await longStep();
+    const making = kept.make(chain(-6), [], always);
+    await pause(20);
+    const clock = wait10();
+    step.end();
+    const made = await making;
+    clock.mockRestore();
+    const { sound, ...slow } = made?.slow ?? {
+      key: "",
+      markers: [],
+      marks: "",
+      most: 0,
+      regions: [],
+      sound: null,
+    };
+    expect(slow.most).toBeGreaterThan(9000);
+    const channels = (await sound?.read()) as Float32Array[];
+    const { asked } = step;
+
+    const other = await page();
+    await other.kept.adopt({ ...slow, channels, sampleRate: RATE });
+    const again = await other.kept.make(other.chain(-12), [], always);
+    expect(step.asked).toBe(asked);
+    // The tone alone at first, 12 dB down, then the other over it.
+    const [left = new Float32Array()] = again?.channels ?? [];
+    expect(peakOf(left, 0, RATE / 2)).toBeCloseTo(0.125, 2);
+    expect(peakOf(left, RATE / 2, RATE)).toBeGreaterThan(0.2);
+    expect(again?.slow).toMatchObject(slow);
+    // It is said as long as the chain has it, made again or not.
+    const last = await other.kept.make(other.chain(-12), [], always);
+    expect(last?.slow?.key).toBe(slow.key);
+    expect(last?.slow?.sound).not.toBeNull();
+  });
+
+  test("says none of a chain made in a moment", async () => {
+    const { chain, kept, step } = await longStep();
+    step.end();
+    expect((await kept.make(chain(-6), [], always))?.slow).toBeUndefined();
   });
 });
 
@@ -468,7 +518,6 @@ describe("Kept.live", () => {
     const module = await import("audio");
     const kept = createKept(module, createThreads().wait);
     const root = await kept.open([...tone(seconds).channels], RATE);
-    kept.name(root);
     return { from: () => module.default.from(root), kept };
   };
   const always = () => true;

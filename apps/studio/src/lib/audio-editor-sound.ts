@@ -10,6 +10,7 @@ import { stereoCorrelation } from "@/lib/engine/analysis/stereo";
 import { decodeAudioChannels } from "@/lib/engine/files";
 import { createScrub, type ScrubMethod } from "@/lib/engine/scrub";
 import {
+  adoptStep,
   differenceOf,
   isChain,
   loadAudio,
@@ -17,6 +18,7 @@ import {
   readScript,
   renderScript,
   ScriptSound,
+  type SlowStep,
   type SoundChain,
   type SoundLevels,
   type SoundOutput,
@@ -600,6 +602,8 @@ export interface Sound {
   files: () => readonly string[];
   /** Plays the script as it is now where it plays, at once, as audio.js renders it just ahead of it, before it is made: a setting dragged is heard as it moves, a little after each change and always its last (`ScriptSound.follow`). Nothing for several sounds, or where a step ahead needs the whole sound: that is heard once it is made. */
   follow: () => void;
+  /** Whether the page froze at the last visit as it was making the sound, a step too long for it: the sound opens as it was before that change, which redo makes again. */
+  readonly frozen: boolean;
   /** The marks over the sound. */
   guides: Guides;
   /**
@@ -838,15 +842,35 @@ function namesIn(value: unknown, into = new Set<string>()): Set<string> {
 /** Where sounds are kept between visits: the page's storage holds each one's script, audio.js's store of sounds its files. */
 const VISITS = "audio-ui-audio-editor";
 
-/** What a sound kept between visits leaves for the next one. */
-interface Visit {
-  /** The files kept, by name, each with its sample rate. */
-  files: Record<string, number>;
-  /** The sound opened, which Before plays. */
+/** How often a page says it is still making its sound, in milliseconds. */
+const BEAT = 1000;
+/** How long after it last said so a page that was making its sound is taken to have frozen, in milliseconds: till then another page of the site may be making it. */
+const SILENT = 3000;
+
+/** A sound as a visit keeps it: what it was opened from, which Before plays, and its script. */
+interface KeptSound {
   opened: OpenedSound;
-  /** The script as the visit left it. */
   script: string;
 }
+
+/** What a sound kept between visits leaves for the next one, as the visit left it. */
+interface Visit extends KeptSound {
+  /** The files kept, by name, each with its sample rate. */
+  files: Record<string, number>;
+  /** The sound as it was last made to its end. */
+  made?: KeptSound;
+  /** The script the page was making, and when it last said so, by its clock: left there by a page that froze as it did. */
+  making?: { at: number; script: string };
+  /** The steps of that sound that took long, by the file that keeps what each came to: it is made again from there. */
+  steps?: Record<string, SlowStep & { sampleRate: number }>;
+}
+
+const isKept = <Kept extends Partial<KeptSound>>(
+  kept: Kept | null | undefined
+): kept is Kept & KeptSound =>
+  typeof kept?.script === "string" &&
+  typeof kept.opened?.name === "string" &&
+  typeof kept.opened.script === "string";
 
 /** Each name's store of files, one for the page: the sounds kept under one name share it. */
 const visitFiles = new Map<
@@ -866,12 +890,15 @@ function filesOf(name: string) {
 
 /** Lets go of what a sound kept between visits under `name` (`keepAs`): its script, and its files. */
 export async function forgetKept(name: string) {
+  const files = filesOf(name);
+  // What is still being kept under it finds the store gone, and keeps nothing.
+  visitFiles.delete(name);
   try {
     localStorage.removeItem(`${VISITS}:${name}`);
   } catch {
     // A page that keeps nothing has nothing to let go.
   }
-  const store = await filesOf(name);
+  const store = await files;
   await Promise.all((await store.keys()).map((file) => store.delete(file)));
 }
 
@@ -884,93 +911,254 @@ function lastVisit(key: string): Visit | null {
     const kept = JSON.parse(
       localStorage.getItem(key) ?? "null"
     ) as Partial<Visit> | null;
-    return typeof kept?.script === "string" &&
-      typeof kept.opened?.name === "string" &&
-      typeof kept.opened.script === "string"
-      ? { files: kept.files ?? {}, opened: kept.opened, script: kept.script }
+    return isKept(kept)
+      ? {
+          files: kept.files ?? {},
+          made: isKept(kept.made) ? kept.made : undefined,
+          making: kept.making,
+          opened: kept.opened,
+          script: kept.script,
+          steps: kept.steps,
+        }
       : null;
   } catch {
     return null;
   }
 }
 
+/** What a visit opens, from what the one before kept. */
+interface Opening {
+  /** Whether the page froze as it made the sound. */
+  frozen: boolean;
+  /** The sound to open: `null` for the page's own. */
+  resumed: KeptSound | null;
+  /** The sound as it was left, never made to its end, where another is opened before it. */
+  unmade: KeptSound | null;
+}
+
+/** The sound as the last visit left it; where that was never made to its end, the page left or frozen as it made it, the one before it: the last made, or the one opened. */
+function openingOf(kept: Visit | null): Opening {
+  if (!kept) {
+    return { frozen: false, resumed: null, unmade: null };
+  }
+  const { made, making, opened, script } = kept;
+  const frozen = making !== undefined && Date.now() - making.at > SILENT;
+  if (!frozen && made?.script === script) {
+    return { frozen, resumed: kept, unmade: null };
+  }
+  const avoided = frozen ? making.script : script;
+  const before =
+    [made, { opened, script: opened.script }].find(
+      (each) => each && each.script !== avoided
+    ) ?? null;
+  if (!(frozen || before)) {
+    return { frozen, resumed: kept, unmade: null };
+  }
+  return {
+    frozen,
+    resumed: before,
+    unmade: before?.script === script ? null : kept,
+  };
+}
+
 /**
  * What a sound keeps of itself between visits under `name`: its script and
- * the sound it was opened from in the page's storage, and the files it opens
- * by name in audio.js's store of sounds, the browser's own files where there
- * are any.
+ * the sound it was opened from in the page's storage, and, in audio.js's
+ * store of sounds, the browser's own files where there are any, the files it
+ * opens by name and what its long steps came to, so that the next visit makes
+ * it in a moment. A page that freezes as it makes the sound, a step too long
+ * for it, leaves that said: the next visit opens the sound before, and never
+ * freezes on the same step by itself.
  */
 function visitOf(name: string) {
   const key = `${VISITS}:${name}`;
-  const last = lastVisit(key);
-  let visit: Visit | null = last;
+  const kept = lastVisit(key);
+  let visit: Visit | null = kept && { ...kept, making: undefined };
+  const store = filesOf(name);
+  /** Whether what is kept under the name was let go of (`forgetKept`). */
+  const forgotten = () => visitFiles.get(name) !== store;
   const write = () => {
+    if (forgotten()) {
+      return;
+    }
     try {
       localStorage.setItem(key, JSON.stringify(visit));
     } catch {
       // A page that keeps nothing keeps the sound for the visit alone.
     }
   };
-  const store = filesOf(name);
+  /** The long steps of the sound as it was last made. */
+  let steps: NonNullable<SoundOutput["slow"]> = [];
+  let writing: Promise<unknown> = Promise.resolve();
+  /** Writes what those steps came to where it is not kept yet, and lets go of the steps the sound has no more. */
+  const writeSteps = async () => {
+    const files = await store;
+    const known = Object.entries(visit?.steps ?? {});
+    const now = await Promise.all(
+      steps.map(async ({ sound, ...step }) => {
+        const same = known.find(
+          ([, each]) => each.key === step.key && each.marks === step.marks
+        );
+        if (same || !sound) {
+          return same ?? null;
+        }
+        const file = crypto.randomUUID();
+        const { sampleRate } = sound;
+        return await files.set(file, sound).then(
+          () => [file, { ...step, sampleRate }] as const,
+          () => null
+        );
+      })
+    );
+    const next = Object.fromEntries(now.filter((each) => each !== null));
+    if (visit) {
+      visit = { ...visit, steps: next };
+      write();
+    }
+    const gone = forgotten()
+      ? Object.keys(next)
+      : known.map(([file]) => file).filter((file) => !(file in next));
+    await Promise.all(gone.map((file) => files.delete(file)));
+  };
   return {
+    ...openingOf(kept),
     /** Keeps the script, and the sound it was opened from. */
     keep: (opened: OpenedSound, script: string) => {
-      visit = { files: visit?.files ?? {}, opened, script };
+      visit = { ...visit, files: visit?.files ?? {}, opened, script };
       write();
     },
     /** Keeps a file by its name: `false` where the browser would not. */
     keepFile: async (file: string, { channels, sampleRate }: SoundSamples) => {
+      const files = await store;
       try {
-        await (await store).set(file, [...channels]);
+        await files.set(file, [...channels]);
       } catch {
         return false;
       }
-      if (visit) {
+      if (forgotten()) {
+        await files.delete(file);
+      } else if (visit) {
         visit = { ...visit, files: { ...visit.files, [file]: sampleRate } };
         write();
       }
       return true;
     },
-    /** The last visit's script and sound opened, `null` at the first. */
-    last,
-    /** The files the last visit kept that `texts` open, by name, each read whole; the others are let go. */
+    /** Keeps a sound as it was made to its end, and what its long steps came to. */
+    keepMade: (made: KeptSound, slow: typeof steps = []) => {
+      if (visit) {
+        visit = { ...visit, made };
+        write();
+      }
+      steps = slow;
+      writing = writing.then(writeSteps).catch(() => undefined);
+    },
+    /** The files the last visit kept that `texts` open, or the sound it left, by name, and its long steps, each read whole; the other files are let go. */
     restore: async (texts: readonly string[]) => {
-      const kept = await store;
-      const listed = Object.entries(last?.files ?? {});
-      const opens = (file: string) =>
-        texts.some((text) => text.includes(writeValue(file)));
-      const found = await Promise.all(
-        listed.map(async ([file, sampleRate]) => {
-          if (!opens(file)) {
-            await kept.delete(file);
-            return null;
-          }
-          const channels = await kept.get(file).catch(() => null);
-          return channels ? ([file, { channels, sampleRate }] as const) : null;
-        })
+      const files = await store;
+      const had = { ...kept?.files, ...kept?.steps };
+      const opening = kept
+        ? [...texts, kept.script, kept.opened.script]
+        : texts;
+      const listed = Object.entries(kept?.files ?? {}).filter(([file]) =>
+        opening.some((text) => text.includes(writeValue(file)))
       );
+      const long = Object.entries(kept?.steps ?? {});
+      const named = new Set([...listed, ...long].map(([file]) => file));
       // A file the visit does not list, one it never finished writing, is let go too.
-      const named = new Set(listed.map(([file]) => file));
       await Promise.all(
-        (await kept.keys())
+        (await files.keys())
           .filter((file) => !named.has(file))
-          .map((file) => kept.delete(file))
+          .map((file) => files.delete(file))
       );
-      const restored: Record<string, SoundSamples> = Object.fromEntries(
-        found.filter((each) => each !== null)
+      const samples = new Map(
+        await Promise.all(
+          [...named].map(
+            async (file) =>
+              [file, await files.get(file).catch(() => null)] as const
+          )
+        )
       );
+      const left = <Kept>(each: Record<string, Kept> = {}) =>
+        Object.fromEntries(
+          Object.entries(each).filter(
+            ([file]) => samples.get(file) || !(file in had)
+          )
+        );
       if (visit) {
         visit = {
           ...visit,
-          files: Object.fromEntries(
-            Object.entries(visit.files).filter(
-              ([file]) => !named.has(file) || file in restored
-            )
-          ),
+          files: left(visit.files),
+          steps: left(visit.steps),
         };
         write();
       }
-      return restored;
+      return {
+        files: Object.fromEntries(
+          listed.flatMap(([file, sampleRate]) => {
+            const channels = samples.get(file);
+            return channels ? [[file, { channels, sampleRate }]] : [];
+          })
+        ) as Record<string, SoundSamples>,
+        steps: long.flatMap(([file, step]) => {
+          const channels = samples.get(file);
+          return channels ? [{ ...step, channels }] : [];
+        }),
+      };
+    },
+    /** Says which script the page is making, `null` for none. */
+    tellMaking: (script: string | null) => {
+      if (visit) {
+        visit = {
+          ...visit,
+          making: script === null ? undefined : { at: Date.now(), script },
+        };
+        write();
+      }
+    },
+  };
+}
+
+/** Says in a visit that the page is making its sound, as `text` writes it, for as long as a run does, again every second, while the page is seen: one hidden, or left, has not frozen. */
+function createWatch(
+  { tellMaking }: ReturnType<typeof visitOf>,
+  text: () => string
+) {
+  let runs = 0;
+  let beating: ReturnType<typeof setInterval> | undefined;
+  let over = false;
+  const page = globalThis.document as Document | undefined;
+  const tell = () =>
+    tellMaking(runs > 0 && page?.visibilityState !== "hidden" ? text() : null);
+  const stop = () => {
+    clearInterval(beating);
+    beating = undefined;
+    page?.removeEventListener("visibilitychange", tell);
+  };
+  return {
+    /** A run begins, a turn of the page's loop later: what a page writes just as it freezes may be lost. */
+    begin: async () => {
+      runs += 1;
+      if (!(beating || over)) {
+        beating = setInterval(tell, BEAT);
+        page?.addEventListener("visibilitychange", tell);
+        tell();
+      }
+      await new Promise((resolve) => setTimeout(resolve));
+    },
+    /** The sound is let go of: whatever still runs says nothing more. */
+    dispose: () => {
+      over = true;
+      if (beating) {
+        stop();
+        tellMaking(null);
+      }
+    },
+    end: () => {
+      runs -= 1;
+      if (runs === 0 && beating) {
+        stop();
+        tellMaking(null);
+      }
     },
   };
 }
@@ -1224,20 +1412,37 @@ export function createSound({
   sources: () => Record<string, SoundSamples>;
 }): Sound {
   const visit = keepAs === undefined ? null : visitOf(keepAs);
+  const { frozen = false, resumed = null, unmade = null } = visit ?? {};
   const document = createScriptDocument({
     selection,
-    text: visit?.last?.script ?? script,
+    text: resumed?.script ?? script,
   });
   const cues = createCues();
   document.history.track(cues);
-  const opened = createOpened(visit?.last?.opened ?? { name: title, script });
+  const opened = createOpened(resumed?.opened ?? { name: title, script });
   document.history.track(opened);
+  if (unmade) {
+    // What the last visit left, taken back: redo makes it.
+    const origin = { reason: "open", source: "programmatic" as const };
+    document.history.batch(() => {
+      opened.set(unmade.opened, origin);
+      return document.write(unmade.script, {
+        name: frozen ? "The change that froze the page" : "The last change",
+        source: "programmatic",
+      });
+    });
+    document.history.undo();
+  }
   /** Keeps what the visit has come to: the script, and the sound it was opened from. */
   const keepVisit = () => visit?.keep(opened.get(), document.text());
-  keepVisit();
+  if (frozen || !unmade) {
+    // What was left stays kept till it is made again, but for what froze the page.
+    keepVisit();
+  }
   const keeping = visit
     ? [document.subscribe(keepVisit), opened.subscribe(keepVisit)]
     : [];
+  const watch = visit && createWatch(visit, document.text);
   /** The files that could not be kept for the next visit. */
   let unkept: readonly string[] = [];
   const unkeptListeners = new Set<() => void>();
@@ -1282,10 +1487,15 @@ export function createSound({
     await new Promise((resolve) => setTimeout(resolve, 0));
     const restored = await visit
       ?.restore([document.text(), opened.get().script])
-      .catch(() => ({}));
+      .catch(() => null);
     const fromPage = sourcesOf();
     pageFiles = new Set(Object.keys(fromPage));
-    Object.assign(sources, restored, fromPage);
+    Object.assign(sources, restored?.files, fromPage);
+    await Promise.all(
+      (restored?.steps ?? []).map((step) =>
+        adoptStep(step).catch(() => undefined)
+      )
+    );
   })();
   /** The sounds of the script as it reads now: none while it does not read. */
   const soundsNow = () => {
@@ -1421,10 +1631,8 @@ export function createSound({
     show(rows ? rows.markers : markersOf(output, steps));
     return now;
   };
-  const run = async () => {
-    // A script is made once the files it opens are there.
-    await filled;
-    // The script as it is heard: up to the step shown.
+  /** Makes the script as it is heard: up to the step shown. */
+  const makeHeard = async () => {
     const text = document.heard();
     asked = text;
     const sounds = heardSounds(text);
@@ -1436,7 +1644,21 @@ export function createSound({
     if (asked === text) {
       refused = output ? "" : sound.error;
     }
-    return output && shownOf(output, sounds, text);
+    const made = output && (await shownOf(output, sounds, text));
+    if (made && text === document.text()) {
+      visit?.keepMade({ opened: opened.get(), script: text }, output.slow);
+    }
+    return made;
+  };
+  const run = async () => {
+    // A script is made once the files it opens are there.
+    await filled;
+    await watch?.begin();
+    try {
+      return await makeHeard();
+    } finally {
+      watch?.end();
+    }
   };
   const voice = createScrub({ context });
   let method: ScrubMethod | null = "hybrid";
@@ -1886,6 +2108,14 @@ export function createSound({
     }
   };
   const ready = filled.then(run);
+  if (unmade && !frozen) {
+    // The sound before shows at once; what was left is made over it, a change to undo, unless another was made meanwhile.
+    const { entries, redo } = document.history;
+    const { length } = entries();
+    ready
+      .then(() => entries().length === length && redo())
+      .catch(() => undefined);
+  }
   const openSound: Sound["open"] = (
     { file, name: called, script: given },
     source = "programmatic"
@@ -2029,6 +2259,7 @@ export function createSound({
     },
     cues,
     follow,
+    frozen,
     making: {
       get: () => sound.making,
       subscribe: (listener) => {
@@ -2046,6 +2277,7 @@ export function createSound({
       recorder.stop();
       drafted.dispose();
       sound.dispose();
+      watch?.dispose();
     },
     document,
     editTrack: (name) => {

@@ -113,9 +113,10 @@ export async function inputsHash({
   return hasher.digest("hex");
 }
 
-/** An entry, bundled and minified. */
+/** An entry, bundled and minified, with none of what a package keeps for Node: it runs in a page. */
 async function bundle(entry: string): Promise<string> {
   const result = await Bun.build({
+    define: { process: "undefined" },
     entrypoints: [entry],
     format: "esm",
     minify: true,

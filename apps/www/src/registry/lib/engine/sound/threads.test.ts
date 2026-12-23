@@ -43,8 +43,13 @@ const heard = (thread: Worker) => {
   thread.addEventListener("message", ({ data }) => answers.push(data));
   return answers;
 };
+/** The first thing a thread says to audio.js. */
+const answerOf = (thread: Worker) =>
+  new Promise<Answer>((resolve) => {
+    thread.addEventListener("message", ({ data }) => resolve(data));
+  });
 const wanted = { calls: 1, going: () => true, told: () => undefined };
-const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 afterEach(() => {
   started.length = 0;
@@ -73,17 +78,23 @@ describe("the jobs' worker", () => {
       { at: 0, r: "ar" as const },
       { at: 1024, r: 0.02 },
     ];
-    const { make } = createThreads();
-    const thread = make();
-    const answer = new Promise<Answer>((resolve) => {
-      thread.addEventListener("message", ({ data }) => resolve(data));
-    });
+    const thread = createThreads().make();
+    const answer = answerOf(thread);
     thread.postMessage({ id: 1, mod: "@audio/denoise-declip", shared });
     thread.postMessage({ at: 0, id: 1, jobs });
     const { error, out } = await answer;
-    thread.terminate?.();
     expect(error).toBeUndefined();
     expect(out).toEqual(jobs.map((job) => solve(shared, job)));
+  });
+
+  test("refuses the jobs of a module it does not hold", async () => {
+    const thread = createThreads().make();
+    const answer = answerOf(thread);
+    thread.postMessage({ id: 1, mod: "@audio/another", shared: {} });
+    thread.postMessage({ at: 0, id: 1, jobs: [{ at: 0, r: 0 }] });
+    const { error, out } = await answer;
+    expect(error).toBeDefined();
+    expect(out).toBeUndefined();
   });
 });
 
@@ -122,9 +133,9 @@ describe("createThreads", () => {
     for (let batch = 0; batch < 8; batch += 1) {
       started[0]?.answer();
     }
-    await after(120);
+    await pause(120);
     first?.postMessage({ done: true, id: 1 });
-    await after(120);
+    await pause(120);
     made.resolve();
     await waiting;
     expect(parts[0]).toBeCloseTo(0.25);
@@ -142,7 +153,7 @@ describe("createThreads", () => {
     });
     thread.postMessage({ id: 1, shared: {} });
     thread.postMessage({ id: 2, shared: {} });
-    await after(250);
+    await pause(250);
     expect(started[0]?.stopped).toBe(false);
     going = false;
     expect(await waiting).toBeNull();
@@ -151,7 +162,7 @@ describe("createThreads", () => {
     expect(answers.every(({ error }) => error)).toBe(true);
     // The sound given up came to its jobs late: they are not made.
     thread.postMessage({ id: 3, shared: {} });
-    await after(0);
+    await pause(0);
     expect(started).toHaveLength(1);
     expect(answers.at(-1)).toMatchObject({ id: 3 });
   });
