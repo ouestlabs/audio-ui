@@ -9,6 +9,9 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { Pad } from "@/registry/primitives/pad/react/index.tsx";
+import { Piano } from "@/registry/primitives/piano/react/index.tsx";
+import type { Note } from "@/registry/primitives/piano-roll/edits.ts";
+import { PianoRoll } from "@/registry/primitives/piano-roll/react/index.tsx";
 import { Plot } from "@/registry/primitives/plot/react/index.tsx";
 import { createSource } from "@/registry/primitives/primitive.ts";
 import { Sequencer } from "@/registry/primitives/sequencer/react/index.tsx";
@@ -134,6 +137,74 @@ function HeldPlot() {
   );
 }
 
+const drawNote = (note: Note) =>
+  counted(
+    `note ${note.id}`,
+    <PianoRoll.Note note={note}>
+      <PianoRoll.NoteHandle edge="start" note={note} />
+      <PianoRoll.NoteHandle edge="end" note={note} />
+    </PianoRoll.Note>
+  );
+const drawBar = (note: Note) =>
+  counted(
+    `bar ${note.id}`,
+    <PianoRoll.Velocity aria-label={`Velocity ${note.id}`} note={note} />
+  );
+const drawRow = (pitch: number) =>
+  counted(`row ${pitch}`, <PianoRoll.Row pitch={pitch} />);
+
+/** What a roll holds, made once: what renders a part then is its own state. */
+const ROLL = [
+  counted(
+    "grid",
+    <PianoRoll.Grid>
+      <PianoRoll.Rows>{drawRow}</PianoRoll.Rows>
+      <PianoRoll.Notes>{drawNote}</PianoRoll.Notes>
+      {counted("marquee", <PianoRoll.Marquee />)}
+    </PianoRoll.Grid>
+  ),
+  counted(
+    "lane",
+    <PianoRoll.VelocityLane>
+      <PianoRoll.Notes>{drawBar}</PianoRoll.Notes>
+    </PianoRoll.VelocityLane>
+  ),
+];
+
+/** A roll 100 units long over four pitches, whose notes and selection the app holds. */
+function HeldRoll() {
+  const [notes, setNotes] = useState<readonly Note[]>([
+    { id: "a", length: 20, pitch: 61, start: 10 },
+    { id: "b", length: 10, pitch: 63, start: 50 },
+    { id: "c", length: 10, pitch: 60, start: 80 },
+  ]);
+  const [selection, setSelection] = useState<readonly (number | string)[]>([]);
+  return (
+    <PianoRoll.Root
+      duration={100}
+      maxPitch={63}
+      minPitch={60}
+      onSelectionChange={setSelection}
+      onValueChange={setNotes}
+      selection={[...selection]}
+      snapStep={1}
+      value={notes}
+    >
+      {ROLL}
+    </PianoRoll.Root>
+  );
+}
+
+/** The keys of a piano, made once. */
+const KEYS = [60, 61, 62, 63].map((pitch) =>
+  counted(
+    String(pitch),
+    <Piano.Key pitch={pitch}>
+      <Piano.Label />
+    </Piano.Key>
+  )
+);
+
 async function mount(node: ReactNode) {
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
@@ -142,6 +213,7 @@ async function mount(node: ReactNode) {
   });
   return {
     container,
+    render: (next: ReactNode) => act(() => root.render(next)),
     unmount: () => {
       act(() => root.unmount());
       container.remove();
@@ -246,6 +318,32 @@ describe("a press renders the parts it changes", () => {
     }
   });
 
+  test("in a piano whose sounding keys the app lights: none, each writes that it sounds", async () => {
+    const { container, render, unmount } = await mount(null);
+    const light = (activeNotes: number[]) => {
+      renders.clear();
+      render(
+        <Piano.Root activeNotes={activeNotes} maxPitch={63} minPitch={60}>
+          {KEYS}
+        </Piano.Root>
+      );
+      return [
+        [...container.querySelectorAll("button")].map((el) =>
+          el.hasAttribute("data-selected")
+        ),
+        rendered(),
+      ];
+    };
+    try {
+      light([]);
+      expect(light([61])).toEqual([[false, true, false, false], []]);
+      expect(light([60, 63])).toEqual([[true, false, false, true], []]);
+      expect(light([])).toEqual([[false, false, false, false], []]);
+    } finally {
+      unmount();
+    }
+  });
+
   test("in pads: the pad struck and the one the tab stop leaves", async () => {
     const values = ["a", "b", "c", "d"];
     const { container, unmount } = await mount(
@@ -277,6 +375,53 @@ describe("a press renders the parts it changes", () => {
 });
 
 describe("a drag renders the part it moves", () => {
+  test("in a roll whose notes the app holds: that note and its bar, whatever else is there", async () => {
+    const { container, unmount } = await mount(<HeldRoll />);
+    const grid = container.querySelector(
+      '[data-slot="piano-roll-grid"]'
+    ) as HTMLElement;
+    mockRect(grid, { bottom: 40, height: 40, right: 100, width: 100 });
+    const note = container.querySelector('[data-note="a"]') as HTMLElement;
+    /** Drags the note to `clientX`, and returns what rendered for it. */
+    const dragTo = async (clientX: number) => {
+      renders.clear();
+      await act(async () => {
+        pointer(note, "pointermove", { clientX, clientY: 25, pointerId: 1 });
+        // The frame a drag reports its moves on.
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+      return [note.style.getPropertyValue("--timeline-offset"), ...rendered()];
+    };
+    // The drag looks for what to scroll under the pointer, which happy-dom does not say.
+    const hits = document.elementsFromPoint;
+    document.elementsFromPoint = () => [];
+    try {
+      renders.clear();
+      await act(() =>
+        pointer(note, "pointerdown", { clientX: 15, clientY: 25, pointerId: 1 })
+      );
+      // Taken, it is selected, and its row sounds.
+      expect(rendered()).toEqual(["bar a", "grid", "lane", "note a", "row 61"]);
+      expect(await dragTo(25)).toEqual([
+        "20",
+        "bar a",
+        "grid",
+        "lane",
+        "note a",
+      ]);
+      expect(await dragTo(35)).toEqual([
+        "30",
+        "bar a",
+        "grid",
+        "lane",
+        "note a",
+      ]);
+    } finally {
+      unmount();
+      document.elementsFromPoint = hits;
+    }
+  });
+
   test("in a plot whose handles the app holds: that handle, once a move", async () => {
     const { container, unmount } = await mount(<HeldPlot />);
     const root = container.querySelector('[data-slot="plot"]') as HTMLElement;
