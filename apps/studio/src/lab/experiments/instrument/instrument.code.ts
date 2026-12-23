@@ -140,7 +140,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { ChoiceMenu } from "@/components/audio-ui/choice-menu";
 import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import { InstrumentPanel } from "@/components/audio-ui/instrument-panel";
-import { ParameterField } from "@/components/audio-ui/parameter-field/react";
+import { ParameterField } from "@/components/audio-ui/parameter-field";
 import { Piano } from "@/components/audio-ui/piano";
 import { Toggle } from "@/components/ui/toggle";
 ${modelImportsOf(settings)}
@@ -193,17 +193,20 @@ import "@/components/audio-ui/envelope/web";
 import "@/components/audio-ui/fader/web";
 import "@/components/audio-ui/knob/web";
 import "@/components/audio-ui/meter/web";
+import "@/components/audio-ui/parameter-field/element";
 import "@/components/audio-ui/piano/web";
 import "@/components/audio-ui/plot/web";
 import "@/components/audio-ui/xypad/web";
 import { createAgent } from "@ui-sdk/web/agent";
-import { parameterField } from "@/components/audio-ui/parameter-field/web";
 ${modelImportsOf(settings, ["filterResponse", "RESPONSE_AXES", "sectionsOf"])}
 import { bindEnvelope, bindParameter, bindToggle, bindTrigger, bindXY } from "@/lib/models/web";
 
 ${headOf(settings)}
-const octaveField = parameterField("Octave");
-const velocityField = parameterField("Velocity");
+const [octaveField, velocityField] = ["Octave", "Velocity"].map((label) => {
+  const field = document.createElement("audio-ui-parameter-field");
+  field.setAttribute("label", label);
+  return field;
+});
 document.querySelector(".bar").append(octaveField, velocityField);
 bindParameter(octaveField, octave, "field");
 bindParameter(velocityField, velocity, "field");

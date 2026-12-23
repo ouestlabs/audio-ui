@@ -1125,11 +1125,8 @@ describe.each([
 
   it("keeps the keys typed in a field: the octave typed plays nothing", async () => {
     await open();
-    const control = document.querySelector(
-      '[data-slot="number-input-control"]'
-    );
-    const field = (
-      control?.localName === "input" ? control : control?.querySelector("input")
+    const field = document.querySelector(
+      '[data-part="parameter-field"] input'
     ) as HTMLInputElement;
     field.focus();
     await computerKey("keydown", "KeyA", field);
@@ -1603,13 +1600,11 @@ describe.each([
       });
     };
 
-    /** The field of the bar named `name`: its input, inside ui-sdk's element on the web. */
+    /** The field of the bar named `name`: its input. */
     const fieldOf = (name: string) => {
-      const named = document.querySelector<HTMLElement>(
-        `[data-slot="number-input-control"][aria-label="${name}"], [data-slot="number-input-control"] [aria-label="${name}"]`
+      const field = document.querySelector(
+        `[data-part="parameter-field"] input[aria-label="${name}"]`
       );
-      const field =
-        named?.localName === "input" ? named : named?.querySelector("input");
       if (!(field instanceof HTMLInputElement)) {
         throw new Error(`No field ${name}.`);
       }
@@ -1829,8 +1824,8 @@ describe.each([
       });
       expect(velocity.value).toBe("90");
       const name = velocity
-        .closest('[data-slot="number-input"]')
-        ?.querySelector<HTMLElement>('[data-slot="number-input-scrub-area"]');
+        .closest('[data-part="parameter-field"]')
+        ?.querySelector<HTMLElement>('[data-part="parameter-field-label"]');
       await act(async () => {
         name?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
         await wait(50);
