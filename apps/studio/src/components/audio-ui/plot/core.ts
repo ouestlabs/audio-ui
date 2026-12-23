@@ -7,6 +7,7 @@ import {
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
+  selects,
 } from "@ui-sdk/core";
 import {
   clamp,
@@ -83,7 +84,7 @@ function createGestures<Data>(context: {
 }
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
-const hiddenInput = {
+const HIDDEN_INPUT = css({
   position: "absolute",
   inset: 0,
   width: "100%",
@@ -95,7 +96,7 @@ const hiddenInput = {
   overflow: "hidden",
   "clip-path": "inset(50%)",
   "white-space": "nowrap",
-};
+});
 
 /**
  * The plot: a surface with two axes (a range and a scale each, linear or
@@ -132,6 +133,12 @@ export interface PlotAxis {
   max: number;
   min: number;
   scale: NumberScale;
+}
+
+/** The plot's two axes. */
+export interface PlotAxes {
+  x: PlotAxis;
+  y: PlotAxis;
 }
 
 /** A logarithmic axis needs a positive `min`; below that it spreads values evenly. */
@@ -195,15 +202,21 @@ function curvePath(
   return `M ${points.join(" L ")}`;
 }
 
+/** The line a function was last drawn to, with the axes and samples it was drawn over. */
+interface DrawnCurve {
+  /** A short name for the line, which its part carries. */
+  name: string;
+  path: string;
+  samples: number;
+  x: PlotAxis;
+  y: PlotAxis;
+}
+
 /**
- * The line each function was last drawn to, with the axes and samples it was
- * drawn over: a curve whose function did not change is not sampled again,
- * and an area and a line drawn from one function sample it once.
+ * The line of each function: a curve whose function did not change is not
+ * sampled again, and an area and a line drawn from one function sample it once.
  */
-const drawnCurves = new WeakMap<
-  (x: number) => number,
-  { path: string; samples: number; x: PlotAxis; y: PlotAxis }
->();
+const drawnCurves = new WeakMap<(x: number) => number, DrawnCurve>();
 
 const sameAxis = (a: PlotAxis, b: PlotAxis) =>
   a.min === b.min && a.max === b.max && a.scale === b.scale;
@@ -335,10 +348,15 @@ export interface HandleCommitDetails {
 }
 
 export interface PlotState {
-  axes: { x: PlotAxis; y: PlotAxis };
+  /** How many times each handle changed, by its name: what the parts of that handle hear, and no other part. */
+  changes: Readonly<Record<string, number>>;
   disabled: boolean;
-  /** Counts the changes a handle made, so the parts read them again. */
-  version: number;
+  maxX: number;
+  maxY: number;
+  minX: number;
+  minY: number;
+  scaleX: NumberScale;
+  scaleY: NumberScale;
 }
 
 /** What a part reads of the plot. */
@@ -466,6 +484,8 @@ export interface HandleProps extends PartProps {
 
 /** The props of a handle's input for one axis. */
 export interface HandleInputProps extends PartProps {
+  /** The axes its handle moves along, taken from the handle around it. */
+  axis?: PlotHandleAxis;
   /** Names the input. Defaults to the handle's `aria-label`, then "X" or "Y". */
   getAriaLabel?: (axis: "x" | "y") => string | undefined;
   /** Returns the input's `aria-valuetext`, from its value. */
@@ -560,24 +580,25 @@ export interface PlotPrimitive {
   };
 }
 
-const axesOf = (options: PlotPrimitiveOptions) => ({
-  x: {
-    max: options.maxX ?? 1,
-    min: options.minX ?? 0,
-    scale: options.scaleX ?? "linear",
-  },
-  y: {
-    max: options.maxY ?? 1,
-    min: options.minY ?? 0,
-    scale: options.scaleY ?? "linear",
-  },
+/** The plot's axes, from what its state holds of them. */
+export const axesOf = (state: PlotState): PlotAxes => ({
+  x: { max: state.maxX, min: state.minX, scale: state.scaleX },
+  y: { max: state.maxY, min: state.minY, scale: state.scaleY },
 });
 
-const stateOf = (options: PlotPrimitiveOptions): PlotState => ({
-  axes: axesOf(options),
+/** What the options give the state, one key for each: an app that renders the plot again with the same ones changes none, and no part draws again. */
+const optionsState = (options: PlotPrimitiveOptions) => ({
   disabled: options.disabled ?? false,
-  version: 0,
+  maxX: options.maxX ?? 1,
+  maxY: options.maxY ?? 1,
+  minX: options.minX ?? 0,
+  minY: options.minY ?? 0,
+  scaleX: options.scaleX ?? ("linear" as const),
+  scaleY: options.scaleY ?? ("linear" as const),
 });
+
+/** What a part that is no handle's hears of the handles' changes: none. */
+const NOT_A_HANDLE = { changes: [] } as const;
 
 const publicState = (state: PlotState): PlotPublicState => ({
   disabled: state.disabled,
@@ -597,7 +618,7 @@ const fingerprint = (drawn: string) => {
 };
 
 /** The box every drawing part is: an `<svg>` stretched over the plot, hidden from the pointer. */
-const DRAWING_STYLE = {
+const DRAWING = {
   height: "100%",
   inset: "0",
   overflow: "visible",
@@ -605,19 +626,22 @@ const DRAWING_STYLE = {
   position: "absolute",
   width: "100%",
 };
+const DRAWING_STYLE = css(DRAWING);
+/** The box of a drawing redrawn every frame, on a layer of its own: a frame repaints it alone, not the graph under it. */
+const LIVE_DRAWING_STYLE = css({ ...DRAWING, "will-change": "transform" });
+/** A box over the whole plot, hidden from the pointer. */
+const OVERLAY_STYLE = css({
+  inset: "0",
+  "pointer-events": "none",
+  position: "absolute",
+});
 
 const drawingAttrs = (state: PlotState) => ({
   "aria-hidden": "true",
   "data-disabled": state.disabled ? "" : undefined,
   preserveAspectRatio: "none",
-  style: css(DRAWING_STYLE),
+  style: DRAWING_STYLE,
   viewBox: "0 0 1 1",
-});
-
-/** A drawing redrawn every frame, on a layer of its own: a frame repaints it alone, not the graph under it. */
-const liveDrawingAttrs = (state: PlotState) => ({
-  ...drawingAttrs(state),
-  style: css({ ...DRAWING_STYLE, "will-change": "transform" }),
 });
 
 const percent = (value: number) =>
@@ -634,14 +658,14 @@ function paintPath(el: HTMLElement, d: string) {
   }
 }
 
-const placement = (point: PlotPoint, axes: PlotState["axes"]) => ({
+const placement = (point: PlotPoint, axes: PlotAxes) => ({
   left: percent(positionOn(axes.x, point.x)),
   top: percent(1 - positionOn(axes.y, point.y)),
 });
 
 /** A line at `value` along one axis, across the whole other. */
 export const lineOf = (
-  axes: PlotState["axes"],
+  axes: PlotAxes,
   axis: "x" | "y",
   value: number
 ): Omit<LineState, "disabled"> => {
@@ -654,7 +678,7 @@ export const lineOf = (
 
 /** A band from `from` to `to` along one axis, across the whole other. */
 export const bandOf = (
-  axes: PlotState["axes"],
+  axes: PlotAxes,
   axis: "x" | "y",
   from: number,
   to: number
@@ -684,30 +708,38 @@ export const ticksOf = (
   }));
 };
 
-/** The path of a curve, in the 1 by 1 box with y going up: what a `curve` part draws. A function is sampled again only once it is another one, or the axes change. */
-export const curveOf = (
-  axes: PlotState["axes"],
+/** The line of a function over the axes, sampled again only once it is another function, or the axes change. */
+const drawnCurve = (
+  { x, y }: PlotAxes,
   fn: (x: number) => number,
-  samples = 256,
-  fillTo?: number
+  samples = 256
 ) => {
   const last = drawnCurves.get(fn);
   if (
     last &&
     last.samples === samples &&
-    sameAxis(last.x, axes.x) &&
-    sameAxis(last.y, axes.y)
+    sameAxis(last.x, x) &&
+    sameAxis(last.y, y)
   ) {
-    return closed(last.path, axes.y, fillTo);
+    return last;
   }
-  const path = curvePath(fn, axes.x, axes.y, samples);
-  drawnCurves.set(fn, { path, samples, x: axes.x, y: axes.y });
-  return closed(path, axes.y, fillTo);
+  const path = curvePath(fn, x, y, samples);
+  const drawn: DrawnCurve = { name: fingerprint(path), path, samples, x, y };
+  drawnCurves.set(fn, drawn);
+  return drawn;
 };
+
+/** The path of a curve, in the 1 by 1 box with y going up: what a `curve` part draws. */
+export const curveOf = (
+  axes: PlotAxes,
+  fn: (x: number) => number,
+  samples?: number,
+  fillTo?: number
+) => closed(drawnCurve(axes, fn, samples).path, axes.y, fillTo);
 
 /** The path of a trace of `values`: what a `trace` part draws. */
 export const traceOf = (
-  axes: PlotState["axes"],
+  axes: PlotAxes,
   values: ArrayLike<number>,
   scale: { fillTo?: number; max?: number; min?: number } = {}
 ) =>
@@ -757,10 +789,7 @@ interface HandleGesture {
 interface HandleRecord {
   dragging: boolean;
   gestures: ReturnType<typeof createGestures<HandleGesture>>;
-  /** The value as the gesture under way left it: a controlled value that lags behind must not pull the handle back mid-drag. */
-  latest: PlotPoint | null;
-  /** The props of the handle's newest render. */
-  props: HandleProps;
+  name: string;
   /** Held by the handle, unless its `value` is given. */
   uncontrolled: PlotPoint | undefined;
 }
@@ -786,63 +815,67 @@ export const plot: PlotPrimitive = definePrimitive({
       }
       return rect;
     };
-    const notify = () => context.store.set({ version: state().version + 1 });
+    const axes = () => axesOf(state());
+    /** Has the parts of a handle that changed read it again, and no other part. */
+    const notify = ({ name }: HandleRecord) => {
+      const { changes } = state();
+      context.store.set({
+        changes: { ...changes, [name]: (changes[name] ?? 0) + 1 },
+      });
+    };
 
-    /** The handle of that name, told the props of its newest render. */
-    const recordOf = (props: HandleProps | HandleInputProps) => {
-      const name = String(props.handle);
+    /** What the plot keeps of the handle of that name. */
+    const recordOf = (name: string) => {
       let record = records.get(name);
       if (!record) {
         record = {
           dragging: false,
           gestures: createGestures<HandleGesture>(context),
-          latest: null,
-          props: props as HandleProps,
+          name,
           uncontrolled: undefined,
         };
         records.set(name, record);
-      } else if ("value" in props || "axis" in props) {
-        // The props take over again on every render of the handle itself.
-        record.props = props as HandleProps;
-        record.latest = null;
       }
       return record;
     };
-    const byName = (name: string) => recordOf({ handle: name });
+    /** The props the handle was last drawn with, or is being drawn with: an input inside it reads them as it is drawn too. */
+    const propsOf = ({ name }: HandleRecord): HandleProps =>
+      context.props<HandleProps>("handle", name) ?? { handle: name };
 
     const moves = (record: HandleRecord, along: "x" | "y") => {
-      const axis = record.props.axis ?? "both";
+      const axis = propsOf(record).axis ?? "both";
       return axis === "both" || axis === along;
     };
     const disabledOf = (record: HandleRecord) =>
-      state().disabled || Boolean(record.props.disabled);
+      state().disabled || Boolean(propsOf(record).disabled);
     const clampPoint = (value: PlotPoint): PlotPoint => {
-      const { axes } = state();
+      const { x, y } = axes();
       return {
-        x: valueOn(axes.x, positionOn(axes.x, value.x)),
-        y: valueOn(axes.y, positionOn(axes.y, value.y)),
+        x: valueOn(x, positionOn(x, value.x)),
+        y: valueOn(y, positionOn(y, value.y)),
       };
     };
     const positionOf = (point: PlotPoint): PlotPoint => {
-      const { axes } = state();
-      return { x: positionOn(axes.x, point.x), y: positionOn(axes.y, point.y) };
+      const { x, y } = axes();
+      return { x: positionOn(x, point.x), y: positionOn(y, point.y) };
     };
     const defaultPoint = (record: HandleRecord): PlotPoint => {
-      const { axes } = state();
+      const { x, y } = axes();
       return (
-        record.props.defaultValue ?? {
-          x: valueOn(axes.x, 0.5),
-          y: valueOn(axes.y, 0.5),
+        propsOf(record).defaultValue ?? {
+          x: valueOn(x, 0.5),
+          y: valueOn(y, 0.5),
         }
       );
     };
     /** The value the props or the handle hold: what a view shows. */
     const held = (record: HandleRecord) =>
       clampPoint(
-        record.props.value ?? record.uncontrolled ?? defaultPoint(record)
+        propsOf(record).value ?? record.uncontrolled ?? defaultPoint(record)
       );
-    /** The value as the gesture under way left it. */
-    const current = (record: HandleRecord) => record.latest ?? held(record);
+    /** The value as the drag under way left it, which an app that gives it back late must not pull back; without one, the value held. */
+    const current = (record: HandleRecord) =>
+      record.gestures.active()?.value ?? held(record);
 
     /**
      * Clamps and proposes a value; keeps it unless refused, and returns the
@@ -862,17 +895,16 @@ export const plot: PlotPrimitive = definePrimitive({
       }
       const canceled = dispatch(context, "onValueChange", clamped, {
         event,
-        handle: String(record.props.handle),
+        handle: record.name,
         reason,
       });
       if (canceled) {
         return null;
       }
-      record.latest = clamped;
-      if (record.props.value === undefined) {
+      if (propsOf(record).value === undefined) {
         record.uncontrolled = clamped;
       }
-      notify();
+      notify(record);
       return clamped;
     };
     const commit = (
@@ -883,7 +915,7 @@ export const plot: PlotPrimitive = definePrimitive({
     ) =>
       dispatch(context, "onValueCommit", value, {
         event,
-        handle: String(record.props.handle),
+        handle: record.name,
         reason,
       });
 
@@ -894,13 +926,13 @@ export const plot: PlotPrimitive = definePrimitive({
       reason: string,
       event: Event
     ) => {
-      const { axes } = state();
+      const { x, y } = axes();
       const now = current(record);
       return change(
         record,
         {
-          x: moves(record, "x") ? valueOn(axes.x, position.x) : now.x,
-          y: moves(record, "y") ? valueOn(axes.y, position.y) : now.y,
+          x: moves(record, "x") ? valueOn(x, position.x) : now.x,
+          y: moves(record, "y") ? valueOn(y, position.y) : now.y,
         },
         reason,
         event
@@ -924,7 +956,7 @@ export const plot: PlotPrimitive = definePrimitive({
       end: PointerEvent
     ) => {
       record.dragging = false;
-      notify();
+      notify(record);
       if (gesture.changed) {
         commit(record, gesture.value ?? current(record), "drag", end);
       }
@@ -934,21 +966,20 @@ export const plot: PlotPrimitive = definePrimitive({
       cursor: createWritable<PlotPoint | null>(null),
       handles: () => [...records.keys()],
       handleView: (now: PlotState, props: HandleProps | HandleInputProps) => {
-        const record = recordOf(props);
+        const record = recordOf(String(props.handle));
+        const { axis = "both", disabled } = propsOf(record);
         const value = held(record);
+        const { x, y } = axesOf(now);
         return {
-          axis: record.props.axis ?? "both",
-          disabled: now.disabled || Boolean(record.props.disabled),
+          axis,
+          disabled: now.disabled || Boolean(disabled),
           dragging: record.dragging,
-          position: {
-            x: positionOn(now.axes.x, value.x),
-            y: positionOn(now.axes.y, value.y),
-          },
+          position: { x: positionOn(x, value.x), y: positionOn(y, value.y) },
           value,
         };
       },
       keyDown: (name: string, event: KeyboardEvent) => {
-        const record = byName(name);
+        const record = recordOf(name);
         if (disabledOf(record)) {
           return false;
         }
@@ -981,7 +1012,7 @@ export const plot: PlotPrimitive = definePrimitive({
       },
       measure,
       press: (name: string, event: PointerEvent, element: HTMLElement) => {
-        const record = byName(name);
+        const record = recordOf(name);
         if (
           disabledOf(record) ||
           event.button !== 0 ||
@@ -1005,7 +1036,7 @@ export const plot: PlotPrimitive = definePrimitive({
           value: null,
         };
         record.dragging = true;
-        notify();
+        notify(record);
         record.gestures.start(element, event, gesture, {
           onEnd: (end) => finish(record, gesture, end),
           onMove: (move) => {
@@ -1039,10 +1070,10 @@ export const plot: PlotPrimitive = definePrimitive({
         });
       },
       reset: (name: string, event?: Event) =>
-        reset(byName(name), event ?? new Event("reset")),
+        reset(recordOf(name), event ?? new Event("reset")),
       root,
       setValue: (name: string, x: number, y: number, event?: Event) => {
-        const record = byName(name);
+        const record = recordOf(name);
         if (disabledOf(record)) {
           return;
         }
@@ -1067,7 +1098,7 @@ export const plot: PlotPrimitive = definePrimitive({
         position: number,
         event: Event
       ) => {
-        const record = byName(name);
+        const record = recordOf(name);
         const at = positionOf(current(record));
         const applied = moveTo(
           record,
@@ -1109,7 +1140,7 @@ export const plot: PlotPrimitive = definePrimitive({
             max: "1",
             min: "0",
             step: "any",
-            style: css(hiddenInput),
+            style: HIDDEN_INPUT,
             // Only the first input is in the tab order.
             tabindex: along === "x" || view.axis === "y" ? undefined : "-1",
             type: "range",
@@ -1131,19 +1162,24 @@ export const plot: PlotPrimitive = definePrimitive({
           },
         },
         props: {
+          // Taking a prop of the handle around it is what has an input drawn again with that handle.
+          axis: { from: "handle", kind: "string" },
           getAriaLabel: "value",
           getAriaValueText: "value",
           handle: "key",
         },
+        selects: selects({ changes: ({ props }) => [String(props.handle)] }),
       });
 
+    // A plot holds several of each part it draws, a line over its area or a dot for each voice: a part is known by its id, so each has one.
     return {
       band: slot<{ axis: "x" | "y"; from: number; to: number }, BandState>({
         attrs: drawingAttrs,
-        props: { axis: "string", from: "number", to: "number" },
+        props: { axis: "string", from: "number", id: "id", to: "number" },
+        selects: selects(NOT_A_HANDLE),
         state: (state: PlotState, { props }) => ({
           ...publicState(state),
-          ...bandOf(state.axes, props.axis, props.from, props.to),
+          ...bandOf(axesOf(state), props.axis, props.from, props.to),
         }),
       }),
       curve: slot<
@@ -1154,16 +1190,15 @@ export const plot: PlotPrimitive = definePrimitive({
           ...drawingAttrs(state),
           "data-fill": props.fillTo === undefined ? undefined : "",
           "data-fn": props.fn
-            ? fingerprint(
-                curveOf(state.axes, props.fn, props.samples, props.fillTo)
-              )
+            ? `${drawnCurve(axesOf(state), props.fn, props.samples).name}${props.fillTo === undefined ? "" : `:${props.fillTo}`}`
             : undefined,
         }),
-        props: { fillTo: "number", fn: "value", samples: "number" },
+        props: { fillTo: "number", fn: "value", id: "id", samples: "number" },
+        selects: selects(NOT_A_HANDLE),
         state: (state: PlotState, { props }) => ({
           ...publicState(state),
           d: props.fn
-            ? curveOf(state.axes, props.fn, props.samples, props.fillTo)
+            ? curveOf(axesOf(state), props.fn, props.samples, props.fillTo)
             : "",
         }),
       }),
@@ -1171,11 +1206,7 @@ export const plot: PlotPrimitive = definePrimitive({
         attrs: (state: PlotState) => ({
           "aria-hidden": "true",
           "data-disabled": state.disabled ? "" : undefined,
-          style: css({
-            inset: "0",
-            "pointer-events": "none",
-            position: "absolute",
-          }),
+          style: OVERLAY_STYLE,
         }),
         // Follows the pointer over the plot, in the DOM: no render for a pointer that moves.
         bind: (el, part) => {
@@ -1191,7 +1222,7 @@ export const plot: PlotPrimitive = definePrimitive({
               if (!box) {
                 return;
               }
-              const { axes } = part.store.get();
+              const axes = axesOf(part.store.get());
               const across = clamp(
                 (event.clientX - box.left) / box.width,
                 0,
@@ -1232,6 +1263,7 @@ export const plot: PlotPrimitive = definePrimitive({
             detach();
           };
         },
+        selects: selects(NOT_A_HANDLE),
         state: (state: PlotState) => publicState(state),
       }),
       "cursor-readout": slot<{ format: (value: PlotPoint) => string }>({
@@ -1258,6 +1290,7 @@ export const plot: PlotPrimitive = definePrimitive({
           };
         },
         props: { format: "value" },
+        selects: selects(NOT_A_HANDLE),
       }),
       dot: slot<
         { source?: PlotSource<PlotPoint>; value?: PlotPoint },
@@ -1265,12 +1298,12 @@ export const plot: PlotPrimitive = definePrimitive({
       >({
         attrs: (state: PlotState, { props }) => {
           const point = props.source?.getSnapshot() ??
-            props.value ?? { x: state.axes.x.min, y: state.axes.y.min };
+            props.value ?? { x: state.minX, y: state.minY };
           return {
             "aria-hidden": "true",
             "data-disabled": state.disabled ? "" : undefined,
             style: css({
-              ...placement(point, state.axes),
+              ...placement(point, axesOf(state)),
               "pointer-events": "none",
               position: "absolute",
               translate: "-50% -50%",
@@ -1286,39 +1319,43 @@ export const plot: PlotPrimitive = definePrimitive({
             return;
           }
           const paint = () => {
-            const next = placement(source.getSnapshot(), part.store.get().axes);
+            const next = placement(
+              source.getSnapshot(),
+              axesOf(part.store.get())
+            );
             el.style.left = next.left;
             el.style.top = next.top;
           };
           paint();
           return source.subscribe(paint);
         },
-        props: { source: "value", value: "value" },
+        props: { id: "id", source: "value", value: "value" },
+        selects: selects(NOT_A_HANDLE),
         state: (state: PlotState) => publicState(state),
       }),
       grid: slot<{ x?: GridAxis; y?: GridAxis }, GridState>({
-        attrs: (state: PlotState, { props }) => ({
-          "aria-hidden": "true",
-          "data-disabled": state.disabled ? "" : undefined,
-          // Changes when the ticks or their labels do, so a part draws them again.
-          "data-ticks": fingerprint(
-            JSON.stringify([
-              ticksOf(state.axes.x, props.x),
-              ticksOf(state.axes.y, props.y),
-            ])
-          ),
-          style: css({
-            inset: "0",
-            "pointer-events": "none",
-            position: "absolute",
-          }),
-        }),
+        attrs: (state: PlotState, { props }) => {
+          const { x, y } = axesOf(state);
+          return {
+            "aria-hidden": "true",
+            "data-disabled": state.disabled ? "" : undefined,
+            // Changes when the ticks or their labels do, so a part draws them again.
+            "data-ticks": fingerprint(
+              JSON.stringify([ticksOf(x, props.x), ticksOf(y, props.y)])
+            ),
+            style: OVERLAY_STYLE,
+          };
+        },
         props: { x: "value", y: "value" },
-        state: (state: PlotState, { props }) => ({
-          ...publicState(state),
-          columns: ticksOf(state.axes.x, props.x),
-          rows: ticksOf(state.axes.y, props.y),
-        }),
+        selects: selects(NOT_A_HANDLE),
+        state: (state: PlotState, { props }) => {
+          const { x, y } = axesOf(state);
+          return {
+            ...publicState(state),
+            columns: ticksOf(x, props.x),
+            rows: ticksOf(y, props.y),
+          };
+        },
       }),
       handle: slot<HandleProps, HandleState>({
         attrs: (state: PlotState, { api, props }) => {
@@ -1365,6 +1402,7 @@ export const plot: PlotPrimitive = definePrimitive({
           handle: "key",
           value: "value",
         },
+        selects: selects({ changes: ({ props }) => [String(props.handle)] }),
         state: (state: PlotState, { api, props }) => {
           const view = api.handleView(state, props);
           return {
@@ -1378,29 +1416,34 @@ export const plot: PlotPrimitive = definePrimitive({
       "input-y": handleInput("y"),
       line: slot<{ axis: "x" | "y"; value: number }, LineState>({
         attrs: drawingAttrs,
-        props: { axis: "string", value: "number" },
+        props: { axis: "string", id: "id", value: "number" },
+        selects: selects(NOT_A_HANDLE),
         state: (state: PlotState, { props }) => ({
           ...publicState(state),
-          ...lineOf(state.axes, props.axis, props.value),
+          ...lineOf(axesOf(state), props.axis, props.value),
         }),
       }),
       mark: slot<
         { axis: "x" | "y"; value: number },
         PlotPublicState & { axis: "x" | "y" }
       >({
-        attrs: (state: PlotState, { props }) => ({
-          "aria-hidden": "true",
-          "data-axis": props.axis,
-          "data-disabled": state.disabled ? "" : undefined,
-          style: css({
-            ...(props.axis === "x"
-              ? { left: percent(positionOn(state.axes.x, props.value)) }
-              : { top: percent(1 - positionOn(state.axes.y, props.value)) }),
-            "pointer-events": "none",
-            position: "absolute",
-          }),
-        }),
-        props: { axis: "string", value: "number" },
+        attrs: (state: PlotState, { props }) => {
+          const { x, y } = axesOf(state);
+          return {
+            "aria-hidden": "true",
+            "data-axis": props.axis,
+            "data-disabled": state.disabled ? "" : undefined,
+            style: css({
+              ...(props.axis === "x"
+                ? { left: percent(positionOn(x, props.value)) }
+                : { top: percent(1 - positionOn(y, props.value)) }),
+              "pointer-events": "none",
+              position: "absolute",
+            }),
+          };
+        },
+        props: { axis: "string", id: "id", value: "number" },
+        selects: selects(NOT_A_HANDLE),
         state: (state: PlotState, { props }) => ({
           ...publicState(state),
           axis: props.axis,
@@ -1432,6 +1475,7 @@ export const plot: PlotPrimitive = definePrimitive({
             part.api.root.el = undefined;
           };
         },
+        selects: selects(NOT_A_HANDLE),
         state: (state: PlotState) => publicState(state),
       }),
       trace: slot<
@@ -1446,8 +1490,9 @@ export const plot: PlotPrimitive = definePrimitive({
       >({
         // An area, filled to `fillTo`, says so: a sheet tells it from the line by it.
         attrs: (state: PlotState, { props }) => ({
-          ...liveDrawingAttrs(state),
+          ...drawingAttrs(state),
           "data-fill": props.fillTo === undefined ? undefined : "",
+          style: LIVE_DRAWING_STYLE,
         }),
         // A live trace is drawn straight onto its path, frame by frame.
         bind: (el, part) => {
@@ -1458,31 +1503,35 @@ export const plot: PlotPrimitive = definePrimitive({
           const paint = () =>
             paintPath(
               el,
-              traceOf(part.store.get().axes, source.getSnapshot(), part.props)
+              traceOf(
+                axesOf(part.store.get()),
+                source.getSnapshot(),
+                part.props
+              )
             );
           paint();
           return source.subscribe(paint);
         },
         props: {
           fillTo: "number",
-          // Each trace its own: a part is known by its id, and two traces of a plot, a line over its area, are two.
           id: "id",
           max: "number",
           min: "number",
           source: "value",
         },
+        selects: selects(NOT_A_HANDLE),
         state: (state: PlotState, { props }) => ({
           ...publicState(state),
           d: props.source
-            ? traceOf(state.axes, props.source.getSnapshot(), props)
+            ? traceOf(axesOf(state), props.source.getSnapshot(), props)
             : "",
         }),
       }),
     };
   },
-  state: stateOf,
-  sync: (options: PlotPrimitiveOptions) => {
-    const { version: _version, ...held } = stateOf(options);
-    return held;
-  },
+  state: (options: PlotPrimitiveOptions): PlotState => ({
+    ...optionsState(options),
+    changes: {},
+  }),
+  sync: optionsState,
 });

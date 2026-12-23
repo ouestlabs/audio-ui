@@ -88,11 +88,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/piano-roll-react
 ```
 
-It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
-
-```bash component
-npx shadcn@latest add @audio-ui/primitives-css
-```
+It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports.
 
 </TabsContent>
 
@@ -214,17 +210,9 @@ Import it once, and it registers the `audio-ui-piano-roll` tags.
 
 </FrameworkTabs>
 
-### 4. The styles
-
-Optional, and the same for every framework: the anatomy of the primitives, drawn flat and square, in the look of the UI SDK docs. It reads the tokens of the UI SDK stylesheet (`--ui-*`) when the page has it, and falls back to its own. Every rule is in the `ui-sdk` layer, so a rule of yours outside the layer wins.
-
-<ItemFiles name="primitives-css" />
-
-Import it once.
-
 <ForFrameworks only="react">
 
-### 5. The styled component
+### 4. The styled component
 
 Optional: size variants and theme styles over the primitive.
 
@@ -234,7 +222,7 @@ Optional: size variants and theme styles over the primitive.
 
 <ForFrameworks only="vue svelte web">
 
-### 5. The styles
+### 4. The styles
 
 Optional: the piano roll as the registry draws it in React, with no classes and no Tailwind. Its look is one sheet of plain CSS on the adapter's own parts, a sheet for each style (`nova`, `vega`, `maia`, `lyra`, `mira`, `luma`, `rhea`, `sera`): compose the parts as the example above does, and the sheet draws them. The layout is yours: give the grid its height, and lay the keys and the velocity lane out beside it. The keys and the grid take `data-size` (`sm`, `default` or `lg`), and a key's label `data-octave` on a C, which names its octave. The piano roll follows your theme: the skins dress controls and displays, not editors.
 
@@ -257,7 +245,7 @@ Both are served at `https://www.audio-ui.dev/css/`.
 
 <ForFrameworks only="vue svelte web">
 
-### 6. The styled component
+### 5. The styled component
 
 Optional: the piano roll as the registry draws it in React, in the same classes: a Tailwind project needs nothing more.
 
@@ -697,7 +685,8 @@ An agent of the UI SDK (`createAgent`) reads the roll as one control, its notes 
 
 ### States to style from
 
-- On the Root and every part: `data-mode`, `data-editing` while a pointer edits, `data-gesture` for the gesture going on (`move`, `copy`, `resize`, `draw`, `paint`, `marquee`, `velocity`, `deviation`, `chance`, `levels` or `stretch`), `data-folded`, `data-disabled`; on the Root `data-has-selection`.
+- On the Root and every part: `data-mode`, `data-folded`, `data-disabled`.
+- On the Root: `data-has-selection`, `data-editing` while a pointer edits, and `data-gesture` for the gesture going on (`move`, `copy`, `resize`, `draw`, `paint`, `marquee`, `velocity`, `deviation`, `chance`, `levels` or `stretch`). A part's class reads them from the Root: `in-data-editing:cursor-grabbing`, `in-data-[gesture=copy]:opacity-60`.
 - On a note and its parts: `data-selected`, `data-muted`, `data-note` for its id. A note sets `--piano-roll-velocity` and `--piano-roll-chance`, a bar `--piano-roll-level` and `--piano-roll-deviation`, for what you draw inside them.
 - On a row: `data-color` (`black` or `white`), `data-in-scale`, `data-out-of-scale`, `data-scale-root`, `data-octave`, `data-selected` while its pitch sounds, and `data-pitch`.
 - On a lane's resize handle: `data-resizing` while a pointer drags it.

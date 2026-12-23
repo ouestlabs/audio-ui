@@ -45,6 +45,7 @@ import {
   type TimelineSnapshot,
   type TimelineZoomChangeEventDetails,
 } from "./position";
+import { changesOf, readsIts, readsNone } from "./reads";
 import {
   createRegionController,
   type RegionController,
@@ -274,8 +275,8 @@ export interface TimelineState {
   duration: number;
   /** The latest snapshot on every step. Live: a zoom writes the lanes' scale straight to them, and no part renders for it. */
   frame: TimelineSnapshot;
-  /** Counts the changes a track's or mark's controller made, so the parts read them again. */
-  parts: number;
+  /** How many changes the controller of each track, mark, region and clip made, by its name (`changesOf`): its own parts read it again, and no other's. */
+  parts: Readonly<Record<string, number>>;
   position: number;
   /** The stretch the viewport shows, in units: the whole timeline until it is laid out. */
   range: TimelineWindow;
@@ -285,6 +286,7 @@ export interface TimelineState {
   source: PositionSource | undefined;
   tempi: readonly TimelineTempoChange[];
   tempo: number;
+  /** The snapshot the parts last rendered: a zoom or a position since is in `frame`. */
   view: TimelineSnapshot;
   zoom: number | null;
 }
@@ -569,7 +571,8 @@ export const timeline: TimelinePrimitive = definePrimitive({
       "zoomBack",
     ],
   },
-  live: ["frame", "range", "camera"],
+  // What moves at every frame of a gesture or of playback: the parts follow it in the DOM, and none renders for it.
+  live: ["camera", "frame", "position", "range", "zoom"],
   api: (context) => {
     const options = () => context.options() as TimelinePrimitiveOptions;
     const controller: TimelineController = createTimelineController({
@@ -579,7 +582,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     });
     const change = createChange(context);
 
-    // The parts render from the snapshot: it is set only when it differs, so a zoom that several things report is one change to them.
+    // The parts render from the snapshot: it is set only when what they draw from it differs. A step of a zoom and a move of the position are theirs to follow with no render.
     const publish = () => {
       const next = controller.getSnapshot();
       const held = context.store.get().view;
@@ -587,7 +590,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
         next.disabled !== held.disabled ||
         next.duration !== held.duration ||
         next.fitted !== held.fitted ||
-        next.position !== held.position ||
         next.scrubbing !== held.scrubbing;
       context.store.set(drawn ? { frame: next, view: next } : { frame: next });
     };
@@ -714,7 +716,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     let toldZoom = lastZoom;
     context.onDestroy(
       context.store.subscribe(() => {
-        const { zoom } = context.store.get().view;
+        const { zoom } = context.store.get().frame;
         if (zoom === toldZoom) {
           return;
         }
@@ -731,8 +733,12 @@ export const timeline: TimelinePrimitive = definePrimitive({
     const trackProps = new Map<string, TrackProps>();
     const markControllers = new Map<string, RegionController>();
     const markPress = new Map<string, { moved: boolean; x: number }>();
-    const bump = () =>
-      context.store.set({ parts: context.store.get().parts + 1 });
+    const bump = (name: string) => {
+      const { parts } = context.store.get();
+      context.store.set({
+        parts: { ...parts, [name]: (parts[name] ?? 0) + 1 },
+      });
+    };
 
     // ---- the window shown
 
@@ -971,7 +977,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           mark.setOptions(rangeOptions);
         } else {
           mark = createRegionController(rangeOptions);
-          mark.subscribe(bump);
+          mark.subscribe(() => bump(changesOf("mark", name)));
           markControllers.set(name, mark);
         }
         return mark;
@@ -1020,7 +1026,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             trackProps.has(name) &&
             trackProps.get(name)?.height !== props.height
           ) {
-            queueMicrotask(bump);
+            queueMicrotask(() => bump(changesOf("track", name)));
           }
           trackProps.set(name, props);
         }
@@ -1031,7 +1037,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           }
         } else {
           track = createTrackController(trackOptions);
-          track.subscribe(bump);
+          track.subscribe(() => bump(changesOf("track", name)));
           trackControllers.set(name, track);
         }
         return track;
@@ -1221,6 +1227,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         },
         // An id of its own for each lane: parts that share their props share one element.
         props: { id: "id", seekable: "boolean", selects: "boolean" },
+        selects: readsNone,
         state: (state: TimelineState) => publicState(state),
       }),
       mark: slot<MarkProps, MarkPublicState>({
@@ -1289,6 +1296,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           step: "number",
           value: "number",
         },
+        selects: readsIts("mark"),
         state: (state: TimelineState, { api, props }) => ({
           ...publicState(state),
           dragging: props.movable
@@ -1356,6 +1364,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
         },
         // An id of its own for each: parts that share their props share one element.
         props: { everyFrame: "boolean", id: "id" },
+        selects: readsNone,
         state: (state: TimelineState) => publicState(state),
       }),
       root: slot<object, TimelinePublicState>({
@@ -1397,6 +1406,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             offZoom();
           };
         },
+        selects: readsNone,
         state: (state: TimelineState) => publicState(state),
       }),
       // The lane that moves the position: a press jumps to the pointer and a drag scrubs.
@@ -1441,6 +1451,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             api.controller.pressRuler(event, el, el);
           },
         },
+        selects: readsNone,
         state: (state: TimelineState) => publicState(state),
       }),
       "ruler-input": slot<{ getAriaValueText?: DescribePosition }>({
@@ -1487,6 +1498,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           },
         },
         props: { getAriaValueText: "value" },
+        selects: readsNone,
       }),
       // One track of the arrangement: a row holding a header beside a lane.
       track: slot<TrackProps, TrackPublicState>({
@@ -1519,6 +1531,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           step: "number",
           track: "key",
         },
+        selects: readsIts("track"),
         state: (state: TimelineState, { api, props }) => ({
           ...publicState(state),
           resizing: trackView(api, props).resizing,
@@ -1536,6 +1549,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             "z-index": "var(--timeline-track-header-z, 20)",
           }),
         }),
+        selects: readsNone,
         state: (state: TimelineState) => ({
           ...publicState(state),
           resizing: false,
@@ -1563,6 +1577,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           },
         },
         props: { track: "key" },
+        selects: readsIts("track"),
         state: (state: TimelineState, { api, props }) => ({
           ...publicState(state),
           resizing: trackView(api, props).resizing,
@@ -1594,6 +1609,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
           },
         },
         props: { track: "key" },
+        selects: readsIts("track"),
       }),
       // The scrolling window onto the timeline: Cmd/Ctrl + wheel zooms around the pointer.
       viewport: slot<object, TimelinePublicState>({
@@ -1779,6 +1795,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
             api.scrollerTo.current = null;
           };
         },
+        selects: readsNone,
         state: (state: TimelineState) => publicState(state),
       }),
     };
@@ -1788,7 +1805,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     return {
       duration: options.duration ?? 1,
       frame: view,
-      parts: 0,
+      parts: {},
       position: view.position,
       camera: { x: 0, y: 0, zoom: 1 },
       range: [0, options.duration ?? 1],

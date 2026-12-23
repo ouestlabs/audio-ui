@@ -55,13 +55,10 @@ plotSuite("custom elements", async (tree: PlotTree) => {
       `<audio-ui-plot-mark ${attributes(tree.mark)}></audio-ui-plot-mark>`
     );
   }
-  if (tree.dot) {
-    parts.push(
-      `<audio-ui-plot-dot ${attributes(tree.dot)}></audio-ui-plot-dot>`
-    );
+  for (const dot of tree.dots ?? []) {
+    parts.push(`<audio-ui-plot-dot ${attributes(dot)}></audio-ui-plot-dot>`);
   }
-  if (tree.handle) {
-    const { label, ...handle } = tree.handle;
+  for (const { label, ...handle } of tree.handles ?? []) {
     parts.push(
       `<audio-ui-plot-handle ${attributes(handle)} ${label ? `aria-label="${label}"` : ""}></audio-ui-plot-handle>`
     );
@@ -83,9 +80,14 @@ plotSuite("custom elements", async (tree: PlotTree) => {
   if (trace && tree.trace) {
     trace.source = tree.trace.source;
   }
-  const dot = find("audio-ui-plot-dot");
-  if (dot && tree.dot?.source) {
-    dot.source = tree.dot.source;
+  const dots = container.querySelectorAll<
+    HTMLElement & Record<string, unknown>
+  >("audio-ui-plot-dot");
+  for (const [index, dot] of dots.entries()) {
+    const source = tree.dots?.[index]?.source;
+    if (source) {
+      dot.source = source;
+    }
   }
   const grid = find("audio-ui-plot-grid");
   if (grid && tree.grid) {
@@ -125,6 +127,14 @@ plotSuite("custom elements", async (tree: PlotTree) => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     },
     container,
+    move: (handles) => {
+      const elements = container.querySelectorAll<
+        HTMLElement & Record<string, unknown>
+      >("audio-ui-plot-handle");
+      for (const [index, element] of elements.entries()) {
+        element.value = handles[index]?.value;
+      }
+    },
     unmount: () => container.remove(),
   };
 });

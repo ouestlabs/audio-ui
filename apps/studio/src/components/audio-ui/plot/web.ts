@@ -1,8 +1,10 @@
 import { createParts } from "@ui-sdk/web";
 import {
+  axesOf,
   bandOf,
   curveOf,
   lineOf,
+  type PlotAxes,
   type PlotState,
   plot,
   ticksOf,
@@ -54,7 +56,7 @@ function shapeIn(
 /** Makes the lines and labels of a grid inside its part, from the ticks it was given. */
 function drawGrid(
   part: Element & { x?: unknown; y?: unknown },
-  axes: PlotState["axes"]
+  axes: PlotAxes
 ) {
   const columns = ticksOf(axes.x, part.x as never);
   const rows = ticksOf(axes.y, part.y as never);
@@ -111,8 +113,6 @@ function drawGrid(
     part.appendChild(label);
   }
 }
-
-type PlotAxes = PlotState["axes"];
 
 /** The curves and traces: a path each, from a function or a live source. */
 function paintPaths(el: HTMLElement, axes: PlotAxes) {
@@ -181,7 +181,7 @@ function drawParts(
   }
 ) {
   const paint = () => {
-    const { axes } = instance.get() as PlotState;
+    const axes = axesOf(instance.get() as PlotState);
     paintPaths(el, axes);
     paintMarks(el, axes);
     for (const grid of el.querySelectorAll("audio-ui-plot-grid")) {
@@ -191,7 +191,14 @@ function drawParts(
   paint();
   queueMicrotask(paint);
   // A curve given a new function, a part written later: both change the DOM or the part's `data-fn`.
-  const observer = new MutationObserver(paint);
+  const observer = new MutationObserver((records) => {
+    // The inputs of a handle that moves change their value too, and draw nothing.
+    if (
+      records.some(({ target }) => (target as Element).localName !== "input")
+    ) {
+      paint();
+    }
+  });
   observer.observe(el, {
     attributeFilter: [
       "data-fn",
@@ -206,7 +213,15 @@ function drawParts(
     childList: true,
     subtree: true,
   });
-  const unsubscribe = instance.subscribe(paint);
+  let { changes: moved } = instance.get() as PlotState;
+  const unsubscribe = instance.subscribe(() => {
+    const { changes } = instance.get() as PlotState;
+    // A handle that moved changes nothing they draw.
+    if (changes === moved) {
+      paint();
+    }
+    moved = changes;
+  });
   return () => {
     observer.disconnect();
     unsubscribe();
@@ -321,6 +336,8 @@ export const parts = createParts(plot, {
     tag: "audio-ui-plot-grid",
   },
   handle: {
+    // A handle is known by its name, as in the frameworks: its `value` would name it otherwise.
+    context: (el) => ({ id: el.getAttribute("handle") ?? undefined }),
     display: "block",
     kinds: { defaultValue: jsonAttribute, value: jsonAttribute },
     render: renderHandle,

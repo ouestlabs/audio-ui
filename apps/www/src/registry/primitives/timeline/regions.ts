@@ -14,6 +14,7 @@ import type {
   TimelineState,
 } from "./core";
 import { laneOf, placedOver } from "./layout";
+import { changesOf, readsIts } from "./reads";
 import {
   createRegionController,
   type RegionController,
@@ -137,7 +138,7 @@ export function createRegionApi(
     largeStep: number;
     step: number;
   },
-  bump: () => void
+  bump: (name: string) => void
 ): RegionApi {
   const controllers = new Map<string, RegionController>();
   const regionProps = new Map<string, RegionProps>();
@@ -153,7 +154,7 @@ export function createRegionApi(
     if (controller && owner && provisional.has(name)) {
       provisional.delete(name);
       controller = undefined;
-      queueMicrotask(bump);
+      queueMicrotask(() => bump(changesOf("region", name)));
     }
     if (controller) {
       if (owner) {
@@ -161,12 +162,12 @@ export function createRegionApi(
         controller.setOptions(options);
         // What the region was given changes what its other parts show, its handles' inputs: they draw it again, as a view that draws only the part given new props would leave them as they were.
         if (controller.getSnapshot() !== before) {
-          queueMicrotask(bump);
+          queueMicrotask(() => bump(changesOf("region", name)));
         }
       }
     } else {
       controller = createRegionController(options);
-      controller.subscribe(bump);
+      controller.subscribe(() => bump(changesOf("region", name)));
       controllers.set(name, controller);
       if (!owner) {
         provisional.add(name);
@@ -291,6 +292,7 @@ export function regionSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
       }),
       on: { pointerdown: press(kind) },
       props: { region: "key" },
+      selects: readsIts("region"),
       state: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: RegionRef }
@@ -354,10 +356,11 @@ export function regionSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
         },
       },
       props: { getAriaValueText: "value", region: "key" },
+      selects: readsIts("region"),
     });
 
   return {
-    region: slot({
+    region: slot<RegionProps, RegionPublicState>({
       attrs: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: RegionProps }
@@ -422,6 +425,7 @@ export function regionSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
         region: "key",
         value: "value",
       },
+      selects: readsIts("region"),
       state: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: RegionProps }
@@ -487,6 +491,7 @@ export function regionSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
         },
       },
       props: { getAriaValueText: "value", region: "key" },
+      selects: readsIts("region"),
     }),
     "region-start": edge("start"),
     "region-start-input": edgeInput("start"),

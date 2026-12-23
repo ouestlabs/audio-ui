@@ -5287,9 +5287,10 @@ export default function BlockAudioEditor() {
           sound={sound}
         />
       ) : null}
-      <div className="flex min-h-0 flex-1 flex-col @3xl/editor:flex-row">
+      {/* A basis in px (`flex-1`'s is a share): the browser would otherwise lay the picture out twice, first with no height. */}
+      <div className="flex min-h-0 flex-1 basis-0 flex-col @3xl/editor:flex-row">
         <div
-          className="relative min-h-0 flex-1"
+          className="relative min-h-0 flex-1 basis-0"
           onPointerDownCapture={seen}
           ref={picture}
         >

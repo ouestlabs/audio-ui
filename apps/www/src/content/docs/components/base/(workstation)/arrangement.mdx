@@ -82,11 +82,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/timeline-react
 ```
 
-It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
-
-```bash component
-npx shadcn@latest add @audio-ui/primitives-css
-```
+It writes the primitive, its adapter and `primitive.ts` into `components/audio-ui/` and installs the kernel's packages and what each file imports.
 
 </TabsContent>
 
@@ -100,12 +96,6 @@ The [CLI](/docs/cli) finds your framework in `package.json` and writes the primi
 
 ```bash
 npx @audio-ui/cli add timeline
-```
-
-The optional styles are one more name:
-
-```bash
-npx @audio-ui/cli add primitives-css
 ```
 
 </TabsContent>
@@ -208,17 +198,9 @@ Import it once, and it registers the `audio-ui-timeline` tags.
 
 </FrameworkTabs>
 
-### 4. The styles
-
-Optional, and the same for every framework: the anatomy of the primitives, drawn flat and square, in the look of the UI SDK docs. It reads the tokens of the UI SDK stylesheet (`--ui-*`) when the page has it, and falls back to its own. Every rule is in the `ui-sdk` layer, so a rule of yours outside the layer wins.
-
-<ItemFiles name="primitives-css" />
-
-Import it once.
-
 <ForFrameworks only="react">
 
-### 5. The styled component
+### 4. The styled component
 
 Optional: size variants and theme styles over the primitive.
 
@@ -228,7 +210,7 @@ Optional: size variants and theme styles over the primitive.
 
 <ForFrameworks only="vue svelte web">
 
-### 5. The styled component
+### 4. The styled component
 
 Optional: the timeline as the registry draws it in React, in the same classes: a Tailwind project needs nothing more.
 

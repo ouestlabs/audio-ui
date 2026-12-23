@@ -88,6 +88,23 @@ export function openExtra(bar: Element | null | undefined, button: Element) {
   );
 }
 
+/** The px the row of each bar took when `foldExtra` last saw it with nothing folded. */
+const rows = new WeakMap<Element, number>();
+
+/**
+ * How much wider than `part` what it holds is, in px. A transport that folded
+ * its own end counts with that end: what shares its bar would otherwise come
+ * back to the room this fold has just made, and leave again, at every frame.
+ */
+export function overflowOf(part: Element) {
+  const folded = part.querySelector(
+    '[data-slot="transport"][data-extra-folded]'
+  );
+  return folded
+    ? Math.max(0, (rows.get(folded) ?? 0) - folded.clientWidth)
+    : part.scrollWidth - part.clientWidth;
+}
+
 /**
  * Folds what the app put at the end of the bar while the bar has no room for
  * it, `data-extra-folded` on the bar (its switches go into the menu with it),
@@ -98,12 +115,14 @@ export function foldExtra(bar: HTMLElement) {
   if (typeof ResizeObserver === "undefined") {
     return () => undefined;
   }
-  let needed = 0;
   const look = () => {
     if (!bar.hasAttribute("data-extra-folded")) {
-      needed = bar.scrollWidth;
+      rows.set(bar, bar.scrollWidth);
     }
-    bar.toggleAttribute("data-extra-folded", bar.clientWidth < needed);
+    bar.toggleAttribute(
+      "data-extra-folded",
+      bar.clientWidth < (rows.get(bar) ?? 0)
+    );
   };
   // Looked at on the frame after the observer first sees the bar, and after each resize, outside the layout pass: folding the bar there lays it out again, which the browser reports as a ResizeObserver loop. Not at once: a read while the page mounts lays it out again.
   let frame = 0;

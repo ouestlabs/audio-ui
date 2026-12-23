@@ -3667,8 +3667,13 @@
       },
       {
         "kind": "function",
+        "name": "useAxisFrame",
+        "summary": "A ref for the element a time axis is drawn across, whose width it follows: for a view that leaves the axis's state to the parts that draw it, and so does not render when the grid changes."
+      },
+      {
+        "kind": "function",
         "name": "useTimeAxis",
-        "summary": "A time axis in a React view: a ref for the element it is drawn across, whose width it follows, its state (the grid, the ruler's numbers) and the props that bound a Timeline's zoom to it."
+        "summary": "A time axis in a React view: a ref for the element it is drawn across, whose width it follows, its state (the grid, the ruler's numbers), whether a drag is held to the grid (`snap`), and the props that bind a Timeline to it: its zoom, and the grid its drags are held to, never finer than `step` while it follows the zoom."
       },
       {
         "kind": "function",

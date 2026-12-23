@@ -1243,6 +1243,7 @@
         "props": {
           "axis": "string",
           "from": "number",
+          "id": "id",
           "to": "number"
         }
       },
@@ -1264,6 +1265,7 @@
         "props": {
           "fillTo": "number",
           "fn": "value",
+          "id": "id",
           "samples": "number"
         }
       },
@@ -1271,6 +1273,7 @@
         "element": "div",
         "name": "Dot",
         "props": {
+          "id": "id",
           "source": "value",
           "value": "value"
         }
@@ -1299,6 +1302,7 @@
         "name": "Line",
         "props": {
           "axis": "string",
+          "id": "id",
           "value": "number"
         }
       },
@@ -1307,6 +1311,7 @@
         "name": "Mark",
         "props": {
           "axis": "string",
+          "id": "id",
           "value": "number"
         }
       },

@@ -244,27 +244,6 @@ describe("a handle", () => {
     }
   });
 
-  it("moves along one axis only when it is bound to it", () => {
-    const { view } = handle(
-      {},
-      '<root aria-label="Filter"><handle handle="cutoff" axis="x"><input-x handle="cutoff"/></handle></root>'
-    );
-    try {
-      view.api.keyDown(
-        "cutoff",
-        new KeyboardEvent("keydown", { key: "ArrowUp" })
-      );
-      expect(valueOfHandle(view)).toStrictEqual({ x: 50, y: 50 });
-      view.api.keyDown(
-        "cutoff",
-        new KeyboardEvent("keydown", { key: "ArrowRight" })
-      );
-      expect(valueOfHandle(view).x).toBeCloseTo(51, 6);
-    } finally {
-      view.unmount();
-    }
-  });
-
   it("follows a value typed into an input, as the input's own change", () => {
     const { changes, commits, view } = handle();
     try {

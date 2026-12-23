@@ -43,13 +43,14 @@ export interface SharedWaveform {
   keepOnly: (lanes: ReadonlySet<ArrayLike<number>>) => void;
   /**
    * Draws stretches of sounds on `target`, a 2D canvas whose size is set,
-   * in its text colour, in `look`: what was on it is replaced. Before
-   * `gl-waveform` has loaded, it draws nothing and says so.
+   * in its text colour, or `color` read already, in `look`: what was on it is
+   * replaced. Before `gl-waveform` has loaded, it draws nothing and says so.
    */
   paint: (
     target: HTMLCanvasElement,
     stretches: readonly WaveformStretch[],
-    look: WaveLook
+    look: WaveLook,
+    color?: string
   ) => boolean;
 }
 
@@ -128,11 +129,9 @@ export function createSharedWaveform(
     target: HTMLCanvasElement,
     stretch: WaveformStretch,
     look: WaveLook,
-    height: number,
-    ratio: number
+    text: string,
+    [height, ratio]: readonly [number, number]
   ) => {
-    const text = getComputedStyle(target).color;
-    const ground = groundOf(target);
     const lanes = lanesOf(stretch);
     const count = lanes.length;
     const merged = look.lanes === "one" && count > 1;
@@ -163,7 +162,8 @@ export function createSharedWaveform(
         {
           look,
           stretches: tintsOf(stretch),
-          tones: () => tonesOf(look.map, rgbaOf(text), rgbaOf(ground)),
+          tones: () =>
+            tonesOf(look.map, rgbaOf(text), rgbaOf(groundOf(target))),
         }
       );
     });
@@ -206,11 +206,12 @@ export function createSharedWaveform(
         }
       }
     },
-    paint: (target, stretches, look) => {
+    paint: (target, stretches, look, color) => {
       const context = target.getContext("2d");
       if (!(Lane && context)) {
         return false;
       }
+      const text = color ?? getComputedStyle(target).color;
       context.clearRect(0, 0, target.width, target.height);
       const ratio = window.devicePixelRatio || 1;
       const height = target.height / ratio;
@@ -229,7 +230,7 @@ export function createSharedWaveform(
           canvas.height = Math.max(canvas.height, size[1]);
         }
         wipe(gl);
-        render(target, stretch, look, height, ratio);
+        render(target, stretch, look, text, [height, ratio]);
         copy(context, stretch, size, ratio);
       }
       return true;

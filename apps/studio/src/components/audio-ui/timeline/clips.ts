@@ -26,6 +26,7 @@ import type {
 } from "./core";
 import { screenScale } from "./edge-scroll";
 import { laneOf, placedOver, unitLength } from "./layout";
+import { changesOf, readsIts } from "./reads";
 
 /** A native input inside its part: it keeps the focus, the keys and the name, and draws nothing. */
 const hiddenInput = {
@@ -215,7 +216,7 @@ export function createClipApi(
     largeStep: number;
     step: number;
   },
-  bump: () => void
+  bump: (name: string) => void
 ): ClipApi {
   const controllers = new Map<string, ClipController>();
   const clipProps = new Map<string, ClipProps>();
@@ -268,7 +269,7 @@ export function createClipApi(
       provisional.delete(name);
       controller = undefined;
       // The parts that read the early one read this one now.
-      queueMicrotask(bump);
+      queueMicrotask(() => bump(changesOf("clip", name)));
     }
     if (controller) {
       if (owner) {
@@ -276,12 +277,12 @@ export function createClipApi(
         controller.setOptions(options);
         // The parts inside the clip read its value too (a fade's shape, an input's value): they are told, once this render is done, when it changed.
         if (!sameClip(before, controller.getSnapshot().value)) {
-          queueMicrotask(bump);
+          queueMicrotask(() => bump(changesOf("clip", name)));
         }
       }
     } else {
       controller = createClipController(options);
-      controller.subscribe(bump);
+      controller.subscribe(() => bump(changesOf("clip", name)));
       controllers.set(name, controller);
       if (!owner) {
         provisional.add(name);
@@ -542,6 +543,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
         },
       },
       props: { clip: "key", getAriaValueText: "value" },
+      selects: readsIts("clip"),
     });
   };
 
@@ -615,6 +617,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
         pointerdown: press(TARGETS[edge], "own"),
       },
       props: { clip: "key" },
+      selects: readsIts("clip"),
       state: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: ClipRef }
@@ -659,6 +662,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
         };
       },
       props: { clip: "key" },
+      selects: readsIts("clip"),
       state: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: ClipRef }
@@ -675,7 +679,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
     });
 
   return {
-    clip: slot({
+    clip: slot<ClipProps, ClipPublicState>({
       attrs: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: ClipProps }
@@ -749,12 +753,13 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
           ) {
             return;
           }
+          // First, as for a press on the header: after the rest is written, the browser would lay the page out to give the focus.
+          focusClip(el);
           controller.select(event);
           const lane = laneOf(el);
           if (lane) {
             api.controller.pressSeek(event, el, lane);
           }
-          focusClip(el);
         },
       },
       props: {
@@ -771,6 +776,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
         sourceLength: "number",
         value: "value",
       },
+      selects: readsIts("clip"),
       state: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: ClipProps }
@@ -794,6 +800,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
       }),
       on: { pointerdown: press("move", "clip") },
       props: { clip: "key" },
+      selects: readsIts("clip"),
       state: (
         state: TimelineState,
         { api, props }: { api: TimelineApi; props: ClipRef }
@@ -853,6 +860,7 @@ export function clipSlots(slot: SlotFactory<TimelineState, TimelineApi>) {
         },
       },
       props: { clip: "key", getAriaValueText: "value" },
+      selects: readsIts("clip"),
     }),
     "clip-trim-end": edgeHandle("end"),
     "clip-trim-end-input": edgeInput("end"),

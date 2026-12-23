@@ -78,11 +78,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/plot-react
 ```
 
-It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
-
-```bash component
-npx shadcn@latest add @audio-ui/primitives-css
-```
+It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports.
 
 </TabsContent>
 
@@ -204,17 +200,9 @@ Import it once, and it registers the `audio-ui-plot` tags.
 
 </FrameworkTabs>
 
-### 4. The styles
-
-Optional, and the same for every framework: the anatomy of the primitives, drawn flat and square, in the look of the UI SDK docs. It reads the tokens of the UI SDK stylesheet (`--ui-*`) when the page has it, and falls back to its own. Every rule is in the `ui-sdk` layer, so a rule of yours outside the layer wins.
-
-<ItemFiles name="primitives-css" />
-
-Import it once.
-
 <ForFrameworks only="react">
 
-### 5. The styled component
+### 4. The styled component
 
 Optional: size variants and theme styles over the primitive.
 
@@ -224,7 +212,7 @@ Optional: size variants and theme styles over the primitive.
 
 <ForFrameworks only="vue svelte web">
 
-### 5. The styles
+### 4. The styles
 
 Optional: the plot as the registry draws it in React, with no classes and no Tailwind. Its look is one sheet of plain CSS on the adapter's own parts, a sheet for each style (`nova`, `vega`, `maia`, `lyra`, `mira`, `luma`, `rhea`, `sera`): compose the parts as the example above does, and the sheet draws them. Only what you write yourself carries a slot of yours: `data-slot="plot-graph"` on the layer that clips the curves, and `data-slot="plot-cursor-line"` with its `data-orientation` on each line of the cursor.
 
@@ -247,7 +235,7 @@ Both are served at `https://www.audio-ui.dev/css/`, with the skins in `/css/skin
 
 <ForFrameworks only="vue svelte web">
 
-### 6. The styled component
+### 5. The styled component
 
 Optional: the plot as the registry draws it in React, in the same classes: a Tailwind project needs nothing more.
 

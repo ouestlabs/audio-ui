@@ -157,36 +157,16 @@
     display: none;
   }
 }
-:is([data-slot=waveform-grid] > *) {
-  inset-block: 0px;
-  width: 1px;
-  background-color: var(--foreground);
+[data-slot=waveform-grid] {
+  border-color: var(--foreground);
   @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--foreground) 5%, transparent);
+    border-color: color-mix(in oklab, var(--foreground) 10%, transparent);
   }
-}
-:is([data-slot=waveform-grid][data-grid="paper"] > *) {
-  background-color: var(--foreground);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
-  }
-}
-[data-slot=waveform-grid][data-grid="paper"] > [data-fine] {
-  background-color: var(--foreground);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--foreground) 5%, transparent);
-  }
-}
-[data-slot=waveform-grid] > [data-major] {
-  background-color: var(--foreground);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
-  }
-}
-[data-slot=waveform-grid][data-grid="paper"] > [data-major] {
-  background-color: var(--foreground);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--foreground) 20%, transparent);
+  &[data-grid="paper"] {
+    border-color: var(--foreground);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
+    }
   }
 }
 [data-slot=waveform-clipping] > [data-slot=waveform-clipping-cross] {
@@ -1387,36 +1367,8 @@
   width: 100%;
   font-size: 0.625rem;
   color: var(--muted-foreground);
-  --tw-numeric-spacing: tabular-nums;
-  font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
   -webkit-user-select: none;
   user-select: none;
-  :is(& > *) {
-    top: 0px;
-  }
-  :is(& > *) {
-    height: var(--spacing, 0.25rem);
-  }
-  :is(& > *) {
-    border-left-style: var(--tw-border-style);
-    border-left-width: 1px;
-  }
-  :is(& > *) {
-    border-color: var(--border);
-  }
-  :is(& > *) {
-    white-space: nowrap;
-  }
-  &>[data-major] {
-    height: 100%;
-  }
-  &>[data-major] {
-    padding-left: var(--spacing, 0.25rem);
-  }
-  &>[data-major] {
-    --tw-leading: calc(var(--spacing, 0.25rem) * 5);
-    line-height: calc(var(--spacing, 0.25rem) * 5);
-  }
 }
 [data-slot=waveform-thumb] {
   inset-block: 0px;

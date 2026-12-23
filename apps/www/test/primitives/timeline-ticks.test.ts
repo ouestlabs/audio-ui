@@ -1,30 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { mount } from "@ui-sdk/core/testing";
 import { timeline } from "@/registry/primitives/timeline/core.ts";
+import { type Drawing, recordDrawings } from "./drawn-canvas";
 
-/** What a canvas was last asked to draw: each label with its x, each line with its x and top, and how many times it was drawn. */
-interface Drawing {
-  draws: number;
-  labels: { text: string; x: number }[];
-  lines: { top: number; x: number }[];
-}
-
-const drawings = new WeakMap<HTMLCanvasElement, Drawing>();
-
-/** A 2D context that keeps what it is asked to draw: happy-dom has none. */
-const recorder = (drawing: Drawing) => ({
-  clearRect: () => {
-    drawing.draws += 1;
-    drawing.labels = [];
-    drawing.lines = [];
-  },
-  fillRect: (x: number, top: number) => drawing.lines.push({ top, x }),
-  fillStyle: "",
-  fillText: (text: string, x: number) => drawing.labels.push({ text, x }),
-  font: "",
-  setTransform: () => undefined,
-  textBaseline: "",
-});
+const { drawnOn } = recordDrawings();
 
 /** Reports an element observed so many px tall, as a browser does once it is laid out: happy-dom's observer never does. */
 const resizes = new Map<Element, (height: number) => void>();
@@ -57,27 +36,16 @@ class TestResizeObserver {
 }
 
 const page = document.defaultView as Window & typeof globalThis;
-const saved = {
-  getContext: HTMLCanvasElement.prototype.getContext,
-  Observer: page.ResizeObserver,
-};
+const { ResizeObserver: Observer } = page;
 
 beforeEach(() => {
-  HTMLCanvasElement.prototype.getContext = function getContext(
-    this: HTMLCanvasElement
-  ) {
-    const drawing = drawings.get(this) ?? { draws: 0, labels: [], lines: [] };
-    drawings.set(this, drawing);
-    return recorder(drawing) as unknown as CanvasRenderingContext2D;
-  } as unknown as HTMLCanvasElement["getContext"];
   page.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserver;
   globalThis.ResizeObserver = page.ResizeObserver;
 });
 
 afterEach(() => {
-  HTMLCanvasElement.prototype.getContext = saved.getContext;
-  page.ResizeObserver = saved.Observer;
-  globalThis.ResizeObserver = saved.Observer;
+  page.ResizeObserver = Observer;
+  globalThis.ResizeObserver = Observer;
   resizes.clear();
 });
 
@@ -102,8 +70,7 @@ function make(options: Record<string, unknown> = {}) {
   lay(0, 25);
   const canvasOf = (part: HTMLElement) =>
     part.querySelector("canvas") as HTMLCanvasElement;
-  const drawn = (part: HTMLElement): Drawing =>
-    drawings.get(canvasOf(part)) ?? { draws: 0, labels: [], lines: [] };
+  const drawn = (part: HTMLElement): Drawing => drawnOn(canvasOf(part));
   const labels = (part: HTMLElement) =>
     drawn(part).labels.map(({ text }) => text);
   /** The value at `x` px across the canvas, at 25 px a unit: it starts where it is placed. */
@@ -195,6 +162,17 @@ describe("the ruler's ticks", () => {
     }
   });
 
+  it("writes its labels out of the page, which a text drawn in it would have laid out", () => {
+    const { bars, drawn, labels, lay, view } = make();
+    try {
+      lay(0, 100);
+      expect(labels(bars)).toContain("1");
+      expect(drawn(bars).written).toBe(0);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("draws nothing before it knows its height", () => {
     const view = mount(
       timeline,
@@ -210,11 +188,11 @@ describe("the ruler's ticks", () => {
       });
       const bars = document.querySelector<HTMLElement>("[data-scale]");
       const canvas = bars?.querySelector("canvas") as HTMLCanvasElement;
-      expect(drawings.get(canvas)?.draws ?? 0).toBe(0);
+      expect(drawnOn(canvas).draws).toBe(0);
       if (bars) {
         resizes.get(bars)?.(28);
       }
-      expect(drawings.get(canvas)?.draws).toBe(1);
+      expect(drawnOn(canvas).draws).toBe(1);
     } finally {
       view.unmount();
     }

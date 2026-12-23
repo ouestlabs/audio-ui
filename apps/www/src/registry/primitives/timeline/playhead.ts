@@ -77,8 +77,8 @@ export function createPlayheadGlide(
   const follow = (position: number, unit: number) => {
     const now = performance.now();
     const before = last;
-    // The same place asked again, by a change of something else: the glide goes on.
-    if (glide && before?.position === position && before.unit === unit) {
+    // The same place asked again, by a change of something else: it is there already, or on its way.
+    if (before?.position === position && before.unit === unit) {
       return;
     }
     last = { at: now, position, unit };

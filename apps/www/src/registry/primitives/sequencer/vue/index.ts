@@ -61,6 +61,7 @@ const Velocity = defineComponent(
               getAriaValueText: props.getAriaValueText,
               row: props.row,
               step: props.step,
+              velocity: scope.state.velocity,
             }),
           ],
         }

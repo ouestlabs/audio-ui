@@ -373,13 +373,40 @@ export function useSequence(
     () => createClipHandlers(sequence, tracks, clipKind, steer),
     [clipKind, sequence, steer, tracks]
   );
+  // Apart from the selection, which changes no clip and no track: a press on a clip renders that clip.
+  const held = useMemo(
+    () => ({
+      items,
+      /** The lanes, a timeline's tracks: their ids and names, in their order. */
+      lanes,
+      /** For a Timeline of clips: its tracks, each with its clips. */
+      tracks: sequence.spec.kind === "clips" ? tracksOf(sequence) : [],
+    }),
+    [items, lanes, sequence]
+  );
+  const timeline = useMemo(
+    () => ({
+      duration: length,
+      snapStep: sequence.spec.step,
+      ...(sequence.spec.kind === "clips"
+        ? {
+            onClipChange: onClip.onClipChange,
+            onClipCommitted: onClip.onClipCommitted,
+            onClipRemove: onClip.onClipRemove,
+            onClipSelectedChange: (
+              _: boolean,
+              details: { clip: string; event: PointerEvent; reason: string }
+            ) => onClip.onClipSelected(details),
+          }
+        : {}),
+    }),
+    [length, onClip, sequence]
+  );
   return useMemo(() => {
     const { kind, range, step } = sequence.spec;
     const grid = stepGridOf(sequence);
     return {
-      items,
-      /** The lanes, a timeline's tracks: their ids and names, in their order. */
-      lanes,
+      ...held,
       /** For a PianoRoll, inside a Timeline of `timeline`: the notes and the selection. */
       pianoRoll:
         kind === "notes"
@@ -411,37 +438,19 @@ export function useSequence(
             }
           : undefined,
       /** For the Timeline: the sequence's length and grid in beats, and for clips, what a clip's drag does. */
-      timeline: {
-        duration: length,
-        snapStep: step,
-        ...(kind === "clips"
-          ? {
-              onClipChange: onClip.onClipChange,
-              onClipCommitted: onClip.onClipCommitted,
-              onClipRemove: onClip.onClipRemove,
-              onClipSelectedChange: (
-                _: boolean,
-                details: { clip: string; event: PointerEvent; reason: string }
-              ) => onClip.onClipSelected(details),
-            }
-          : {}),
-      },
+      timeline,
       /** The ids selected now: the clips of a Timeline, the notes of a PianoRoll. */
       selection,
-      /** For a Timeline of clips: its tracks, each with its clips. */
-      tracks: kind === "clips" ? tracksOf(sequence) : [],
     };
   }, [
-    items,
-    lanes,
-    length,
-    onClip,
+    held,
     onNotesChange,
     onSelectionChange,
     onValueChange,
     onVelocityChange,
     selection,
     sequence,
+    timeline,
   ]);
 }
 
@@ -580,15 +589,11 @@ function withoutZoom(axis: TimeAxis) {
 }
 
 /**
- * A time axis in a React view: a ref for the element it is drawn across,
- * whose width it follows, its state (the grid, the ruler's numbers) and the
- * props that bound a Timeline's zoom to it. The zoom moves at each step of a
- * wheel outside React: the Timeline follows it through `zoomSource`, and the
- * view renders again only when its state changes.
+ * A ref for the element a time axis is drawn across, whose width it follows:
+ * for a view that leaves the axis's state to the parts that draw it, and so
+ * does not render when the grid changes.
  */
-export function useTimeAxis(axis: TimeAxis) {
-  const snapshot = useMemo(() => withoutZoom(axis), [axis]);
-  const state = useSyncExternalStore(axis.subscribe, snapshot, snapshot);
+export function useAxisFrame(axis: TimeAxis) {
   const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = frame.current;
@@ -604,6 +609,24 @@ export function useTimeAxis(axis: TimeAxis) {
       observer.disconnect();
     };
   }, [axis]);
+  return frame;
+}
+
+/**
+ * A time axis in a React view: a ref for the element it is drawn across,
+ * whose width it follows, its state (the grid, the ruler's numbers), whether
+ * a drag is held to the grid (`snap`), and the props that bind a Timeline to
+ * it: its zoom, and the grid its drags are held to, never finer than `step`
+ * while it follows the zoom. The zoom moves at each step of a wheel outside
+ * React: the Timeline follows it through `zoomSource`, and the view renders
+ * again only when its state changes.
+ */
+export function useTimeAxis(axis: TimeAxis, step = 0) {
+  const snapshot = useMemo(() => withoutZoom(axis), [axis]);
+  const state = useSyncExternalStore(axis.subscribe, snapshot, snapshot);
+  const frame = useAxisFrame(axis);
+  const { snap } = axis.grid();
+  const snapStep = axis.snapStep(step);
   const onZoomChange = useCallback((zoom: number) => axis.zoomTo(zoom), [axis]);
   const zoomSource = useMemo(
     () => ({ getSnapshot: () => axis.state().zoom, subscribe: axis.subscribe }),
@@ -614,11 +637,12 @@ export function useTimeAxis(axis: TimeAxis) {
       maxZoom: axis.maxZoom,
       minZoom: state.fit,
       onZoomChange,
+      snapStep,
       zoomSource,
     }),
-    [axis.maxZoom, onZoomChange, state.fit, zoomSource]
+    [axis.maxZoom, onZoomChange, snapStep, state.fit, zoomSource]
   );
-  return { frame, state, timeline };
+  return { frame, snap, state, timeline };
 }
 
 /**

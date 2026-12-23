@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import {
   createFormatter,
   formatChannels,
@@ -118,5 +118,27 @@ describe("createFormatter", () => {
   });
   test("a call still overrides them", () => {
     expect(fr.level(-23, "LUFS", { locale: "en" })).toBe("−23.0 LUFS");
+  });
+});
+
+describe("a value under a drag, written at every frame", () => {
+  test("makes its formatter once for a locale and a number of decimals", () => {
+    const made = spyOn(Intl, "NumberFormat");
+    // Five decimals in German: no other test of this file asks for them.
+    const options = { decimals: 5, locale: "de" };
+    try {
+      for (let hz = 100; hz < 200; hz += 1) {
+        formatFrequency(hz, "hz", options);
+        formatLevel(-hz, "dBFS", options);
+        formatTime(hz / 7, "precise", options);
+      }
+      expect(made).toHaveBeenCalledTimes(1);
+      expect(formatFrequency(0.5, "hz", options)).toBe("0,50000 Hz");
+      // Its places cut to those it needs are another formatter.
+      expect(formatSampleRate(44_100, options)).toBe("44,1 kHz");
+      expect(made).toHaveBeenCalledTimes(2);
+    } finally {
+      made.mockRestore();
+    }
   });
 });
