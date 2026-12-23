@@ -77,17 +77,28 @@ export const glide =
     await mouse.up();
   };
 
-/** Presses the elements one after the other. */
+/** Presses the elements one after the other: the hand comes to each, presses it and lifts, a third of the time apart, so none falls in the frame of another. */
 export const press =
   (selector: string): Gesture =>
   async ({ page, preview }) => {
     const items = preview.locator(selector);
     await items.first().waitFor();
-    const count = await items.count();
+    // One question for all of them: asked one by one, a sequencer's 144 answers fill the first frames.
+    const centers = await items.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { height, width, x, y } = element.getBoundingClientRect();
+        return [x + width / 2, y + height / 2] as const;
+      })
+    );
     let index = 0;
     await during(async () => {
-      await items.nth(index % count).click();
-      await page.waitForTimeout(PRESS_MS);
+      const [x, y] = centers[index % centers.length] ?? [0, 0];
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(PRESS_MS / 3);
+      await page.mouse.down();
+      await page.waitForTimeout(PRESS_MS / 3);
+      await page.mouse.up();
+      await page.waitForTimeout(PRESS_MS / 3);
       index += 1;
     });
   };

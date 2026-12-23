@@ -159,6 +159,15 @@ function report(title: string, got: ReturnType<typeof figures>): boolean {
   return holds;
 }
 
+/** Presses the preview's Play and lets what it starts settle, unless it plays already: a song ends. */
+async function play({ page, preview }: Stage) {
+  const button = preview.getByRole("button", { exact: true, name: "Play" });
+  if ((await button.count()) > 0) {
+    await button.first().click();
+    await page.waitForTimeout(800);
+  }
+}
+
 /** Makes a gesture once, unmeasured. One the component does not take would always hold its frames: the preview must change on the way, and stay where it is. */
 async function rehearse(stage: Stage, gesture: Gesture) {
   const { page, preview } = stage;
@@ -177,7 +186,7 @@ async function rehearse(stage: Stage, gesture: Gesture) {
   }
 }
 
-/** Opens a component's page and measures its scenarios, those of a component that plays last. The number that failed. */
+/** Opens a component's page and measures its scenarios. The number that failed. */
 async function measure(
   { page: name, preview: demo, scenarios }: Subject,
   site: string
@@ -199,10 +208,14 @@ async function measure(
   // The demo mounts, makes its sounds, and the page settles.
   await page.waitForTimeout(2500);
   const stage = { page, preview };
-  const run = async ({ after, before, gesture, ...scenario }: Scenario) => {
+  const run = async (scenario: Scenario) => {
+    const { after, before, gesture, playing } = scenario;
     const where = SITES.length > 1 ? ` (${new URL(site).host})` : "";
     const title = `${name}, ${scenario.name}${where}`;
     const make = async <T>(act: () => Promise<T>) => {
+      if (playing) {
+        await play(stage);
+      }
       await before?.(stage);
       const made = await act();
       await after?.(stage);
@@ -219,19 +232,7 @@ async function measure(
       return false;
     }
   };
-  const held = await inTurn(
-    scenarios.filter(({ playing }) => !playing),
-    run
-  );
-  const played = scenarios.filter(({ playing }) => playing);
-  if (played.length > 0) {
-    await preview
-      .getByRole("button", { exact: true, name: "Play" })
-      .first()
-      .click();
-    await page.waitForTimeout(800);
-    held.push(...(await inTurn(played, run)));
-  }
+  const held = await inTurn(scenarios, run);
   await context.close();
   return held.filter((holds) => !holds).length;
 }

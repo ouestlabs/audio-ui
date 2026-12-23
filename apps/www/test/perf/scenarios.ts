@@ -18,7 +18,7 @@ export interface Scenario {
   before?: Gesture;
   gesture: Gesture;
   name: string;
-  /** Measured while the component plays. */
+  /** Measured while the component plays: after the others, which it would disturb. */
   playing?: boolean;
 }
 
