@@ -15,6 +15,7 @@ import { PianoRoll } from "@/registry/primitives/piano-roll/react/index.tsx";
 import { Plot } from "@/registry/primitives/plot/react/index.tsx";
 import { createSource } from "@/registry/primitives/primitive.ts";
 import { Sequencer } from "@/registry/primitives/sequencer/react/index.tsx";
+import { Timeline } from "@/registry/primitives/timeline/react/index.tsx";
 import { mockRect, pointer, range } from "./helpers.ts";
 
 /**
@@ -32,6 +33,13 @@ const counted = (name: string, node: ReactNode) => (
   </Profiler>
 );
 const rendered = () => [...renders.keys()].sort();
+
+/** The parts whose value was read, to say it or to compare it: a part that renders nothing for a change still costs what it read to know it. */
+const read = new Set<string>();
+const says = (name: string) => (value: number) => {
+  read.add(name);
+  return String(value);
+};
 
 /** A row's cells and their velocity bars, drawn again only when the row changes, as the styled sequencer draws them: what renders one then is its own state. */
 const RowCells = memo(function CellsOfRow({
@@ -194,6 +202,51 @@ function HeldRoll() {
     </PianoRoll.Root>
   );
 }
+
+const clipAt = (name: string, start: number) =>
+  counted(
+    `clip ${name}`,
+    <Timeline.Clip
+      aria-label={name}
+      clip={name}
+      defaultValue={{ fadeIn: 0, fadeOut: 0, length: 4, offset: 0, start }}
+      getAriaValueText={says(`clip ${name}`)}
+    >
+      <Timeline.ClipHeader clip={name}>{name}</Timeline.ClipHeader>
+      <Timeline.ClipFade clip={name} edge="in" />
+      <Timeline.ClipHandle clip={name} edge="end" />
+    </Timeline.Clip>
+  );
+
+/** What a timeline holds, made once: what renders a part then is its own state. */
+const ARRANGED = [
+  counted("scrollbar", <Timeline.Scrollbar aria-label="Scroll" />),
+  <Timeline.Viewport key="viewport">
+    {counted("ruler", <Timeline.Ruler getAriaValueText={says("ruler")} />)}
+    <Timeline.Track track="drums">
+      {counted(
+        "header",
+        <Timeline.TrackHeader>
+          <Timeline.TrackResizeHandle track="drums" />
+        </Timeline.TrackHeader>
+      )}
+      <Timeline.Lane>
+        {clipAt("a", 0)}
+        {clipAt("b", 8)}
+        {counted(
+          "region",
+          <Timeline.Region
+            aria-label="Loop"
+            defaultValue={[20, 24]}
+            getAriaValueText={says("region")}
+            region="loop"
+          />
+        )}
+      </Timeline.Lane>
+    </Timeline.Track>
+    {counted("playhead", <Timeline.Playhead />)}
+  </Timeline.Viewport>,
+];
 
 /** The keys of a piano, made once. */
 const KEYS = [60, 61, 62, 63].map((pitch) =>
@@ -419,6 +472,48 @@ describe("a drag renders the part it moves", () => {
     } finally {
       unmount();
       document.elementsFromPoint = hits;
+    }
+  });
+
+  test("in a timeline: that clip, whatever else is there", async () => {
+    const { container, unmount } = await mount(
+      <Timeline.Root aria-label="Arrangement" duration={32} snapStep={1}>
+        {ARRANGED}
+      </Timeline.Root>
+    );
+    const lane = container.querySelector(
+      '[data-slot="timeline-lane"]'
+    ) as HTMLElement;
+    mockRect(lane, { bottom: 40, height: 40, right: 320, width: 320 });
+    const clip = container.querySelector('[data-clip="b"]') as HTMLElement;
+    const header = clip.querySelector(
+      '[data-slot="timeline-clip-header"]'
+    ) as HTMLElement;
+    /** Where the clip starts after `type` at `clientX`, the parts rendered for it, then those whose value was read. */
+    const changedBy = async (
+      type: "pointerdown" | "pointermove",
+      clientX: number
+    ) => {
+      renders.clear();
+      read.clear();
+      await act(async () => {
+        pointer(header, type, { clientX, clientY: 20, pointerId: 1 });
+        // The frame a drag reports its moves on.
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+      return [
+        clip.style.getPropertyValue("--timeline-offset"),
+        rendered(),
+        [...read],
+      ];
+    };
+    const itself = [["clip b"], ["clip b"]];
+    try {
+      expect(await changedBy("pointerdown", 90)).toEqual(["8", ...itself]);
+      expect(await changedBy("pointermove", 110)).toEqual(["10", ...itself]);
+      expect(await changedBy("pointermove", 130)).toEqual(["12", ...itself]);
+    } finally {
+      unmount();
     }
   });
 

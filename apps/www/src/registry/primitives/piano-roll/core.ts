@@ -617,14 +617,9 @@ const publicOf = (state: PianoRollState): PianoRollPublicState => ({
 
 const stateAttrs = (state: PianoRollState) => ({
   "data-disabled": state.view.disabled ? "" : undefined,
-  "data-editing": state.view.editing ? "" : undefined,
   "data-folded": state.view.folded ? "" : undefined,
-  "data-gesture": state.view.gesture ?? undefined,
   "data-mode": state.view.mode,
 });
-
-/** What every part says of the gesture going on: written on them as it starts and ends, with no render. */
-const GESTURE = direct(["data-editing", "data-gesture"]);
 
 /** What a note and a row are called where a change of the view says what it reaches. */
 const noteName = (id: NoteId) => `note ${id}`;
@@ -1023,7 +1018,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             : undefined,
           style: css({ "touch-action": "none" }),
         }),
-        direct: GESTURE,
         on: { pointerdown: noteGesture(kind) },
         props: { note: "key" },
         selects: readsNote,
@@ -1054,7 +1048,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             part.api.grid.el = null;
           };
         },
-        direct: GESTURE,
         on: {
           dblclick: (
             event: MouseEvent,
@@ -1122,7 +1115,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             "grid-template-rows": "minmax(0, 1fr)",
           }),
         }),
-        direct: GESTURE,
         selects: reads("active"),
         state: (state: PianoRollState, { api }: { api: PianoRollApi }) => ({
           ...publicOf(state),
@@ -1148,7 +1140,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }),
           };
         },
-        direct: GESTURE,
         selects: reads("band"),
         state: (state: PianoRollState) => publicOf(state),
       }),
@@ -1193,7 +1184,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }
           };
         },
-        direct: GESTURE,
         on: {
           blur: (event: FocusEvent, { api }: { api: PianoRollApi }) =>
             api.controller.releaseKey(event),
@@ -1269,7 +1259,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             "transform-origin": "0 0",
           }),
         }),
-        direct: GESTURE,
         selects: reads("notes"),
         state: (state: PianoRollState, { api }: { api: PianoRollApi }) => {
           const { frozen } = api;
@@ -1290,15 +1279,18 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         },
       }),
       root: slot({
+        // The gesture going on is said here alone, where a part's styles read it: said by every part, each press and each release had the browser style all of them again.
         attrs: (state: PianoRollState) => ({
           ...stateAttrs(state),
+          "data-editing": state.view.editing ? "" : undefined,
+          "data-gesture": state.view.gesture ?? undefined,
           "data-has-selection": state.view.selection.size > 0 ? "" : undefined,
           style: css({
             [ROWS_PROPERTY]: String(state.view.rows.pitches.length),
           }),
         }),
         bind: (_el, part) => part.api.watchZoom(),
-        direct: GESTURE,
+        direct: direct(["data-editing", "data-gesture"]),
         selects: reads("selection"),
         state: (state: PianoRollState) => publicOf(state),
       }),
@@ -1326,7 +1318,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }),
           };
         },
-        direct: GESTURE,
         props: { pitch: "key" },
         selects: readsRow,
         state: (
@@ -1339,7 +1330,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           ...stateAttrs(state),
           style: css({ display: "contents" }),
         }),
-        direct: GESTURE,
         selects: reads(),
         state: (state: PianoRollState) => ({
           ...publicOf(state),
@@ -1362,7 +1352,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }),
           };
         },
-        direct: GESTURE,
         selects: reads("notes", "selection"),
         state: (state: PianoRollState) => publicOf(state),
       }),
@@ -1429,7 +1418,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             );
           },
         },
-        direct: GESTURE,
         props: {
           getAriaValueText: "value",
           level: "string",
@@ -1540,7 +1528,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           };
         },
         bind: (el, part) => followScale(el, part.api, part.store, BARS_STRETCH),
-        direct: GESTURE,
         // A drag's height, written as it moves, with no render.
         live: live<PianoRollState, PianoRollApi, VelocityLaneProps>(
           (state, { api, props }) => ({
@@ -1582,7 +1569,6 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             ? ""
             : undefined,
         }),
-        direct: GESTURE,
         on: {
           dblclick: (event, { api, props }) => {
             const level = props.level ?? "velocity";
@@ -1693,7 +1679,6 @@ function stretch(
         "touch-action": "none",
       }),
     }),
-    direct: GESTURE,
     on: {
       pointerdown: (
         event: PointerEvent,

@@ -584,9 +584,12 @@ export function createPianoRollController(
   ) => {
     measured = new Map();
     let latest: PointerEvent | null = null;
-    // The scroller is found once, from the grid: a pointer held past its edge still scrolls it, as if it sat on the edge.
-    const scroller = scrolls ? scrollerOf(target) : null;
+    // The scroller is found once, at the first move: the press has just written what it changed, which a search then would have the browser style and lay out at once. A pointer held past its edge still scrolls it, as if it sat on the edge.
+    let scroller: HTMLElement | null | undefined = scrolls ? undefined : null;
     const edgeOf = (event: PointerEvent) => {
+      if (scroller === undefined) {
+        scroller = scrollerOf(target);
+      }
       if (!scroller) {
         return { x: event.clientX, y: event.clientY };
       }
@@ -1413,11 +1416,11 @@ export function createPianoRollController(
     settle(event);
     const before = beforeNow();
     if ((options.mode ?? "select") === "select") {
+      const rect = grid.getBoundingClientRect();
       if (!event.shiftKey) {
         select([], { event, reason: "marquee" });
       }
       grid.setPointerCapture?.(event.pointerId);
-      const rect = grid.getBoundingClientRect();
       gesture = {
         base: event.shiftKey ? [...selectedIds()] : [],
         before,
@@ -1652,6 +1655,8 @@ export function createPianoRollController(
       return;
     }
     settle(event);
+    // Read before the selection and the press are written: after them, the browser would lay the roll out at once to answer.
+    const rect = grid.getBoundingClientRect();
     const before = beforeNow();
     const selection = selectedIds();
     if (handle === "move" && event.shiftKey) {
@@ -1667,7 +1672,6 @@ export function createPianoRollController(
     if (!anchor) {
       return;
     }
-    const rect = grid.getBoundingClientRect();
     element.setPointerCapture?.(event.pointerId);
     editing = true;
     notify();
@@ -1825,6 +1829,7 @@ export function createPianoRollController(
       paintLevels(event, lane, level);
       return;
     }
+    const height = lane?.getBoundingClientRect().height ?? 0;
     let ids = selection;
     if (!selection.has(id)) {
       ids = new Set([id]);
@@ -1837,7 +1842,7 @@ export function createPianoRollController(
       before,
       changed: false,
       deviation: level === "velocity" && (event.metaKey || event.ctrlKey),
-      height: lane?.getBoundingClientRect().height ?? 0,
+      height,
       id,
       ids,
       kind: "level",

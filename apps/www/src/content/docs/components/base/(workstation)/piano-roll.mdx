@@ -685,7 +685,8 @@ An agent of the UI SDK (`createAgent`) reads the roll as one control, its notes 
 
 ### States to style from
 
-- On the Root and every part: `data-mode`, `data-editing` while a pointer edits, `data-gesture` for the gesture going on (`move`, `copy`, `resize`, `draw`, `paint`, `marquee`, `velocity`, `deviation`, `chance`, `levels` or `stretch`), `data-folded`, `data-disabled`; on the Root `data-has-selection`.
+- On the Root and every part: `data-mode`, `data-folded`, `data-disabled`.
+- On the Root: `data-has-selection`, `data-editing` while a pointer edits, and `data-gesture` for the gesture going on (`move`, `copy`, `resize`, `draw`, `paint`, `marquee`, `velocity`, `deviation`, `chance`, `levels` or `stretch`). A part's class reads them from the Root: `in-data-editing:cursor-grabbing`, `in-data-[gesture=copy]:opacity-60`.
 - On a note and its parts: `data-selected`, `data-muted`, `data-note` for its id. A note sets `--piano-roll-velocity` and `--piano-roll-chance`, a bar `--piano-roll-level` and `--piano-roll-deviation`, for what you draw inside them.
 - On a row: `data-color` (`black` or `white`), `data-in-scale`, `data-out-of-scale`, `data-scale-root`, `data-octave`, `data-selected` while its pitch sounds, and `data-pitch`.
 - On a lane's resize handle: `data-resizing` while a pointer drags it.

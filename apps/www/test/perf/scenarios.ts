@@ -55,6 +55,7 @@ export const SUBJECTS: readonly Subject[] = [
         gesture: drag(`${slot("timeline-clip-title")} >> nth=2`, -60, 0),
         name: "drag a clip",
       },
+      { gesture: press(slot("timeline-clip-title")), name: "press clips" },
       { gesture: drag(slot("timeline-ruler"), 160, 0), name: "scrub" },
       { gesture: watch, name: "play", playing: true },
       { gesture: pinch(TIMELINE), name: "zoom while playing", playing: true },
@@ -103,6 +104,7 @@ export const SUBJECTS: readonly Subject[] = [
     page: "piano-roll",
     scenarios: [
       { gesture: drag(slot("piano-roll-note"), 40, 24), name: "drag a note" },
+      { gesture: press(slot("piano-roll-note")), name: "press notes" },
       { gesture: pinch(TIMELINE), name: "zoom" },
       { gesture: scroll(TIMELINE, "y"), name: "scroll" },
       { gesture: watch, name: "play", playing: true },

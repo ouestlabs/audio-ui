@@ -2,6 +2,7 @@ import { css, type SlotDefinition, type SlotFactory } from "@ui-sdk/core";
 import { type Inks, inksOf, rulerOn, watchInks } from "../ruling";
 import type { TimelineApi, TimelinePublicState, TimelineState } from "./core";
 import { placedOver } from "./layout";
+import { readsNone } from "./reads";
 import { barTicks, timeTicks } from "./ruler";
 
 /** What the ticks count in: bars and beats, or the time they take at the tempo. */
@@ -174,6 +175,7 @@ const ticksSlot = (
       }),
     }),
     bind: (el, part) => followTicks(el, part, scale),
+    selects: readsNone,
     state: (state: TimelineState) => ({
       disabled: state.view.disabled,
       fitted: state.view.fitted,

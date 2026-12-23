@@ -464,6 +464,11 @@ describe("the piano roll primitive, its gestures", () => {
       expect(view.state.view.gesture).toBe("move");
       await view.settle();
       expect(view.root.getAttribute("data-gesture")).toBe("move");
+      expect(view.root.hasAttribute("data-editing")).toBe(true);
+      // Said once, by the root: every part of a long roll would otherwise be written at the press.
+      expect(
+        view.root.querySelector("[data-gesture], [data-editing]")
+      ).toBeNull();
       document.dispatchEvent(pointer("pointermove", 200));
       // The move still pending goes first, then the drag is given up.
       document.dispatchEvent(press("Escape"));

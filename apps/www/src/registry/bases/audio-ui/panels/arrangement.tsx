@@ -621,7 +621,67 @@ const ClipReaches = createContext<ReadonlyMap<string, number>>(new Map());
 /** Where Delete puts a fade back, by where the clip starts: 4 ms at the tempo there (CLP-006). */
 const EdgeFade = createContext<(at: number) => number>(() => 0);
 
-/** A lane's clips, named after it: a clip with no colour of its own wears its track's; its edges held by its source while it plays it once, backwards when it is reversed; fades on a sound's alone, since notes have none. */
+/**
+ * A clip of a lane, named after it: with no colour of its own it wears its
+ * track's; its edges held by its source while it plays it once, backwards when
+ * it is reversed; fades on a sound's alone, since notes have none. A press, a
+ * drag and an edit render the clips they change, whatever the lane holds.
+ */
+const LaneClip = memo(function ClipDrawn({
+  clip,
+  defaultFade,
+  label,
+  own,
+  selected,
+  sourceLength,
+}: {
+  clip: Track["clips"][number];
+  /** Where Delete puts a fade back, on a sound. */
+  defaultFade?: number;
+  label: string;
+  own: TrackState;
+  selected: boolean;
+  /** How far its edges reach in what it plays, when it plays it once. */
+  sourceLength?: number;
+}) {
+  const sound = (own.kind ?? "audio") === "audio";
+  const { title, ...look } = clipLook({
+    ...clip,
+    color: clipColorOn(clip, own),
+  });
+  return (
+    <TimelineClip
+      {...look}
+      aria-label={`${label}, ${title}`}
+      className={CLIP_LOOK_CLASS}
+      clip={clip.id}
+      defaultFade={defaultFade}
+      reversed={clip.reversed}
+      selected={selected}
+      sourceLength={sourceLength}
+      value={clip.value}
+    >
+      <div className={CLIP_CONTENT_CLASS} data-clip-content={clip.id} />
+      <div className={CLIP_TURNS_CLASS} data-clip-turns={clip.id} />
+      <TimelineClipHeader>{title}</TimelineClipHeader>
+      {sound ? <TimelineClipFade edge="in" /> : null}
+      {sound ? <TimelineClipFade edge="out" /> : null}
+      <TimelineClipHandle aria-label={`${clip.name} start`} edge="start" />
+      <TimelineClipHandle aria-label={`${clip.name} end`} edge="end" />
+      {sound ? (
+        <TimelineClipFadeHandle aria-label={`${clip.name} fade in`} edge="in" />
+      ) : null}
+      {sound ? (
+        <TimelineClipFadeHandle
+          aria-label={`${clip.name} fade out`}
+          edge="out"
+        />
+      ) : null}
+    </TimelineClip>
+  );
+});
+
+/** A lane's clips. */
 function LaneClips({
   clips,
   label,
@@ -637,46 +697,17 @@ function LaneClips({
   const reaches = use(ClipReaches);
   const edgeFade = use(EdgeFade);
   const sound = (own.kind ?? "audio") === "audio";
-  return clips.map((clip) => {
-    const { title, ...look } = clipLook({
-      ...clip,
-      color: clipColorOn(clip, own),
-    });
-    return (
-      <TimelineClip
-        {...look}
-        aria-label={`${label}, ${title}`}
-        className={CLIP_LOOK_CLASS}
-        clip={clip.id}
-        defaultFade={sound ? edgeFade(clip.value.start) : undefined}
-        key={clip.id}
-        reversed={clip.reversed}
-        selected={selection.includes(clip.id)}
-        sourceLength={reaches.get(clip.id)}
-        value={clip.value}
-      >
-        <div className={CLIP_CONTENT_CLASS} data-clip-content={clip.id} />
-        <div className={CLIP_TURNS_CLASS} data-clip-turns={clip.id} />
-        <TimelineClipHeader>{title}</TimelineClipHeader>
-        {sound ? <TimelineClipFade edge="in" /> : null}
-        {sound ? <TimelineClipFade edge="out" /> : null}
-        <TimelineClipHandle aria-label={`${clip.name} start`} edge="start" />
-        <TimelineClipHandle aria-label={`${clip.name} end`} edge="end" />
-        {sound ? (
-          <TimelineClipFadeHandle
-            aria-label={`${clip.name} fade in`}
-            edge="in"
-          />
-        ) : null}
-        {sound ? (
-          <TimelineClipFadeHandle
-            aria-label={`${clip.name} fade out`}
-            edge="out"
-          />
-        ) : null}
-      </TimelineClip>
-    );
-  });
+  return clips.map((clip) => (
+    <LaneClip
+      clip={clip}
+      defaultFade={sound ? edgeFade(clip.value.start) : undefined}
+      key={clip.id}
+      label={label}
+      own={own}
+      selected={selection.includes(clip.id)}
+      sourceLength={reaches.get(clip.id)}
+    />
+  ));
 }
 
 /** A take lane of a track: its header with its name, and its lane of clips, which `bindTakes` draws what the track plays from in. */

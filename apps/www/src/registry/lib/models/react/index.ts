@@ -380,13 +380,40 @@ export function useSequence(
     () => createClipHandlers(sequence, tracks, clipKind, steer),
     [clipKind, sequence, steer, tracks]
   );
+  // Apart from the selection, which changes no clip and no track: a press on a clip renders that clip.
+  const held = useMemo(
+    () => ({
+      items,
+      /** The lanes, a timeline's tracks: their ids and names, in their order. */
+      lanes,
+      /** For a Timeline of clips: its tracks, each with its clips. */
+      tracks: sequence.spec.kind === "clips" ? tracksOf(sequence) : [],
+    }),
+    [items, lanes, sequence]
+  );
+  const timeline = useMemo(
+    () => ({
+      duration: length,
+      snapStep: sequence.spec.step,
+      ...(sequence.spec.kind === "clips"
+        ? {
+            onClipChange: onClip.onClipChange,
+            onClipCommitted: onClip.onClipCommitted,
+            onClipRemove: onClip.onClipRemove,
+            onClipSelectedChange: (
+              _: boolean,
+              details: { clip: string; event: PointerEvent; reason: string }
+            ) => onClip.onClipSelected(details),
+          }
+        : {}),
+    }),
+    [length, onClip, sequence]
+  );
   return useMemo(() => {
     const { kind, range, step } = sequence.spec;
     const grid = stepGridOf(sequence);
     return {
-      items,
-      /** The lanes, a timeline's tracks: their ids and names, in their order. */
-      lanes,
+      ...held,
       /** For a PianoRoll, inside a Timeline of `timeline`: the notes and the selection. */
       pianoRoll:
         kind === "notes"
@@ -418,37 +445,19 @@ export function useSequence(
             }
           : undefined,
       /** For the Timeline: the sequence's length and grid in beats, and for clips, what a clip's drag does. */
-      timeline: {
-        duration: length,
-        snapStep: step,
-        ...(kind === "clips"
-          ? {
-              onClipChange: onClip.onClipChange,
-              onClipCommitted: onClip.onClipCommitted,
-              onClipRemove: onClip.onClipRemove,
-              onClipSelectedChange: (
-                _: boolean,
-                details: { clip: string; event: PointerEvent; reason: string }
-              ) => onClip.onClipSelected(details),
-            }
-          : {}),
-      },
+      timeline,
       /** The ids selected now: the clips of a Timeline, the notes of a PianoRoll. */
       selection,
-      /** For a Timeline of clips: its tracks, each with its clips. */
-      tracks: kind === "clips" ? tracksOf(sequence) : [],
     };
   }, [
-    items,
-    lanes,
-    length,
-    onClip,
+    held,
     onNotesChange,
     onSelectionChange,
     onValueChange,
     onVelocityChange,
     selection,
     sequence,
+    timeline,
   ]);
 }
 
