@@ -1283,10 +1283,17 @@
   ],
   "parameter-field-element-svelte": [
     "~/src/lib/components/audio-ui/parameter-field/ParameterField.svelte",
+    "~/src/lib/components/audio-ui/parameter-field-parts.ts",
     "~/src/lib/components/audio-ui/typed-value.ts"
   ],
   "parameter-field-element-vue": [
-    "components/audio-ui/parameter-field/ParameterField.vue"
+    "components/audio-ui/parameter-field/ParameterField.vue",
+    "components/audio-ui/parameter-field-parts.ts"
+  ],
+  "parameter-field-element-web": [
+    "components/audio-ui/parameter-field/element.ts",
+    "components/audio-ui/parameter-field-parts.ts",
+    "components/audio-ui/dress.ts"
   ],
   "parameter-field": [
     "components/audio-ui/parameter-field.tsx"
