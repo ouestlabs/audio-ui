@@ -96,9 +96,9 @@ describe("the MIDI devices", () => {
       },
     } as unknown as MidiInput;
     const notes = createDeviceNotes(midi);
-    expect(notes.open()).rejects.toThrow("No MIDI device found.");
+    await expect(notes.open()).rejects.toThrow("No MIDI device found.");
     const input = noteInputOf(() => notes);
-    expect(input.start()).rejects.toThrow("No MIDI device found.");
+    await expect(input.start()).rejects.toThrow("No MIDI device found.");
     connected = true;
     const stream = await input.start();
     const heard: NoteEvent[] = [];
