@@ -332,6 +332,30 @@ describe("renderScript", () => {
     ).toBeCloseTo(0.25, 2);
   });
 
+  test("measures what a normalize is given where it renders with the calls before it: a recipe's, on a sound in memory or in a file, those of a sound a call takes, and those from a copy to its paste", async () => {
+    const audio = await loadAudio();
+    audio.recipe("levelled", async () => ({
+      stages: [
+        { args: [40], op: "highpass", why: "" },
+        { args: [-20, "lufs"], op: "normalize", why: "" },
+      ],
+    }));
+    // The long one's first step is kept in a file, over 8 MiB of samples.
+    const sources = { "long.wav": tone(140), "tone.wav": tone(2) };
+    const levels = await Promise.all(
+      [
+        "audio('tone.wav').levelled()",
+        "audio('long.wav').gain(-6).levelled()",
+        "audio('tone.wav').gain(-200).mix(audio('tone.wav').highpass(40).normalize(-20, 'lufs'), 0)",
+        "audio('tone.wav').copy({ at: 0, d: 0.5 }).highpass(40).normalize(-20, 'lufs').paste(0).crop({ at: 0.5, d: 2 })",
+      ].map(async (script) => {
+        const { levels: made } = await renderScript(script, sources);
+        return Math.round(made?.loudness ?? 0);
+      })
+    );
+    expect(levels).toEqual([-20, -20, -20, -20]);
+  });
+
   test("repairs a clipped recording once, though enhance() runs the repair to plan it, then lands it", async () => {
     const repairs = spyOn(await import("@audio/denoise-declip"), "declipAsync");
     const loud = Float32Array.from({ length: 2 * RATE }, (_, index) =>

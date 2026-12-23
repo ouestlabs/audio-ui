@@ -426,6 +426,13 @@ export function createKept(
     (
       audio as unknown as { statSession: (rate: number) => StatSession }
     ).statSession(sampleRate);
+  /** Has every page of `sound` in memory. audio.js plans the edits it renders together before it reads a page: one that measures what the others make (a normalize after an equalizer) takes a page that is not there for silence. */
+  const load = (sound: AudioInstance) =>
+    (
+      audio as unknown as {
+        ensurePages: (sound: AudioInstance) => Promise<void>;
+      }
+    ).ensurePages(sound);
   /** A sound over `channels`, measured as they rendered, as audio.js's own stores open one: its pages views of the channels, and none of it measured again. */
   const soundOver = (
     channels: Float32Array[],
@@ -619,6 +626,10 @@ export function createKept(
       going: () => boolean,
       told: (part: number) => void
     ): Promise<Found | null> => {
+      const [[type] = [""], ...others] = sound.edits.slice(from, end);
+      if (others.length > 0 || ops.op(type)?.recipe) {
+        await load(current);
+      }
       const rendered = await samplesOf(
         current,
         wait,
@@ -805,6 +816,8 @@ export function createKept(
   const open: Kept["open"] = async (channels, sampleRate) => {
     const stats = await statsOf(channels, sampleRate);
     const sound = soundOver(channels, sampleRate, stats);
+    // A call may take it with edits of its own, rendered together.
+    await load(sound);
     name(sound, (await digestOf(stats, sampleRate)) ?? idOf(sound));
     return sound;
   };
