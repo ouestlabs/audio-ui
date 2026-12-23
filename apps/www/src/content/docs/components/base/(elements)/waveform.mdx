@@ -75,7 +75,7 @@ The styled component, with its wave and spectrogram drawn on the GPU and coloure
 
 <TabsContent value="cli">
 
-The styled component, with its rulers, tracks and handles, the GPU painters (`@audio-ui/webgl-editor`) and the analysis that colours the wave (`@audio-ui/engine-analysis`):
+The styled component, with its rulers, tracks and handles, the GPU painters (`@audio-ui/webgl-editor`) and the analysis that colours the wave (two files of `@audio-ui/engine-analysis`):
 
 ```bash component
 npx shadcn@latest add @audio-ui/waveform
@@ -383,7 +383,8 @@ A Root owns the position, the selections and what is shown. Everything else is a
 The `paint` is made once, in a module of yours, from [`@/lib/webgl/editor`](/docs/webgl/editor) and the engine's analysis:
 
 ```ts title="paint.ts"
-import { createSpectralStretches, weighedLeaves } from "@/lib/engine/analysis";
+import { createSpectralStretches } from "@/lib/engine/analysis/tint";
+import { weighedLeaves } from "@/lib/engine/analysis/weighting";
 import { createWaveformPaint } from "@/lib/webgl/editor";
 
 export const paint = createWaveformPaint({ stretches: createSpectralStretches, weigh: weighedLeaves });

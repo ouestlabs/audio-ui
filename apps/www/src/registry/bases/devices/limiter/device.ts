@@ -1,6 +1,6 @@
 import { limiter } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/engine/device";
-import { limiterLatency as lookaheadLatency } from "@/engine/dsp";
+import { limiterLatency as lookaheadLatency } from "@/engine/dsp/limiter";
 import { LIMITER_KERNELS } from "@/engine/kernels/limiter";
 import { manifestWorklet } from "@/registry/lib/devices/manifest-worklet";
 

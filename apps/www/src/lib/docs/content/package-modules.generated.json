@@ -864,19 +864,49 @@
         "summary": "{ write, flush } streaming primitive underlying the default export's streaming form."
       },
       {
+        "kind": "const",
+        "name": "compressor",
+        "summary": ""
+      },
+      {
         "kind": "function",
         "name": "compressorGain",
         "summary": "Soft-knee downward compression curve."
       },
       {
         "kind": "const",
-        "name": "compressor",
-        "summary": "The smooth compressor's manifest: an AudioWorklet processor's parameters and state, as its package publishes them."
+        "name": "fet",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "opto",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "varimu",
+        "summary": ""
+      },
+      {
+        "kind": "const",
+        "name": "vca",
+        "summary": ""
       },
       {
         "kind": "const",
         "name": "deesser",
-        "summary": "The de-esser's manifest: its processor's parameters and latency."
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "distortion",
+        "summary": "Mutates `data` in place and returns the same reference."
+      },
+      {
+        "kind": "const",
+        "name": "expander",
+        "summary": ""
       },
       {
         "kind": "function",
@@ -889,74 +919,29 @@
         "summary": "Soft-knee upward expansion curve — the above-threshold complement of expanderGain."
       },
       {
-        "kind": "const",
-        "name": "expander",
-        "summary": "The expander's manifest: its processor's parameters and modes."
+        "kind": "function",
+        "name": "diodeLadder",
+        "summary": ""
       },
       {
-        "kind": "const",
-        "name": "fet",
-        "summary": "The FET compressor model's manifest."
+        "kind": "function",
+        "name": "korg35",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "moogLadder",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "oberheim",
+        "summary": ""
       },
       {
         "kind": "function",
         "name": "limiterLatency",
         "summary": "Samples the output trails the input by: the lookahead, and 96 with `truePeak`."
-      },
-      {
-        "kind": "const",
-        "name": "opto",
-        "summary": "The opto compressor model's manifest."
-      },
-      {
-        "kind": "function",
-        "name": "unlimitDeficitGain",
-        "summary": "adaptive (default) pure mapping: transient deficit (crestTarget − peak-held transientness) → target lift (dB), gated by onset presence."
-      },
-      {
-        "kind": "function",
-        "name": "unlimitGain",
-        "summary": "adaptive:false pure mapping: transientness (fast-over-slow envelope gap, dB) → target lift (dB), before ballistic smoothing."
-      },
-      {
-        "kind": "const",
-        "name": "unlimit",
-        "summary": "The de-limiter's manifest: its processor's parameters."
-      },
-      {
-        "kind": "const",
-        "name": "varimu",
-        "summary": "The vari-mu compressor model's manifest."
-      },
-      {
-        "kind": "const",
-        "name": "vca",
-        "summary": "The VCA compressor model's manifest."
-      },
-      {
-        "kind": "function",
-        "name": "distortion",
-        "summary": "Mutates `data` in place and returns the same reference."
-      },
-      {
-        "kind": "function",
-        "name": "diodeLadder",
-        "summary": "The diode ladder filter, run over a buffer in place."
-      },
-      {
-        "kind": "function",
-        "name": "korg35",
-        "summary": "The Korg35 filter, run over a buffer in place."
-      },
-      {
-        "kind": "function",
-        "name": "moogLadder",
-        "summary": "The Moog ladder filter, two or four poles, run over a buffer in place."
-      },
-      {
-        "kind": "function",
-        "name": "oberheim",
-        "summary": "The Oberheim SEM state-variable filter, run over a buffer in place."
       },
       {
         "kind": "function",
@@ -982,6 +967,21 @@
         "kind": "function",
         "name": "spring",
         "summary": "Process a mono buffer in place; returns the same array."
+      },
+      {
+        "kind": "const",
+        "name": "unlimit",
+        "summary": ""
+      },
+      {
+        "kind": "function",
+        "name": "unlimitDeficitGain",
+        "summary": "adaptive (default) pure mapping: transient deficit (crestTarget − peak-held transientness) → target lift (dB), gated by onset presence."
+      },
+      {
+        "kind": "function",
+        "name": "unlimitGain",
+        "summary": "adaptive:false pure mapping: transientness (fast-over-slow envelope gap, dB) → target lift (dB), before ballistic smoothing."
       }
     ],
     "from": "@/lib/engine/dsp",

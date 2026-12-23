@@ -189,9 +189,57 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "@audio/reverb-spring",
     ],
     description:
-      "The audio.js processors the registry's devices are built on: compressor and expander models, the gain curves of dynamics, filter circuits, reverbs and biquad shelves, under one dependency.",
-    files: ["index.ts"],
+      "The audio.js processors the registry's devices are built on: compressor and expander models, the gain curves of dynamics, filter circuits, reverbs and biquad shelves, a file for each family.",
+    files: [
+      "biquad.ts",
+      "compander.ts",
+      "compressor-models.ts",
+      "compressor.ts",
+      "deesser.ts",
+      "distortion.ts",
+      "expander.ts",
+      "filters.ts",
+      "index.ts",
+      "limiter.ts",
+      "reverbs.ts",
+      "unlimiter.ts",
+    ],
     modules: [],
+    pieces: {
+      biquad: { dependencies: ["@audio/biquad"] },
+      compander: { dependencies: ["@audio/dynamics-compand"] },
+      compressor: { dependencies: ["@audio/dynamics-compressor"] },
+      "compressor-models": {
+        dependencies: [
+          "@audio/dynamics-fet",
+          "@audio/dynamics-opto",
+          "@audio/dynamics-varimu",
+          "@audio/dynamics-vca",
+        ],
+      },
+      deesser: { dependencies: ["@audio/dynamics-deesser"] },
+      distortion: { dependencies: ["@audio/effect-distortion"] },
+      expander: { dependencies: ["@audio/dynamics-expander"] },
+      filters: {
+        dependencies: [
+          "@audio/filter-diode-ladder",
+          "@audio/filter-korg35",
+          "@audio/filter-moog-ladder",
+          "@audio/filter-oberheim",
+        ],
+      },
+      limiter: { dependencies: ["@audio/dynamics-limiter"] },
+      reverbs: {
+        dependencies: [
+          "@audio/reverb-dattorro",
+          "@audio/reverb-fdn",
+          "@audio/reverb-freeverb",
+          "@audio/reverb-schroeder",
+          "@audio/reverb-spring",
+        ],
+      },
+      unlimiter: { dependencies: ["@audio/dynamics-unlimit"] },
+    },
   },
   files: {
     dependencies: [

@@ -479,6 +479,39 @@
     "lib/engine/device/tools.ts",
     "lib/engine/device/voices.ts"
   ],
+  "engine-dsp-biquad": [
+    "lib/engine/dsp/biquad.ts"
+  ],
+  "engine-dsp-compander": [
+    "lib/engine/dsp/compander.ts"
+  ],
+  "engine-dsp-compressor-models": [
+    "lib/engine/dsp/compressor-models.ts"
+  ],
+  "engine-dsp-compressor": [
+    "lib/engine/dsp/compressor.ts"
+  ],
+  "engine-dsp-deesser": [
+    "lib/engine/dsp/deesser.ts"
+  ],
+  "engine-dsp-distortion": [
+    "lib/engine/dsp/distortion.ts"
+  ],
+  "engine-dsp-expander": [
+    "lib/engine/dsp/expander.ts"
+  ],
+  "engine-dsp-filters": [
+    "lib/engine/dsp/filters.ts"
+  ],
+  "engine-dsp-limiter": [
+    "lib/engine/dsp/limiter.ts"
+  ],
+  "engine-dsp-reverbs": [
+    "lib/engine/dsp/reverbs.ts"
+  ],
+  "engine-dsp-unlimiter": [
+    "lib/engine/dsp/unlimiter.ts"
+  ],
   "engine-dsp": [
     "lib/engine/dsp/index.ts"
   ],

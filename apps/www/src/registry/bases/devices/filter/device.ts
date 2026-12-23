@@ -1,7 +1,12 @@
 import { filter } from "@audio-ui/icons/glyphs";
 import { SAMPLE_RATE } from "@/engine/analysis/filter";
 import { type DeviceState, defineDevice } from "@/engine/device";
-import { diodeLadder, korg35, moogLadder, oberheim } from "@/engine/dsp";
+import {
+  diodeLadder,
+  korg35,
+  moogLadder,
+  oberheim,
+} from "@/engine/dsp/filters";
 import { formatFrequency, formatLevel } from "@/engine/format";
 import { FILTER_KERNELS } from "@/engine/kernels/filter";
 
