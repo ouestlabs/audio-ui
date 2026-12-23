@@ -421,7 +421,6 @@
       }
     ],
     "from": "@/lib/engine/analysis",
-    "package": "@audio-ui/engine-analysis",
     "usedBy": [
       "arrangement-player",
       "audio-editor-sound",
@@ -781,7 +780,6 @@
       }
     ],
     "from": "@/lib/engine/device",
-    "package": "@audio-ui/engine-device",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -985,7 +983,6 @@
       }
     ],
     "from": "@/lib/engine/dsp",
-    "package": "@audio-ui/engine-dsp",
     "usedBy": []
   },
   {
@@ -1226,7 +1223,6 @@
       }
     ],
     "from": "@/lib/engine/files",
-    "package": "@audio-ui/engine-files",
     "usedBy": [
       "audio-editor-sound",
       "audio-export"
@@ -1332,7 +1328,6 @@
       }
     ],
     "from": "@/lib/engine/format",
-    "package": "@audio-ui/engine-format",
     "usedBy": [
       "drum-machine"
     ]
@@ -1502,7 +1497,6 @@
       }
     ],
     "from": "@/lib/engine/kernels",
-    "package": "@audio-ui/engine-kernels",
     "usedBy": []
   },
   {
@@ -1545,7 +1539,6 @@
       }
     ],
     "from": "@/lib/engine/midi",
-    "package": "@audio-ui/engine-midi",
     "usedBy": [
       "models-trigger",
       "note-input",
@@ -1625,7 +1618,6 @@
       }
     ],
     "from": "@/lib/engine/pitch",
-    "package": "@audio-ui/engine-pitch",
     "usedBy": [
       "keys-instrument",
       "models-clip-view",
@@ -1948,7 +1940,6 @@
       }
     ],
     "from": "@/lib/engine/playback",
-    "package": "@audio-ui/engine-playback",
     "usedBy": [
       "arrangement-player",
       "clip-player",
@@ -1980,7 +1971,6 @@
       }
     ],
     "from": "@/lib/engine/repair",
-    "package": "@audio-ui/engine-repair",
     "usedBy": []
   },
   {
@@ -2030,7 +2020,6 @@
       }
     ],
     "from": "@/lib/engine/scrub",
-    "package": "@audio-ui/engine-scrub",
     "usedBy": [
       "audio-editor",
       "audio-editor-sound",
@@ -2211,7 +2200,6 @@
       }
     ],
     "from": "@/lib/engine/sound",
-    "package": "@audio-ui/engine-sound",
     "usedBy": [
       "audio-editor",
       "audio-editor-sound",
@@ -2244,7 +2232,6 @@
       }
     ],
     "from": "@/lib/engine/synth",
-    "package": "@audio-ui/engine-synth",
     "usedBy": [
       "demo-arrangement",
       "demo-sound",
@@ -2536,7 +2523,6 @@
       }
     ],
     "from": "@/lib/engine/time",
-    "package": "@audio-ui/engine-time",
     "usedBy": [
       "arrangement-session",
       "demo-sound",
@@ -2566,7 +2552,6 @@
       }
     ],
     "from": "@/lib/engine/worklet",
-    "package": "@audio-ui/engine-worklet",
     "usedBy": [
       "audio-editor-sound",
       "clip-player",
@@ -2708,7 +2693,6 @@
       }
     ],
     "from": "@/lib/webgl/editor",
-    "package": "@audio-ui/webgl-editor",
     "usedBy": [
       "models-arrangement"
     ]
@@ -2738,7 +2722,6 @@
       }
     ],
     "from": "@/lib/models/agent",
-    "package": "@audio-ui/models-agent",
     "usedBy": [
       "arrangement-session",
       "use-device-controls"
@@ -2784,7 +2767,6 @@
       }
     ],
     "from": "@/lib/models/arrangement",
-    "package": "@audio-ui/models-arrangement",
     "usedBy": [
       "arrangement-session"
     ]
@@ -2874,7 +2856,6 @@
       }
     ],
     "from": "@/lib/models/automation",
-    "package": "@audio-ui/models-automation",
     "usedBy": [
       "arrangement-player",
       "arrangement-session"
@@ -2915,7 +2896,6 @@
       }
     ],
     "from": "@/lib/models/axis",
-    "package": "@audio-ui/models-axis",
     "usedBy": [
       "arrangement-session"
     ]
@@ -2955,7 +2935,6 @@
       }
     ],
     "from": "@/lib/models/clip-view",
-    "package": "@audio-ui/models-clip-view",
     "usedBy": [
       "arrangement-session",
       "clip-editor"
@@ -3036,7 +3015,6 @@
       }
     ],
     "from": "@/lib/models/chain",
-    "package": "@audio-ui/models-chain",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -3079,7 +3057,6 @@
       }
     ],
     "from": "@/lib/models/clipboard",
-    "package": "@audio-ui/models-clipboard",
     "usedBy": [
       "arrangement-session"
     ]
@@ -3129,7 +3106,6 @@
       }
     ],
     "from": "@/lib/models/clips",
-    "package": "@audio-ui/models-clips",
     "usedBy": [
       "arrangement-session"
     ]
@@ -3154,7 +3130,6 @@
       }
     ],
     "from": "@/lib/models/device",
-    "package": "@audio-ui/models-device",
     "usedBy": [
       "drum-machine",
       "instrument-controls",
@@ -3181,7 +3156,6 @@
       }
     ],
     "from": "@/lib/models/gesture",
-    "package": "@audio-ui/models-gesture",
     "usedBy": []
   },
   {
@@ -3209,7 +3183,6 @@
       }
     ],
     "from": "@/lib/models/grid",
-    "package": "@audio-ui/models-grid",
     "usedBy": [
       "arrangement-session"
     ]
@@ -3244,7 +3217,6 @@
       }
     ],
     "from": "@/lib/models/history",
-    "package": "@audio-ui/models-history",
     "usedBy": [
       "arrangement-session",
       "drum-machine",
@@ -3272,7 +3244,6 @@
       }
     ],
     "from": "@/lib/models/markers",
-    "package": "@audio-ui/models-markers",
     "usedBy": [
       "arrangement-session"
     ]
@@ -3347,7 +3318,6 @@
       }
     ],
     "from": "@/lib/models/menus",
-    "package": "@audio-ui/models-menus",
     "usedBy": []
   },
   {
@@ -3385,7 +3355,6 @@
       }
     ],
     "from": "@/lib/models/meter",
-    "package": "@audio-ui/models-meter",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -3422,7 +3391,6 @@
       }
     ],
     "from": "@/lib/models/model",
-    "package": "@audio-ui/models-model",
     "usedBy": [
       "arrangement-player",
       "audio-editor",
@@ -3507,7 +3475,6 @@
       }
     ],
     "from": "@/lib/models/note-editor",
-    "package": "@audio-ui/models-note-editor",
     "usedBy": []
   },
   {
@@ -3560,7 +3527,6 @@
       }
     ],
     "from": "@/lib/models/parameter",
-    "package": "@audio-ui/models-parameter",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -3632,7 +3598,6 @@
       }
     ],
     "from": "@/lib/models/plane",
-    "package": "@audio-ui/models-plane",
     "usedBy": []
   },
   {
@@ -3660,7 +3625,6 @@
       }
     ],
     "from": "@/lib/models/player",
-    "package": "@audio-ui/models-player",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -3733,7 +3697,6 @@
       }
     ],
     "from": "@/lib/models/react",
-    "package": "@audio-ui/models-react",
     "usedBy": []
   },
   {
@@ -3836,7 +3799,6 @@
       }
     ],
     "from": "@/lib/models/recording",
-    "package": "@audio-ui/models-recording",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -3875,7 +3837,6 @@
       }
     ],
     "from": "@/lib/models/selection",
-    "package": "@audio-ui/models-selection",
     "usedBy": [
       "arrangement-session"
     ]
@@ -4050,7 +4011,6 @@
       }
     ],
     "from": "@/lib/models/sequence",
-    "package": "@audio-ui/models-sequence",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -4100,7 +4060,6 @@
       }
     ],
     "from": "@/lib/models/signal",
-    "package": "@audio-ui/models-signal",
     "usedBy": [
       "arrangement-player",
       "drum-machine",
@@ -4343,7 +4302,6 @@
       }
     ],
     "from": "@/lib/models/sources",
-    "package": "@audio-ui/models-sources",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -4392,7 +4350,6 @@
       }
     ],
     "from": "@/lib/models/svelte",
-    "package": "@audio-ui/models-svelte",
     "usedBy": []
   },
   {
@@ -4415,7 +4372,6 @@
       }
     ],
     "from": "@/lib/models/takes",
-    "package": "@audio-ui/models-takes",
     "usedBy": [
       "arrangement-session"
     ]
@@ -4475,7 +4431,6 @@
       }
     ],
     "from": "@/lib/models/time",
-    "package": "@audio-ui/models-time",
     "usedBy": [
       "drum-machine"
     ]
@@ -4500,7 +4455,6 @@
       }
     ],
     "from": "@/lib/models/time-commands",
-    "package": "@audio-ui/models-time-commands",
     "usedBy": [
       "arrangement-session"
     ]
@@ -4630,7 +4584,6 @@
       }
     ],
     "from": "@/lib/models/tracks",
-    "package": "@audio-ui/models-tracks",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -4754,7 +4707,6 @@
       }
     ],
     "from": "@/lib/models/transport",
-    "package": "@audio-ui/models-transport",
     "usedBy": [
       "arrangement-player",
       "arrangement-session",
@@ -4819,7 +4771,6 @@
       }
     ],
     "from": "@/lib/models/trigger",
-    "package": "@audio-ui/models-trigger",
     "usedBy": [
       "drum-machine",
       "drum-machine-sound",
@@ -4852,7 +4803,6 @@
       }
     ],
     "from": "@/lib/models/view",
-    "package": "@audio-ui/models-view",
     "usedBy": [
       "arrangement-session"
     ]
@@ -4897,7 +4847,6 @@
       }
     ],
     "from": "@/lib/models/vue",
-    "package": "@audio-ui/models-vue",
     "usedBy": []
   },
   {
@@ -4950,7 +4899,6 @@
       }
     ],
     "from": "@/lib/models/web",
-    "package": "@audio-ui/models-web",
     "usedBy": []
   }
 ]

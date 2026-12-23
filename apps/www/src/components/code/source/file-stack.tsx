@@ -64,10 +64,13 @@ async function downloadZip(name: string, files: Record<string, string>) {
  * `paths` are where each file lands, in the item's order.
  */
 export function FileStack({
+  items,
   name,
   paths,
   start = 0,
 }: {
+  /** The item each path is the only file of, for files that install one by one. @default every path is in `name` */
+  items?: readonly string[];
   name: string;
   paths: readonly string[];
   /** The place in the item of the first path, when the stack shows only some of its files. @default 0 */
@@ -111,9 +114,9 @@ export function FileStack({
       ) : null}
       {paths.map((path, index) => (
         <StackedFile
-          index={start + index}
+          index={items ? 0 : start + index}
           key={path}
-          name={name}
+          name={items?.[index] ?? name}
           onLoad={onLoad}
           path={path}
         />

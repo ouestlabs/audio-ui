@@ -474,7 +474,7 @@ test("a file an item installs brings the files it imports beside it", () => {
       ),
     ])
   );
-  const missing = items.flatMap((item) => {
+  const lost = items.flatMap((item) => {
     const brought = new Set(
       [...withDependencies(item.name ?? "")].flatMap(
         (name) => pathsOf.get(name) ?? []
@@ -496,7 +496,7 @@ test("a file an item installs brings the files it imports beside it", () => {
         .map((path) => `${item.name}: ${target} imports ${path}`);
     });
   });
-  expect(missing).toEqual([]);
+  expect(lost).toEqual([]);
 });
 
 test("no installed file imports a path the shadcn CLI shortens to another file", () => {

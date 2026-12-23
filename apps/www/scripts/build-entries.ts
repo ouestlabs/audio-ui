@@ -182,8 +182,6 @@ export interface PackageModule {
   exports: EntryExport[];
   /** What a project imports it from, such as `@/lib/engine/time`: the module's key. */
   from: string;
-  /** What a project installs: the module's registry item, `@audio-ui/engine-time`. */
-  package: string;
   /** The registry's hooks and libs that import it: the ones with a page of their own. */
   usedBy: string[];
 }
@@ -404,7 +402,6 @@ export async function buildPackageModules(): Promise<PackageModule[]> {
           audiojs: await audioJsOf(entry),
           exports: resolved.map((each) => each.declared),
           from: `@/lib/${set}/${module}`,
-          package: `@audio-ui/${set}-${module}`,
           usedBy: itemFiles
             .filter((item) =>
               item.sources.some(
