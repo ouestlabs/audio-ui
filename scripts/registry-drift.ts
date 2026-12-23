@@ -2,12 +2,13 @@
  * Names the files an app installed from the registry that differ from this
  * checkout's build of it (`apps/www/public/r`), and fails when there is one.
  *
- * An app has installed an item when every file the item writes is there. The
- * shadcn CLI of the repository writes them, in a dry run of the install from
- * the build served here, and a file it would overwrite has drifted when it
- * still differs once both are formatted as the repository formats them (the
- * CLI does not sort imports). Only the registry's own files are named, not
- * shadcn's ui components (`ui:sync`).
+ * An app has installed an item when every file the item writes is there, or
+ * when an item it has installed asks for it: a file that one lacks, which the
+ * item gained since, has drifted. The shadcn CLI of the repository writes the
+ * others, in a dry run of the install from the build served here, and a file
+ * it would overwrite has drifted when it still differs once both are formatted
+ * as the repository formats them (the CLI does not sort imports). Only the
+ * registry's own files are named, not shadcn's ui components (`ui:sync`).
  *
  *   bun run registry:drift           # every app that installs from the registry
  *   bun run registry:drift studio    # one
@@ -29,6 +30,7 @@ const AT_ONCE = 4;
 interface Item {
   files?: { target?: string }[];
   name: string;
+  registryDependencies?: string[];
 }
 
 const server = Bun.serve({
@@ -45,27 +47,40 @@ const server = Bun.serve({
 const pathOf = (target: string) =>
   target.startsWith("~/") ? target.slice(2) : `src/${target}`;
 
-/** The registry's items an app has every file of, with the paths of those files. */
+/** The registry's items an app has installed: those it has every file of, and those they ask for, each with the paths of its files and of the ones the app lacks. */
 async function installed(app: string, style: string) {
   const dir = `${BUILD}/r/styles/${style}`;
   const names = await Array.fromAsync(new Bun.Glob("*.json").scan(dir));
-  const items: Item[] = await Promise.all(
-    names.map((name) => Bun.file(`${dir}/${name}`).json())
+  const items = new Map(
+    await Promise.all(
+      names.map(async (name) => {
+        const item: Item = await Bun.file(`${dir}/${name}`).json();
+        const paths = (item.files ?? []).flatMap((file) =>
+          file.target ? [pathOf(file.target)] : []
+        );
+        const present = await Promise.all(
+          paths.map((path) => Bun.file(`${app}/${path}`).exists())
+        );
+        const missing = paths.filter((_, index) => !present[index]);
+        return [`@audio-ui/${item.name}`, { ...item, missing, paths }] as const;
+      })
+    )
   );
-  const found = await Promise.all(
-    items.map(async (item) => {
-      const paths = (item.files ?? []).flatMap((file) =>
-        file.target ? [pathOf(file.target)] : []
-      );
-      const present = await Promise.all(
-        paths.map((path) => Bun.file(`${app}/${path}`).exists())
-      );
-      return paths.length > 0 && present.every(Boolean)
-        ? { name: item.name, paths }
-        : null;
-    })
+  const found = new Set(
+    [...items.values()].filter(
+      ({ missing, paths }) => paths.length > 0 && missing.length === 0
+    )
   );
-  return found.filter((item) => item !== null);
+  // A set visits what is added to it as it is read: what an item asks for, then what that one does.
+  for (const { registryDependencies = [] } of found) {
+    for (const name of registryDependencies) {
+      const item = items.get(name);
+      if (item) {
+        found.add(item);
+      }
+    }
+  }
+  return [...found];
 }
 
 /** A file's text as the repository formats it, imports sorted. */
@@ -138,7 +153,12 @@ async function drift(
       ]);
       return mine === theirs ? null : path;
     });
-    const files = differ.filter((path) => path !== null);
+    const files = [
+      ...new Set([
+        ...items.flatMap(({ missing }) => missing),
+        ...differ.filter((path) => path !== null),
+      ]),
+    ];
     return { files, items: [...new Set(files.map(ownerOf))].sort() };
   } finally {
     await Bun.write(config, original);
