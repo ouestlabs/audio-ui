@@ -1,7 +1,8 @@
 import { cn } from "@/registry/lib/utils";
 
 /**
- * How each part of the parameter field is drawn, by its `data-slot`: shadcn's
+ * How each part of the parameter field is drawn, by its `data-slot`, its name
+ * and its unit by their `data-part`: shadcn's
  * input group, its addons, its control and its buttons, written out so that
  * Vue, Svelte and the custom element wear what React does with no React.
  */

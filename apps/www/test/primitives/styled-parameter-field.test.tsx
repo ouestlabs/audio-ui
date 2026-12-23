@@ -39,7 +39,6 @@ const kebab = (name: string) =>
 const APART =
   '[data-slot="number-input-scrub-area-cursor"], [data-slot="number-input-hidden-input"]';
 
-const TEXT_SLOT = /^parameter-field-(?:label|unit)$/;
 const CAPITAL = /[A-Z]/g;
 
 /** A field as nested lines: each element's slot, its state and its classes, in the order they are drawn. */
@@ -53,11 +52,7 @@ function drawn(field: Element) {
       lines.push(`${" ".repeat(depth)}svg`);
       return;
     }
-    // React names the label's and the unit's text by no slot.
-    const slot = (element.getAttribute("data-slot") ?? "").replace(
-      TEXT_SLOT,
-      ""
-    );
+    const slot = element.getAttribute("data-slot") ?? "";
     const said = [
       "aria-label",
       "data-align",
@@ -174,7 +169,7 @@ for (const [framework, draw] of Object.entries(others)) {
       });
       const input = field.querySelector("input") as HTMLInputElement;
       field
-        .querySelector<HTMLElement>("[data-slot=parameter-field-unit]")
+        .querySelector<HTMLElement>("[data-part=parameter-field-unit]")
         ?.click();
       expect(document.activeElement).toBe(input);
       input.blur();

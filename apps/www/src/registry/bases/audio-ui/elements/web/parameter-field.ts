@@ -15,6 +15,7 @@ import {
   parameterFieldSizes,
   parameterFieldSteppers,
 } from "@/registry/bases/audio-ui/elements/parameter-field-parts";
+import { cn } from "@/registry/lib/utils";
 import {
   bindReset,
   bindTypedValue,
@@ -55,6 +56,7 @@ const DRAWN = [
   "scrub",
   "scrub-sensitivity",
   "short-label",
+  "size",
   "steppers",
   "unit",
 ];
@@ -104,8 +106,19 @@ function addon(align: "inline-end" | "inline-start", ...held: Element[]) {
 }
 
 /** A word of the field, its name or its unit, in a strip a drag scrubs the number from. */
-function word(el: ParameterFieldElement, slot: string, text: string) {
-  const span = piece("span", slot);
+function word(
+  el: ParameterFieldElement,
+  part: "parameter-field-label" | "parameter-field-unit",
+  text: string
+) {
+  const span = document.createElement("span");
+  span.setAttribute("data-part", part);
+  span.className = cn(
+    parameterFieldParts[part],
+    part === "parameter-field-label" &&
+      el.getAttribute("size") === "sm" &&
+      parameterFieldSizes[part].sm
+  );
   span.textContent = text;
   const scrub = el.getAttribute("scrub") ?? "horizontal";
   if (scrub === "false" || el.hasAttribute("disabled")) {
@@ -197,13 +210,11 @@ function drawField(
   }
   drawAddons(el);
   const undress = dress(el, parameterFieldParts, parameterFieldSizes);
-  const attributes = new MutationObserver((records) => {
+  const attributes = new MutationObserver(() => {
     writeSize();
-    if (records.some(({ attributeName }) => attributeName !== "size")) {
-      drawAddons(el);
-    }
+    drawAddons(el);
   });
-  attributes.observe(el, { attributeFilter: [...DRAWN, "size"] });
+  attributes.observe(el, { attributeFilter: DRAWN });
   // A form's control says its changes in plain events too: the field's own, of the same names, say the value and the reason, so those stop before any listener of the page.
   const hush = (event: Event) => {
     if (event.target === el && !(event instanceof CustomEvent)) {

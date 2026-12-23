@@ -155,7 +155,7 @@ for (const [framework, render] of Object.entries(renders)) {
       const heard: Heard = [];
       const field = await render({ ...CUTOFF, value: 440 }, heard);
       const name = field.container.querySelector(
-        "[data-slot=parameter-field-label]"
+        "[data-part=parameter-field-label]"
       ) as HTMLElement;
       name.dispatchEvent(
         new MouseEvent("dblclick", { bubbles: true, cancelable: true })
@@ -190,7 +190,7 @@ describe("the custom element, on a page", () => {
       );
     }
     field
-      .querySelector("[data-slot=parameter-field-unit]")
+      .querySelector("[data-part=parameter-field-unit]")
       ?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     await wait();
     expect(heard).toEqual([
@@ -260,7 +260,7 @@ describe("the custom element, on a page", () => {
     await wait();
     expect(tempo.get()).toBe(128);
     field
-      .querySelector("[data-slot=parameter-field-unit]")
+      .querySelector("[data-part=parameter-field-unit]")
       ?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     await wait();
     expect(tempo.get()).toBe(120);

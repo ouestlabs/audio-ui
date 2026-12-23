@@ -193,13 +193,13 @@ const icon = (glyph: Glyph, className?: string) => (slot: HTMLElement) => {
       parts["parameter-field-label"],
       size === "sm" && sizes["parameter-field-label"].sm
     )}
-    data-slot="parameter-field-label"
+    data-part="parameter-field-label"
     >{shortLabel ?? label}</span
   >
 {/snippet}
 
 {#snippet unitName()}
-  <span class={parts["parameter-field-unit"]} data-slot="parameter-field-unit"
+  <span class={parts["parameter-field-unit"]} data-part="parameter-field-unit"
     >{unit}</span
   >
 {/snippet}

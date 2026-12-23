@@ -50,12 +50,6 @@
   &:has(*[data-align="block-start"]) {
     border-radius: 0;
   }
-  &:has(*:is([data-slot=input-group-control]:focus-visible)) {
-    border-bottom-color: var(--ring);
-  }
-  &:has(*:is([data-slot][aria-invalid=true])) {
-    border-bottom-color: var(--destructive);
-  }
   &:has(*:is(textarea)) {
     border-radius: 0;
   }
@@ -74,11 +68,23 @@
   &:has(>textarea) {
     height: auto;
   }
+  &:has(*:is([data-slot=input-group-control]:focus-visible)) {
+    &:not(:has([popover] [data-slot=input-group-control]:focus-visible)) {
+      border-bottom-color: var(--ring);
+    }
+  }
+  &:has(*:is([data-slot][aria-invalid=true])) {
+    &:not(:has([popover] [data-slot][aria-invalid=true])) {
+      border-bottom-color: var(--destructive);
+    }
+  }
   &:is(.dark *) {
     &:has(*:is([data-slot][aria-invalid=true])) {
-      border-bottom-color: var(--destructive);
-      @supports (color: color-mix(in lab, red, red)) {
-        border-bottom-color: color-mix(in oklab, var(--destructive) 50%, transparent);
+      &:not(:has([popover] [data-slot][aria-invalid=true])) {
+        border-bottom-color: var(--destructive);
+        @supports (color: color-mix(in lab, red, red)) {
+          border-bottom-color: color-mix(in oklab, var(--destructive) 50%, transparent);
+        }
       }
     }
   }
@@ -150,7 +156,7 @@
 [data-slot=number-input][data-part=parameter-field] [data-slot=number-input-scrub-area][data-orientation=vertical] {
   cursor: ns-resize;
 }
-[data-slot=number-input][data-part=parameter-field] [data-slot=parameter-field-label] {
+[data-slot=number-input][data-part=parameter-field] [data-part=parameter-field-label] {
   display: flex;
   align-items: center;
   gap: calc(var(--spacing, 0.25rem) * 2);
@@ -168,7 +174,7 @@
     height: calc(var(--spacing, 0.25rem) * 3.5);
   }
 }
-[data-slot=number-input][data-part=parameter-field] [data-slot=parameter-field-unit] {
+[data-slot=number-input][data-part=parameter-field] [data-part=parameter-field-unit] {
   display: flex;
   align-items: center;
   gap: calc(var(--spacing, 0.25rem) * 2);
@@ -421,7 +427,7 @@
     line-height: var(--tw-leading, var(--text-xs--line-height, calc(1 / 0.75)));
   }
 }
-[data-slot=number-input][data-part=parameter-field][data-size=sm] [data-slot=parameter-field-label] {
+[data-slot=number-input][data-part=parameter-field][data-size=sm] [data-part=parameter-field-label] {
   font-size: 0.625rem;
 }
 @property --tw-border-style {

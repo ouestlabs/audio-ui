@@ -67,6 +67,16 @@ const EMPTY_RULE = /\n\s*\.[\w-]+ \{\s*\}/g;
 const LAST_IN_GROUP = "[&>[data-slot]:not(:has(~[data-slot]))]";
 const LAST_SHOWN_IN_GROUP =
   "[&>[data-slot]:not([data-slot=select-form-input]):not(:has(~[data-slot]:not([data-slot=select-form-input])))]";
+// The input group's states of what it holds, which a popup drawn inside it has too: shadcn's registry leaves the popup's out since this release, and the projects that install get it so. The next release has it.
+const INPUT_GROUP = /\.cn-input-group \{[^}]*\}/;
+const HELD_STATE =
+  /has-(?:(disabled)|\[(\[data-slot\S*?)\]):(?=(?:bg|border|opacity|ring)-)/g;
+const outsidePopups = (rule: string) =>
+  rule.replace(
+    HELD_STATE,
+    (held, disabled, selector) =>
+      `${held}[&:not(:has([popover]_${disabled ? ":disabled" : selector}))]:`
+  );
 const PACKAGE_IMPORT = /from "((?:@[^/"]+\/)?[^/".@][^/"]*)/g;
 
 const { version } = await Bun.file(
@@ -184,6 +194,7 @@ const stylePaths = await Promise.all(
       (await fromSource(`styles/style-${style}.css`))
         .replace(EMPTY_RULE, "")
         .replaceAll(LAST_IN_GROUP, LAST_SHOWN_IN_GROUP)
+        .replace(INPUT_GROUP, outsidePopups)
     );
     return path;
   })

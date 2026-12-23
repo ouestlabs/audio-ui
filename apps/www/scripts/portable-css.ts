@@ -41,12 +41,16 @@ const SPACES = /\s+/;
  * A part's selector: its slot, and the attributes its key adds, as
  * `plot-curve[data-fill]` for a curve drawn as an area; a key of several
  * reads as a part inside another, as `waveform[data-variant=live]
- * waveform-canvas` for the canvas of a live waveform.
+ * waveform-canvas` for the canvas of a live waveform. An attribute alone
+ * (`[data-part=parameter-field-label]`) names a part that has no slot.
  */
 export const partSelector = (key: string) =>
   key
     .split(SPACES)
     .map((part) => {
+      if (part.startsWith("[")) {
+        return part;
+      }
       const [, slot, attributes] = PART_KEY.exec(part) ?? [part, part, ""];
       return `[data-slot=${slot}]${attributes}`;
     })

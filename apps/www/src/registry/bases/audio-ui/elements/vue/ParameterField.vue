@@ -220,7 +220,7 @@ const Plus = () => iconVNode(plus);
     >
       <Scrubbed>
         <span
-          data-slot="parameter-field-label"
+          data-part="parameter-field-label"
           :class="cn(parts['parameter-field-label'], size === 'sm' && sizes['parameter-field-label'].sm)"
           >{{
             shortLabel ?? label
@@ -266,7 +266,7 @@ const Plus = () => iconVNode(plus);
     >
       <Scrubbed v-if="unit !== undefined">
         <span
-          data-slot="parameter-field-unit"
+          data-part="parameter-field-unit"
           :class="parts['parameter-field-unit']"
           >{{
             unit
