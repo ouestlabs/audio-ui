@@ -9,8 +9,10 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { Pad } from "@/registry/primitives/pad/react/index.tsx";
+import { Plot } from "@/registry/primitives/plot/react/index.tsx";
+import { createSource } from "@/registry/primitives/primitive.ts";
 import { Sequencer } from "@/registry/primitives/sequencer/react/index.tsx";
-import { pointer, range } from "./helpers.ts";
+import { mockRect, pointer, range } from "./helpers.ts";
 
 /**
  * The commits each part took part in, by name, through a Profiler around it:
@@ -71,6 +73,64 @@ function HeldSequencer() {
         ))
       }
     </Sequencer.Root>
+  );
+}
+
+const diagonal = (x: number) => x;
+const readPoint = ({ x, y }: { x: number; y: number }) => `${x}, ${y}`;
+
+/** The parts of a plot that a handle's move leaves as they are, made once: what renders one then is its own state. */
+const STILL = [
+  counted("grid", <Plot.Grid />),
+  counted("band", <Plot.Band axis="y" from={10} to={20} />),
+  counted("curve", <Plot.Curve fn={diagonal} />),
+  counted("trace", <Plot.Trace source={createSource(new Float32Array(8))} />),
+  counted("dot", <Plot.Dot value={{ x: 10, y: 10 }} />),
+  counted(
+    "cursor",
+    <Plot.Cursor>
+      <Plot.CursorReadout format={readPoint} />
+    </Plot.Cursor>
+  ),
+];
+
+/** A handle at `x` and `y`, drawn again only when they change. */
+const HeldHandle = memo(function HandleAt({
+  handle,
+  x,
+  y,
+}: {
+  handle: string;
+  x: number;
+  y: number;
+}) {
+  return counted(
+    handle,
+    <Plot.Handle aria-label={handle} handle={handle} value={{ x, y }} />
+  );
+});
+
+/** A plot over 0 to 100 on both axes, whose handles the app holds. */
+function HeldPlot() {
+  const [held, setHeld] = useState([
+    { handle: "a", x: 20, y: 80 },
+    { handle: "b", x: 70, y: 30 },
+  ]);
+  const change = useCallback(
+    (point: { x: number; y: number }, { handle }: { handle: string }) =>
+      setHeld((all) =>
+        all.map((one) => (one.handle === handle ? { handle, ...point } : one))
+      ),
+    []
+  );
+  return counted(
+    "plot",
+    <Plot.Root maxX={100} maxY={100} minX={0} minY={0} onValueChange={change}>
+      {STILL}
+      {held.map((one) => (
+        <HeldHandle key={one.handle} {...one} />
+      ))}
+    </Plot.Root>
   );
 }
 
@@ -210,6 +270,49 @@ describe("a press renders the parts it changes", () => {
       renders.clear();
       await press(pad("c"));
       expect(rendered()).toEqual(["b", "c"]);
+    } finally {
+      unmount();
+    }
+  });
+});
+
+describe("a drag renders the part it moves", () => {
+  test("in a plot whose handles the app holds: that handle, once a move", async () => {
+    const { container, unmount } = await mount(<HeldPlot />);
+    const root = container.querySelector('[data-slot="plot"]') as HTMLElement;
+    mockRect(root, { bottom: 100, height: 100, right: 100, width: 100 });
+    const [handle] = container.querySelectorAll<HTMLElement>(
+      '[data-slot="plot-handle"]'
+    );
+    if (!handle) {
+      throw new Error("no handle");
+    }
+    try {
+      await act(() =>
+        pointer(handle, "pointerdown", {
+          clientX: 20,
+          clientY: 20,
+          pointerId: 1,
+        })
+      );
+      for (const clientX of [30, 40, 50]) {
+        renders.clear();
+        // biome-ignore lint/performance/noAwaitInLoops: one move after the other
+        await act(async () => {
+          pointer(handle, "pointermove", {
+            clientX,
+            clientY: 20,
+            pointerId: 1,
+          });
+          // The frame a drag reports its moves on.
+          await new Promise((resolve) => setTimeout(resolve, 30));
+        });
+        expect(Math.round(Number.parseFloat(handle.style.left))).toBe(clientX);
+        expect([...renders].sort()).toEqual([
+          ["a", 1],
+          ["plot", 1],
+        ]);
+      }
     } finally {
       unmount();
     }

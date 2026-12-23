@@ -1,9 +1,10 @@
-import { createApp, h, nextTick } from "vue";
+import { createApp, h, nextTick, shallowRef } from "vue";
 import { Plot } from "@/registry/primitives/plot/vue/index.ts";
 import { plotSuite } from "./plot-suite.ts";
 
 plotSuite("Vue", async (tree) => {
   const container = document.body.appendChild(document.createElement("div"));
+  const handles = shallowRef(tree.handles);
   const app = createApp({
     render: () =>
       h(Plot.Root, tree.options, () => [
@@ -13,10 +14,14 @@ plotSuite("Vue", async (tree) => {
         tree.line ? h(Plot.Line, tree.line) : null,
         tree.trace ? h(Plot.Trace, tree.trace as never) : null,
         tree.mark ? h(Plot.Mark, tree.mark) : null,
-        tree.dot ? h(Plot.Dot, tree.dot as never) : null,
-        tree.handle
-          ? h(Plot.Handle, { "aria-label": tree.handle.label, ...tree.handle })
-          : null,
+        tree.dots?.map((dot, key) => h(Plot.Dot, { key, ...dot } as never)),
+        handles.value?.map((handle) =>
+          h(Plot.Handle, {
+            "aria-label": handle.label,
+            key: handle.handle,
+            ...handle,
+          })
+        ),
         tree.cursor
           ? h(Plot.Cursor, null, () =>
               h(Plot.CursorReadout, { format: tree.cursor?.format as never })
@@ -32,6 +37,9 @@ plotSuite("Vue", async (tree) => {
       await nextTick();
     },
     container,
+    move: (next) => {
+      handles.value = next;
+    },
     unmount: () => {
       app.unmount();
       container.remove();
