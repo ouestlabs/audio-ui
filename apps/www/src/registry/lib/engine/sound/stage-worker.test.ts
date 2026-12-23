@@ -110,6 +110,25 @@ describe("createStageWorkers", () => {
     expect(started.map(({ stopped }) => stopped)).toEqual([false, true]);
   });
 
+  test("makes four stages at once, the others in their turn, but one given up as it waits", async () => {
+    const { sent, started, workers } = fakes();
+    let going = true;
+    const first = Array.from({ length: 4 }, () => workers.make(take, waited));
+    const unwanted = workers.make(take, { ...waited, going: () => going });
+    const last = workers.make(take, waited);
+    const four = await Promise.all([0, 1, 2, 3].map((index) => sent(index)));
+    going = false;
+    four[0]?.says({ made });
+    expect(await unwanted).toBeNull();
+    (await sent(0, 2)).says({ made });
+    expect(await last).toBe(made);
+    for (const worker of four.slice(1)) {
+      worker.says({ made });
+    }
+    expect(await Promise.all(first)).toEqual([made, made, made, made]);
+    expect(started.length).toBe(4);
+  });
+
   test("tells how much of a stage is made, as its Worker says", async () => {
     const { sent, workers } = fakes();
     const parts: number[] = [];

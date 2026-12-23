@@ -25,6 +25,8 @@ export interface StageWorkers {
 const SERVES = "audio-ui.stage-worker";
 /** How long a Worker is kept for the next stage, in milliseconds: it holds some 70 MB, let go of after. */
 const REST = 30_000;
+/** The most stages made at once, a Worker each, with the sound it edits: the others wait for their turn. */
+const MOST = 4;
 
 /**
  * What a Worker starts from: it imports the engine from the page's own file
@@ -83,9 +85,9 @@ const madeBy = (
  * the engine of its own, imported from the page's file of it (`address`, the
  * engine's `import.meta.url`): nothing is written twice, and a bundler needs
  * no word of it. One is started by the first stage, one more for each made
- * beside it; the last to end is kept a while for the next. Where none starts
- * (a page whose policy refuses them, a bundle that gives the engine no file
- * it can be imported from alone), no other is tried.
+ * beside it, `MOST` in all; the last to end is kept a while for the next.
+ * Where none starts (a page whose policy refuses them, a bundle that gives the
+ * engine no file it can be imported from alone), no other is tried.
  */
 export function createStageWorkers(
   address: string,
@@ -97,6 +99,9 @@ export function createStageWorkers(
   let idle: Worker | null = null;
   let resting: ReturnType<typeof setTimeout> | undefined;
   let startable = typeof Worker === "function" && !inWorker();
+  /** How many stages are being made, and what has each that waits go on. */
+  let making = 0;
+  const waiting: (() => void)[] = [];
 
   /** The Worker kept, if there is one: it is no longer. */
   const taken = () => {
@@ -123,7 +128,12 @@ export function createStageWorkers(
       worker.onerror = () => said();
     }).catch(() => null);
 
-  const make: StageWorkers["make"] = async (take, { going, told }) => {
+  /** A stage made in a Worker, as `make` says, in its turn. */
+  const madeApart: StageWorkers["make"] = async (take, { going, told }) => {
+    if (!going()) {
+      // Given up as it waited.
+      return null;
+    }
     const worker = taken() ?? (startable ? await started() : null);
     if (!worker) {
       startable = false;
@@ -143,6 +153,27 @@ export function createStageWorkers(
       } else {
         // Given up, failed, or one more than the next stage needs.
         worker.terminate();
+      }
+    }
+  };
+
+  const make: StageWorkers["make"] = async (take, waited) => {
+    if (making === MOST) {
+      await new Promise<void>((resolve) => {
+        waiting.push(resolve);
+      });
+    } else {
+      making += 1;
+    }
+    try {
+      return await madeApart(take, waited);
+    } finally {
+      const next = waiting.shift();
+      if (next) {
+        // Its turn goes to the first that waits.
+        next();
+      } else {
+        making -= 1;
       }
     }
   };
