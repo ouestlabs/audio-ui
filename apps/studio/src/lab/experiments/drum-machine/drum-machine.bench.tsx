@@ -66,13 +66,13 @@ import {
   followRows,
   playPattern,
 } from "@/lib/drum-machine-sound";
+import { followChoice, type Parameter } from "@/lib/models/parameter";
+import { useParameter, useSequence, useTrigger } from "@/lib/models/react";
+import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
 import {
   bindTransportKeys,
   transportSwitchKeys,
 } from "@/lib/models/transport/keys";
-import { followChoice, type Parameter } from "@/lib/models/parameter";
-import { useParameter, useSequence, useTrigger } from "@/lib/models/react";
-import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
 import { bindPadKeys, padKeyLetters } from "@/lib/models/trigger/computer-keys";
 import { bindMidiKeys } from "@/lib/models/trigger/midi-keys";
 import { sayNotes } from "@/lib/models/trigger/said";

@@ -676,7 +676,8 @@
     "components/audio-ui/envelope-parts.ts"
   ],
   "envelope-geometry": [
-    "components/audio-ui/envelope/geometry.ts"
+    "components/audio-ui/envelope/geometry.ts",
+    "components/audio-ui/adaptive-samples.ts"
   ],
   "envelope-react": [
     "components/audio-ui/envelope/core.ts",

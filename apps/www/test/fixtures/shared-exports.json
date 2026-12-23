@@ -1,4 +1,7 @@
 {
+  "adaptive-samples.ts": [
+    "adaptiveSamples"
+  ],
   "envelope/geometry.ts": [
     "Breakpoint",
     "CURVE_EPSILON",
@@ -18,7 +21,11 @@
     "snapTo",
     "sortPoints"
   ],
-  "frame.ts": ["FrameTask", "createFrameTask", "observeVisibility"],
+  "frame.ts": [
+    "FrameTask",
+    "createFrameTask",
+    "observeVisibility"
+  ],
   "grid.ts": [
     "Grid",
     "RangeEdge",
@@ -89,6 +96,7 @@
     "snapEdgeDelta",
     "spatialOrder",
     "splitNotes",
+    "stepNotes",
     "stretchNotes",
     "toggleMuted"
   ],
@@ -100,7 +108,11 @@
     "pitchClassOf",
     "rollRows"
   ],
-  "pitch.ts": ["isBlackKey", "pitchClassName", "pitchName"],
+  "pitch.ts": [
+    "isBlackKey",
+    "pitchClassName",
+    "pitchName"
+  ],
   "primitive.ts": [
     "ChangeDetails",
     "ChangeEventDetails",
@@ -160,13 +172,17 @@
     "LENGTH_PROPERTY",
     "OFFSET_PROPERTY",
     "UNIT_PROPERTY",
+    "UNIT_X_PROPERTY",
     "laneOf",
+    "movedTo",
     "paintScale",
     "placedAt",
     "placedOver",
     "unitLength"
   ],
-  "timeline/locators.ts": ["adjacentPoint"],
+  "timeline/locators.ts": [
+    "adjacentPoint"
+  ],
   "timeline/meter.ts": [
     "MeterPlace",
     "MeterSection",
@@ -199,7 +215,11 @@
     "bindTypedValue",
     "typedValueOf"
   ],
-  "waveform/audition.ts": ["ScrubDetails", "WaveformAudition", "heardIn"],
+  "waveform/audition.ts": [
+    "ScrubDetails",
+    "WaveformAudition",
+    "heardIn"
+  ],
   "waveform/boxes.ts": [
     "WaveformBox",
     "boxAt",
@@ -422,7 +442,12 @@
     "trackRows",
     "withSettings"
   ],
-  "waveform/tracks.ts": ["TRACK_HEAD", "WaveformTrack", "mixed", "trackAt"],
+  "waveform/tracks.ts": [
+    "TRACK_HEAD",
+    "WaveformTrack",
+    "mixed",
+    "trackAt"
+  ],
   "waveform/warp.ts": [
     "CueRoom",
     "cuesAfter",

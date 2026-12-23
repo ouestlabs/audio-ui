@@ -46,7 +46,6 @@ import {
   METER_START_CLASS,
   nameField,
 } from "@/lib/models/arrangement/gestures";
-import { bindGrid } from "@/lib/models/menus/grid-menu";
 import { bindLocators } from "@/lib/models/arrangement/locators";
 import { bindMeterLane } from "@/lib/models/arrangement/meter-lane";
 import {
@@ -77,11 +76,6 @@ import {
   trackLook,
   UNDER_TRACKS_CLASS,
 } from "@/lib/models/arrangement/track-gestures";
-import {
-  bindTransportKeys,
-  transportSwitchKeys,
-} from "@/lib/models/transport/keys";
-import { transportOptionsOf } from "@/lib/models/recording/transport-options";
 import { bindViewKeys } from "@/lib/models/arrangement/view-keys";
 import type { Automation, AutomationLane } from "@/lib/models/automation";
 import type { TimeAxis } from "@/lib/models/axis";
@@ -91,9 +85,11 @@ import { snapPointsOf } from "@/lib/models/clips/clip-drag";
 import { dragStep } from "@/lib/models/gesture";
 import type { GridModel } from "@/lib/models/grid";
 import type { Markers } from "@/lib/models/markers";
+import { bindGrid } from "@/lib/models/menus/grid-menu";
 import type { Meter } from "@/lib/models/meter";
 import { type Parameter, typedNumber } from "@/lib/models/parameter";
 import type { Recording } from "@/lib/models/recording";
+import { transportOptionsOf } from "@/lib/models/recording/transport-options";
 import type { Selection } from "@/lib/models/selection";
 import { type Sequence, tracksOf } from "@/lib/models/sequence";
 import type { Sources } from "@/lib/models/sources";
@@ -108,6 +104,10 @@ import {
   takeLabel,
 } from "@/lib/models/tracks";
 import type { LoopModel, Transport } from "@/lib/models/transport";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/lib/models/transport/keys";
 import type { View } from "@/lib/models/view";
 import { cn } from "@/lib/utils";
 

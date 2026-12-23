@@ -464,6 +464,41 @@ test("no installed file imports by a relative path that leaves its alias folder"
   expect(leaving).toEqual([]);
 });
 
+test("a file an item installs brings the files it imports beside it", () => {
+  // Where each item writes: `components/audio-ui/envelope/geometry` for its files, without their extension.
+  const pathsOf = new Map(
+    items.map((item) => [
+      item.name ?? "",
+      (item.files ?? []).map((file) =>
+        normalize(file.target ?? "").replace(EXTENSION, "")
+      ),
+    ])
+  );
+  const missing = items.flatMap((item) => {
+    const brought = new Set(
+      [...withDependencies(item.name ?? "")].flatMap(
+        (name) => pathsOf.get(name) ?? []
+      )
+    );
+    return (item.files ?? []).flatMap((file) => {
+      const target = normalize(file.target ?? "");
+      const folder = target.slice(0, target.lastIndexOf("/"));
+      return [...(file.content ?? "").matchAll(RELATIVE_IMPORT)]
+        .map((match) => normalize(`${folder}/${match[1]}`))
+        .filter(
+          (path) =>
+            !(
+              brought.has(path) ||
+              brought.has(`${path}/index`) ||
+              brought.has(path.replace(EXTENSION, ""))
+            )
+        )
+        .map((path) => `${item.name}: ${target} imports ${path}`);
+    });
+  });
+  expect(missing).toEqual([]);
+});
+
 test("no installed file imports a path the shadcn CLI shortens to another file", () => {
   const shortened = items.flatMap((item) =>
     (item.files ?? []).flatMap((file) =>

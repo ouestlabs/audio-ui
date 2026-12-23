@@ -6,19 +6,16 @@ import {
   MELODY_TITLE_CLASS,
 } from "@/lab/experiments/piano-roll/piano-roll.model";
 import { TransportBar } from "@/lab/experiments/transport-bar.vue";
-import {
-  bindNoteTools,
-  NOTE_TOOLS_CLASS,
-} from "@/lib/models/menus/note-bar";
-import {
-  bindTransportKeys,
-  transportSwitchKeys,
-} from "@/lib/models/transport/keys";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/menus/note-bar";
 import type { Meter } from "@/lib/models/meter";
 import type { NoteEditor } from "@/lib/models/note-editor";
 import { bindRecordingNotes } from "@/lib/models/note-editor/recording-notes";
 import type { NoteRecording } from "@/lib/models/recording";
 import { positionSourceOf, type Transport } from "@/lib/models/transport";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/lib/models/transport/keys";
 
 /**
  * The melody in Vue, as in React: its head, with its name and the tools of
