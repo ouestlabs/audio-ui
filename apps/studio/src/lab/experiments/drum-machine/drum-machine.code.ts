@@ -144,7 +144,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import { Pad, PadItem } from "@/components/audio-ui/pad";
 import { ChoiceControl, NumberControl, VolumeControl } from "@/components/audio-ui/panel-controls";
-import { ParameterField } from "@/components/audio-ui/parameter-field/react";
+import { ParameterField } from "@/components/audio-ui/parameter-field";
 import { Sequencer } from "@/components/audio-ui/sequencer";
 import { TransportBar } from "@/components/audio-ui/transport-bar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -240,9 +240,9 @@ function webCode(settings: Settings) {
   return `import "@/components/audio-ui/knob/web";
 import "@/components/audio-ui/meter/web";
 import "@/components/audio-ui/pad/web";
+import "@/components/audio-ui/parameter-field/element";
 import "@/components/audio-ui/sequencer/web";
 import { createAgent } from "@ui-sdk/web/agent";
-import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { transportBarElement } from "@/lab/experiments/transport-bar.web";
 ${importsOf(settings)}
 import { bindParameter, bindSequence, bindTrigger } from "@/lib/models/web";
@@ -290,7 +290,11 @@ followChoice(chosen, (id) => {
 // Over it, the pattern's length with the lengths at hand, its swing, and the velocity the keys strike at.
 const head = document.createElement("div");
 for (const [parameter, unit] of [[length, "steps"], [swing, "%"], [velocity]]) {
-  const field = parameterField(parameter.label, { unit });
+  const field = document.createElement("audio-ui-parameter-field");
+  field.setAttribute("label", parameter.label);
+  if (unit) {
+    field.setAttribute("unit", unit);
+  }
   bindParameter(field, parameter, "field");
   head.append(field);
 }

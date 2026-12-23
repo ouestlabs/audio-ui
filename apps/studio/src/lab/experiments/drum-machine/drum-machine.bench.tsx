@@ -14,7 +14,7 @@ import {
   NumberControl,
   VolumeControl,
 } from "@/components/audio-ui/panel-controls";
-import { ParameterField } from "@/components/audio-ui/parameter-field/react";
+import { ParameterField } from "@/components/audio-ui/parameter-field";
 import { Sequencer } from "@/components/audio-ui/sequencer";
 import { TransportBar } from "@/components/audio-ui/transport-bar";
 import { getAgent } from "@/lab/agent/bridge";

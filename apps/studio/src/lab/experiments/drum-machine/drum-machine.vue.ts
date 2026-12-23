@@ -13,7 +13,7 @@ import {
 } from "vue";
 import Pad from "@/components/audio-ui/pad/Pad.vue";
 import PadItem from "@/components/audio-ui/pad/PadItem.vue";
-import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
+import ParameterField from "@/components/audio-ui/parameter-field/ParameterField.vue";
 import Sequencer from "@/components/audio-ui/sequencer/Sequencer.vue";
 import { segmentedControlVariants } from "@/lab/elements/segmented-control";
 import {
