@@ -19,23 +19,11 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 type Anatomy = Map<string, Set<string>>;
 
-/**
- * The field the transport bar holds, its tempo and its volume: React's
- * `TransportBar` is the registry's, which holds the registry's React
- * `ParameterField` (shadcn's input group), where the Vue and web bars hold the
- * studio's own field, as the registry ships no web field drawn as React's.
- */
-const BAR_FIELD =
-  '[data-slot="transport"] :is([data-slot^="number-input"], [data-slot^="input-group"])';
-
 /** Each `data-slot` of what a bench drew, with every class any element of that part wears. */
 function anatomyOf(root: ParentNode): Anatomy {
   const found: Anatomy = new Map();
   for (const element of root.querySelectorAll("[data-slot]")) {
     const slot = element.getAttribute("data-slot") ?? "";
-    if (element.matches(BAR_FIELD)) {
-      continue;
-    }
     const classes = found.get(slot) ?? new Set<string>();
     for (const name of element.classList) {
       classes.add(name);

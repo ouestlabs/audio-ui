@@ -8,7 +8,7 @@ import {
   MenuRadioItem,
 } from "@ui-sdk/vue/menu";
 import { defineComponent, h, onScopeDispose, ref } from "vue";
-import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
+import ParameterField from "@/components/audio-ui/parameter-field/ParameterField.vue";
 import type { TransportShortcuts } from "@/components/audio-ui/transport/core";
 import { Transport as TransportView } from "@/components/audio-ui/transport/Transport";
 import { transportChrome } from "@/components/audio-ui/transport-parts";

@@ -74,7 +74,7 @@ const [bpm, setBpm] = useState(120);
 
 ### In Vue, Svelte and plain HTML
 
-ui-sdk's number input, with the props of the React field but the steppers, `format`, `precision` and the text of its own: `label`, `unit`, `value` or `defaultValue`, `min`, `max`, `step`, `locale`, `parse`, `scrubSensitivity`, `size`, `hideLabel` and `disabled`, its changes as `valueChange` and `valueCommit` in Vue, `onValueChange` and `onValueCommit` in Svelte. It carries no classes: its look is plain CSS on its parts, `https://www.audio-ui.dev/css/<style>/parameter-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
+The React field's anatomy and classes over ui-sdk's number input, so a Tailwind project needs nothing more. The props are the React field's, except `formatValue` and `parseValue`, and the `icons` of `steppers`. Changes come as `valueChange` and `valueCommit` in Vue, `onValueChange` and `onValueCommit` in Svelte, and the `input` and `change` events of the custom element. Without Tailwind, the look is plain CSS on the parts, `https://www.audio-ui.dev/css/<style>/parameter-field.css`, with the theme's tokens from `https://www.audio-ui.dev/css/theme.css` when the project has no shadcn theme.
 
 <FrameworkTabs defaultValue="vue">
 
@@ -122,44 +122,33 @@ ui-sdk's number input, with the props of the React field but the steppers, `form
 
 <TabsContent value="web">
 
-ui-sdk's elements in a `data-slot="parameter-field"`, with an `<input>` in the control, and the two binds of `typed-value` (`npx shadcn@latest add @audio-ui/typed-value`) called by the page: a value typed in its unit, and a reset on a double click on the name or the unit.
+One module, imported once, defines `<audio-ui-parameter-field>`, which draws its own label, unit and steppers.
 
 ```html
-<div data-slot="parameter-field">
-  <ui-number-input min="20" max="20000" value="1000">
-    <ui-number-input-group>
-      <ui-number-input-scrub-area pixels-per-step="4">
-        <span data-slot="parameter-field-label">Cutoff</span>
-      </ui-number-input-scrub-area>
-      <ui-number-input-control><input aria-label="Cutoff" /></ui-number-input-control>
-      <ui-number-input-scrub-area pixels-per-step="4">
-        <span data-slot="parameter-field-unit">Hz</span>
-      </ui-number-input-scrub-area>
-    </ui-number-input-group>
-  </ui-number-input>
-</div>
+<audio-ui-parameter-field
+  label="Cutoff"
+  unit="Hz"
+  min="20"
+  max="20000"
+  default-value="1000"
+  steppers
+></audio-ui-parameter-field>
 
 <script type="module">
-  import "@ui-sdk/web/number-input";
-  import { bindReset, bindTypedValue, typedValueOf } from "./typed-value";
+  import "./components/audio-ui/parameter-field/element";
 
-  const field = document.querySelector('[data-slot="parameter-field"]');
-  const input = field.querySelector("ui-number-input");
-  // 1200 Hz, not 1,200: a property, being an object.
-  input.format = { useGrouping: false };
-  bindTypedValue(field, () =>
-    typedValueOf({ max: 20000, min: 20, parse: parseHz, unit: "Hz", value: input.value })
-  );
-  bindReset(field, () => ({
-    defaultValue: 1000,
-    onValueChange: (value) => {
-      input.value = value;
-    },
-    onValueCommit: (value) => console.log("Committed:", value),
-    value: input.value,
-  }));
+  const field = document.querySelector("audio-ui-parameter-field");
+  field.parse = parseHz;
+  field.addEventListener("input", (event) => setCutoff(event.detail.value));
+  field.addEventListener("change", (event) => commitCutoff(event.detail.value));
 </script>
 ```
+
+- **Attributes:** `label`, `short-label`, `hide-label`, `unit`, `size`, `min`, `max`, `step`, `large-step`, `small-step`, `precision`, `scrub` (`horizontal`, `vertical` or `false`), `scrub-sensitivity`, `steppers`, `disabled`, `locale`, `default-value` and `value`, the value it starts at.
+- **Properties:** `value`, `format` and `parse`.
+- **Events:** `input` on every change and `change` at the end of a gesture, with `value` and `reason` in `detail`. `preventDefault()` on `input` refuses the change.
+
+<ItemFiles name="parameter-field-element-web" />
 
 </TabsContent>
 
