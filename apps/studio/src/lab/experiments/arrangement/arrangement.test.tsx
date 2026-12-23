@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import {
   act,
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { getAgent, setAllow } from "@/lab/agent/bridge";
 import { arrangement } from "@/lab/experiments/arrangement";
@@ -23,6 +24,9 @@ const CURVE_TEXT = /^Curve -\d+%$/;
 const SIXTY_FOUR_DIGITS = /^\d{64}$/;
 const SOME_SOUND = /[1-9]/;
 const IN_PX = /^\d+(\.\d+)?px$/;
+
+// A test here takes up to 2 s, and ten times that on a busy machine. One that runs out of time goes on under the next, and fails it too.
+setDefaultTimeout(30_000);
 
 setAllow((step) => step.confirm === undefined);
 
@@ -3911,8 +3915,11 @@ describe.each([
       kind: "midi",
       open: true,
     });
-    expect(document.activeElement?.getAttribute("data-slot")).toBe(
-      "piano-roll-grid"
+    // The roll takes the keys once it is drawn, however long that takes.
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute("data-slot")).toBe(
+        "piano-roll-grid"
+      )
     );
     await key("Escape");
     expect(document.activeElement).toBe(clipInput("chords"));
