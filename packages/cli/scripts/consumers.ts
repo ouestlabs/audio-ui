@@ -1,11 +1,13 @@
 import { $ } from "bun";
 
 /**
- * Adds the knob, the fader and the meter, and the editors in Svelte, to a Vite
- * app of each framework, as create-vite writes it, from the registry this repo builds, then runs the
- * app's own checks: vue-tsc, svelte-check, tsc and Vite's build. What a
- * project gets, checked by the tools it runs. This repo's TypeScript 7 has no
- * API for vue-tsc or svelte-check, so they run here, with each app's own.
+ * Adds the knob, the fader and the meter, the editors in Svelte and the engine
+ * of a script's sounds in React, to a Vite app of each framework, as
+ * create-vite writes it, from the registry this repo builds, then runs the
+ * app's own checks: vue-tsc, svelte-check, tsc and Vite's build, which fails on
+ * a package an item asks for and does not name. What a project gets, checked by
+ * the tools it runs. This repo's TypeScript 7 has no API for vue-tsc or
+ * svelte-check, so they run here, with each app's own.
  *
  * bun run test:consumers (after build:pkg). It installs from npm.
  */
@@ -60,10 +62,20 @@ const channels = [new Float32Array(64)];
 const REACT_APP = `import { Fader } from "./components/audio-ui/fader";
 import { Knob } from "./components/audio-ui/knob";
 import { Meter } from "./components/audio-ui/meter";
+import { renderScript } from "./lib/engine/sound";
 
 export default function App() {
   return (
     <>
+      <button
+        onClick={async () => {
+          const { length } = await renderScript("audio(1).osc({ freq: 440 })");
+          console.log(length);
+        }}
+        type="button"
+      >
+        Make a tone
+      </button>
       <Knob aria-label="Drive" defaultValue={40} marks={[0, { label: "50", value: 50 }, 100]} size="lg" />
       <Fader aria-label="Volume" defaultValue={-6} max={6} min={-60} orientation="horizontal" />
       <Meter aria-label="Output" marks={[0, -12, -24]} value={[-12, -6]} />
@@ -77,7 +89,7 @@ interface App {
   check: (cwd: string) => ReturnType<typeof $>;
   /** What the app writes to use the components, over create-vite's files. */
   files: Record<string, string>;
-  /** The components added, besides the knob, the fader and the meter. */
+  /** The items added, besides the knob, the fader and the meter. */
   more?: string[];
   template: string;
 }
@@ -103,6 +115,7 @@ const APPS: App[] = [
   {
     check: (cwd) => $`bun run build`.cwd(cwd),
     files: { "src/App.tsx": REACT_APP },
+    more: ["engine-sound"],
     template: "react-ts",
   },
 ];

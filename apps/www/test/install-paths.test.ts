@@ -75,8 +75,8 @@ const PIECE = /^(engine-[a-z]+)-/;
 // Every import of a package: `from "react"`, `import "@ui-sdk/web/menu"`, `import("@audio/encode")`.
 const PACKAGE_READ =
   /(?:from|import)\s*\(?\s*["']((?:@[a-z][^"'/]*\/)?[a-z][^"']*)["']/g;
-// What another package of the item asks its project for: the framework, and the kernel.
-const PEER_PACKAGE = /^(?:react|vue|svelte|@ui-sdk\/.+)$/;
+// What another package of the item asks its project for: the framework, the kernel, and what stands in for a page's `AudioBuffer`.
+const PEER_PACKAGE = /^(?:audio-buffer|react|vue|svelte|@ui-sdk\/.+)$/;
 // `@/components/audio-ui/<name>/<name>`, which the shadcn CLI shortens to `@/components/audio-ui/<name>`.
 const REPEATED_IMPORT = /["']@\/components\/audio-ui\/([a-z-]+)\/\1["']/g;
 

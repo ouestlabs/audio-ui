@@ -1,10 +1,10 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { tmpdir } from "node:os";
-import { createKept, stagesOf } from "./kept";
+import { FAMILIES } from "./engine";
+import { createKept, type SentStage, stagesOf } from "./kept";
 import { readScript } from "./script";
 import {
   differenceOf,
-  FAMILIES,
   loadAudio,
   plannedOf,
   renderScript,
@@ -41,6 +41,28 @@ const halving = async (
     return { stages: [{ args: [-20 * Math.log10(2)], op: "gain", why: "" }] };
   });
 };
+
+/** `render` with every step made on the page, as where it loads another package into audio.js than a Worker's would. */
+const onPage = async <Made>(render: () => Promise<Made>) => {
+  const audio = await loadAudio();
+  const { import: load } = audio;
+  audio.import = (spec) => load(spec);
+  try {
+    return await render();
+  } finally {
+    audio.import = load;
+  }
+};
+
+/** A fifth of a second cut at half scale, as a recording made too loud: its repair is slow. */
+const clipped = () => ({
+  channels: [
+    Float32Array.from({ length: RATE / 5 }, (_, index) =>
+      Math.max(-0.5, Math.min(0.5, Math.sin(index / 20)))
+    ),
+  ],
+  sampleRate: RATE,
+});
 
 describe("renderScript", () => {
   test("makes a sound a script opens by name, with its edits", async () => {
@@ -356,21 +378,74 @@ describe("renderScript", () => {
     expect(levels).toEqual([-20, -20, -20, -20]);
   });
 
+  test("makes a step that reads the whole sound in a Worker, one of a sound a call takes too, and comes to what the page makes of it, its marks where they stand", async () => {
+    const posted = spyOn(Worker.prototype, "postMessage");
+    /** The edits the page has sent to Workers. */
+    const sent = () =>
+      posted.mock.calls.flatMap(([message]) =>
+        ((message as Partial<SentStage>).edits ?? []).map(([type]) => type)
+      );
+    const sources = { "loud.wav": clipped(), "tone.wav": tone() };
+    // What each script opens is changed by nothing at first on the page, so it is not taken from what a Worker made.
+    const scripts = (first: string) => [
+      `audio('loud.wav')${first}.mark(0.15, 'Here').enhance('music').crop({ at: 0.1, d: 0.1 })`,
+      `audio('tone.wav')${first}.gain(-6).mix(audio('tone.wav')${first}.gain(-3).dehum(), 0)`,
+      `audio('tone.wav')${first}.gain(-6).convolve(audio('tone.wav')${first}.crop({ at: 0, d: 0.1 }))`,
+    ];
+    const apart = await Promise.all(
+      scripts("").map((script) => renderScript(script, sources))
+    );
+    expect(sent().toSorted()).toEqual(["convolve", "dehum", "enhance"]);
+    posted.mockClear();
+    const here = await onPage(() =>
+      Promise.all(
+        scripts(".gain(0)").map((script) => renderScript(script, sources))
+      )
+    );
+    expect(sent()).toEqual([]);
+    posted.mockRestore();
+    for (const [index, { channels, markers }] of here.entries()) {
+      expect(apart[index]?.channels).toEqual(channels);
+      expect(apart[index]?.markers).toEqual(markers);
+    }
+    expect(apart[0]?.markers).toEqual([
+      { label: "Here", time: expect.closeTo(0.05) },
+    ]);
+  });
+
+  test("makes an edit that reads the whole sound on what the step before it made, in a Worker or on the page", async () => {
+    const sources = { "tone.wav": tone() };
+    const levelsOf = (first: string) =>
+      Promise.all(
+        ["pitchShift(3)", "dehum()", "leveler()", "stretchWsola(1.2)"].map(
+          async (call) => {
+            const { channels } = await renderScript(
+              `audio('tone.wav')${first}.gain(-6).${call}`,
+              sources
+            );
+            return peakOf(channels[0] ?? new Float32Array(), 0, RATE);
+          }
+        )
+      );
+    const apart = await levelsOf("");
+    expect(Math.min(...apart)).toBeGreaterThan(0.1);
+    expect(await onPage(() => levelsOf(".gain(0)"))).toEqual(apart);
+  });
+
   test("repairs a clipped recording once, though enhance() runs the repair to plan it, then lands it", async () => {
     const repairs = spyOn(await import("@audio/denoise-declip"), "declipAsync");
-    const loud = Float32Array.from({ length: 2 * RATE }, (_, index) =>
-      Math.max(-0.5, Math.min(0.5, Math.sin(index / 20)))
-    );
-    const output = await renderScript("audio('loud.wav').enhance('music')", {
-      "loud.wav": { channels: [loud], sampleRate: RATE },
+    const sources = { "loud.wav": clipped() };
+    await onPage(async () => {
+      const output = await renderScript(
+        "audio('loud.wav').gain(-2).enhance('music')",
+        sources
+      );
+      expect(output.length).toBe(RATE / 5);
+      expect(repairs).toHaveBeenCalledTimes(1);
+      // Another sound is repaired in its turn, though the last was as long.
+      await renderScript("audio('loud.wav').gain(-1).declip()", sources);
+      expect(repairs).toHaveBeenCalledTimes(2);
     });
-    expect(output.length).toBe(2 * RATE);
-    expect(repairs).toHaveBeenCalledTimes(1);
-    // Another sound is repaired in its turn, though the last was as long.
-    await renderScript("audio('loud.wav').gain(-1).declip()", {
-      "loud.wav": { channels: [loud], sampleRate: RATE },
-    });
-    expect(repairs).toHaveBeenCalledTimes(2);
     repairs.mockRestore();
   });
 

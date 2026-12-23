@@ -51,11 +51,35 @@ const isPrepared = (value: unknown): value is Prepared => {
 };
 
 /** How often a wait looks at whether it is still wanted, and tells how much is made, in milliseconds. */
-const LOOK = 100;
+export const LOOK = 100;
 /** The batches audio.js hands each thread of a call's jobs: what its first says of how many there are. */
 const BATCHES = 8;
 /** What a call for jobs is told once nothing waits for them. */
 const UNWANTED = "The sound was no longer wanted.";
+
+/** What `made` comes to; `null` once `going()` has said twice in a row that it is not wanted. `look` is called each time it is asked. */
+export async function wanted<Value>(
+  made: Promise<Value>,
+  going: () => boolean,
+  look: () => void
+): Promise<Value | null> {
+  let looking: ReturnType<typeof setInterval> | undefined;
+  const givenUp = new Promise<null>((resolve) => {
+    let unwanted = 0;
+    looking = setInterval(() => {
+      look();
+      unwanted = going() ? 0 : unwanted + 1;
+      if (unwanted > 1) {
+        resolve(null);
+      }
+    }, LOOK);
+  });
+  try {
+    return await Promise.race([made, givenUp]);
+  } finally {
+    clearInterval(looking);
+  }
+}
 
 /** Where the workers start from, one address for them all. */
 let address: string | undefined;
@@ -161,20 +185,8 @@ export function createThreads(start: () => Worker = startWorker) {
     return Math.min(0.99, made / Math.max(1, all));
   };
 
-  /** What `made` comes to; `null` once `going()` has said twice in a row that it is not wanted, its jobs stopped where nothing else waits. */
+  /** What `made` comes to; `null` once it is not wanted, its jobs stopped where nothing else waits. */
   const wait: Wait = async (made, waited) => {
-    const { going, told } = waited;
-    let looking: ReturnType<typeof setInterval> | undefined;
-    const givenUp = new Promise<null>((resolve) => {
-      let unwanted = 0;
-      looking = setInterval(() => {
-        told(part());
-        unwanted = going() ? 0 : unwanted + 1;
-        if (unwanted > 1) {
-          resolve(null);
-        }
-      }, LOOK);
-    });
     const over = () => {
       making -= 1;
     };
@@ -182,9 +194,8 @@ export function createThreads(start: () => Worker = startWorker) {
     making += 1;
     made.then(over, over);
     try {
-      return await Promise.race([made, givenUp]);
+      return await wanted(made, waited.going, () => waited.told(part()));
     } finally {
-      clearInterval(looking);
       waits.delete(waited);
       if (waits.size === 0) {
         last = null;

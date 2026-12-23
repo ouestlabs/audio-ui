@@ -1,11 +1,5 @@
 import type { AudioInstance, AudioStats } from "audio";
-import {
-  type ChainMark,
-  createKept,
-  type Kept,
-  type Made,
-  type SlowStep,
-} from "./kept";
+import type { ChainMark, Made, SlowStep } from "./kept";
 import {
   isChain,
   readScript,
@@ -13,22 +7,9 @@ import {
   type SoundScript,
   type SoundValue,
 } from "./script";
-import { createThreads, type Prepare } from "./threads";
 
 type AudioJs = typeof import("audio").default;
-
-/** audio.js, and what each step of the chains it made at their last runs, kept. */
-interface Engine {
-  readonly audio: AudioJs;
-  readonly kept: Kept;
-}
-
-/** What audio.js adds to the ops it takes from other packages, by their name: its own `prepare`, for one it makes ahead of its render. */
-interface Hosting {
-  readonly hosted: Partial<
-    Record<string, (op: object) => { readonly prepare: Prepare }>
-  >;
-}
+type Engine = typeof import("./engine");
 
 /** A sound's samples, a channel each, at their rate. */
 export interface SoundSamples {
@@ -88,123 +69,15 @@ interface ScriptMade extends Omit<Made, "slow"> {
   readonly slow?: SoundOutput["slow"];
 }
 
-let loading: Promise<Engine> | null = null;
-
-/**
- * Where audio.js loads each family of its processors from, as a bundler sees
- * it: audio.js imports a family by its name the first time one of its
- * processors is made (`compressor()` loads `@audio/dynamics/audio`), a name no
- * bundle follows, so a page could not make it. The meters `enhance` plans
- * with are loaded so too. Its neural ones are the page's to install, as
- * audio.js says when one is called.
- */
-export const FAMILIES: Readonly<Record<string, () => Promise<unknown>>> = {
-  "@audio/amp/audio": () => import("@audio/amp/audio"),
-  "@audio/chain/audio": () => import("@audio/chain/audio"),
-  "@audio/defeedback/audio": () => import("@audio/defeedback/audio"),
-  "@audio/denoise/audio": () => import("@audio/denoise/audio"),
-  "@audio/dynamics/audio": () => import("@audio/dynamics/audio"),
-  "@audio/effect/audio": () => import("@audio/effect/audio"),
-  "@audio/eq/audio": () => import("@audio/eq/audio"),
-  "@audio/filter/audio": () => import("@audio/filter/audio"),
-  "@audio/loudness": () => import("@audio/loudness"),
-  "@audio/loudness/audio": () => import("@audio/loudness/audio"),
-  "@audio/mir/audio": () => import("@audio/mir/audio"),
-  "@audio/reverb/audio": () => import("@audio/reverb/audio"),
-  "@audio/saturate/audio": () => import("@audio/saturate/audio"),
-  "@audio/shift/audio": () => import("@audio/shift/audio"),
-  "@audio/spatial/audio": () => import("@audio/spatial/audio"),
-  "@audio/spectral/audio": () => import("@audio/spectral/audio"),
-  "@audio/stretch/audio": () => import("@audio/stretch/audio"),
-  "@audio/synth/audio": () => import("@audio/synth/audio"),
-  "@audio/tune/audio": () => import("@audio/tune/audio"),
-  // Its entry has no types: the cast keeps them out, the bundler still follows the text.
-  "@audio/vocals/audio": () => import("@audio/vocals/audio" as string),
-  "@audio/weighting/audio": () => import("@audio/weighting/audio"),
-};
-
-/** Where a name exported in camel case changes word (`transientShaper`). */
-const WORD_START = /([a-z0-9])([A-Z])/g;
-
-/**
- * Names each processor among `exports` as audio.js names it by its
- * function's name (`transientShaper` is `transient-shaper`), from the name it
- * is exported by: a bundle built for production shortens its functions'
- * names (`compressor` comes to `r`), so audio.js would make none of them.
- */
-function namedByExport<Exports>(exports: Exports): Exports {
-  for (const [name, value] of Object.entries(exports as object)) {
-    const processor = value as { id?: string; params?: unknown };
-    if (
-      typeof value === "function" &&
-      Object.hasOwn(value, "params") &&
-      !processor.id
-    ) {
-      processor.id = name.replace(WORD_START, "$1-$2").toLowerCase();
-    }
-  }
-  return exports;
-}
-
-/** audio.js loaded, and what each step it made is kept in. */
-function loadEngine(): Promise<Engine> {
-  loading ??= Promise.all([
-    import("audio"),
-    import("@audio/synth-chirp/audio"),
-    import("@audio/synth-drum/audio"),
-    import("@audio/synth-modal/audio"),
-    import("@audio/synth-noise/audio"),
-    import("@audio/synth-osc/audio"),
-    import("@audio/synth-pluck/audio"),
-    import("@audio/synth-rhythm/audio"),
-    import("@audio/synth-sfx/audio"),
-  ]).then(
-    ([
-      module,
-      { chirp },
-      { kick },
-      { modal },
-      { noise },
-      { osc },
-      { pluck },
-      { rhythm },
-      { sfx },
-    ]) => {
-      const { default: audio } = module;
-      audio.use(
-        ...Object.values(
-          namedByExport({ chirp, kick, modal, noise, osc, pluck, rhythm, sfx })
-        )
-      );
-      const threads = createThreads();
-      const { hosted } = audio as unknown as Hosting;
-      const { declip } = hosted;
-      if (declip) {
-        // `enhance` runs its declip to plan, then again as it lands: it is made once.
-        hosted.declip = (op) => {
-          const made = declip(op);
-          return { ...made, prepare: threads.once(made.prepare) };
-        };
-      }
-      if (typeof Worker === "function") {
-        // The jobs of a long step (a declip) are made in Workers: the page goes on meanwhile. One that gave audio.js its own keeps them.
-        audio.worker ??= threads.make;
-      }
-      const named = audio.import;
-      audio.import = async (spec) =>
-        namedByExport(await (FAMILIES[spec]?.() ?? named(spec)));
-      return { audio, kept: createKept(module, threads.wait) };
-    }
-  );
-  return loading;
-}
+/** audio.js, and what each step of the chains it made at their last runs, kept (`engine.ts`): loaded by the first sound made, of which this module holds the types alone, since the Workers load it too. */
+const loadEngine = (): Promise<Engine> => import("./engine");
 
 /**
  * audio.js, loaded the first time a sound is made, with its generators, which
  * a script calls on seconds of silence (`audio(2).pluck({ freq: 220 })`): a
  * tone, noise, a sweep, a pluck, a bell, a kick, a game sound and a click
  * track. Its other processors load with their family the first time one is
- * made (`FAMILIES`). A page that never makes a sound never loads it.
+ * made. A page that never makes a sound never loads it.
  */
 export function loadAudio(): Promise<AudioJs> {
   return loadEngine().then(({ audio }) => audio);
@@ -281,30 +154,56 @@ export async function soundCalls(): Promise<readonly SoundCallInfo[]> {
 const isInstance = (value: unknown): value is AudioInstance =>
   typeof (value as AudioInstance | null)?.read === "function";
 
+/** What a script's chains are read with: the engine, the files they open, and whether what they make is still wanted. */
+interface Reading {
+  readonly engine: Engine;
+  readonly going: () => boolean;
+  readonly sources: SoundSources;
+}
+
 /** A value of the script as audio.js takes it: a sound made, the rest as it is. */
 async function valueOf(
-  engine: Engine,
-  value: SoundValue | undefined,
-  sources: SoundSources
+  reading: Reading,
+  value: SoundValue | undefined
 ): Promise<unknown> {
   if (isChain(value)) {
-    return await chainOf(engine, value, sources);
+    return await takenOf(reading, value);
   }
   if (Array.isArray(value)) {
-    return await Promise.all(
-      value.map((each) => valueOf(engine, each, sources))
-    );
+    return await Promise.all(value.map((each) => valueOf(reading, each)));
   }
   if (typeof value === "object" && value !== null) {
     const entries = await Promise.all(
       Object.entries(value).map(
         async ([key, each]) =>
-          [key, await valueOf(engine, each as SoundValue, sources)] as const
+          [key, await valueOf(reading, each as SoundValue)] as const
       )
     );
     return Object.fromEntries(entries);
   }
   return value;
+}
+
+/** The sound a call takes, made first, step by step, as a chain of its own is: left to the call to make, a step that reads it whole (`enhance`) would hold the page. */
+async function takenOf(
+  reading: Reading,
+  chain: SoundChain
+): Promise<AudioInstance> {
+  // Its marks are its own: what takes it has none of them.
+  const sound = await chainOf(reading, chain, []);
+  if (sound.edits.length === 0) {
+    return sound;
+  }
+  try {
+    const { engine, going } = reading;
+    const made = await engine.kept.make(sound, [], going);
+    if (!made) {
+      throw new Error("The sound is no longer wanted.");
+    }
+    return made.sound;
+  } finally {
+    sound.dispose();
+  }
 }
 
 /** Each file's samples as a sound of audio.js, made once: what every chain that opens it starts from, so what its steps made is kept by the file. */
@@ -317,11 +216,9 @@ const opened = new WeakMap<SoundSamples, Promise<AudioInstance>>();
  * may change there, is not.
  */
 async function sourceOf(
-  engine: Engine,
-  source: SoundValue | undefined,
-  sources: SoundSources
+  { engine: { audio, kept }, sources }: Reading,
+  source: SoundValue | undefined
 ): Promise<AudioInstance> {
-  const { audio, kept } = engine;
   const named = typeof source === "string" ? sources[source] : undefined;
   if (named) {
     let root = opened.get(named);
@@ -339,18 +236,17 @@ async function sourceOf(
   return typeof source === "string" ? audio(source) : audio();
 }
 
-/** The sound a chain makes: its source opened, then each call made on it; its `mark()` calls, where `marks` is given, held there apart from its edits. */
+/** The sound a chain makes: its source opened, then each call made on it, its `mark()` calls put in `marks`, apart from its edits. */
 async function chainOf(
-  engine: Engine,
+  reading: Reading,
   { calls, source }: SoundChain,
-  sources: SoundSources,
-  marks?: ChainMark[]
+  marks: ChainMark[]
 ): Promise<AudioInstance> {
-  let sound = await sourceOf(engine, source, sources);
+  let sound = await sourceOf(reading, source);
   // The sounds the calls take are made first, all at once; the calls are made in turn.
   const taken = await Promise.all(
     calls.map(({ args }) =>
-      Promise.all(args.map((arg) => valueOf(engine, arg, sources)))
+      Promise.all(args.map((arg) => valueOf(reading, arg)))
     )
   );
   for (const [index, { name }] of calls.entries()) {
@@ -361,7 +257,7 @@ async function chainOf(
     if (typeof op !== "function") {
       throw new Error(`audio.js has no ${name}().`);
     }
-    if (marks && name === "mark") {
+    if (name === "mark") {
       marks.push({ args: taken[index] ?? [], at: sound.edits.length });
     } else {
       const next: unknown = op.apply(sound, taken[index] ?? []);
@@ -406,7 +302,7 @@ async function madeOf(
   const settled = await Promise.allSettled(
     sounds.map(async ({ chain }, index) => {
       const marks: ChainMark[] = [];
-      const sound = await chainOf(engine, chain, sources, marks);
+      const sound = await chainOf({ engine, going, sources }, chain, marks);
       try {
         return await engine.kept.make(sound, marks, going, (part) => {
           parts[index] = part;
@@ -463,11 +359,12 @@ async function madeOf(
 /**
  * The one sound `script` makes, to play as it renders, before it is made
  * (`Kept.live`): null for several sounds, or where it must be made whole
- * first.
+ * first; the sounds its calls take are made, till `going()` says to stop.
  */
 async function liveOf(
   script: string,
-  sources: SoundSources
+  sources: SoundSources,
+  going: () => boolean
 ): Promise<AudioInstance | null> {
   const engine = await loadEngine();
   const { sounds } = readScript(script);
@@ -476,7 +373,7 @@ async function liveOf(
     return null;
   }
   const marks: ChainMark[] = [];
-  const sound = await chainOf(engine, only.chain, sources, marks);
+  const sound = await chainOf({ engine, going, sources }, only.chain, marks);
   try {
     return await engine.kept.live(sound, marks);
   } finally {
@@ -943,9 +840,10 @@ export class ScriptSound extends EventTarget {
     }
     this.#follows += 1;
     const turn = this.#follows;
-    const live = await liveOf(script, this.#sources).catch(() => null);
     // A script followed after this one, or one made meanwhile, plays in its place.
-    if (!live || turn !== this.#follows || !this.playing) {
+    const going = () => turn === this.#follows && this.playing;
+    const live = await liveOf(script, this.#sources, going).catch(() => null);
+    if (!(live && going())) {
       live?.dispose();
       return false;
     }
