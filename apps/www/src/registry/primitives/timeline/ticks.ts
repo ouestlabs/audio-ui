@@ -1,7 +1,8 @@
 import { css, type SlotDefinition, type SlotFactory } from "@ui-sdk/core";
+import { type Inks, inksOf, rulerOn, watchInks } from "../ruling";
 import type { TimelineApi, TimelinePublicState, TimelineState } from "./core";
 import { placedOver } from "./layout";
-import { barTicks, type RulerTick, timeTicks } from "./ruler";
+import { barTicks, timeTicks } from "./ruler";
 
 /** What the ticks count in: bars and beats, or the time they take at the tempo. */
 export type TicksScale = "bars" | "time";
@@ -25,10 +26,6 @@ export type TicksSlots = {
 
 /** How tall a tick with no label stands from the foot of the ruler, in px: a labelled one takes its whole height. */
 const MINOR_HEIGHT = 4;
-/** Where a label starts after its tick, in px. */
-const LABEL_INSET = 5;
-/** The middle of the line a label is written on, from the top, in px. */
-const LABEL_MIDDLE = 10;
 
 /**
  * The stretch the canvas covers, in units: the window shown and half a window
@@ -40,79 +37,6 @@ function stretchOf(state: TimelineState): [number, number] {
   const [from, to] = state.range;
   const half = (to - from) / 2;
   return [from - half, to + half];
-}
-
-/** What the ticks are drawn in, from the part's style: the labels in its text colour and font, the lines in its border colour. */
-function inksOf(el: Element) {
-  const style = getComputedStyle(el);
-  return {
-    font: `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`,
-    label: style.color,
-    line: style.borderTopColor,
-  };
-}
-
-type Inks = ReturnType<typeof inksOf>;
-
-const contextOf = (canvas: HTMLCanvasElement) =>
-  typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
-
-/**
- * What draws ticks over a stretch on the canvas `shown`, `width` by `height`
- * px, each line on a device pixel so it stays sharp. They are drawn on a canvas
- * out of the page, then copied: a text written on one in the page has the
- * browser style and lay the page out first, at every step of a zoom. It sets
- * the font only once that canvas is cleared by a new size or the inks change.
- */
-function painter(shown: HTMLCanvasElement) {
-  const canvas = shown.ownerDocument.createElement("canvas");
-  const context = contextOf(canvas);
-  const copy = contextOf(shown);
-  let styled: Inks | undefined;
-  return (
-    ticks: readonly RulerTick[],
-    stretch: readonly [number, number],
-    { height, width }: { height: number; width: number },
-    inks: Inks
-  ) => {
-    const ratio = globalThis.devicePixelRatio || 1;
-    const pixels = [Math.round(width * ratio), Math.round(height * ratio)];
-    if (canvas.width !== pixels[0] || canvas.height !== pixels[1]) {
-      [canvas.width, canvas.height] = pixels as [number, number];
-      [shown.width, shown.height] = pixels as [number, number];
-      styled = undefined;
-    }
-    if (!(context && copy)) {
-      return;
-    }
-    if (styled !== inks) {
-      context.font = inks.font;
-      context.textBaseline = "middle";
-      styled = inks;
-    }
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.clearRect(0, 0, width, height);
-    const length = Math.max(stretch[1] - stretch[0], 1e-9);
-    const xOf = (value: number) =>
-      Math.round(((value - stretch[0]) / length) * width * ratio) / ratio;
-    context.fillStyle = inks.line;
-    for (const tick of ticks) {
-      const top = tick.label === null ? height - MINOR_HEIGHT : 0;
-      context.fillRect(xOf(tick.value), top, 1, height - top);
-    }
-    context.fillStyle = inks.label;
-    for (const tick of ticks) {
-      if (tick.label !== null) {
-        context.fillText(
-          tick.label,
-          xOf(tick.value) + LABEL_INSET,
-          LABEL_MIDDLE
-        );
-      }
-    }
-    copy.clearRect(0, 0, shown.width, shown.height);
-    copy.drawImage(canvas, 0, 0);
-  };
 }
 
 /**
@@ -136,7 +60,7 @@ function followTicks(
   canvas.style.position = "absolute";
   canvas.style.top = "0";
   el.appendChild(canvas);
-  const draw = painter(canvas);
+  const draw = rulerOn(canvas);
   // Its height as its observer last gave it, so a draw reads no layout; with no observer, read at each draw.
   let height: number | undefined;
   let inks: Inks | undefined;
@@ -173,13 +97,19 @@ function followTicks(
       Math.min(state.duration, stretch[1]),
     ];
     const across = zoom * Math.max(0, counted[1] - counted[0]);
-    inks ??= inksOf(el);
-    draw(
+    const width = Math.round(zoom * length);
+    const ticks =
       scale === "time"
         ? timeTicks(counted, across, state.tempo, state.tempi)
-        : barTicks(counted, across, state.signature, state.signatures),
-      stretch,
-      { height: tall, width: Math.round(zoom * length) },
+        : barTicks(counted, across, state.signature, state.signatures);
+    inks ??= inksOf(el);
+    draw(
+      ticks.map(({ label, value }) => {
+        const top = label === null ? tall - MINOR_HEIGHT : 0;
+        const x = ((value - stretch[0]) / Math.max(length, 1e-9)) * width;
+        return { height: tall - top, label, top, x };
+      }),
+      { height: tall, width },
       inks
     );
   };
@@ -198,17 +128,10 @@ function followTicks(
       })
     : undefined;
   observer?.observe(el);
-  // A theme changes a class on the part or around it: its inks are read again. Not on a style, which the lanes rewrite at every zoom.
-  const page = el.ownerDocument.defaultView;
-  const restyled = page?.MutationObserver
-    ? new page.MutationObserver(() => {
-        inks = undefined;
-        paint(true);
-      })
-    : undefined;
-  for (let node: Element | null = el; node; node = node.parentElement) {
-    restyled?.observe(node, { attributeFilter: ["class"] });
-  }
+  const offInks = watchInks(el, () => {
+    inks = undefined;
+    paint(true);
+  });
   paint();
   const offView = part.api.viewport.subscribe(() => paint());
   let last = part.store.get();
@@ -228,7 +151,7 @@ function followTicks(
     offView();
     offStore();
     observer?.disconnect();
-    restyled?.disconnect();
+    offInks();
     canvas.remove();
   };
 }

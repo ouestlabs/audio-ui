@@ -50,6 +50,7 @@ const MORE_FILES: Record<string, string[]> = {
     "primitive.ts",
     "frame.ts",
     "grid.ts",
+    "ruling.ts",
     "timeline/clip-controller.ts",
     "timeline/clip.ts",
     "timeline/clips.ts",
@@ -73,6 +74,7 @@ const MORE_FILES: Record<string, string[]> = {
   waveform: [
     "primitive.ts",
     "grid.ts",
+    "ruling.ts",
     "waveform/aim.ts",
     "waveform/audition.ts",
     "waveform/boxes.ts",

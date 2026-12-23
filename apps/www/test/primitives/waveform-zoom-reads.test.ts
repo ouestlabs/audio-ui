@@ -36,17 +36,17 @@ function countReads(run: (reads: () => number) => void) {
   }
 }
 
-const marksOf = (slot: string) => [
-  ...document.querySelectorAll<HTMLElement>(`[data-slot="waveform-${slot}"]`),
-];
-
 describe("a step of the waveform's window", () => {
-  it("reads no layout, and keeps the ruler's and the grid's marks still in it", () => {
+  it("reads no layout, and makes no element", () => {
     countReads((reads) => {
+      let shown: readonly number[] = [];
       const options = {
         channels: [new Float32Array(1000)],
         defaultMarkers: [{ id: "verse", time: 40 }],
         duration: 100,
+        onRangeChange: (range: readonly number[]) => {
+          shown = range;
+        },
         zoomable: true,
       };
       const view = mount(
@@ -55,30 +55,12 @@ describe("a step of the waveform's window", () => {
         markup
       );
       try {
-        const ticks = new Map(
-          marksOf("tick").map((mark) => [mark.textContent, mark])
-        );
-        const lines = marksOf("grid-line");
-        expect(ticks.size).toBeGreaterThan(2);
+        const elements = view.root.querySelectorAll("*").length;
         const before = reads();
         view.api.scrollTo(25, "scroll");
+        expect(shown).toEqual([25, 65]);
         expect(reads()).toBe(before);
-        const labelled = marksOf("tick").filter((mark) => mark.textContent);
-        const kept = labelled.filter(
-          (mark) => ticks.get(mark.textContent) === mark
-        );
-        expect(kept.length).toBeGreaterThan(1);
-        expect(kept.length).toBeLessThanOrEqual(labelled.length);
-        expect(marksOf("grid-line").some((mark) => lines.includes(mark))).toBe(
-          true
-        );
-        // Each mark once, and none left outside the window.
-        const places = marksOf("tick").map((mark) =>
-          Number.parseFloat(mark.style.left)
-        );
-        expect(new Set(places).size).toBe(places.length);
-        expect(Math.min(...places)).toBeGreaterThanOrEqual(-0.001);
-        expect(Math.max(...places)).toBeLessThanOrEqual(100.001);
+        expect(view.root.querySelectorAll("*").length).toBe(elements);
       } finally {
         view.unmount();
       }
