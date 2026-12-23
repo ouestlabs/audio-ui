@@ -59,6 +59,7 @@ import {
   foldExtra,
   isExtraFolded,
   openExtra,
+  overflowOf,
   playGlyph,
   playLabel,
   SWITCHES,
@@ -464,11 +465,10 @@ export function useFolded(bar: RefObject<HTMLElement | null>) {
     let frame = 0;
     const look = () => {
       if (!folded) {
-        const within = [...element.children].reduce(
-          (sum, part) => sum + Math.max(0, part.scrollWidth - part.clientWidth),
-          0
+        needed.current = [...element.children].reduce(
+          (width, part) => width + overflowOf(part),
+          element.scrollWidth
         );
-        needed.current = element.scrollWidth + within;
       }
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() =>
