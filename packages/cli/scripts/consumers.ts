@@ -1,8 +1,8 @@
 import { $ } from "bun";
 
 /**
- * Adds the knob, the fader and the meter to a Vite app of each framework, as
- * create-vite writes it, from the registry this repo builds, then runs the
+ * Adds the knob, the fader and the meter, and the editors in Svelte, to a Vite
+ * app of each framework, as create-vite writes it, from the registry this repo builds, then runs the
  * app's own checks: vue-tsc, svelte-check, tsc and Vite's build. What a
  * project gets, checked by the tools it runs. This repo's TypeScript 7 has no
  * API for vue-tsc or svelte-check, so they run here, with each app's own.
@@ -28,14 +28,33 @@ import Meter from "./components/audio-ui/meter/Meter.vue";
 `;
 
 const SVELTE_APP = `<script lang="ts">
+import { createSilentPlayer } from "./lib/components/audio-ui/transport/core";
+import PianoRoll from "./lib/components/audio-ui/piano-roll/PianoRoll.svelte";
+import { Plot } from "./lib/components/audio-ui/plot/Plot";
+import { Timeline } from "./lib/components/audio-ui/timeline/Timeline";
+import Transport from "./lib/components/audio-ui/transport/Transport.svelte";
+import { Waveform } from "./lib/components/audio-ui/waveform/Waveform";
 import Fader from "./lib/components/audio-ui/fader/Fader.svelte";
 import Knob from "./lib/components/audio-ui/knob/Knob.svelte";
 import Meter from "./lib/components/audio-ui/meter/Meter.svelte";
+
+const player = createSilentPlayer(8);
+const channels = [new Float32Array(64)];
 </script>
 
 <Knob aria-label="Drive" defaultValue={40} marks={[0, { label: "50", value: 50 }, 100]} size="lg" />
 <Fader aria-label="Volume" defaultValue={-6} max={6} min={-60} orientation="horizontal" />
 <Meter aria-label="Output" marks={[0, -12, -24]} value={[-12, -6]} />
+<Transport aria-label="Transport" extra="Tempo" metronomable {player} recordable shortcuts={{ record: "F9" }} tempo={120}>
+  <button type="button">Tap</button>
+</Transport>
+<Timeline.Root duration={8}>
+  <PianoRoll gridStep={1} names={{ 60: "Kick" }} velocity viewport>
+    {#snippet grid()}<Timeline.Playhead />{/snippet}
+  </PianoRoll>
+</Timeline.Root>
+<Plot.Root aria-label="Response"><Plot.Curve fn={(x) => x} /></Plot.Root>
+<Waveform.Root {channels} duration={2}><Waveform.Control><Waveform.Wave /></Waveform.Control></Waveform.Root>
 `;
 
 const REACT_APP = `import { Fader } from "./components/audio-ui/fader";
@@ -58,6 +77,8 @@ interface App {
   check: (cwd: string) => ReturnType<typeof $>;
   /** What the app writes to use the components, over create-vite's files. */
   files: Record<string, string>;
+  /** The components added, besides the knob, the fader and the meter. */
+  more?: string[];
   template: string;
 }
 
@@ -76,6 +97,7 @@ const APPS: App[] = [
       "src/App.svelte": SVELTE_APP,
       "src/main.ts": `import { mount } from "svelte";\nimport "./lib/components/audio-ui/css/index.css";\nimport App from "./App.svelte";\n\nexport default mount(App, { target: document.getElementById("app") as HTMLElement });\n`,
     },
+    more: ["transport", "timeline", "piano-roll", "plot", "waveform"],
     template: "svelte-ts",
   },
   {
@@ -92,7 +114,7 @@ async function checkApp(folder: string, createVite: string, app: App) {
     .cwd(folder)
     .quiet();
   await $`bun install`.cwd(cwd).quiet();
-  await $`node ${CLI} add knob fader meter --registry ${REGISTRY}`
+  await $`node ${CLI} add knob fader meter ${app.more ?? []} --registry ${REGISTRY}`
     .cwd(cwd)
     .quiet();
   await Promise.all(

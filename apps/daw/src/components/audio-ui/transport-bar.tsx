@@ -11,7 +11,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
 import type { Meter } from "@/lib/models/meter";
 import type { Parameter } from "@/lib/models/parameter";
 import { useParameter, useTransport } from "@/lib/models/react";
@@ -20,6 +19,7 @@ import {
   type RecordingState,
   waitsToBegin,
 } from "@/lib/models/recording";
+import { transportOptionsOf } from "@/lib/models/recording/transport-options";
 import type { Transport } from "@/lib/models/transport";
 import type { TransportShortcuts } from "@/components/audio-ui/transport/core";
 import { ParameterField } from "@/components/audio-ui/parameter-field";

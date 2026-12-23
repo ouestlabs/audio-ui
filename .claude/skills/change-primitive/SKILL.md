@@ -17,6 +17,7 @@ The primitives, their adapters and the engine's modules are not packages: they a
 
 - Relative imports have no extension (`./controller`): the files land in projects that may not allow `.ts` imports.
 - Keep the domain words of [CONTEXT.md](../../../CONTEXT.md): `onValueChange` streams every change, `onValueCommitted` fires once when the gesture ends.
+- What changes every frame renders nothing, and a part reads only what is its own: `live`, `selects` and the rest of [docs/performance.md](../../../docs/performance.md).
 - Accessibility is part of the behavior: every interactive part keeps a role, an accessible name hook (`aria-label` or a `Label` part), keyboard support and `aria-valuetext` where a value is shown.
 - Public API: removing or renaming a prop, part or export is a breaking change. Prefer adding. If you must break, say so in the changeset and ask first.
 

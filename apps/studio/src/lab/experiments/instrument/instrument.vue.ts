@@ -21,7 +21,7 @@ import {
 } from "vue";
 import Envelope from "@/components/audio-ui/envelope/Envelope.vue";
 import Fader from "@/components/audio-ui/fader/Fader.vue";
-import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
+import ParameterField from "@/components/audio-ui/parameter-field/ParameterField.vue";
 import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/vue";
 import { pianoParts } from "@/components/audio-ui/piano-parts";
 import { Plot } from "@/components/audio-ui/plot/vue";

@@ -14,7 +14,7 @@ import {
   NumberControl,
   VolumeControl,
 } from "@/components/audio-ui/panel-controls";
-import { ParameterField } from "@/components/audio-ui/parameter-field/react";
+import { ParameterField } from "@/components/audio-ui/parameter-field";
 import { Sequencer } from "@/components/audio-ui/sequencer";
 import { TransportBar } from "@/components/audio-ui/transport-bar";
 import { getAgent } from "@/lab/agent/bridge";
@@ -66,13 +66,13 @@ import {
   followRows,
   playPattern,
 } from "@/lib/drum-machine-sound";
-import {
-  bindTransportKeys,
-  transportSwitchKeys,
-} from "@/lib/models/arrangement/transport-keys";
 import { followChoice, type Parameter } from "@/lib/models/parameter";
 import { useParameter, useSequence, useTrigger } from "@/lib/models/react";
 import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/lib/models/transport/keys";
 import { bindPadKeys, padKeyLetters } from "@/lib/models/trigger/computer-keys";
 import { bindMidiKeys } from "@/lib/models/trigger/midi-keys";
 import { sayNotes } from "@/lib/models/trigger/said";

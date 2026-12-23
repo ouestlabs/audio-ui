@@ -18,12 +18,8 @@ import {
 } from "@/components/ui/select";
 import { createMidiInput } from "@/engine/midi";
 import { pageAgent } from "@/models/agent";
-import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/arrangement/note-bar";
-import {
-  bindTransportKeys,
-  transportSwitchKeys,
-} from "@/models/arrangement/transport-keys";
 import { createModelHistory } from "@/models/history";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/models/menus/note-bar";
 import { createMeter, type Meter } from "@/models/meter";
 import { createNoteEditor, type NoteEditor } from "@/models/note-editor";
 import { bindRecordingNotes } from "@/models/note-editor/recording-notes";
@@ -44,6 +40,10 @@ import {
   positionSourceOf,
   type Transport,
 } from "@/models/transport";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/models/transport/keys";
 import { useFolded } from "@/registry/bases/audio-ui/elements/transport";
 import {
   HistoryButtons,
@@ -126,7 +126,8 @@ function Views({
     };
   }, [editor, meter, recording, transport]);
   return (
-    <div className="flex min-h-0 flex-1 flex-col" ref={panel}>
+    // A basis in px (`flex-1`'s is a share): the browser would otherwise lay the roll out twice, first with no height.
+    <div className="flex min-h-0 flex-1 basis-0 flex-col" ref={panel}>
       <div className="flex h-8 shrink-0 items-stretch border-b">
         <span className="min-w-0 flex-1 self-center truncate px-3 font-medium text-xs">
           {MELODY.label}
@@ -134,7 +135,7 @@ function Views({
         <div className={NOTE_TOOLS_CLASS} data-note-tools="" />
       </div>
       {/* The roll fills what is left and adds nothing to the block's height: it scrolls inside. */}
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1 basis-0">
         <div className="absolute inset-0">
           <NoteRoll editor={editor} position={position} />
         </div>

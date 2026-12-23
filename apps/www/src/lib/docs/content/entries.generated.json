@@ -974,11 +974,6 @@
       "drum-synthesis"
     ],
     "usedBy": [
-      "block-auto-pan",
-      "block-chorus",
-      "block-delay",
-      "block-phaser",
-      "block-vibe",
       "use-demo-source"
     ]
   },
@@ -1118,7 +1113,6 @@
     "usedBy": [
       "block-device-browser",
       "block-device-chain",
-      "block-step-sequencer",
       "track-chain"
     ]
   },
@@ -2004,7 +1998,6 @@
     "usedBy": [
       "distortion-device",
       "distortion-engine",
-      "limiter-device",
       "overdrive-device",
       "overdrive-engine",
       "saturator-device",
@@ -2132,6 +2125,7 @@
     "usedBy": [
       "arrangement-player",
       "block-mixer",
+      "block-step-sequencer",
       "device-library",
       "drum-machine-sound",
       "drum-rack",

@@ -13,6 +13,7 @@ plotSuite("Svelte", (tree) => {
       return Promise.resolve();
     },
     container,
+    move: (handles) => app.move(handles),
     unmount: () => {
       unmount(app);
       container.remove();

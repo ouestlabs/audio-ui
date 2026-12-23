@@ -1,7 +1,13 @@
-import { describe, expect, it } from "bun:test";
-import type { Item } from "../sequence";
-import { type ClipSource, keptOf } from "../sources";
-import { markTurns, noteBars, soundStretches } from "./clip-content";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import { createSequence, type Item } from "../sequence";
+import { type ClipSource, createSources, keptOf } from "../sources";
+import {
+  bindClipContent,
+  drawnPast,
+  markTurns,
+  noteBars,
+  soundStretches,
+} from "./clip-content";
 
 /** Four beats of sound at 120 bpm: two seconds, a sample a millisecond. */
 const CHANNELS = [new Float32Array(2000)];
@@ -137,5 +143,171 @@ describe("noteBars", () => {
   it("leaves out the notes outside what is drawn", () => {
     expect(noteBars(notes, [2.5, 4], 10, 120)).toHaveLength(1);
     expect(noteBars([], [0, 4], 10, 120)).toEqual([]);
+  });
+});
+
+describe("drawnPast", () => {
+  const wide = { left: 0, right: 1000, width: 1000 };
+  const view = { left: 100, right: 300 };
+
+  it("is how far a clip is drawn past the view, on the side it goes the least", () => {
+    expect(drawnPast([0.05, 0.4], wide, view)).toBe(50);
+    expect(drawnPast([0, 0.4], wide, view)).toBe(100);
+  });
+
+  it("is under 0 where some of what shows is blank, and has no end at the clip's own", () => {
+    expect(drawnPast([0.15, 0.4], wide, view)).toBe(-50);
+    expect(drawnPast([0, 1], wide, view)).toBe(Number.POSITIVE_INFINITY);
+  });
+});
+
+/** Three clips of notes on a page, each drawn `px` a beat wide in a view 1000 px across. */
+function drawnClips() {
+  const ids = ["a", "b", "c"];
+  const sequence = createSequence(
+    {
+      id: "song",
+      kind: "clips",
+      label: "Song",
+      lanes: [{ id: "keys", label: "Keys" }],
+      length: 32,
+      step: 1,
+    },
+    {
+      items: ids.map((id, index) =>
+        clip({ id, lane: "keys", source: "chords", start: index * 4 })
+      ),
+    }
+  );
+  const played = createSources({
+    initial: [
+      {
+        id: "chords",
+        kind: "midi",
+        length: 4,
+        notes: [{ id: "n", lane: "60", length: 1, start: 0 }],
+      },
+    ],
+    sequence,
+  });
+  const page = { px: 10 };
+  const box = (left: number, width: number) =>
+    ({ height: 40, left, right: left + width, width }) as DOMRect;
+  const root = document.createElement("div");
+  root.getBoundingClientRect = () => box(0, 1000);
+  root.replaceChildren(
+    ...ids.map((id) => {
+      const element = document.createElement("div");
+      element.setAttribute("data-clip-content", id);
+      element.getBoundingClientRect = () => {
+        const { length, start } = sequence
+          .get()
+          .find((item) => item.id === id) as Item;
+        return box(start * page.px, length * page.px);
+      };
+      return element;
+    })
+  );
+  document.body.replaceChildren(root);
+  let zoomed: (() => void) | undefined;
+  const look = {};
+  const stop = bindClipContent(root, {
+    sequence,
+    sources: played,
+    view: {
+      look: () => look as never,
+      subscribe: (listener) => {
+        zoomed = () => listener({} as never);
+        return () => undefined;
+      },
+    },
+  });
+  return {
+    sequence,
+    stop,
+    zoom: (px: number) => {
+      page.px = px;
+      zoomed?.();
+    },
+  };
+}
+
+describe("bindClipContent", () => {
+  /** The clips drawn since the last look, by id. */
+  let drawn: string[] = [];
+  /** A clock on which a clip takes 5 ms to draw, more than a frame gives a zoom's. */
+  let clock = 0;
+  const spies = [
+    () => spyOn(performance, "now").mockImplementation(() => clock),
+    () =>
+      spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+        function context(this: HTMLCanvasElement) {
+          return {
+            clearRect: () => {
+              clock += 5;
+              const clipDrawn =
+                this.parentElement?.getAttribute("data-clip-content");
+              drawn.push(clipDrawn ?? "");
+            },
+            fillRect: () => undefined,
+            scale: () => undefined,
+            setTransform: () => undefined,
+          } as never;
+        }
+      ),
+  ];
+  let held: { mockRestore: () => void }[] = [];
+  let stop: (() => void) | undefined;
+
+  /** What a frame draws. */
+  const frame = async () => {
+    drawn = [];
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    return drawn;
+  };
+  /** The clips on a page, drawn once what draws the sounds has loaded. */
+  const start = async () => {
+    await import("gl-waveform");
+    held = spies.map((spy) => spy());
+    const page = drawnClips();
+    ({ stop } = page);
+    await frame();
+    await frame();
+    return page;
+  };
+
+  afterEach(() => {
+    stop?.();
+    for (const spy of held) {
+      spy.mockRestore();
+    }
+  });
+
+  it("draws a zoom's clips as frames have room, each once, stretched meanwhile", async () => {
+    const page = await start();
+    expect(await frame()).toEqual([]);
+    page.zoom(20);
+    expect(await frame()).toEqual(["a"]);
+    expect(await frame()).toEqual(["b"]);
+    // Zoomed again before the last had its turn: the one drawn the longest ago comes first.
+    page.zoom(30);
+    expect(await frame()).toEqual(["c"]);
+    expect(await frame()).toEqual(["a"]);
+    expect(await frame()).toEqual(["b"]);
+    expect(await frame()).toEqual([]);
+  });
+
+  it("draws a clip that was edited at once, before those a zoom made wait", async () => {
+    const page = await start();
+    page.zoom(20);
+    page.sequence.edit([{ fields: { length: 2 }, id: "c", type: "set" }]);
+    expect(await frame()).toEqual(["c", "a"]);
+    expect(await frame()).toEqual(["b"]);
+  });
+
+  it("draws nothing again for a view that moved with every clip drawn past what it shows", async () => {
+    const page = await start();
+    page.zoom(10);
+    expect(await frame()).toEqual([]);
   });
 });

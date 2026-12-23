@@ -1,6 +1,5 @@
 export const timelineParts = Object.freeze({
-  timeline:
-    "[--timeline-grid-color:color-mix(in_oklab,var(--border)_70%,transparent)] [--timeline-grid-accent-color:color-mix(in_oklab,var(--foreground)_16%,transparent)] flex w-full min-w-0 flex-col data-disabled:opacity-50",
+  timeline: "[--timeline-grid-color:color-mix(in_oklab,var(--border)_70%,transparent)] [--timeline-grid-accent-color:color-mix(in_oklab,var(--foreground)_16%,transparent)] flex w-full min-w-0 flex-col data-disabled:opacity-50",
   "timeline-viewport":
     "bg-background relative min-h-0 min-w-0 overscroll-x-contain",
   "timeline-ruler":
@@ -12,7 +11,8 @@ export const timelineParts = Object.freeze({
     "-bottom-px inset-x-0 z-10 h-0.5 cursor-row-resize bg-primary/0 hover:bg-primary/40 has-focus-visible:bg-primary/60 data-[resizing]:bg-primary/60 absolute touch-none outline-none before:absolute before:inset-x-0 before:-top-2 before:bottom-0 before:content-['']",
   "timeline-mark":
     "border-s ps-1.5 tabular-nums pointer-events-none inset-y-0 flex items-center data-dragging:z-10",
-  "timeline-playhead": "bg-primary pointer-events-none inset-y-0 w-px",
+  "timeline-playhead":
+    "bg-primary pointer-events-none inset-y-0 w-px",
   "timeline-region":
     "bg-primary/25 ring-inset hover:bg-primary/35 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @container/region inset-y-0 cursor-grab touch-none data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
   // Its true length against the ruler, while the region is drawn wider to keep its handles apart: half of it, and 32px.
@@ -38,8 +38,7 @@ export const timelineParts = Object.freeze({
   // A flat square at the clip's top corner with the fade's curve drawn in it: dragged for its length, clicked for the next curve.
   "timeline-clip-fade-handle":
     "bg-background/90 text-muted-foreground hover:text-foreground data-dragging:text-foreground has-focus-visible:text-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50 top-(--clip-fade-top) z-20 size-4 cursor-ew-resize outline-none after:absolute after:-inset-0.5 pointer-coarse:after:-inset-2 [&>svg]:size-full",
-  "timeline-ticks":
-    "border-foreground/30 text-[0.625rem] text-muted-foreground",
+  "timeline-ticks": "border-foreground/30 text-[0.625rem] text-muted-foreground",
   "timeline-scrollbar":
     "h-2 border-y bg-muted has-focus-visible:ring-3 has-focus-visible:ring-ring/50 w-full shrink-0 cursor-pointer data-whole:cursor-default",
   "timeline-scroll-thumb":

@@ -1,5 +1,12 @@
 import * as React from "react";
 
+/**
+ * How far below the screen what a reader scrolls to is made ready: about two
+ * screens, which the largest demo needs on a slow device. Nothing above it,
+ * where a demo that grows would push the text being read.
+ */
+export const AHEAD = "0px 0px 1600px 0px";
+
 interface IntersectionObserverOptions extends IntersectionObserverInit {
   freezeOnceVisible?: boolean;
 }
@@ -76,7 +83,13 @@ export function useIntersectionObserver(
       return;
     }
 
-    const observer = getSharedObserver({ root, rootMargin, threshold });
+    const observer = getSharedObserver({
+      root,
+      rootMargin,
+      // The docs scroll in a frame, which cuts what is out of it before the window's margin counts: the frame takes it too.
+      scrollMargin: rootMargin,
+      threshold,
+    });
 
     observer.observe(element, (intersecting) => {
       setIntersecting(intersecting);

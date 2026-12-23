@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { detectPitch, type PitchEstimate } from "@/engine/analysis";
+import { detectPitch, type PitchEstimate } from "@/engine/analysis/pitch";
 import { cents } from "@/engine/pitch";
 import { createSource, type Source } from "@/registry/primitives/primitive";
 

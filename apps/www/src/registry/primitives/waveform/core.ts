@@ -30,6 +30,7 @@ import {
 } from "../grid";
 import type { Source } from "../primitive";
 import { createStore, type Store, sourceOf } from "../primitive";
+import { type Inks, inksOf, type Ruled, rulerOn, watchInks } from "../ruling";
 import { followDrag, landed, measured, type Pull, turned } from "./aim";
 import type { ScrubDetails } from "./audition";
 import { heardIn, type WaveformAudition } from "./audition";
@@ -2137,58 +2138,78 @@ function repaint(
   };
 }
 
+/** How tall a tick with no label stands from the top of the ruler, in px: a labelled one takes its whole height. */
+const MINOR_HEIGHT = 4;
+
+/** How strong a line of the grid is, a share of its ink: whole at a labelled time, half at one between them, a quarter at a square of paper. */
+function gridAlpha({ fine, label }: RulerTick) {
+  if (fine) {
+    return 0.25;
+  }
+  return label === null ? 0.5 : 1;
+}
+
 /**
- * Fills `el` with a mark for each tick of the window shown, placed across it,
- * again whenever the window moves or the element is resized: the ruler's
- * times and the grid's lines fall at the same places. `dress` gives a mark
- * what it shows. Returns what empties it.
+ * Rules `el` with the ticks of the window shown, on one canvas drawn again
+ * whenever the window moves or the element is resized: the ruler's times and
+ * the grid's lines fall at the same places, and a step of a zoom moves no
+ * element. `ruled` says how a tick is drawn in a canvas so many px tall: as
+ * tall as the element, or `tall` px stretched over it. Returns what empties it.
  */
 function followTicks(
   el: HTMLElement,
   store: Store<WaveformState>,
-  slot: string,
   ticksOf: (state: WaveformState, width: number) => RulerTick[],
-  dress: (mark: HTMLElement, tick: RulerTick) => void = noop
+  ruled: (tick: RulerTick, height: number) => Omit<Ruled, "x">,
+  tall?: number
 ) {
+  const canvas = el.ownerDocument.createElement("canvas");
+  canvas.style.height = "100%";
+  canvas.style.left = "0";
+  canvas.style.position = "absolute";
+  canvas.style.top = "0";
+  el.appendChild(canvas);
+  const draw = rulerOn(canvas);
   let drawn = "";
-  /** Each tick's mark, by its time: a move of the window moves the marks, and makes only the new ones. */
-  const marks = new Map<number, HTMLElement>();
+  let inks: Inks | undefined;
   const size = sizeOf(el, () => paint());
   const paint = () => {
     const state = store.get();
     const [start, end] = shownOf(state);
-    const { width } = size.get();
+    const box = size.get();
+    const { width } = box;
+    const height = tall ?? box.height;
     const { grid, ruler } = state.frameLook;
-    const next = `${start} ${end} ${width} ${grid} ${ruler}`;
-    if (next === drawn) {
+    const next = `${start} ${end} ${width} ${height} ${grid} ${ruler}`;
+    // Nothing to draw on before it is laid out.
+    if (next === drawn || !(width > 0 && height > 0)) {
       return;
     }
     drawn = next;
-    const gone = new Set(marks.keys());
-    for (const tick of ticksOf(state, width)) {
-      gone.delete(tick.value);
-      let mark = marks.get(tick.value);
-      if (!mark) {
-        mark = markIn(el, slot, {});
-        marks.set(tick.value, mark);
-        el.appendChild(mark);
-      }
-      mark.style.left = `${((tick.value - start) / (end - start)) * 100}%`;
-      mark.toggleAttribute("data-major", tick.label !== null);
-      mark.toggleAttribute("data-fine", Boolean(tick.fine));
-      dress(mark, tick);
-    }
-    for (const value of gone) {
-      marks.get(value)?.remove();
-      marks.delete(value);
-    }
+    canvas.style.width = `${width}px`;
+    inks ??= inksOf(el);
+    draw(
+      ticksOf(state, width).map((tick) => ({
+        ...ruled(tick, height),
+        x: ((tick.value - start) / (end - start)) * width,
+      })),
+      { height, width },
+      inks
+    );
   };
   paint();
   const off = store.subscribe(paint);
+  // Its look changes its inks once the attribute is on it, after the state.
+  const offInks = watchInks(el, () => {
+    inks = undefined;
+    drawn = "";
+    paint();
+  }, ["data-grid"]);
   return () => {
     off();
+    offInks();
     size.stop();
-    el.replaceChildren();
+    canvas.remove();
   };
 }
 
@@ -9587,16 +9608,23 @@ export const waveform: WaveformPrimitive = definePrimitive({
           style: css(overlay),
         }),
         bind: (el, part) =>
-          followTicks(el, part.store, "waveform-grid-line", (state, width) => {
-            const [start, end] = shownOf(state);
-            // A line on an edge of the window would double the frame around the sound.
-            return frameTicks(
-              [start, end],
-              width,
-              state.frameLook.grid,
-              nyquistOf(state) * 2
-            ).filter(({ value }) => value > start && value < end);
-          }),
+          followTicks(
+            el,
+            part.store,
+            (state, width) => {
+              const [start, end] = shownOf(state);
+              // A line on an edge of the window would double the frame around the sound.
+              return frameTicks(
+                [start, end],
+                width,
+                state.frameLook.grid,
+                nyquistOf(state) * 2
+              ).filter(({ value }) => value > start && value < end);
+            },
+            (tick) => ({ alpha: gridAlpha(tick), height: 1, top: 0 }),
+            // Lines from top to bottom: a pixel of them, stretched.
+            1
+          ),
         state: (state: WaveformState) => publicState(state),
       }),
       // Lines behind the sound at the level ruler's levels.
@@ -9731,18 +9759,16 @@ export const waveform: WaveformPrimitive = definePrimitive({
           const empty = followTicks(
             el,
             part.store,
-            "waveform-tick",
             (state, width) =>
               state.frameLook.ruler === "none"
                 ? []
                 : rulerTicks(shownOf(state), width, part.props.format),
-            (mark, tick) => {
-              const { ruler } = part.store.get().frameLook;
-              const text = ruler === "labels" ? (tick.label ?? "") : "";
-              if (mark.textContent !== text) {
-                mark.textContent = text;
-              }
-            }
+            ({ label }, height) => ({
+              height: label === null ? MINOR_HEIGHT : height,
+              label:
+                part.store.get().frameLook.ruler === "labels" ? label : null,
+              top: 0,
+            })
           );
           return () => {
             untrack();

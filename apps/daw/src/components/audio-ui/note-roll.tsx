@@ -5,6 +5,10 @@ import {
   useMemo,
   useSyncExternalStore,
 } from "react";
+import type { NoteEditor } from "@/lib/models/note-editor";
+import { bindNoteRows } from "@/lib/models/note-editor/rows";
+import { useSequence, useTimeAxis, useView } from "@/lib/models/react";
+import type { PositionSource } from "@/components/audio-ui/timeline/core";
 import {
   PianoRoll,
   PianoRollGrid,
@@ -15,11 +19,10 @@ import {
   PianoRollVelocityScale,
   PianoRollViewport,
 } from "@/components/audio-ui/piano-roll";
-import { Timeline, TimelinePlayhead } from "@/components/audio-ui/timeline";
-import type { PositionSource } from "@/components/audio-ui/timeline/core";
-import type { NoteEditor } from "@/lib/models/note-editor";
-import { bindNoteRows } from "@/lib/models/note-editor/rows";
-import { useSequence, useTimeAxis, useView } from "@/lib/models/react";
+import {
+  Timeline,
+  TimelinePlayhead,
+} from "@/components/audio-ui/timeline";
 
 /** A bar is four beats: the grid is firmer there. */
 const BEATS_PER_BAR = 4;
@@ -53,7 +56,7 @@ export function NoteRoll({
 }) {
   const { notes, notesAxis: axis, notesRows, notesView, tools } = editor;
   const { pianoRoll, timeline } = useSequence(notes);
-  const zoom = useTimeAxis(axis);
+  const zoom = useTimeAxis(axis, notes.spec.step);
   const shown = useView(notesView);
   // Draw or select, the rows folded, the scale lit and the lanes shown.
   const { lanes } = useSyncExternalStore(tools.subscribe, tools.get, tools.get);
@@ -86,7 +89,6 @@ export function NoteRoll({
         {...zoom.timeline}
         onRangeChange={shown.onRangeChange}
         reveal={shown.reveal}
-        snapStep={axis.snapStep(notes.spec.step)}
         source={position}
         // The keys step by the notes' step at every zoom.
         step={notes.spec.step}

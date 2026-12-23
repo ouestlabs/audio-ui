@@ -43,35 +43,6 @@ import {
   ofDevice,
   parametersIn,
 } from "../chain/parameters";
-import type { Source } from "../model";
-import type { Selection } from "../selection";
-import type { Item } from "../sequence";
-import {
-  automationLabel,
-  automationLaneId,
-  TRACK_HEIGHT,
-  type Track,
-  type Tracks,
-} from "../tracks";
-import type { Transport } from "../transport";
-import {
-  automationValueShortcuts,
-  bindAutomationControls,
-} from "./automation-control";
-import {
-  bindAutomationGestures,
-  runStretch,
-  stretchShortcuts,
-} from "./automation-gestures";
-import { hueOf } from "./clip-look";
-import {
-  heightStepOf,
-  type KeysFor,
-  nameBeside,
-  revealTrack,
-  sayKeys,
-  watchRows,
-} from "./gestures";
 import {
   glyphOf,
   ITEM_CLASS,
@@ -82,7 +53,29 @@ import {
   placeOver,
   pointerMenu,
   separator,
-} from "./menu-parts";
+} from "../menus";
+import type { Source } from "../model";
+import type { Selection } from "../selection";
+import { hueOf, type Item } from "../sequence";
+import {
+  automationLabel,
+  automationLaneId,
+  TRACK_HEIGHT,
+  type Track,
+  type Tracks,
+} from "../tracks";
+import type { Transport } from "../transport";
+import { type KeysFor, sayKeys } from "../transport/keys";
+import {
+  automationValueShortcuts,
+  bindAutomationControls,
+} from "./automation-control";
+import {
+  bindAutomationGestures,
+  runStretch,
+  stretchShortcuts,
+} from "./automation-gestures";
+import { heightStepOf, nameBeside, revealTrack, watchRows } from "./gestures";
 
 const SVG = "http://www.w3.org/2000/svg";
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';

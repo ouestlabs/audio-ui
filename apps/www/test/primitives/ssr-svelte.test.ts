@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { render } from "svelte/server";
+import Transport from "@/registry/bases/audio-ui/elements/svelte/Transport.svelte";
 import FaderFixture from "./fixtures/fader.svelte";
 import Fixture from "./fixtures/knob.svelte";
 import MeterFixture from "./fixtures/meter.svelte";
@@ -58,6 +59,15 @@ describe.skipIf(process.env.SVELTE_GENERATE !== "server")(
       expect(body.match(METER_ROLE)).toHaveLength(2);
       expect(body).toContain("scaleY(0.5)");
       expect(body).toContain('aria-valuenow="-30"');
+    });
+
+    test("the styled transport writes its buttons with their glyphs", () => {
+      const { body } = render(Transport, {
+        props: { "aria-label": "Transport", metronomable: true },
+      });
+      expect(body).toContain('data-slot="transport-play"');
+      expect(body).toContain('data-slot="transport-needle"');
+      expect(body).toContain('stroke-linecap="round"');
     });
   }
 );

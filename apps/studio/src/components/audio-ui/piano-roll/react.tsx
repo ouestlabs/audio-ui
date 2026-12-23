@@ -3,10 +3,10 @@ import {
   type ComponentProps,
   type ComponentType,
   Fragment,
+  memo,
   type ReactNode,
   startTransition,
   useEffect,
-  useMemo,
   useState,
 } from "react";
 import type { Note as NoteValue } from "./core";
@@ -67,8 +67,13 @@ type NotesProps = {
   children: (note: NoteValue) => ReactNode;
 };
 
-const sameNotes = (a: readonly NoteValue[], b: readonly NoteValue[]) =>
-  a.length === b.length && a.every((note, index) => note === b[index]);
+/** One note, drawn again only when it changes: a note dragged draws none of the others. */
+const NoteDrawn = memo(function DrawnNote({
+  children,
+  note,
+}: NotesProps & { note: NoteValue }) {
+  return children(note);
+});
 
 /** How many notes a roll opens with, in the render that draws its keys, its rows and its tools too. */
 const FIRST_NOTES = 25;
@@ -82,20 +87,9 @@ const NEXT_NOTES = 100;
  */
 function NotesDrawn({
   children,
-  notes: given,
+  notes,
 }: NotesProps & { notes: readonly NoteValue[] }) {
   const [count, setCount] = useState(FIRST_NOTES);
-  // The same notes as before, in a new list when the box renders again: none is drawn again.
-  const [notes, setNotes] = useState(given);
-  if (notes !== given && !sameNotes(notes, given)) {
-    setNotes(given);
-  }
-  // Made once for the same notes: a batch more draws none of those before it again.
-  const drawn = useMemo(
-    () =>
-      notes.map((note) => <Fragment key={note.id}>{children(note)}</Fragment>),
-    [children, notes]
-  );
   const { length } = notes;
   useEffect(() => {
     if (count !== Number.POSITIVE_INFINITY) {
@@ -104,7 +98,11 @@ function NotesDrawn({
       );
     }
   }, [count, length]);
-  return drawn.slice(0, count);
+  return notes.slice(0, count).map((note) => (
+    <NoteDrawn key={note.id} note={note}>
+      {children}
+    </NoteDrawn>
+  ));
 }
 
 /** The notes, in reading order: a note moved past another keeps its place in the DOM while it is dragged. */

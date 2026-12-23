@@ -1,7 +1,6 @@
 import "@ui-sdk/web/segmented-control";
 import "@/components/audio-ui/pad/element";
 import "@/components/audio-ui/sequencer/element";
-import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { segmentedControlVariants } from "@/lab/elements/segmented-control";
 import {
   FIELD_AREA_CLASS,
@@ -28,10 +27,12 @@ import {
   knobControl,
   volumeControl,
 } from "@/lab/experiments/panel-controls.web";
-import { transportBarElement } from "@/lab/experiments/transport-bar.web";
+import {
+  barField,
+  transportBarElement,
+} from "@/lab/experiments/transport-bar.web";
 import {
   type Kit,
-  LENGTH,
   LENGTHS,
   PAD_COLUMNS,
   PADS,
@@ -39,15 +40,14 @@ import {
   playheadOf,
   type RowControls,
   recordedStepsOf,
-  SWING,
 } from "@/lib/drum-machine";
-import {
-  bindTransportKeys,
-  transportSwitchKeys,
-} from "@/lib/models/arrangement/transport-keys";
 import type { Parameter } from "@/lib/models/parameter";
 import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
 import type { Levels } from "@/lib/models/signal/levels";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/lib/models/transport/keys";
 import {
   bindPadKeys,
   keyboardLayout,
@@ -167,9 +167,9 @@ function patternHead({
   segmented.setAttribute("data-size", "default");
   segmented.setAttribute("aria-label", LENGTHS_LABEL);
   segmented.setAttribute("data-agent-hidden", "");
-  const lengthField = parameterField(length.label, { unit: LENGTH.unit });
-  const swingField = parameterField(swing.label, { unit: SWING.unit });
-  const velocityField = parameterField(velocity.label);
+  const lengthField = barField(length);
+  const swingField = barField(swing);
+  const velocityField = barField(velocity);
   const stops = [
     bindLengths(segmented, length),
     bindParameter(lengthField, length, "field"),

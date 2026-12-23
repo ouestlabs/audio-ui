@@ -13,7 +13,7 @@ import {
 } from "vue";
 import Pad from "@/components/audio-ui/pad/Pad.vue";
 import PadItem from "@/components/audio-ui/pad/PadItem.vue";
-import { ParameterField } from "@/components/audio-ui/parameter-field/vue";
+import ParameterField from "@/components/audio-ui/parameter-field/ParameterField.vue";
 import Sequencer from "@/components/audio-ui/sequencer/Sequencer.vue";
 import { segmentedControlVariants } from "@/lab/elements/segmented-control";
 import {
@@ -53,13 +53,13 @@ import {
   type RowControls,
   recordedStepsOf,
 } from "@/lib/drum-machine";
-import {
-  bindTransportKeys,
-  transportSwitchKeys,
-} from "@/lib/models/arrangement/transport-keys";
 import type { Parameter } from "@/lib/models/parameter";
 import { bindRecordingSteps } from "@/lib/models/recording/recording-steps";
 import type { Levels } from "@/lib/models/signal/levels";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/lib/models/transport/keys";
 import {
   bindPadKeys,
   keyboardLayout,

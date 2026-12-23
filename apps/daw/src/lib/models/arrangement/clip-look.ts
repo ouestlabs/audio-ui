@@ -1,19 +1,5 @@
-import type { ClipColor, Item, OwnColor } from "../sequence";
+import { type ClipColor, hueOf, type Item, type OwnColor } from "../sequence";
 import type { Sources } from "../sources";
-
-/** Each clip colour, light enough to read on a dark screen and dark enough on a light one. */
-export const CLIP_HUES: Record<ClipColor, string> = {
-  blue: "oklch(0.66 0.16 255)",
-  green: "oklch(0.66 0.16 150)",
-  orange: "oklch(0.7 0.16 55)",
-  purple: "oklch(0.66 0.16 305)",
-  red: "oklch(0.64 0.2 25)",
-  yellow: "oklch(0.76 0.15 90)",
-};
-
-/** The CSS colour a clip or a track is drawn in: its hue's, or its own. */
-export const hueOf = (color: ClipColor | OwnColor) =>
-  color.startsWith("#") ? color : CLIP_HUES[color as ClipColor];
 
 /** What a clip wears once deactivated: the screen's greys, its name struck through. */
 export const CLIP_LOOK_CLASS =

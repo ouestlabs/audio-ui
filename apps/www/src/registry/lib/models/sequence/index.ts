@@ -53,6 +53,20 @@ export type ClipColor = (typeof CLIP_COLORS)[number];
 /** A colour of the user's own, as a CSS hex such as `#3e63dd`. */
 export type OwnColor = `#${string}`;
 
+/** Each clip colour, light enough to read on a dark screen and dark enough on a light one. */
+export const CLIP_HUES: Record<ClipColor, string> = {
+  blue: "oklch(0.66 0.16 255)",
+  green: "oklch(0.66 0.16 150)",
+  orange: "oklch(0.7 0.16 55)",
+  purple: "oklch(0.66 0.16 305)",
+  red: "oklch(0.64 0.2 25)",
+  yellow: "oklch(0.76 0.15 90)",
+};
+
+/** The CSS colour a clip or a track is drawn in: its hue's, or its own. */
+export const hueOf = (color: ClipColor | OwnColor) =>
+  color.startsWith("#") ? color : CLIP_HUES[color as ClipColor];
+
 const OWN_COLOR = /^#[0-9a-f]{6}$/i;
 
 /** Whether a clip or a track can wear `wanted`: one of the hues, or a colour of the user's own as a hex such as `#3e63dd`. */
@@ -1336,28 +1350,40 @@ export interface TimelineClipValue {
   start: number;
 }
 
+const clipFrom = (item: Item) => ({
+  color: item.color,
+  id: item.id,
+  muted: item.muted === true,
+  name: item.name ?? "Clip",
+  reversed: item.reversed === true,
+  value: {
+    fadeIn: item.fadeIn ?? 0,
+    ...(item.fadeInShape ? { fadeInShape: item.fadeInShape } : {}),
+    fadeOut: item.fadeOut ?? 0,
+    ...(item.fadeOutShape ? { fadeOutShape: item.fadeOutShape } : {}),
+    length: item.length,
+    offset: item.offset ?? 0,
+    start: item.start,
+  } satisfies TimelineClipValue,
+});
+
+const drawn = new WeakMap<Item, ReturnType<typeof clipFrom>>();
+
+/** The clip an item is: the same one while the item is, so a view renders the clips that changed and no other. */
+function clipOf(item: Item) {
+  let clip = drawn.get(item);
+  if (!clip) {
+    clip = clipFrom(item);
+    drawn.set(item, clip);
+  }
+  return clip;
+}
+
 /** A clip sequence's tracks and their clips, as a timeline draws them. */
 export function tracksOf(sequence: Sequence) {
   const items = sequence.get();
   return sequence.lanes().map((lane) => ({
-    clips: items
-      .filter((item) => item.lane === lane.id)
-      .map((item) => ({
-        color: item.color,
-        id: item.id,
-        muted: item.muted === true,
-        name: item.name ?? "Clip",
-        reversed: item.reversed === true,
-        value: {
-          fadeIn: item.fadeIn ?? 0,
-          ...(item.fadeInShape ? { fadeInShape: item.fadeInShape } : {}),
-          fadeOut: item.fadeOut ?? 0,
-          ...(item.fadeOutShape ? { fadeOutShape: item.fadeOutShape } : {}),
-          length: item.length,
-          offset: item.offset ?? 0,
-          start: item.start,
-        } satisfies TimelineClipValue,
-      })),
+    clips: items.filter((item) => item.lane === lane.id).map(clipOf),
     id: lane.id,
     label: lane.label,
   }));

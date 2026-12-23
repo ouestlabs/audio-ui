@@ -17,14 +17,8 @@ import {
 import type { Meter } from "../meter";
 import type { ChangeOrigin } from "../parameter";
 import type { Selected, Selection } from "../selection";
-import {
-  bindHeldPress,
-  type KeysFor,
-  laneAt,
-  revealTrack,
-  sayKeys,
-  watchRows,
-} from "./gestures";
+import { type KeysFor, sayKeys } from "../transport/keys";
+import { bindHeldPress, laneAt, revealTrack, watchRows } from "./gestures";
 
 const TYPED = 'input:not([type="range"]), textarea, select, [contenteditable]';
 const LANE = "[data-track]";

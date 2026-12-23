@@ -8,7 +8,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
+import {
+  AHEAD,
+  useIntersectionObserver,
+} from "@/hooks/use-intersection-observer";
 import { cn } from "@/lib/utils";
 
 const EXTENSION = /\.([a-z]+)$/;
@@ -22,22 +25,19 @@ const EXTENSION = /\.([a-z]+)$/;
 export function FilePanel({
   className,
   name,
-  onCode,
   path,
   source,
 }: {
   className?: string;
   /** The registry item the file is read from, for the copy's event. */
   name: string;
-  /** Called with the code once it is loaded: for what holds several files, such as a stack's download. */
-  onCode?: (code: string) => void;
   /** Where the file lands (`components/audio-ui/knob/core.ts`), or its name. */
   path: string;
   /** The code, given where to report it once loaded, and whether to draw it: a panel not opened yet only loads it, for its copy button. */
   source: (onCode: (code: string) => void, shown: boolean) => ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [code, setOwnCode] = useState<string>();
+  const [code, setCode] = useState<string>();
   // Drawn once opened, and kept: its highlighted code can be thousands of elements a closed panel never shows.
   const [opened, setOpened] = useState(false);
   const onOpenChange = useCallback((open: boolean) => {
@@ -45,16 +45,9 @@ export function FilePanel({
       setOpened(true);
     }
   }, []);
-  const setCode = useCallback(
-    (loaded: string) => {
-      setOwnCode(loaded);
-      onCode?.(loaded);
-    },
-    [onCode]
-  );
   const near = useIntersectionObserver(ref, {
     freezeOnceVisible: true,
-    rootMargin: "800px",
+    rootMargin: AHEAD,
     threshold: 0,
   });
   const parts = path.split("/");

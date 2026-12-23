@@ -1,8 +1,12 @@
 import { compressor as compressorGlyph } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
-import { compressor, fet, opto, varimu, vca } from "@/lib/engine/dsp";
+import { compressor } from "@/lib/engine/dsp/compressor";
+import { fet, opto, varimu, vca } from "@/lib/engine/dsp/compressor-models";
 import { COMPRESSOR_KERNELS } from "@/lib/engine/kernels/compressor";
-import { MANIFEST_HOST, manifestWorklet } from "@/lib/manifest-worklet";
+import {
+  MANIFEST_HOST,
+  manifestWorklet,
+} from "@/lib/manifest-worklet";
 
 /**
  * A compressor as a device: its parameters and what they mean, with no panel

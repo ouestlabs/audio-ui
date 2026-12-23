@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { ref } from "vue";
-import { createSpectralStretches, weighedLeaves } from "@/engine/analysis";
+import { createSpectralStretches } from "@/engine/analysis/tint";
+import { weighedLeaves } from "@/engine/analysis/weighting";
 import { Waveform } from "@/registry/primitives/waveform/vue";
 import { createWaveformPaint } from "@/webgl/editor";
 

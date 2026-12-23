@@ -350,6 +350,12 @@ This project uses **Biome via Ultracite**. Run `bun run lint:fix` before committ
 
 ---
 
+## Performance
+
+A component that is dragged, zoomed or played holds 60 frames a second on a processor slowed 4 times. `bun run test:perf <page>` in `apps/www` measures it, and [docs/performance.md](docs/performance.md) says how the components keep to it. The indicator in the corner of the dev server shows the work of each frame as you play.
+
+---
+
 ## Getting Help
 
 - Browse existing blocks and demos in `apps/www/src/registry/bases/components/` for patterns

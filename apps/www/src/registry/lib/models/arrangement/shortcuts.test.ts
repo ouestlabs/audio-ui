@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import type { Markers } from "../markers";
 import type { Transport } from "../transport";
+import { bindTransportKeys, sayKeys } from "../transport/keys";
 import type { View } from "../view";
-import { sayKeys } from "./gestures";
 import { bindLocators } from "./locators";
 import { arrangementShortcuts } from "./shortcuts";
-import { bindTransportKeys } from "./transport-keys";
 import { bindViewKeys } from "./view-keys";
 
 const stops: (() => void)[] = [];

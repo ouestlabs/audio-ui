@@ -1,6 +1,6 @@
 import { compander } from "@audio-ui/icons/glyphs";
 import { type DeviceState, defineDevice } from "@/lib/engine/device";
-import { compandStream } from "@/lib/engine/dsp";
+import { compandStream } from "@/lib/engine/dsp/compander";
 import { COMPANDER_KERNELS } from "@/lib/engine/kernels/compander";
 import { manifestWorklet } from "@/lib/manifest-worklet";
 

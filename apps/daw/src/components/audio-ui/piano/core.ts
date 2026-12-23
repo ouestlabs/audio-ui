@@ -3,9 +3,11 @@ import {
   css,
   definePrimitive,
   dispatch,
+  live,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
+  selects,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
 import { measuredBox } from "../measured-box";
@@ -262,6 +264,43 @@ const keyState = (state: PianoState, pitch: number): KeyState => {
     name: pitchName(pitch),
     orientation: view.orientation,
   };
+};
+
+/** Whether a key sounds, which it writes itself as it goes down and up. */
+const soundingOf = (state: PianoState, pitch: number) => ({
+  "data-selected": viewOf(state).active.has(pitch) ? "" : undefined,
+});
+
+/** Reaches the keys that went down and those let go. */
+const pressedMoved = (
+  before: ReadonlySet<number>,
+  after: ReadonlySet<number>,
+  notify: (name: string) => void
+) => {
+  for (const pitch of before) {
+    if (!after.has(pitch)) {
+      notify(String(pitch));
+    }
+  }
+  for (const pitch of after) {
+    if (!before.has(pitch)) {
+      notify(String(pitch));
+    }
+  }
+};
+
+/** Reaches the key the tab stop leaves and the one it goes to: every key the first time, since it could be on any. */
+const focusMoved = (
+  before: number | null,
+  after: number | null,
+  notify: (name: string) => void
+) => {
+  if (before === null || after === null) {
+    return true;
+  }
+  notify(String(before));
+  notify(String(after));
+  return false;
 };
 
 /** What a piano's `api` gives an adapter. */
@@ -535,6 +574,8 @@ export const piano: PianoPrimitive = definePrimitive({
       },
     };
   },
+  // A key that sounds renders nothing: it writes that it does. Left out, the pitches an app lights would render every key.
+  live: ["activeNotes", "pressed"],
   name: "piano",
   options: {
     activeNotes: "value",
@@ -557,8 +598,8 @@ export const piano: PianoPrimitive = definePrimitive({
         const start = `${(placement?.start ?? 0) * 100}%`;
         const size = `${(placement?.size ?? 0) * 100}%`;
         return {
+          ...soundingOf(state, pitch),
           "aria-label": current.name,
-          "data-selected": current.active ? "" : undefined,
           "data-color": current.color,
           "data-disabled": current.disabled ? "" : undefined,
           "data-orientation": current.orientation,
@@ -577,6 +618,9 @@ export const piano: PianoPrimitive = definePrimitive({
         part.api.register(pitch, el);
         return () => part.api.register(pitch, null);
       },
+      live: live((state: PianoState, { props }) =>
+        soundingOf(state, Number(props.pitch))
+      ),
       on: {
         blur: (event, { api, props }) => api.keyOff(Number(props.pitch), event),
         focus: (_event, { api, props }) => api.focusKey(Number(props.pitch)),
@@ -603,6 +647,17 @@ export const piano: PianoPrimitive = definePrimitive({
         },
       },
       props: { pitch: "key" },
+      selects: selects({
+        activeNotes: ({ props }) => [Number(props.pitch)],
+        focused: {
+          moved: focusMoved,
+          values: ({ props }) => [String(props.pitch)],
+        },
+        pressed: {
+          moved: pressedMoved,
+          values: ({ props }) => [String(props.pitch)],
+        },
+      }),
       state: (state: PianoState, { props }) =>
         keyState(state, Number(props.pitch)),
     }),
@@ -613,6 +668,7 @@ export const piano: PianoPrimitive = definePrimitive({
         pitch: { from: "key", kind: "number", required: true },
         value: { from: "key.pitch", kind: "number" },
       },
+      selects: selects({ activeNotes: [], focused: [], pressed: [] }),
       state: (_state: PianoState, { props }) => ({
         name: pitchName(Number(props.pitch ?? 0)),
       }),
@@ -635,6 +691,7 @@ export const piano: PianoPrimitive = definePrimitive({
           api.press(event, el);
         },
       },
+      selects: selects({ activeNotes: [], focused: [], pressed: [] }),
       state: (state: PianoState) => rootState(state),
     }),
   }),

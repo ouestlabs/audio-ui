@@ -259,31 +259,39 @@ export function libModuleItems(): RegistryItem[] {
         ? spec.files.filter((file) => file !== "index.ts")
         : [];
       const pieceName = (file: string) => `${name}-${file.replace(".ts", "")}`;
+      // The kernel at the version the site is built with, as a primitive asks for it.
+      const packages = (names: readonly string[] = []) =>
+        names.map((dependency) =>
+          dependency.startsWith("@ui-sdk/")
+            ? `${dependency}@${UI_SDK}`
+            : dependency
+        );
+      const others = (names: readonly string[] = []) =>
+        names.map((other) => `@audio-ui/${set}-${other}`);
       return [
         {
-          // The kernel at the version the site is built with, as a primitive asks for it.
-          dependencies: spec.dependencies.map((dependency) =>
-            dependency.startsWith("@ui-sdk/")
-              ? `${dependency}@${UI_SDK}`
-              : dependency
-          ),
+          // A module in pieces is its index: each piece brings what it imports.
+          dependencies: spec.pieces ? [] : packages(spec.dependencies),
           description: spec.description,
           files: spec.files
             .filter((file) => !pieces.includes(file))
             .map(fileItem),
           name,
-          registryDependencies: [
-            ...spec.modules.map((other) => `@audio-ui/${set}-${other}`),
-            ...pieces.map((file) => `@audio-ui/${pieceName(file)}`),
-          ],
+          registryDependencies: spec.pieces
+            ? pieces.map((file) => `@audio-ui/${pieceName(file)}`)
+            : others(spec.modules),
           type: "registry:lib" as const,
         },
         ...pieces.map((file) => ({
-          dependencies: [],
+          dependencies: packages(
+            spec.pieces?.[file.replace(".ts", "")]?.dependencies
+          ),
           description: `One file of ${name}: ${file}, installed alone by what imports it.`,
           files: [fileItem(file)],
           name: pieceName(file),
-          registryDependencies: [],
+          registryDependencies: others(
+            spec.pieces?.[file.replace(".ts", "")]?.modules
+          ),
           type: "registry:lib" as const,
         })),
       ];
@@ -432,15 +440,36 @@ export function styledItems(
   ];
 }
 
+/** How a styled editor installs in a framework: the type of its files, and where they go. */
+const EDITOR_FRAMEWORKS = {
+  svelte: {
+    drawn: "Svelte component",
+    root: "~/src/lib/components/audio-ui/",
+    type: "registry:component",
+  },
+  vue: {
+    drawn: "Vue component",
+    root: "components/audio-ui/",
+    type: "registry:ui",
+  },
+  web: {
+    drawn: "custom element",
+    root: "components/audio-ui/",
+    type: "registry:ui",
+  },
+} as const;
+
 /**
- * A styled editor's Vue and web items, `<name>-element-vue` and
- * `<name>-element-web`, over its headless adapter: the Vue module installs
- * as `<name>/<Name>.ts` (`piano-roll/PianoRoll.ts`), the web one as
- * `<name>/element.ts`, each with
- * the parts file the React element reads and the `shared` files of
- * `audio-ui/elements/`, and `dress.ts` where it dresses the parts. `dressed` gives the Vue one a root that
- * dresses the parts its author composes; `uses` names the adapters each
- * draws besides its own.
+ * A styled editor's items, `<name>-element-vue`, `<name>-element-svelte` and
+ * `<name>-element-web`, over its headless adapter: the Vue module installs as
+ * `<name>/<Name>.ts` (`piano-roll/PianoRoll.ts`), the Svelte one as
+ * `<name>/<Name>.svelte`, the web one as `<name>/element.ts`, each with the
+ * parts file the React element reads and the `shared` files of
+ * `audio-ui/elements/`, and `dress.ts` where it dresses the parts. `dressed`
+ * gives the Vue and Svelte ones a root that dresses the parts their author
+ * composes, the Svelte kit a module (`timeline/Timeline.ts`) beside that root
+ * (`TimelineRoot.svelte`); `pieces` names the other components the Svelte one
+ * is made of; `uses` the adapters each draws besides its own.
  */
 export function editorItems(
   name: string,
@@ -448,56 +477,55 @@ export function editorItems(
   {
     dependencies = [],
     dressed = false,
+    pieces = [],
     shared = [],
-    uses = {},
+    uses = [],
   }: {
     dependencies?: string[];
     dressed?: boolean;
+    pieces?: string[];
     shared?: string[];
-    uses?: { vue?: string[]; web?: string[] };
+    uses?: string[];
   } = {}
 ): RegistryItem[] {
-  const own = (file: string) =>
-    fileOf(
-      `audio-ui/elements/${file}`,
-      "registry:ui",
-      `components/audio-ui/${file}`
-    );
-  const common = [`${name}-parts.ts`, ...shared].map(own);
   const pascal = name
     .split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join("");
-  return (["vue", "web"] as const).map((framework): RegistryItem => {
-    const vue = framework === "vue";
+  return (["vue", "svelte", "web"] as const).map((framework): RegistryItem => {
+    const { drawn, root, type } = EDITOR_FRAMEWORKS[framework];
+    const file = (source: string, target: string) =>
+      fileOf(`audio-ui/elements/${source}`, type, `${root}${target}`);
+    const own = {
+      svelte: [
+        ...(dressed ? [file(`svelte/${name}.ts`, `${name}/${pascal}.ts`)] : []),
+        ...[dressed ? `${pascal}Root` : pascal, ...pieces].map((piece) =>
+          file(`svelte/${piece}.svelte`, `${name}/${piece}.svelte`)
+        ),
+      ],
+      vue: [
+        file(`vue/${name}.ts`, `${name}/${pascal}.ts`),
+        ...(dressed ? [file("vue/dressed.ts", "dressed.ts")] : []),
+      ],
+      web: [file(`web/${name}.ts`, `${name}/element.ts`)],
+    }[framework];
     return {
       categories: [name, framework],
       dependencies,
-      description: `${description} Its ${vue ? "Vue component" : "custom element"}, in the React element's anatomy and classes.`,
+      description: `${description} Its ${drawn}, in the React element's anatomy and classes.`,
       files: [
-        fileOf(
-          `audio-ui/elements/${framework}/${name}.ts`,
-          "registry:ui",
-          `components/audio-ui/${name}/${vue ? `${pascal}.ts` : "element.ts"}`
-        ),
-        ...(vue && dressed
-          ? [
-              fileOf(
-                "audio-ui/elements/vue/dressed.ts",
-                "registry:ui",
-                "components/audio-ui/dressed.ts"
-              ),
-            ]
-          : []),
-        ...(vue && !dressed ? [] : [own("dress.ts")]),
-        ...common,
+        ...own,
+        ...[
+          ...(framework === "web" || dressed ? ["dress.ts"] : []),
+          `${name}-parts.ts`,
+          ...shared,
+        ].map((source) => file(source, source)),
       ],
       name: `${name}-element-${framework}`,
-      registryDependencies: [
-        `@audio-ui/${name}-${framework}`,
-        ...(uses[framework] ?? []).map((item) => `@audio-ui/${item}`),
-      ],
-      type: "registry:ui",
+      registryDependencies: [name, ...uses].map(
+        (item) => `@audio-ui/${item}-${framework}`
+      ),
+      type,
     };
   });
 }

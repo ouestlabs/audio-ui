@@ -44,12 +44,12 @@ const pitch = usePitch(microphone.analyser); // a source: no render per reading
 <TunerDisplay source={pitch} />;
 ```
 
-For a frequency from samples you already have, `detectPitch` from `@/lib/engine/analysis` and `cents(frequency)` from `@/lib/engine/pitch` are pure functions, with no React and no Web Audio: they work in any framework. The analyser's `fftSize` must hold two periods of the lowest pitch: 4096 at 48 kHz reaches about 40 Hz.
+For a frequency from samples you already have, `detectPitch` from `@/lib/engine/analysis/pitch` and `cents(frequency)` from `@/lib/engine/pitch` are pure functions, with no React and no Web Audio: they work in any framework. The analyser's `fftSize` must hold two periods of the lowest pitch: 4096 at 48 kHz reaches about 40 Hz.
 
 Without the registry, `detectPitch(samples, sampleRate, { minHz, maxHz, minLevel, threshold })` returns `{ frequency, confidence }`, or `null` when the signal is quieter than `minLevel` (an RMS level) or has no clear pitch (noise, a chord); it is YIN, from `@audio/pitch-yin`. `cents(frequency)` returns `{ midi, name, hz, cents }` (`name` carries the octave, `"A#4"`, and positive `cents` means sharp), so guard a frequency that is not positive and finite. Feed an `AnalyserNode` that is never connected to the speakers, read it in a `requestAnimationFrame` loop, and publish the reading through a source:
 
 ```ts
-import { detectPitch } from "@/lib/engine/analysis";
+import { detectPitch } from "@/lib/engine/analysis/pitch";
 import { cents } from "@/lib/engine/pitch";
 import { createSource } from "@/components/audio-ui/primitive";
 

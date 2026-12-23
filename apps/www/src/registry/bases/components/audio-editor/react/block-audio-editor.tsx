@@ -192,7 +192,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { measureTruePeak } from "@/engine/analysis";
+import { measureTruePeak } from "@/engine/analysis/loudness";
 import {
   type AudioFileFormat,
   decodeAudioChannels,
@@ -200,13 +200,10 @@ import {
 } from "@/engine/files";
 import { type SoundStep, soundCalls } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
-import {
-  bindPageKeys,
-  transportShortcuts,
-} from "@/models/arrangement/transport-keys";
 import type { Parameter } from "@/models/parameter";
 import { positionOf } from "@/models/player";
 import { useChoice } from "@/models/react";
+import { bindPageKeys, transportShortcuts } from "@/models/transport/keys";
 import { ChoiceField } from "@/registry/bases/audio-ui/elements/choice-field";
 import { SelectField } from "@/registry/bases/audio-ui/elements/select-field";
 import { SliderField } from "@/registry/bases/audio-ui/elements/slider-field";
@@ -5290,9 +5287,10 @@ export default function BlockAudioEditor() {
           sound={sound}
         />
       ) : null}
-      <div className="flex min-h-0 flex-1 flex-col @3xl/editor:flex-row">
+      {/* A basis in px (`flex-1`'s is a share): the browser would otherwise lay the picture out twice, first with no height. */}
+      <div className="flex min-h-0 flex-1 basis-0 flex-col @3xl/editor:flex-row">
         <div
-          className="relative min-h-0 flex-1"
+          className="relative min-h-0 flex-1 basis-0"
           onPointerDownCapture={seen}
           ref={picture}
         >

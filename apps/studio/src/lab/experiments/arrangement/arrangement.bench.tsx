@@ -155,13 +155,8 @@ import {
   METER_START_CLASS,
   nameField,
 } from "@/lib/models/arrangement/gestures";
-import { bindGrid } from "@/lib/models/arrangement/grid-menu";
 import { bindLocators } from "@/lib/models/arrangement/locators";
 import { bindMeterLane } from "@/lib/models/arrangement/meter-lane";
-import {
-  bindNoteTools,
-  NOTE_TOOLS_CLASS,
-} from "@/lib/models/arrangement/note-bar";
 import { arrangementPictureOf } from "@/lib/models/arrangement/picture";
 import { bindRecordingTake } from "@/lib/models/arrangement/recording-take";
 import { bindSelection } from "@/lib/models/arrangement/selection-gestures";
@@ -188,10 +183,6 @@ import {
   trackLook,
   UNDER_TRACKS_CLASS,
 } from "@/lib/models/arrangement/track-gestures";
-import {
-  bindTransportKeys,
-  transportSwitchKeys,
-} from "@/lib/models/arrangement/transport-keys";
 import { bindViewKeys } from "@/lib/models/arrangement/view-keys";
 import {
   type Automation,
@@ -206,6 +197,8 @@ import { snapPointsOf } from "@/lib/models/clips/clip-drag";
 import { createGrid, type GridModel } from "@/lib/models/grid";
 import { createModelHistory } from "@/lib/models/history";
 import { createMarkers, type Marker, type Markers } from "@/lib/models/markers";
+import { bindGrid } from "@/lib/models/menus/grid-menu";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/menus/note-bar";
 import { createMeter, lengthenTo, type Meter } from "@/lib/models/meter";
 import { createParameter } from "@/lib/models/parameter";
 import { timeMapOf } from "@/lib/models/player/playback";
@@ -244,6 +237,10 @@ import {
   loopOf,
   type Transport,
 } from "@/lib/models/transport";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/lib/models/transport/keys";
 import { createView, type View } from "@/lib/models/view";
 import {
   bindMonitor,

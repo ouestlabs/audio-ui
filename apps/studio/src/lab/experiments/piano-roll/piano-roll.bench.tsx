@@ -13,15 +13,8 @@ import {
 import type { BenchProps } from "@/lab/types";
 import { createMelodyPlayer } from "@/lib/arrangement-player";
 import { createMidiInput } from "@/lib/engine/midi";
-import {
-  bindNoteTools,
-  NOTE_TOOLS_CLASS,
-} from "@/lib/models/arrangement/note-bar";
-import {
-  bindTransportKeys,
-  transportSwitchKeys,
-} from "@/lib/models/arrangement/transport-keys";
 import { createModelHistory } from "@/lib/models/history";
+import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/menus/note-bar";
 import { createMeter, type Meter } from "@/lib/models/meter";
 import { createNoteEditor, type NoteEditor } from "@/lib/models/note-editor";
 import { bindRecordingNotes } from "@/lib/models/note-editor/recording-notes";
@@ -37,6 +30,10 @@ import {
   positionSourceOf,
   type Transport,
 } from "@/lib/models/transport";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/lib/models/transport/keys";
 import {
   bindMonitor,
   createCodeNotes,

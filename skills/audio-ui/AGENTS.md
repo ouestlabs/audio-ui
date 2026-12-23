@@ -18,14 +18,16 @@ How to pick, install and wire audio/ui components in React, for AI agents and LL
 ## Table of Contents
 
 1. [Values & Events](#1-values--events): **HIGH**
-   - 1.1 [Controlled or uncontrolled, never both](#11-controlled-or-uncontrolled-never-both)
-   - 1.2 [Make the readout editable](#12-make-the-readout-editable)
-   - 1.3 [Set dragMode="vertical" on knobs](#13-set-dragmodevertical-on-knobs)
-   - 1.4 [Size step and largeStep to the range](#14-size-step-and-largestep-to-the-range)
-   - 1.5 [Sound on change, persistence on commit](#15-sound-on-change-persistence-on-commit)
-   - 1.6 [Logarithmic scales for frequency](#16-logarithmic-scales-for-frequency)
-   - 1.7 [Rejecting a change](#17-rejecting-a-change)
-   - 1.8 [Anchors for bipolar controls](#18-anchors-for-bipolar-controls)
+   - 1.1 [A drag renders the item it moves](#11-a-drag-renders-the-item-it-moves)
+   - 1.2 [Controlled or uncontrolled, never both](#12-controlled-or-uncontrolled-never-both)
+   - 1.3 [Make the readout editable](#13-make-the-readout-editable)
+   - 1.4 [Set dragMode="vertical" on knobs](#14-set-dragmodevertical-on-knobs)
+   - 1.5 [Size step and largeStep to the range](#15-size-step-and-largestep-to-the-range)
+   - 1.6 [Sound on change, persistence on commit](#16-sound-on-change-persistence-on-commit)
+   - 1.7 [Logarithmic scales for frequency](#17-logarithmic-scales-for-frequency)
+   - 1.8 [Measure at the press, then only write](#18-measure-at-the-press-then-only-write)
+   - 1.9 [Rejecting a change](#19-rejecting-a-change)
+   - 1.10 [Anchors for bipolar controls](#110-anchors-for-bipolar-controls)
 2. [Accessibility](#2-accessibility): **HIGH**
    - 2.1 [Accessible names](#21-accessible-names)
    - 2.2 [Announce a live readout on change, not every frame](#22-announce-a-live-readout-on-change-not-every-frame)
@@ -55,7 +57,69 @@ How to pick, install and wire audio/ui components in React, for AI agents and LL
 
 How a control's value flows: controlled or uncontrolled, change versus commit, scales, anchors and rejected changes.
 
-### 1.1 Controlled or uncontrolled, never both
+### 1.1 A drag renders the item it moves
+
+**Impact: HIGH (a drag stays smooth however many clips, notes or tracks there are)**
+
+A drag reports a change on every frame. When the list is written in one component, each of these changes renders every clip and every channel of it, and the drag stutters once a project has a few dozen. Give each item a memoized component, pass it only what is its own, and keep the items that did not change the same objects.
+
+**Incorrect (every clip is a new object, and renders, for each move of one):**
+
+```tsx
+function Lane({ clips, selection, setClips }: LaneProps) {
+  return clips.map((clip) => (
+    <TimelineClip
+      key={clip.id}
+      onValueChange={(value) =>
+        setClips(
+          clips.map((one) => ({
+            ...one,
+            value: one.id === clip.id ? value : one.value,
+          }))
+        )
+      }
+      selected={selection.includes(clip.id)}
+      value={clip.value}
+    >
+      <TimelineClipHeader>{clip.name}</TimelineClipHeader>
+    </TimelineClip>
+  ));
+}
+```
+
+**Correct (the clip that moves is the only one that changed):**
+
+```tsx
+import { memo, useCallback } from "react";
+import { TimelineClip, TimelineClipHeader } from "@/components/audio-ui/timeline";
+
+const LaneClip = memo(function LaneClip({ clip, onMove, selected }: LaneClipProps) {
+  return (
+    <TimelineClip
+      onValueChange={(value) => onMove(clip.id, value)}
+      selected={selected}
+      value={clip.value}
+    >
+      <TimelineClipHeader>{clip.name}</TimelineClipHeader>
+    </TimelineClip>
+  );
+});
+
+function Lane({ clips, selection, setClips }: LaneProps) {
+  const move = useCallback(
+    (id: string, value: Clip["value"]) =>
+      setClips((all) => all.map((one) => (one.id === id ? { ...one, value } : one))),
+    [setClips]
+  );
+  return clips.map((clip) => (
+    <LaneClip clip={clip} key={clip.id} onMove={move} selected={selection.includes(clip.id)} />
+  ));
+}
+```
+
+Pass `selected`, not `selection`: a list given to every item renders them all when one is selected. The registry's `arrangement` and the models of `lib/models` already work this way.
+
+### 1.2 Controlled or uncontrolled, never both
 
 **Impact: HIGH (no frozen or jumping controls)**
 
@@ -77,7 +141,7 @@ A control either owns its value (`defaultValue`) or follows yours (`value` + `on
 
 `defaultValue` is still useful on a controlled Knob: it is the double-tap reset target.
 
-### 1.2 Make the readout editable
+### 1.3 Make the readout editable
 
 **Impact: HIGH (exact values by keyboard, with no extra UI)**
 
@@ -105,7 +169,7 @@ A knob or fader is imprecise by hand: nobody lands on exactly 440 Hz or -6.0 dB 
 </Knob.Root>
 ```
 
-### 1.3 Set dragMode="vertical" on knobs
+### 1.4 Set dragMode="vertical" on knobs
 
 **Impact: HIGH (a knob that follows the hand)**
 
@@ -136,7 +200,7 @@ A knob defaults to `dragMode="circular"`: the value follows the pointer's angle 
 .knob-control[data-drag-mode="vertical"] { cursor: ns-resize; }
 ```
 
-### 1.4 Size step and largeStep to the range
+### 1.5 Size step and largeStep to the range
 
 **Impact: HIGH (a 0 to 1 control gets a hundred positions instead of two)**
 
@@ -159,7 +223,7 @@ A knob defaults to `dragMode="circular"`: the value follows the pointer's angle 
 
 With `scale="log"` the keys and the wheel move a share of the travel instead (1%, or 10% with Shift and the Page keys), so `largeStep` matters only on linear scales.
 
-### 1.5 Sound on change, persistence on commit
+### 1.6 Sound on change, persistence on commit
 
 **Impact: HIGH (one write per gesture instead of hundreds)**
 
@@ -207,7 +271,7 @@ const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 />
 ```
 
-### 1.6 Logarithmic scales for frequency
+### 1.7 Logarithmic scales for frequency
 
 **Impact: MEDIUM (usable travel across the audible range)**
 
@@ -227,7 +291,48 @@ Hearing is logarithmic. On a linear 20 Hz to 20 kHz knob, the whole musical rang
 
 `scale="log"` needs a positive `min`. Use it for frequency, Q and ratios. Level in dB is already logarithmic: keep it linear in dB.
 
-### 1.7 Rejecting a change
+### 1.8 Measure at the press, then only write
+
+**Impact: MEDIUM (no layout forced in the middle of a drag)**
+
+A control of your own beside the audio/ui ones (a splitter, a crossfader, a custom handle) follows the pointer on every frame. A box read after a style was written makes the browser lay the page out on the spot, in every move, and the drag falls behind the hand. Read the box once at the press, before anything is written, and let the moves only write. When a primitive does the job (`knob`, `fader`, `xypad`, a `plot` handle), use it: it already does this.
+
+**Incorrect (each move writes, then reads):**
+
+```tsx
+const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+  handle.current.style.transform = `translateX(${x}px)`;
+  const box = track.current.getBoundingClientRect(); // the page is laid out here, every move
+  setX(event.clientX - box.left);
+};
+```
+
+**Correct (the press reads, a move writes once a frame):**
+
+```tsx
+const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+  const { left, width } = track.current.getBoundingClientRect();
+  event.currentTarget.setPointerCapture(event.pointerId);
+  drag.current = { frame: 0, left, width };
+};
+
+const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+  const held = drag.current;
+  if (!held) {
+    return;
+  }
+  const x = Math.min(held.width, Math.max(0, event.clientX - held.left));
+  cancelAnimationFrame(held.frame);
+  held.frame = requestAnimationFrame(() => {
+    handle.current.style.transform = `translateX(${x}px)`;
+    mix.set(x / held.width); // a source, read by what draws it
+  });
+};
+```
+
+Commit to state once, when the pointer lifts.
+
+### 1.9 Rejecting a change
 
 **Impact: MEDIUM (the control and its announced value stay in sync)**
 
@@ -256,7 +361,7 @@ To refuse a value (a locked track, a value an app rule forbids), cancel the chan
 
 `eventDetails.reason` says what caused the change (`"drag"`, `"keyboard"`, `"wheel"`, `"reset"`, `"input-change"`), and on a piano roll `eventDetails.edit` says what was edited.
 
-### 1.8 Anchors for bipolar controls
+### 1.10 Anchors for bipolar controls
 
 **Impact: LOW (the center reads as the center)**
 

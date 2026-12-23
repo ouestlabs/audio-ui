@@ -1,9 +1,9 @@
+import { peakDb } from "@/engine/analysis/level";
 import {
   createLoudnessMeter,
-  holdPeaks,
   type LoudnessMeter,
-  peakDb,
-} from "@/engine/analysis";
+} from "@/engine/analysis/loudness";
+import { holdPeaks } from "@/engine/analysis/spectrum";
 import type { MeterFrame } from "@/registry/primitives/meter/levels";
 import { createSource } from "@/registry/primitives/primitive";
 import { createSignal, readLevels, type Signal } from ".";

@@ -10,7 +10,7 @@ import {
 } from "react";
 import { HistoryButtons } from "@/components/audio-ui/history-buttons";
 import { InstrumentPanel } from "@/components/audio-ui/instrument-panel";
-import { ParameterField } from "@/components/audio-ui/parameter-field/react";
+import { ParameterField } from "@/components/audio-ui/parameter-field";
 import { pianoParts } from "@/components/audio-ui/piano";
 import { Piano as PianoPrimitive } from "@/components/audio-ui/piano/react";
 import { Button } from "@/components/ui/button";

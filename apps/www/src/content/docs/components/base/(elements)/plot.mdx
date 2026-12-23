@@ -78,11 +78,7 @@ Or the primitive alone, to style yourself:
 npx shadcn@latest add @audio-ui/plot-react
 ```
 
-It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports. The optional styles are one more command:
-
-```bash component
-npx shadcn@latest add @audio-ui/primitives-css
-```
+It writes the primitive and its adapter into `components/audio-ui/` and installs the kernel's packages and what each file imports.
 
 </TabsContent>
 
@@ -204,17 +200,9 @@ Import it once, and it registers the `audio-ui-plot` tags.
 
 </FrameworkTabs>
 
-### 4. The styles
-
-Optional, and the same for every framework: the anatomy of the primitives, drawn flat and square, in the look of the UI SDK docs. It reads the tokens of the UI SDK stylesheet (`--ui-*`) when the page has it, and falls back to its own. Every rule is in the `ui-sdk` layer, so a rule of yours outside the layer wins.
-
-<ItemFiles name="primitives-css" />
-
-Import it once.
-
 <ForFrameworks only="react">
 
-### 5. The styled component
+### 4. The styled component
 
 Optional: size variants and theme styles over the primitive.
 
@@ -224,7 +212,7 @@ Optional: size variants and theme styles over the primitive.
 
 <ForFrameworks only="vue svelte web">
 
-### 5. The styles
+### 4. The styles
 
 Optional: the plot as the registry draws it in React, with no classes and no Tailwind. Its look is one sheet of plain CSS on the adapter's own parts, a sheet for each style (`nova`, `vega`, `maia`, `lyra`, `mira`, `luma`, `rhea`, `sera`): compose the parts as the example above does, and the sheet draws them. Only what you write yourself carries a slot of yours: `data-slot="plot-graph"` on the layer that clips the curves, and `data-slot="plot-cursor-line"` with its `data-orientation` on each line of the cursor.
 
@@ -245,9 +233,9 @@ Both are served at `https://www.audio-ui.dev/css/`, with the skins in `/css/skin
 
 </ForFrameworks>
 
-<ForFrameworks only="vue web">
+<ForFrameworks only="vue svelte web">
 
-### 6. The styled component
+### 5. The styled component
 
 Optional: the plot as the registry draws it in React, in the same classes: a Tailwind project needs nothing more.
 
@@ -255,6 +243,7 @@ Optional: the plot as the registry draws it in React, in the same classes: a Tai
 
 <TabsList>
   <TabsTrigger value="vue"><Icons.vue /> Vue</TabsTrigger>
+  <TabsTrigger value="svelte"><Icons.svelte /> Svelte</TabsTrigger>
   <TabsTrigger value="web"><Icons.javascript /> JavaScript</TabsTrigger>
 </TabsList>
 
@@ -263,6 +252,14 @@ Optional: the plot as the registry draws it in React, in the same classes: a Tai
 The adapter's parts, with a `Root` that gives every part composed in it the React plot's classes: `Plot` from `Plot.ts`.
 
 <ItemFiles name="plot-element-vue" />
+
+</TabsContent>
+
+<TabsContent value="svelte">
+
+The adapter's parts, with a `Root` that gives every part composed in it the React plot's classes: `Plot` from `Plot.ts`.
+
+<ItemFiles name="plot-element-svelte" />
 
 </TabsContent>
 
@@ -301,7 +298,7 @@ import {
   PlotGrid,
   PlotHandle,
 } from "@/components/audio-ui/plot";
-import { eqResponse } from "@/lib/engine/analysis";
+import { eqResponse } from "@/lib/engine/analysis/filter";
 
 <Plot minX={20} maxX={20000} minY={-18} maxY={18} scaleX="log">
   <PlotGrid x={{ count: 6 }} y={{ ticks: [-12, 0, 12] }} />
@@ -317,7 +314,7 @@ import { eqResponse } from "@/lib/engine/analysis";
 </Plot>;
 ```
 
-`fn` is `y = fn(x)` in the axes' units. A curve is sampled once for each function: give it a new function to draw a new curve, and keep the same one for a curve that did not change, which then costs nothing to draw again. `@/lib/engine/analysis` gives you the functions for the usual curves: `eqResponse`, `biquadResponse` and `compressorOutput`, and for keeping a band's handle on the curve, `bandHandleDb` (where it sits) and `bandGainForHandle` (the gain that puts it where the pointer is).
+`fn` is `y = fn(x)` in the axes' units. A curve is sampled once for each function: give it a new function to draw a new curve, and keep the same one for a curve that did not change, which then costs nothing to draw again. [`@/lib/engine/analysis`](/docs/engine/analysis) (`npx shadcn@latest add @audio-ui/engine-analysis`) gives you the functions for the usual curves: `eqResponse`, `biquadResponse` and `compressorOutput`, and for keeping a band's handle on the curve, `bandHandleDb` (where it sits) and `bandGainForHandle` (the gain that puts it where the pointer is).
 
 </ForFrameworks>
 

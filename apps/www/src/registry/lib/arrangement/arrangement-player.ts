@@ -1,4 +1,4 @@
-import { dbToGain } from "@/engine/analysis";
+import { dbToGain } from "@/engine/analysis/level";
 import type { ParameterDescriptor, ParameterValue } from "@/engine/device";
 import {
   arrangementFrame,

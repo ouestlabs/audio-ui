@@ -1,4 +1,5 @@
 import { compile } from "tailwindcss";
+import { cn } from "@/registry/lib/utils";
 
 /**
  * An element's look as plain CSS on its parts, for a style: what Vue, Svelte
@@ -40,31 +41,38 @@ const SPACES = /\s+/;
  * A part's selector: its slot, and the attributes its key adds, as
  * `plot-curve[data-fill]` for a curve drawn as an area; a key of several
  * reads as a part inside another, as `waveform[data-variant=live]
- * waveform-canvas` for the canvas of a live waveform.
+ * waveform-canvas` for the canvas of a live waveform. An attribute alone
+ * (`[data-part=parameter-field-label]`) names a part that has no slot.
  */
 export const partSelector = (key: string) =>
   key
     .split(SPACES)
     .map((part) => {
+      if (part.startsWith("[")) {
+        return part;
+      }
       const [, slot, attributes] = PART_KEY.exec(part) ?? [part, part, ""];
       return `[data-slot=${slot}]${attributes}`;
     })
     .join(" ");
 
-/** The rules of an element, before Tailwind compiles them. */
+/** The rules of an element, before Tailwind compiles them. `merged` keeps the last of two utilities that disagree, as an element's classes are merged: for parts that wear a shadcn component over another. */
 export function partRules(
   parts: Parts,
   sizes: Sizes,
-  hooks: ReadonlyMap<string, string>
+  hooks: ReadonlyMap<string, string>,
+  merged = false
 ) {
-  const [root] = Object.keys(parts);
+  const appliedOf = (classes: string) =>
+    merged ? cn(utilities(classes, hooks)) : utilities(classes, hooks);
+  const [root = ""] = Object.keys(parts);
   const at = (slot: string, scope: string) =>
     slot === root
-      ? `[data-slot=${root}]${scope}`
-      : `[data-slot=${root}]${scope} ${partSelector(slot)}`;
+      ? `${partSelector(root)}${scope}`
+      : `${partSelector(root)}${scope} ${partSelector(slot)}`;
   return [
     ...Object.entries(parts).map(([key, classes]) =>
-      rule(partSelector(key), utilities(classes, hooks))
+      rule(partSelector(key), appliedOf(classes))
     ),
     ...Object.entries(sizes).flatMap(([slot, bySize]) =>
       Object.entries(bySize).map(([size, classes]) =>
@@ -73,7 +81,7 @@ export function partRules(
           size === "default"
             ? at(slot, ":where(:not([data-size]), [data-size=default])")
             : at(slot, `[data-size=${size}]`),
-          utilities(classes, hooks)
+          appliedOf(classes)
         )
       )
     ),
@@ -173,7 +181,8 @@ export async function portableSheet(
   parts: Parts,
   sizes: Sizes,
   hooks: ReadonlyMap<string, string>,
-  extra: CssObject = {}
+  extra: CssObject = {},
+  merged = false
 ) {
   const input = [
     '@import "tailwindcss/theme" theme(reference);',
@@ -183,7 +192,7 @@ export async function portableSheet(
     '@import "tw-animate-css" reference;',
     "@custom-variant dark (&:is(.dark *));",
     THEME,
-    partRules(parts, sizes, hooks),
+    partRules(parts, sizes, hooks, merged),
   ].join("\n");
   const compiler = await compile(input, {
     base: import.meta.dir,
@@ -196,19 +205,19 @@ export async function portableSheet(
     .replace(COMMENT, "")
     .replace(GROUP_SELECTOR, "[data-slot=$1]")
     .trim();
-  const [root] = Object.keys(parts);
+  const root = partSelector(Object.keys(parts)[0] ?? "");
   // What a page with Tailwind gets from its base layer, for the element alone: a page without it has none. :where keeps it under every rule.
-  const reset = `:where([data-slot=${root}], [data-slot=${root}] *) {
+  const reset = `:where(${root}, ${root} *) {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
   border: 0 solid var(--border);
 }
-:where([data-slot=${root}] svg) {
+:where(${root} svg) {
   display: block;
   vertical-align: middle;
 }
-:where([data-slot=${root}] :is(input, button)) {
+:where(${root} :is(input, button)) {
   font: inherit;
   color: inherit;
   background-color: transparent;

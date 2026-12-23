@@ -10,7 +10,10 @@ import {
   usePreviewHost,
 } from "@/components/preview/frame/preview-host";
 import { Frame } from "@/components/site/layout/frame";
-import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
+import {
+  AHEAD,
+  useIntersectionObserver,
+} from "@/hooks/use-intersection-observer";
 import { getRegistryItemMetadata } from "@/lib/registry/core/registry";
 import { cn } from "@/lib/utils";
 import { AudioSessionProvider } from "@/registry/bases/hooks/input/use-audio-session";
@@ -55,13 +58,10 @@ export function ComponentPreviewTabs({
     getRegistryItemMetadata(name)?.files?.[0]?.path?.split("/").at(-1) ??
     name;
 
-  // Docs pages can mount a dozen+ live previews on one page (real audio
-  // elements, pointer listeners, etc.). Defer mounting each one until it's
-  // near the viewport, same pattern as the components catalog grid
-  // (component-card-container.tsx), to keep docs pages from feeling laggy.
+  // A page opens on the demos near its top; the others mount a little before the reader reaches them.
   const near = useIntersectionObserver(previewRef, {
     freezeOnceVisible: true,
-    rootMargin: "800px",
+    rootMargin: AHEAD,
     threshold: 0,
   });
   // Mounted in a render React can pause: a demo mounted at once held the page in one long task.
@@ -79,7 +79,8 @@ export function ComponentPreviewTabs({
   return (
     <AudioSessionProvider>
       <Frame
-        className={cn("group mt-4 mb-12", className)}
+        // Painted after the page around it: the browser then finds the layer of what comes next, and what is under the pointer, without going through the demo's own layers, at each frame of a zoom.
+        className={cn("group relative z-1 mt-4 mb-12", className)}
         data-slot="component-preview"
         {...props}
       >

@@ -1,4 +1,4 @@
-import { toWebAudioQ } from "@/engine/analysis";
+import { toWebAudioQ } from "@/engine/analysis/filter";
 import type { DeviceReadings, EffectEngine } from "@/engine/device";
 import {
   KEY_DETECTOR_PARAMETERS,

@@ -1,7 +1,6 @@
 import { glyphs } from "@audio-ui/icons";
 import "@/components/audio-ui/timeline/web";
 import "@/components/audio-ui/transport/element";
-import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { timelineParts } from "@/components/audio-ui/timeline-parts";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
@@ -11,7 +10,7 @@ import {
   HEADER_CLASS,
 } from "@/lab/experiments/arrangement/arrangement.model";
 import { mountClipPanel } from "@/lab/experiments/arrangement/clip-panel.web";
-import { countInBars } from "@/lab/experiments/transport-bar.web";
+import { barField, countInBars } from "@/lab/experiments/transport-bar.web";
 import type { ClipEditor } from "@/lib/clip-editor";
 import { createArrangementHandlers } from "@/lib/models/arrangement";
 import {
@@ -45,9 +44,7 @@ import {
   METER_START_CLASS,
   nameField,
 } from "@/lib/models/arrangement/gestures";
-import { bindGrid } from "@/lib/models/arrangement/grid-menu";
 import { bindLocators } from "@/lib/models/arrangement/locators";
-import { glyphOf } from "@/lib/models/arrangement/menu-parts";
 import { bindMeterLane } from "@/lib/models/arrangement/meter-lane";
 import {
   bindRecordingTake,
@@ -77,11 +74,6 @@ import {
   trackLook,
   UNDER_TRACKS_CLASS,
 } from "@/lib/models/arrangement/track-gestures";
-import {
-  bindTransportKeys,
-  transportSwitchKeys,
-} from "@/lib/models/arrangement/transport-keys";
-import { transportOptionsOf } from "@/lib/models/arrangement/transport-options";
 import { bindViewKeys } from "@/lib/models/arrangement/view-keys";
 import type { Automation, AutomationLane } from "@/lib/models/automation";
 import type { TimeAxis } from "@/lib/models/axis";
@@ -90,9 +82,12 @@ import type { Clips } from "@/lib/models/clips";
 import { snapPointsOf } from "@/lib/models/clips/clip-drag";
 import type { GridModel } from "@/lib/models/grid";
 import type { Marker, Markers } from "@/lib/models/markers";
+import { glyphOf } from "@/lib/models/menus";
+import { bindGrid } from "@/lib/models/menus/grid-menu";
 import type { Meter } from "@/lib/models/meter";
 import type { Parameter } from "@/lib/models/parameter";
 import type { Recording } from "@/lib/models/recording";
+import { transportOptionsOf } from "@/lib/models/recording/transport-options";
 import type { Selection } from "@/lib/models/selection";
 import { type Sequence, tracksOf } from "@/lib/models/sequence";
 import type { Sources } from "@/lib/models/sources";
@@ -111,6 +106,10 @@ import {
   positionSourceOf,
   type Transport,
 } from "@/lib/models/transport";
+import {
+  bindTransportKeys,
+  transportSwitchKeys,
+} from "@/lib/models/transport/keys";
 import type { View } from "@/lib/models/view";
 import { bindParameter, bindTimeAxis } from "@/lib/models/web";
 import { cn } from "@/lib/utils";
@@ -604,12 +603,8 @@ export function mountArrangementElements(
     ...barOptions
   } = bar.options;
   Object.assign(transportBar, barOptions, bar.held());
-  const fieldOf = (parameter: Parameter) =>
-    parameterField(parameter.label, {
-      unit: (parameter.descriptor as { unit?: string }).unit,
-    });
-  const tempoField = fieldOf(transport.tempo);
-  const volumeField = fieldOf(volume);
+  const tempoField = barField(transport.tempo);
+  const volumeField = barField(volume);
   transportBar.append(
     tag(
       "div",

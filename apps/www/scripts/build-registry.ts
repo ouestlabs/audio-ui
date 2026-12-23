@@ -520,8 +520,8 @@ async function buildFile(
       file.path.includes("/svelte/") || file.path.endsWith(".svelte")
     );
   }
-  // 7. A Svelte file reads what it installs beside it under `$lib`, where shadcn-svelte puts it, and `cn` too.
-  if (file.path.endsWith(".svelte")) {
+  // 7. A Svelte file, or one that installs beside it, reads what is there under `$lib`, where shadcn-svelte puts it, and `cn` too.
+  if (file.path.endsWith(".svelte") || SVELTE_ROOT.test(file.target ?? "")) {
     content = content
       .replace(INSTALLED_AUDIO_UI, '"$$lib/components/audio-ui/')
       .replaceAll('"@/lib/utils"', '"$$lib/utils"');
@@ -867,6 +867,7 @@ const PORTABLE: [
   parts: Parts,
   sizes: Sizes,
   extra?: CssObject,
+  merged?: boolean,
 ][] = [
   ["knob", knobParts, knobSizes],
   ["fader", faderParts, faderSizes],
@@ -880,7 +881,8 @@ const PORTABLE: [
   ["sequencer", sequencerParts, {}],
   ["piano-roll", pianoRollParts, {}],
   ["transport", transportParts, {}],
-  ["parameter-field", parameterFieldParts, parameterFieldSizes],
+  // Its input and its buttons wear the input group's classes over shadcn's own.
+  ["parameter-field", parameterFieldParts, parameterFieldSizes, {}, true],
   ["slider-field", sliderFieldParts, sliderFieldSizes, hintTip],
   ["choice-field", choiceFieldParts, choiceFieldSizes, hintTip],
   ["switch-field", switchFieldParts, switchFieldSizes, hintTip],
@@ -907,7 +909,7 @@ const PORTABLE: [
 ];
 await Promise.all(
   STYLES.flatMap((style) =>
-    PORTABLE.map(async ([name, parts, sizes, extra]) =>
+    PORTABLE.map(async ([name, parts, sizes, extra, merged]) =>
       writeIfChanged(
         `${PROJECT_ROOT}/public/css/${style}/${name}.css`,
         await portableSheet(
@@ -915,7 +917,8 @@ await Promise.all(
           parts,
           sizes,
           cnClassesByStyle.get(style) ?? new Map(),
-          extra
+          extra,
+          merged
         )
       )
     )

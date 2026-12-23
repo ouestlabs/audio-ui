@@ -94,15 +94,15 @@ describe("the notes of a roll that opens, in React", () => {
     }
   });
 
-  it("draws none of its notes again for a list of the same notes", async () => {
+  it("draws none of its notes again for a list of the same notes, and of a list where one changed, that one", async () => {
     const notes = Array.from({ length: LONG }, (_, at) => noteAt(at));
     const roll = await rollOf(notes);
     try {
       drawn.length = 0;
       await roll.give([...notes]);
       expect(drawn).toEqual([]);
-      await roll.give([...notes.slice(1), notes[0] as Note]);
-      expect(drawn.length).toBeGreaterThan(0);
+      await roll.give([...notes.slice(1), { ...noteAt(0), length: 2 }]);
+      expect(new Set(drawn)).toEqual(new Set(["0"]));
     } finally {
       roll.unmount();
     }

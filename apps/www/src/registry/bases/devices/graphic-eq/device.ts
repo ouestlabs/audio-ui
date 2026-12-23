@@ -1,5 +1,5 @@
 import { graphicEq } from "@audio-ui/icons/glyphs";
-import { type EqBand, eqResponse } from "@/engine/analysis";
+import { type EqBand, eqResponse } from "@/engine/analysis/filter";
 import { type DeviceState, defineDevice } from "@/engine/device";
 
 /** How far a band boosts or cuts, in dB. */

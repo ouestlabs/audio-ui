@@ -4,6 +4,7 @@ import {
   createResize,
   css,
   definePrimitive,
+  direct,
   dispatch,
   live,
   type PrimitiveInstance,
@@ -12,6 +13,7 @@ import {
   type ResizeDraft,
   type SlotDefinition,
   type SlotFactory,
+  selects,
 } from "@ui-sdk/core";
 import { isBlackKey, pitchName } from "../pitch";
 import {
@@ -615,10 +617,106 @@ const publicOf = (state: PianoRollState): PianoRollPublicState => ({
 
 const stateAttrs = (state: PianoRollState) => ({
   "data-disabled": state.view.disabled ? "" : undefined,
-  "data-editing": state.view.editing ? "" : undefined,
   "data-folded": state.view.folded ? "" : undefined,
-  "data-gesture": state.view.gesture ?? undefined,
   "data-mode": state.view.mode,
+});
+
+/** What a note and a row are called where a change of the view says what it reaches. */
+const noteName = (id: NoteId) => `note ${id}`;
+const rowName = (pitch: number) => `row ${pitch}`;
+
+/** Calls `each` with what is in one set and not in the other, and says whether there was any. */
+function differ<T>(
+  before: ReadonlySet<T>,
+  after: ReadonlySet<T>,
+  each: (item: T) => void
+) {
+  let some = false;
+  for (const [these, those] of [
+    [before, after],
+    [after, before],
+  ] as const) {
+    for (const item of these) {
+      if (!those.has(item)) {
+        some = true;
+        each(item);
+      }
+    }
+  }
+  return some;
+}
+
+/**
+ * What a change of the view reaches, by name: the notes and the rows that
+ * changed, and the parts that show them all together. Every part, when what
+ * they all show changed. A note dragged reaches its own parts, whatever the
+ * roll holds.
+ */
+function moved(
+  before: PianoRollSnapshot,
+  after: PianoRollSnapshot,
+  notify: (name: string) => void
+) {
+  if (
+    before.disabled !== after.disabled ||
+    before.editing !== after.editing ||
+    before.folded !== after.folded ||
+    before.gesture !== after.gesture ||
+    before.mode !== after.mode ||
+    before.rows !== after.rows
+  ) {
+    return true;
+  }
+  if (before.band !== after.band) {
+    notify("band");
+  }
+  if (differ(before.active, after.active, (pitch) => notify(rowName(pitch)))) {
+    notify("active");
+  }
+  if (differ(before.selection, after.selection, (id) => notify(noteName(id)))) {
+    notify("selection");
+  }
+  if (before.notes !== after.notes) {
+    notify("notes");
+    for (const note of after.notes) {
+      if (before.noteById.get(note.id) !== note) {
+        notify(noteName(note.id));
+      }
+    }
+    for (const note of before.notes) {
+      if (!after.noteById.has(note.id)) {
+        notify(noteName(note.id));
+      }
+    }
+  }
+  return false;
+}
+
+/** What the view is made from, which no part reads. */
+const GIVEN = { selection: [], source: [], value: [] } as const;
+/** The same, for a part that is no lane: it leaves the lanes' unit and heights to them. */
+const PLACED = { ...GIVEN, laneDraft: [], zoom: [] } as const;
+
+/** What a part hears that reads the view by the names given: with none, only what every part shows of it. */
+const reads = (...names: readonly string[]) =>
+  selects<PianoRollState, PianoRollApi, object>({
+    ...PLACED,
+    view: { moved, values: () => names },
+  });
+/** What a part of one note hears. */
+const readsNote = selects<PianoRollState, PianoRollApi, NoteRef>({
+  ...PLACED,
+  view: { moved, values: ({ props }) => [noteName(props.note)] },
+});
+/** What a row hears. */
+const readsRow = selects<PianoRollState, PianoRollApi, { pitch: number }>({
+  ...PLACED,
+  view: { moved, values: ({ props }) => [rowName(props.pitch)] },
+});
+/** What a lane and its handle hear. */
+const readsLane = selects<PianoRollState, PianoRollApi, object>({
+  ...GIVEN,
+  view: { moved, values: () => [] },
 });
 
 const ids = new WeakMap<object, Map<string, NoteId>>();
@@ -822,7 +920,8 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     };
   },
   controlled: ["value", "selection", "lanes"],
-  live: ["laneDraft", "zoom"],
+  // The notes and the selection are drawn from the view the controller makes of them: given back by the app that holds them, they would render every part to say nothing new.
+  live: ["laneDraft", "selection", "value", "zoom"],
   name: "piano-roll",
   options: {
     activePitches: "value",
@@ -921,6 +1020,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         }),
         on: { pointerdown: noteGesture(kind) },
         props: { note: "key" },
+        selects: readsNote,
         state: (state: PianoRollState, { props }: { props: NoteRef }) => ({
           ...noteState(state, props),
           edge: kind,
@@ -1002,6 +1102,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             api.controller.pressGrid(event, el);
           },
         },
+        selects: readsLane,
         state: (state: PianoRollState) => publicOf(state),
       }),
       keys: slot({
@@ -1014,6 +1115,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             "grid-template-rows": "minmax(0, 1fr)",
           }),
         }),
+        selects: reads("active"),
         state: (state: PianoRollState, { api }: { api: PianoRollApi }) => ({
           ...publicOf(state),
           active: [...state.view.active],
@@ -1038,6 +1140,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }),
           };
         },
+        selects: reads("band"),
         state: (state: PianoRollState) => publicOf(state),
       }),
       note: slot({
@@ -1137,6 +1240,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           pointerdown: noteGesture("move"),
         },
         props: { note: "key" },
+        selects: readsNote,
         state: (state: PianoRollState, { props }: { props: NoteRef }) =>
           noteState(state, props),
       }),
@@ -1155,6 +1259,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             "transform-origin": "0 0",
           }),
         }),
+        selects: reads("notes"),
         state: (state: PianoRollState, { api }: { api: PianoRollApi }) => {
           const { frozen } = api;
           let ordered = spatialOrder(state.view.notes);
@@ -1174,14 +1279,19 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         },
       }),
       root: slot({
+        // The gesture going on is said here alone, where a part's styles read it: said by every part, each press and each release had the browser style all of them again.
         attrs: (state: PianoRollState) => ({
           ...stateAttrs(state),
+          "data-editing": state.view.editing ? "" : undefined,
+          "data-gesture": state.view.gesture ?? undefined,
           "data-has-selection": state.view.selection.size > 0 ? "" : undefined,
           style: css({
             [ROWS_PROPERTY]: String(state.view.rows.pitches.length),
           }),
         }),
         bind: (_el, part) => part.api.watchZoom(),
+        direct: direct(["data-editing", "data-gesture"]),
+        selects: reads("selection"),
         state: (state: PianoRollState) => publicOf(state),
       }),
       row: slot({
@@ -1209,6 +1319,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           };
         },
         props: { pitch: "key" },
+        selects: readsRow,
         state: (
           state: PianoRollState,
           { props }: { props: PartProps & { pitch: number } }
@@ -1219,6 +1330,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           ...stateAttrs(state),
           style: css({ display: "contents" }),
         }),
+        selects: reads(),
         state: (state: PianoRollState) => ({
           ...publicOf(state),
           pitches: state.view.rows.pitches,
@@ -1240,11 +1352,12 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }),
           };
         },
+        selects: reads("notes", "selection"),
         state: (state: PianoRollState) => publicOf(state),
       }),
       "stretch-end": stretch("end", slot),
       "stretch-start": stretch("start", slot),
-      velocity: slot({
+      velocity: slot<VelocityProps, NotePublicState>({
         attrs: (state: PianoRollState, { props }: { props: VelocityProps }) => {
           const note = noteOf(state, props.note);
           const level = props.level ?? "velocity";
@@ -1311,6 +1424,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           note: "string",
           value: "string",
         },
+        selects: readsNote,
         state: (
           state: PianoRollState,
           { props }: { props: VelocityProps }
@@ -1320,7 +1434,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           selected: state.view.selection.has(idOf(state, props.note)),
         }),
       }),
-      "velocity-input": slot({
+      "velocity-input": slot<VelocityProps, object>({
         attrs: (state: PianoRollState, { props }: { props: VelocityProps }) => {
           const note = noteOf(state, props.note);
           const value = levelOf(note, props.level ?? "velocity");
@@ -1390,9 +1504,13 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           note: "string",
           value: "string",
         },
+        selects: readsNote,
       }),
       // A lane for the notes' velocities, or their chances: a press between the bars paints in draw mode.
-      "velocity-lane": slot({
+      "velocity-lane": slot<
+        VelocityLaneProps,
+        PianoRollPublicState & { level: NoteLevel }
+      >({
         attrs: (
           state: PianoRollState,
           { api, props }: { api: PianoRollApi; props: VelocityLaneProps }
@@ -1436,6 +1554,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           },
         },
         props: { level: "key" },
+        selects: readsLane,
         state: (
           state: PianoRollState,
           { props }: { props: VelocityLaneProps }
@@ -1471,6 +1590,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
           },
         },
         props: { level: "key" },
+        selects: readsLane,
         state: (state: PianoRollState, { api, props }) => ({
           ...publicOf(state),
           level: props.level ?? "velocity",
@@ -1570,6 +1690,7 @@ function stretch(
         }
       },
     },
+    selects: reads(),
     state: (state: PianoRollState) => ({ ...publicOf(state), edge: kind }),
   });
 }

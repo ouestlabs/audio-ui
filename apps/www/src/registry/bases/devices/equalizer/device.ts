@@ -1,5 +1,9 @@
 import { eq } from "@audio-ui/icons/glyphs";
-import { type BiquadType, type EqBand, eqResponse } from "@/engine/analysis";
+import {
+  type BiquadType,
+  type EqBand,
+  eqResponse,
+} from "@/engine/analysis/filter";
 import { type DeviceState, defineDevice } from "@/engine/device";
 import { formatFrequency } from "@/engine/format";
 

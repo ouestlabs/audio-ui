@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import type { ParameterDescriptor } from "@/engine/device";
 import { sectionsOf } from "@/registry/primitives/timeline/meter";
+import { clicksBefore } from "../meter";
 import type { Item } from "../sequence";
 import type { AudioSource, ClipSource } from "../sources";
 import {
   audioClipsOf,
-  clicksBefore,
   clicksInRun,
   countInClicks,
   endOfNote,

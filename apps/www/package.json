@@ -21,7 +21,8 @@
     "start": "vite preview",
     "test": "bun test",
     "test:browser": "bun test/browser/run.ts",
-    "test:primitives": "bun test --conditions browser --path-ignore-patterns 'test/primitives/styled-*' ./test/primitives && bun test --conditions browser --path-ignore-patterns '' ./test/primitives/styled-editors.test.tsx ./test/primitives/styled-elements.test.tsx && SVELTE_GENERATE=server bun test --path-ignore-patterns '' ./test/primitives/ssr-svelte.test.ts",
+    "test:perf": "bun test/perf/run.ts",
+    "test:primitives": "bun test --conditions browser --path-ignore-patterns 'test/primitives/styled-*' ./test/primitives && bun test --conditions browser --path-ignore-patterns '' ./test/primitives/styled-editors.test.tsx ./test/primitives/styled-elements.test.tsx ./test/primitives/styled-parameter-field.test.tsx && SVELTE_GENERATE=server bun test --path-ignore-patterns '' ./test/primitives/ssr-svelte.test.ts",
     "typecheck": "tsc --noEmit",
     "ui:sync": "bun ./scripts/sync-site-ui.ts"
   },

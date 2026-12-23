@@ -1,6 +1,7 @@
 import { matchesShortcut } from "@ui-sdk/core";
+import { type KeysFor, passToPage, sayKeys } from "../transport/keys";
 import type { View } from "../view";
-import { isFreed, type KeysFor, passToPage, sayKeys } from "./gestures";
+import { isFreed } from "./gestures";
 
 /** The keys of the window: Z shows the selection, X the window before. */
 export const viewShortcuts = { back: "X", selection: "Z" } as const;

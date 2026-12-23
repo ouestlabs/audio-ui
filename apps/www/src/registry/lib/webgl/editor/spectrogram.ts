@@ -49,10 +49,8 @@ export interface SpectrogramPainter {
   wear: (look: SpectrogramLook) => void;
 }
 
-/** The colours of a look over `canvas`: a colormap's stops, or grey, the text colour's ramp over the ground, bent by the gamma. */
-function coloursOf(canvas: HTMLCanvasElement, look: SpectrogramLook) {
-  const background = groundOf(canvas);
-  const ink = getComputedStyle(canvas).color;
+/** The colours of a look in `ink` over `background`: a colormap's stops, or grey, the ink's ramp over the ground, bent by the gamma. */
+function coloursOf(look: SpectrogramLook, ink: string, background: string) {
   const stops = paint(look.map, look.gamma);
   if (stops) {
     return { background, color: stops };
@@ -101,6 +99,23 @@ export function attachSpectrogramGl(
   const sampleRate = duration > 0 ? length / duration : 44_100;
   const top = sampleRate / 2;
   let { draft = null, frequencies, look, range } = options;
+  /** What the lanes' colours were made from. */
+  let dressed = "";
+
+  /** Gives the lanes the look's colours over the page as it is, when they change: each makes a ramp of 256 anew from them, longer than it takes to draw. */
+  const dress = () => {
+    const ink = getComputedStyle(canvas).color;
+    const ground = groundOf(canvas);
+    const next = `${look.map} ${look.gamma} ${ink} ${ground}`;
+    if (next === dressed) {
+      return;
+    }
+    dressed = next;
+    const colours = coloursOf(look, ink, ground);
+    for (const lane of lanes) {
+      lane.update(colours satisfies Options);
+    }
+  };
 
   /** Draws the box of a draft again at its gain, on whole device pixels of its row. */
   const drawBox = (
@@ -198,8 +213,8 @@ export function attachSpectrogramGl(
     if (rowsAt) {
       wipe(lanes[0]?.gl);
     }
+    dress();
     const worn = {
-      ...coloursOf(canvas, look),
       band: bandOf(frequencies, scale, top),
       depth: look.depth,
       method: look.method,

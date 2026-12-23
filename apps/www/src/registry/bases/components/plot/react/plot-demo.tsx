@@ -19,7 +19,7 @@ import {
   biquadResponse,
   type EqBand,
   eqResponse,
-} from "@/engine/analysis";
+} from "@/engine/analysis/filter";
 import { formatFrequency, formatLevel } from "@/engine/format";
 import { Knob } from "@/registry/bases/audio-ui/elements/knob";
 import {

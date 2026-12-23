@@ -318,8 +318,8 @@ function NumberParameterField({
     typeof steppers === "object" ? steppers.icons : undefined;
   return (
     <NumberInput
+      data-part="parameter-field"
       data-size={size}
-      data-slot="parameter-field"
       disabled={disabled}
       format={shown}
       largeStep={largeStep}
@@ -347,6 +347,7 @@ function NumberParameterField({
                 "text-muted-foreground text-xs uppercase tracking-wide",
                 small && "text-[0.625rem]"
               )}
+              data-part="parameter-field-label"
             >
               {shortLabel ?? label}
             </InputGroupText>
@@ -377,7 +378,10 @@ function NumberParameterField({
           {unit === undefined
             ? null
             : scrubbing(
-                <InputGroupText className="text-muted-foreground">
+                <InputGroupText
+                  className="text-muted-foreground"
+                  data-part="parameter-field-unit"
+                >
                   {unit}
                 </InputGroupText>
               )}
@@ -587,6 +591,7 @@ function TextParameterField({
               small && "text-[0.625rem]",
               scrubProps.className
             )}
+            data-part="parameter-field-label"
           >
             {shortLabel ?? label}
           </InputGroupText>
@@ -607,6 +612,7 @@ function TextParameterField({
           <InputGroupText
             {...scrubProps}
             className={cn("text-muted-foreground", scrubProps.className)}
+            data-part="parameter-field-unit"
           >
             {unit}
           </InputGroupText>

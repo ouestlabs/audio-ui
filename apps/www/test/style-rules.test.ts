@@ -49,7 +49,7 @@ describe("a style's rules reach a project", () => {
         .map((file: { content: string }) => file.content)
         .join("\n") as string;
     expect(await read("piano-react")).toContain(
-      '"data-selected": current.active'
+      '"data-selected": viewOf(state).active.has(pitch)'
     );
     expect(await read("piano-roll")).toContain(
       "data-[selected]:data-[color]:bg-primary"

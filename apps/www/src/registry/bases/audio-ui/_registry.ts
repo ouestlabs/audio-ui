@@ -39,6 +39,62 @@ export const ENVELOPE_SHAKE = {
   },
 };
 
+/** The parameter field outside React: ui-sdk's number input with what typed-value adds, no adapter of ours under it, in the React field's classes. */
+function parameterFieldItems(): RegistryItem[] {
+  const NAME = "parameter-field";
+  const kinds = {
+    svelte: {
+      drawn: "Svelte component",
+      own: ["svelte/ParameterField.svelte", `${NAME}/ParameterField.svelte`],
+      root: "~/src/lib/components/audio-ui/",
+      type: "registry:component",
+    },
+    vue: {
+      drawn: "Vue component",
+      own: ["vue/ParameterField.vue", `${NAME}/ParameterField.vue`],
+      root: "components/audio-ui/",
+      type: "registry:ui",
+    },
+    web: {
+      drawn: "custom element",
+      own: [`web/${NAME}.ts`, `${NAME}/element.ts`],
+      root: "components/audio-ui/",
+      type: "registry:ui",
+    },
+  } as const;
+  return (["vue", "svelte", "web"] as const).map((framework) => {
+    const { drawn, own, root, type } = kinds[framework];
+    const file = (path: string, target: string) => ({
+      path,
+      target: `${root}${target}`,
+      type,
+    });
+    return {
+      categories: [NAME, framework],
+      dependencies: [
+        "@audio-ui/icons",
+        `@ui-sdk/core@${UI_SDK}`,
+        `@ui-sdk/${framework}@${UI_SDK}`,
+        ...(framework === "web" ? [] : [framework]),
+      ],
+      description: `A parameter's value as a field: type it, in its unit too (2k, 2 kHz), step it with the arrows, drag its label or unit to scrub it, or double click them to return to its default. Its ${drawn}, in the React element's anatomy and classes.`,
+      files: [
+        file(`audio-ui/elements/${own[0]}`, own[1]),
+        file(`audio-ui/elements/${NAME}-parts.ts`, `${NAME}-parts.ts`),
+        ...(framework === "web"
+          ? [file("audio-ui/elements/dress.ts", "dress.ts")]
+          : []),
+        // A Svelte project keeps it under `$lib`: the field ships it, where the others ask for its item.
+        ...(framework === "svelte"
+          ? [file("primitives/typed-value.ts", "typed-value.ts")]
+          : []),
+      ],
+      name: `${NAME}-element-${framework}`,
+      type,
+    };
+  });
+}
+
 export const audioUi: RegistryItem[] = [
   ...styledItems(
     "knob",
@@ -75,42 +131,7 @@ export const audioUi: RegistryItem[] = [
     "Sequencer",
     "A step sequencer: a row of steps per sound, the beats marked, and a bar under each row for how loud each step plays."
   ),
-  // The field is ui-sdk's number input in these frameworks, with what typed-value adds: no adapter of ours under it.
-  ...(["vue", "svelte"] as const).map((framework): RegistryItem => {
-    const svelte = framework === "svelte";
-    const type = svelte
-      ? ("registry:component" as const)
-      : ("registry:ui" as const);
-    const file = `ParameterField.${framework}`;
-    return {
-      categories: ["parameter-field", framework],
-      dependencies: [
-        `@ui-sdk/core@${UI_SDK}`,
-        `@ui-sdk/${framework}@${UI_SDK}`,
-        ...(svelte ? [] : ["vue"]),
-      ],
-      description: `A parameter's value as a field: type it, in its unit too (2k, 2 kHz), step it with the arrows, drag its label or unit to scrub it, or double click them to return to its default. Its ${framework} component, ui-sdk's number input drawn by the element's sheet.`,
-      files: [
-        {
-          path: `audio-ui/elements/${framework}/${file}`,
-          target: `${svelte ? "~/src/lib/components/" : "components/"}audio-ui/parameter-field/${file}`,
-          type,
-        },
-        // A Svelte project keeps it under `$lib`: the field ships it, where the Vue one asks for its item.
-        ...(svelte
-          ? [
-              {
-                path: "primitives/typed-value.ts",
-                target: "~/src/lib/components/audio-ui/typed-value.ts",
-                type,
-              },
-            ]
-          : []),
-      ],
-      name: `parameter-field-element-${framework}`,
-      type,
-    };
-  }),
+  ...parameterFieldItems(),
   ...styledItems(
     "piano",
     "Piano",
@@ -128,6 +149,7 @@ export const audioUi: RegistryItem[] = [
     "A transport bar over a player, with its hints and its menu.",
     {
       dependencies: ["@audio-ui/icons"],
+      pieces: ["TransportButton", "TransportGlyph"],
       shared: ["transport-common.ts"],
     }
   ),
@@ -135,10 +157,8 @@ export const audioUi: RegistryItem[] = [
     "piano-roll",
     "A note editor on a grid, with a playable keyboard and its lanes.",
     {
-      uses: {
-        vue: ["piano-vue", "timeline-vue"],
-        web: ["piano-web", "timeline-web"],
-      },
+      pieces: ["PianoRollScale"],
+      uses: ["piano", "timeline"],
     }
   ),
   ...editorItems(

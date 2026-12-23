@@ -1,5 +1,6 @@
 <script lang="ts">
-import { createSpectralStretches, weighedLeaves } from "@/engine/analysis";
+import { createSpectralStretches } from "@/engine/analysis/tint";
+import { weighedLeaves } from "@/engine/analysis/weighting";
 import { Waveform } from "@/registry/primitives/waveform/svelte/index";
 import { createWaveformPaint } from "@/webgl/editor";
 

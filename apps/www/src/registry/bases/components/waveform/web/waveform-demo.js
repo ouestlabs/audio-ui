@@ -1,5 +1,6 @@
 import "@/registry/primitives/waveform/web";
-import { createSpectralStretches, weighedLeaves } from "@/engine/analysis";
+import { createSpectralStretches } from "@/engine/analysis/tint";
+import { weighedLeaves } from "@/engine/analysis/weighting";
 import { createWaveformPaint } from "@/webgl/editor";
 
 const RATE = 22_050;

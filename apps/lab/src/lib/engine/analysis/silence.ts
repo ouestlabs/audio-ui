@@ -9,37 +9,48 @@ const UNDER_PEAK_DB = 20;
 /** The shortest pause, in seconds: a gap between two sounds of a phrase is shorter. */
 const SHORTEST = 0.06;
 
-/** What `detectSilences` takes, both optional. */
+/** The loudest sample of each block of a sound, across its channels, as audio.js's block stats give it (`min`, `max`). */
+export interface SilenceBlocks {
+  /** The loudest sample of each block, as a gain. */
+  peaks: ArrayLike<number>;
+  /** The frames a block holds. */
+  size: number;
+}
+
+/** What `detectSilences` takes, all optional. */
 export interface SilenceOptions {
+  /** The loudest sample of each block, where it is known: the samples are not read again, and a pause is found to a block of its `size`. */
+  blocks?: SilenceBlocks;
   /** The shortest stretch that counts as a pause, in seconds. @default 0.06 */
   minDuration?: number;
   /** The loudest a sample of a pause gets, in dBFS. @default -34 dBFS, or 20 dB under the loudest sample when that is lower */
   threshold?: number;
 }
 
-/** The loudest sample of each block, across the channels, and of them all. */
-function blockPeaks(channels: readonly Float32Array[], length: number) {
-  const loudest = new Float32Array(Math.ceil(length / BLOCK));
-  let peak = 0;
+/** The loudest sample of each block of 1024 frames, across the channels. */
+function blockPeaks(
+  channels: readonly Float32Array[],
+  length: number
+): SilenceBlocks {
+  const peaks = new Float32Array(Math.ceil(length / BLOCK));
   for (const channel of channels) {
     for (let index = 0; index < channel.length; index += 1) {
       const level = Math.abs(channel[index] as number);
       const block = Math.floor(index / BLOCK);
-      if (level > (loudest[block] as number)) {
-        loudest[block] = level;
+      if (level > (peaks[block] as number)) {
+        peaks[block] = level;
       }
-      peak = Math.max(peak, level);
     }
   }
-  return { loudest, peak };
+  return { peaks, size: BLOCK };
 }
 
 /**
  * Where `channels` pause between their sounds, as `[from, to]` in seconds, in
  * order: each stretch of at least `minDuration` where every sample of every
- * channel stays under the threshold, found to a block of 1024 frames. As a
- * text's spaces between its words, these are what a selection by sound
- * stops at.
+ * channel stays under the threshold, found to a block of 1024 frames, or of
+ * the `blocks` given. As a text's spaces between its words, these are what a
+ * selection by sound stops at.
  */
 export function detectSilences(
   channels: readonly Float32Array[],
@@ -50,8 +61,12 @@ export function detectSilences(
   if (length === 0 || !(sampleRate > 0)) {
     return [];
   }
-  const { loudest, peak } = blockPeaks(channels, length);
-  const blocks = loudest.length;
+  const { peaks, size } = options.blocks ?? blockPeaks(channels, length);
+  const blocks = peaks.length;
+  let peak = 0;
+  for (let block = 0; block < blocks; block += 1) {
+    peak = Math.max(peak, peaks[block] as number);
+  }
   const threshold = dbToGain(
     options.threshold ?? Math.min(GROUND_DB, gainToDb(peak) - UNDER_PEAK_DB)
   );
@@ -59,12 +74,12 @@ export function detectSilences(
   const found: [number, number][] = [];
   let start: number | null = null;
   for (let block = 0; block <= blocks; block += 1) {
-    const quiet = block < blocks && (loudest[block] as number) <= threshold;
+    const quiet = block < blocks && (peaks[block] as number) <= threshold;
     if (quiet && start === null) {
       start = block;
     } else if (!quiet && start !== null) {
-      const from = (start * BLOCK) / sampleRate;
-      const to = Math.min(block * BLOCK, length) / sampleRate;
+      const from = (start * size) / sampleRate;
+      const to = Math.min(block * size, length) / sampleRate;
       if (to - from >= shortest) {
         found.push([from, to]);
       }

@@ -10,7 +10,6 @@ import "@/components/audio-ui/meter/element";
 import "@/components/audio-ui/piano/element";
 import "@/components/audio-ui/plot/web";
 import "@/components/audio-ui/xypad/element";
-import { parameterField } from "@/components/audio-ui/parameter-field/web";
 import { buttonVariants } from "@/components/ui/button";
 import { toggleVariants } from "@/components/ui/toggle";
 import {
@@ -56,6 +55,7 @@ import {
   CONTROL_LABEL_CLASS,
   shortLabel,
 } from "@/lab/experiments/panel-look";
+import { barField } from "@/lab/experiments/transport-bar.web";
 import {
   type FilterPad,
   filterResponse,
@@ -207,7 +207,7 @@ export function mountInstrumentBarElements(
   );
   const hints = new Map<Parameter, HTMLElement[]>();
   const field = (parameter: Parameter) => {
-    const input = parameterField(parameter.label);
+    const input = barField(parameter);
     unbind.push(bindParameter(input, parameter, "field"));
     const kbds = [tag("kbd", KBD_CLASS), tag("kbd", KBD_CLASS)];
     hints.set(parameter, kbds);

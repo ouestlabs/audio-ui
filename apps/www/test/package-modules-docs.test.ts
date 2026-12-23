@@ -1,7 +1,14 @@
 import { expect, test } from "bun:test";
+import {
+  expandEntries,
+  itemUrl,
+  moduleInstall,
+} from "@/lib/docs/content/entries";
 import packageModules from "@/lib/docs/content/package-modules.generated.json";
+import { docsPages } from "../scripts/site-paths.mts";
 
 const DOCS = `${import.meta.dir}/../src/content/docs`;
+const BUILT = `${import.meta.dir}/../public/r/styles/ui-sdk-nova`;
 
 /** Each docs folder, the guides that live there beside its modules, and what its modules are imported from. */
 const SECTIONS = [
@@ -85,4 +92,49 @@ test("each package's sidebar lists every module once, beside its guides and over
     expect(pages.toSorted()).toEqual(expected.toSorted());
     expect(files.toSorted()).toEqual(expected.toSorted());
   }
+});
+
+test("what a module's page says it needs links to a page", () => {
+  const pages = new Set(docsPages().map(({ path }) => path));
+  const lost = packageModules.flatMap(({ from }) =>
+    moduleInstall(from)
+      .needs.map((name) => ({ name, url: itemUrl(name) }))
+      .filter(({ url }) => !(url && pages.has(url)))
+      .map(({ name, url }) => `${from}: ${name} at ${url}`)
+  );
+  expect(lost).toEqual([]);
+});
+
+test("a module's page reads each file from the item that installs it", async () => {
+  const lost = await Promise.all(
+    packageModules.map(async ({ from }) => {
+      const { files, items, name } = moduleInstall(from);
+      const read = await Promise.all(
+        files.map(async (path, index) => {
+          const item = await Bun.file(
+            `${BUILT}/${items?.[index] ?? name}.json`
+          ).json();
+          return item.files[items ? 0 : index]?.target === path ? [] : [path];
+        })
+      );
+      return read.flat();
+    })
+  );
+  expect(lost.flat()).toEqual([]);
+});
+
+test("a module's page as markdown adds the item the registry has, with both CLIs", async () => {
+  const wrong = await Promise.all(
+    packageModules.map(async ({ from }) => {
+      const { name } = moduleInstall(from);
+      const page = expandEntries(`<Module from="${from}" />`);
+      const built = await Bun.file(`${BUILT}/${name}.json`).exists();
+      return built &&
+        page.includes(`npx shadcn@latest add @audio-ui/${name} `) &&
+        page.includes(`npx @audio-ui/cli add ${name} `)
+        ? []
+        : [from];
+    })
+  );
+  expect(wrong.flat()).toEqual([]);
 });

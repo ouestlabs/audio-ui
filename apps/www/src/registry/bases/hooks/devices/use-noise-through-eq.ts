@@ -3,7 +3,7 @@ import {
   type EqBand,
   toWebAudioQ,
   WEB_AUDIO_FILTER_TYPES,
-} from "@/engine/analysis";
+} from "@/engine/analysis/filter";
 import { noiseBuffer } from "@/engine/device";
 import { usePlaySwitch } from "@/registry/bases/hooks/devices/use-play-switch";
 import { webAudio } from "@/registry/lib/web-audio";
