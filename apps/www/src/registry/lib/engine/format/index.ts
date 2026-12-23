@@ -54,6 +54,28 @@ const dash = (minus: "hyphen" | "unicode") =>
 /** A flat in a note's name: a letter, then `b`. */
 const FLAT_NAME = /(.)b/;
 
+/** The formatters made so far, by locale and places: making one takes 25 times as long as using it, and a value under a drag is written at every frame. */
+const formatters = new Map<string, Intl.NumberFormat>();
+
+/** The formatter that writes `most` decimals, and no fewer than `least`. */
+function formatterOf(
+  locale: Resolved["locale"],
+  most: number,
+  least: number
+): Intl.NumberFormat {
+  const key = `${locale} ${most} ${least}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, {
+      maximumFractionDigits: most,
+      minimumFractionDigits: least,
+      useGrouping: false,
+    });
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 /** A number with `decimals` places, its sign as the options say. Never `-0.0`: a value that rounds to zero has no sign. */
 function number(
   value: number,
@@ -61,11 +83,9 @@ function number(
   { locale, minus, sign }: Resolved,
   trim = false
 ): string {
-  const text = new Intl.NumberFormat(locale, {
-    maximumFractionDigits: decimals,
-    minimumFractionDigits: trim ? 0 : decimals,
-    useGrouping: false,
-  }).format(Math.abs(value));
+  const text = formatterOf(locale, decimals, trim ? 0 : decimals).format(
+    Math.abs(value)
+  );
   const isZero = Number(Math.abs(value).toFixed(decimals)) === 0;
   if (value < 0 && !isZero) {
     return `${dash(minus)}${text}`;
@@ -189,11 +209,7 @@ export function formatTime(
   const whole = Math.floor(rest);
   const fraction =
     places > 0
-      ? new Intl.NumberFormat(o.locale, {
-          maximumFractionDigits: places,
-          minimumFractionDigits: places,
-          useGrouping: false,
-        })
+      ? formatterOf(o.locale, places, places)
           .format(rest - whole)
           .slice(1)
       : "";
