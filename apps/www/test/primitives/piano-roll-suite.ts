@@ -468,6 +468,45 @@ export function pianoRollSuite(framework: string, mount: MountPianoRoll) {
       p.unmount();
     });
 
+    test("wears a selection held outside, which a press asks for and only its owner changes", async () => {
+      const selection = createSource<readonly (number | string)[]>([1]);
+      const p = await render(mount, { selectionSource: selection });
+      const worn = () =>
+        p
+          .notes()
+          .map((note) => [
+            note.getAttribute("aria-pressed"),
+            note.hasAttribute("data-selected"),
+          ]);
+      const spans = () =>
+        p.all("selectionSpan").map((span) => span.hasAttribute("hidden"));
+      const [first, second] = [
+        ["true", true],
+        ["false", false],
+      ];
+      expect(worn()).toEqual([first, second]);
+      await p.act(() => {
+        for (const type of ["pointerdown", "pointerup"] as const) {
+          pointer(p.notes()[1] as HTMLElement, type, {
+            clientX: 55,
+            clientY: 5,
+            pointerId: 1,
+          });
+        }
+      });
+      expect(p.selections).toEqual([[[2], "press"]]);
+      expect(worn()).toEqual([first, second]);
+      await p.act(() => selection.set([2]));
+      expect(worn()).toEqual([second, first]);
+      expect(spans().every((hidden) => !hidden)).toBe(true);
+      expect(p.root.hasAttribute("data-has-selection")).toBe(true);
+      await p.act(() => selection.set([]));
+      expect(worn()).toEqual([second, second]);
+      expect(spans().every(Boolean)).toBe(true);
+      expect(p.root.hasAttribute("data-has-selection")).toBe(false);
+      p.unmount();
+    });
+
     test("a step of a zoom stretches the notes, which a selection keeps, and they are laid out again once it rests", async () => {
       const zoom = createSource<number | null>(20);
       const p = await render(mount, { zoomSource: zoom });

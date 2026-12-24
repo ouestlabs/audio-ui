@@ -737,6 +737,12 @@
         "type": "readonly number[]"
       },
       {
+        "description": "The same, held outside: the keys follow it with no render. Over `activeNotes`.",
+        "name": "activeNotesSource",
+        "optional": true,
+        "type": "ActiveNotesSource"
+      },
+      {
         "description": "",
         "name": "disabled",
         "optional": true,
@@ -1007,6 +1013,12 @@
         "name": "selection",
         "optional": true,
         "type": "readonly NoteId[]"
+      },
+      {
+        "description": "The ids of the notes selected, held outside: a change is told to the notes it takes and lets go, with no render. A press goes to `onSelectionChange`, and the roll follows the source once it changes. Over `selection`.",
+        "name": "selectionSource",
+        "optional": true,
+        "type": "SelectionSource"
       },
       {
         "description": "",

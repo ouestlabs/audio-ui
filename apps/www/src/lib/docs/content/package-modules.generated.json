@@ -3672,6 +3672,11 @@
       },
       {
         "kind": "function",
+        "name": "useNotes",
+        "summary": "A sequence of notes in a React view, apart from its selection: what `useTimeline` gives, and the props that bind a PianoRoll to the notes."
+      },
+      {
+        "kind": "function",
         "name": "useSequence",
         "summary": "A step sequence in a React view: the props that bind a Sequencer to it."
       },

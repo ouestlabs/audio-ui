@@ -450,9 +450,9 @@ export function Roll({ notes, onNotes }: { notes: Note[]; onNotes: (notes: Note[
       value={notes}
     >
       <PianoRoll.Keys className="w-16">
-        {({ active, keyOff, keyOn, pitches }) => (
+        {({ activeSource, keyOff, keyOn, pitches }) => (
           <Piano.Root
-            activeNotes={active}
+            activeNotesSource={activeSource}
             layout="even"
             onNoteOff={keyOff}
             onNoteOn={keyOn}
@@ -587,6 +587,8 @@ The roll reads a timeline's length, grid, zoom and playback position. The UI SDK
 - `zoom`: px per unit, or unset while the roll fits its width. Control it, and give the same value to the Timeline, so the roll and the ruler stay aligned. Or give the zoom as a `zoomSource`, in the shape of an external store, `null` while it fits: the roll follows it while its Root is in the page, with no render of its rows and notes. The registry's `PianoRoll` takes its Timeline's this way.
 - `source` or `position`: the playback position, which Enter and the shortcuts that add at the playhead read. A `source` is a live value in the shape of an external store.
 
+The selection can be held outside the same way, as a `selectionSource` of note ids: a press goes to `onSelectionChange`, and once the source changes, the notes it takes and lets go say so themselves, with no render. Over the models, `useNotes` hands the sequence's selection this way. The Keys give the pitches sounding both ways: `active`, a list to render from, and `activeSource`, for a Piano's `activeNotesSource`, whose keys light with no render.
+
 The Grid and the VelocityLane are lanes the Timeline's viewport finds in its DOM, so a roll inside a Timeline's Viewport scrolls and zooms with the ruler.
 
 ## Interaction
@@ -652,6 +654,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter, the ar
 | --- | --- | --- | --- |
 | `value`, `defaultValue` | `Note[]` | `[]` | The notes: `{ id, pitch, start, length, velocity?, chance?, deviation?, muted? }`. Controlled, or the starting ones. |
 | `selection`, `defaultSelection` | `NoteId[]` | `[]` | The ids of the notes selected. |
+| `selectionSource` | `{ getSnapshot, subscribe }` | | The ids of the notes selected, held outside. A press goes to `onSelectionChange`, and the notes change once the source does, with no render. Over `selection` and `defaultSelection`. |
 | `mode` | `"draw"` or `"select"` | `"select"` | What a press on the grid does. |
 | `drawStyle` | `"paint"` or `"stretch"` | | How a drag in draw mode draws. |
 | `minPitch`, `maxPitch` | `number` | `48`, `72` | The pitches the rows cover. |

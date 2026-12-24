@@ -14,7 +14,11 @@ import {
 } from "@/registry/bases/audio-ui/elements/piano-roll-parts";
 import { cn } from "@/registry/lib/utils";
 import { Piano } from "@/registry/primitives/piano/vue";
-import { type Note, scaleMarks } from "@/registry/primitives/piano-roll/core";
+import {
+  type ActivePitchesSource,
+  type Note,
+  scaleMarks,
+} from "@/registry/primitives/piano-roll/core";
 import { PianoRoll as PianoRollPrimitive } from "@/registry/primitives/piano-roll/vue";
 import { Timeline } from "@/registry/primitives/timeline/vue";
 
@@ -185,7 +189,7 @@ const keysOf = (
         state,
       }: {
         state: {
-          active: readonly number[];
+          activeSource: ActivePitchesSource;
           keyOff: never;
           keyOn: never;
           pitches: readonly number[];
@@ -194,7 +198,7 @@ const keysOf = (
         h(
           Piano.Root,
           {
-            activeNotes: state.active,
+            activeNotesSource: state.activeSource,
             layout: "even",
             onNoteOff: state.keyOff,
             onNoteOn: state.keyOn,

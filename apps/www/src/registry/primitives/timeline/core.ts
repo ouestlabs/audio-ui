@@ -11,6 +11,7 @@ import {
 } from "@ui-sdk/core";
 import { clampFinite, type Grid } from "../grid";
 import { createStore, type Source, type Store } from "../primitive";
+import { createSourceWatch } from "../source-watch";
 import type { ClipValue } from "./clip";
 import {
   type ClipApi,
@@ -112,6 +113,7 @@ const hiddenInput = {
 
 export type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
 export type { Grid } from "../grid";
+
 export type { ClipValue, FadeShape } from "./clip";
 export { fadeGain } from "./clip";
 export type {
@@ -640,34 +642,9 @@ export const timeline: TimelinePrimitive = definePrimitive({
         parts: { ...parts, [name]: (parts[name] ?? 0) + 1 },
       });
     };
-    // What is held outside is followed while the root is in the page, and only then: an instance never shown, as one a render made and threw away, keeps no listener on it.
-    let watchers = 0;
-    /** Follows the source an option gives: `take` hears each change of it, and what it says when it is first followed. Returns what looks at the option again. */
-    const follow = <Value>(
-      sourceOf: () => Source<Value> | undefined,
-      take: (value: Value | undefined) => void
-    ) => {
-      let followed: Source<Value> | undefined;
-      let unfollow: () => void = noop;
-      const look = () => {
-        const source = watchers > 0 ? sourceOf() : undefined;
-        if (source === followed) {
-          return;
-        }
-        unfollow();
-        followed = source;
-        const hear = () => take(source?.getSnapshot());
-        unfollow = source?.subscribe(hear) ?? noop;
-        if (watchers > 0) {
-          hear();
-        }
-      };
-      context.onOptions(look);
-      context.onDestroy(() => unfollow());
-      return look;
-    };
+    const sources = createSourceWatch(context);
     // The store takes the zoom, and the parts follow the store with no render.
-    const followZoom = follow(
+    sources.follow(
       () => options().zoomSource,
       (zoom) => {
         if (zoom !== undefined && context.store.get().zoom !== zoom) {
@@ -677,7 +654,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     );
     // The clips a selection takes and lets go are told, and no other part. What they first said is what they were drawn with.
     let selectedClips = options().selectedClipsSource?.getSnapshot() ?? [];
-    const followSelected = follow(
+    sources.follow(
       () => options().selectedClipsSource,
       (names = []) => {
         const before = selectedClips;
@@ -689,21 +666,6 @@ export const timeline: TimelinePrimitive = definePrimitive({
         }
       }
     );
-    const watchSources = () => {
-      const watch = (by: number) => {
-        watchers += by;
-        followZoom();
-        followSelected();
-      };
-      watch(1);
-      let stopped = false;
-      return () => {
-        if (!stopped) {
-          stopped = true;
-          watch(-1);
-        }
-      };
-    };
     // A zoom that was given and is not any more goes back to where the timeline began: to the fit, or its default.
     let zoomGiven = options().zoom !== undefined;
     context.onOptions(() => {
@@ -878,7 +840,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
     };
 
     const result: TimelineApi = {
-      watchSources,
+      watchSources: sources.watch,
       cameraKey: (event: KeyboardEvent) => {
         if (
           context.store.get().view.disabled ||

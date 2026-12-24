@@ -369,6 +369,69 @@ export function useSelected(sequence: Sequence, id: string): boolean {
 }
 
 /**
+ * A sequence of notes in a React view, apart from its selection: what
+ * `useTimeline` gives, and the props that bind a PianoRoll to the notes. A
+ * press that selects a note renders nothing: the roll follows the selection
+ * itself, through `selectionSource`.
+ */
+export function useNotes(
+  sequence: Sequence,
+  tracks?: Tracks,
+  clipKind?: (clip: Item) => SourceKind | undefined,
+  steer?: (lanes: ReadonlyMap<string, string> | null) => void
+) {
+  const held = useTimeline(sequence, tracks, clipKind, steer);
+  const onNotesChange = useCallback(
+    (
+      notes: RollNote[],
+      details: { cancel: () => void; reason: string; source?: string }
+    ) => {
+      const origin = { reason: details.reason, source: details.source };
+      if (!rollChange(sequence, notes, origin).ok) {
+        details.cancel();
+      }
+    },
+    [sequence]
+  );
+  const onSelectionChange = useCallback(
+    (
+      ids: readonly (number | string)[],
+      details: { reason: string; source?: string }
+    ) => {
+      sequence.select(ids.map(String), {
+        reason: details.reason,
+        source: details.source,
+      });
+    },
+    [sequence]
+  );
+  return useMemo(() => {
+    const { kind, range, step } = sequence.spec;
+    return {
+      ...held,
+      /** For a PianoRoll, inside a Timeline of `timeline`: the notes and the selection. */
+      pianoRoll:
+        kind === "notes"
+          ? {
+              maxPitch: range?.max,
+              // The shortest note an edit makes: the notes' step, whatever the grid shows.
+              minLength: step,
+              minPitch: range?.min,
+              onSelectionChange,
+              onValueChange: onNotesChange,
+              onValueCommit: sequence.end,
+              selectionSource: {
+                getSnapshot: sequence.selection,
+                subscribe: sequence.subscribe,
+              },
+              value: rollNotesOf(sequence),
+            }
+          : undefined,
+    };
+  }, [held, onNotesChange, onSelectionChange, sequence]);
+}
+
+/**
  * A step sequence in a React view: the props that bind a Sequencer to it. A
  * cell a person toggles is one batch of edits, the guard's refusal cancels
  * it, what the agent adds shows, and the grid stays out of the page agent's
@@ -383,7 +446,7 @@ export function useSequence(
   /** Told where the clips a drag carries go before the drop: the automation's `steer`. */
   steer?: (lanes: ReadonlyMap<string, string> | null) => void
 ) {
-  const held = useTimeline(sequence, tracks, clipKind, steer);
+  const held = useNotes(sequence, tracks, clipKind, steer);
   const onValueChange = useCallback(
     (
       pattern: boolean[][],
@@ -414,50 +477,11 @@ export function useSequence(
     sequence.selection,
     sequence.selection
   );
-  const onNotesChange = useCallback(
-    (
-      notes: RollNote[],
-      details: { cancel: () => void; reason: string; source?: string }
-    ) => {
-      const origin = { reason: details.reason, source: details.source };
-      if (!rollChange(sequence, notes, origin).ok) {
-        details.cancel();
-      }
-    },
-    [sequence]
-  );
-  const onSelectionChange = useCallback(
-    (
-      ids: readonly (number | string)[],
-      details: { reason: string; source?: string }
-    ) => {
-      sequence.select(ids.map(String), {
-        reason: details.reason,
-        source: details.source,
-      });
-    },
-    [sequence]
-  );
   return useMemo(() => {
-    const { kind, range, step } = sequence.spec;
+    const { kind } = sequence.spec;
     const grid = stepGridOf(sequence);
     return {
       ...held,
-      /** For a PianoRoll, inside a Timeline of `timeline`: the notes and the selection. */
-      pianoRoll:
-        kind === "notes"
-          ? {
-              maxPitch: range?.max,
-              // The shortest note an edit makes: the notes' step, whatever the grid shows.
-              minLength: step,
-              minPitch: range?.min,
-              onSelectionChange,
-              onValueChange: onNotesChange,
-              onValueCommit: sequence.end,
-              selection,
-              value: rollNotesOf(sequence),
-            }
-          : undefined,
       sequencer:
         kind === "steps"
           ? {
@@ -476,15 +500,7 @@ export function useSequence(
       /** The ids selected now: the clips of a Timeline, the notes of a PianoRoll. */
       selection,
     };
-  }, [
-    held,
-    onNotesChange,
-    onSelectionChange,
-    onValueChange,
-    onVelocityChange,
-    selection,
-    sequence,
-  ]);
+  }, [held, onValueChange, onVelocityChange, selection, sequence]);
 }
 
 /**

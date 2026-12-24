@@ -148,6 +148,8 @@ export const parts = createParts(piano, {
       orientation: "string",
       pitches: jsonAttribute,
     },
+    // The pitches lit from outside, live, are set as a property.
+    properties: ["activeNotesSource"],
     render: (el, instance) => wearLook(el, instance, draw(el, instance)),
     tag: "audio-ui-piano",
   },

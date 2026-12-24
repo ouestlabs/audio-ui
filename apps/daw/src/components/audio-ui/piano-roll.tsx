@@ -189,9 +189,9 @@ function PianoRollKeysOf({
       data-slot="piano-roll-keys"
       {...props}
     >
-      {({ active, keyOff, keyOn, pitches }) => (
+      {({ activeSource, keyOff, keyOn, pitches }) => (
         <PianoPrimitive.Root
-          activeNotes={active}
+          activeNotesSource={activeSource}
           layout="even"
           onNoteOff={keyOff}
           onNoteOn={keyOn}

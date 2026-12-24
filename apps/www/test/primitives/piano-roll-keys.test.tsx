@@ -23,9 +23,9 @@ async function render(onNoteOn?: (pitch: number) => void) {
         value={notes}
       >
         <PianoRoll.Keys>
-          {({ active, keyOff, keyOn, pitches }) => (
+          {({ activeSource, keyOff, keyOn, pitches }) => (
             <Piano.Root
-              activeNotes={active}
+              activeNotesSource={activeSource}
               layout="even"
               onNoteOff={keyOff}
               onNoteOn={keyOn}
@@ -67,7 +67,13 @@ describe("PianoRoll.Keys over a Piano", () => {
     const at = { clientX: 50, clientY: 90, pointerId: 1 };
     await act(() => pointer(piano, "pointerdown", at));
     expect(sounded).toEqual([60]);
+    const lit = () =>
+      [...container.querySelectorAll('[data-slot="piano-key"]')].filter((one) =>
+        one.hasAttribute("data-selected")
+      ).length;
+    expect(lit()).toBe(1);
     await act(() => pointer(piano, "pointerup", at));
+    expect(lit()).toBe(0);
     await act(() => {
       pointer(piano, "pointerdown", { ...at, shiftKey: true });
       pointer(piano, "pointerup", { ...at, shiftKey: true });

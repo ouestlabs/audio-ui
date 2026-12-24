@@ -40,7 +40,9 @@ selects: selects({
 
 A primitive that holds many things with a controller each (the timeline's clips) counts their changes by name, not in one number that wakes every part: `timeline/reads.ts`.
 
-**What changes on a press is not a part's prop.** When a prop of one part changes, the kernel asks every part of the primitive for its attributes again. A source given to the Root (`zoomSource`, `selectedClipsSource`) tells the parts concerned alone, and React renders none.
+**What changes on a press is not a part's prop.** When a prop of one part changes, the kernel asks every part of the primitive for its attributes again. A source given to the Root (`zoomSource`, `selectedClipsSource`, `selectionSource`) tells the parts concerned alone, and React renders none.
+
+**An attribute that changes on a press is `direct`.** `direct(["data-selected"])` has the kernel write it on the element, and a change of it alone renders nothing: the piano roll's notes, bars and rows.
 
 **`attrs` and `state` are pure and cheap.** React calls `attrs` about three times a render. Work out what they share once per state, as `viewOf` does in `piano/core.ts`.
 
@@ -66,7 +68,7 @@ A primitive that holds many things with a controller each (the timeline's clips)
 
 **Measure once.** `measuredBox` reads an element's box at the press and again only after a scroll. A move reads nothing.
 
-**A change is told once.** Every listener of a store reads it again at each `set`: two keys that change together go in one, and a key that did not change is left out.
+**A change is told once.** Every listener of a store reads it again at each `set`: two keys that change together go in one, and a key that did not change is left out. A press that selects, sounds and begins a gesture tells the three at once: `atOnce` in `piano-roll/controller.ts`.
 
 **What can wait a frame does.** The frame a wheel zooms in has the lanes to lay out, and the next has little to do: the clips' canvases, stretched with them meanwhile, are drawn in that one, and at once only where a blank would show (`clip-content.ts`).
 

@@ -16,6 +16,7 @@ import {
   selects,
 } from "@ui-sdk/core";
 import { isBlackKey, pitchName } from "../pitch";
+import { createSourceWatch } from "../source-watch";
 import {
   createPianoRollController,
   type PianoRollBand,
@@ -66,6 +67,18 @@ export { type ScaleMark, scaleMarks } from "./scale";
 /** A live playback position: what it holds now, and a way to hear it change. */
 export interface PositionSource {
   getSnapshot: () => number;
+  subscribe: (listener: () => void) => () => void;
+}
+
+/** The ids of the notes selected, held outside the roll, and a way to hear them change. */
+export interface SelectionSource {
+  getSnapshot: () => readonly NoteId[];
+  subscribe: (listener: () => void) => () => void;
+}
+
+/** The pitches sounding in the roll, for a keyboard that lights them with no render. */
+export interface ActivePitchesSource {
+  getSnapshot: () => readonly number[];
   subscribe: (listener: () => void) => () => void;
 }
 
@@ -148,6 +161,13 @@ export interface PianoRollPrimitiveOptions {
   position?: number;
   scale?: RollScale | null;
   selection?: readonly NoteId[];
+  /**
+   * The ids of the notes selected, held outside: a change is told to the notes
+   * it takes and lets go, with no render. A press goes to
+   * `onSelectionChange`, and the roll follows the source once it changes.
+   * Over `selection`.
+   */
+  selectionSource?: SelectionSource;
   snapOffset?: number;
   snapPoints?: readonly number[];
   snapStep?: number;
@@ -181,7 +201,6 @@ export interface PianoRollState {
 /** What every part reads of the roll. */
 export interface PianoRollPublicState {
   disabled: boolean;
-  editing: boolean;
   folded: boolean;
   mode: "draw" | "select";
 }
@@ -240,8 +259,10 @@ export interface KeyOffDetails {
 }
 
 export interface KeysPublicState extends PianoRollPublicState {
-  /** The pitches sounding. */
+  /** The pitches sounding: what reads them renders as they change. */
   active: readonly number[];
+  /** The same as a live source, for a Piano's `activeNotesSource`: nothing renders as they change. */
+  activeSource: ActivePitchesSource;
   /** Silences a pitch from a key. */
   keyOff: (pitch: number, details: KeyOffDetails) => void;
   /** Auditions a pitch from a key. */
@@ -322,6 +343,8 @@ const DEFAULT_LANES: Record<string, ResizeBox> = {
 };
 
 export interface PianoRollApi {
+  /** The pitches sounding, as a live source. */
+  active: ActivePitchesSource;
   controller: PianoRollController;
   /** The order the notes were in when a gesture began: they keep their places in the DOM while it lasts. */
   frozen: { ids: NoteId[] | null };
@@ -341,8 +364,8 @@ export interface PianoRollApi {
   setValue: (value: readonly Note[], event?: Event) => void;
   /** The lanes the roll draws on, once they bind. */
   surfaces: Set<HTMLElement>;
-  /** Follows `zoomSource` until the stop it returns, as the root does while it is in the page: a roll never shown keeps no listener on it. */
-  watchZoom: () => () => void;
+  /** Follows `zoomSource` and `selectionSource` until the stop it returns, as the root does while it is in the page: a roll never shown keeps no listener on them. */
+  watchSources: () => () => void;
 }
 
 type Slot<Props, Public = PianoRollPublicState> = SlotDefinition<
@@ -531,7 +554,10 @@ function stretchNotes(
     follow: () => {
       const { zoom } = latest();
       if (zoom === seen) {
-        place();
+        // Notes laid out at this zoom have nothing to keep.
+        if (zoom !== drawn) {
+          place();
+        }
         return;
       }
       seen = zoom;
@@ -610,7 +636,6 @@ function followScale(
 
 const publicOf = (state: PianoRollState): PianoRollPublicState => ({
   disabled: state.view.disabled,
-  editing: state.view.editing,
   folded: state.view.folded,
   mode: state.view.mode,
 });
@@ -659,13 +684,17 @@ function moved(
 ) {
   if (
     before.disabled !== after.disabled ||
-    before.editing !== after.editing ||
     before.folded !== after.folded ||
-    before.gesture !== after.gesture ||
     before.mode !== after.mode ||
     before.rows !== after.rows
   ) {
     return true;
+  }
+  if (before.editing !== after.editing) {
+    notify("editing");
+  }
+  if (before.gesture !== after.gesture) {
+    notify("gesture");
   }
   if (before.band !== after.band) {
     notify("band");
@@ -690,6 +719,21 @@ function moved(
     }
   }
   return false;
+}
+
+/** Where the selection's span is: the time the selected notes cover. */
+function spanAttrs({ view }: PianoRollState) {
+  const span = selectionSpan(view.notes, view.selection);
+  return {
+    hidden: span === null ? "" : undefined,
+    style: css({
+      ...(span ? placedOver(span.start, span.end - span.start) : {}),
+      bottom: "0",
+      "pointer-events": "none",
+      position: "absolute",
+      top: "0",
+    }),
+  };
 }
 
 /** What the view is made from, which no part reads. */
@@ -786,11 +830,13 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         onSelectionChange: (
           selection: readonly NoteId[],
           details: { event?: Event; reason: string }
-        ) =>
-          change("selection", [...selection], {
-            event: details.event,
-            reason: details.reason,
-          }),
+        ) => {
+          const reported = { event: details.event, reason: details.reason };
+          // Held outside, the selection changes once its source does.
+          return options().selectionSource
+            ? !dispatch(context, "onSelectionChange", [...selection], reported)
+            : change("selection", [...selection], reported);
+        },
         onValueChange: (
           value: Note[],
           details: { event?: Event; reason: string }
@@ -821,50 +867,33 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     );
     // The view going in the middle of a drag gives it up.
     context.onDestroy(controller.destroy);
+    const show = () => {
+      context.store.set({ view: controller.getSnapshot() });
+    };
     const configure = () => {
       controller.setOptions(settings());
-      context.store.set({ view: controller.getSnapshot() });
+      show();
     };
     configure();
     context.onOptions(configure);
-    // A zoom held outside: the store takes it whenever it changes, and the lanes are scaled with no render. It is followed while the root is in the page, and only then: an instance never shown, as one a render made and threw away, keeps no listener on it.
-    let zoomFollowed: ZoomSource | undefined;
-    let unfollowZoom: (() => void) | undefined;
-    let zoomWatchers = 0;
-    const followZoom = () => {
-      const source = zoomWatchers > 0 ? options().zoomSource : undefined;
-      if (source === zoomFollowed) {
-        return;
-      }
-      unfollowZoom?.();
-      zoomFollowed = source;
-      unfollowZoom = undefined;
-      if (!source) {
-        return;
-      }
-      const take = () => {
-        const zoom = source.getSnapshot();
-        if (context.store.get().zoom !== zoom) {
+    // What is held outside: the store takes it whenever it changes, and the parts follow the store with no render.
+    const sources = createSourceWatch(context);
+    sources.follow(
+      () => options().zoomSource,
+      (zoom) => {
+        if (zoom !== undefined && context.store.get().zoom !== zoom) {
           context.store.set({ zoom });
         }
-      };
-      unfollowZoom = source.subscribe(take);
-      take();
-    };
-    const watchZoom = () => {
-      zoomWatchers += 1;
-      followZoom();
-      let stopped = false;
-      return () => {
-        if (!stopped) {
-          stopped = true;
-          zoomWatchers -= 1;
-          followZoom();
+      }
+    );
+    sources.follow(
+      () => options().selectionSource,
+      (selection) => {
+        if (selection && context.store.get().selection !== selection) {
+          context.store.set({ selection });
         }
-      };
-    };
-    context.onOptions(followZoom);
-    context.onDestroy(() => unfollowZoom?.());
+      }
+    );
     // What the controller reads of the held state: the notes, the selection and what the timeline gave.
     const watched = () => {
       const held = context.store.get();
@@ -886,11 +915,20 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         }
       })
     );
-    context.onDestroy(
-      controller.subscribe(() =>
-        context.store.set({ view: controller.getSnapshot() })
-      )
-    );
+    context.onDestroy(controller.subscribe(show));
+    let sounding: PianoRollSnapshot["active"] | undefined;
+    let pitches: readonly number[] = [];
+    const active: ActivePitchesSource = {
+      getSnapshot: () => {
+        const { view } = context.store.get();
+        if (view.active !== sounding) {
+          sounding = view.active;
+          pitches = [...sounding];
+        }
+        return pitches;
+      },
+      subscribe: (listener) => context.store.subscribe(listener),
+    };
 
     // The lanes' heights: one box each, resized by a handle on its top edge, kept within bounds and on the step of a key.
     const resize = createResize<PianoRollState>(context, {
@@ -905,6 +943,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     });
 
     return {
+      active,
       controller,
       grid,
       frozen: { ids: null as NoteId[] | null },
@@ -916,7 +955,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
       surfaces: new Set<HTMLElement>(),
       setValue: (value: readonly Note[], event?: Event) =>
         controller.setValue(value, event),
-      watchZoom,
+      watchSources: sources.watch,
     };
   },
   controlled: ["value", "selection", "lanes"],
@@ -948,6 +987,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     position: "number",
     scale: "value",
     selection: "value",
+    selectionSource: "value",
     snapOffset: "number",
     snapPoints: "value",
     snapStep: "number",
@@ -1018,6 +1058,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             : undefined,
           style: css({ "touch-action": "none" }),
         }),
+        direct: direct(["data-selected"]),
         on: { pointerdown: noteGesture(kind) },
         props: { note: "key" },
         selects: readsNote,
@@ -1119,6 +1160,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         state: (state: PianoRollState, { api }: { api: PianoRollApi }) => ({
           ...publicOf(state),
           active: [...state.view.active],
+          activeSource: api.active,
           ...keyCalls(api.controller),
           pitches: state.view.rows.pitches,
         }),
@@ -1184,6 +1226,8 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }
           };
         },
+        // A press writes what it changes on the note itself, with no render.
+        direct: direct(["aria-pressed", "data-selected"]),
         on: {
           blur: (event: FocusEvent, { api }: { api: PianoRollApi }) =>
             api.controller.releaseKey(event),
@@ -1259,7 +1303,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             "transform-origin": "0 0",
           }),
         }),
-        selects: reads("notes"),
+        selects: reads("editing", "notes"),
         state: (state: PianoRollState, { api }: { api: PianoRollApi }) => {
           const { frozen } = api;
           let ordered = spatialOrder(state.view.notes);
@@ -1289,9 +1333,9 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             [ROWS_PROPERTY]: String(state.view.rows.pitches.length),
           }),
         }),
-        bind: (_el, part) => part.api.watchZoom(),
-        direct: direct(["data-editing", "data-gesture"]),
-        selects: reads("selection"),
+        bind: (_el, part) => part.api.watchSources(),
+        direct: direct(["data-editing", "data-gesture", "data-has-selection"]),
+        selects: reads("editing", "gesture", "selection"),
         state: (state: PianoRollState) => publicOf(state),
       }),
       row: slot({
@@ -1318,6 +1362,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             }),
           };
         },
+        direct: direct(["data-selected"]),
         props: { pitch: "key" },
         selects: readsRow,
         state: (
@@ -1337,21 +1382,14 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
         }),
       }),
       "selection-span": slot({
-        attrs: (state: PianoRollState) => {
-          const span = selectionSpan(state.view.notes, state.view.selection);
-          return {
-            ...stateAttrs(state),
-            "aria-hidden": "true",
-            hidden: span === null ? "" : undefined,
-            style: css({
-              ...(span ? placedOver(span.start, span.end - span.start) : {}),
-              bottom: "0",
-              "pointer-events": "none",
-              position: "absolute",
-              top: "0",
-            }),
-          };
-        },
+        attrs: (state: PianoRollState) => ({
+          ...stateAttrs(state),
+          "aria-hidden": "true",
+          ...spanAttrs(state),
+        }),
+        // What `live` writes as the selection changes, which no render has to.
+        direct: { attach: () => () => undefined, names: ["hidden", "style"] },
+        live: live(spanAttrs),
         selects: reads("notes", "selection"),
         state: (state: PianoRollState) => publicOf(state),
       }),
@@ -1387,6 +1425,7 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
             ),
           };
         },
+        direct: direct(["data-selected"]),
         on: {
           pointerdown: (
             event: PointerEvent,
@@ -1603,7 +1642,11 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
   },
   state: (options: PianoRollPrimitiveOptions): PianoRollState => {
     const notes = options.value ?? options.defaultValue ?? [];
-    const selection = options.selection ?? options.defaultSelection ?? [];
+    const selection =
+      options.selectionSource?.getSnapshot() ??
+      options.selection ??
+      options.defaultSelection ??
+      [];
     const zoom = options.zoomSource
       ? options.zoomSource.getSnapshot()
       : (options.zoom ?? null);
@@ -1635,7 +1678,8 @@ export const pianoRoll: PianoRollPrimitive = definePrimitive({
     duration: options.duration ?? 1,
     getNoteLabel: options.getNoteLabel,
     ...(options.value === undefined ? {} : { value: options.value }),
-    ...(options.selection === undefined
+    // A selection held outside is the store's own, which the source sets.
+    ...(options.selection === undefined || options.selectionSource
       ? {}
       : { selection: options.selection }),
     source: options.source,

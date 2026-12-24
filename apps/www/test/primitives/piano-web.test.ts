@@ -9,6 +9,9 @@ const kebab = (name: string) =>
 function attributes(options: PianoTree["options"]) {
   const written: string[] = [];
   for (const [name, value] of Object.entries(options)) {
+    if (name === "activeNotesSource") {
+      continue;
+    }
     if (typeof value === "function" || value === false || value === undefined) {
       continue;
     }
@@ -30,7 +33,12 @@ pianoSuite("custom elements", async ({ labels, options }) => {
         .join("")
     : "";
   container.innerHTML = `<audio-ui-piano ${attributes(options)}>${written}</audio-ui-piano>`;
-  const keyboard = container.querySelector("audio-ui-piano") as HTMLElement;
+  const keyboard = container.querySelector("audio-ui-piano") as HTMLElement & {
+    activeNotesSource?: unknown;
+  };
+  if (options.activeNotesSource) {
+    keyboard.activeNotesSource = options.activeNotesSource;
+  }
   // The callbacks are the keyboard's events, a cancel its preventDefault().
   keyboard.addEventListener("noteon", (event) => {
     const { detail } = event as Event as CustomEvent<{

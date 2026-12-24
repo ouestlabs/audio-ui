@@ -12,6 +12,7 @@ import {
 import { clamp } from "@ui-sdk/core/number";
 import { measuredBox } from "../measured-box";
 import { isBlackKey, pitchName } from "../pitch";
+import { createSourceWatch } from "../source-watch";
 
 /**
  * The piano keyboard: a key sounds while it is pressed, by pointer or from
@@ -129,9 +130,17 @@ export interface NoteOffDetails {
   reason: string;
 }
 
+/** Pitches lit from elsewhere, held outside the piano: what they are now, and a way to hear them change. */
+export interface ActiveNotesSource {
+  getSnapshot: () => readonly number[];
+  subscribe: (listener: () => void) => () => void;
+}
+
 export interface PianoPrimitiveOptions {
   /** Pitches lit from elsewhere, on top of the keys pressed here. */
   activeNotes?: readonly number[];
+  /** The same, held outside: the keys follow it with no render. Over `activeNotes`. */
+  activeNotesSource?: ActiveNotesSource;
   disabled?: boolean;
   /** How the keys share the length: like a piano, or one equal share each. @default "keyboard" */
   layout?: KeyLayout;
@@ -323,6 +332,8 @@ export interface PianoApi {
   press: (event: PointerEvent, element: HTMLElement) => void;
   /** Called by a key as it binds, with its element, and as it unbinds, with none. */
   register: (pitch: number, el: HTMLElement | null) => void;
+  /** Follows `activeNotesSource` until the stop it returns, as the root does while it is in the page. */
+  watchSources: () => () => void;
 }
 
 /** The props every part takes. */
@@ -372,7 +383,10 @@ export interface PianoPrimitive {
 
 /** The state an options object asks for, with the defaults of the keyboard. */
 const stateOf = (options: PianoPrimitiveOptions) => ({
-  activeNotes: options.activeNotes ?? [],
+  // Held outside, they are the store's own, which the source sets.
+  ...(options.activeNotesSource
+    ? {}
+    : { activeNotes: options.activeNotes ?? [] }),
   disabled: options.disabled ?? false,
   layout: options.layout ?? "keyboard",
   maxPitch: options.maxPitch ?? 72,
@@ -416,6 +430,16 @@ export const piano: PianoPrimitive = definePrimitive({
         hold.stop();
       }
     });
+
+    const sources = createSourceWatch(context);
+    sources.follow(
+      () => (context.options() as PianoPrimitiveOptions).activeNotesSource,
+      (activeNotes) => {
+        if (activeNotes && state().activeNotes !== activeNotes) {
+          set({ activeNotes });
+        }
+      }
+    );
 
     /** Sounds `pitch`, unless the keyboard is disabled or a listener refuses it; says whether it sounds. */
     const noteOn = (
@@ -572,6 +596,7 @@ export const piano: PianoPrimitive = definePrimitive({
           keys.delete(pitch);
         }
       },
+      watchSources: sources.watch,
     };
   },
   // A key that sounds renders nothing: it writes that it does. Left out, the pitches an app lights would render every key.
@@ -579,6 +604,7 @@ export const piano: PianoPrimitive = definePrimitive({
   name: "piano",
   options: {
     activeNotes: "value",
+    activeNotesSource: "value",
     disabled: "boolean",
     layout: "string",
     maxPitch: "number",
@@ -681,6 +707,7 @@ export const piano: PianoPrimitive = definePrimitive({
         role: "group",
         style: css({ position: "relative", "touch-action": "none" }),
       }),
+      bind: (_el, part) => part.api.watchSources(),
       on: {
         // A press anywhere on the keyboard strikes the key under the pointer, and glides.
         pointerdown: (event, { api, el }) => {
@@ -697,6 +724,8 @@ export const piano: PianoPrimitive = definePrimitive({
   }),
   state: (options: PianoPrimitiveOptions): PianoState => ({
     ...stateOf(options),
+    activeNotes:
+      options.activeNotesSource?.getSnapshot() ?? options.activeNotes ?? [],
     focused: null,
     pressed: new Set(),
   }),

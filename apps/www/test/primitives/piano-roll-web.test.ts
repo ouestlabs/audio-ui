@@ -41,10 +41,14 @@ pianoRollSuite("custom elements", async (tree: PianoRollTree) => {
     "</audio-ui-piano-roll>";
   const root = container.querySelector("audio-ui-piano-roll") as HTMLElement & {
     source?: unknown;
+    selectionSource?: unknown;
     zoomSource?: unknown;
   };
   if (tree.options.source) {
     root.source = tree.options.source;
+  }
+  if (tree.options.selectionSource) {
+    root.selectionSource = tree.options.selectionSource;
   }
   if (tree.options.zoomSource) {
     root.zoomSource = tree.options.zoomSource;

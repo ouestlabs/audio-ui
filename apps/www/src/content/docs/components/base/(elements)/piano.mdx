@@ -511,6 +511,7 @@ The keys share one tab stop. On the focused key:
 <TypeRow name={"maxPitch"} type={"number"} default={"72"}>Highest MIDI pitch, inclusive.</TypeRow>
 <TypeRow name={"pitches"} type={"number[]"}>Only these pitches get keys, instead of `minPitch`…`maxPitch`.</TypeRow>
 <TypeRow name={"activeNotes"} type={"number[]"}>Pitches lit from elsewhere, such as a MIDI input or a sequencer, on top of the keys pressed here.</TypeRow>
+<TypeRow name={"activeNotesSource"} type={"{ getSnapshot, subscribe }"}>The same pitches held outside, as an external store: the keys follow it with no render. Over `activeNotes`.</TypeRow>
 <TypeRow name={"disabled"} type={"boolean"} default={"false"}>Whether the keyboard is disabled.</TypeRow>
 <TypeRow name={"onNoteOn"} type={"(pitch: number, eventDetails) => void"}>Fires when a key is pressed or glided onto. `eventDetails.cancel()` keeps it silent.</TypeRow>
 <TypeRow name={"onNoteOff"} type={"(pitch: number, eventDetails) => void"}>Fires when a key is released, the pointer glides off it, or it loses focus while held.</TypeRow>
@@ -540,6 +541,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `layout` | `"keyboard"` or `"even"` | `"keyboard"` | Like a piano, with the black keys between the white ones, or one equal share for each key, as the rows of a piano roll are. |
 | `orientation` | `"horizontal"` or `"vertical"` | `"horizontal"` | Which way the keys run. A vertical keyboard puts the low end at the bottom. |
 | `activeNotes` | `number[]` | | Pitches lit from elsewhere, such as a MIDI input or a sequencer, on top of the keys pressed here. |
+| `activeNotesSource` | `{ getSnapshot, subscribe }` | | The same pitches held outside, as an external store: the keys follow it with no render, a property in the web adapter. Over `activeNotes`. |
 | `disabled` | `boolean` | `false` | Plays nothing. |
 | `onNoteOn` | `(pitch, details) => void` | | A key sounds. `details.cancel()` keeps it silent. |
 | `onNoteOff` | `(pitch, details) => void` | | A key is released, the pointer glides off it, or it loses focus while held. |

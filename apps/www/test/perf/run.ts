@@ -188,13 +188,13 @@ async function rehearse(stage: Stage, gesture: Gesture) {
     await page.waitForTimeout(wait);
     return page.screenshot({ clip });
   };
-  const [[first, second]] = await Promise.all([
-    // Not as far apart as the first is from the start: presses on three clips in turn would be back on the same one.
-    inTurn([GESTURE_MS / 4, GESTURE_MS / 3], look),
+  const [[first, ...others]] = await Promise.all([
+    // Three, unevenly apart: presses on three clips in turn can be back on the same one in two of them.
+    inTurn([GESTURE_MS / 4, GESTURE_MS / 8, GESTURE_MS / 5], look),
     gesture(stage),
   ]);
   const { y } = (await preview.boundingBox()) ?? {};
-  if (y !== clip?.y || (second && first?.equals(second))) {
+  if (y !== clip?.y || others.every((other) => first?.equals(other))) {
     throw new Error("the component does not take the gesture");
   }
 }

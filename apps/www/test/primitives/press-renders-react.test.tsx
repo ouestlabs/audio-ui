@@ -453,8 +453,13 @@ describe("a drag renders the part it moves", () => {
       await act(() =>
         pointer(note, "pointerdown", { clientX: 15, clientY: 25, pointerId: 1 })
       );
-      // Taken, it is selected, and its row sounds.
-      expect(rendered()).toEqual(["bar a", "grid", "lane", "note a", "row 61"]);
+      // Taken, it is selected and its row sounds: each part says so itself, with no render.
+      expect(rendered()).toEqual([]);
+      expect(note.getAttribute("aria-pressed")).toBe("true");
+      const lit = (selector: string) =>
+        container.querySelector(selector)?.hasAttribute("data-selected");
+      expect(lit('[data-note="a"]')).toBe(true);
+      expect(lit('[data-pitch="61"]')).toBe(true);
       expect(await dragTo(25)).toEqual([
         "20",
         "bar a",
