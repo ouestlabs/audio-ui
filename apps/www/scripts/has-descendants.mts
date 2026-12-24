@@ -2,12 +2,15 @@
  * Two rewrites of the selectors Tailwind compiles, each matching the same
  * elements with the same specificity, written so Chrome styles a page faster.
  *
- * `X:is(G *)`, where G holds a `:has()`, becomes `G X`, so Chrome can tell
- * what a `:has()` change touches. Tailwind's `group-has-*` variants compile to
- * the first form, and with it any node a page inserted made Chrome style every
- * element of the page again (about 60 ms on a docs page, a dozen times a
- * navigation). The context before X moves into `X:is(context *)`, so the
- * ancestors keep no order between them that the rule did not ask for.
+ * `X:is(G *)`, where G holds a `:has()` or an attribute in a `:where()`,
+ * becomes `G X`, so Chrome can tell what a change of G touches. Tailwind's
+ * `group-has-*` variants compile to the first form, and with it any node a page
+ * inserted made Chrome style every element of the page again (about 60 ms on a
+ * docs page, a dozen times a navigation). shadcn's style asks a command's item
+ * for `:where([data-selected="true"])` the same way, and with it any element
+ * whose `data-selected` changed had all it holds styled again: a clip pressed,
+ * say. The context before X moves into `X:is(context *)`, so the ancestors keep
+ * no order between them that the rule did not ask for.
  *
  * `:is(G *)` and `:is(G > *)` in a selector's first compound become `G X` and
  * `G > X`. Tailwind's `*:` and `**:` variants compile to the first form, which
@@ -16,6 +19,8 @@
  * restyle of the waveform took 42% less.
  */
 
+// What makes Chrome style all an element holds when it stands in the G of `X:is(G *)`: a `:has()`, or an attribute alone in a `:where()`.
+const WIDE = /:has\(|:where\(\[/;
 const COMBINATORS = new Set([">", "+", "~"]);
 // ` > *` or ` *` closing a selector: its subject is any child, or any descendant, of what comes before.
 const CHILD_OF_ANY = /\s*>\s*\*$/;
@@ -72,8 +77,8 @@ function closingOf(text: string, open: number): number {
   return -1;
 }
 
-/** Each `:is(G *)` at the top of a compound whose G holds a `:has()`: where it starts and ends, and G. One inside `:not()` is not at the top. */
-function hasAncestorsOf(compound: string) {
+/** Each `:is(G *)` at the top of a compound whose G is one of `WIDE`: where it starts and ends, and G. One inside `:not()` is not at the top. */
+function wideAncestorsOf(compound: string) {
   const found: { end: number; group: string; start: number }[] = [];
   for (const { char, depth, index } of structure(compound)) {
     if (!(depth === 0 && char === ":" && compound.startsWith(":is(", index))) {
@@ -84,7 +89,7 @@ function hasAncestorsOf(compound: string) {
     if (
       end !== -1 &&
       splitTop(inner, ",").length === 1 &&
-      inner.includes(":has(") &&
+      WIDE.test(inner) &&
       inner.endsWith(" *")
     ) {
       found.push({ end, group: inner.slice(0, -2).trim(), start: index });
@@ -111,7 +116,7 @@ function withContext(compound: string, before: string[]): string {
 function rewriteComplex(complex: string): string {
   const words = splitTop(complex.trim(), " ").filter(Boolean);
   for (const [index, word] of words.entries()) {
-    const found = COMBINATORS.has(word) ? [] : hasAncestorsOf(word);
+    const found = COMBINATORS.has(word) ? [] : wideAncestorsOf(word);
     // Two such ancestors in one compound have no order between them that a list of descendants could keep.
     if (found.length !== 1) {
       continue;
@@ -179,9 +184,9 @@ export function flattenAncestors(selector: string): string {
   return changed ? flattened.join(", ") : selector;
 }
 
-/** A selector list with each `X:is(G *)`, G holding a `:has()`, written as `G X`; any other selector as it was. */
+/** A selector list with each `X:is(G *)`, G holding a `:has()` or an attribute in a `:where()`, written as `G X`; any other selector as it was. */
 export function rewriteHasDescendants(selector: string): string {
-  if (!(selector.includes(":has(") && selector.includes(":is("))) {
+  if (!(selector.includes(":is(") && WIDE.test(selector))) {
     return selector;
   }
   const parts = splitTop(selector, ",");

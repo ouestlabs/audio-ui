@@ -159,6 +159,20 @@ describe("Transport, its position", () => {
     );
   });
 
+  it("keeps its state the same object through a seek, which its listeners still hear", () => {
+    const { transport: t } = transport();
+    const before = t.state();
+    let heard = 0;
+    t.subscribe(() => {
+      heard += 1;
+    });
+    t.seek(4);
+    expect(heard).toBeGreaterThan(0);
+    expect(t.state()).toBe(before);
+    t.loop(0, 8);
+    expect(t.state()).not.toBe(before);
+  });
+
   it("loops between two positions once it reaches the end", () => {
     const { later, transport: t } = transport();
     expect(t.loop("1.1", "2.1").ok).toBe(true);

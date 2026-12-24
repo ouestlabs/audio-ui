@@ -38,11 +38,11 @@ export function ModeSwitcher() {
             <span className="relative flex items-center justify-center">
               <SunIcon
                 aria-hidden="true"
-                className="absolute inset-0 m-auto scale-[0.25] opacity-0 blur-[2px] transition-[opacity,filter,scale] duration-250 ease-in-out will-change-[opacity,filter,scale] motion-reduce:transition-none dark:scale-100 dark:opacity-100 dark:blur-[0px]"
+                className="absolute inset-0 m-auto not-dark:invisible not-dark:scale-[0.25] not-dark:opacity-0 not-dark:blur-[2px] transition-[opacity,filter,scale,visibility] duration-250 ease-in-out motion-reduce:transition-none"
               />
               <MoonIcon
                 aria-hidden="true"
-                className="scale-100 opacity-100 blur-[0px] transition-[opacity,filter,scale] duration-250 ease-in-out will-change-[opacity,filter,scale] motion-reduce:transition-none dark:scale-[0.25] dark:opacity-0 dark:blur-[2px]"
+                className="transition-[opacity,filter,scale,visibility] duration-250 ease-in-out motion-reduce:transition-none dark:invisible dark:scale-[0.25] dark:opacity-0 dark:blur-[2px]"
               />
             </span>
             <span className="sr-only">Toggle theme</span>

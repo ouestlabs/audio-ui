@@ -189,12 +189,13 @@ async function play({ page, preview }: Stage) {
 async function rehearse(stage: Stage, gesture: Gesture) {
   const { page, preview } = stage;
   const clip = (await preview.boundingBox()) ?? undefined;
-  const look = async () => {
-    await page.waitForTimeout(GESTURE_MS / 4);
+  const look = async (wait: number) => {
+    await page.waitForTimeout(wait);
     return page.screenshot({ clip });
   };
   const [[first, second]] = await Promise.all([
-    inTurn(["a quarter in", "at the half"], look),
+    // Not as far apart as the first is from the start: presses on three clips in turn would be back on the same one.
+    inTurn([GESTURE_MS / 4, GESTURE_MS / 3], look),
     gesture(stage),
   ]);
   const { y } = (await preview.boundingBox()) ?? {};

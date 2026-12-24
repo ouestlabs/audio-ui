@@ -248,6 +248,42 @@ describe("the window shown", () => {
     }
   });
 
+  it("is told once for a zoom, not again for the whole pixel the browser puts its scroll on", async () => {
+    const ranges: (readonly [number, number])[] = [];
+    const view = mount(
+      timeline,
+      {
+        defaultZoom: 50,
+        duration: 16,
+        onRangeChange: (range: readonly [number, number]) => {
+          ranges.push(range);
+        },
+      },
+      '<root aria-label="Arrangement"><viewport><lane/></viewport></root>'
+    );
+    try {
+      const el = view.part("viewport") as HTMLElement;
+      Object.defineProperty(el, "clientWidth", { value: 800 });
+      el.dispatchEvent(new Event("scroll"));
+      const scrolledTo = (left: number) => {
+        el.scrollLeft = left;
+        el.dispatchEvent(new Event("scroll"));
+      };
+      ranges.length = 0;
+      view.api.setRange([3.301, 7.301]);
+      await Promise.resolve();
+      await view.settle();
+      expect(ranges).toHaveLength(1);
+      scrolledTo(660);
+      expect(ranges).toHaveLength(1);
+      // A person's own scroll is told, however short.
+      scrolledTo(659.5);
+      expect(ranges).toHaveLength(2);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("is read and set by an agent", async () => {
     const { view, zooms } = make();
     try {

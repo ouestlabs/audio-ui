@@ -117,9 +117,12 @@ describe("a clip of an arrangement", () => {
       pointer(title, "pointerdown", { pointerId: 1 });
       pointer(title, "pointerup", { pointerId: 1 });
     };
+    icons = 0;
     expect(await rendersFor("beat", press)).toEqual(["beat"]);
     expect(await rendersFor("chords", press)).toEqual(["beat", "chords"]);
     expect(await rendersFor("fill", press)).toEqual(["chords", "fill"]);
+    // No track's header with them: a press renders no row.
+    expect(icons).toBe(0);
     const start = () =>
       clip("fill").style.getPropertyValue("--timeline-offset");
     expect(start()).toBe("16");

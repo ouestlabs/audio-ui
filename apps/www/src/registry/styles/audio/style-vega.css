@@ -540,7 +540,7 @@
   }
 
   .cn-timeline-clip {
-    @apply rounded-[min(var(--radius-sm),6px)] overflow-clip bg-primary/25 data-[selected]:bg-primary/40 after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring;
+    @apply rounded-[min(var(--radius-sm),6px)] after:rounded-[min(var(--radius-sm),6px)] overflow-clip bg-primary/25 data-[selected]:bg-primary/40 after:ring-1 after:ring-primary/60 after:ring-inset data-[selected]:after:ring-2 data-[selected]:after:ring-primary has-focus-visible:after:ring-2 has-focus-visible:after:ring-ring;
   }
 
   .cn-timeline-clip-header {

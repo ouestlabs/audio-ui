@@ -943,6 +943,7 @@ export const TRACK_COLORS = [
 ] as const;
 
 export {
+  gridLines,
   Timeline,
   TimelineClip,
   TimelineClipFade,
