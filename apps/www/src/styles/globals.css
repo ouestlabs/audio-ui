@@ -253,6 +253,18 @@
   scroll-margin-block-start: 5rem;
 }
 
+/*
+ * The code, tabs and type tables of a page are drawn near the window alone:
+ * what is out of it is still weighed by Chrome in every frame of a gesture on
+ * the page's component. The margin keeps the focus rings at their edges.
+ */
+.typeset-changelog
+> :is([data-rehype-pretty-code-figure], .cn-tabs, [data-slot="type-table"]) {
+  contain-intrinsic-size: auto 300px;
+  content-visibility: auto;
+  overflow-clip-margin: 4px;
+}
+
 /* Headings even out their lines; underlines skip the tails of letters like g and y. */
 @layer base {
   :where(h1, h2, h3, h4, h5, h6) {

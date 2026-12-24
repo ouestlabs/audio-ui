@@ -16,8 +16,6 @@ export interface Scenario {
   after?: Gesture;
   /** Makes the component ready for the gesture, before it is measured. */
   before?: Gesture;
-  /** What one frame in twenty may take, in ms, when it is not yet the budget of the others. */
-  budget?: number;
   gesture: Gesture;
   name: string;
   /** Measured while the component plays: after the others, which it would disturb. */
@@ -34,9 +32,6 @@ export interface Subject {
 
 const slot = (name: string) => `[data-slot="${name}"]`;
 
-/** 30 frames a second on the slowed processor, for the gestures still over 60: https://github.com/ouestlabs/audio-ui/issues/1074. */
-const STILL_OVER_MS = 1000 / 30;
-
 const TIMELINE = slot("timeline-viewport");
 const WAVEFORM = slot("waveform-control");
 const FADER = slot("fader-thumb");
@@ -48,7 +43,7 @@ export const SUBJECTS: readonly Subject[] = [
   {
     page: "arrangement",
     scenarios: [
-      { budget: STILL_OVER_MS, gesture: pinch(TIMELINE), name: "zoom" },
+      { gesture: pinch(TIMELINE), name: "zoom" },
       {
         after: zoomBy(TIMELINE, 600),
         before: zoomBy(TIMELINE, -120),
@@ -61,14 +56,12 @@ export const SUBJECTS: readonly Subject[] = [
         name: "drag a clip",
       },
       {
-        budget: STILL_OVER_MS,
         gesture: press(slot("timeline-clip-title")),
         name: "press clips",
       },
       { gesture: drag(slot("timeline-ruler"), 160, 0), name: "scrub" },
       { gesture: watch, name: "play", playing: true },
       {
-        budget: STILL_OVER_MS,
         gesture: pinch(TIMELINE),
         name: "zoom while playing",
         playing: true,
@@ -119,7 +112,6 @@ export const SUBJECTS: readonly Subject[] = [
     scenarios: [
       { gesture: drag(slot("piano-roll-note"), 40, 24), name: "drag a note" },
       {
-        budget: STILL_OVER_MS,
         gesture: press(slot("piano-roll-note")),
         name: "press notes",
       },

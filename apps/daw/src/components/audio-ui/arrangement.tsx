@@ -181,8 +181,9 @@ import { bindGrid } from "@/lib/models/menus/grid-menu";
 import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/menus/note-bar";
 import {
   useAxisFrame,
-  useSequence,
+  useSelected,
   useTimeAxis,
+  useTimeline,
   useTransport,
   useView,
 } from "@/lib/models/react";
@@ -210,6 +211,7 @@ import { Meter } from "@/components/audio-ui/meter";
 import { ParameterField } from "@/components/audio-ui/parameter-field";
 import { PianoRollStrip } from "@/components/audio-ui/piano-roll";
 import {
+  gridLines,
   Timeline,
   TimelineClip,
   TimelineClipFade,
@@ -235,10 +237,7 @@ import {
   WaveformRegion,
   WaveformRegionHandle,
 } from "@/components/audio-ui/waveform";
-import {
-  ClipSteps,
-  PatternMenu,
-} from "@/components/audio-ui/clip-steps";
+import { ClipSteps, PatternMenu } from "@/components/audio-ui/clip-steps";
 import { NoteRoll } from "@/components/audio-ui/note-roll";
 import type { ArrangementSession } from "@/lib/arrangement-session";
 import {
@@ -429,14 +428,32 @@ function AxisTimeline({
 function GridLane({
   axis,
   ...props
-}: Omit<ComponentProps<typeof TimelineLane>, "className" | "gridStep"> & {
+}: Omit<
+  ComponentProps<typeof TimelineLane>,
+  "className" | "gridStep" | "ref"
+> & {
   axis: TimeAxis;
 }) {
-  const lines = () => axis.state().lines;
+  // It reads the axis as it renders, which changes in place.
+  "use no memo";
+
+  const lane = useRef<HTMLDivElement>(null);
+  // Written on the lane itself: a zoom that changes the grid's step renders no lane.
+  useEffect(() => {
+    const draw = () => {
+      const size = gridLines(axis.state().lines)?.backgroundSize;
+      if (lane.current && size) {
+        lane.current.style.backgroundSize = String(size);
+      }
+    };
+    draw();
+    return axis.subscribe(draw);
+  }, [axis]);
   return (
     <TimelineLane
       className="h-auto flex-1 border-b-0"
-      gridStep={useSyncExternalStore(axis.subscribe, lines, lines)}
+      gridStep={axis.state().lines}
+      ref={lane}
       {...props}
     />
   );
@@ -451,7 +468,7 @@ function TrackRow({
   on,
   automatable,
   own,
-  selection,
+  sequence,
   silent,
   track,
 }: {
@@ -467,7 +484,7 @@ function TrackRow({
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
   /** What the tracks hold of it: its name, its colour, its height and its switches, which `bindTracks` presses. */
   own: TrackState;
-  selection: readonly string[];
+  sequence: Sequence;
   /** Not heard: muted, or another is soloed. */
   silent: boolean;
   track: Track;
@@ -582,7 +599,7 @@ function TrackRow({
           clips={track.clips}
           label={own.name}
           own={own}
-          selection={selection}
+          sequence={sequence}
         />
       </GridLane>
       {folded ? null : (
@@ -632,7 +649,7 @@ const LaneClip = memo(function ClipDrawn({
   defaultFade,
   label,
   own,
-  selected,
+  sequence,
   sourceLength,
 }: {
   clip: Track["clips"][number];
@@ -640,7 +657,8 @@ const LaneClip = memo(function ClipDrawn({
   defaultFade?: number;
   label: string;
   own: TrackState;
-  selected: boolean;
+  /** Whose selection the clip reads: a press renders the clips it takes and lets go. */
+  sequence: Sequence;
   /** How far its edges reach in what it plays, when it plays it once. */
   sourceLength?: number;
 }) {
@@ -657,7 +675,7 @@ const LaneClip = memo(function ClipDrawn({
       clip={clip.id}
       defaultFade={defaultFade}
       reversed={clip.reversed}
-      selected={selected}
+      selected={useSelected(sequence, clip.id)}
       sourceLength={sourceLength}
       value={clip.value}
     >
@@ -686,13 +704,13 @@ function LaneClips({
   clips,
   label,
   own,
-  selection,
+  sequence,
 }: {
   clips: Track["clips"];
   /** The lane's name: its track's, or its take lane's. */
   label: string;
   own: TrackState;
-  selection: readonly string[];
+  sequence: Sequence;
 }) {
   const reaches = use(ClipReaches);
   const edgeFade = use(EdgeFade);
@@ -704,7 +722,7 @@ function LaneClips({
       key={clip.id}
       label={label}
       own={own}
-      selected={selection.includes(clip.id)}
+      sequence={sequence}
       sourceLength={reaches.get(clip.id)}
     />
   ));
@@ -717,7 +735,7 @@ function TakeRow({
   lane,
   on,
   owner,
-  selection,
+  sequence,
   take,
 }: {
   axis: TimeAxis;
@@ -725,7 +743,7 @@ function TakeRow({
   lane: Track;
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
   owner: TrackState;
-  selection: readonly string[];
+  sequence: Sequence;
   take: Take;
 }) {
   const label = takeLabel(owner, take);
@@ -778,7 +796,7 @@ function TakeRow({
           clips={lane.clips}
           label={label}
           own={owner}
-          selection={selection}
+          sequence={sequence}
         />
       </GridLane>
       <TimelineTrackResizeHandle aria-label={`${label} height`} />
@@ -2155,16 +2173,11 @@ export function Arrangement({
     transport,
     view,
   } = session;
-  const { selection, timeline, tracks } = useSequence(
+  const { items, timeline, tracks } = useTimeline(
     sequence,
     own,
     sources.kindOf,
     automation.steer
-  );
-  const items = useSyncExternalStore(
-    sequence.subscribe,
-    sequence.get,
-    sequence.get
   );
   const reaches = useMemo(() => reachesOf(items, sources), [items, sources]);
   // A drag carrying points onto a lane its track does not show: drawn while it goes on.
@@ -2422,7 +2435,7 @@ export function Arrangement({
                         lane={track}
                         on={on}
                         owner={owned.track}
-                        selection={selection}
+                        sequence={sequence}
                         take={owned.take}
                       />
                     ) : (
@@ -2433,7 +2446,7 @@ export function Arrangement({
                         levels={levelsOf?.(track.id)}
                         on={on}
                         own={owned.track}
-                        selection={selection}
+                        sequence={sequence}
                         // Not heard, or a take of it heard alone.
                         silent={
                           !own.heard(track.id) ||

@@ -121,6 +121,11 @@ export interface TransportState {
   punch: Punch;
 }
 
+const sameState = (one: TransportState, other: TransportState) =>
+  (Object.keys(one) as (keyof TransportState)[]).every(
+    (key) => one[key] === other[key]
+  );
+
 export interface Transport {
   readonly agent: AgentFace;
   /** Switches the automation arm, which makes a control moved while recording write its lane: `on` given, or the other way round. */
@@ -373,7 +378,9 @@ export function createTransport(
 
   const emit = (origin: ChangeOrigin, reason: string) => {
     const previous = state;
-    state = stateNow();
+    const next = stateNow();
+    // The same object while nothing in it changed, as for a seek: a view that reads it renders for what it shows alone.
+    state = sameState(previous, next) ? previous : next;
     const change = {
       previous,
       reason: origin.reason ?? reason,
