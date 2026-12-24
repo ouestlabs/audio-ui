@@ -205,7 +205,11 @@ async function sweep(own: string) {
   ) {
     return;
   }
-  const root = await navigator.storage.getDirectory();
+  // The types a project of Next.js has say nothing of the names in a folder (`dom.asynciterable`).
+  const root =
+    (await navigator.storage.getDirectory()) as FileSystemDirectoryHandle & {
+      keys: () => AsyncIterable<string>;
+    };
   const left: string[] = [];
   for await (const name of root.keys()) {
     if (name.startsWith(STEPS) && name !== own) {
@@ -457,7 +461,7 @@ export interface Kept {
 export function createKept(
   { default: audio, idOf, keysOf, onto, prefix }: AudioModule,
   wait: Wait,
-  workers?: StageWorkers
+  workers?: Pick<StageWorkers, "make">
 ): Kept {
   const recent = audio.store({ max: RECENT });
   const costly = audio.store({ max: COSTLY });

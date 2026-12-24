@@ -57,7 +57,10 @@ export function bindAutomationControls(
       return;
     }
     event.preventDefault();
-    value.focus({ focusVisible: false, preventScroll: true });
+    value.focus({
+      focusVisible: false,
+      preventScroll: true,
+    } as FocusOptions);
     const from = positionOfNumber(lane.parameter, playing(lane));
     const origin = {
       source: event.pointerType === "touch" ? "touch" : "mouse",

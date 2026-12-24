@@ -88,7 +88,8 @@ jobs:
         run: bun test
 
   # Vite apps of each framework, the components added by the CLI from this
-  # registry, then vue-tsc, svelte-check, tsc and Vite's build. Not required:
+  # registry, then vue-tsc, svelte-check, tsc and Vite's build. A project of
+  # Next.js with the whole registry, built, then heard in Chrome. Not required:
   # it installs from npm.
   consumers:
     name: Consumers
@@ -115,6 +116,6 @@ jobs:
         working-directory: packages/cli
         run: bun run build:pkg
 
-      - name: Vue, Svelte and React apps
+      - name: Vue, Svelte, React and Next.js apps
         working-directory: packages/cli
         run: bun run test:consumers

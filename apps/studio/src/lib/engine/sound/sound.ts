@@ -69,8 +69,37 @@ interface ScriptMade extends Omit<Made, "slow"> {
   readonly slow?: SoundOutput["slow"];
 }
 
-/** audio.js, and what each step of the chains it made at their last runs, kept (`engine.ts`): loaded by the first sound made, of which this module holds the types alone, since the Workers load it too. */
-const loadEngine = (): Promise<Engine> => import("./engine");
+/**
+ * A Worker of `stage-maker.ts`, whose file the bundler makes: for Turbopack and
+ * webpack (Next.js), which write a module's address as its file's on the disk
+ * it was built on, where a page imports nothing. They work out an address
+ * written in two parts. Vite does not, and so leaves alone a Worker it has no
+ * use for and could not build.
+ */
+const bundledWorker = () =>
+  new Worker(new URL("./stage".concat("-maker"), import.meta.url), {
+    type: "module",
+  });
+
+/**
+ * audio.js, and what each step of the chains it made at their last runs, kept
+ * (`engine.ts`): loaded by the first sound made, of which this module holds the
+ * types alone, since the Workers load it too. Next.js also builds a page for
+ * its server, where no sound is made: Turbopack reads `typeof window` as it
+ * builds, and leaves the engine out, with the half of audio.js meant for Node.
+ */
+const loadEngine = (): Promise<Engine> =>
+  typeof window === "undefined"
+    ? import(/* turbopackIgnore: true */ "./engine")
+    : import("./engine").then((engine) => {
+        if (
+          import.meta.url.startsWith("file:") &&
+          location.protocol !== "file:"
+        ) {
+          engine.startWith(bundledWorker);
+        }
+        return engine;
+      });
 
 /**
  * audio.js, loaded the first time a sound is made, with its generators, which

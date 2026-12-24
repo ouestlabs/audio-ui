@@ -645,6 +645,7 @@
     "lib/engine/sound/kept.ts",
     "lib/engine/sound/script.ts",
     "lib/engine/sound/sound.ts",
+    "lib/engine/sound/stage-maker.ts",
     "lib/engine/sound/stage-worker.ts",
     "lib/engine/sound/threads.ts"
   ],

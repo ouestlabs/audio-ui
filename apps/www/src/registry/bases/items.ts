@@ -273,6 +273,7 @@ export function libModuleItems(): RegistryItem[] {
           // A module in pieces is its index: each piece brings what it imports.
           dependencies: spec.pieces ? [] : packages(spec.dependencies),
           description: spec.description,
+          docs: spec.docs,
           files: spec.files
             .filter((file) => !pieces.includes(file))
             .map(fileItem),

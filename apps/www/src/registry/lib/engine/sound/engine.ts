@@ -115,6 +115,9 @@ audio.import = imported;
 
 const workers = createStageWorkers(import.meta.url);
 
+/** Has the Workers that make the long steps started another way: `sound.ts` says how, where the page's bundler makes their file. Said here, in a module they load themselves, Turbopack would never be done building it. */
+export const { startWith } = workers;
+
 /** What each step of the chains made at their last runs, kept. */
 export const kept = createKept(audioModule, threads.wait, {
   // A Worker's audio.js is as this module sets it up: a page that sets up its own otherwise, to load another package or to start workers of its own, makes its steps itself.

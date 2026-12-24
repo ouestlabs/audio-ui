@@ -8,7 +8,7 @@ The registry is built on the ui-sdk base: the `style` of `components.json` is `u
 
 ## The engine
 
-The audio logic (devices, musical time, analysis, pitch, MIDI, files, playback) is the engine, one registry item per module, installed to `lib/engine/<module>/` and imported from there: `npx shadcn@latest add @audio-ui/engine-time`, then `import { syncedSeconds } from "@/lib/engine/time"`. A component that needs a module installs it with itself.
+The audio logic (devices, musical time, analysis, pitch, MIDI, files, playback) is the engine, one registry item per module, installed to `lib/engine/<module>/` and imported from there: `npx shadcn@latest add @audio-ui/engine-time`, then `import { syncedSeconds } from "@/lib/engine/time"`. A component that needs a module installs it with itself. In a Next.js project, `engine-sound`, which the audio editor installs, takes a line of `next.config.ts`: [Next.js](https://www.audio-ui.dev/docs/engine/sound#nextjs).
 
 ## Headless primitives only
 

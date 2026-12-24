@@ -16,10 +16,11 @@
  * studio imports go again.
  *
  * Once the fix is deployed, `bunx shadcn@latest add @audio-ui/<name>` from
- * production must write the same files.
+ * production must write the same files, some with a `"use client"` on top.
  */
+import { serveRegistry } from "../../../scripts/registry-server";
+
 const PORT = 4100;
-const ROOT = `${import.meta.dir}/../../www/public`;
 const CONFIG = `${import.meta.dir}/../components.json`;
 const MANIFEST = `${import.meta.dir}/../package.json`;
 const UI = `${import.meta.dir}/../src/components/ui`;
@@ -31,15 +32,7 @@ if (names.length === 0) {
   process.exit(1);
 }
 
-const server = Bun.serve({
-  fetch: async (request) => {
-    const file = Bun.file(`${ROOT}${new URL(request.url).pathname}`);
-    return (await file.exists())
-      ? new Response(file)
-      : new Response("Not found", { status: 404 });
-  },
-  port: PORT,
-});
+const server = serveRegistry({ port: PORT });
 /** The ui-sdk packages of the app and their versions. */
 async function sdkVersions(): Promise<Record<string, string>> {
   const { dependencies } = await Bun.file(MANIFEST).json();

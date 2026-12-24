@@ -1749,13 +1749,11 @@ export default function BlockStepSequencer() {
   // What the agent strikes said to a screen reader, the pads struck together at once.
   useEffect(() => sayNotes(pads), [pads]);
   useEffect(() => followRows(sound, kit), [kit, sound]);
-  useEffect(
-    () =>
-      followChoice(chosen, (id) => {
-        sound.meter(id);
-      }),
-    [chosen, sound]
-  );
+  useEffect(() => {
+    const measure = () => sound.meter(String(chosen.get()));
+    measure();
+    return chosen.subscribe(measure);
+  }, [chosen, sound]);
   useEffect(
     () => playPattern(sound, { pattern, swing, transport }),
     [pattern, sound, swing, transport]

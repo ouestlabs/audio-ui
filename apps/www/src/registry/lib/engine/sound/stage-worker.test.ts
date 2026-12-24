@@ -39,6 +39,10 @@ const made: Rendered = {
   sampleRate: RATE,
   stats: undefined,
 };
+/** A second of a tone. */
+const tone = Float32Array.from({ length: RATE }, (_, index) =>
+  Math.sin(index / 4)
+);
 /** How many times a tone goes up through zero: twice as many an octave up. */
 const crossingsOf = (samples: Float32Array) =>
   samples.filter(
@@ -49,15 +53,15 @@ const take = () => Promise.resolve(stage());
 /** Past what is under way that waits for nothing. */
 const settled = () => new Promise((resolve) => setImmediate(resolve));
 
-/** Workers that answer as they are told to, each saying at its start whether the engine serves from it. */
-const fakes = (serves = true) => {
+/** Starts Workers that answer as they are told to, each saying at its start whether the engine serves from it. */
+const fakeStarts = (serves = true) => {
   const started: FakeWorker[] = [];
-  const workers = createStageWorkers("engine.js", () => {
+  const start = () => {
     const worker = new FakeWorker();
     started.push(worker);
     setImmediate(() => worker.says({ started: serves }));
     return worker as unknown as Worker;
-  });
+  };
   /** Till the `index`-th Worker is sent its `count`-th stage. */
   const sent = async (index: number, count = 1): Promise<FakeWorker> => {
     const worker = started[index];
@@ -67,7 +71,13 @@ const fakes = (serves = true) => {
     await settled();
     return sent(index, count);
   };
-  return { sent, started, workers };
+  return { sent, start, started };
+};
+
+/** `createStageWorkers` over them, started from the engine's address. */
+const fakes = (serves = true) => {
+  const starts = fakeStarts(serves);
+  return { ...starts, workers: createStageWorkers("engine.js", starts.start) };
 };
 
 const imports = new Bun.Transpiler({ loader: "ts" });
@@ -164,6 +174,37 @@ describe("createStageWorkers", () => {
     expect(await workers.make(take, waited)).toBeUndefined();
   });
 
+  test("starts them as the page's bundler does once it is given how, and none from the engine's address", async () => {
+    const { started, workers } = fakes();
+    const bundled = fakeStarts();
+    workers.startWith(bundled.start);
+    const making = workers.make(take, waited);
+    (await bundled.sent(0)).says({ made });
+    expect(await making).toBe(made);
+    expect(started).toEqual([]);
+  });
+
+  test("makes a stage in the Worker whose file a bundler makes", async () => {
+    const workers = createStageWorkers("nowhere.js");
+    workers.startWith(
+      () =>
+        new Worker(new URL("./stage-maker.ts", import.meta.url), {
+          type: "module",
+        })
+    );
+    const output = await workers.make(
+      () =>
+        Promise.resolve({
+          ...stage(),
+          channels: [tone.slice()],
+          edits: [["pitch-shift", { semitones: 12 }]],
+        }),
+      waited
+    );
+    const [shifted = new Float32Array()] = output?.channels ?? [];
+    expect(crossingsOf(shifted) / crossingsOf(tone)).toBeCloseTo(2, 1);
+  });
+
   test("leaves a stage that fails to the page, its Worker let go of, and makes the next in another", async () => {
     const { sent, started, workers } = fakes();
     const failed = workers.make(take, waited);
@@ -233,6 +274,10 @@ Object.assign(globalThis, { measureTruePeak, renderScript });`
     ]);
     await build({ configFile: false, logLevel: "error", root: folder });
     const [engine] = new Bun.Glob("dist/assets/engine-*.js").scanSync(folder);
+    // Vite gives a module its real address: it has no file to make for a Worker (`bundledWorker`, in `sound.ts`).
+    expect([
+      ...new Bun.Glob("dist/assets/stage-maker*").scanSync(folder),
+    ]).toEqual([]);
     const { make } = createStageWorkers(
       `file://${folder}/${engine}`,
       (from) =>
@@ -243,9 +288,6 @@ Object.assign(globalThis, { measureTruePeak, renderScript });`
           ),
           { type: "module" }
         )
-    );
-    const tone = Float32Array.from({ length: RATE }, (_, index) =>
-      Math.sin(index / 4)
     );
     // Its family is loaded as the stage asks for it.
     const output = await make(
