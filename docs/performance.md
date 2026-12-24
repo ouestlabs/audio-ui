@@ -80,6 +80,12 @@ A primitive that holds many things with a controller each (the timeline's clips)
 
 **`X:is(G *)` with an attribute in a `:where()` or a `:has()` in G** restyles all G holds. The site's build writes it `G X` (`apps/www/scripts/has-descendants.mts`), shadcn's style sheets included.
 
+**A `:has()` says first what it is asked of.** Chrome asks `.group > :has(…)` of every element of the page, and marks each: from then on, a press or a focus styles them all again. `:is(.group > *):has(…)`, or a class on the element, is asked of the group's children alone. The site's build writes the first form as the second.
+
+**No attribute asked for a part under it.** After `[data-selected] [data-slot=label]`, every part with a `data-slot` under whatever is selected is styled again. Set a custom property on the element that has the attribute, when little is under it, and read it in the part.
+
+**An observer of the page reads what was added**, not the document: an editor adds and removes parts at every frame of a zoom.
+
 **What is around the component counts too.** Chrome compares each layer of a gesture with every scroller, effect and SVG of the page, out of view ones too: a page's long blocks have `content-visibility: auto`, and an icon at rest has no `filter`, `scale` nor `will-change`.
 
 **`contain` what is laid out apart**, so a readout that changes its text does not lay out the panel.

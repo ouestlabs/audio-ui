@@ -49,3 +49,22 @@ test("the page is not laid out again when no menu has to change", async () => {
   expect(layout).not.toHaveBeenCalled();
   layout.mockRestore();
 });
+
+test("the page is not read again for an element that is no menu, and is for one that holds a menu", async () => {
+  render(<Site color="inverted" />);
+  await frame();
+  const read = spyOn(document, "querySelectorAll");
+  document.body.appendChild(document.createElement("div"));
+  await frame();
+  await frame();
+  expect(read).not.toHaveBeenCalled();
+  read.mockRestore();
+  const portal = document.createElement("div");
+  const menu = document.createElement("div");
+  menu.className = "cn-menu-target";
+  portal.appendChild(menu);
+  document.body.appendChild(portal);
+  await frame();
+  await frame();
+  expect(menu.classList.contains("dark")).toBe(true);
+});

@@ -1,5 +1,5 @@
 /**
- * Two rewrites of the selectors Tailwind compiles, each matching the same
+ * Three rewrites of the selectors Tailwind compiles, each matching the same
  * elements with the same specificity, written so Chrome styles a page faster.
  *
  * `X:is(G *)`, where G holds a `:has()` or an attribute in a `:where()`,
@@ -17,11 +17,21 @@
  * Chrome matches on every element by walking up its ancestors, where it skips
  * the second at once when no ancestor can match: on the audio editor, the
  * restyle of the waveform took 42% less.
+ *
+ * `G > :has(…)`, whose `:has()` nothing narrows but its parent, becomes
+ * `:is(G > *):has(…)`. Chrome reads a compound before the ancestors it asks
+ * for, so the first form asks the `:has()` of every element of the page and
+ * marks each: from then on, a change any `:has()` could see styles them all
+ * again. shadcn's button group asks its last child so, and a note pressed on
+ * the piano roll had every key and every row styled again.
  */
 
 // What makes Chrome style all an element holds when it stands in the G of `X:is(G *)`: a `:has()`, or an attribute alone in a `:where()`.
 const WIDE = /:has\(|:where\(\[/;
 const COMBINATORS = new Set([">", "+", "~"]);
+// A `:has()`, or a `:not()` that holds one first.
+const HAS = /^:(?:not\(:)?has\(/;
+const NAME = /[a-z]/i;
 // ` > *` or ` *` closing a selector: its subject is any child, or any descendant, of what comes before.
 const CHILD_OF_ANY = /\s*>\s*\*$/;
 const DESCENDANT_OF_ANY = /(?<![>+~\s])\s+\*$/;
@@ -197,12 +207,89 @@ export function rewriteHasDescendants(selector: string): string {
   return changed ? rewritten.join(", ") : selector;
 }
 
-/** The PostCSS plugin that applies `rewriteHasDescendants`, then `flattenAncestors`, to every rule. */
+/** Where the first `:has()` at the top of `compound` starts, when no class, id or element name before it narrows the elements it is asked of; or -1. */
+function wideHasOf(compound: string): number {
+  for (const { char, depth, index } of structure(compound)) {
+    if (depth > 0) {
+      continue;
+    }
+    if (HAS.test(compound.slice(index))) {
+      return index;
+    }
+    if (char === "." || char === "#" || (index === 0 && NAME.test(char))) {
+      return -1;
+    }
+    // `:where(.g)` and `:is(.a > *)` narrow too.
+    if (
+      char === "(" &&
+      compound.slice(index, closingOf(compound, index)).includes(".")
+    ) {
+      return -1;
+    }
+  }
+  return -1;
+}
+
+/** Whether a selector asks for classes and element names alone: a change of an attribute or a state touches none of it. */
+const isPlain = (selector: string) =>
+  [...structure(selector)].every(({ char }) => !"[:".includes(char));
+
+/** A complex selector with a space on each side of its combinators: a build's minifier takes them off. */
+const spacedOut = (complex: string) =>
+  [...structure(complex)].reduceRight(
+    (text, { char, depth, index }) =>
+      depth === 0 && COMBINATORS.has(char)
+        ? `${text.slice(0, index)} ${char} ${text.slice(index + 1)}`
+        : text,
+    complex
+  );
+
+/** One complex selector, with the parent of a compound that asks a `:has()` of any element asked first. */
+function askParentFirst(complex: string): string {
+  const words = splitTop(spacedOut(complex), " ").filter(Boolean);
+  const [only = ""] = words;
+  // A list that nesting left in one `:is()`: each of its selectors on its own.
+  if (words.length === 1 && only.startsWith(":is(")) {
+    const end = closingOf(only, 3);
+    const inner = splitTop(only.slice(4, end), ",").map(askParentFirst);
+    return `:is(${inner.join(", ")})${only.slice(end + 1)}`;
+  }
+  for (const [index, word] of words.entries()) {
+    const at = COMBINATORS.has(word) ? -1 : wideHasOf(word);
+    const group = words.slice(0, index - 1).join(" ");
+    if (at === -1 || words[index - 1] !== ">" || !(group && isPlain(group))) {
+      continue;
+    }
+    return [
+      `${word.slice(0, at)}:is(${group} > *)${word.slice(at)}`,
+      ...words.slice(index + 1),
+    ].join(" ");
+  }
+  return complex.trim();
+}
+
+/** A selector list with each `G > :has(…)`, G of classes alone, written as `:is(G > *):has(…)`; any other selector as it was. */
+export function askParentsFirst(selector: string): string {
+  if (!(selector.includes(":has(") && selector.includes(">"))) {
+    return selector;
+  }
+  const parts = splitTop(selector, ",");
+  const rewritten = parts.map(askParentFirst);
+  const changed = rewritten.some(
+    (part, index) =>
+      part.replaceAll(/\s/g, "") !== (parts[index] ?? "").replaceAll(/\s/g, "")
+  );
+  return changed ? rewritten.join(", ") : selector;
+}
+
+/** The PostCSS plugin that applies `rewriteHasDescendants`, `flattenAncestors`, then `askParentsFirst`, to every rule. */
 export function hasDescendants() {
   return {
     postcssPlugin: "has-descendants",
     Rule(rule: { selector: string }) {
-      const next = flattenAncestors(rewriteHasDescendants(rule.selector));
+      const next = askParentsFirst(
+        flattenAncestors(rewriteHasDescendants(rule.selector))
+      );
       if (next !== rule.selector) {
         rule.selector = next;
       }

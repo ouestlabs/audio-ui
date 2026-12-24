@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  askParentsFirst,
   flattenAncestors,
   hasDescendants,
   rewriteHasDescendants,
@@ -143,10 +144,64 @@ describe("an ancestor asked for through :is(G *) or :is(G > *) in a selector's f
   });
 });
 
-test("the plugin applies both rewrites", () => {
+describe("a :has() that nothing narrows but its parent", () => {
+  test("has its parent asked first, as shadcn's trace and Tailwind's *:has variants need", () => {
+    expect(
+      askParentsFirst(
+        '.style-nova .cn-trace > :has( > [data-slot="trace-line"]):focus-visible'
+      )
+    ).toBe(
+      ':is(.style-nova .cn-trace > *):has( > [data-slot="trace-line"]):focus-visible'
+    );
+    expect(askParentsFirst(".\\*\\:has-x > :has(> .x) p")).toBe(
+      ":is(.\\*\\:has-x > *):has(> .x) p"
+    );
+  });
+
+  test("is found in a :not(), after attributes, in the :is() of a list nesting left", () => {
+    expect(
+      askParentsFirst(
+        ":is(.s .row > [data-slot]:not([data-a]):not(:has(~ [data-slot])), .s .col > [data-slot]:not(:has(~ [data-slot])))"
+      )
+    ).toBe(
+      ":is([data-slot]:not([data-a]):is(.s .row > *):not(:has(~ [data-slot])), [data-slot]:is(.s .col > *):not(:has(~ [data-slot])))"
+    );
+  });
+
+  test("is found without its spaces, as a build's minifier writes it", () => {
+    expect(
+      askParentsFirst(
+        ":is(.s .row>[data-slot]:not([data-a]):not(:has(~[data-slot])),.s .col>[data-slot]:not(:has(~[data-slot])))"
+      )
+    ).toBe(
+      ":is([data-slot]:not([data-a]):is(.s .row > *):not(:has(~[data-slot])), [data-slot]:is(.s .col > *):not(:has(~[data-slot])))"
+    );
+    expect(askParentsFirst(".a>.b:has(>i)")).toBe(".a>.b:has(>i)");
+  });
+
+  test("is left alone when the element is narrowed already, or the parent's state counts", () => {
+    for (const selector of [
+      ".a > .b:has(> i)",
+      ".a > div:has(> i)",
+      ".a > :where(.g):has(> i)",
+      ":is(.a > *):has(> i)",
+      ".a .b:has(> i)",
+      ".a[data-open] > :has(> i)",
+      ".a:hover > :has(> i)",
+      ".a:has(> i) > b",
+    ]) {
+      expect(askParentsFirst(selector)).toBe(selector);
+    }
+  });
+});
+
+test("the plugin applies each rewrite", () => {
   const rule = {
-    selector: ":is(.\\*\\:size-4 > *), .u:is(:where(.g):has(x) *)",
+    selector:
+      ":is(.\\*\\:size-4 > *), .u:is(:where(.g):has(x) *), :is(.p > *):has(i)",
   };
   hasDescendants().Rule(rule);
-  expect(rule.selector).toBe(".\\*\\:size-4 > *, :where(.g):has(x) .u");
+  expect(rule.selector).toBe(
+    ".\\*\\:size-4 > *, :where(.g):has(x) .u, :is(.p > *):has(i)"
+  );
 });
