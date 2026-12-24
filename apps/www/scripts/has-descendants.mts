@@ -234,9 +234,19 @@ function wideHasOf(compound: string): number {
 const isPlain = (selector: string) =>
   [...structure(selector)].every(({ char }) => !"[:".includes(char));
 
+/** A complex selector with a space on each side of its combinators: a build's minifier takes them off. */
+const spacedOut = (complex: string) =>
+  [...structure(complex)].reduceRight(
+    (text, { char, depth, index }) =>
+      depth === 0 && COMBINATORS.has(char)
+        ? `${text.slice(0, index)} ${char} ${text.slice(index + 1)}`
+        : text,
+    complex
+  );
+
 /** One complex selector, with the parent of a compound that asks a `:has()` of any element asked first. */
 function askParentFirst(complex: string): string {
-  const words = splitTop(complex.trim(), " ").filter(Boolean);
+  const words = splitTop(spacedOut(complex), " ").filter(Boolean);
   const [only = ""] = words;
   // A list that nesting left in one `:is()`: each of its selectors on its own.
   if (words.length === 1 && only.startsWith(":is(")) {

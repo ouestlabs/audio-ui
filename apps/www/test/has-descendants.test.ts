@@ -168,6 +168,17 @@ describe("a :has() that nothing narrows but its parent", () => {
     );
   });
 
+  test("is found without its spaces, as a build's minifier writes it", () => {
+    expect(
+      askParentsFirst(
+        ":is(.s .row>[data-slot]:not([data-a]):not(:has(~[data-slot])),.s .col>[data-slot]:not(:has(~[data-slot])))"
+      )
+    ).toBe(
+      ":is([data-slot]:not([data-a]):is(.s .row > *):not(:has(~[data-slot])), [data-slot]:is(.s .col > *):not(:has(~[data-slot])))"
+    );
+    expect(askParentsFirst(".a>.b:has(>i)")).toBe(".a>.b:has(>i)");
+  });
+
   test("is left alone when the element is narrowed already, or the parent's state counts", () => {
     for (const selector of [
       ".a > .b:has(> i)",
