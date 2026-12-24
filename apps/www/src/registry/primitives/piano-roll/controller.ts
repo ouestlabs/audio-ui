@@ -683,9 +683,28 @@ export function createPianoRollController(
   let nextId = 0;
 
   const listeners = new Set<() => void>();
+  /** Whether what changes is held back, to be told at once: `"changed"` when something did. */
+  let holding: "changed" | "no" | "yes" = "no";
   const notify = () => {
+    if (holding !== "no") {
+      holding = "changed";
+      return;
+    }
     for (const listener of listeners) {
       listener();
+    }
+  };
+  /** Makes several changes that are told once, when the last is made. */
+  const atOnce = (make: () => void) => {
+    holding = "yes";
+    try {
+      make();
+    } finally {
+      const changed = (holding as string) === "changed";
+      holding = "no";
+      if (changed) {
+        notify();
+      }
     }
   };
 
@@ -761,8 +780,18 @@ export function createPianoRollController(
     return noteMap;
   };
 
-  const activeSet = (): ReadonlySet<number> =>
-    new Set([...sounding, ...(options.activePitches ?? [])]);
+  let activeHeld: ReadonlySet<number> = new Set();
+  /** The pitches sounding: the same set while they are the same. */
+  const activeSet = (): ReadonlySet<number> => {
+    const active = new Set([...sounding, ...(options.activePitches ?? [])]);
+    if (
+      active.size !== activeHeld.size ||
+      [...active].some((pitch) => !activeHeld.has(pitch))
+    ) {
+      activeHeld = active;
+    }
+    return activeHeld;
+  };
 
   let snapshot: PianoRollSnapshot | null = null;
   const getSnapshot = (): PianoRollSnapshot => {
@@ -788,8 +817,7 @@ export function createPianoRollController(
       snapshot.bounds.minLength === limits.minLength &&
       snapshot.bounds.minPitch === limits.minPitch &&
       snapshot.bounds.maxPitch === limits.maxPitch &&
-      snapshot.active.size === active.size &&
-      [...active].every((pitch) => snapshot?.active.has(pitch))
+      snapshot.active === active
     ) {
       return snapshot;
     }
@@ -1612,7 +1640,9 @@ export function createPianoRollController(
     }
   };
 
-  const endNote = (event: PointerEvent) => {
+  const endNote = (event: PointerEvent) => atOnce(() => letNoteGo(event));
+
+  const letNoteGo = (event: PointerEvent) => {
     const current = gesture;
     if (current?.kind !== "note") {
       return;
@@ -1673,8 +1703,6 @@ export function createPianoRollController(
       return;
     }
     element.setPointerCapture?.(event.pointerId);
-    editing = true;
-    notify();
     const rows = rowsFor(displayed());
     const current: Extract<RollGesture, { kind: "note" }> = {
       anchor,
@@ -1696,8 +1724,12 @@ export function createPianoRollController(
       startX: event.clientX,
       startY: event.clientY,
     };
-    gesture = current;
-    audition(current, anchor.pitch, event, anchor.velocity ?? 1);
+    atOnce(() => {
+      editing = true;
+      gesture = current;
+      notify();
+      audition(current, anchor.pitch, event, anchor.velocity ?? 1);
+    });
     follow(element, event, moveNote, endNote);
   };
 

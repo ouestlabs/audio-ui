@@ -112,7 +112,7 @@ const linesStyle = $derived.by(() => {
       state
     )}
       <Piano.Root
-        activeNotes={state.active}
+        activeNotesSource={state.activeSource}
         layout="even"
         onNoteOff={state.keyOff}
         onNoteOn={state.keyOn}

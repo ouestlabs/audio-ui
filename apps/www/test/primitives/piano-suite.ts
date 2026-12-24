@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { pitchName } from "@/registry/primitives/pitch";
+import { createSource } from "@/registry/primitives/primitive";
 import { key, mockRect, pointer } from "./helpers.ts";
 
 /**
@@ -269,6 +270,19 @@ export function pianoSuite(framework: string, mount: MountPiano) {
       expect(
         p.keys().map((each) => each.hasAttribute("data-selected"))
       ).toEqual([false, true, false]);
+      p.unmount();
+    });
+
+    test("notes lit from a source are active, and its changes need no render", async () => {
+      const lit = createSource<readonly number[]>([61]);
+      const p = await render(mount, { activeNotesSource: lit });
+      const active = () =>
+        p.keys().map((each) => each.hasAttribute("data-selected"));
+      expect(active()).toEqual([false, true, false]);
+      await p.act(() => lit.set([60, 62]));
+      expect(active()).toEqual([true, false, true]);
+      await p.act(() => lit.set([]));
+      expect(active()).toEqual([false, false, false]);
       p.unmount();
     });
 
