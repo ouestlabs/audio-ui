@@ -66,6 +66,8 @@ A primitive that holds many things with a controller each (the timeline's clips)
 
 **A change is told once.** Every listener of a store reads it again at each `set`: two keys that change together go in one, and a key that did not change is left out.
 
+**What can wait a frame does.** The frame a wheel zooms in has the lanes to lay out, and the next has little to do: the clips' canvases, stretched with them meanwhile, are drawn in that one, and at once only where a blank would show (`clip-content.ts`).
+
 **One write a frame**, in `requestAnimationFrame`, by transform where the thing only moves.
 
 ## In what is drawn

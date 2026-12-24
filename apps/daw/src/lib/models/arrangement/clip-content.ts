@@ -378,8 +378,21 @@ export function bindClipContent(
       : { blank: past < 0, element, next, shown, turn: held.turn };
   };
 
-  /** Draws the clips that wait, those with a blank in view first, then those drawn the longest ago, as many as the frame has room for. */
+  /** Whether the view moved since the last frame, and whether that frame left its clips to this one. */
+  let moved = false;
+  let deferred = false;
+  /** Draws the clips that wait, those with a blank in view first, then those drawn the longest ago, as many as the frame has room for. The frame a zoom moved them in has the timeline to lay out: they are drawn in the next, unless one shows a blank. */
   const drawWaiting = (waiting: Waiting[]) => {
+    deferred =
+      moved &&
+      !deferred &&
+      waiting.length > 0 &&
+      !waiting.some((each) => each.blank);
+    moved = false;
+    if (deferred) {
+      paintSoon();
+      return;
+    }
     waiting.sort(
       (a, b) => Number(b.blank) - Number(a.blank) || a.turn - b.turn
     );
@@ -463,7 +476,10 @@ export function bindClipContent(
         );
       }
     }),
-    view.subscribe(paintSoon),
+    view.subscribe(() => {
+      moved = true;
+      paintSoon();
+    }),
     tracks?.subscribe(paintSoon),
     watchRows(root, paintSoon),
   ];
