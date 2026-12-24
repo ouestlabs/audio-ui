@@ -1,5 +1,17 @@
 import * as React from "react";
 
+const MENUS = ".cn-menu-target, [data-menu-translucent]";
+
+/** Whether the page gained a menu. Read from what was added alone: an editor adds and removes its parts at every frame of a zoom. */
+const gainsMenu = (changes: MutationRecord[]) =>
+  changes.some(({ addedNodes }) =>
+    [...addedNodes].some(
+      (node) =>
+        node instanceof Element &&
+        (node.matches(MENUS) || node.querySelector(MENUS) !== null)
+    )
+  );
+
 /** Whether a menu does not wear the Menu choice yet. */
 function needsMenuColor(
   element: HTMLElement,
@@ -55,12 +67,9 @@ export function useMenuColor(menuColor: string | null | undefined) {
     let frameId = 0;
 
     const updateMenuElements = () => {
-      // Only the menus to change: this runs each time the page gains an
-      // element, and the reflow below lays the whole page out.
+      // Only the menus to change: the reflow below lays the whole page out.
       const changing = [
-        ...document.querySelectorAll<HTMLElement>(
-          ".cn-menu-target, [data-menu-translucent]"
-        ),
+        ...document.querySelectorAll<HTMLElement>(MENUS),
       ].filter((element) =>
         needsMenuColor(element, isInvertedMenu, isTranslucentMenu)
       );
@@ -99,8 +108,10 @@ export function useMenuColor(menuColor: string | null | undefined) {
     scheduleMenuUpdate();
 
     // Watch for new menu elements being added to the DOM.
-    const observer = new MutationObserver(() => {
-      scheduleMenuUpdate();
+    const observer = new MutationObserver((changes) => {
+      if (gainsMenu(changes)) {
+        scheduleMenuUpdate();
+      }
     });
 
     observer.observe(document.body, {

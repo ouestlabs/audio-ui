@@ -80,6 +80,8 @@ const POSTHOG_OPTIONS: Partial<PostHogConfig> = {
       DEMOS,
     ],
   },
+  // Nor is a press in a demo a click that did nothing.
+  capture_dead_clicks: { css_selector_ignorelist: [DEMOS] },
   capture_exceptions: true,
   defaults: "2026-01-30",
   // A drum pad is there to be hit fast: that is playing, not a rage click.
