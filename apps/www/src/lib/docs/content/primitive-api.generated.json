@@ -1741,6 +1741,12 @@
         "type": "TimelineWindow"
       },
       {
+        "description": "The names of the clips selected, held outside: a change is told to the clips it takes and lets go, and no other part. A press goes to `onClipSelectedChange`. Under a clip's own `selected`.",
+        "name": "selectedClipsSource",
+        "optional": true,
+        "type": "SelectedClipsSource"
+      },
+      {
         "default": "{ beatsPerBar: 4, beatUnit: 4 }",
         "description": "The bar the ruler counts in from the start.",
         "name": "signature",
