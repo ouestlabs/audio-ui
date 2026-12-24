@@ -19,7 +19,8 @@ const loadHome = createServerFn({ method: "GET" }).handler(() =>
   getHomeIndex()
 );
 
-const title = "audio/ui: the Audio UI Component Library for React";
+const title =
+  "audio/ui: Audio UI Components for React, Vue, Svelte and the Web";
 
 export const Route = createFileRoute("/_site/")({
   // Its audio editor is the registry's, for every framework: each choice of the customizer shows on it. The title and the editor fill the frame, so its fade at the foot waits for a scroll.
