@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { polylinePoints } from "@/registry/primitives/envelope/geometry";
-import { key, mockRect, pointer } from "./helpers.ts";
+import { key, mockRect, onPageIn, pointer } from "./helpers.ts";
 
 /**
  * One suite for the envelope in every framework: it writes no markup of its
@@ -119,6 +119,23 @@ const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 export function envelopeSuite(framework: string, mount: MountEnvelope) {
   describe(`the envelope in ${framework}`, () => {
+    test("says its points in the page's language, or in the one it is given", async () => {
+      await onPageIn("fr", async () => {
+        const page = await render(mount, { locale: undefined });
+        await page.act(() => undefined);
+        expect(page.points()[1]?.getAttribute("aria-valuetext")).toContain(
+          "0,5"
+        );
+        page.unmount();
+        const own = await render(mount);
+        await own.act(() => undefined);
+        expect(own.points()[1]?.getAttribute("aria-valuetext")).toContain(
+          "0.5"
+        );
+        own.unmount();
+      });
+    });
+
     test("a slider for each point, with its level and its coordinates", async () => {
       const e = await render(mount);
       const points = e.points();

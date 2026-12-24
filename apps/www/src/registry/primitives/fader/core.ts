@@ -16,20 +16,17 @@ import {
   formatNumber,
   fractionOf,
   type NumberFormat,
-  parseNumber,
   scrubTo,
   stepBy,
   stepFromKey,
 } from "@ui-sdk/core/number";
 import { measuredBox } from "../measured-box";
-
-/** The pointer gesture that runs: one at a time. */
-/** Text that is a number and nothing else, read when no `parse` is given and the locale's reading fails: `2.5`, `2,5`. */
-const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
+import { bindPageLocale, localeOf, readNumber } from "../page-locale";
 
 /** The keys on the fader that type its value in the readout. */
 const EDIT_KEYS = new Set(["Enter", "F2"]);
 
+/** The pointer gesture that runs: one at a time. */
 type Running = {
   /** Gives the drag up: the value back where it began, nothing committed. */
   giveUp: (event?: Event) => void;
@@ -133,6 +130,8 @@ export interface FaderState {
   min: number;
   name: string | undefined;
   orientation: FaderOrientation;
+  /** The page's language, once the root is on it: what values are written in when `locale` is not given. */
+  pageLocale: string | null;
   parse: ((text: string) => number | undefined) | undefined;
   step: number;
   /** The value the app holds, or the fader's own. */
@@ -191,22 +190,17 @@ function typedValue(state: FaderState, text: string) {
     const read = state.parse(text);
     return read !== undefined && Number.isFinite(read) ? read : undefined;
   }
-  const read =
-    parseNumber(
-      text,
-      state.locale as string | undefined,
-      typeof state.format === "function" ? undefined : state.format
-    ) ??
-    (PLAIN_NUMBER.test(text)
-      ? Number.parseFloat(text.replace(",", "."))
-      : null);
-  return read !== null && Number.isFinite(read) ? read : undefined;
+  return readNumber(
+    text,
+    localeOf(state),
+    typeof state.format === "function" ? undefined : state.format
+  );
 }
 
 /** What the readout takes, said as what is typed is refused: "Type a value from -60 dB to 6 dB." */
 const rangeHint = (state: FaderState) => {
   const write = (value: number) =>
-    formatNumber(value, state.locale as string | undefined, state.format);
+    formatNumber(value, localeOf(state), state.format);
   return `Type a value from ${write(state.min)} to ${write(state.max)}.`;
 };
 
@@ -226,11 +220,7 @@ export function viewOf(state: FaderState): FaderSnapshot {
       from: shareOf(state, Math.min(anchor, value)),
       to: shareOf(state, Math.max(anchor, value)),
     },
-    formatted: formatNumber(
-      value,
-      state.locale as string | undefined,
-      state.format
-    ),
+    formatted: formatNumber(value, localeOf(state), state.format),
     largeStep: state.largeStep,
     max: state.max,
     min: state.min,
@@ -860,6 +850,7 @@ export const fader: FaderPrimitive = definePrimitive({
         "aria-labelledby": state.labelled ? `${id}-label` : undefined,
         role: "group",
       }),
+      bind: (el, part) => bindPageLocale(el, part.store),
       state: (state: FaderState) => publicState(state),
     }),
     thumb: slot<object, FaderPublicState>({
@@ -957,6 +948,7 @@ export const fader: FaderPrimitive = definePrimitive({
       editing: null,
       invalid: false,
       labelled: false,
+      pageLocale: null,
       value: 0,
     } satisfies FaderState;
     return {

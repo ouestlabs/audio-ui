@@ -32,9 +32,15 @@ export const SHIPPED_PRIMITIVES = new Set([
 
 /** The files a primitive reads beside its own, by subject, and the shared ones (`grid.ts`, `primitive.ts`…). */
 const MORE_FILES: Record<string, string[]> = {
-  envelope: ["envelope/geometry.ts", "adaptive-samples.ts", "measured-box.ts"],
-  fader: ["measured-box.ts"],
-  meter: ["meter/levels.ts"],
+  envelope: [
+    "envelope/geometry.ts",
+    "adaptive-samples.ts",
+    "measured-box.ts",
+    "page-locale.ts",
+  ],
+  fader: ["measured-box.ts", "page-locale.ts"],
+  knob: ["page-locale.ts"],
+  meter: ["meter/levels.ts", "page-locale.ts"],
   piano: ["pitch.ts", "measured-box.ts"],
   plot: ["adaptive-samples.ts"],
   "piano-roll": [
@@ -105,6 +111,7 @@ const MORE_FILES: Record<string, string[]> = {
     "waveform/warp.ts",
     "waveform/window.ts",
   ],
+  xypad: ["page-locale.ts"],
 };
 
 /** The files of a primitive, by path from `registry/primitives/`. */

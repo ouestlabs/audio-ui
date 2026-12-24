@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { key, mockRect, pointer } from "./helpers.ts";
+import { key, mockRect, onPageIn, pointer } from "./helpers.ts";
 
 /**
  * One suite for the XY pad in every framework: it writes no markup of its own,
@@ -135,6 +135,21 @@ export function xypadSuite(framework: string, mount: MountXYPad) {
       expect(p.thumb.getAttribute("aria-valuetext")).toContain("25");
       expect(p.thumb.getAttribute("aria-valuetext")).toContain("75");
       p.unmount();
+    });
+
+    test("writes both axes in the page's language, or in the one it is given", async () => {
+      const options = { stepX: 0.5, stepY: 0.5, value: { x: 2.5, y: 7.5 } };
+      await onPageIn("fr", async () => {
+        const page = await render(mount, options);
+        await page.act(() => undefined);
+        expect(page.value.textContent).toContain("2,5");
+        expect(page.thumb.getAttribute("aria-valuetext")).toContain("7,5");
+        page.unmount();
+        const own = await render(mount, { ...options, locale: "en-US" });
+        await own.act(() => undefined);
+        expect(own.value.textContent).toContain("2.5");
+        own.unmount();
+      });
     });
 
     test("getAriaValueText says the point in the app's words", async () => {
