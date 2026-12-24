@@ -6,7 +6,7 @@
  * the page over.
  */
 import { pageLocale } from "@ui-sdk/core";
-import { parseNumber } from "@ui-sdk/core/number";
+import { formatNumber, parseNumber } from "@ui-sdk/core/number";
 
 /** What a primitive's state holds of its language. */
 export interface LocaleState {
@@ -32,6 +32,25 @@ export function bindPageLocale(
     queueMicrotask(read);
   }
 }
+
+/**
+ * A number as a field opens it for typing: as `locale` writes it, with every
+ * decimal it has and no thousands grouped, so that `readNumber` reads the same
+ * number back.
+ */
+export const writeNumber = (
+  value: number,
+  locale: string,
+  format?: Intl.NumberFormatOptions
+) =>
+  formatNumber(value, locale, {
+    ...format,
+    maximumFractionDigits: 20,
+    maximumSignificantDigits: undefined,
+    minimumSignificantDigits: undefined,
+    notation: "standard",
+    useGrouping: false,
+  });
 
 /** A number with one mark that groups no thousands: `2,5`, `2.5 %`, `0,125`. */
 const DECIMAL = /^\s*[-+]?(?:0*[.,]\d+|\d+[.,](?:\d{1,2}|\d{4,}))\D*$/;

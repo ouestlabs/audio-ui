@@ -1366,6 +1366,9 @@
     "components/audio-ui/pad.tsx",
     "components/audio-ui/pad-parts.ts"
   ],
+  "page-locale": [
+    "components/audio-ui/page-locale.ts"
+  ],
   "panel-controls": [
     "components/audio-ui/panel-controls.tsx"
   ],
@@ -1811,7 +1814,8 @@
     "components/examples/slider-field-demo.tsx"
   ],
   "slider-field-element-svelte": [
-    "~/src/lib/components/audio-ui/slider-field/SliderField.svelte"
+    "~/src/lib/components/audio-ui/slider-field/SliderField.svelte",
+    "~/src/lib/components/audio-ui/page-locale.ts"
   ],
   "slider-field-element-vue": [
     "components/audio-ui/slider-field/SliderField.vue"

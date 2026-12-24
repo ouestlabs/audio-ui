@@ -34,7 +34,7 @@ import TextFieldVue from "@/registry/bases/audio-ui/elements/vue/TextField.vue";
 import VectorFieldVue from "@/registry/bases/audio-ui/elements/vue/VectorField.vue";
 import XYFieldVue from "@/registry/bases/audio-ui/elements/vue/XYField.vue";
 import { createSource } from "@/registry/primitives/primitive";
-import { mockRect, pointer } from "./helpers";
+import { mockRect, onPageIn, pointer } from "./helpers";
 
 /** Waits for the frame a drag reports its moves on. */
 const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -517,6 +517,53 @@ for (const [framework, render] of Object.entries(renders)) {
       expect(slider.value).toBe("45");
       field.unmount();
     });
+
+    for (const [lang, opens] of [
+      ["en", "1.125"],
+      ["de", "1,125"],
+    ] as const) {
+      test(`a slider field opens and reads a decimal as a page in ${lang} writes it, 2,5 and 2.5 being the same`, () =>
+        onPageIn(lang, async () => {
+          const commits: number[] = [];
+          const field = await render("slider", {
+            defaultValue: 1.125,
+            label: "Gain",
+            max: 100,
+            onValueCommit: (value: number) => commits.push(value),
+            step: 0.125,
+          });
+          const slider = field.container.querySelector(
+            "[data-slot=slider-thumb-input]"
+          ) as HTMLInputElement;
+          // Vue drops an event stamped in the millisecond its listener was bound: a press comes later.
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          /** Opens the value, types over it when there is a text, and takes it. */
+          const type = async (text?: string) => {
+            key(slider, "Enter");
+            await field.settle();
+            const input = field.container.querySelector(
+              "[data-slot=slider-field-input]"
+            ) as HTMLInputElement;
+            const shown = input.value;
+            if (text !== undefined) {
+              input.value = text;
+              input.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+            key(input, "Enter");
+            await field.settle();
+            return shown;
+          };
+          expect(await type()).toBe(opens);
+          expect(slider.value).toBe("1.125");
+          expect(commits).toEqual([]);
+          await type("2,5");
+          expect(slider.value).toBe("2.5");
+          await type("7");
+          await type("2.5");
+          expect(commits).toEqual([2.5, 7, 2.5]);
+          field.unmount();
+        }));
+    }
 
     test("a slider field types in the text format writes, which parse reads", async () => {
       const commits: number[] = [];
