@@ -287,21 +287,37 @@ describe("bindClipContent", () => {
     const page = await start();
     expect(await frame()).toEqual([]);
     page.zoom(20);
+    // The frame of the zoom lays the timeline out: the clips wait for the next.
+    expect(await frame()).toEqual([]);
     expect(await frame()).toEqual(["a"]);
     expect(await frame()).toEqual(["b"]);
     // Zoomed again before the last had its turn: the one drawn the longest ago comes first.
     page.zoom(30);
+    expect(await frame()).toEqual([]);
     expect(await frame()).toEqual(["c"]);
     expect(await frame()).toEqual(["a"]);
     expect(await frame()).toEqual(["b"]);
     expect(await frame()).toEqual([]);
   });
 
+  it("draws every other frame at least, through a zoom that never rests", async () => {
+    const page = await start();
+    page.zoom(20);
+    expect(await frame()).toEqual([]);
+    page.zoom(21);
+    expect(await frame()).toEqual(["a"]);
+    page.zoom(22);
+    expect(await frame()).toEqual([]);
+    page.zoom(23);
+    expect(await frame()).toEqual(["b"]);
+  });
+
   it("draws a clip that was edited at once, before those a zoom made wait", async () => {
     const page = await start();
     page.zoom(20);
     page.sequence.edit([{ fields: { length: 2 }, id: "c", type: "set" }]);
-    expect(await frame()).toEqual(["c", "a"]);
+    expect(await frame()).toEqual(["c"]);
+    expect(await frame()).toEqual(["a"]);
     expect(await frame()).toEqual(["b"]);
   });
 
