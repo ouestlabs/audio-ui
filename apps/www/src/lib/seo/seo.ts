@@ -377,7 +377,7 @@ export function buildOrganizationJsonLd() {
       url: absoluteUrl("/contact"),
     },
     description:
-      "audio/ui is an open-source project by Ouest Labs: accessible audio controls for React, published as headless primitives on npm and as styled components in a shadcn/ui registry, under the MIT license.",
+      "audio/ui is an open-source project by Ouest Labs: accessible audio controls for React, Vue, Svelte and the web, published in a shadcn registry as headless primitives and as styled components for shadcn/ui, under the MIT license.",
     email: siteConfig.email,
     founder: { "@id": `${getSiteUrl()}/#author` },
     knowsAbout: [

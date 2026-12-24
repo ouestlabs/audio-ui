@@ -14,7 +14,7 @@ export const siteConfig = {
     url: "https://loua.tech",
   }),
   description:
-    "Audio controls for React: knobs, faders, meters, waveforms, timelines, sequencers and piano rolls, as headless primitives on npm or shadcn/ui components.",
+    "Audio controls for React, Vue, Svelte and the web: knobs, faders, meters, waveforms, timelines, sequencers and piano rolls, headless or styled for shadcn/ui.",
   /** Ouest Labs' public address, as on its GitHub profile. */
   email: "contact.ouest.labs@gmail.com",
 

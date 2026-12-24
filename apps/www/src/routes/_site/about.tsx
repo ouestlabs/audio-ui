@@ -4,7 +4,7 @@ import { siteConfig } from "@/lib/config";
 import { buildPageMetadata } from "@/lib/seo/seo";
 
 const description =
-  "audio/ui is an open-source library of accessible audio controls for React, made by Ouest Labs and released under the MIT license.";
+  "audio/ui is an open-source library of accessible audio controls for React, Vue, Svelte and the web, made by Ouest Labs and released under the MIT license.";
 
 export const Route = createFileRoute("/_site/about")({
   component: AboutPage,
