@@ -1,7 +1,7 @@
 import type { Glyph } from "@audio-ui/icons";
 import { info } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
-import { parseNumber } from "@ui-sdk/core/number";
+import { pageLocale } from "@ui-sdk/core";
 import {
   createSliderController,
   Slider,
@@ -29,6 +29,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { readNumber, writeNumber } from "@/components/audio-ui/page-locale";
 
 const sliderFieldVariants = cva(
   "relative flex w-full min-w-0 items-center justify-between gap-3 overflow-hidden text-xs h-8 rounded-lg px-2.5 bg-foreground/5 inset-ring inset-ring-foreground/5 has-[:focus-visible:not([data-part=setting-field-hint])]:ring-3 has-[:focus-visible:not([data-part=setting-field-hint])]:ring-ring/50 data-disabled:opacity-50 touch-none select-none",
@@ -59,32 +60,12 @@ export interface SliderFieldProps
   parse?: (text: string) => number | undefined;
 }
 
-/** Text that is a number and nothing else, read when the locale's reading fails: `2.5`, `2,5`. */
-const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
-
 /** The keys on the slider that open its value for typing. */
 const TYPE_KEYS = new Set(["Enter", "F2"]);
 
-/** A value typed in, read by `parse` when it is given, as the locale writes a number or plainly otherwise; `undefined` for text that is no value. */
-function typedNumber(
-  text: string,
-  { format, parse }: Pick<SliderFieldProps, "format" | "parse">
-) {
-  if (parse) {
-    const value = parse(text);
-    return Number.isFinite(value) ? value : undefined;
-  }
-  const read =
-    parseNumber(
-      text,
-      undefined,
-      typeof format === "function" ? undefined : format
-    ) ??
-    (PLAIN_NUMBER.test(text)
-      ? Number.parseFloat(text.replace(",", "."))
-      : null);
-  return read !== null && Number.isFinite(read) ? read : undefined;
-}
+/** The options of `format`, when it is no function: what a number is typed and read in. */
+const numberFormat = (format: SliderFieldProps["format"]) =>
+  typeof format === "function" ? undefined : format;
 
 /** Where `value` stands along `[min, max]`, from 0 to 100. */
 const percentOf = (value: number, min: number, max: number) =>
@@ -115,6 +96,7 @@ export function SliderField({
   const {
     disabled,
     format,
+    locale,
     max = 100,
     min = 0,
     onValueChange,
@@ -127,6 +109,8 @@ export function SliderField({
   // The text being typed into the value, or null when it shows the value.
   const [typing, setTyping] = useState<string | null>(null);
   const [refused, setRefused] = useState(false);
+  // The text the typing opened on: left as it is, it changes nothing.
+  const opened = useRef("");
   // Set once the typing is over, so the focus leaving the closing input takes nothing again.
   const done = useRef<boolean>(true);
   // The value the slider last told, which a value typed in commits: one held outside comes back a render later.
@@ -151,12 +135,23 @@ export function SliderField({
   );
   /** Takes the text typed in: a number moves the slider and commits, other text is refused, or left when the focus goes. */
   const take = useCallback(
-    (text: string, event: Event, leaving: boolean) => {
+    (input: HTMLInputElement, event: Event, leaving: boolean) => {
       if (done.current) {
         return;
       }
-      const typed = typedNumber(text, { format, parse });
-      if (typed === undefined) {
+      const text = input.value;
+      if (text === opened.current) {
+        close(!leaving);
+        return;
+      }
+      const typed = parse
+        ? parse(text)
+        : readNumber(
+            text,
+            locale ?? pageLocale(input) ?? "en-US",
+            numberFormat(format)
+          );
+      if (typed === undefined || !Number.isFinite(typed)) {
         if (leaving) {
           close(false);
         } else {
@@ -175,7 +170,7 @@ export function SliderField({
       }
       close(!leaving);
     },
-    [close, controller, format, onValueCommit, parse]
+    [close, controller, format, locale, onValueCommit, parse]
   );
   /** Enter or F2 on the slider opens its value for typing. */
   const openKey = useCallback(
@@ -187,10 +182,17 @@ export function SliderField({
       done.current = false;
       setRefused(false);
       // The slider's value text is what `format` writes, which `parse` reads.
-      const written = (event.target as Element).getAttribute("aria-valuetext");
-      setTyping((parse && written) || String(controller.getValue()));
+      const slider = event.target as Element;
+      opened.current =
+        (parse && slider.getAttribute("aria-valuetext")) ||
+        writeNumber(
+          controller.getValue(),
+          locale ?? pageLocale(slider) ?? "en-US",
+          numberFormat(format)
+        );
+      setTyping(opened.current);
     },
-    [controller, disabled, parse, readOnly]
+    [controller, disabled, format, locale, parse, readOnly]
   );
   const retype = useCallback((event: ChangeEvent<HTMLInputElement>) => {
     setTyping(event.currentTarget.value);
@@ -198,14 +200,14 @@ export function SliderField({
   }, []);
   const leave = useCallback(
     (event: FocusEvent<HTMLInputElement>) =>
-      take(event.currentTarget.value, event.nativeEvent, true),
+      take(event.currentTarget, event.nativeEvent, true),
     [take]
   );
   const typeKey = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
       if (event.key === "Enter") {
         event.preventDefault();
-        take(event.currentTarget.value, event.nativeEvent, false);
+        take(event.currentTarget, event.nativeEvent, false);
       } else if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();

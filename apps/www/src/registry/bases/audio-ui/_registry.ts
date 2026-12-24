@@ -1386,6 +1386,16 @@ export const audioUi: RegistryItem[] = [
             target: `${svelte ? "~/src/lib/components/" : "components/"}audio-ui/${name}/${file}`,
             type,
           },
+          // A Svelte project keeps it under `$lib`: the field ships it, where the others ask for its item.
+          ...(svelte && name === "slider-field"
+            ? [
+                {
+                  path: "primitives/page-locale.ts",
+                  target: "~/src/lib/components/audio-ui/page-locale.ts",
+                  type,
+                },
+              ]
+            : []),
         ],
         name: `${name}-element-${framework}`,
         // A field over another item installs it: the choice field of the color field's picker, the adapter of a primitive.

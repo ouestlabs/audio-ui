@@ -177,6 +177,12 @@ export const SHARED_ITEMS: Record<
     files: ["typed-value.ts"],
     uiSdk: true,
   },
+  "page-locale": {
+    description:
+      "The language a value is written and read back in: the one given, else the page's, the same on the server and in the browser that takes the page over, and a typed number read with a comma or a point for its decimals.",
+    files: ["page-locale.ts"],
+    uiSdk: true,
+  },
   pitch: {
     description:
       "Note names and black keys from a MIDI pitch: C4 for 60, C# for the pitch class, whether a pitch is a black key.",

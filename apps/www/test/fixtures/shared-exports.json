@@ -52,6 +52,13 @@
     "levelPosition",
     "vuDeflection"
   ],
+  "page-locale.ts": [
+    "LocaleState",
+    "bindPageLocale",
+    "localeOf",
+    "readNumber",
+    "writeNumber"
+  ],
   "piano-roll/edits.ts": [
     "Note",
     "NoteId",

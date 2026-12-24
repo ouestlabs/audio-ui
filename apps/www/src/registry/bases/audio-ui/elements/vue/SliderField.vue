@@ -2,8 +2,7 @@
 import type { Glyph } from "@audio-ui/icons";
 import { info } from "@audio-ui/icons/glyphs";
 import { iconVNode } from "@audio-ui/icons/vue";
-import type { ChangeDetails } from "@ui-sdk/core";
-import { parseNumber } from "@ui-sdk/core/number";
+import { type ChangeDetails, pageLocale } from "@ui-sdk/core";
 import {
   createSliderController,
   Slider,
@@ -20,29 +19,10 @@ import {
   TooltipTrigger,
 } from "@ui-sdk/vue/tooltip";
 import { computed, ref } from "vue";
-
-/** Text that is a number and nothing else, read when the locale's reading fails: `2.5`, `2,5`. */
-const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
+import { readNumber, writeNumber } from "@/registry/primitives/page-locale";
 
 /** The keys on the slider that open its value for typing. */
 const TYPE_KEYS = new Set(["Enter", "F2"]);
-
-/** A value typed in, read by `parse` when it is given, as the locale writes a number or plainly otherwise; `undefined` for text that is no value. */
-const typedNumber = (
-  text: string,
-  parse?: (text: string) => number | undefined
-) => {
-  if (parse) {
-    const value = parse(text);
-    return Number.isFinite(value) ? value : undefined;
-  }
-  const read =
-    parseNumber(text) ??
-    (PLAIN_NUMBER.test(text)
-      ? Number.parseFloat(text.replace(",", "."))
-      : null);
-  return read !== null && Number.isFinite(read) ? read : undefined;
-};
 
 const props = withDefaults(
   defineProps<{
@@ -123,16 +103,22 @@ const controller = createSliderController<number>();
 // The text being typed into the value, or null when it shows the value.
 const typing = ref<string | null>(null);
 const refused = ref(false);
+// The text the typing opened on: left as it is, it changes nothing.
+let opened = "";
 // Set once the typing is over, so the focus leaving the closing input takes nothing again.
 let done = true;
 
-const open = (written: string | null) => {
+const open = (slider: Element) => {
   if (props.disabled) {
     return;
   }
   done = false;
   refused.value = false;
-  typing.value = (props.parse && written) || String(controller.getValue());
+  // The slider's value text is what `format` writes, which `parse` reads.
+  opened =
+    (props.parse && slider.getAttribute("aria-valuetext")) ||
+    writeNumber(controller.getValue(), pageLocale(slider) ?? "en-US");
+  typing.value = opened;
 };
 const close = (refocus: boolean) => {
   done = true;
@@ -146,17 +132,23 @@ const close = (refocus: boolean) => {
 const openKey = (event: KeyboardEvent) => {
   if (TYPE_KEYS.has(event.key) && typing.value === null) {
     event.preventDefault();
-    // The slider's value text is what `format` writes, which `parse` reads.
-    open((event.target as Element).getAttribute("aria-valuetext"));
+    open(event.target as Element);
   }
 };
 /** Takes the text typed in: a number moves the slider and commits, other text is refused, or left when the focus goes. */
-const take = (text: string, event: Event, leaving: boolean) => {
+const take = (input: HTMLInputElement, event: Event, leaving: boolean) => {
   if (done) {
     return;
   }
-  const typed = typedNumber(text, props.parse);
-  if (typed === undefined) {
+  const text = input.value;
+  if (text === opened) {
+    close(!leaving);
+    return;
+  }
+  const typed = props.parse
+    ? props.parse(text)
+    : readNumber(text, pageLocale(input) ?? "en-US");
+  if (typed === undefined || !Number.isFinite(typed)) {
     if (leaving) {
       close(false);
     } else {
@@ -174,7 +166,7 @@ const typeKey = (event: KeyboardEvent) => {
   const input = event.currentTarget as HTMLInputElement;
   if (event.key === "Enter") {
     event.preventDefault();
-    take(input.value, event, false);
+    take(input, event, false);
   } else if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
@@ -253,7 +245,7 @@ const GlyphOf = (attrs: { glyph: Glyph }) =>
         :aria-label="label"
         :ref="focusTyping"
         :value="typing"
-        @blur="take(($event.currentTarget as HTMLInputElement).value, $event, true)"
+        @blur="take($event.currentTarget as HTMLInputElement, $event, true)"
         @input="retype"
         @keydown="typeKey"
       >

@@ -6,7 +6,7 @@ import { RangeField } from "@/registry/bases/audio-ui/elements/range-field";
 import { SliderField } from "@/registry/bases/audio-ui/elements/slider-field";
 import { VectorField } from "@/registry/bases/audio-ui/elements/vector-field";
 import { XYField } from "@/registry/bases/audio-ui/elements/xy-field";
-import { key, mockRect, pointer } from "../../../primitives/helpers";
+import { key, mockRect, onPageIn, pointer } from "../../../primitives/helpers";
 
 /** A list, and a callback that adds a copy of each value it is given to it. */
 function heard<Value>() {
@@ -534,5 +534,101 @@ describe("A slider whose value reads as more than a number", () => {
       key(input, "Enter");
     });
     expect(commits).toEqual([2]);
+  });
+});
+
+describe("A decimal typed into a slider", () => {
+  /** Opens the value for typing, types over it when there is a text, and takes it: the text it opened on. */
+  const type = async (container: HTMLElement, text?: string) => {
+    const slider = container.querySelector(
+      "[data-slot=slider-thumb-input]"
+    ) as HTMLInputElement;
+    await act(() => {
+      key(slider, "Enter");
+    });
+    const input = container.querySelector(
+      "[data-part=slider-field-input]"
+    ) as HTMLInputElement;
+    const shown = input.value;
+    if (text !== undefined) {
+      fireEvent.change(input, { target: { value: text } });
+    }
+    await act(() => {
+      key(input, "Enter");
+    });
+    return shown;
+  };
+
+  for (const [lang, opens] of [
+    ["en", "1.125"],
+    ["de", "1,125"],
+  ] as const) {
+    it(`opens and reads as a page in ${lang} writes it, 2,5 and 2.5 being the same`, () =>
+      onPageIn(lang, async () => {
+        const [commits, keep] = heard<number>();
+        const { container } = render(
+          <SliderField
+            defaultValue={1.125}
+            label="Gain"
+            onValueCommit={keep}
+            step={0.125}
+          />
+        );
+        expect(await type(container)).toBe(opens);
+        expect(commits).toEqual([]);
+        await type(container, "2,5");
+        await type(container, "7");
+        await type(container, "2.5");
+        expect(commits).toEqual([2.5, 7, 2.5]);
+      }));
+  }
+
+  it("follows the locale it is given over the page's", () =>
+    onPageIn("en", async () => {
+      const { container } = render(
+        <SliderField
+          defaultValue={1.125}
+          label="Gain"
+          locale="de"
+          step={0.125}
+        />
+      );
+      expect(await type(container)).toBe("1,125");
+    }));
+
+  it("opens a percentage as one, and reads it back as one", async () => {
+    const [commits, keep] = heard<number>();
+    const { container } = render(
+      <SliderField
+        defaultValue={0.5}
+        format={{ style: "percent" }}
+        label="Mix"
+        locale="en"
+        max={1}
+        onValueCommit={keep}
+        step={0.01}
+      />
+    );
+    expect(await type(container)).toBe("50%");
+    expect(commits).toEqual([]);
+    await type(container, "25");
+    expect(commits).toEqual([0.25]);
+  });
+
+  it("leaves a value between two steps where it is when nothing is typed", async () => {
+    const [commits, keep] = heard<number>();
+    const [changes, hear] = heard<number>();
+    const { container } = render(
+      <SliderField
+        label="Gain"
+        onValueChange={hear}
+        onValueCommit={keep}
+        step={5}
+        value={12}
+      />
+    );
+    await type(container);
+    expect(changes).toEqual([]);
+    expect(commits).toEqual([]);
   });
 });
