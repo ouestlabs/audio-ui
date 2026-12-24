@@ -42,6 +42,8 @@ export interface LibModule {
   /** The npm packages its files import, and its `peers`. */
   dependencies: string[];
   description: string;
+  /** What shadcn's CLI says once it is installed, with whatever needs it. */
+  docs?: string;
   /** Its files, by path from `registry/lib/<set>/<module>/`. */
   files: string[];
   /** The other modules its files import, a piece of one by its file: `time`, `analysis-level`. */
@@ -399,6 +401,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
     ],
     description:
       "A sound as a script of audio.js makes it: the script read into calls with nothing run, each call made by audio.js (gain, fades, cuts and moves, stretch, pitch, warp, spectral edits and repairs, and its generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound and a click track), several sounds heard together, played on the page's context where it is as the script changes, and its samples for a picture, with how it reads. What each step made is kept, so a change renders from the first step it changes, a block at a time, a step that reads the whole sound in a Worker.",
+    docs: "audio.js makes the sounds. In a Next.js project it takes a line of next.config.ts: https://www.audio-ui.dev/docs/engine/sound#nextjs",
     files: [
       "engine.ts",
       "index.ts",
@@ -406,6 +409,7 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "kept.ts",
       "script.ts",
       "sound.ts",
+      "stage-maker.ts",
       "stage-worker.ts",
       "threads.ts",
     ],

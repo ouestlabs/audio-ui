@@ -8,10 +8,11 @@
  *   bun run registry:local arrangement-engine timeline
  *
  * Once the fix is deployed, `bunx shadcn@latest add @audio-ui/<name>` from
- * production must write the same files.
+ * production must write the same files, some with a `"use client"` on top.
  */
+import { serveRegistry } from "../../../scripts/registry-server";
+
 const PORT = 4100;
-const ROOT = `${import.meta.dir}/../../www/public`;
 const CONFIG = `${import.meta.dir}/../components.json`;
 const DEPLOYED = "https://www.audio-ui.dev/r/{style}/{name}.json";
 
@@ -21,15 +22,7 @@ if (names.length === 0) {
   process.exit(1);
 }
 
-const server = Bun.serve({
-  fetch: async (request) => {
-    const file = Bun.file(`${ROOT}${new URL(request.url).pathname}`);
-    return (await file.exists())
-      ? new Response(file)
-      : new Response("Not found", { status: 404 });
-  },
-  port: PORT,
-});
+const server = serveRegistry({ port: PORT });
 const original = await Bun.file(CONFIG).text();
 if (!original.includes(DEPLOYED)) {
   console.error(`components.json does not name ${DEPLOYED}`);

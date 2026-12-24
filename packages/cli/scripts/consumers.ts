@@ -1,4 +1,5 @@
 import { $ } from "bun";
+import { checkNextApp } from "./next-app";
 
 /**
  * Adds the knob, the fader and the meter, the editors in Svelte and the engine
@@ -7,11 +8,14 @@ import { $ } from "bun";
  * app's own checks: vue-tsc, svelte-check, tsc and Vite's build, which fails on
  * a package an item asks for and does not name. What a project gets, checked by
  * the tools it runs. This repo's TypeScript 7 has no API for vue-tsc or
- * svelte-check, so they run here, with each app's own.
+ * svelte-check, so they run here, with each app's own. Beside them, a project
+ * of Next.js takes the whole registry (`next-app.ts`).
  *
- * bun run test:consumers (after build:pkg). It installs from npm.
+ * bun run test:consumers (after build:pkg). It installs from npm, and opens
+ * Chrome.
  */
 
+const CREATE_NEXT_APP = "create-next-app@16.5.3";
 const CREATE_VITE = "create-vite@9.4.0";
 const CLI = `${import.meta.dir}/../dist/index.js`;
 const REGISTRY = `${import.meta.dir}/../../../apps/www/public`;
@@ -148,17 +152,19 @@ try {
   // One copy of create-vite writes every app: three `bunx` at once race on Bun's cache (ENOENT copying from it).
   const tools = `${workspace}/.tools`;
   await $`mkdir -p ${tools}`.quiet();
-  await $`bun add ${CREATE_VITE}`.cwd(tools).quiet();
+  await $`bun add ${CREATE_NEXT_APP} ${CREATE_VITE}`.cwd(tools).quiet();
+  const createNextApp = `${tools}/node_modules/create-next-app/dist/index.js`;
   const createVite = `${tools}/node_modules/create-vite/index.js`;
-  const results = await Promise.allSettled(
-    APPS.map((app) => checkApp(workspace, createVite, app))
-  );
+  const results = await Promise.allSettled([
+    ...APPS.map((app) => checkApp(workspace, createVite, app)),
+    checkNextApp(workspace, createNextApp),
+  ]);
   for (const [index, result] of results.entries()) {
-    const template = APPS[index]?.template;
+    const name = APPS[index]?.template ?? "next";
     if (result.status === "fulfilled") {
-      console.log(`${template}: checks and builds`);
+      console.log(`${name}: checks and builds`);
     } else {
-      console.error(`${template}: failed\n${failed(result.reason)}`);
+      console.error(`${name}: failed\n${failed(result.reason)}`);
       process.exitCode = 1;
     }
   }

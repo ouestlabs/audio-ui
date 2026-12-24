@@ -213,6 +213,7 @@ interface SourceItem {
   dependencies?: string[];
   description?: string;
   devDependencies?: string[];
+  docs?: string;
   files?: SourceFile[];
   name: string;
   registryDependencies?: string[];
@@ -235,6 +236,7 @@ interface BuiltItem {
   dependencies?: string[];
   description?: string;
   devDependencies?: string[];
+  docs?: string;
   files: BuiltFile[];
   name: string;
   registryDependencies?: string[];
@@ -527,13 +529,18 @@ async function buildFile(
       .replaceAll('"@/lib/utils"', '"$$lib/utils"');
   }
 
-  // 7. A module of the engine or of webgl is imported where it installs, `@/lib/engine/<module>`
+  // 8. A module of the engine or of webgl is imported where it installs, `@/lib/engine/<module>`
   content = rewriteModuleImports(content);
+  content = content.trim();
+  // 9. A React component is one of the client, which a page of Next.js is told: the sources say nothing of it, and shadcn's CLI leaves it out of a project with no server components
+  if (file.path.endsWith(".tsx")) {
+    content = `"use client"\n\n${content}`;
+  }
 
   const fileName = file.path.slice(file.path.lastIndexOf("/") + 1);
   const target = file.target || defaultTarget(item, file, fileName);
   return {
-    content: content.trim(),
+    content,
     path: fileName,
     target,
     type: file.type,
@@ -599,6 +606,7 @@ async function buildItem(
     dependencies: item.dependencies,
     description: item.description,
     devDependencies: item.devDependencies,
+    docs: item.docs,
     files,
     name: item.name,
     // Our own items are served under the @audio-ui namespace.

@@ -97,7 +97,7 @@ export default function KnobDemo() { ... }
 
 ### No `"use client"` directive
 
-The site is TanStack Start, where the directive means nothing: leave it out of every file.
+Leave it out of every source: it means nothing to the site, and `registry:build` writes it on every React component it serves, for a project of Next.js.
 
 ### Import Patterns
 

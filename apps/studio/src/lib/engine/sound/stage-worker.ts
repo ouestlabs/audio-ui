@@ -19,6 +19,8 @@ export interface StageWorkers {
     take: () => Promise<SentStage | null>,
     waited: Pick<Waited, "going" | "told">
   ) => Promise<Rendered | null | undefined>;
+  /** Has every Worker started as `start` starts one, and none from the engine's address any more. */
+  readonly startWith: (start: () => Worker) => void;
 }
 
 /** What a Worker of ours is known by: false on it from its start, true once the engine it imports serves the page. */
@@ -52,6 +54,14 @@ const say = () => postMessage({ started: globalThis[serves] });
 import(${JSON.stringify(address)}).then(say, say);
 `;
 
+/** What `sourceOf` has a Worker do, for one whose file a bundler makes (`stage-maker.ts`): it says whether the engine `load` imports serves the page. */
+export function startServing(load: () => Promise<unknown>) {
+  const serves = Symbol.for(SERVES);
+  Reflect.set(globalThis, serves, false);
+  const say = () => postMessage({ started: Reflect.get(globalThis, serves) });
+  load().then(say, say);
+}
+
 /** Whether this runs in a Worker of ours, and not on a page. */
 const inWorker = () => Reflect.has(globalThis, Symbol.for(SERVES));
 
@@ -84,16 +94,20 @@ const madeBy = (
  * repair, a recipe's measures), so that the page goes on meanwhile. Each has
  * the engine of its own, imported from the page's file of it (`address`, the
  * engine's `import.meta.url`): nothing is written twice, and a bundler needs
- * no word of it. One is started by the first stage, one more for each made
- * beside it, `MOST` in all; the last to end is kept a while for the next.
- * Where none starts (a page whose policy refuses them, a bundle that gives the
- * engine no file it can be imported from alone), no other is tried.
+ * no word of it, but one that gives a module no address a page imports from,
+ * whose own Worker is given instead (`startWith`). One is started by the first
+ * stage, one more for each made beside it, `MOST` in all; the last to end is
+ * kept a while for the next. Where none starts (a page whose policy refuses
+ * them, a bundle that gives the engine no file it can be imported from alone),
+ * no other is tried.
  */
 export function createStageWorkers(
   address: string,
   start: (from: string) => Worker = (from) =>
     new Worker(from, { type: "module" })
 ): StageWorkers {
+  /** What starts them, in place of `start`. */
+  let given: (() => Worker) | undefined;
   /** Where the Workers start from, one address for them all. */
   let from: string | undefined;
   let idle: Worker | null = null;
@@ -102,6 +116,14 @@ export function createStageWorkers(
   /** How many stages are being made, and what has each that waits go on. */
   let making = 0;
   const waiting: (() => void)[] = [];
+
+  /** The file of ours they start from, which imports the engine from its address. */
+  const own = () => {
+    from ??= URL.createObjectURL(
+      new Blob([sourceOf(address)], { type: "text/javascript" })
+    );
+    return from;
+  };
 
   /** The Worker kept, if there is one: it is no longer. */
   const taken = () => {
@@ -114,10 +136,7 @@ export function createStageWorkers(
   /** A Worker the engine serves from; none where it does not come to that. */
   const started = () =>
     new Promise<Worker | null>((resolve) => {
-      from ??= URL.createObjectURL(
-        new Blob([sourceOf(address)], { type: "text/javascript" })
-      );
-      const worker = start(from);
+      const worker = given ? given() : start(own());
       const said = (serves = false) => {
         if (!serves) {
           worker.terminate();
@@ -178,7 +197,12 @@ export function createStageWorkers(
     }
   };
 
-  return { make };
+  return {
+    make,
+    startWith: (starts) => {
+      given = starts;
+    },
+  };
 }
 
 /** Makes with `render`, in a Worker of ours, each stage the page sends it; does nothing on a page. */

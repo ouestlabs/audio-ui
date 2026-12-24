@@ -16,6 +16,8 @@
  * An app brings a file back in step with `bun run registry:local <item>`.
  */
 
+import { serveRegistry } from "./registry-server";
+
 const ROOT = `${import.meta.dir}/..`;
 const BUILD = `${ROOT}/apps/www/public`;
 const DEPLOYED = "https://www.audio-ui.dev/r/{style}/{name}.json";
@@ -33,15 +35,7 @@ interface Item {
   registryDependencies?: string[];
 }
 
-const server = Bun.serve({
-  fetch: async (request) => {
-    const file = Bun.file(`${BUILD}${new URL(request.url).pathname}`);
-    return (await file.exists())
-      ? new Response(file)
-      : new Response("Not found", { status: 404 });
-  },
-  port: 0,
-});
+const server = serveRegistry();
 
 /** Where the CLI writes a target in the app: under `src`, or from its root for `~/`. */
 const pathOf = (target: string) =>
