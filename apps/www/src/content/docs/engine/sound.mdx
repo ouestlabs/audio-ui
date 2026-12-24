@@ -7,12 +7,6 @@ description: "A sound as a script of audio.js makes it: the script read into cal
 
 ## Usage
 
-A bundler resolves every import of audio.js, among them an optional one of `audio-buffer`, which stands in for `AudioBuffer` where the page has none (a worker, the server). Install it beside the module, or a production build fails to resolve it:
-
-```bash
-npm install audio-buffer
-```
-
 A script is audio.js's chain, `audio(source)` and its calls, as its editor writes it. `readScript` reads it into calls and runs nothing: numbers, texts, lists, objects and other sounds are its only values, and anything else is refused with where it is. Several sounds, a `const` each on a line, are heard together.
 
 ```ts
@@ -101,11 +95,32 @@ if ("why" in made) {
 
 A number of seconds is silence to begin from, and audio.js's generators are calls on it: `audio(2).osc({ freq: 440 })`, `audio(3).noise({ color: 'pink' })`, `audio(5).chirp()`, `audio(2).pluck({ freq: 220 })`, `audio(3).modal({ freq: 440 })`, `audio(0.6).kick()`, `audio(0.6).sfx({ preset: 'coin' })`, `audio(4).rhythm({ bpm: 120 })`; `audio(0)` is an empty sound, a take goes into.
 
-audio.js loads with the first sound made, with its generators, so a page that makes none never loads it. Its edits run on the main thread, a block at a time: each step renders while the page takes a turn every 8 ms, so a long stretch takes its time without the page waiting on it, and a run a newer one replaces stops at its next turn. A file a script opens is measured so too, a part at a time, the first time it is opened.
+audio.js loads with the first sound made, with its generators, so a page that makes none never loads it. Most edits run on the main thread, a block at a time: each step renders while the page takes a turn every 8 ms, so a long one takes its time without the page waiting on it, and a run a newer one replaces stops at its next turn. A file a script opens is measured so too, a part at a time, the first time it is opened.
 
-`declip()`, which `enhance()` runs on a clipped sound, is the one step that asks for more: it rebuilds each block of the sound several ways and keeps the best, on one thread about 15 seconds of work for each second of a clipped stereo song. It is made in Workers, one fewer than the cores, eight at most, while the page goes on. They start from a source the module holds, whatever the bundler (a page with a content security policy allows `blob:` in its `worker-src`), and stop once the step is made or no script wants it any more. A script changed after such a step waits for it and never makes it again. `making` says how much is made. A page that gives audio.js workers of its own (`audio.worker`) keeps them.
+An edit that reads the whole sound before it gives any of it (`pitchShift()`, `dehum()`, `decrackle()`, `enhance()`, `deslop()`) is made in a Worker while the page goes on: the sound the steps before it make is sent there, what the edit comes to is sent back. The Worker imports the engine from the page's own file of it, so nothing is loaded twice from the network, and Vite 8 takes no configuration. It starts with the first such edit, is kept 30 seconds for the next, and stops as soon as no script wants what it makes. The edits of several sounds are made at once, a Worker each, four at most. A script changed after such an edit waits for it and never makes it again.
 
-`enhance()` and `deslop()` are recipes: each measures the sound the steps before it make, plans the edits that sound needs, then runs them as one step. A recipe is planned as its step is made, so `making` tells it, a script changed meanwhile gives it up, and the declip it runs to plan the rest is not made again as it lands. `auto()`, what `enhance()` was called before audio.js 2.20, still runs in a script that has it.
+Where no Worker makes the edit, the page makes it and comes to the same sound, but waits on it. This happens:
+
+- where the page's content security policy leaves `blob:` out of its `worker-src`;
+- for an op the page gives audio.js itself (`audio.op`, `audio.recipe`), and for every edit once the page sets `audio.import` or `audio.worker` itself;
+- in an app built with Vite 7 or before that shares a package with the engine: Rollup puts that package in the app's own file, which a Worker cannot run. A file for each package keeps them apart:
+
+```ts title="vite.config.ts"
+export default defineConfig({
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: (id) =>
+          /.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(id)?.[1],
+      },
+    },
+  },
+});
+```
+
+`declip()`, which `enhance()` runs on a clipped sound, asks for more: it rebuilds each block of the sound several ways and keeps the best, on one thread about 15 seconds of work for each second of a clipped stereo song. It is made on several threads, one fewer than the cores, eight at most.
+
+`enhance()` and `deslop()` are recipes: each measures the sound the steps before it make, plans the edits that sound needs, then runs them as one step. `making` stays where it is while a recipe plans, but for the declip it runs, which is not made again as it lands. `auto()`, what `enhance()` was called before audio.js 2.20, still runs in a script that has it.
 
 What each step made is kept, by audio.js's checkpoints (`keysOf`: the sound a chain opens and its edits up to the step, as written), so a script changed renders from the first step it changes: a call added at the end renders that call alone, a value typed in the last step that step alone, the same script made again nothing. What each step made at the last runs is kept within 256 MiB, the least lately used let go first, and what the slowest step of a chain made within 128 MiB, so an edit after a stretch renders from it. What a step made of more than 8 MiB of samples, a long sound's, is kept in the browser's files instead, within 1 GiB, the oldest let go first, written as the next step renders: in a folder of the page's own (`audio-steps-<id>`), held by a lock of the same name while the page is open; a folder no open page holds is let go once a page keeps a long step. Where there are no such files (a server, a test), it is kept in memory within the same bound. A copy or a cut renders with the pastes that read it. A `mark()` changes no samples: one added or moved after the steps renders none of them.
 

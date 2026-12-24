@@ -84,6 +84,7 @@
     "@ui-sdk/vue": "catalog:",
     "@ui-sdk/web": "catalog:",
     "audio": "^2.20.0",
+    "audio-buffer": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
     "fflate": "catalog:",

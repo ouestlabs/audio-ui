@@ -128,6 +128,7 @@
       "@ui-sdk/vue": "0.1.0-beta.26",
       "@ui-sdk/web": "0.1.0-beta.26",
       "@vitejs/plugin-react": "6.1.2",
+      "audio-buffer": "7.3.2",
       "babel-plugin-react-compiler": "1.0.0",
       "class-variance-authority": "^0.7.1",
       "fflate": "0.8.3",

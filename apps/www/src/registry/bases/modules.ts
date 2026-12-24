@@ -39,13 +39,15 @@ export function moduleDependencies(content: string) {
 }
 
 export interface LibModule {
-  /** The npm packages its files import. */
+  /** The npm packages its files import, and its `peers`. */
   dependencies: string[];
   description: string;
   /** Its files, by path from `registry/lib/<set>/<module>/`. */
   files: string[];
   /** The other modules its files import, a piece of one by its file: `time`, `analysis-level`. */
   modules: string[];
+  /** Those of its packages none of its files import: one that they do asks the project for them, and a bundler fails to resolve one left out. */
+  peers?: string[];
   /**
    * Each of its files but `index.ts` installs on its own, as the item
    * `<set>-<module>-<file>`, and its `index.ts` installs them all: a device
@@ -393,18 +395,23 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
       "@audio/vocals",
       "@audio/weighting",
       "audio",
+      "audio-buffer",
     ],
     description:
-      "A sound as a script of audio.js makes it: the script read into calls with nothing run, each call made by audio.js (gain, fades, cuts and moves, stretch, pitch, warp, spectral edits and repairs, and its generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound and a click track), several sounds heard together, played on the page's context where it is as the script changes, and its samples for a picture, with how it reads. What each step made is kept, so a change renders from the first step it changes, a block at a time.",
+      "A sound as a script of audio.js makes it: the script read into calls with nothing run, each call made by audio.js (gain, fades, cuts and moves, stretch, pitch, warp, spectral edits and repairs, and its generators: a tone, noise, a sweep, a pluck, a bell, a kick, a game sound and a click track), several sounds heard together, played on the page's context where it is as the script changes, and its samples for a picture, with how it reads. What each step made is kept, so a change renders from the first step it changes, a block at a time, a step that reads the whole sound in a Worker.",
     files: [
+      "engine.ts",
       "index.ts",
       "jobs-worker-source.ts",
       "kept.ts",
       "script.ts",
       "sound.ts",
+      "stage-worker.ts",
       "threads.ts",
     ],
     modules: [],
+    // pcm-convert's, which audio.js reads and writes files with.
+    peers: ["audio-buffer"],
   },
   synth: {
     dependencies: [

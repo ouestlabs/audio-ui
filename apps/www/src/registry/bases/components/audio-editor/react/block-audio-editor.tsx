@@ -2065,7 +2065,7 @@ function useLongMaking(sound: Sound | null) {
   return long;
 }
 
-/** How much of the sound is made, and the way out of a long run: the last change undone, what plays left as it was. */
+/** How much of the sound is made where it is known, how long that has taken, since a step that reads the whole sound says nothing till it gives some, and the way out of a long run: the last change undone, what plays left as it was. */
 function MakingFact({ sound }: { sound: Sound }) {
   const said = useRef<HTMLSpanElement>(null);
   const { history } = sound.document;
@@ -2080,19 +2080,24 @@ function MakingFact({ sound }: { sound: Sound }) {
   useEffect(() => {
     const { making } = sound;
     const text = said.current?.firstChild as Text;
+    const began = performance.now() - MAKING_SAID;
     const draw = () => {
-      const part = making.get();
-      if (part !== null) {
-        text.data = `${Math.round(part * 100)}%`;
-      }
+      const percent = Math.round((making.get() ?? 0) * 100);
+      const seconds = Math.round((performance.now() - began) / 1000);
+      text.data = percent ? `${percent}%, ${seconds} s` : `${seconds} s`;
     };
     draw();
-    return making.subscribe(draw);
+    const ticking = setInterval(draw, 1000);
+    const stop = making.subscribe(draw);
+    return () => {
+      clearInterval(ticking);
+      stop();
+    };
   }, [sound]);
   return (
     <>
       <span aria-hidden="true" className="font-mono tabular-nums" ref={said}>
-        0%
+        1 s
       </span>
       {undoable ? (
         <Button

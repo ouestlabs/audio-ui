@@ -83,7 +83,10 @@ test.each(each)(
     const sorted = (names: string[]) => [...new Set(names)].toSorted();
     expect(spec?.files).toEqual(files);
     expect(spec?.dependencies).toEqual(
-      sorted(imports.flatMap((found) => found.packages))
+      sorted([
+        ...imports.flatMap((found) => found.packages),
+        ...(spec?.peers ?? []),
+      ])
     );
     expect(spec?.modules).toEqual(
       sorted(imports.flatMap((found) => found.reached)).filter(

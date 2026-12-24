@@ -639,11 +639,13 @@
     "lib/engine/scrub/worklet.ts"
   ],
   "engine-sound": [
+    "lib/engine/sound/engine.ts",
     "lib/engine/sound/index.ts",
     "lib/engine/sound/jobs-worker-source.ts",
     "lib/engine/sound/kept.ts",
     "lib/engine/sound/script.ts",
     "lib/engine/sound/sound.ts",
+    "lib/engine/sound/stage-worker.ts",
     "lib/engine/sound/threads.ts"
   ],
   "engine-synth": [
