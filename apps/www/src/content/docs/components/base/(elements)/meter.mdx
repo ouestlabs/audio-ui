@@ -564,7 +564,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `scale` | `"linear"`, `"iec"` or a function | `"linear"` | How levels are spread along the length. `"iec"` gives the top more room, as digital peak meters do; a function is any increasing curve of the level. |
 | `clipThreshold` | `number` | `0` | The level at or above which a channel is clipping. |
 | `warnThreshold` | `number` | | The level at or above which a channel is in its warning zone, below the clip threshold. Unset, there is no warning zone. |
-| `format`, `locale` | `Intl.NumberFormat` options, a locale | one decimal | How a level is written, for the Value and for `aria-valuetext`. |
+| `format`, `locale` | `Intl.NumberFormat` options, a locale | one decimal, the page's language | How a level is written, for the Value and for `aria-valuetext`. |
 
 The Mark takes a `value` and sits along the length at its level. A Channel takes `getAriaValueText(formatted, value, index)` to announce its level in your own words, like `"-6 dB"`. A function `scale` is a property: in the web adapter, set it from script.
 

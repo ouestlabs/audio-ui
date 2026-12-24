@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { key, mockRect, pointer } from "./helpers.ts";
+import { key, mockRect, onPageIn, pointer } from "./helpers.ts";
 
 /**
  * One suite for the knob in every framework: it writes no markup of its own,
@@ -207,6 +207,61 @@ export function knobSuite(
       expect(k.value.textContent?.trim()).toBe("25%");
       expect(k.input.getAttribute("aria-valuetext")).toBe("25%");
       k.unmount();
+    });
+
+    test("writes its value in the page's language, or in the one it is given", async () => {
+      await onPageIn("fr", async () => {
+        const page = await render(mount, { step: 0.5, value: 2.5 });
+        await page.act(() => undefined);
+        expect(page.value.textContent?.trim()).toBe("2,5");
+        expect(page.input.getAttribute("aria-valuetext")).toBe("2,5");
+        page.unmount();
+        const own = await render(mount, {
+          locale: "en-US",
+          step: 0.5,
+          value: 2.5,
+        });
+        await own.act(() => undefined);
+        expect(own.value.textContent?.trim()).toBe("2.5");
+        own.unmount();
+      });
+    });
+
+    test("takes a decimal typed with a comma or a point, whatever the page's language", async () => {
+      const typed = async (lang: string, text: string) => {
+        let taken: number | undefined;
+        await onPageIn(lang, async () => {
+          const k = await render(mount, {
+            defaultValue: 10,
+            editable: true,
+            max: 2000,
+            min: 0,
+            step: 0.5,
+          });
+          await k.act(() => {
+            k.value.dispatchEvent(
+              new MouseEvent("dblclick", { bubbles: true, cancelable: true })
+            );
+          });
+          const field = k.value.querySelector(
+            'input[type="text"]'
+          ) as HTMLInputElement;
+          field.value = text;
+          await k.act(() => {
+            key(field, "Enter");
+          });
+          taken = k.changes.at(-1)?.[0];
+          k.unmount();
+        });
+        return taken;
+      };
+      expect(await typed("en", "2.5")).toBe(2.5);
+      expect(await typed("en", "2,5")).toBe(2.5);
+      expect(await typed("en", "1,200")).toBe(1200);
+      expect(await typed("fr", "2,5")).toBe(2.5);
+      expect(await typed("fr", "2.5")).toBe(2.5);
+      expect(await typed("de", "2.5")).toBe(2.5);
+      expect(await typed("de", "1.200")).toBe(1200);
     });
 
     test("a label part names the input when the thumb has no name", async () => {

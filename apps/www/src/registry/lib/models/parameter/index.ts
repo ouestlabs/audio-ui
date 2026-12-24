@@ -99,7 +99,7 @@ export interface Parameter {
   readonly id: string;
   readonly label: string;
   /** The language its display is written and its text read in. */
-  readonly locale?: string;
+  readonly locale: string;
   /** Moves by `steps`: grid steps on a linear scale with a step, hundredths of the travel otherwise, options of a choice. */
   nudge: (steps: number, origin?: ChangeOrigin) => ParameterResult;
   parse: (text: string) => ParameterValue | undefined;
@@ -124,7 +124,7 @@ export function createParameter(
   descriptor: ParameterDescriptor,
   options: {
     confirm?: string;
-    /** The language its display is written and its text read in, as `Intl` takes it. The page's by default. */
+    /** The language its display is written and its text read in, as `Intl` takes it. @default "en-US" */
     locale?: string;
     value?: unknown;
   } = {}
@@ -145,7 +145,7 @@ export function createParameter(
       listener(change);
     }
   };
-  const { locale } = options;
+  const { locale = "en-US" } = options;
   const display = (shown: ParameterValue = value) =>
     formatOf(own, shown, locale);
   const failed = (error: string): ParameterResult => ({

@@ -689,6 +689,7 @@
     "components/audio-ui/envelope/geometry.ts",
     "components/audio-ui/adaptive-samples.ts",
     "components/audio-ui/measured-box.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/envelope/react.tsx"
   ],
   "envelope-size-default-demo": [
@@ -702,6 +703,7 @@
     "~/src/lib/components/audio-ui/envelope/geometry.ts",
     "~/src/lib/components/audio-ui/adaptive-samples.ts",
     "~/src/lib/components/audio-ui/measured-box.ts",
+    "~/src/lib/components/audio-ui/page-locale.ts",
     "~/src/lib/components/audio-ui/envelope/svelte/Fill.svelte",
     "~/src/lib/components/audio-ui/envelope/svelte/Line.svelte",
     "~/src/lib/components/audio-ui/envelope/svelte/Polyline.svelte",
@@ -716,6 +718,7 @@
     "components/audio-ui/envelope/geometry.ts",
     "components/audio-ui/adaptive-samples.ts",
     "components/audio-ui/measured-box.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/envelope/vue.ts"
   ],
   "envelope-web-demo": [
@@ -726,6 +729,7 @@
     "components/audio-ui/envelope/geometry.ts",
     "components/audio-ui/adaptive-samples.ts",
     "components/audio-ui/measured-box.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/envelope/web.ts"
   ],
   "envelope": [
@@ -778,6 +782,7 @@
   "fader-react": [
     "components/audio-ui/fader/core.ts",
     "components/audio-ui/measured-box.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/fader/react.tsx"
   ],
   "fader-svelte-demo": [
@@ -786,6 +791,7 @@
   "fader-svelte": [
     "~/src/lib/components/audio-ui/fader/core.ts",
     "~/src/lib/components/audio-ui/measured-box.ts",
+    "~/src/lib/components/audio-ui/page-locale.ts",
     "~/src/lib/components/audio-ui/fader/svelte/Thumb.svelte",
     "~/src/lib/components/audio-ui/fader/svelte/Value.svelte",
     "~/src/lib/components/audio-ui/fader/svelte/index.ts",
@@ -800,6 +806,7 @@
   "fader-vue": [
     "components/audio-ui/fader/core.ts",
     "components/audio-ui/measured-box.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/fader/vue.ts"
   ],
   "fader-web-demo": [
@@ -808,6 +815,7 @@
   "fader-web": [
     "components/audio-ui/fader/core.ts",
     "components/audio-ui/measured-box.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/fader/web.ts"
   ],
   "fader": [
@@ -919,6 +927,7 @@
   ],
   "knob-react": [
     "components/audio-ui/knob/core.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/knob/react.tsx"
   ],
   "knob-svelte-demo": [
@@ -926,6 +935,7 @@
   ],
   "knob-svelte": [
     "~/src/lib/components/audio-ui/knob/core.ts",
+    "~/src/lib/components/audio-ui/page-locale.ts",
     "~/src/lib/components/audio-ui/knob/svelte/Arc.svelte",
     "~/src/lib/components/audio-ui/knob/svelte/Indicator.svelte",
     "~/src/lib/components/audio-ui/knob/svelte/Provider.svelte",
@@ -941,6 +951,7 @@
   ],
   "knob-vue": [
     "components/audio-ui/knob/core.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/knob/vue.ts"
   ],
   "knob-web-demo": [
@@ -948,6 +959,7 @@
   ],
   "knob-web": [
     "components/audio-ui/knob/core.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/knob/web.ts"
   ],
   "knob": [
@@ -1013,6 +1025,7 @@
   "meter-react": [
     "components/audio-ui/meter/core.ts",
     "components/audio-ui/meter/levels.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/meter/react.tsx"
   ],
   "meter-size-default-demo": [
@@ -1024,6 +1037,7 @@
   "meter-svelte": [
     "~/src/lib/components/audio-ui/meter/core.ts",
     "~/src/lib/components/audio-ui/meter/levels.ts",
+    "~/src/lib/components/audio-ui/page-locale.ts",
     "~/src/lib/components/audio-ui/meter/svelte/Value.svelte",
     "~/src/lib/components/audio-ui/meter/svelte/index.ts",
     "~/src/lib/components/audio-ui/meter/svelte/parts.ts"
@@ -1034,6 +1048,7 @@
   "meter-vue": [
     "components/audio-ui/meter/core.ts",
     "components/audio-ui/meter/levels.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/meter/vue.ts"
   ],
   "meter-web-demo": [
@@ -1042,6 +1057,7 @@
   "meter-web": [
     "components/audio-ui/meter/core.ts",
     "components/audio-ui/meter/levels.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/meter/web.ts"
   ],
   "meter": [
@@ -2537,6 +2553,7 @@
   ],
   "xypad-react": [
     "components/audio-ui/xypad/core.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/xypad/react.tsx"
   ],
   "xypad-svelte-demo": [
@@ -2544,6 +2561,7 @@
   ],
   "xypad-svelte": [
     "~/src/lib/components/audio-ui/xypad/core.ts",
+    "~/src/lib/components/audio-ui/page-locale.ts",
     "~/src/lib/components/audio-ui/xypad/svelte/Value.svelte",
     "~/src/lib/components/audio-ui/xypad/svelte/index.ts",
     "~/src/lib/components/audio-ui/xypad/svelte/parts.ts"
@@ -2553,6 +2571,7 @@
   ],
   "xypad-vue": [
     "components/audio-ui/xypad/core.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/xypad/vue.ts"
   ],
   "xypad-web-demo": [
@@ -2560,6 +2579,7 @@
   ],
   "xypad-web": [
     "components/audio-ui/xypad/core.ts",
+    "components/audio-ui/page-locale.ts",
     "components/audio-ui/xypad/web.ts"
   ],
   "xypad": [

@@ -16,6 +16,7 @@ import {
   numberFormatter,
   scrubTo,
 } from "@ui-sdk/core/number";
+import { bindPageLocale, localeOf } from "../page-locale";
 
 /** The details of a change and of a commit, as the pad reports them. */
 export type { ChangeDetails, CommitDetails } from "@ui-sdk/core";
@@ -75,6 +76,8 @@ export interface XYPadState {
   minX: number;
   minY: number;
   name: string | undefined;
+  /** The page's language, once the root is on it: what values are written in when `locale` is not given. */
+  pageLocale: string | null;
   stepX: number;
   stepY: number;
   /** The point the app holds, or the pad's own. */
@@ -145,15 +148,13 @@ export function viewOf(state: XYPadState): XYPadSnapshot {
     return cached;
   }
   const value = displayed(state);
-  const formatter = numberFormatter(
-    state.locale as string | undefined,
-    state.format
-  );
+  const locale = localeOf(state);
+  const formatter = numberFormatter(locale, state.format);
   const view: XYPadSnapshot = {
     disabled: state.disabled,
     dragging: state.dragging,
     formatted: { x: formatter.format(value.x), y: formatter.format(value.y) },
-    formattedPair: new Intl.ListFormat(state.locale as string | undefined, {
+    formattedPair: new Intl.ListFormat(locale, {
       style: "short",
       type: "unit",
     }).format([formatter.format(value.x), formatter.format(value.y)]),
@@ -505,7 +506,10 @@ export const xypad: XYPadPrimitive = definePrimitive({
         },
       }),
       root: slot<object, XYPadPublicState>({
-        bind: (el, part) => bindFormInputs(el, part.store),
+        bind: (el, part) => {
+          bindPageLocale(el, part.store);
+          return bindFormInputs(el, part.store);
+        },
         attrs: (state: XYPadState) => {
           const view = viewOf(state);
           return {
@@ -562,6 +566,7 @@ export const xypad: XYPadPrimitive = definePrimitive({
       draft: null,
       dragging: false,
       labelled: false,
+      pageLocale: null,
       value: { x: 0, y: 0 },
     } satisfies XYPadState;
     return {

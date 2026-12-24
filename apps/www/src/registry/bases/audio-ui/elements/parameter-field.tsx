@@ -208,10 +208,12 @@ function NumberParameterField({
 
   // What typing reads with, as the props are now: asked at each key, so the field binds once.
   const typing = useRef<TypedValue | undefined>(undefined);
+  const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     typing.current = parse
       ? typedValueOf({
           format: shown,
+          host: host.current,
           locale,
           max,
           min,
@@ -278,6 +280,7 @@ function NumberParameterField({
     };
   });
   const bind = useCallback((root: HTMLDivElement | null) => {
+    host.current = root;
     if (!root) {
       return;
     }

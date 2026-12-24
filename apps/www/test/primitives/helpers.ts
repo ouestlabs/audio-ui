@@ -125,3 +125,15 @@ export function shownTransform(element: HTMLElement | null | undefined) {
     effect instanceof KeyframeEffect ? effect.getKeyframes().at(-1) : undefined;
   return String(end?.transform ?? element?.style.transform ?? "");
 }
+
+/** Runs `check` on a page written in `lang`. */
+export async function onPageIn(lang: string, check: () => Promise<void>) {
+  const page = document.documentElement;
+  const before = page.lang;
+  page.lang = lang;
+  try {
+    await check();
+  } finally {
+    page.lang = before;
+  }
+}

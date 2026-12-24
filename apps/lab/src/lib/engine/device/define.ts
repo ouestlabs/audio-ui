@@ -270,7 +270,7 @@ export interface Device<Parameters extends readonly ParameterDescriptor[]> {
   /** The device as JSON: what a catalog lists and an agent is told. */
   describe: () => DeviceDescription;
   readonly description: string;
-  /** Prints a parameter's value for a readout, with its unit, in `locale` or else the runtime's. */
+  /** Prints a parameter's value for a readout, with its unit, in `locale` or else in English. */
   format: (
     id: Parameters[number]["id"],
     value: ParameterValue,

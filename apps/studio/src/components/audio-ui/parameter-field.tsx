@@ -22,6 +22,13 @@ import {
   useState,
 } from "react";
 import {
+  bindReset,
+  bindTypedValue,
+  type FieldReset,
+  type TypedValue,
+  typedValueOf,
+} from "@/components/audio-ui/typed-value";
+import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
@@ -29,13 +36,6 @@ import {
   InputGroupText,
 } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
-import {
-  bindReset,
-  bindTypedValue,
-  type FieldReset,
-  type TypedValue,
-  typedValueOf,
-} from "@/components/audio-ui/typed-value";
 
 const parameterFieldVariants = cva("w-auto min-w-0", {
   defaultVariants: { size: "default" },
@@ -208,10 +208,12 @@ function NumberParameterField({
 
   // What typing reads with, as the props are now: asked at each key, so the field binds once.
   const typing = useRef<TypedValue | undefined>(undefined);
+  const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     typing.current = parse
       ? typedValueOf({
           format: shown,
+          host: host.current,
           locale,
           max,
           min,
@@ -278,6 +280,7 @@ function NumberParameterField({
     };
   });
   const bind = useCallback((root: HTMLDivElement | null) => {
+    host.current = root;
     if (!root) {
       return;
     }

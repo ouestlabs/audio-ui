@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { GLIDE } from "@/registry/primitives/meter/core";
 import type { MeterFrame } from "@/registry/primitives/meter/levels";
 import { createSource } from "@/registry/primitives/primitive";
-import { shownTransform } from "./helpers";
+import { onPageIn, shownTransform } from "./helpers";
 
 /**
  * One suite for the meter in every framework: it writes no markup of its own,
@@ -87,6 +87,22 @@ export function meterSuite(
         "meter",
       ]);
       m.unmount();
+    });
+
+    test("writes its levels in the page's language, or in the one it is given", async () => {
+      await onPageIn("fr", async () => {
+        const page = await render(mount, { value: [-6.5] });
+        await page.act(() => undefined);
+        expect(page.values[0]?.textContent?.trim()).toBe("-6,5");
+        expect(page.channels[0]?.getAttribute("aria-valuetext")).toBe(
+          "-6,5 dB"
+        );
+        page.unmount();
+        const own = await render(mount, { locale: "en-US", value: [-6.5] });
+        await own.act(() => undefined);
+        expect(own.values[0]?.textContent?.trim()).toBe("-6.5");
+        own.unmount();
+      });
     });
 
     test("announces the level as a number with its unit, not as a share of the range", async () => {

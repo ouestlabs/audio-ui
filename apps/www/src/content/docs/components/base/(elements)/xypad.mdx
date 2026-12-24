@@ -487,7 +487,7 @@ Wheel and trackpad input over the pad moves the point by the scrolled distance: 
 <TypeRow name={"disabled"} type={"boolean"} default={"false"}>Disables pointer, wheel, and keyboard.</TypeRow>
 <TypeRow name={"format"} type={"Intl.NumberFormatOptions"}>Formats each axis for `XYPad.Value` and the Thumb's `aria-valuetext`.</TypeRow>
 <TypeRow name={"getAriaValueText"} type={"(value: { x: number; y: number }) => string"}>What screen readers hear for the point. Defaults to both axes, formatted.</TypeRow>
-<TypeRow name={"locale"} type={"Intl.LocalesArgument"} default={"runtime"}>Locale used by `format`.</TypeRow>
+<TypeRow name={"locale"} type={"Intl.LocalesArgument"} default={"the page's"}>The language `format` writes each axis in: with none given, the nearest `lang`, or else the visitor's. A server writes in English, and the page takes over from there.</TypeRow>
 <TypeRow name={"onValueChange"} type={"(value, eventDetails) => void"}>Fires on every change: press, drag, keys, wheel and reset.</TypeRow>
 <TypeRow name={"onValueCommit"} type={"(value, eventDetails) => void"}>Fires when an interaction ends with a new value.</TypeRow>
 <TypeRow name={"aria-label"} type={"string"}>Accessible name of the pad's slider.</TypeRow>
@@ -516,7 +516,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `value`, `defaultValue` | `{ x, y }` | the center | The controlled point, or the starting one. `defaultValue` is also where a reset returns. |
 | `minX`, `maxX`, `minY`, `maxY` | `number` | `0`, `100` | The range of each axis. |
 | `stepX`, `stepY` | `number` | `1` | The grid each axis snaps to. |
-| `format`, `locale` | `Intl.NumberFormat` options, a locale | | How each axis is written, for the Value and the Thumb's `aria-valuetext`. |
+| `format`, `locale` | `Intl.NumberFormat` options, a locale | the page's language | How each axis is written, for the Value and the Thumb's `aria-valuetext`. |
 | `getAriaValueText` | `(point) => string` | | What screen readers hear for the point. Defaults to both axes, formatted. |
 | `disabled` | `boolean` | `false` | Takes no key, wheel or press. |
 | `name` | `string` | | The form field's name: a hidden input per axis, `<name>.x` and `<name>.y`. |

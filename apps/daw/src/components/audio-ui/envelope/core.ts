@@ -15,6 +15,7 @@ import {
 } from "@ui-sdk/core";
 import { clamp, numberFormatter } from "@ui-sdk/core/number";
 import { measuredBox } from "../measured-box";
+import { bindPageLocale, localeOf } from "../page-locale";
 import {
   type Breakpoint,
   CURVE_EPSILON,
@@ -240,6 +241,8 @@ export interface EnvelopeState {
   maxPoints: number;
   minPoints: number;
   movePoint: EnvelopePrimitiveOptions["movePoint"];
+  /** The page's language, once the root is on it: what values are written in when `locale` is not given. */
+  pageLocale: string | null;
   snap: EnvelopeSnap;
   step: number;
   /** The points the app holds, or the envelope's own. */
@@ -1064,11 +1067,9 @@ export const envelope: EnvelopePrimitive = definePrimitive({
           "aria-valuetext": point
             ? (props.getAriaValueText?.(point, index) ??
               (() => {
-                const formatter = numberFormatter(
-                  state.locale as string | undefined,
-                  state.format
-                );
-                return new Intl.ListFormat(state.locale as string | undefined, {
+                const locale = localeOf(state);
+                const formatter = numberFormatter(locale, state.format);
+                return new Intl.ListFormat(locale, {
                   style: "short",
                   type: "unit",
                 }).format([
@@ -1164,6 +1165,7 @@ export const envelope: EnvelopePrimitive = definePrimitive({
         ...stateAttrs(state),
         style: css({ position: "relative" }),
       }),
+      bind: (el, part) => bindPageLocale(el, part.store),
       state: (state: EnvelopeState) => publicState(state),
     }),
     segment: slot<SegmentProps, SegmentState>({
@@ -1265,6 +1267,7 @@ export const envelope: EnvelopePrimitive = definePrimitive({
     focused: null,
     focusedSegment: null,
     isAddBlocked: false,
+    pageLocale: null,
     value: options.value ?? options.defaultValue ?? DEFAULT_VALUE,
   }),
   // What the options give, not the tab stops the parts moved.

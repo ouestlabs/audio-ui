@@ -519,7 +519,7 @@ The mouse wheel over the knob moves the value by `step` and reports `eventDetail
 <TypeRow name={"parse"} type={"(text: string) => number | undefined"}>Reads what is typed into the readout, such as `2k`. Text it gives no number for is refused.</TypeRow>
 <TypeRow name={"disabled"} type={"boolean"} default={"false"}>Disables pointer, wheel, and keyboard.</TypeRow>
 <TypeRow name={"format"} type={"Intl.NumberFormatOptions | (value: number) => string"}>Formats the value for `Knob.Value` and the input's `aria-valuetext`.</TypeRow>
-<TypeRow name={"locale"} type={"Intl.LocalesArgument"} default={"runtime"}>Locale used by `format`.</TypeRow>
+<TypeRow name={"locale"} type={"Intl.LocalesArgument"} default={"the page's"}>The language `format` writes the value in: with none given, the nearest `lang`, or else the visitor's. A server writes in English, and the page takes over from there.</TypeRow>
 <TypeRow name={"name"} type={"string"}>Identifies the field when a form is submitted.</TypeRow>
 <TypeRow name={"onValueChange"} type={"(value: number, eventDetails) => void"}>Fires on every change: drag, keyboard, wheel, reset and input changes.</TypeRow>
 <TypeRow name={"onValueCommit"} type={"(value: number, eventDetails) => void"}>Fires when an interaction ends with a new value: a drag released, a key let go, a wheel run settled, a value typed.</TypeRow>
@@ -544,9 +544,9 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `scale` | `"linear"`, `"log"` or `{ to, from }` | `"linear"` | How the value maps onto the dial. |
 | `dragMode` | `"circular"`, `"revolution"`, `"vertical"` | `"circular"` | How pointer travel turns into value. |
 | `wrap` | `boolean` | `false` | Turns the dial all the way round from 12 o'clock: `max` is `min` again, a step past one end lands on the other, and a whole turn of a drag is the whole range. |
-| `format`, `locale` | `Intl.NumberFormat` options or `(value) => string`, a locale | | The Value's text and the input's `aria-valuetext`. |
+| `format`, `locale` | `Intl.NumberFormat` options or `(value) => string`, a locale | the page's language | The Value's text and the input's `aria-valuetext`. |
 | `editable` | `boolean` | `false` | Lets the reader type the value into the readout: a double click on it, or Enter or F2 on the knob. |
-| `parse` | `(text) => number \| undefined` | | Reads what is typed into the readout. Without it, a number in the locale. |
+| `parse` | `(text) => number \| undefined` | | Reads what is typed into the readout. Without it, a number in the locale, with a decimal comma or point in any. |
 | `disabled` | `boolean` | `false` | Takes no key, wheel or drag. |
 | `name` | `string` | | The form field's name, carried by the input. |
 | `onValueChange` | `(value, details) => void` | | Every change, which `details.cancel()` refuses. |
