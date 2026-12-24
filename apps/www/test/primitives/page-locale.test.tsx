@@ -132,29 +132,40 @@ const wordsOf = (container: HTMLElement) =>
     ),
   ].join(" ");
 
-/** Puts what the server wrote on the page, then has `hydrate` take it over, in a browser of another language. */
+/** The language a view's decimals are marked in. */
+function languageOf(container: HTMLElement) {
+  const words = wordsOf(container);
+  return [
+    ...(ENGLISH.test(words) ? ["English"] : []),
+    ...(FRENCH.test(words) ? ["French"] : []),
+  ].join(" and ");
+}
+
+/** Puts what the server wrote on the page, then has `hydrate` take it over in a browser of another language: the language of each, and what the console was told. */
 async function takeOver(
   html: string,
   hydrate: (container: HTMLElement) => Promise<() => void>
 ) {
   const container = document.body.appendChild(document.createElement("div"));
   container.innerHTML = html;
-  expect(wordsOf(container)).toMatch(ENGLISH);
-  expect(wordsOf(container)).not.toMatch(FRENCH);
+  const server = languageOf(container);
   const said = [spyOn(console, "error"), spyOn(console, "warn")];
   machine = "fr-FR";
+  let browser = "";
   await onPageIn("fr", async () => {
     const leave = await hydrate(container);
-    for (const each of said) {
-      expect(each).not.toHaveBeenCalled();
-      each.mockRestore();
-    }
-    expect(wordsOf(container)).toMatch(FRENCH);
-    expect(wordsOf(container)).not.toMatch(ENGLISH);
+    browser = languageOf(container);
     leave();
   });
+  const complaints = said.flatMap(({ mock }) => mock.calls);
+  for (const each of said) {
+    each.mockRestore();
+  }
   container.remove();
+  return { browser, complaints, server };
 }
+
+const TAKEN_OVER = { browser: "French", complaints: [], server: "English" };
 
 describe("a value a server writes, then the browser", () => {
   beforeEach(() => {
@@ -162,22 +173,28 @@ describe("a value a server writes, then the browser", () => {
   });
 
   for (const [name, view] of Object.entries(REACT)) {
-    test(`the ${name} in React`, () =>
-      takeOver(renderToString(view()), async (container) => {
-        const root = await act(() => hydrateRoot(container, view()));
-        return () => act(() => root.unmount());
-      }));
+    test(`the ${name} in React`, async () => {
+      const taken = await takeOver(
+        renderToString(view()),
+        async (container) => {
+          const root = await act(() => hydrateRoot(container, view()));
+          return () => act(() => root.unmount());
+        }
+      );
+      expect(taken).toEqual(TAKEN_OVER);
+    });
   }
 
   for (const [name, view] of Object.entries(VUE)) {
     test(`the ${name} in Vue`, async () => {
-      const app = () => createSSRApp({ render: view });
-      await takeOver(await renderVue(app()), async (container) => {
-        const taken = app();
-        taken.mount(container);
+      const html = await renderVue(createSSRApp({ render: view }));
+      const taken = await takeOver(html, async (container) => {
+        const app = createSSRApp({ render: view });
+        app.mount(container);
         await nextTick();
-        return () => taken.unmount();
+        return () => app.unmount();
       });
+      expect(taken).toEqual(TAKEN_OVER);
     });
   }
 });

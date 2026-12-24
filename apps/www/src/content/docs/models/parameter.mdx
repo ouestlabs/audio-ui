@@ -14,7 +14,7 @@ import { createParameter } from "@/lib/models/parameter";
 
 const cutoff = createParameter(
   { default: 1000, id: "cutoff", label: "Cutoff", max: 20_000, min: 20, scale: "log", unit: "Hz" },
-  { locale: "en" }
+  { locale: "fr" } // the language its text is written and read in, English by default
 );
 
 cutoff.set("2 kHz", { reason: "input", source: "keyboard" }); // { ok: true, value: 2000, display: "2 kHz", ... }

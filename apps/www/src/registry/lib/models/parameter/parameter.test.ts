@@ -156,6 +156,16 @@ describe("Parameter, in the reader's language", () => {
     expect(parameter.parse("2.5 kHz")).toBe(2500);
   });
 
+  it("is in English unless it is given a language, and takes a decimal with a comma all the same", () => {
+    const parameter = createParameter(CUTOFF);
+    parameter.set(1500);
+    expect(parameter.locale).toBe("en-US");
+    expect(parameter.display()).toBe("1.5 kHz");
+    expect(parameter.parse("2,5 kHz")).toBe(2500);
+    expect(parameter.parse("2.5 kHz")).toBe(2500);
+    expect(parameter.parse("1,200")).toBe(1200);
+  });
+
   it("lets Intl write the units it knows", () => {
     const attack = createParameter(
       {

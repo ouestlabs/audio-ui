@@ -595,7 +595,7 @@ Set on the Root, as props (an attribute in kebab case in the web adapter, the po
 | `minPoints`, `maxPoints` | `number` | `2`, none | How few and how many points there may be. Equal, the shape is fixed. |
 | `snap` | `number` or `{ x, y }` | `0` | The grid the pointer snaps points to, in normalized units: `0.25` snaps to quarters, `0` is no grid, `{ x: 0.125, y: 0 }` snaps across and leaves the level free. |
 | `step` | `number` | `0.01` | The keyboard step on both axes. |
-| `format`, `locale` | `Intl.NumberFormat` options, a locale | | How a point's coordinates are written for its `aria-valuetext`. |
+| `format`, `locale` | `Intl.NumberFormat` options, a locale | the page's language | How a point's coordinates are written for its `aria-valuetext`. |
 | `disabled` | `boolean` | `false` | Takes no gesture; the points keep one tab stop, with `aria-disabled`. |
 | `movePoint` | `(points, index, to) => points \| null` | | Where the points go when a person moves one: an ADSR keeps a point on its line and takes the ones after it along. By default the point goes to `to`, between its neighbors. |
 | `onValueChange` | `(points, details) => void` | | Every change, which `details.cancel()` refuses. |

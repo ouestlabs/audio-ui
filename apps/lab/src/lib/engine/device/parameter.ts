@@ -16,6 +16,8 @@ import { resolveScale } from "./scale";
 
 /** A number, then what follows it: `"2,5 kHz"` is `"2,5"` and `"kHz"`. */
 const UNIT_TEXT = /^\s*(.*?\d[\d.,\s\u00a0\u202f]*?)\s*(\p{L}*|%)\s*$/u;
+/** A number whose one mark groups no thousands, so a decimal's in every language: `2,5`, `0.125`. */
+const DECIMAL = /^[-+]?(?:0*[.,]\d+|\d+[.,](?:\d{1,2}|\d{4,}))$/;
 const ACCENTS = /\p{Diacritic}/gu;
 const PREFIXES: Record<string, number> = {
   k: 1e3,
@@ -117,7 +119,7 @@ const PREFIXED_UNITS = new Set(["Hz"]);
 
 /** `Intl.NumberFormat` for the locale, a number of decimals and a unit, built once by ui-sdk. */
 const numberFormat = (
-  locale: string | undefined,
+  locale: string,
   decimals: { max: number; min: number },
   unit?: string
 ) =>
@@ -132,12 +134,14 @@ const numberFormat = (
  * A value as a readout prints it, with its unit, through `Intl.NumberFormat`
  * for the locale: its decimal mark, and the units Intl knows (`ms`, `s`,
  * `%`) as it writes them. Hz and dB, which Intl doesn't know, follow the
- * same number with their symbol, and Hz takes `k` from a thousand.
+ * same number with their symbol, and Hz takes `k` from a thousand. In English
+ * when no locale is said, whatever the machine's: a server and the browser
+ * that takes its page over write the same text.
  */
 export function formatOf(
   parameter: ParameterDescriptor,
   value: unknown,
-  locale?: string
+  locale = "en-US"
 ): string {
   if (parameter.kind === "toggle") {
     return value ? "On" : "Off";
@@ -235,12 +239,13 @@ function throughFormat(
  * Text read as a value, a host's text to value: `"2 kHz"`, `"2k"` or `"2000"`
  * for a cutoff in Hz, `"1.5 s"` for a time in ms, an option's label or value,
  * `on` or `off`; for a control that writes a unit of its own (a `format`), text
- * in that unit, read back through it. `undefined` when the text names none.
+ * in that unit, read back through it. Numbers as `locale` writes them, a
+ * decimal with a comma or a point. `undefined` when the text names none.
  */
 export function parseOf(
   parameter: ParameterDescriptor,
   text: string,
-  locale?: string
+  locale = "en-US"
 ): ParameterValue | undefined {
   const folded = fold(text);
   if (parameter.kind === "toggle") {
@@ -255,7 +260,9 @@ export function parseOf(
     )?.value;
   }
   const [, digits = "", unit = ""] = UNIT_TEXT.exec(text) ?? [];
-  const number = parseNumber(digits, locale);
+  const number = DECIMAL.test(digits)
+    ? Number(digits.replace(",", "."))
+    : parseNumber(digits, locale);
   if (number === null) {
     return;
   }

@@ -18,15 +18,12 @@ import {
   fractionOf,
   type NumberFormat,
   type NumberScale,
-  parseNumber,
   scrubTo,
   stepBy,
   stepFromKey,
   valueAt,
 } from "@ui-sdk/core/number";
-
-/** Text that is a number and nothing else, read when no `parse` is given and the locale's reading fails: `2.5`, `2,5`. */
-const PLAIN_NUMBER = /^\s*[-+]?\d+(?:[.,]\d+)?\s*$/;
+import { bindPageLocale, localeOf, readNumber } from "../page-locale";
 
 /** The keys on the knob that type its value in the readout. */
 const EDIT_KEYS = new Set(["Enter", "F2"]);
@@ -162,6 +159,8 @@ export interface KnobState {
   max: number;
   min: number;
   name: string | undefined;
+  /** The page's language, once the root is on it: what values are written in when `locale` is not given. */
+  pageLocale: string | null;
   parse: ((text: string) => number | undefined) | undefined;
   scale: NumberScale;
   step: number;
@@ -256,22 +255,17 @@ function typedValue(state: KnobState, text: string) {
     const read = state.parse(text);
     return read !== undefined && Number.isFinite(read) ? read : undefined;
   }
-  const read =
-    parseNumber(
-      text,
-      state.locale as string | undefined,
-      typeof state.format === "function" ? undefined : state.format
-    ) ??
-    (PLAIN_NUMBER.test(text)
-      ? Number.parseFloat(text.replace(",", "."))
-      : null);
-  return read !== null && Number.isFinite(read) ? read : undefined;
+  return readNumber(
+    text,
+    localeOf(state),
+    typeof state.format === "function" ? undefined : state.format
+  );
 }
 
 /** What the readout takes, said as what is typed is refused: "Type a value from 20 Hz to 20 kHz." */
 const rangeHint = (state: KnobState) => {
   const write = (value: number) =>
-    formatNumber(value, state.locale as string | undefined, state.format);
+    formatNumber(value, localeOf(state), state.format);
   return `Type a value from ${write(state.min)} to ${write(state.max)}.`;
 };
 
@@ -293,11 +287,7 @@ export function viewOf(state: KnobState): KnobSnapshot {
     disabled: state.disabled,
     dragMode: state.dragMode,
     dragging: state.dragging,
-    formatted: formatNumber(
-      value,
-      state.locale as string | undefined,
-      state.format
-    ),
+    formatted: formatNumber(value, localeOf(state), state.format),
     largeStep: state.largeStep,
     max: state.max,
     min: state.min,
@@ -1001,6 +991,7 @@ export const knob: KnobPrimitive = definePrimitive({
     }),
     root: slot<object, KnobPublicState>({
       attrs: (state: KnobState) => stateAttrs(state),
+      bind: (el, part) => bindPageLocale(el, part.store),
       state: (state: KnobState) => publicState(state),
     }),
     thumb: slot<object, KnobPublicState>({
@@ -1095,6 +1086,7 @@ export const knob: KnobPrimitive = definePrimitive({
       editing: null,
       invalid: false,
       labelled: false,
+      pageLocale: null,
       value: 0,
     } satisfies KnobState;
     return {

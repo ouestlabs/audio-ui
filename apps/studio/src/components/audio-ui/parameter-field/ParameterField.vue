@@ -26,12 +26,12 @@ import {
   parameterFieldParts as parts,
   parameterFieldSizes as sizes,
 } from "@/components/audio-ui/parameter-field-parts";
-import { cn } from "@/lib/utils";
 import {
   bindReset,
   bindTypedValue,
   typedValueOf,
 } from "@/components/audio-ui/typed-value";
+import { cn } from "@/lib/utils";
 
 const props = withDefaults(
   defineProps<{
@@ -153,6 +153,7 @@ onMounted(() => {
       props.parse
         ? typedValueOf({
             format: shown.value,
+            host: el,
             locale: props.locale,
             max: props.max,
             min: props.min,

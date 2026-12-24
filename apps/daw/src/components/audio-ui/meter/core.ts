@@ -6,6 +6,7 @@ import {
   type SlotDefinition,
 } from "@ui-sdk/core";
 import { numberFormatter } from "@ui-sdk/core/number";
+import { bindPageLocale, localeOf } from "../page-locale";
 import { type LevelScale, levelPosition, type MeterFrame } from "./levels";
 
 export type { LevelScale, LevelScaleFunction, MeterFrame } from "./levels";
@@ -60,7 +61,7 @@ export interface MeterPrimitiveOptions {
 /** The range, the warning and clipping levels, the position of a level along the meter, and how a level is written. */
 export interface MeterConfig {
   clipThreshold: number;
-  formatter: Intl.NumberFormat;
+  format: Intl.NumberFormatOptions;
   max: number;
   min: number;
   /** A level's position along the length, 0 to 1. */
@@ -75,7 +76,10 @@ export interface MeterState {
   frame: MeterFrame;
   /** The channels that have a label part, by index. */
   labelled: readonly number[];
+  locale: Intl.LocalesArgument | undefined;
   orientation: MeterOrientation;
+  /** The page's language, once the root is on it: what values are written in when `locale` is not given. */
+  pageLocale: string | null;
   source: MeterSource | undefined;
 }
 
@@ -84,10 +88,7 @@ function configOf(options: MeterPrimitiveOptions): MeterConfig {
   const max = options.max ?? 6;
   return {
     clipThreshold: options.clipThreshold ?? 0,
-    formatter: numberFormatter(
-      options.locale as string | undefined,
-      options.format ?? DEFAULT_FORMAT
-    ),
+    format: options.format ?? DEFAULT_FORMAT,
     max,
     min,
     position: levelPosition(options.scale ?? "linear", min, max),
@@ -107,6 +108,8 @@ function stateOf(options: MeterPrimitiveOptions): MeterState {
     config: configOf(options),
     frame,
     labelled: [],
+    locale: options.locale,
+    pageLocale: null,
     orientation: options.orientation ?? "vertical",
     source: options.source,
   };
@@ -147,8 +150,7 @@ export function channelView(
   index: number,
   frame: MeterFrame = state.frame
 ): MeterChannelView {
-  const { clipThreshold, formatter, min, position, warnThreshold } =
-    state.config;
+  const { clipThreshold, format, min, position, warnThreshold } = state.config;
   const level = frame.levels[index] ?? min;
   const peak = frame.peaks?.[index];
   // One decimal keeps a live signal from rewriting the attribute every frame.
@@ -158,7 +160,7 @@ export function channelView(
     clipping: level >= clipThreshold,
     peakPercent: peak === undefined || peak <= min ? undefined : position(peak),
     percent: position(level),
-    text: formatter.format(valueNow),
+    text: numberFormatter(localeOf(state), format).format(valueNow),
     valueNow,
     warning: level >= warnThreshold && level < clipThreshold,
   };
@@ -645,7 +647,8 @@ export const meter: MeterPrimitive = definePrimitive({
         role: "group",
       }),
       // One subscription paints every channel of a live source.
-      bind: (_el, part) => {
+      bind: (el, part) => {
+        bindPageLocale(el, part.store);
         let watched: MeterSource | undefined;
         let stop: () => void = noop;
         const paint = () => {
@@ -715,9 +718,13 @@ export const meter: MeterPrimitive = definePrimitive({
     }),
   }),
   state: stateOf,
-  // What the options give, not what the parts registered: the labels stay.
+  // What the options give, not what the parts registered: the labels and the page's language stay.
   sync: (options: MeterPrimitiveOptions) => {
-    const { labelled: _labelled, ...held } = stateOf(options);
+    const {
+      labelled: _labelled,
+      pageLocale: _pageLocale,
+      ...held
+    } = stateOf(options);
     return held;
   },
 });

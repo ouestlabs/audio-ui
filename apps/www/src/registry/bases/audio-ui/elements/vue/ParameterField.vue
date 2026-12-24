@@ -153,6 +153,7 @@ onMounted(() => {
       props.parse
         ? typedValueOf({
             format: shown.value,
+            host: el,
             locale: props.locale,
             max: props.max,
             min: props.min,

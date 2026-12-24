@@ -1,4 +1,9 @@
-import { announce, type ChangeDetails, sourceOf } from "@ui-sdk/core";
+import {
+  announce,
+  type ChangeDetails,
+  pageLocale,
+  sourceOf,
+} from "@ui-sdk/core";
 import { formatNumber } from "@ui-sdk/core/number";
 
 /** What a field reads typed text with, asked as each key comes. */
@@ -19,6 +24,8 @@ export interface TypedValue {
 export function typedValueOf(options: {
   commit?: (value: number, event: Event) => void;
   format?: Intl.NumberFormatOptions;
+  /** The field, whose place on the page says its language when `locale` is not given. */
+  host?: Element | null;
   locale?: string;
   max?: number;
   min?: number;
@@ -26,8 +33,9 @@ export function typedValueOf(options: {
   unit?: string;
   value: number;
 }): TypedValue {
-  const write = (value: number) =>
-    formatNumber(value, options.locale, options.format);
+  // The language the number input shows it in, and reads it back.
+  const locale = options.locale ?? pageLocale(options.host ?? undefined);
+  const write = (value: number) => formatNumber(value, locale, options.format);
   const unit = options.unit ? ` ${options.unit}` : "";
   return {
     hint:
@@ -76,9 +84,9 @@ export function bindTypedValue(
     input.removeAttribute("aria-invalid");
     input.removeAttribute("title");
   };
-  /** The value typed text reads as: `null` for no text, the input's own; `undefined` for text that is no value. */
+  /** The value typed text reads as: `null` for no text, or for the text the field shows, the input's own; `undefined` for text that is no value. */
   const valueOf = (typed: TypedValue, text: string) => {
-    if (text.trim() === "") {
+    if (text.trim() === "" || text.trim() === typed.shown) {
       return null;
     }
     const value = typed.parse(text);

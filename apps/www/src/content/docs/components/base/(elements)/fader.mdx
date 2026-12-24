@@ -533,9 +533,9 @@ Set on the Root, as props (an attribute in kebab case in the web adapter).
 | `largeStep` | `number` | `10` | What Page Up, Page Down and Shift with an arrow move by. |
 | `anchor` | `number` | `min` | Where the Indicator's fill starts, like `0` on a pan from -1 to 1. |
 | `orientation` | `"vertical"` or `"horizontal"` | `"vertical"` | Which way the travel runs. |
-| `format`, `locale` | `Intl.NumberFormat` options or `(value) => string`, a locale | | The Value's text and the input's `aria-valuetext`. |
+| `format`, `locale` | `Intl.NumberFormat` options or `(value) => string`, a locale | the page's language | The Value's text and the input's `aria-valuetext`. |
 | `editable` | `boolean` | `false` | Lets the reader type the value into the readout: a double click on it, or Enter or F2 on the fader. |
-| `parse` | `(text) => number \| undefined` | | Reads what is typed into the readout. Without it, a number in the locale. |
+| `parse` | `(text) => number \| undefined` | | Reads what is typed into the readout. Without it, a number in the locale, with a decimal comma or point in any. |
 | `disabled` | `boolean` | `false` | Takes no key, wheel or press. |
 | `name` | `string` | | The form field's name, carried by the input. |
 | `onValueChange` | `(value, details) => void` | | Every change, which `details.cancel()` refuses. |

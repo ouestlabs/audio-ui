@@ -206,3 +206,34 @@ describe("a parameter field returned to its default", () => {
     expect(commits).toStrictEqual([]);
   });
 });
+
+describe("the language of a typed value", () => {
+  /** A value whose own reading is not the page's: what a field must not ask it to read back. */
+  const english = (text: string) => Number.parseFloat(text.replace(",", ""));
+
+  it("is the one of the field's place on the page, where none is given", () => {
+    const host = document.createElement("div");
+    host.lang = "fr";
+    document.body.appendChild(host);
+    const options = { host, max: 5, min: 0.5, parse: english, value: 2.5 };
+    expect(typedValueOf(options).shown).toBe("2,5");
+    expect(typedValueOf(options).hint).toBe("Type a value from 0,5 to 5.");
+    expect(typedValueOf({ ...options, locale: "en" }).shown).toBe("2.5");
+  });
+
+  it("leaves a text the person did not change to the field, unread", () => {
+    const committed: number[] = [];
+    const typed = typedValueOf({
+      commit: (value) => committed.push(value),
+      locale: "fr",
+      parse: english,
+      value: 1.234,
+    });
+    const { input, press } = field(() => typed);
+    input.value = "1,234";
+    press("Enter");
+    input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    expect(input.value).toBe("1,234");
+    expect(committed).toEqual([]);
+  });
+});

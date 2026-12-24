@@ -61,6 +61,29 @@ describe.skipIf(process.env.SVELTE_GENERATE !== "server")(
       expect(body).toContain('aria-valuenow="-30"');
     });
 
+    test("values are written in English, whatever the server's own language", () => {
+      const { NumberFormat } = Intl;
+      Object.assign(Intl, {
+        NumberFormat: new Proxy(NumberFormat, {
+          construct: (target, [locale, options]) =>
+            Reflect.construct(target, [locale ?? "de-DE", options]),
+        }),
+      });
+      const props = {
+        // Decimals no other test asks for: ui-sdk keeps a formatter for good.
+        options: {
+          format: { maximumFractionDigits: 7, minimumFractionDigits: 1 },
+          step: 0.25,
+          value: 2.25,
+        },
+        thumbLabel: "Cutoff",
+      };
+      const { body } = render(Fixture, { props });
+      Object.assign(Intl, { NumberFormat });
+      expect(body).toContain('aria-valuetext="2.25"');
+      expect(body).not.toContain("2,25");
+    });
+
     test("the styled transport writes its buttons with their glyphs", () => {
       const { body } = render(Transport, {
         props: { "aria-label": "Transport", metronomable: true },

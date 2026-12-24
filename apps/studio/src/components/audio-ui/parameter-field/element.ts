@@ -3,11 +3,7 @@ import { iconElement } from "@audio-ui/icons/dom";
 import { minus, plus, width } from "@audio-ui/icons/glyphs";
 import { numberInput } from "@ui-sdk/core/number-input";
 import { createParts } from "@ui-sdk/web";
-import {
-  dress,
-  moveName,
-  piece,
-} from "@/components/audio-ui/dress";
+import { dress, moveName, piece } from "@/components/audio-ui/dress";
 import {
   bindAddons,
   parameterFieldFormat,
@@ -15,12 +11,12 @@ import {
   parameterFieldSizes,
   parameterFieldSteppers,
 } from "@/components/audio-ui/parameter-field-parts";
-import { cn } from "@/lib/utils";
 import {
   bindReset,
   bindTypedValue,
   typedValueOf,
 } from "@/components/audio-ui/typed-value";
+import { cn } from "@/lib/utils";
 
 /**
  * The parameter field as a custom element: ui-sdk's number input on a tag of
@@ -233,6 +229,7 @@ function drawField(
       el.parse
         ? typedValueOf({
             format: shownOf(el),
+            host: el,
             locale: el.locale,
             max: numberOf(el, "max"),
             min: numberOf(el, "min"),

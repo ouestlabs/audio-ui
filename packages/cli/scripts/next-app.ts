@@ -7,7 +7,8 @@ import { serveRegistry } from "../../../scripts/registry-server";
  * write it: every item a React project installs, each example drawn by a page
  * of the server. The project is checked and built with the option the docs
  * give, then opened in Chrome: the audio editor makes its sound, and an edit
- * that reads a whole sound is made in a Worker.
+ * that reads a whole sound is made in a Worker, and a browser of another
+ * language than the server's takes the examples over as they were written.
  */
 
 const STYLE = "ui-sdk-nova";
@@ -23,6 +24,8 @@ const COMPONENT = /^export function (\w+)/m;
 const OPTION = /^ +ignoreIssue: .+\n/m;
 /** Where create-next-app's configuration holds Turbopack's options. */
 const TURBOPACK = "  turbopack: {\n";
+/** The language the pages are written in, which a visitor's is not. */
+const ENGLISH_SERVER = { ...process.env, LC_ALL: "en_US.UTF-8" };
 /** The editor's loudness, once its sound is made. */
 const LOUDNESS = /\d\s?LUFS/;
 
@@ -53,6 +56,19 @@ export default function Page() {
       <output>{made}</output>
     </>
   );
+}
+`;
+
+/** Notes on the page that React has taken it over, once it reported what the browser writes otherwise. */
+const TAKEN_OVER = `"use client";
+
+import { useEffect } from "react";
+
+export function TakenOver() {
+  useEffect(() => {
+    document.documentElement.dataset.takenOver = "";
+  }, []);
+  return null;
 }
 `;
 
@@ -96,9 +112,10 @@ async function examplesPage(cwd: string) {
       `import { ${names[index]} } from "@/${path.replace(".tsx", "")}";`
   );
   return `${imports.join("\n")}
+import { TakenOver } from "./taken-over";
 
 export default function Page() {
-  return <>${names.map((name) => `<${name} />`).join("")}</>;
+  return <>${names.map((name) => `<${name} />`).join("")}<TakenOver /></>;
 }
 `;
 }
@@ -126,13 +143,18 @@ async function answers(site: string, tries = 100): Promise<void> {
   }
 }
 
-/** Opens the built project in Chrome, and fails where it makes no sound. */
+/** Opens the built project in Chrome, and fails where it makes no sound or where a page has an error. */
 async function listen(cwd: string) {
   const port = await freePort();
   const site = `http://localhost:${port}`;
   await using _server = Bun.spawn(
     ["node", "node_modules/next/dist/bin/next", "start", "-p", `${port}`],
-    { cwd, stderr: "ignore", stdout: "ignore" }
+    {
+      cwd,
+      env: ENGLISH_SERVER,
+      stderr: "ignore",
+      stdout: "ignore",
+    }
   );
   await using browser = await chromium.launch({ channel: "chrome" });
   await answers(site);
@@ -151,6 +173,14 @@ async function listen(cwd: string) {
   if (sent !== "pitch-shift") {
     wrong.push(`The page made the edit itself, no Worker did: ${sent} sent.`);
   }
+
+  // React reports, as it takes a page over, a text the browser does not write as the server did.
+  const french = await browser.newPage({ locale: "fr-FR" });
+  french.on("pageerror", ({ message }) =>
+    wrong.push(`In a French browser: ${message}`)
+  );
+  await french.goto(`${site}/examples`);
+  await french.locator("html[data-taken-over]").waitFor();
   if (wrong.length > 0) {
     throw new Error(wrong.join("\n"));
   }
@@ -198,7 +228,8 @@ export async function checkNextApp(folder: string, createNextApp: string) {
     Bun.write(`${cwd}/app/page.tsx`, EDITOR_PAGE),
     Bun.write(`${cwd}/app/sound/page.tsx`, SOUND_PAGE),
     Bun.write(`${cwd}/app/examples/page.tsx`, await examplesPage(cwd)),
+    Bun.write(`${cwd}/app/examples/taken-over.tsx`, TAKEN_OVER),
   ]);
-  await $`bun run build`.cwd(cwd).quiet();
+  await $`bun run build`.cwd(cwd).env(ENGLISH_SERVER).quiet();
   await listen(cwd);
 }

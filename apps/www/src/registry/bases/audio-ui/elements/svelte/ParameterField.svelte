@@ -134,6 +134,7 @@ const bind = (el: HTMLElement) => {
       parse
         ? typedValueOf({
             format: shown,
+            host: el,
             locale,
             max,
             min,
