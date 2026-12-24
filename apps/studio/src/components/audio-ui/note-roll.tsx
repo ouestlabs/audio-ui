@@ -7,7 +7,7 @@ import {
 } from "react";
 import type { NoteEditor } from "@/lib/models/note-editor";
 import { bindNoteRows } from "@/lib/models/note-editor/rows";
-import { useSequence, useTimeAxis, useView } from "@/lib/models/react";
+import { useNotes, useTimeAxis, useView } from "@/lib/models/react";
 import type { PositionSource } from "@/components/audio-ui/timeline/core";
 import {
   PianoRoll,
@@ -55,7 +55,7 @@ export function NoteRoll({
   top?: ReactNode;
 }) {
   const { notes, notesAxis: axis, notesRows, notesView, tools } = editor;
-  const { pianoRoll, timeline } = useSequence(notes);
+  const { pianoRoll, timeline } = useNotes(notes);
   const zoom = useTimeAxis(axis, notes.spec.step);
   const shown = useView(notesView);
   // Draw or select, the rows folded, the scale lit and the lanes shown.

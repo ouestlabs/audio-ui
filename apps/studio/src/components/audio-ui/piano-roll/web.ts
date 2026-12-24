@@ -295,8 +295,14 @@ export const parts = createParts(pianoRoll, {
       value: jsonAttribute,
       zoom: numberAttribute,
     },
-    // A live position, a zoom held outside, the label of a note and the id of a new one are set as properties.
-    properties: ["createNoteId", "getNoteLabel", "source", "zoomSource"],
+    // A live position, a zoom or a selection held outside, the label of a note and the id of a new one are set as properties.
+    properties: [
+      "createNoteId",
+      "getNoteLabel",
+      "selectionSource",
+      "source",
+      "zoomSource",
+    ],
     render: (el, instance) => wearLook(el, instance, drawParts(el, instance)),
     tag: "audio-ui-piano-roll",
   },
