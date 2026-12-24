@@ -286,8 +286,8 @@ export function useTransport(transport: Transport) {
 /**
  * A sequence in a React view, apart from its selection: its items, its lanes,
  * and the props that bind a Timeline of clips to it. A press that selects a
- * clip renders nothing here: each clip reads whether it is selected through
- * `useSelected`.
+ * clip renders nothing: the timeline follows the selection itself, through
+ * `selectedClipsSource`.
  */
 export function useTimeline(
   sequence: Sequence,
@@ -343,6 +343,10 @@ export function useTimeline(
               _: boolean,
               details: { clip: string; event: PointerEvent; reason: string }
             ) => onClip.onClipSelected(details),
+            selectedClipsSource: {
+              getSnapshot: sequence.selection,
+              subscribe: sequence.subscribe,
+            },
           }
         : {}),
     }),

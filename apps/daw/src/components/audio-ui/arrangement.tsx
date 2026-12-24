@@ -181,7 +181,6 @@ import { bindGrid } from "@/lib/models/menus/grid-menu";
 import { bindNoteTools, NOTE_TOOLS_CLASS } from "@/lib/models/menus/note-bar";
 import {
   useAxisFrame,
-  useSelected,
   useTimeAxis,
   useTimeline,
   useTransport,
@@ -237,7 +236,10 @@ import {
   WaveformRegion,
   WaveformRegionHandle,
 } from "@/components/audio-ui/waveform";
-import { ClipSteps, PatternMenu } from "@/components/audio-ui/clip-steps";
+import {
+  ClipSteps,
+  PatternMenu,
+} from "@/components/audio-ui/clip-steps";
 import { NoteRoll } from "@/components/audio-ui/note-roll";
 import type { ArrangementSession } from "@/lib/arrangement-session";
 import {
@@ -468,7 +470,6 @@ function TrackRow({
   on,
   automatable,
   own,
-  sequence,
   silent,
   track,
 }: {
@@ -484,7 +485,6 @@ function TrackRow({
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
   /** What the tracks hold of it: its name, its colour, its height and its switches, which `bindTracks` presses. */
   own: TrackState;
-  sequence: Sequence;
   /** Not heard: muted, or another is soloed. */
   silent: boolean;
   track: Track;
@@ -595,12 +595,7 @@ function TrackRow({
       <GridLane axis={axis} data-track={track.id}>
         <TimelinePlayhead />
         {children}
-        <LaneClips
-          clips={track.clips}
-          label={own.name}
-          own={own}
-          sequence={sequence}
-        />
+        <LaneClips clips={track.clips} label={own.name} own={own} />
       </GridLane>
       {folded ? null : (
         <TimelineTrackResizeHandle aria-label={`${own.name} height`} />
@@ -641,15 +636,15 @@ const EdgeFade = createContext<(at: number) => number>(() => 0);
 /**
  * A clip of a lane, named after it: with no colour of its own it wears its
  * track's; its edges held by its source while it plays it once, backwards when
- * it is reversed; fades on a sound's alone, since notes have none. A press, a
- * drag and an edit render the clips they change, whatever the lane holds.
+ * it is reversed; fades on a sound's alone, since notes have none. A drag and
+ * an edit render the clips they change, whatever the lane holds, and a press
+ * renders none: the timeline follows the selection.
  */
 const LaneClip = memo(function ClipDrawn({
   clip,
   defaultFade,
   label,
   own,
-  sequence,
   sourceLength,
 }: {
   clip: Track["clips"][number];
@@ -657,8 +652,6 @@ const LaneClip = memo(function ClipDrawn({
   defaultFade?: number;
   label: string;
   own: TrackState;
-  /** Whose selection the clip reads: a press renders the clips it takes and lets go. */
-  sequence: Sequence;
   /** How far its edges reach in what it plays, when it plays it once. */
   sourceLength?: number;
 }) {
@@ -675,7 +668,6 @@ const LaneClip = memo(function ClipDrawn({
       clip={clip.id}
       defaultFade={defaultFade}
       reversed={clip.reversed}
-      selected={useSelected(sequence, clip.id)}
       sourceLength={sourceLength}
       value={clip.value}
     >
@@ -704,13 +696,11 @@ function LaneClips({
   clips,
   label,
   own,
-  sequence,
 }: {
   clips: Track["clips"];
   /** The lane's name: its track's, or its take lane's. */
   label: string;
   own: TrackState;
-  sequence: Sequence;
 }) {
   const reaches = use(ClipReaches);
   const edgeFade = use(EdgeFade);
@@ -722,7 +712,6 @@ function LaneClips({
       key={clip.id}
       label={label}
       own={own}
-      sequence={sequence}
       sourceLength={reaches.get(clip.id)}
     />
   ));
@@ -735,7 +724,6 @@ function TakeRow({
   lane,
   on,
   owner,
-  sequence,
   take,
 }: {
   axis: TimeAxis;
@@ -743,7 +731,6 @@ function TakeRow({
   lane: Track;
   on: Pick<ArrangementHandlers, "onResize" | "onResized">;
   owner: TrackState;
-  sequence: Sequence;
   take: Take;
 }) {
   const label = takeLabel(owner, take);
@@ -792,12 +779,7 @@ function TakeRow({
       </TimelineTrackHeader>
       <GridLane axis={axis} data-track={take.id}>
         <TimelinePlayhead />
-        <LaneClips
-          clips={lane.clips}
-          label={label}
-          own={owner}
-          sequence={sequence}
-        />
+        <LaneClips clips={lane.clips} label={label} own={owner} />
       </GridLane>
       <TimelineTrackResizeHandle aria-label={`${label} height`} />
     </TimelineTrack>
@@ -2435,7 +2417,6 @@ export function Arrangement({
                         lane={track}
                         on={on}
                         owner={owned.track}
-                        sequence={sequence}
                         take={owned.take}
                       />
                     ) : (
@@ -2446,7 +2427,6 @@ export function Arrangement({
                         levels={levelsOf?.(track.id)}
                         on={on}
                         own={owned.track}
-                        sequence={sequence}
                         // Not heard, or a take of it heard alone.
                         silent={
                           !own.heard(track.id) ||

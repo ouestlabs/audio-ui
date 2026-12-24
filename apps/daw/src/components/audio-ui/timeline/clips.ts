@@ -354,7 +354,13 @@ export function createClipApi(
           });
         },
         reversed: own.reversed ?? false,
-        selected: own.selected,
+        // Read when asked, as the clips' source changes with no render of the clip.
+        get selected() {
+          return (
+            own.selected ??
+            context.options().selectedClipsSource?.getSnapshot().includes(name)
+          );
+        },
         sourceLength: own.sourceLength,
         step,
         value: own.value,

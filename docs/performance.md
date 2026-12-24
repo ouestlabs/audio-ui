@@ -40,6 +40,8 @@ selects: selects({
 
 A primitive that holds many things with a controller each (the timeline's clips) counts their changes by name, not in one number that wakes every part: `timeline/reads.ts`.
 
+**What changes on a press is not a part's prop.** When a prop of one part changes, the kernel asks every part of the primitive for its attributes again. A source given to the Root (`zoomSource`, `selectedClipsSource`) tells the parts concerned alone, and React renders none.
+
 **`attrs` and `state` are pure and cheap.** React calls `attrs` about three times a render. Work out what they share once per state, as `viewOf` does in `piano/core.ts`.
 
 **One flat key per option in `sync`.** An object made at each call is a change at each render, and a change of option renders every part.
@@ -50,7 +52,7 @@ A primitive that holds many things with a controller each (the timeline's clips)
 
 **What moves every frame goes through a source**, never `setState`: `createSource`, then a node's `data`, a transform or a canvas.
 
-**One component for each item of a list, memoized**, given only what is its own: `LaneClip` in `panels/arrangement.tsx`. An item that did not change stays the same object from one state to the next (`tracksOf` in `lib/models/sequence`), and the list does not depend on the selection: each item reads whether it is selected (`useSelected` in `lib/models/react`), so a press renders the items it takes and lets go, and no row.
+**One component for each item of a list, memoized**, given only what is its own: `LaneClip` in `panels/arrangement.tsx`. An item that did not change stays the same object from one state to the next (`tracksOf` in `lib/models/sequence`), and the list does not depend on the selection: the timeline follows it through `selectedClipsSource`, so a press renders no clip and no row.
 
 **What a view reads is all it renders for.** A snapshot stays the same object while nothing in it changed, as the transport's does through a seek. A value that a zoom changes a few times on its way, such as the step of a grid, is written on its element rather than rendered: `GridLane` in `panels/arrangement.tsx`.
 

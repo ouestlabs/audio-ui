@@ -543,6 +543,31 @@ export function timelineSuite(framework: string, mount: MountTimeline) {
         p.unmount();
       });
 
+      test("wears a selection held outside, which a press asks for and only its owner changes", async () => {
+        const selected = createSource<readonly string[]>([]);
+        const p = await render(
+          mount,
+          { clip: { clip: "a", defaultValue: value }, lane: {} },
+          { selectedClipsSource: selected }
+        );
+        const worn = () =>
+          [p.clip, p.part("clipHeader")].map((part) =>
+            part.hasAttribute("data-selected")
+          );
+        expect(worn()).toEqual([false, false]);
+        await p.act(() => {
+          pointer(p.clip, "pointerdown", { clientX: 15, pointerId: 1 });
+          pointer(p.clip, "pointerup", { clientX: 15, pointerId: 1 });
+        });
+        expect(p.picked.at(-1)).toEqual([true, "a"]);
+        expect(worn()).toEqual([false, false]);
+        await p.act(() => selected.set(["a"]));
+        expect(worn()).toEqual([true, true]);
+        await p.act(() => selected.set(["b"]));
+        expect(worn()).toEqual([false, false]);
+        p.unmount();
+      });
+
       test("takes the focus on its own input once pressed, not on a handle's, so the arrows move it", async () => {
         const p = await render(mount, {
           clip: { clip: "a", defaultValue: value, label: "Take 1" },

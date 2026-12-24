@@ -99,7 +99,7 @@ describe("an arrangement zoomed", () => {
 });
 
 describe("a clip of an arrangement", () => {
-  test("pressed renders with the one it takes the selection from, and moved renders alone", async () => {
+  test("pressed renders none, and moved renders alone", async () => {
     const { container } = arranged();
     const clip = (id: string) =>
       container.querySelector(`[data-clip-content="${id}"]`)
@@ -118,9 +118,16 @@ describe("a clip of an arrangement", () => {
       pointer(title, "pointerup", { pointerId: 1 });
     };
     icons = 0;
-    expect(await rendersFor("beat", press)).toEqual(["beat"]);
-    expect(await rendersFor("chords", press)).toEqual(["beat", "chords"]);
-    expect(await rendersFor("fill", press)).toEqual(["chords", "fill"]);
+    const selected = () =>
+      ["beat", "chords", "fill"].filter((id) =>
+        clip(id).hasAttribute("data-selected")
+      );
+    expect(await rendersFor("beat", press)).toEqual([]);
+    expect(selected()).toEqual(["beat"]);
+    expect(await rendersFor("chords", press)).toEqual([]);
+    expect(selected()).toEqual(["chords"]);
+    expect(await rendersFor("fill", press)).toEqual([]);
+    expect(selected()).toEqual(["fill"]);
     // No track's header with them: a press renders no row.
     expect(icons).toBe(0);
     const start = () =>
