@@ -827,10 +827,12 @@ export const timeline: TimelinePrimitive = definePrimitive({
     });
     /** Tells the viewport where the window is, which a scroll or an app may have moved since. */
     const syncCamera = () => {
-      const { duration, range } = context.store.get();
-      context.store.set({
-        camera: cameraOf(range, duration, result.viewport.get()),
-      });
+      const { camera: held, duration, range } = context.store.get();
+      const next = cameraOf(range, duration, result.viewport.get());
+      // The same one is not told again: each telling asks every part what it shows.
+      if (next.x !== held.x || next.zoom !== held.zoom) {
+        context.store.set({ camera: next });
+      }
     };
     /** The window `factor` times as long, around its middle. */
     const zoomBy = (factor: number) => {
@@ -1076,11 +1078,16 @@ export const timeline: TimelinePrimitive = definePrimitive({
     context.onDestroy(
       result.viewport.subscribe(() => {
         const { duration, range } = context.store.get();
-        const next = visibleRange(result.viewport.get(), duration);
+        const metrics = result.viewport.get();
+        const next = visibleRange(metrics, duration);
         if (next[0] === range[0] && next[1] === range[1]) {
           return;
         }
-        context.store.set({ range: next });
+        // With the camera that shows it, told once: the next step of a zoom finds it in place.
+        context.store.set({
+          camera: cameraOf(next, duration, metrics),
+          range: next,
+        });
         dispatch(context, "onRangeChange", next, { reason: "scroll" });
       })
     );
@@ -1697,6 +1704,8 @@ export const timeline: TimelinePrimitive = definePrimitive({
 
           // The one place that reacts to the zoom changing, once the lanes are laid out again.
           let applying = false;
+          // Where a zoom asked the scroll to be: the browser puts it on a whole pixel, and says so.
+          let asked: number | null = null;
           // Measured once at bind, by `settle` below: each read more, while the page mounts, lays it out again.
           const settle = () => {
             const current = drawnZoom();
@@ -1724,6 +1733,7 @@ export const timeline: TimelinePrimitive = definePrimitive({
               }
               // Written last, once the parts are placed for the new window: the one layout the scroll forces lays them all out, and the frame has none left to do.
               el.scrollLeft = scrollStart;
+              asked = scrollStart;
               return;
             }
             previous = { scrollStart: el.scrollLeft, zoom: current };
@@ -1777,6 +1787,13 @@ export const timeline: TimelinePrimitive = definePrimitive({
           el.addEventListener("keydown", handleKey);
           el.addEventListener("wheel", handleWheel, { passive: false });
           const handleScroll = () => {
+            const rounded =
+              asked !== null && Math.abs(el.scrollLeft - asked) < 1;
+            asked = null;
+            // The window is the one the zoom asked for, already told: told again a fraction of a pixel away, every part would be placed twice.
+            if (rounded) {
+              return;
+            }
             if (previous) {
               previous.scrollStart = el.scrollLeft;
             }

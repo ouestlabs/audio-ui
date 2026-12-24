@@ -291,12 +291,12 @@ export function useTransport(transport: Transport) {
 }
 
 /**
- * A step sequence in a React view: the props that bind a Sequencer to it. A
- * cell a person toggles is one batch of edits, the guard's refusal cancels
- * it, what the agent adds shows, and the grid stays out of the page agent's
- * sight.
+ * A sequence in a React view, apart from its selection: its items, its lanes,
+ * and the props that bind a Timeline of clips to it. A press that selects a
+ * clip renders nothing here: each clip reads whether it is selected through
+ * `useSelected`.
  */
-export function useSequence(
+export function useTimeline(
   sequence: Sequence,
   /** The tracks its lanes are: a clip dropped under the last one goes to a new one. */
   tracks?: Tracks,
@@ -322,6 +322,64 @@ export function useSequence(
     sequence.length,
     sequence.length
   );
+  const onClip = useMemo(
+    () => createClipHandlers(sequence, tracks, clipKind, steer),
+    [clipKind, sequence, steer, tracks]
+  );
+  const held = useMemo(
+    () => ({
+      items,
+      /** The lanes, a timeline's tracks: their ids and names, in their order. */
+      lanes,
+      /** For a Timeline of clips: its tracks, each with its clips. */
+      tracks: sequence.spec.kind === "clips" ? tracksOf(sequence) : [],
+    }),
+    [items, lanes, sequence]
+  );
+  /** For the Timeline: the sequence's length and grid in beats, and for clips, what a clip's drag does. */
+  const timeline = useMemo(
+    () => ({
+      duration: length,
+      snapStep: sequence.spec.step,
+      ...(sequence.spec.kind === "clips"
+        ? {
+            onClipChange: onClip.onClipChange,
+            onClipCommitted: onClip.onClipCommitted,
+            onClipRemove: onClip.onClipRemove,
+            onClipSelectedChange: (
+              _: boolean,
+              details: { clip: string; event: PointerEvent; reason: string }
+            ) => onClip.onClipSelected(details),
+          }
+        : {}),
+    }),
+    [length, onClip, sequence]
+  );
+  return useMemo(() => ({ ...held, timeline }), [held, timeline]);
+}
+
+/** Whether an item of a sequence is selected, in a React view: a selection renders the items it takes and lets go. */
+export function useSelected(sequence: Sequence, id: string): boolean {
+  const read = () => sequence.selection().includes(id);
+  return useSyncExternalStore(sequence.subscribe, read, read);
+}
+
+/**
+ * A step sequence in a React view: the props that bind a Sequencer to it. A
+ * cell a person toggles is one batch of edits, the guard's refusal cancels
+ * it, what the agent adds shows, and the grid stays out of the page agent's
+ * sight.
+ */
+export function useSequence(
+  sequence: Sequence,
+  /** The tracks its lanes are: a clip dropped under the last one goes to a new one. */
+  tracks?: Tracks,
+  /** What a clip plays: the track made for it is of its kind. */
+  clipKind?: (clip: Item) => SourceKind | undefined,
+  /** Told where the clips a drag carries go before the drop: the automation's `steer`. */
+  steer?: (lanes: ReadonlyMap<string, string> | null) => void
+) {
+  const held = useTimeline(sequence, tracks, clipKind, steer);
   const onValueChange = useCallback(
     (
       pattern: boolean[][],
@@ -376,39 +434,6 @@ export function useSequence(
     },
     [sequence]
   );
-  const onClip = useMemo(
-    () => createClipHandlers(sequence, tracks, clipKind, steer),
-    [clipKind, sequence, steer, tracks]
-  );
-  // Apart from the selection, which changes no clip and no track: a press on a clip renders that clip.
-  const held = useMemo(
-    () => ({
-      items,
-      /** The lanes, a timeline's tracks: their ids and names, in their order. */
-      lanes,
-      /** For a Timeline of clips: its tracks, each with its clips. */
-      tracks: sequence.spec.kind === "clips" ? tracksOf(sequence) : [],
-    }),
-    [items, lanes, sequence]
-  );
-  const timeline = useMemo(
-    () => ({
-      duration: length,
-      snapStep: sequence.spec.step,
-      ...(sequence.spec.kind === "clips"
-        ? {
-            onClipChange: onClip.onClipChange,
-            onClipCommitted: onClip.onClipCommitted,
-            onClipRemove: onClip.onClipRemove,
-            onClipSelectedChange: (
-              _: boolean,
-              details: { clip: string; event: PointerEvent; reason: string }
-            ) => onClip.onClipSelected(details),
-          }
-        : {}),
-    }),
-    [length, onClip, sequence]
-  );
   return useMemo(() => {
     const { kind, range, step } = sequence.spec;
     const grid = stepGridOf(sequence);
@@ -444,8 +469,6 @@ export function useSequence(
               velocities: grid.velocities,
             }
           : undefined,
-      /** For the Timeline: the sequence's length and grid in beats, and for clips, what a clip's drag does. */
-      timeline,
       /** The ids selected now: the clips of a Timeline, the notes of a PianoRoll. */
       selection,
     };
@@ -457,7 +480,6 @@ export function useSequence(
     onVelocityChange,
     selection,
     sequence,
-    timeline,
   ]);
 }
 

@@ -55,6 +55,16 @@ describe("an ancestor asked for through :is(G *) where G holds a :has()", () => 
     );
   });
 
+  test("is written so for an attribute in a :where() too, as shadcn's style asks a command's item", () => {
+    expect(
+      rewriteHasDescendants(
+        '.style-nova .cn-command-shortcut:is(:where(.group\\/command-item):where([data-selected="true"]) *)'
+      )
+    ).toBe(
+      ':where(.group\\/command-item):where([data-selected="true"]) .cn-command-shortcut:is(.style-nova *)'
+    );
+  });
+
   test("rewrites each selector of a list on its own", () => {
     expect(rewriteHasDescendants(".a:is(:where(.g):has(x) *), .b")).toBe(
       ":where(.g):has(x) .a, .b"

@@ -50,7 +50,9 @@ A primitive that holds many things with a controller each (the timeline's clips)
 
 **What moves every frame goes through a source**, never `setState`: `createSource`, then a node's `data`, a transform or a canvas.
 
-**One component for each item of a list, memoized**, given only what is its own: `LaneClip` in `panels/arrangement.tsx`. An item that did not change stays the same object from one state to the next (`tracksOf` in `lib/models/sequence`), and the list does not depend on the selection.
+**One component for each item of a list, memoized**, given only what is its own: `LaneClip` in `panels/arrangement.tsx`. An item that did not change stays the same object from one state to the next (`tracksOf` in `lib/models/sequence`), and the list does not depend on the selection: each item reads whether it is selected (`useSelected` in `lib/models/react`), so a press renders the items it takes and lets go, and no row.
+
+**What a view reads is all it renders for.** A snapshot stays the same object while nothing in it changed, as the transport's does through a seek. A value that a zoom changes a few times on its way, such as the step of a grid, is written on its element rather than rendered: `GridLane` in `panels/arrangement.tsx`.
 
 **A model that changes in place is read through its snapshot.** The React Compiler memoizes a component on the model's identity, which never changes: read as it renders, it shows an old value, in production alone. `lib/models/react` opts out with `"use no memo"`.
 
@@ -62,6 +64,8 @@ A primitive that holds many things with a controller each (the timeline's clips)
 
 **Measure once.** `measuredBox` reads an element's box at the press and again only after a scroll. A move reads nothing.
 
+**A change is told once.** Every listener of a store reads it again at each `set`: two keys that change together go in one, and a key that did not change is left out.
+
 **One write a frame**, in `requestAnimationFrame`, by transform where the thing only moves.
 
 ## In what is drawn
@@ -71,6 +75,12 @@ A primitive that holds many things with a controller each (the timeline's clips)
 **No inherited custom property on a large subtree**: a change restyles everything under it. Set it on the element that uses it.
 
 **A selector names what it styles.** `in-data-dragging:` does. With `group-data-dragging/name:` or `.x > *`, a change of the attribute restyles the whole subtree.
+
+**No explicit `inherit`** on what is restyled in a gesture (`after:rounded-[inherit]`): Chrome then styles every child of an element whose own style changed. Give the value itself.
+
+**`X:is(G *)` with an attribute in a `:where()` or a `:has()` in G** restyles all G holds. The site's build writes it `G X` (`apps/www/scripts/has-descendants.mts`), shadcn's style sheets included.
+
+**What is around the component counts too.** Chrome compares each layer of a gesture with every scroller, effect and SVG of the page, out of view ones too: a page's long blocks have `content-visibility: auto`, and an icon at rest has no `filter`, `scale` nor `will-change`.
 
 **`contain` what is laid out apart**, so a readout that changes its text does not lay out the panel.
 

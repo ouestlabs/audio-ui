@@ -31,7 +31,7 @@ export const timelineParts = Object.freeze({
     "cn-timeline-region-handle absolute inset-y-0 z-15 w-0.5 cursor-ew-resize data-[edge=end]:right-0 data-[edge=start]:left-0 in-data-punch-in:data-[edge=start]:w-1 in-data-punch-out:data-[edge=end]:w-1 after:absolute after:inset-y-0 data-[edge=end]:after:-right-1.5 data-[edge=end]:after:left-0 data-[edge=start]:after:right-0 data-[edge=start]:after:-left-1.5 pointer-coarse:data-[edge=end]:after:-right-3 pointer-coarse:data-[edge=start]:after:-left-3",
   // Its outline is drawn over what it holds (a waveform, notes), from a layer of its own.
   "timeline-clip":
-    "cn-timeline-clip group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] after:pointer-events-none after:absolute after:inset-0 after:z-40 after:rounded-[inherit] data-carried:z-10 data-dragging:z-10 data-disabled:cursor-not-allowed",
+    "cn-timeline-clip group/clip isolate inset-y-0 touch-none [--clip-fade-top:1.25rem] after:pointer-events-none after:absolute after:inset-0 after:z-40 data-carried:z-10 data-dragging:z-10 data-disabled:cursor-not-allowed",
   "timeline-clip-header":
     "cn-timeline-clip-header relative z-10 flex h-5 cursor-grab items-center overflow-clip px-2 text-xs data-dragging:cursor-grabbing data-disabled:cursor-not-allowed",
   // In view while its clip scrolls out, as far as the clip goes: past the track headers, as wide as `--timeline-header-width`.

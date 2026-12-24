@@ -3,7 +3,7 @@
  * plays it: on the docs' own pages, in Chrome, on a processor slowed to a
  * modest laptop's. `bun run test:perf` measures them all, `bun run test:perf
  * arrangement pad` the pages named. It fails when one frame in twenty takes
- * longer than 60 frames a second leave it, or than the scenario's own budget.
+ * longer than 60 frames a second leave it.
  *
  * `SITE_URL` is the site measured: production, unless it names another, such
  * as `http://localhost:4000`. Two addresses with a comma are measured in turn,
@@ -157,18 +157,13 @@ function figures(rounds: readonly Round[]) {
   };
 }
 
-/** Prints a scenario's figures on one line, and says whether it holds its budget, named when it is its own. */
-function report(
-  title: string,
-  got: ReturnType<typeof figures>,
-  budget?: number
-): boolean {
-  const holds = got.heavy <= (budget ?? BUDGET_MS);
+/** Prints a scenario's figures on one line, and says whether it holds the budget. */
+function report(title: string, got: ReturnType<typeof figures>): boolean {
+  const holds = got.heavy <= BUDGET_MS;
   const ms = (value: number) => value.toFixed(1).padStart(5);
-  const allowed = budget ? ` of${ms(budget)}` : "";
   console.log(
     [
-      `  ${holds ? "pass" : "FAIL"} ${title.padEnd(32)}${ms(got.typical)} ms, 1 in 20 over${ms(got.heavy)}${allowed}`,
+      `  ${holds ? "pass" : "FAIL"} ${title.padEnd(32)}${ms(got.typical)} ms, 1 in 20 over${ms(got.heavy)}`,
       `script${ms(got.script)}, style${ms(got.style)}, layout${ms(got.layout)}, paint${ms(got.paint)}`,
       `${got.elements.toFixed(0).padStart(3)} restyled,${ms(got.forced)} forced, ${got.commits.toFixed(2)} commits`,
     ].join(" | ")
@@ -189,12 +184,13 @@ async function play({ page, preview }: Stage) {
 async function rehearse(stage: Stage, gesture: Gesture) {
   const { page, preview } = stage;
   const clip = (await preview.boundingBox()) ?? undefined;
-  const look = async () => {
-    await page.waitForTimeout(GESTURE_MS / 4);
+  const look = async (wait: number) => {
+    await page.waitForTimeout(wait);
     return page.screenshot({ clip });
   };
   const [[first, second]] = await Promise.all([
-    inTurn(["a quarter in", "at the half"], look),
+    // Not as far apart as the first is from the start: presses on three clips in turn would be back on the same one.
+    inTurn([GESTURE_MS / 4, GESTURE_MS / 3], look),
     gesture(stage),
   ]);
   const { y } = (await preview.boundingBox()) ?? {};
@@ -229,7 +225,7 @@ async function measure(
   await page.waitForTimeout(2000);
   const stage = { page, preview };
   const run = async (scenario: Scenario) => {
-    const { after, before, budget, gesture, playing } = scenario;
+    const { after, before, gesture, playing } = scenario;
     const where = SITES.length > 1 ? ` (${new URL(site).host})` : "";
     const title = `${name}, ${scenario.name}${where}`;
     const make = async <T>(act: () => Promise<T>) => {
@@ -246,7 +242,7 @@ async function measure(
       const rounds = await inTurn(Array.from({ length: ROUNDS }), () =>
         make(() => traced(page, () => gesture(stage)))
       );
-      return report(title, figures(rounds), budget);
+      return report(title, figures(rounds));
     } catch (error) {
       console.log(`  FAIL ${title}: ${(error as Error).message}`);
       return false;

@@ -3662,6 +3662,16 @@
       },
       {
         "kind": "function",
+        "name": "useTimeline",
+        "summary": "A sequence in a React view, apart from its selection: its items, its lanes, and the props that bind a Timeline of clips to it."
+      },
+      {
+        "kind": "function",
+        "name": "useSelected",
+        "summary": "Whether an item of a sequence is selected, in a React view: a selection renders the items it takes and lets go."
+      },
+      {
+        "kind": "function",
         "name": "useSequence",
         "summary": "A step sequence in a React view: the props that bind a Sequencer to it."
       },

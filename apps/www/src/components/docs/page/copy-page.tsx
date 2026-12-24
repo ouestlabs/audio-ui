@@ -28,19 +28,15 @@ export function DocsCopyPage({ url }: { url: string }) {
         <CheckIcon
           aria-hidden="true"
           className={cn(
-            "absolute inset-0 transition-[opacity,filter,scale] duration-250 ease-in-out will-change-[opacity,filter,scale] motion-reduce:transition-none",
-            isCopied
-              ? "scale-100 opacity-100 blur-0"
-              : "scale-[0.25] opacity-0 blur-[2px]"
+            "absolute inset-0 transition-[opacity,filter,scale,visibility] duration-250 ease-in-out motion-reduce:transition-none",
+            isCopied ? null : "invisible scale-[0.25] opacity-0 blur-[2px]"
           )}
         />
         <CopyIcon
           aria-hidden="true"
           className={cn(
-            "transition-[opacity,filter,scale] duration-250 ease-in-out will-change-[opacity,filter,scale] motion-reduce:transition-none",
-            isCopied
-              ? "scale-[0.25] opacity-0 blur-[2px]"
-              : "scale-100 opacity-100 blur-0"
+            "transition-[opacity,filter,scale,visibility] duration-250 ease-in-out motion-reduce:transition-none",
+            isCopied ? "invisible scale-[0.25] opacity-0 blur-[2px]" : null
           )}
         />
       </span>
