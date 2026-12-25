@@ -18,6 +18,7 @@ Test: apps/www/src/registry/lib/models/transport/keys.test.ts; apps/daw/test/bro
 ### TRN-004 Playing from the ruler
 A click in the ruler starts playback from the point clicked. While playing, a click jumps there.
 Status: partial: the reference waits for the next boundary of the global quantization (one bar by default) and keeps the beat; the jump is immediate until OBS-007 settles where it lands.
+Test: apps/www/test/registry/lib/arrangement/arrangement-player.test.ts "TRN-004"; apps/www/test/browser/arrangement-player.check.ts "TRN-004"
 
 ### TRN-005 The loop
 With the loop on, playback that reaches the loop's end goes on from its start: the frame after the last one of the loop is its first, with no gap and no overlap, whatever the loop's length in frames.
