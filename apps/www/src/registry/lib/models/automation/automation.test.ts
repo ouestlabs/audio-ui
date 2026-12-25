@@ -8,6 +8,7 @@ import type { ChangeOrigin } from "../parameter";
 import { createSelection } from "../selection";
 import { createSequence } from "../sequence";
 import { createTracks, TRACK_HEIGHT } from "../tracks";
+import { createTransport, type Transport } from "../transport";
 import {
   createAutomation,
   curveThrough,
@@ -61,6 +62,7 @@ function song(
     /** Written past the end, the arrangement lasts until there, one step with what is written. */
     lengthens?: boolean;
     position?: () => number;
+    transport?: Transport;
     writes?: () => boolean;
   } = {}
 ) {
@@ -1014,6 +1016,127 @@ describe("a control moved by hand", () => {
     history.undo();
     expect(meter.length()).toBe(32);
     expect(placesOf(automation, "drums/volume")).toEqual([]);
+  });
+
+  /** The song on a transport, its controls writing while it plays; `run` lets so many seconds go by, a millisecond at a time. */
+  const played = () => {
+    jest.useFakeTimers();
+    let now = 0;
+    const transport = createTransport({ clock: () => now, returns: true });
+    const made = song({
+      follows: true,
+      transport,
+      writes: () => transport.state().playing,
+    });
+    const run = (seconds: number) => {
+      for (let left = Math.round(seconds * 1000); left > 0; left -= 1) {
+        now += 0.001;
+        jest.advanceTimersByTime(1);
+      }
+    };
+    return { ...made, run, transport };
+  };
+
+  /** What the volume of the drums holds, its places to the thousandth of a beat. */
+  const volumeOf = (automation: ReturnType<typeof song>["automation"]) =>
+    placesOf(automation, "drums/volume").map(([at, value]) => [
+      Math.round((at as number) * 1000) / 1000,
+      value,
+    ]);
+
+  it("held as the loop turns, writes to its end and on from its start, nothing of the line left there", () => {
+    const { automation, history, run, transport } = played();
+    transport.loop(4, 8);
+    transport.seek(4);
+    transport.play();
+    run(1.007);
+    automation.touch("Drums, Volume", -6);
+    // A second and a half: a half past the turn.
+    run(1.5);
+    automation.release();
+    expect(volumeOf(automation)).toEqual([
+      [4, 0],
+      [4, -6],
+      [5.014, -6],
+      [5.014, 0],
+      [6.014, 0],
+      [6.014, -6],
+      [8, -6],
+      [8, 0],
+    ]);
+    history.undo();
+    expect(volumeOf(automation)).toEqual([
+      [6.014, 0],
+      [6.014, -6],
+      [8, -6],
+      [8, 0],
+    ]);
+  });
+
+  it("the transport moved, ends its stretch where it had come and writes on where it goes, the line between kept", () => {
+    const { automation, history, run, transport } = played();
+    transport.play();
+    run(1);
+    automation.touch("Drums, Volume", -6);
+    run(0.507);
+    transport.seek(24);
+    run(0.5);
+    automation.release();
+    expect(volumeOf(automation)).toEqual([
+      [2, 0],
+      [2, -6],
+      [3.014, -6],
+      [3.014, 0],
+      [24, 0],
+      [24, -6],
+      [25, -6],
+      [25, 0],
+    ]);
+    history.undo();
+    expect(volumeOf(automation)).toEqual([
+      [2, 0],
+      [2, -6],
+      [3.014, -6],
+      [3.014, 0],
+    ]);
+  });
+
+  it("a fader just moved, the transport moved, is let go where that had come, and writes nothing where it goes", () => {
+    const { automation, run, tracks, transport } = played();
+    transport.play();
+    run(1);
+    tracks.setValue("drums", "volume", -6, { source: "mouse" });
+    run(0.1);
+    expect(automation.hand("drums/volume")).toBe("writing");
+    transport.seek(24);
+    run(1);
+    expect(volumeOf(automation)).toEqual([
+      [2, 0],
+      [2, -6],
+      [2.2, -6],
+      [2.2, 0],
+    ]);
+    expect(automation.hand("drums/volume")).toBe("line");
+  });
+
+  it("the transport stopped, writes up to where it stopped, wherever that leaves it", () => {
+    const { automation, run, transport } = played();
+    transport.seek(8);
+    transport.play();
+    automation.touch("Drums, Volume", -6);
+    run(0.507);
+    transport.stop();
+    expect(transport.beat()).toBe(8);
+    expect(automation.hand("drums/volume")).toBe("override");
+    transport.play();
+    run(0.5);
+    automation.release();
+    expect(volumeOf(automation)).toEqual([
+      [8, 0],
+      [8, -6],
+      [9.014, -6],
+      [9.014, 0],
+    ]);
   });
 
   it("writes nothing for a touch let go where it began", () => {
