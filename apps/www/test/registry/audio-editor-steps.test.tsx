@@ -293,6 +293,60 @@ describe("a setting of a step", () => {
     expect(editor.names()[0]).toBe("Gain −3dB");
   });
 
+  test("goes to its next value with an arrow, and says it", async () => {
+    const editor = await edited(
+      "audio('chime.wav')\n  .gain(-2.4)\n  .highpass(101)\n  .azimuth(1.998)"
+    );
+    /** The setting of the step `name`, what it says and what the step reads after each key. */
+    const pressed = async (
+      name: string,
+      keys: [string, KeyboardEventInit?][]
+    ) => {
+      await editor.click(editor.pill(name));
+      const input = editor
+        .popup()
+        ?.querySelector<HTMLElement>('input[type="range"]') as HTMLElement;
+      act(() => input.focus());
+      const read = [input.getAttribute("aria-valuetext")];
+      for (const [each, init] of keys) {
+        // biome-ignore lint/performance/noAwaitInLoops: one key after the other
+        await editor.press(each, init);
+        read.push(input.getAttribute("aria-valuetext"));
+      }
+      const call = editor.open();
+      await editor.press("Escape");
+      return [...read, call];
+    };
+    expect(
+      await pressed("Gain", [["ArrowRight"], ["ArrowUp"], ["ArrowLeft"]])
+    ).toEqual(["−2.4dB", "−2.3dB", "−2.2dB", "−2.3dB", ".gain(-2.3)"]);
+    expect(
+      await pressed("Highpass", [
+        ["ArrowRight"],
+        ["ArrowLeft"],
+        ["ArrowLeft"],
+        ["ArrowLeft"],
+      ])
+    ).toEqual([
+      "101Hz",
+      "102Hz",
+      "101Hz",
+      "100Hz",
+      "99.9Hz",
+      ".highpass(99.9, 2)",
+    ]);
+    // Finer than the slider's places: the last value is reached, and the end's keys still go to the end.
+    expect(
+      (await pressed("Azimuth", [["ArrowRight"], ["ArrowRight"]])).at(-1)
+    ).toBe(".azimuth(2)");
+    expect(
+      (await pressed("Azimuth", [["ArrowLeft"], ["ArrowLeft"], ["End"]])).at(-1)
+    ).toBe(".azimuth(2)");
+    expect(
+      (await pressed("Azimuth", [["ArrowLeft", { shiftKey: true }]])).at(-1)
+    ).toBe(".azimuth(1.6)");
+  });
+
   test("given up, the sound is made again as it was; of a step not heard, it is not", async () => {
     const editor = await edited();
     const made: string[] = [];

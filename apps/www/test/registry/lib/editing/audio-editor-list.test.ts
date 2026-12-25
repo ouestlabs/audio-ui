@@ -24,6 +24,7 @@ import {
   silenceAt,
   stepOf,
   valueAt,
+  valueBeside,
   valuesText,
   wordsOfEdit,
 } from "@/registry/lib/editing/audio-editor";
@@ -199,6 +200,58 @@ describe("a value dragged along a row", () => {
     expect(valueAt(freq, 0.5)).toBe(632);
     expect(valueAt(freq, placeOf(freq, 80))).toBe(80);
     expect(valueAt(freq, 1)).toBe(20_000);
+  });
+
+  it("goes to the next value either way, by ratio finer under a power of ten", () => {
+    const [freq] = edit("highpass").settings;
+    const [gain] = edit("gain").settings;
+    if (!(freq && gain)) {
+      throw new Error("No settings");
+    }
+    expect(valueBeside(freq, 80, 1)).toBe(80.1);
+    expect(valueBeside(freq, 99.9, 1)).toBe(100);
+    expect(valueBeside(freq, 100, 1)).toBe(101);
+    expect(valueBeside(freq, 100, -1)).toBe(99.9);
+    expect(valueBeside(gain, -2.4, 1)).toBe(-2.3);
+    // One written between two values goes to the nearest that way.
+    expect(valueBeside(gain, -2.45, 1)).toBe(-2.4);
+    expect(valueBeside(gain, -2.45, -1)).toBe(-2.5);
+    expect(valueBeside(gain, 12, 1)).toBe(12);
+    expect(valueBeside(gain, Number.NEGATIVE_INFINITY, 1)).toBe(-35.9);
+  });
+
+  it("reaches both ends of every setting from its default, a value at a time", () => {
+    const stalled: string[] = [];
+    let settings = 0;
+    for (const { name, settings: all } of LISTED_EDITS) {
+      for (const setting of all) {
+        const { default: from, max, min } = setting;
+        if (
+          typeof from !== "number" ||
+          max === undefined ||
+          min === undefined
+        ) {
+          continue;
+        }
+        settings += 1;
+        for (const [by, end] of [
+          [1, max],
+          [-1, min],
+        ] as const) {
+          let value = from;
+          let next = valueBeside(setting, value, by);
+          while ((next - value) * by > 0) {
+            value = next;
+            next = valueBeside(setting, value, by);
+          }
+          if (value !== end) {
+            stalled.push(`${name} ${setting.name}: ${value}, not ${end}`);
+          }
+        }
+      }
+    }
+    expect(settings).toBeGreaterThan(50);
+    expect(stalled).toEqual([]);
   });
 
   it("puts an infinite value at its end", () => {
