@@ -306,6 +306,9 @@ function Strip({
   track: Track;
   tracks: Tracks;
 }) {
+  // It reads the sends its track has to the returns there are now, which change in place: the React Compiler would keep the first ones.
+  "use no memo";
+
   const into = tracks.trackOf(track.group)?.name;
   const parameters = tracks.parameters(track);
   const sends = parameters.filter(

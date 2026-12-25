@@ -60,6 +60,8 @@ export function NoteRoll({
   const shown = useView(notesView);
   // Draw or select, the rows folded, the scale lit and the lanes shown.
   const { lanes } = useSyncExternalStore(tools.subscribe, tools.get, tools.get);
+  // Read as they are told: the React Compiler would keep what a call to the model first gave.
+  const roll = useSyncExternalStore(tools.subscribe, tools.roll, tools.roll);
   const { frame } = zoom;
   // A key pressed, a note drawn or moved is heard while the tools preview.
   const heard = useMemo(
@@ -95,7 +97,7 @@ export function NoteRoll({
       >
         <PianoRoll
           {...pianoRoll}
-          {...tools.roll()}
+          {...roll}
           {...heard}
           className="h-full rounded-none border-0"
         >
