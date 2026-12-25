@@ -1,9 +1,11 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { HighlightedCode } from "@/components/code/block/highlighted-code";
 import { CopyButton } from "@/components/code/copy/copy-button";
 import { getIconForLanguageExtension } from "@/components/site/icons";
+import { Button } from "@/components/ui/button";
 import { useConfig } from "@/hooks/use-config";
-import { type CodeLook, codeInLook, readItemCode } from "@/lib/code/item-code";
+import { readItemCode } from "@/lib/code/item-code";
 import { cn } from "@/lib/utils";
 import type { IconLibraryName } from "@/registry/config";
 
@@ -11,7 +13,6 @@ const DEFAULT_STYLE_NAME = "ui-sdk-nova";
 
 export interface ComponentSourceProps {
   className?: string;
-  code?: string;
   eventName?: "copy_component_code";
   /** Which file of the registry item to show, when it installs several. @default 0 */
   file?: number;
@@ -19,36 +20,41 @@ export interface ComponentSourceProps {
   hidden?: boolean;
   iconLibrary?: IconLibraryName;
   language?: string;
-  maxLines?: number;
-  name?: string;
-  /** Called with the code shown, once it is loaded: for a bar drawn outside it. */
-  onCode?: (code: string) => void;
+  name: string;
+  /** Called with the code once it is there, and with none where it did not load: for a bar drawn outside it. */
+  onCode?: (code?: string) => void;
   showCopyButton?: boolean;
-  src?: string;
   styleName?: string;
   title?: string;
 }
 
-/** The file of the item, or `code` with no item or one that does not load. */
-async function loadSource(
-  look: CodeLook,
-  file: number,
-  name?: string,
-  code?: string
-) {
-  if (name) {
-    try {
-      return await readItemCode(name, file, look);
-    } catch (error) {
-      console.error("Error fetching registry item:", error);
-    }
-  }
-  return code && codeInLook(code, look);
+/** Said in place of code that did not load, with the way to ask for it again. */
+function NotLoaded({
+  className,
+  onRetry,
+}: {
+  className?: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex min-h-10 items-center justify-between gap-2 py-1 pr-1.5 pl-3",
+        className
+      )}
+    >
+      <span className="font-site-mono text-site-destructive text-xs">
+        The code did not load.
+      </span>
+      <Button onClick={onRetry} size="sm" type="button" variant="ghost">
+        Try again
+      </Button>
+    </div>
+  );
 }
 
 export function ComponentSource({
   name,
-  src,
   file = 0,
   hidden = false,
   title,
@@ -56,73 +62,42 @@ export function ComponentSource({
   className,
   styleName = DEFAULT_STYLE_NAME,
   iconLibrary,
-  maxLines,
-  code: initialCode,
   eventName,
   onCode,
   showCopyButton = true,
 }: React.ComponentProps<"div"> & ComponentSourceProps) {
   const [config] = useConfig();
 
-  // The code to show, once it is transformed for the style: nothing shows before.
-  const [code, setCode] = React.useState<string | undefined>();
-  const [isLoading, setIsLoading] = React.useState(!initialCode);
+  // The code of a style stays on screen until the one of the next is there; where that one does not load, none is shown for it.
+  const {
+    data: code,
+    isError,
+    refetch,
+  } = useQuery({
+    placeholderData: keepPreviousData,
+    queryFn: () => readItemCode(name, file, { iconLibrary, styleName }),
+    queryKey: ["itemCode", name, file, styleName, iconLibrary],
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const retry = React.useCallback(() => {
+    refetch();
+  }, [refetch]);
 
   React.useEffect(() => {
-    let isMounted = true;
-
-    async function loadCode() {
-      setIsLoading(true);
-      if (name && styleName.includes("undefined")) {
-        return;
-      }
-
-      const loaded = await loadSource(
-        { iconLibrary, styleName },
-        file,
-        name,
-        initialCode
-      );
-      if (!isMounted) {
-        return;
-      }
-
-      if (!loaded && src) {
-        console.warn("src prop is not supported in client component");
-      }
-
-      if (loaded) {
-        setCode(
-          maxLines ? loaded.split("\n").slice(0, maxLines).join("\n") : loaded
-        );
-      }
-      setIsLoading(false);
-    }
-
-    loadCode();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [name, src, file, initialCode, styleName, iconLibrary, maxLines]);
-
-  React.useEffect(() => {
-    if (code) {
-      onCode?.(code);
-    }
+    onCode?.(code);
   }, [code, onCode]);
 
   if (hidden) {
     return null;
   }
 
-  if (isLoading) {
-    // The room the code takes, with nothing moving in it.
-    return <div aria-hidden="true" className={cn("min-h-24", className)} />;
+  if (isError) {
+    return <NotLoaded className={className} onRetry={retry} />;
   }
 
   if (!code) {
-    return null;
+    // The room the code takes, with nothing moving in it.
+    return <div aria-hidden="true" className={cn("min-h-24", className)} />;
   }
 
   const lang = language ?? title?.split(".").pop() ?? "tsx";

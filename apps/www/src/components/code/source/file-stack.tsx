@@ -22,7 +22,7 @@ function StackedFile({
   path: string;
 }) {
   const source = useCallback(
-    (onCode: (code: string) => void, shown: boolean) => (
+    (onCode: (code?: string) => void, shown: boolean) => (
       <DocsComponentSource
         file={index}
         hidden={!shown}

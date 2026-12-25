@@ -7,7 +7,7 @@ import { getRegistryJsonUrl } from "@/lib/registry/core/registry";
 import type { IconLibraryName } from "@/registry/config";
 
 /** What the code of the registry is shown in: a style, and the icons of a library, the style's own by default. */
-export interface CodeLook {
+interface CodeLook {
   iconLibrary?: IconLibraryName;
   styleName: string;
 }
@@ -17,7 +17,7 @@ interface ItemFile {
 }
 
 /** Code of the registry as a project in this look holds it. */
-export function codeInLook(
+function codeInLook(
   code: string,
   { iconLibrary, styleName }: CodeLook
 ): string {

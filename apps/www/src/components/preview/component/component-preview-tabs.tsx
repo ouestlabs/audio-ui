@@ -49,7 +49,7 @@ export function ComponentPreviewTabs({
   /** The registry name of what is shown. */
   name: string;
   /** The code, given where to report it once loaded: the panel's copy button copies it, open or closed. */
-  source: (onCode: (code: string) => void, shown: boolean) => React.ReactNode;
+  source: (onCode: (code?: string) => void, shown: boolean) => React.ReactNode;
 }) {
   const previewRef = React.useRef<HTMLDivElement>(null);
   // The file as the registry names it (`knob-demo.js`), known before anything loads: the bar never changes once drawn.
