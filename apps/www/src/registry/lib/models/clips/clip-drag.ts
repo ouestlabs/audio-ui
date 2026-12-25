@@ -76,17 +76,45 @@ const UNDER = "[data-under-tracks]";
 const DROP_ROWS = "--drop-rows";
 
 /**
- * From a press on a clip's title bar until it is let go: the clip held lower
- * than the last track, the row under it opens (`data-drop`), with the room the
- * tracks the drop makes will take (`--drop-rows`, which a move carrying
- * several clips there sets), and the timeline draws the clips there.
+ * While the pointer `pointerId` holds what it pressed: the signal aborts as it
+ * lifts, the browser takes it over or the page loses the focus, which are what
+ * end a drag of the timeline. Another pointer's lift ends nothing.
  */
-export function openUnderTracks(root: HTMLElement) {
+function whileHeld(pointerId: number, letGo: () => void): AbortSignal {
+  const done = new AbortController();
+  const stop = (event: Event) => {
+    if (
+      event.type === "blur" ||
+      (event as PointerEvent).pointerId === pointerId
+    ) {
+      done.abort();
+      letGo();
+    }
+  };
+  const during = { capture: true, signal: done.signal };
+  window.addEventListener("pointerup", stop, during);
+  window.addEventListener("pointercancel", stop, during);
+  window.addEventListener("blur", stop, { signal: done.signal });
+  return done.signal;
+}
+
+/** The rows under the tracks a pointer opens and closes now: one pointer each. */
+const followed = new WeakSet<Element>();
+
+/**
+ * From the press of `pointerId` on a clip's title bar until it is let go: the
+ * clip held lower than the last track, the row under it opens (`data-drop`),
+ * with the room the tracks the drop makes will take (`--drop-rows`, which a
+ * move carrying several clips there sets), and the timeline draws the clips
+ * there.
+ */
+export function openUnderTracks(root: HTMLElement, pointerId: number) {
   const row = root.querySelector<HTMLElement>(UNDER);
   const column = row?.firstElementChild;
-  if (!(row && column)) {
+  if (!(row && column) || followed.has(row)) {
     return;
   }
+  followed.add(row);
   const show = (open: boolean) => {
     if (!open) {
       row.style.removeProperty(DROP_ROWS);
@@ -102,39 +130,52 @@ export function openUnderTracks(root: HTMLElement) {
     }
   };
   let height = 0;
-  // Before the timeline places the clip, which it draws on the lanes as they are.
-  const follow = (event: Event) => {
-    // Held still at the bottom, the tracks go by under it: a scroll says no place of its own.
-    height = (event as PointerEvent).clientY ?? height;
+  const place = () => {
     const last = [...root.querySelectorAll("[data-track]")].at(-1);
     show(last !== undefined && height > last.getBoundingClientRect().bottom);
   };
-  const done = new AbortController();
-  const during = { capture: true, signal: done.signal };
-  const stop = () => {
-    done.abort();
+  const signal = whileHeld(pointerId, () => {
+    followed.delete(row);
     // Once the drop is done, and a view has drawn the track made in its place.
     requestAnimationFrame(() => show(false));
-  };
-  window.addEventListener("pointermove", follow, during);
-  window.addEventListener("scroll", follow, during);
-  window.addEventListener("pointerup", stop, during);
-  window.addEventListener("pointercancel", stop, during);
+  });
+  // Before the timeline places the clip, which it draws on the lanes as they are.
+  const during = { capture: true, signal };
+  window.addEventListener(
+    "pointermove",
+    (event) => {
+      if (event.pointerId === pointerId) {
+        height = event.clientY;
+        place();
+      }
+    },
+    during
+  );
+  // Held still at the bottom, the tracks go by under it: a scroll says no place of its own.
+  window.addEventListener("scroll", place, during);
 }
 
 /**
- * From a press on a clip's title bar until it is let go: the lanes of the
- * tracks of the other kind than the clip's refuse it (`data-refuses-drop`),
- * so a timeline passes it over them, to the nearest that takes it. A clip
- * that plays nothing known goes anywhere.
+ * From the press of `pointerId` on a clip's title bar until it is let go: the
+ * lanes of the tracks of the other kind than the clip's refuse it
+ * (`data-refuses-drop`), so a timeline passes it over them, to the nearest
+ * that takes it. A clip that plays nothing known goes anywhere.
  */
-export function refuseOtherKinds(root: HTMLElement, clip: Item, kinds: Kinds) {
+export function refuseOtherKinds(
+  root: HTMLElement,
+  clip: Item,
+  kinds: Kinds,
+  pointerId: number
+) {
   const kind = kinds.clip(clip);
   if (!kind) {
     return;
   }
+  // A lane another pointer's clip has refuse it already is that one's to give back.
   const refused = [
-    ...root.querySelectorAll<HTMLElement>("[data-track]"),
+    ...root.querySelectorAll<HTMLElement>(
+      "[data-track]:not([data-refuses-drop])"
+    ),
   ].filter((lane) => {
     const taken = kinds.lane(lane.getAttribute("data-track") ?? "");
     return taken !== undefined && takenBy(taken) !== kind;
@@ -142,19 +183,14 @@ export function refuseOtherKinds(root: HTMLElement, clip: Item, kinds: Kinds) {
   for (const lane of refused) {
     lane.setAttribute("data-refuses-drop", "");
   }
-  const done = new AbortController();
-  const stop = () => {
-    done.abort();
-    // Once the timeline has read where the clip is dropped.
+  // Once the timeline has read where the clip is dropped.
+  whileHeld(pointerId, () =>
     requestAnimationFrame(() => {
       for (const lane of refused) {
         lane.removeAttribute("data-refuses-drop");
       }
-    });
-  };
-  const during = { capture: true, signal: done.signal };
-  window.addEventListener("pointerup", stop, during);
-  window.addEventListener("pointercancel", stop, during);
+    })
+  );
 }
 
 /**
