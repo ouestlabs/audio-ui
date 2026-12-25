@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
+import { fitText } from "@/lib/agents/doc-sections";
 import {
   COMPONENT_KINDS,
   listComponents,
@@ -10,8 +11,6 @@ import {
 } from "@/lib/agents/queries";
 import { siteConfig } from "@/lib/config";
 
-/** A whole page longer than this is cut, so one call stays a few thousand tokens. */
-const CHARACTER_LIMIT = 25_000;
 const DOC_HITS = 8;
 
 const INSTRUCTIONS =
@@ -33,16 +32,6 @@ function text(value: unknown) {
       },
     ],
   };
-}
-
-/** Markdown longer than the limit is cut at a line, and the reply says so, with the hint that follows. */
-function fitText(markdown: string, hint = "") {
-  if (markdown.length <= CHARACTER_LIMIT) {
-    return markdown;
-  }
-  const cut = markdown.lastIndexOf("\n", CHARACTER_LIMIT);
-  const head = markdown.slice(0, cut > 0 ? cut : CHARACTER_LIMIT);
-  return `${head}\n\n[Truncated: ${markdown.length} characters, the first ${head.length} shown.${hint}]`;
 }
 
 /**

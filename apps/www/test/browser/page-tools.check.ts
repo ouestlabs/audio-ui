@@ -123,3 +123,25 @@ check("an agent reads the demo, and turns its knob once allowed", async () => {
   await turn(20);
   assert(Number(input.value) === 20, "A second turn asked again.");
 });
+
+check(
+  "an agent sets the framework and the design, and puts it back",
+  async () => {
+    assert(
+      (await run("set_framework", { framework: "vue" })).includes(
+        '"framework":"vue"'
+      ),
+      "The framework is not Vue."
+    );
+    const { preset, previousPreset } = JSON.parse(
+      await run("set_design", { style: "lyra" })
+    );
+    assert(preset !== previousPreset, "The design did not change.");
+    const back = await run("set_design", { preset: previousPreset });
+    assert(back.includes('"style":"nova"'), `Not put back: ${back}`);
+    assert(
+      (await run("set_design", { style: "baroque" })).includes("error"),
+      "A style there is not was taken."
+    );
+  }
+);

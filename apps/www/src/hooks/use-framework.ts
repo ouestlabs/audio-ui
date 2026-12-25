@@ -41,8 +41,8 @@ export const rememberFramework = frameworkChoice.remember;
  * for it (`/docs/vue/knob`), else the one they chose in the sidebar or a
  * framework's tab, kept in their browser. Choosing goes to the page's address
  * for that framework when it has one, and the address never carries a query
- * parameter for it. Null until they choose, and on the server: the pages are
- * prerendered for any framework.
+ * parameter for it, and is over once the page is on screen. Null until they
+ * choose, and on the server: the pages are prerendered for any framework.
  */
 export function useFramework() {
   const [kept] = frameworkChoice.useChoice();
@@ -63,11 +63,10 @@ export function useFramework() {
       frameworkChoice.remember(next);
       // A page the framework chosen has no word for leaves for the docs' first page, which every framework has.
       if (!shownTo(pathname, next) && frameworkAddressOf("/docs", next)) {
-        navigate({
+        return navigate({
           search: { framework: next } as never,
           to: "/docs" as never,
         });
-        return;
       }
       // The base kept goes with it, or a component page would read as the default base's and replace the choice.
       const base = keptBase();
@@ -79,7 +78,7 @@ export function useFramework() {
         }
       }
       // Inside the router the page keeps its own address and names the framework in a parameter, which the router writes as the framework's address.
-      navigate({
+      return navigate({
         replace: true,
         search: search as never,
         to: pathname as never,

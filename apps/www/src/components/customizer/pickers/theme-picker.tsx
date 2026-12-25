@@ -5,7 +5,7 @@ import {
   type SearchGroup,
   SearchPicker,
 } from "@/components/customizer/pickers/search-picker";
-import { useChoices, useSetChoices } from "@/hooks/use-design";
+import { useDesign, useSetChoices } from "@/hooks/use-design";
 import { useMounted } from "@/hooks/use-mounted";
 import { colorScheme } from "@/lib/site/color-scheme";
 import { cn } from "@/lib/utils";
@@ -50,9 +50,9 @@ export function ThemePicker({
   label?: string;
 }) {
   const mounted = useMounted();
-  const choices = useChoices();
+  const design = useDesign();
   const setChoices = useSetChoices();
-  const current = themes.find((theme) => theme.name === choices.theme);
+  const current = themes.find((theme) => theme.name === design.theme);
 
   const groups = React.useMemo<SearchGroup[]>(
     () => [
@@ -91,7 +91,7 @@ export function ThemePicker({
         isMobile={isMobile}
         label={label}
         onValueChange={handleValueChange}
-        value={choices.theme}
+        value={design.theme}
       >
         <div className="min-w-0 flex-1 pr-10 text-left">
           <div className="text-site-muted-foreground text-xs">{label}</div>
