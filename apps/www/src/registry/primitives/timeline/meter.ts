@@ -164,7 +164,22 @@ export function barLines(
   return lines;
 }
 
-const tempiIn = (tempo: number, changes: readonly TimelineTempoChange[]) => {
+/** A stretch of the song by tempo: from its place, at `bpm`, to the next one's. */
+interface TempoStretch {
+  at: number;
+  bpm: number;
+  /** In quarter notes; the last one has no end. */
+  length: number;
+  /** Where it starts, in seconds from the start of the song. */
+  seconds: number;
+  /** The tempo it moves evenly to; its own when it holds. */
+  to: number;
+}
+
+const stretchesOf = (
+  tempo: number,
+  changes: readonly TimelineTempoChange[]
+): TempoStretch[] => {
   const byPlace = new Map<number, { bpm: number; ramp: boolean }>([
     [0, { bpm: tempo, ramp: false }],
   ]);
@@ -179,15 +194,52 @@ const tempiIn = (tempo: number, changes: readonly TimelineTempoChange[]) => {
   const sorted = [...byPlace]
     .sort(([a], [b]) => a - b)
     .map(([at, held]) => ({ at, ...held }));
-  // A ramp goes to the next change's tempo; the last one holds.
-  return sorted.map((change, index) => {
+  let seconds = 0;
+  return sorted.map(({ at, bpm, ramp }, index) => {
     const next = sorted[index + 1];
-    return {
-      at: change.at,
-      bpm: change.bpm,
-      to: change.ramp && next ? next.bpm : change.bpm,
-    };
+    // A ramp goes to the next change's tempo; the last one holds.
+    const to = ramp && next ? next.bpm : bpm;
+    const length = next ? next.at - at : Number.POSITIVE_INFINITY;
+    const stretch = { at, bpm, length, seconds, to };
+    seconds += next ? rampSeconds(length, bpm, to, length) : 0;
+    return stretch;
   });
+};
+
+const NO_CHANGES: readonly TimelineTempoChange[] = [];
+/** The stretches last worked out for each list of changes: a song asks for the time of many places between two edits, and an edit gives a new list. */
+const worked = new WeakMap<
+  readonly TimelineTempoChange[],
+  { stretches: TempoStretch[]; tempo: number }
+>();
+
+const tempiIn = (tempo: number, changes: readonly TimelineTempoChange[]) => {
+  const known = worked.get(changes);
+  if (known?.tempo === tempo) {
+    return known.stretches;
+  }
+  const stretches = stretchesOf(tempo, changes);
+  worked.set(changes, { stretches, tempo });
+  return stretches;
+};
+
+/** The last stretch that starts at or before `value`, in quarter notes (`at`) or in `seconds`; the first when none does. */
+const stretchAt = (
+  stretches: readonly TempoStretch[],
+  unit: "at" | "seconds",
+  value: number
+) => {
+  let low = 0;
+  let high = stretches.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if ((stretches[middle] as TempoStretch)[unit] <= value) {
+      low = middle;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return stretches[low] as TempoStretch;
 };
 
 /** The seconds `beats` quarter notes last from a change at `from` bpm moving evenly to `to` over `length`. */
@@ -220,62 +272,43 @@ const rampBeats = (
 export function secondsAt(
   at: number,
   tempo: number,
-  changes: readonly TimelineTempoChange[] = []
+  changes: readonly TimelineTempoChange[] = NO_CHANGES
 ): number {
-  let seconds = 0;
-  const held = tempiIn(tempo, changes);
-  held.forEach((change, index) => {
-    const next = held[index + 1]?.at;
-    const until = Math.min(next ?? at, at);
-    if (until > change.at) {
-      seconds += rampSeconds(
-        until - change.at,
-        change.bpm,
-        change.to,
-        (next ?? until) - change.at
-      );
-    }
-  });
-  return seconds;
+  if (!(at > 0)) {
+    return 0;
+  }
+  const held = stretchAt(tempiIn(tempo, changes), "at", at);
+  return (
+    held.seconds + rampSeconds(at - held.at, held.bpm, held.to, held.length)
+  );
 }
 
 /** The quarter notes from the start that `seconds` reach: what `secondsAt` gives, turned round. */
 export function quartersAtSeconds(
   seconds: number,
   tempo: number,
-  changes: readonly TimelineTempoChange[] = []
+  changes: readonly TimelineTempoChange[] = NO_CHANGES
 ): number {
-  const held = tempiIn(tempo, changes);
-  let left = Math.max(0, seconds);
-  for (const [index, change] of held.entries()) {
-    const next = held[index + 1];
-    const length = next ? next.at - change.at : 1;
-    const span = next
-      ? rampSeconds(length, change.bpm, change.to, length)
-      : Number.POSITIVE_INFINITY;
-    if (left <= span) {
-      return change.at + rampBeats(left, change.bpm, change.to, length);
-    }
-    left -= span;
+  if (!(seconds > 0)) {
+    return 0;
   }
-  return 0;
+  const held = stretchAt(tempiIn(tempo, changes), "seconds", seconds);
+  return (
+    held.at + rampBeats(seconds - held.seconds, held.bpm, held.to, held.length)
+  );
 }
 
 /** The tempo at `at` quarter notes. */
 export const tempoAt = (
   at: number,
   tempo: number,
-  changes: readonly TimelineTempoChange[] = []
+  changes: readonly TimelineTempoChange[] = NO_CHANGES
 ) => {
-  const held = tempiIn(tempo, changes);
-  const index = held.findLastIndex((each) => each.at <= at + EPSILON);
-  const change = held[index];
-  if (!change) {
+  if (!(at + EPSILON >= 0)) {
     return tempo;
   }
-  const next = held[index + 1];
-  return next && change.to !== change.bpm
-    ? change.bpm +
-        ((change.to - change.bpm) * (at - change.at)) / (next.at - change.at)
-    : change.bpm;
+  const held = stretchAt(tempiIn(tempo, changes), "at", at + EPSILON);
+  return held.to === held.bpm
+    ? held.bpm
+    : held.bpm + ((held.to - held.bpm) * (at - held.at)) / held.length;
 };
