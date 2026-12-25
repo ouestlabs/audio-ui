@@ -1,3 +1,5 @@
+import type { FrameworkId } from "@/lib/docs/content/frameworks";
+
 /**
  * The Installation section of a component's page, written once. A page says
  * `<Install name="knob" packages="class-variance-authority" />`
@@ -50,6 +52,23 @@ export function installAgent(name: string): InstallPart[] {
 }
 
 const REACT = "@ui-sdk/core@0.1.0-beta.26 @ui-sdk/react@0.1.0-beta.26";
+
+/** The pages of a component whose item goes by another name than the page. */
+const ITEM_OF_PAGE: Record<string, string | undefined> = {
+  arrangement: "timeline",
+  "audio-editor": "block-audio-editor",
+  mixer: "block-mixer",
+  rack: "rack-panel",
+};
+
+/** The command that installs the component of the page at `url`: shadcn's CLI in React, ours in the other frameworks. */
+export function pageInstall(url: string, framework: FrameworkId) {
+  const page = url.slice(url.lastIndexOf("/") + 1);
+  const item = ITEM_OF_PAGE[page] ?? page;
+  return framework === "react"
+    ? `npx shadcn@latest add @audio-ui/${item}`
+    : `npx @audio-ui/cli add ${item}`;
+}
 
 /** What the two tabs hold, as data: the site draws it, and the markdown pages print it. */
 export function installPlan(props: InstallProps): InstallPlan {
