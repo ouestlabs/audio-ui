@@ -65,6 +65,28 @@ export const checks: Checks = {
       );
     },
 
+  "PRJ-001 and MIX-020: a folded group comes back with the tracks in it":
+    async (browser) => {
+      const page = await open(browser);
+      const name = (track: string) =>
+        page.locator("[data-track-label]", { hasText: track });
+      await name("1 MIDI").click();
+      await name("2 MIDI").click({ modifiers: ["Shift"] });
+      await page.keyboard.press("ControlOrMeta+g");
+      await page.getByRole("button", { name: "Fold Group 1" }).click();
+      await name("1 MIDI").waitFor({ state: "detached" });
+      await waitSaved(page);
+      await page.reload();
+      await page.waitForSelector("[data-track]");
+      await page.getByRole("button", { name: "Fold Group 1" }).click();
+      await name("1 MIDI").waitFor();
+      const labels = await page.locator("[data-track-label]").allTextContents();
+      assert(
+        labels.slice(0, 4).join() === "Group 1,1 MIDI,2 MIDI,3 Audio",
+        `unfolded, the tracks are ${labels.join(", ")}`
+      );
+    },
+
   "PRJ-006 and PRJ-007: Save writes a folder of the disk, and Open reads it again":
     async (browser) => {
       const context = await browser.newContext({
