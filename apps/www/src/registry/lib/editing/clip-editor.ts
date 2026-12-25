@@ -205,6 +205,16 @@ const FIRST_LOOK: ClipLook = {
 /** Beats in a bar of the arrangement's meter. */
 const BAR = 4;
 
+/** Why an edit was not made. */
+const NO_SOUND: ModelCallResult = {
+  error: "The clip view shows no sound to edit.",
+  ok: false,
+};
+const SOUND_CHANGED: ModelCallResult = {
+  error: "The sound changed while the edit was made: ask it again.",
+  ok: false,
+};
+
 /** What is not a letter, a digit or a dash of a sound's name. */
 const NOT_A_NAME = /[^\w-]/g;
 
@@ -304,7 +314,8 @@ export function createClipEditor(options: {
     }
   };
   let engine: ClipEngine | null = null;
-  let making = false;
+  /** The last edit asked, until it is written: the next is made after it. None while none is made. */
+  let turn: Promise<ModelCallResult> | null = null;
   /** The stretch selected in the waveform, which a process is made over; `null` for none. */
   let selection: readonly [number, number] | null = null;
   /** What was copied, as a script of the sound it was copied from. */
@@ -371,7 +382,7 @@ export function createClipEditor(options: {
   let hearing: WaveformAudition | null = null;
   /** Lets go of the sounds of `names` the keeper frees, while no edit is made or heard: the next reads them back. */
   const letGo = () => {
-    if (making || hearing || !keeper) {
+    if (turn || hearing || !keeper) {
       return;
     }
     for (const name of Object.keys(names)) {
@@ -490,7 +501,38 @@ export function createClipEditor(options: {
   const scriptOf = (source: HeldSource, more: readonly SoundEdit[] = []) =>
     edited(baseOf(source), [...(source.edits ?? []), ...more], null);
 
-  /** Has the engine make `edit` over the sound, then writes it if the sound is still the one it was of. */
+  /**
+   * Runs `run` once the edits asked before are written, over the sound they
+   * leave: the picture an edit is asked on draws those already. One that was
+   * not made takes those asked after it with it, as they were of its sound.
+   */
+  const inTurn = async (
+    run: () => Promise<ModelCallResult>
+  ): Promise<ModelCallResult> => {
+    const mine = turn
+      ? turn.then((before) =>
+          before.ok
+            ? run()
+            : {
+                error: "The edit asked before it was not made: ask it again.",
+                ok: false,
+              }
+        )
+      : run();
+    turn = mine;
+    tell();
+    try {
+      return await mine;
+    } finally {
+      if (turn === mine) {
+        turn = null;
+        letGo();
+        tell();
+      }
+    }
+  };
+
+  /** Has the engine make `edit` over the sound, then writes it if the clip shown still has that sound: a cue put or its file written meanwhile leaves it the same. */
   const make = async (
     using: ClipEngine,
     clip: Item,
@@ -503,24 +545,19 @@ export function createClipEditor(options: {
     const edits = [...(source.edits ?? []), made];
     const base = baseOf(source);
     const script = edited(base, edits, null);
-    making = true;
-    tell();
     const samples = await opened(script)
       .then(() => using.render(script))
       .catch(() => null);
-    making = false;
-    letGo();
-    tell();
     if (!samples) {
       return { error: "The engine made nothing of that edit.", ok: false };
     }
     // Another clip, or the sound changed meanwhile: the edit was of a sound no longer there.
     const still = shown();
-    if (still?.clip.id !== clip.id || still.source !== source) {
-      return {
-        error: "The sound changed while the edit was made: ask it again.",
-        ok: false,
-      };
+    if (
+      still?.clip.id !== clip.id ||
+      still.source.channels !== source.channels
+    ) {
+      return SOUND_CHANGED;
     }
     const moved =
       edit.type === "calls"
@@ -530,15 +567,16 @@ export function createClipEditor(options: {
             (samples.channels[0]?.length ?? 0) / samples.rate
           )
         : edit;
+    const { cues } = still.source;
     const done = commit(
-      clip,
-      source,
+      still.clip,
+      still.source,
       {
         base,
         channels: samples.channels,
         cues: moved
-          ? markersAfter(source.cues ?? [], moved, durationOf(source))
-          : source.cues,
+          ? markersAfter(cues ?? [], moved, durationOf(source))
+          : cues,
         edits,
         rate: samples.rate,
       },
@@ -551,36 +589,46 @@ export function createClipEditor(options: {
     return done;
   };
 
-  const ask = async (
-    edit: WaveformEdit | CallEdit,
+  /** Has the edit `editOf` gives made of the clip shown, once its turn comes: it is worked out over the sound as it is then. */
+  const askOf = async (
+    editOf: () => WaveformEdit | CallEdit,
     by: string
   ): Promise<ModelCallResult> => {
-    const now = shown();
-    if (!now) {
-      return { error: "The clip view shows no sound to edit.", ok: false };
+    const asked = shown()?.clip.id;
+    if (!asked) {
+      return NO_SOUND;
     }
-    const { clip, source } = now;
-    if (edit.type === "cue") {
-      return commit(
-        clip,
-        source,
-        { cues: handAfter(source.cues ?? [], edit) },
-        null,
-        by
-      );
-    }
-    if (!engine) {
-      return {
-        error:
-          "A sound is edited by audio.js, which is not connected here: `connect` an engine first.",
-        ok: false,
-      };
-    }
-    if (edit.type === "paste" && !copied) {
-      return { error: "Nothing was copied to paste.", ok: false };
-    }
-    return await make(engine, clip, source, edit, by);
+    return await inTurn(async () => {
+      const now = shown();
+      if (now?.clip.id !== asked) {
+        return SOUND_CHANGED;
+      }
+      const { clip, source } = now;
+      const edit = editOf();
+      if (edit.type === "cue") {
+        return commit(
+          clip,
+          source,
+          { cues: handAfter(source.cues ?? [], edit) },
+          null,
+          by
+        );
+      }
+      if (!engine) {
+        return {
+          error:
+            "A sound is edited by audio.js, which is not connected here: `connect` an engine first.",
+          ok: false,
+        };
+      }
+      if (edit.type === "paste" && !copied) {
+        return { error: "Nothing was copied to paste.", ok: false };
+      }
+      return await make(engine, clip, source, edit, by);
+    });
   };
+  const ask = (edit: WaveformEdit | CallEdit, by: string) =>
+    askOf(() => edit, by);
 
   /** Sounds worked out for a source, the same object while it is. */
   const drawn = new WeakMap<
@@ -644,28 +692,22 @@ export function createClipEditor(options: {
     by = "pointer"
   ): Promise<ModelCallResult> => {
     const asked = listedEdit(name);
-    const now = sound();
     if (!asked || asked.learns) {
       return Promise.resolve({
         error: `"${name}" is no edit of the engine's list made from a menu.`,
         ok: false,
       });
     }
-    if (!now) {
-      return Promise.resolve({
-        error: "The clip view shows no sound to edit.",
-        ok: false,
-      });
-    }
-    return ask(
-      listedEditOf(asked, values ?? pressedValues(asked), {
+    const over = selection;
+    return askOf(() => {
+      const now = sound() as ClipSound;
+      return listedEditOf(asked, values ?? pressedValues(asked), {
         caret: 0,
         channels: now.channels.length,
         duration: now.duration,
-        selection: selection ?? now.loop ?? now.window,
-      }),
-      by
-    );
+        selection: over ?? now.loop ?? now.window,
+      });
+    }, by);
   };
 
   /** Plays an edit being made, until `null`, once the sounds it opens are read back. */
@@ -752,7 +794,7 @@ export function createClipEditor(options: {
     /** How the waveform draws the sound: its view, and the look of each. */
     look: () => look,
     /** Whether an edit is being made. */
-    making: () => making,
+    making: () => turn !== null,
     /** The sounds the scripts open by name: what an engine reads them from. */
     names,
     /** The samples of the sound opened by `name`: in `names`, or read from its keeper, and not held; `null` when there are none. */

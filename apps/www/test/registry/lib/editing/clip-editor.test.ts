@@ -59,6 +59,28 @@ function fakeEngine(wait?: Promise<unknown>) {
   return { engine, scripts };
 }
 
+/** The same engine, each script made once it is let through: `next()` lets the oldest one go, and waits for what follows it. */
+function heldEngine() {
+  const { engine, scripts } = fakeEngine();
+  const waiting: (() => void)[] = [];
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+  return {
+    engine: {
+      ...engine,
+      render: async (script: string) => {
+        await new Promise<void>((resolve) => waiting.push(resolve));
+        return await engine.render(script);
+      },
+    },
+    next: async () => {
+      await settled();
+      waiting.shift()?.();
+      await settled();
+    },
+    scripts,
+  };
+}
+
 const setup = (items?: Item[], keeper?: SoundKeeper) => {
   const sequence = createSequence(
     {
@@ -421,12 +443,113 @@ describe("createClipEditor", () => {
     const { promise: waiting, resolve: release } = Promise.withResolvers();
     editor.connect(fakeEngine(waiting).engine);
     const asked = editor.ask(removed(1, 2), "agent");
+    const after = editor.ask(removed(0, 1), "agent");
     expect(editor.making()).toBe(true);
     clipView.open("Again");
     release(undefined);
     expect(await asked).toMatchObject({ ok: false });
+    // The one asked after it was of the first clip too.
+    expect(await after).toMatchObject({ ok: false });
     expect(editor.making()).toBe(false);
     expect(samplesOf(sources.source("beat"))).toBe(4 * RATE);
+  });
+
+  test("edits asked while another is made are made after it, in turn, each its own step", async () => {
+    const { editor, history, sources } = setup();
+    const { engine, next, scripts } = heldEngine();
+    editor.connect(engine);
+    const first = editor.ask(removed(3, 4), "pointer");
+    // The picture draws the first already: what is asked on it is of the sound it leaves.
+    const second = editor.ask(removed(0, 1), "pointer");
+    const third = editor.process("reverse");
+    await next();
+    expect(await first).toMatchObject({ ok: true });
+    expect(samplesOf(sources.source("beat"))).toBe(3 * RATE);
+    expect(editor.making()).toBe(true);
+    await next();
+    expect(await second).toMatchObject({ ok: true });
+    await next();
+    expect(await third).toMatchObject({ ok: true });
+    expect(editor.making()).toBe(false);
+    expect(scripts[1]?.match(REMOVED)).toHaveLength(2);
+    // A process is over what the clip plays once its turn comes.
+    expect(scripts[2]).toEndWith(".reverse({ at: 0, d: 2 })");
+    expect(samplesOf(sources.source("beat"))).toBe(2 * RATE);
+    history.undo();
+    history.undo();
+    expect(samplesOf(sources.source("beat"))).toBe(3 * RATE);
+    history.undo();
+    expect(samplesOf(sources.source("beat"))).toBe(4 * RATE);
+  });
+
+  test("a cue put while an edit is made is put once it is, and drops nothing", async () => {
+    const { editor, sources } = setup();
+    const { engine, next } = heldEngine();
+    editor.connect(engine);
+    const cut = editor.ask(removed(0, 1), "pointer");
+    const cue = editor.ask(
+      { on: true, range: [1.5, 1.5], time: 1.5, track: null, type: "cue" },
+      "pointer"
+    );
+    await next();
+    expect([await cut, await cue]).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(samplesOf(sources.source("beat"))).toBe(3 * RATE);
+    expect(editor.sound()?.cues).toContain(1.5);
+  });
+
+  test("an edit is kept when the file of the sound it is of is written while it is made", async () => {
+    const { editor, history, sources } = setup();
+    const { engine, next } = heldEngine();
+    editor.connect(engine);
+    const cut = editor.ask(removed(0, 1), "pointer");
+    history.rewrite(sources.id, (list) =>
+      keepIn(list as readonly ClipSource[], CHANNELS, keptOf(CHANNELS))
+    );
+    await next();
+    expect(await cut).toMatchObject({ ok: true });
+    expect(samplesOf(sources.source("beat"))).toBe(3 * RATE);
+  });
+
+  test("a clip trimmed while an edit is made stays trimmed, on the same moments", async () => {
+    const { editor, sequence } = setup();
+    const { engine, next } = heldEngine();
+    editor.connect(engine);
+    const cut = editor.ask(removed(3, 4), "pointer");
+    sequence.edit([{ fields: { length: 4 }, id: "beat", type: "set" }]);
+    await next();
+    expect(await cut).toMatchObject({ ok: true });
+    expect(sequence.get()[0]).toMatchObject({ length: 4 });
+  });
+
+  test("an edit that could not be made takes those asked after it with it, and the next is made", async () => {
+    const { editor, sources } = setup();
+    const { engine, scripts } = fakeEngine();
+    const failing: { now: boolean } = { now: true };
+    editor.connect({
+      ...engine,
+      render: (script) =>
+        failing.now
+          ? Promise.reject(new Error("Not made."))
+          : engine.render(script),
+    });
+    const refused = await Promise.all([
+      editor.ask(removed(3, 4), "pointer"),
+      editor.ask(removed(0, 1), "pointer"),
+    ]);
+    expect(refused).toMatchObject([
+      { error: "The engine made nothing of that edit.", ok: false },
+      {
+        error: "The edit asked before it was not made: ask it again.",
+        ok: false,
+      },
+    ]);
+    expect(editor.making()).toBe(false);
+    failing.now = false;
+    expect(await editor.ask(removed(0, 1), "pointer")).toMatchObject({
+      ok: true,
+    });
+    expect(scripts).toHaveLength(1);
+    expect(samplesOf(sources.source("beat"))).toBe(3 * RATE);
   });
 
   test("a cue put by hand changes no sample, and is one step", async () => {
