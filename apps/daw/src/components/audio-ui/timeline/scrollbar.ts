@@ -1,11 +1,11 @@
 import {
-  bindDrag,
   css,
   direct,
   live,
   type SlotDefinition,
   type SlotFactory,
 } from "@ui-sdk/core";
+import { createPointerLock } from "../primitive";
 import type {
   DescribePosition,
   TimelineApi,
@@ -87,7 +87,7 @@ export function createScrollbarApi({
   /** What scrolls, the tracks in it. */
   viewport: () => HTMLElement | null;
 }): ScrollbarApi {
-  let stop: (() => void) | undefined;
+  const lock = createPointerLock();
   const painters = new Set<() => void>();
   return {
     followTracks: (paint) => {
@@ -122,7 +122,7 @@ export function createScrollbarApi({
       return true;
     },
     scrollPress: (event, element) => {
-      if (disabled() || event.button !== 0) {
+      if (disabled() || event.button !== 0 || !lock.claim(event)) {
         return;
       }
       const rect = element.getBoundingClientRect();
@@ -136,17 +136,18 @@ export function createScrollbarApi({
       const [origin] = range();
       const startX = event.clientX;
       element.setPointerCapture?.(event.pointerId);
-      stop?.();
-      stop = bindDrag(element, event, {
-        onEnd: () => undefined,
-        onMove: ({ event: move }) => {
+      lock.follow(
+        element,
+        event,
+        (move) => {
           scrollTo(origin + (move.clientX - startX) * perPixel());
         },
-      });
+        () => undefined
+      );
     },
     trackScrollPress: (event, element) => {
       const view = viewport();
-      if (disabled() || event.button !== 0 || !view) {
+      if (disabled() || event.button !== 0 || !view || !lock.claim(event)) {
         return;
       }
       const rect = element.getBoundingClientRect();
@@ -160,13 +161,14 @@ export function createScrollbarApi({
         view.scrollTop = pressed - view.clientHeight / 2;
       }
       const origin = view.scrollTop;
-      stop?.();
-      stop = bindDrag(element, event, {
-        onEnd: () => undefined,
-        onMove: ({ event: move }) => {
+      lock.follow(
+        element,
+        event,
+        (move) => {
           view.scrollTop = origin + (move.clientY - event.clientY) * perPixel;
         },
-      });
+        () => undefined
+      );
     },
     tracksMoved: () => {
       for (const paint of painters) {

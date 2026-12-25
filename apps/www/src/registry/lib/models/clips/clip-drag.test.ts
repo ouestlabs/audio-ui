@@ -1,11 +1,14 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import type { ModelChange } from "../model";
 import { createSequence, type Item } from "../sequence";
+import type { Kinds } from "../sources";
 import {
   type ClipDrag,
   clipDragAfter,
   clipDragOf,
   createClipHandlers,
+  openUnderTracks,
+  refuseOtherKinds,
 } from "./clip-drag";
 
 const ITEMS: Item[] = [
@@ -135,5 +138,82 @@ describe("a drag of clips, on the sequence", () => {
     handlers.onClipCommitted({ length: 4, offset: 0, start: 5 }, { clip: "a" });
     expect(commits).toHaveLength(1);
     expect(sequence.get().find((item) => item.id === "a")?.start).toBe(5);
+  });
+});
+
+describe("a clip held by its title bar, another finger beside it", () => {
+  const frame = () =>
+    new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+  const tell = (type: string, pointerId: number, clientY = 0) =>
+    window.dispatchEvent(new PointerEvent(type, { clientY, pointerId }));
+  const root = document.createElement("div");
+  root.innerHTML =
+    '<div data-track="drums"></div><div data-track="bass"></div><div data-under-tracks><div></div></div>';
+  document.body.appendChild(root);
+  const lane = (id: string) =>
+    root.querySelector(`[data-track="${id}"]`) as HTMLElement;
+  const under = root.querySelector("[data-under-tracks]") as HTMLElement;
+  lane("bass").getBoundingClientRect = () => new DOMRect(0, 40, 800, 40);
+  const clip = ITEMS[0] as Item;
+  const kinds: Kinds = {
+    clip: () => "audio",
+    lane: (id) => (id === "bass" ? "midi" : "audio"),
+  };
+  const refused = () => lane("bass").hasAttribute("data-refuses-drop");
+  const opened = () => under.hasAttribute("data-drop");
+  afterEach(async () => {
+    tell("pointerup", 1);
+    tell("pointerup", 2);
+    await frame();
+  });
+
+  it("keeps the tracks of the other kind refused until the finger that holds it lifts", async () => {
+    refuseOtherKinds(root, clip, kinds, 1);
+    expect(refused()).toBe(true);
+    expect(lane("drums").hasAttribute("data-refuses-drop")).toBe(false);
+    tell("pointerup", 2);
+    await frame();
+    expect(refused()).toBe(true);
+    // The other finger on the title bar too: what it presses, it lets go alone.
+    refuseOtherKinds(root, clip, kinds, 2);
+    tell("pointerup", 2);
+    await frame();
+    expect(refused()).toBe(true);
+    tell("pointerup", 1);
+    await frame();
+    expect(refused()).toBe(false);
+  });
+
+  it("keeps the row under the tracks open while the finger that holds it is there", async () => {
+    openUnderTracks(root, 1);
+    tell("pointermove", 1, 100);
+    expect(opened()).toBe(true);
+    openUnderTracks(root, 2);
+    tell("pointermove", 2, 10);
+    tell("pointerup", 2);
+    await frame();
+    expect(opened()).toBe(true);
+    tell("pointermove", 1, 60);
+    expect(opened()).toBe(false);
+    tell("pointermove", 1, 100);
+    tell("pointerup", 1);
+    await frame();
+    expect(opened()).toBe(false);
+  });
+
+  it("lets go of it when the page loses the focus, as the timeline's drag does", async () => {
+    openUnderTracks(root, 1);
+    refuseOtherKinds(root, clip, kinds, 1);
+    tell("pointermove", 1, 100);
+    window.dispatchEvent(new Event("blur"));
+    await frame();
+    expect([opened(), refused()]).toEqual([false, false]);
+    // A finger put down later takes another number.
+    openUnderTracks(root, 5);
+    tell("pointermove", 5, 100);
+    expect(opened()).toBe(true);
+    tell("pointerup", 5);
+    await frame();
+    expect(opened()).toBe(false);
   });
 });

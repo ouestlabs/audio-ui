@@ -1,4 +1,3 @@
-import { bindDrag } from "@ui-sdk/core";
 import {
   bypassesGrid,
   type Grid,
@@ -11,6 +10,7 @@ import {
   withoutSnapPoints,
   withSnapRadius,
 } from "../grid";
+import { createPointerLock } from "../primitive";
 import { keyTargets } from "./clip-controller";
 import type { ChangeEventDetails, CommitEventDetails } from "./position";
 import { valueAtLane } from "./position";
@@ -141,7 +141,7 @@ export function createRegionController(
   initial: RegionOptions
 ): RegionController {
   let options = initial;
-  let stop: (() => void) | undefined;
+  const lock = createPointerLock();
   const limits = () => ({
     duration: options.duration,
     minLength: options.minLength,
@@ -370,7 +370,7 @@ export function createRegionController(
     if (options.disabled || event.button !== 0) {
       return;
     }
-    if (edge === "both" && !options.movable) {
+    if ((edge === "both" && !options.movable) || !lock.claim(event)) {
       return;
     }
     handle.setPointerCapture?.(event.pointerId);
@@ -381,23 +381,10 @@ export function createRegionController(
     };
     dragging = true;
     notify();
-    stop?.();
-    stop = bindDrag(handle, event, {
-      onEnd: (end) => {
-        // Read before settling: the region falls back to the known value after.
-        const committed = current();
-        dragging = false;
-        latest = null;
-        notify();
-        if (gesture.changed) {
-          commit(committed, {
-            edge,
-            event: end,
-            reason: "drag",
-          } as RegionCommitEventDetails);
-        }
-      },
-      onMove: ({ event: move }) => {
+    lock.follow(
+      handle,
+      event,
+      (move) => {
         // Pixels become units along the lane, the same way a drag reads them.
         const units = perPixel(lane);
         const moved = move.clientX - gesture.startX;
@@ -430,7 +417,21 @@ export function createRegionController(
           gesture.changed = true;
         }
       },
-    });
+      (end) => {
+        // Read before settling: the region falls back to the known value after.
+        const committed = current();
+        dragging = false;
+        latest = null;
+        notify();
+        if (gesture.changed) {
+          commit(committed, {
+            edge,
+            event: end,
+            reason: "drag",
+          } as RegionCommitEventDetails);
+        }
+      }
+    );
   };
 
   const pressDraw: RegionController["pressDraw"] = (event, lane) => {
@@ -438,7 +439,8 @@ export function createRegionController(
       options.disabled ||
       !options.drawable ||
       event.button !== 0 ||
-      event.target !== lane
+      event.target !== lane ||
+      !lock.claim(event)
     ) {
       return;
     }
@@ -460,9 +462,15 @@ export function createRegionController(
     dragging = true;
     notify();
     const gesture = { changed: drawTo(event, anchor) };
-    stop?.();
-    stop = bindDrag(lane, event, {
-      onEnd: (end) => {
+    lock.follow(
+      lane,
+      event,
+      (move) => {
+        if (drawTo(move, valueAt(lane, move))) {
+          gesture.changed = true;
+        }
+      },
+      (end) => {
         const committed = current();
         dragging = false;
         latest = null;
@@ -474,13 +482,8 @@ export function createRegionController(
             reason: "draw",
           } as RegionCommitEventDetails);
         }
-      },
-      onMove: ({ event: move }) => {
-        if (drawTo(move, valueAt(lane, move))) {
-          gesture.changed = true;
-        }
-      },
-    });
+      }
+    );
   };
 
   return {
