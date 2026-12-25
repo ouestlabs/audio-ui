@@ -276,6 +276,8 @@ import {
 import {
   createSound,
   createSoundClipboard,
+  type Hearing,
+  type HearingAsked,
   notesIn,
   type OpenedSound,
   readingsFromLevels,
@@ -1867,6 +1869,15 @@ const SQUARE_CLASS = "@max-2xl/bar:size-8 @max-2xl/bar:px-0";
 /** A gain in dB as a level says it, with its sign. */
 const dbOf = (gain: number) => `${gain > 0 ? "+" : ""}${gain.toFixed(1)} dB`;
 
+/** What the status bar says of a step's difference while it plays alone: how loud it is, and what it is raised by to be heard. */
+function differenceSaid(hearing: Hearing) {
+  if (hearing.kind !== "difference") {
+    return null;
+  }
+  const { gain, level } = hearing;
+  return `Its difference alone: ${dbOf(level)} at its peak${gain ? `, heard ${dbOf(gain)}` : ""}`;
+}
+
 /** Whether the script is another than the one the sound was opened from: whether there is a sound before its edits to hear. */
 function useEdited({ document, opened }: Sound) {
   const subscribe = useCallback(
@@ -1901,23 +1912,66 @@ function useInspection(sound: Sound | null) {
   );
 }
 
+/** What the script makes, for an editor with no sound yet. */
+const SCRIPT_HEARD: Hearing = { kind: "script" };
+
+/** What the sound plays and shows, what was asked last to, and what its script made: each tab's sound its own. */
+function useHearing(sound: Sound | null) {
+  const subscribe = sound?.hearing.subscribe ?? NO_CHANGE;
+  const hearing = useSyncExternalStore<Hearing>(
+    subscribe,
+    () => sound?.hearing.get() ?? SCRIPT_HEARD,
+    () => SCRIPT_HEARD
+  );
+  const asked = useSyncExternalStore<HearingAsked>(
+    subscribe,
+    () => sound?.hearing.asked() ?? "script",
+    () => "script"
+  );
+  const made = useSyncExternalStore(
+    subscribe,
+    () => sound?.hearing.made() ?? null,
+    () => null
+  );
+  return { asked, hearing, made };
+}
+
+/** What the editor plays and draws of its sound: what the script made last, or what is heard in its place. */
+function useHeard(sound: Sound | null) {
+  const { asked, hearing, made } = useHearing(sound);
+  const inspection = useInspection(sound);
+  const scripted = hearing.kind === "script";
+  return {
+    before: asked === "before",
+    /** The step whose difference is asked for, by its place among the steps; `null` for none. */
+    difference: typeof asked === "number" ? asked : null,
+    heard: scripted ? made : hearing.audio,
+    /** While a step's settings are open, the sound before it, drawn and read in place of the sound; not while Before or a difference plays. */
+    inspecting: scripted ? inspection : null,
+    made,
+    /** What the status bar says of it, where nothing else is said. */
+    status: differenceSaid(hearing),
+  };
+}
+
 /**
  * Before, as audio.js's: pressed, the sound before its edits, heard and
  * drawn at their loudness, the gain that took said by its hint; again, or
  * at the next edit, after them. There once an edit is.
  */
 function BeforeToggle({
-  gain,
   onToggle,
   sound,
 }: {
-  /** The gain the sound before its edits is heard at, while it is; `null` after them. */
-  gain: number | null;
   onToggle: () => void;
   sound: Sound;
 }) {
   const some = useEdited(sound);
-  if (!(some || gain !== null)) {
+  const { asked, hearing } = useHearing(sound);
+  const on = asked === "before";
+  // Pressed at once; its gain is known once it is made.
+  const gain = on && hearing.kind === "before" ? dbOf(hearing.gain) : "";
+  if (!(some || on)) {
     return null;
   }
   return (
@@ -1928,7 +1982,7 @@ function BeforeToggle({
             <Toggle
               className={SQUARE_CLASS}
               onPressedChange={onToggle}
-              pressed={gain !== null}
+              pressed={on}
               variant="outline"
             />
           }
@@ -1937,16 +1991,14 @@ function BeforeToggle({
           <span className="@max-2xl/bar:sr-only">Before</span>
         </TooltipTrigger>
         <TooltipContent>
-          {gain === null
-            ? "Hear it before the edits, level-matched"
-            : `Back to the edits. Before them, level-matched: ${dbOf(gain)}`}
+          {on
+            ? `Back to the edits${gain && `. Before them, level-matched: ${gain}`}`
+            : "Hear it before the edits, level-matched"}
           <Kbd>{BEFORE_KEY}</Kbd>
         </TooltipContent>
       </Tooltip>
       <span className="sr-only" role="status">
-        {gain === null
-          ? ""
-          : `Hearing before the edits, level-matched, ${dbOf(gain)}`}
+        {gain ? `Hearing before the edits, level-matched, ${gain}` : ""}
       </span>
     </>
   );
@@ -4724,21 +4776,25 @@ function useFileDrop(
   return { dropped, dropping, left, over };
 }
 
+/** What is wrong in the script of a sound since it was last made, as it is said under the code: `""` for nothing. */
+function problemSaid({ document, error }: Sound) {
+  const [wrong] = problemsOf(document, error());
+  return wrong
+    ? `Line ${document.text().slice(0, wrong.from).split("\n").length}: ${wrong.message}`
+    : "";
+}
+
 /**
- * A tab's sound, as its tab is shown: `onShown` is given it as it was last
- * made (`made`), at once, or `null`, then `onMade` once it is first made; a
- * file it could not keep for the next visit is given to `onUnkept`.
+ * A tab's sound, given to `onShown` as its tab is shown; a file it could not
+ * keep for the next visit is given to `onUnkept`.
  */
 function useTabSound(
   sound: Sound | null,
-  made: RefObject<WeakMap<Sound, Audio>>,
   {
-    onMade,
     onShown,
     onUnkept,
   }: {
-    onMade: (audio: Audio) => void;
-    onShown: (last: Audio | null) => void;
+    onShown: (sound: Sound) => void;
     onUnkept: (file: string) => void;
   }
 ) {
@@ -4746,30 +4802,14 @@ function useTabSound(
     if (!sound) {
       return;
     }
-    let gone = false;
-    const last = made.current.get(sound) ?? null;
-    onShown(last);
-    if (!last) {
-      sound.ready
-        .then((samples) => {
-          if (!gone && samples) {
-            made.current.set(sound, samples);
-            onMade(samples);
-          }
-        })
-        .catch(() => undefined);
-    }
-    const stop = sound.unkept.subscribe(() => {
+    onShown(sound);
+    return sound.unkept.subscribe(() => {
       const file = sound.unkept.get().at(-1);
       if (file) {
         onUnkept(file);
       }
     });
-    return () => {
-      gone = true;
-      stop();
-    };
-  }, [made, onMade, onShown, onUnkept, sound]);
+  }, [onShown, onUnkept, sound]);
 }
 
 /**
@@ -4894,7 +4934,6 @@ function useSoundTabs(
 export default function BlockAudioEditor() {
   const settings = useMemo(() => createAudioEditorSettings(), []);
   const loop = useMemo(() => createLoopStore(), []);
-  const [audio, setAudio] = useState<Audio | null>(null);
   // The list of edits, over what is selected on the waveform, through its commands as their keys.
   const commands = useMemo(() => createController<WaveformApi>(), []);
   const [selection, setSelection] = useState<readonly [number, number] | null>(
@@ -4935,22 +4974,18 @@ export default function BlockAudioEditor() {
     },
     [settings]
   );
+  // What plays and is drawn: the script's sound, or in its place the one before its edits or a step's difference alone.
+  const { before, difference, heard, inspecting, made, status } =
+    useHeard(sound);
   const shown = useMemo(
-    () => (audio && !lined ? withoutLine(audio) : audio),
-    [audio, lined]
+    () => (heard && !lined ? withoutLine(heard) : heard),
+    [heard, lined]
   );
   // The sound opened: the demo's, a file of the person's own decoded on the page's context, a generator's or an empty one. Opening another is a step of the script's history.
   const opened = useOpened(sound);
   const [notice, setNotice] = useState<string | null>(null);
   // The files a link opened that the page has not: what a sound made without them is said to lack, till one is made.
   const lacking = useRef<readonly string[]>([]);
-  // The gain the sound before its edits is heard at, while Before is pressed: audio.js's level match.
-  const [before, setBefore] = useState<number | null>(null);
-  /** The step whose difference plays alone, by its place among the steps; `null` for none. */
-  const [difference, setDifference] = useState<number | null>(null);
-  // While a step's settings are open, the sound before it, drawn and read in place of the sound; not while Before or a difference plays.
-  const inspection = useInspection(sound);
-  const inspecting = before === null && difference === null ? inspection : null;
   const drawn = inspecting ?? shown;
   // How many times the script was made, and what was wrong the last time: the code says it and marks it again after each.
   const [runs, setRuns] = useState(0);
@@ -4993,26 +5028,16 @@ export default function BlockAudioEditor() {
   // A file dragged over the editor opens where it is let go: in the tab shown, or in a new one.
   const picture = useRef<HTMLDivElement>(null);
   const { dropped, dropping, left, over } = useFileDrop(picture, open);
-  // Each tab's sound as it was last made, shown at once when its tab is shown again; what was asked of the tab before let go.
-  const made = useRef(new WeakMap<Sound, Audio>());
-  const tabShown = useCallback(
-    (last: Audio | null) => {
-      setBefore(null);
-      setDifference(null);
-      setNotice(sound?.frozen && !last ? FROZEN : null);
-      setSelection(null);
-      setAudio(last);
-    },
-    [sound]
-  );
+  // A tab shown: what was said and selected in the one before is let go, what is wrong in its own script said.
+  const tabShown = useCallback((next: Sound) => {
+    setNotice(next.frozen && !next.hearing.made() ? FROZEN : null);
+    setSelection(null);
+    setProblem(problemSaid(next));
+  }, []);
   const unkept = useCallback((file: string) => {
     setNotice(`${file} could not be kept for the next visit`);
   }, []);
-  useTabSound(sound, made, {
-    onMade: setAudio,
-    onShown: tabShown,
-    onUnkept: unkept,
-  });
+  useTabSound(sound, { onShown: tabShown, onUnkept: unkept });
   // A link that carries a script opens it in the tab shown; what it opens that the page has not is said.
   const linked = useCallback((missing: readonly string[]) => {
     lacking.current = missing;
@@ -5029,26 +5054,22 @@ export default function BlockAudioEditor() {
     let gone = false;
     const { document } = sound;
     const make = async (byKeys: boolean) => {
-      setBefore(null);
-      setDifference(null);
       const text = document.text();
       const samples = await sound.run();
       if (gone) {
         return;
       }
       setRuns((count) => count + 1);
-      const [wrong] = problemsOf(document, sound.error());
-      setProblem(
-        wrong
-          ? `Line ${text.slice(0, wrong.from).split("\n").length}: ${wrong.message}`
-          : ""
-      );
+      setProblem(problemSaid(sound));
       if (samples) {
-        made.current.set(sound, samples);
-        setAudio(samples);
         lacking.current = [];
         setNotice((said) => (said === UNMADE || said === FROZEN ? null : said));
-      } else if (!byKeys && document.text() === text && document.read().ok) {
+      } else if (
+        !byKeys &&
+        sound.hearing.asked() === "script" &&
+        document.text() === text &&
+        document.read().ok
+      ) {
         // What was typed is said under the code; the sound made before it is heard meanwhile.
         setNotice(
           lacking.current.length > 0 ? lackingFrom(lacking.current) : UNMADE
@@ -5117,7 +5138,7 @@ export default function BlockAudioEditor() {
   const save = useCallback(
     async (chosen: AudioFileFormat) => {
       setFormat(chosen);
-      if (!audio) {
+      if (!made) {
         return;
       }
       const base = opened.name.replace(EXTENSION, "");
@@ -5125,8 +5146,8 @@ export default function BlockAudioEditor() {
       setNotice("Encoding…");
       try {
         const { file } = await exportSound(
-          audio.channels,
-          Math.round((audio.channels[0]?.length ?? 0) / audio.duration),
+          made.channels,
+          Math.round((made.channels[0]?.length ?? 0) / made.duration),
           { ...DEFAULT_EXPORT_SETTINGS, format: chosen }
         );
         downloadFile(file, name);
@@ -5135,7 +5156,7 @@ export default function BlockAudioEditor() {
         setNotice(`${name} could not be encoded`);
       }
     },
-    [audio, opened]
+    [made, opened]
   );
   const saveAs = useCallback(
     (chosen: AudioFileFormat) => {
@@ -5155,59 +5176,35 @@ export default function BlockAudioEditor() {
     [sound]
   );
   // Before: the sound before its edits at their loudness, in what plays and what is drawn; again, after them.
-  const compare = useCallback(async () => {
+  const toggleBefore = useCallback(() => {
     if (!sound) {
       return;
     }
-    if (before !== null) {
-      setBefore(null);
-      const samples = await sound.run();
-      if (samples) {
-        setAudio(samples);
-      }
-      return;
-    }
-    const heard = await sound.compare();
-    if (!heard) {
-      setNotice("No edits to hear it before");
-      return;
-    }
     setNotice(null);
-    setDifference(null);
-    setBefore(heard.gain);
-    setAudio(heard.audio);
-  }, [before, sound]);
-  const toggleBefore = useCallback(() => {
-    compare().catch(() => undefined);
-  }, [compare]);
+    if (sound.hearing.asked() === "before") {
+      sound.run().catch(() => undefined);
+      return;
+    }
+    sound.compare().catch(() => undefined);
+    if (sound.hearing.asked() !== "before") {
+      setNotice("No edits to hear it before");
+    }
+  }, [sound]);
   // A step's difference alone, in what plays and what is drawn, its level said; again, or at the next edit, the sound.
   const hearDifference = useCallback(
     async (index: number | null) => {
       if (!sound) {
         return "";
       }
-      if (index === null || index === difference) {
-        setDifference(null);
-        setNotice(null);
-        const samples = await sound.run();
-        if (samples) {
-          setAudio(samples);
-        }
+      setNotice(null);
+      if (index === null || index === sound.hearing.asked()) {
+        await sound.run();
         return "";
       }
-      const heard = await sound.difference(index);
-      if ("why" in heard) {
-        return heard.why;
-      }
-      setBefore(null);
-      setDifference(index);
-      setAudio(heard.audio);
-      setNotice(
-        `Its difference alone: ${dbOf(heard.level)} at its peak${heard.gain ? `, heard ${dbOf(heard.gain)}` : ""}`
-      );
-      return "";
+      const alone = await sound.difference(index);
+      return "why" in alone ? alone.why : "";
     },
-    [difference, sound]
+    [sound]
   );
   // The transport's keys anywhere on the page: Space plays and pauses, Home goes back to the start, L switches the loop, F9 records; B hears the sound before its edits.
   const root = useRef<HTMLDivElement>(null);
@@ -5235,28 +5232,28 @@ export default function BlockAudioEditor() {
   const [listing, setListing] = useState(false);
   const now = useMemo<EditedSound | null>(
     () =>
-      audio
+      heard
         ? {
             caret: 0,
-            channels: audio.channels.length,
-            duration: audio.duration,
-            selection: partOf(selection, audio.duration),
+            channels: heard.channels.length,
+            duration: heard.duration,
+            selection: partOf(selection, heard.duration),
           }
         : null,
-    [audio, selection]
+    [heard, selection]
   );
   const listContext = useMemo<ListContext | null>(
     () =>
-      sound && now && audio
+      sound && now && heard
         ? {
             ask: (edit) => sound.ask(edit, "programmatic"),
             caret: () => sound.player.time,
             commands,
             now,
-            pauses: audio.pauses,
+            pauses: heard.pauses,
           }
         : null,
-    [audio, commands, now, sound]
+    [commands, heard, now, sound]
   );
   const nowRef = useRef(now);
   useEffect(() => {
@@ -5327,13 +5324,13 @@ export default function BlockAudioEditor() {
             menu={
               folded ? (
                 <FoldedItems
-                  before={before !== null}
+                  before={before}
                   code={code}
                   format={format}
                   onBefore={toggleBefore}
                   onCode={toggleCode}
                   onSave={saveAs}
-                  saveable={audio !== null}
+                  saveable={made !== null}
                   sound={sound}
                 />
               ) : null
@@ -5366,9 +5363,9 @@ export default function BlockAudioEditor() {
             />
           ) : null}
           {sound ? (
-            <BeforeToggle gain={before} onToggle={toggleBefore} sound={sound} />
+            <BeforeToggle onToggle={toggleBefore} sound={sound} />
           ) : null}
-          <SaveMenu disabled={!audio} format={format} onSave={saveAs} />
+          <SaveMenu disabled={!made} format={format} onSave={saveAs} />
           {sound ? <CodeToggle onToggle={toggleCode} shown={code} /> : null}
         </div>
       </div>
@@ -5419,8 +5416,8 @@ export default function BlockAudioEditor() {
         ) : null}
       </div>
       <StatusBar
-        audio={inspecting ?? audio}
-        notice={notice}
+        audio={inspecting ?? heard}
+        notice={notice ?? status}
         sound={sound}
         view={settings.view}
       />

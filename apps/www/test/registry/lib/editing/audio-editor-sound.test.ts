@@ -382,6 +382,99 @@ describe("a sound to edit, as audio.js makes it from its script", () => {
     sound.dispose();
   });
 
+  it("plays the script again where it is asked as the sound before its edits is still being made", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    sound.ask(deleted, "pointer");
+    await sound.run();
+    const comparing = sound.compare();
+    const made = sound.run();
+    expect((await comparing)?.audio.duration).toBeUndefined();
+    expect((await made)?.duration).toBeCloseTo(1, 2);
+    expect(sound.player.duration).toBeCloseTo(1, 2);
+    sound.dispose();
+  });
+
+  it("plays the sound before its edits at the loudness of the script's, a step's difference heard before it or not", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    sound.ask({ db: -6, range: [0, 2], track: null, type: "gain" }, "pointer");
+    await sound.run();
+    const straight = (await sound.compare())?.gain;
+    expect(straight).toBeCloseTo(-6, 0);
+    await sound.run();
+    expect(await sound.difference(0)).toMatchObject({
+      gain: expect.closeTo(6, 0),
+    });
+    expect((await sound.compare())?.gain).toBe(straight as number);
+    sound.dispose();
+  });
+
+  it("says what it plays, and what was asked last to from the moment it is", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    sound.ask({ db: -6, range: [0, 2], track: null, type: "gain" }, "pointer");
+    await sound.run();
+    const { hearing } = sound;
+    const told: string[] = [];
+    hearing.subscribe(() => {
+      told.push(`${hearing.asked()} asked, ${hearing.get().kind} heard`);
+    });
+    await sound.compare();
+    expect(hearing.get()).toMatchObject({ gain: expect.closeTo(-6, 0) });
+    await sound.difference(0);
+    expect(hearing.get()).toMatchObject({ index: 0, kind: "difference" });
+    await sound.run();
+    expect(told).toEqual([
+      "before asked, script heard",
+      "before asked, before heard",
+      "0 asked, before heard",
+      "0 asked, difference heard",
+      "script asked, difference heard",
+      "script asked, script heard",
+    ]);
+    sound.dispose();
+  });
+
+  it("holds the sound its script made last, whatever plays, told of each", async () => {
+    const sound = soundOf();
+    const { hearing } = sound;
+    const held: (number | undefined)[] = [];
+    hearing.subscribe(() => {
+      const seconds = hearing.made()?.duration;
+      held.push(seconds && Math.round(seconds));
+    });
+    expect(hearing.made()?.duration).toBeUndefined();
+    await sound.ready;
+    expect(held).toEqual([2]);
+    sound.ask(deleted, "pointer");
+    await sound.run();
+    expect(held).toEqual([2, 1]);
+    expect((await sound.compare())?.audio.duration).toBe(2);
+    expect(hearing.made()?.duration).toBeCloseTo(1, 2);
+    sound.dispose();
+  });
+
+  it("asks no more for what it could not make, what plays going on", async () => {
+    const sound = soundOf("audio('a.wav')\n  .gain(-6)\n  .gain(0)");
+    await sound.ready;
+    sound.document.setArgument(0, [0], -3);
+    await sound.run();
+    await sound.compare();
+    const { hearing } = sound;
+    expect(await sound.difference(1)).toEqual({
+      why: "It changes nothing here",
+    });
+    expect([hearing.asked(), hearing.get().kind]).toEqual(["before", "before"]);
+    // Asked, then another: the last plays, and the first has nothing to say.
+    const alone = sound.difference(0);
+    const before = sound.compare();
+    expect(await alone).toEqual({ why: "" });
+    expect((await before)?.audio.duration).toBe(2);
+    expect([hearing.asked(), hearing.get().kind]).toEqual(["before", "before"]);
+    sound.dispose();
+  });
+
   it("makes several sounds, a const each, a row each as long as its own, and writes an edit into the one edited", async () => {
     const sound = soundOf(
       "const a = audio('a.wav')\nconst b = audio('b.wav').crop({ at: 0, d: 1 })"
