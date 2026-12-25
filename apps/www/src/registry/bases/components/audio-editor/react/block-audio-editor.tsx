@@ -2145,7 +2145,7 @@ function offsetAt({
   clientX,
   clientY,
   currentTarget,
-}: PointerEvent<HTMLElement>) {
+}: MouseEvent<HTMLElement>) {
   const page = currentTarget.ownerDocument;
   const caret = page.caretPositionFromPoint?.(clientX, clientY);
   const range = caret ? null : page.caretRangeFromPoint?.(clientX, clientY);
@@ -2170,6 +2170,17 @@ function offsetAt({
   }
   return at + (caret?.offset ?? range?.startOffset ?? 0);
 }
+
+/**
+ * What holds the script of the code panel: its text, until CodeMirror has
+ * loaded and takes its place. `caret` is where a press or a key asked for the
+ * caret, the keys being the panel's till CodeMirror takes them: `null` where
+ * nothing did, or where they went elsewhere since.
+ */
+type CodeHolder =
+  | { readonly kind: "text" }
+  | { readonly caret: number | null; readonly kind: "loading" }
+  | { readonly editor: ScriptEditor; readonly kind: "editor" };
 
 /**
  * The script beside the sound, under it where the editor is narrow: its code
@@ -2203,12 +2214,8 @@ function CodePanel({
     document.text
   );
   const host = useRef<HTMLDivElement>(null);
-  const editor = useRef<ScriptEditor | null>(null);
-  const loading = useRef<boolean>(false);
-  const pressed = useRef<boolean>(false);
-  // Where the keys go once it is there: a press while it loads is kept for it.
-  const wanted = useRef<{ at?: number; focus: boolean }>({ focus: false });
-  // Whether CodeMirror holds the code, in place of the highlighted text.
+  const holder = useRef<CodeHolder>({ kind: "text" });
+  // Whether CodeMirror holds the code, in place of the highlighted text: what is drawn of `holder`.
   const [typing, setTyping] = useState(false);
   const highlighted = useTanStackHighlightedCode(typing ? "" : code, "js");
   const shown = useSyncExternalStore(
@@ -2234,86 +2241,119 @@ function CodePanel({
       return row;
     });
   }, [code, highlighted, unheard]);
+  /** Has CodeMirror take the place of the text, and the keys where a `caret` is asked for. */
   const reach = useCallback(
-    async (at?: number, focus = false) => {
-      if (focus) {
-        wanted.current = { at, focus };
-      }
-      if (editor.current) {
-        if (focus) {
-          editor.current.focus(at);
-        }
+    (caret: number | null) => {
+      const was = holder.current;
+      if (was.kind === "editor") {
         return;
       }
-      if (loading.current || !host.current) {
+      const asked = was.kind === "loading" ? was.caret : null;
+      holder.current = { caret: caret ?? asked, kind: "loading" };
+      if (was.kind === "loading") {
         return;
       }
-      loading.current = true;
-      const [{ createScriptEditor }, calls] = await Promise.all([
+      Promise.all([
         import("@/registry/lib/editing/script-editor"),
         soundCalls(),
-      ]);
-      const parent = host.current;
-      if (!parent) {
-        return;
-      }
-      const listed = scriptCalls(calls);
-      editor.current = createScriptEditor({
-        at: wanted.current.at,
-        calls: () => listed,
-        document,
-        files: sound.files,
-        onEscape,
-        parent,
-        problems: () => problemsOf(document, sound.error()),
-      });
-      setTyping(true);
+      ])
+        .then(([{ createScriptEditor }, calls]) => {
+          const parent = host.current;
+          if (!(parent && holder.current.kind === "loading")) {
+            return;
+          }
+          const { caret: at } = holder.current;
+          const listed = scriptCalls(calls);
+          const editor = createScriptEditor({
+            at: at ?? undefined,
+            calls: () => listed,
+            document,
+            files: sound.files,
+            onEscape,
+            parent,
+            problems: () => problemsOf(document, sound.error()),
+          });
+          holder.current = { editor, kind: "editor" };
+          // Shown first: what is hidden takes no keys.
+          flushSync(() => setTyping(true));
+          if (at !== null) {
+            editor.focus(at);
+          }
+        })
+        .catch(() => {
+          // Its file did not load: the code reached for again asks for it again.
+          holder.current = { kind: "text" };
+        });
     },
     [document, onEscape, sound]
   );
   useEffect(
     () => () => {
-      editor.current?.destroy();
-      editor.current = null;
+      if (holder.current.kind === "editor") {
+        holder.current.editor.destroy();
+      }
+      holder.current = { kind: "text" };
     },
     []
   );
   useEffect(() => {
-    if (runs) {
-      editor.current?.refresh();
+    if (runs && holder.current.kind === "editor") {
+      holder.current.editor.refresh();
     }
   }, [runs]);
-  // Shown, it takes the keys a press or a key asked for while it loaded.
-  useEffect(() => {
-    if (typing && wanted.current.focus) {
-      editor.current?.focus(wanted.current.at);
-      wanted.current = { focus: false };
-    }
-  }, [typing]);
-  const near = useCallback(() => {
-    reach().catch(() => undefined);
-  }, [reach]);
-  const press = useCallback(
-    (event: PointerEvent<HTMLPreElement>) => {
-      const view = editor.current?.view;
-      if (view) {
+  const near = useCallback(() => reach(null), [reach]);
+  /** Gives the code the keys, the caret where it is pressed. */
+  const take = useCallback(
+    (event: MouseEvent<HTMLPreElement>) => {
+      if (holder.current.kind === "editor") {
+        const { editor } = holder.current;
+        const { view } = editor;
         // CodeMirror takes a press on its lines; one anywhere else in the box puts the caret at the nearest place, as CodeMirror would.
         if (
           !(event.target instanceof Node && view.dom.contains(event.target))
         ) {
           event.preventDefault();
-          editor.current?.focus(
+          editor.focus(
             view.posAtCoords({ x: event.clientX, y: event.clientY }, false)
           );
         }
         return;
       }
-      pressed.current = true;
       event.preventDefault();
-      reach(offsetAt(event), true).catch(() => undefined);
+      reach(offsetAt(event));
+      // Its own while it loads, so that keys gone elsewhere meanwhile are left there.
+      event.currentTarget.focus({ preventScroll: true });
     },
     [reach]
   );
+  const press = useCallback(
+    (event: PointerEvent<HTMLPreElement>) => {
+      // A finger may be about to scroll the page: its tap takes the keys, by the mouse press the browser sends after it.
+      if (event.pointerType !== "touch") {
+        take(event);
+      }
+    },
+    [take]
+  );
+  const keys = useCallback(
+    (event: FocusEvent<HTMLPreElement>) => {
+      const { current } = holder;
+      // A press has asked for its own place.
+      const asked = current.kind === "loading" && current.caret !== null;
+      if (event.target === event.currentTarget && !asked) {
+        reach(0);
+      }
+    },
+    [reach]
+  );
+  const leave = useCallback((event: FocusEvent<HTMLPreElement>) => {
+    if (
+      event.target === event.currentTarget &&
+      holder.current.kind === "loading"
+    ) {
+      holder.current = { caret: null, kind: "loading" };
+    }
+  }, []);
   // A link to the page that opens the script as it is: a file of one's own stays here, and is said.
   const share = useCallback(() => {
     sound
@@ -2333,19 +2373,6 @@ function CodePanel({
         onNotice("The link could not be copied");
       });
   }, [onNotice, sound]);
-  const keys = useCallback(
-    (event: FocusEvent<HTMLPreElement>) => {
-      if (typing || event.target !== event.currentTarget) {
-        return;
-      }
-      if (pressed.current) {
-        pressed.current = false;
-        return;
-      }
-      reach(0, true).catch(() => undefined);
-    },
-    [reach, typing]
-  );
   return (
     <CodeBlock
       className="h-48 shrink-0 rounded-none border-0 border-t @3xl/editor:h-auto @3xl/editor:w-96 @3xl/editor:border-t-0 @3xl/editor:border-l dark:bg-transparent"
@@ -2376,7 +2403,9 @@ function CodePanel({
       <CodeBlockContent
         aria-label={typing ? undefined : "Script"}
         className="flex-1 cursor-text"
+        onBlur={leave}
         onFocus={keys}
+        onMouseDown={take}
         onPointerDown={press}
         onPointerEnter={near}
         tabIndex={typing ? -1 : 0}
