@@ -6,6 +6,7 @@ import {
   XIcon,
 } from "@audio-ui/icons/react";
 import { useRouter } from "@tanstack/react-router";
+import { useShortcut } from "@ui-sdk/react/shortcuts";
 import * as React from "react";
 import { copyToClipboardWithMeta } from "@/components/code/copy/copy-button";
 import { ComponentEmptyState } from "@/components/site/layout/empty-state";
@@ -37,8 +38,9 @@ import { Separator } from "@/components/ui/separator";
 import { useConfig } from "@/hooks/use-config";
 import { useFramework } from "@/hooks/use-framework";
 import { useIsMac } from "@/hooks/use-is-mac";
-import { useMutationObserver } from "@/hooks/use-mutation-observer";
+import { packageManagerCommands } from "@/lib/code/highlight-code";
 import { shownTo } from "@/lib/docs/content/frameworks";
+import { pageInstall } from "@/lib/docs/content/install-docs";
 import { cn } from "@/lib/utils";
 
 type CommandPage = {
@@ -56,7 +58,14 @@ function isEditableTarget(target: EventTarget | null) {
   );
 }
 
-type HighlightType = "color" | "page" | "component" | "category";
+/** Whether no text is selected in the field being typed in: a copy takes that text first. */
+function noTextSelected() {
+  const field = document.activeElement;
+  return !(
+    field instanceof HTMLInputElement &&
+    field.selectionStart !== field.selectionEnd
+  );
+}
 
 export type CommandMenuGroup = {
   id: string;
@@ -64,78 +73,52 @@ export type CommandMenuGroup = {
   pages: CommandPage[];
 };
 
+type NavItem = { href: string; label: string; soon?: boolean };
+
+/** What the menu knows an entry by, which is also what it searches. */
+const navValue = (item: NavItem) => `Navigation ${item.label}`;
+const pageValue = (group: CommandMenuGroup, page: CommandPage) =>
+  page.name ? `${group.name} ${page.name}` : "";
+
+/** The entry the menu opens on: the first one that goes somewhere. */
+function firstEntry(navItems: NavItem[], [group]: CommandMenuGroup[]) {
+  const item = navItems.find(({ soon }) => !soon);
+  if (item) {
+    return navValue(item);
+  }
+  return group?.pages[0] ? pageValue(group, group.pages[0]) : null;
+}
+
+/** The page of the docs an entry stands for, or none. */
+function pageAt(groups: CommandMenuGroup[], value: string | null) {
+  for (const group of groups) {
+    const page = group.pages.find((each) => pageValue(group, each) === value);
+    if (page) {
+      return page;
+    }
+  }
+}
+
 export function CommandMenu({
   groups,
   navItems,
 }: {
   groups: CommandMenuGroup[];
-  navItems?: { href: string; label: string; soon?: boolean }[];
+  navItems: NavItem[];
 }) {
   const router = useRouter();
   const isMac = useIsMac();
-  const [config] = useConfig();
   const [open, setOpen] = React.useState(false);
   const trigger = React.useRef<HTMLButtonElement>(null);
-  const [selectedType, setSelectedType] = React.useState<HighlightType | null>(
-    null
-  );
-  const [copyPayload, setCopyPayload] = React.useState("");
-  const { packageManager } = config;
 
-  const highlight = React.useCallback(
-    (type: HighlightType, payload: string) => {
-      setSelectedType(type);
-      setCopyPayload(payload);
-    },
-    []
-  );
-
-  const runCommand = React.useCallback((command: () => unknown) => {
-    setOpen(false);
-    command();
-  }, []);
-
+  const close = React.useCallback(() => setOpen(false), []);
   const navigate = React.useCallback(
-    (href: string) => runCommand(() => router.navigate({ href })),
-    [router, runCommand]
+    (href: string) => {
+      setOpen(false);
+      router.navigate({ href });
+    },
+    [router]
   );
-
-  const copyStateRef = React.useRef({
-    copyPayload,
-    packageManager,
-    selectedType,
-  });
-  React.useEffect(() => {
-    copyStateRef.current = { copyPayload, packageManager, selectedType };
-  }, [selectedType, copyPayload, packageManager]);
-
-  const copyHighlightedPayload = React.useCallback(() => {
-    const { current } = copyStateRef;
-
-    if (current.selectedType === "color") {
-      copyToClipboardWithMeta(current.copyPayload, {
-        name: "copy_command",
-        properties: { color: current.copyPayload },
-      });
-    }
-
-    if (
-      current.selectedType === "page" ||
-      current.selectedType === "component"
-    ) {
-      copyToClipboardWithMeta(current.copyPayload, {
-        name: "copy_command",
-        properties: {
-          command: current.copyPayload,
-          pm: current.packageManager,
-        },
-      });
-    }
-  }, []);
-
-  const onCopyShortcut = React.useEffectEvent(() => {
-    runCommand(copyHighlightedPayload);
-  });
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -151,10 +134,6 @@ export function CommandMenu({
 
         e.preventDefault();
         setOpen((isOpen) => !isOpen);
-      }
-
-      if (e.key === "c" && (e.metaKey || e.ctrlKey)) {
-        onCopyShortcut();
       }
     };
 
@@ -193,119 +172,167 @@ export function CommandMenu({
           <DialogTitle>Search…</DialogTitle>
           <DialogDescription>Search for a command to run…</DialogDescription>
         </DialogHeader>
-        <Command
-          className="min-h-0 flex-1 gap-0 rounded-none! p-0"
-          filter="contains"
-        >
-          <FrameHeader className="shrink-0 flex-row items-center gap-1 p-1 **:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:p-0">
-            <CommandInput placeholder="Search…" />
-            <DialogClose
-              render={
-                <Button
-                  aria-label="Close search"
-                  className="sm:hidden"
-                  size="icon-sm"
-                  variant="ghost"
-                >
-                  <XIcon aria-hidden />
-                </Button>
-              }
-            />
-          </FrameHeader>
-          <FrameContent className="flex min-h-0 flex-1 flex-col rounded-(--frame-radius-inner) p-1">
-            <CommandList className="no-scrollbar scroll-fade min-h-0 flex-1 scroll-pt-2 scroll-pb-1.5 max-sm:max-h-none sm:min-h-80 sm:flex-none">
-              <CommandEmpty className="p-0 data-empty:flex data-empty:h-full data-empty:min-h-80">
-                <ComponentEmptyState
-                  className="m-1"
-                  description="Try another word, such as a component, a device or a page."
-                  title="No results found"
-                />
-              </CommandEmpty>
-              <CommandMenuPages
-                groups={groups}
-                navItems={navItems}
-                onHighlight={highlight}
-                onNavigate={navigate}
-                packageManager={packageManager}
+        <CommandMenuSearch
+          groups={groups}
+          navItems={navItems}
+          onClose={close}
+          onNavigate={navigate}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * What the menu shows, made once it opens and gone once it closes: a closed
+ * menu, on every page, renders none of its hundreds of entries as the reader
+ * goes from page to page, and hears no key. The entry highlighted is all it
+ * holds: what its foot says Enter and the copy keys do is read from it, so
+ * where nothing is found there is nothing to go to nor to copy.
+ */
+function CommandMenuSearch({
+  groups,
+  navItems,
+  onClose,
+  onNavigate,
+}: {
+  groups: CommandMenuGroup[];
+  navItems: NavItem[];
+  onClose: () => void;
+  onNavigate: (href: string) => void;
+}) {
+  const isMac = useIsMac();
+  const [{ packageManager }] = useConfig();
+  const [framework] = useFramework();
+  const search = React.useRef<HTMLDivElement>(null);
+  // The pages of the reader's framework alone.
+  const shownGroups = React.useMemo(
+    () =>
+      groups
+        .map((group) => ({
+          ...group,
+          pages: group.pages.filter(({ url }) => shownTo(url, framework)),
+        }))
+        .filter((group) => group.pages.length > 0),
+    [framework, groups]
+  );
+  const [highlighted, setHighlighted] = React.useState(() =>
+    firstEntry(navItems, shownGroups)
+  );
+  const page = pageAt(shownGroups, highlighted);
+  const install = page?.isComponent
+    ? packageManagerCommands(pageInstall(page.url, framework))
+    : null;
+  const command = install?.[packageManager] ?? "";
+
+  useShortcut(
+    command ? "mod+c" : null,
+    () => {
+      onClose();
+      copyToClipboardWithMeta(command, {
+        name: "copy_command",
+        properties: { command, pm: packageManager },
+      });
+    },
+    {
+      description: "Copy the command",
+      layer: search,
+      when: noTextSelected,
+    }
+  );
+
+  return (
+    <>
+      <Command
+        className="min-h-0 flex-1 gap-0 rounded-none! p-0"
+        filter="contains"
+        onValueChange={setHighlighted}
+        ref={search}
+        value={highlighted}
+      >
+        <FrameHeader className="shrink-0 flex-row items-center gap-1 p-1 **:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:p-0">
+          <CommandInput placeholder="Search…" />
+          <DialogClose
+            render={
+              <Button
+                aria-label="Close search"
+                className="sm:hidden"
+                size="icon-sm"
+                variant="ghost"
+              >
+                <XIcon aria-hidden />
+              </Button>
+            }
+          />
+        </FrameHeader>
+        <FrameContent className="flex min-h-0 flex-1 flex-col rounded-(--frame-radius-inner) p-1">
+          <CommandList className="no-scrollbar scroll-fade min-h-0 flex-1 scroll-pt-2 scroll-pb-1.5 max-sm:max-h-none sm:min-h-80 sm:flex-none">
+            <CommandEmpty className="p-0 data-empty:flex data-empty:h-full data-empty:min-h-80">
+              <ComponentEmptyState
+                className="m-1"
+                description="Try another word, such as a component, a device or a page."
+                title="No results found"
               />
-            </CommandList>
-          </FrameContent>
-        </Command>
-        <FrameFooter className="h-10 shrink-0 flex-row items-center gap-2 px-3 py-0 font-medium text-site-muted-foreground text-xs">
+            </CommandEmpty>
+            <CommandMenuPages
+              groups={shownGroups}
+              navItems={navItems}
+              onNavigate={onNavigate}
+            />
+          </CommandList>
+        </FrameContent>
+      </Command>
+      <FrameFooter className="h-10 shrink-0 flex-row items-center gap-2 px-3 py-0 font-medium text-site-muted-foreground text-xs">
+        {highlighted === null ? null : (
           <div className="flex shrink-0 items-center gap-2">
             <CommandMenuKbd>
               <CornerDownLeftIcon />
             </CommandMenuKbd>{" "}
-            {selectedType === "page" || selectedType === "component"
-              ? "Go to Page"
-              : null}
-            {selectedType === "category" ? "View Category" : null}
-            {selectedType === "color" ? "Copy OKLCH" : null}
+            Go to Page
           </div>
-          {copyPayload ? (
-            <>
-              <Separator orientation="vertical" />
-              <div className="flex min-w-0 flex-1 items-center gap-1">
-                <CommandMenuKbd className="shrink-0">
-                  {isMac ? "⌘" : "Ctrl"}
-                </CommandMenuKbd>
-                <CommandMenuKbd className="shrink-0">C</CommandMenuKbd>
-                <span className="truncate">{copyPayload}</span>
-              </div>
-            </>
-          ) : null}
-        </FrameFooter>
-      </DialogContent>
-    </Dialog>
+        )}
+        {command ? (
+          <>
+            <Separator orientation="vertical" />
+            <div className="flex min-w-0 flex-1 items-center gap-1">
+              <CommandMenuKbd className="shrink-0">
+                {isMac ? "⌘" : "Ctrl"}
+              </CommandMenuKbd>
+              <CommandMenuKbd className="shrink-0">C</CommandMenuKbd>
+              <span className="truncate">{command}</span>
+            </div>
+          </>
+        ) : null}
+      </FrameFooter>
+    </>
   );
 }
 
 const GROUP_CLASS =
   "p-0! **:data-[slot=command-group-label]:scroll-mt-16 **:data-[slot=command-group-label]:p-3! **:data-[slot=command-group-label]:pb-1!";
 
-/**
- * The menu's pages, those of the reader's framework alone. Made once the menu
- * shows them: a closed menu, on every page, renders none of its hundreds of
- * entries as the reader goes from page to page.
- */
+/** The menu's entries: the site's pages, then the docs' by group. */
 function CommandMenuPages({
   groups,
   navItems,
-  onHighlight,
   onNavigate,
-  packageManager,
 }: {
   groups: CommandMenuGroup[];
-  navItems?: { href: string; label: string; soon?: boolean }[];
-  onHighlight: (type: HighlightType, payload: string) => void;
+  navItems: NavItem[];
   onNavigate: (href: string) => void;
-  packageManager: string;
 }) {
-  const [framework] = useFramework();
-  const shownGroups = React.useMemo(
-    () =>
-      groups
-        .map((group) => ({
-          ...group,
-          pages: group.pages.filter((page) => shownTo(page.url, framework)),
-        }))
-        .filter((group) => group.pages.length > 0),
-    [framework, groups]
-  );
   return (
     <>
-      {navItems && navItems.length > 0 && (
+      {navItems.length > 0 && (
         <CommandGroup className={GROUP_CLASS} heading="Pages">
           {navItems.map((item) => (
             <CommandMenuItem
               disabled={item.soon}
-              highlightType="page"
               href={item.soon ? undefined : item.href}
               key={item.href}
               keywords={["nav", "navigation", item.label.toLowerCase()]}
-              onHighlight={onHighlight}
               onNavigate={onNavigate}
-              value={`Navigation ${item.label}`}
+              value={navValue(item)}
             >
               <BookOpenIcon />
               <span
@@ -325,7 +352,7 @@ function CommandMenuPages({
           ))}
         </CommandGroup>
       )}
-      {shownGroups.map((group) => (
+      {groups.map((group) => (
         <CommandGroup
           className={GROUP_CLASS}
           heading={group.name}
@@ -333,18 +360,11 @@ function CommandMenuPages({
         >
           {group.pages.map((item) => (
             <CommandMenuItem
-              highlightPayload={
-                item.isComponent
-                  ? `${packageManager} dlx shadcn@latest add ${item.url.split("/").pop()}`
-                  : ""
-              }
-              highlightType={item.isComponent ? "component" : "page"}
               href={item.url}
               key={item.url}
               keywords={item.isComponent ? ["component"] : undefined}
-              onHighlight={onHighlight}
               onNavigate={onNavigate}
-              value={item.name ? `${group.name} ${item.name}` : ""}
+              value={pageValue(group, item)}
             >
               {item.isComponent ? <ComponentIcon /> : <BookOpenIcon />}
               <span className="min-w-0 flex-1 truncate">{item.name}</span>
@@ -356,41 +376,22 @@ function CommandMenuPages({
   );
 }
 
-/** An entry of the menu: highlighting it shows what Enter and Ctrl+C do, selecting it goes to `href`. */
+/** An entry of the menu: selecting it goes to `href`. */
 function CommandMenuItem({
   children,
   className,
-  highlightPayload = "",
-  highlightType,
   href,
-  onHighlight,
   onNavigate,
   ...props
 }: React.ComponentProps<typeof CommandItem> & {
-  highlightPayload?: string;
-  highlightType: HighlightType;
   href?: string;
-  onHighlight: (type: HighlightType, payload: string) => void;
   onNavigate: (href: string) => void;
 }) {
-  const ref = React.useRef<HTMLDivElement>(null);
   const handleSelect = React.useCallback(() => {
     if (href) {
       onNavigate(href);
     }
   }, [href, onNavigate]);
-
-  useMutationObserver(ref, (mutations) => {
-    for (const mutation of mutations) {
-      if (
-        mutation.type === "attributes" &&
-        mutation.attributeName === "data-highlighted" &&
-        ref.current?.hasAttribute("data-highlighted")
-      ) {
-        onHighlight(highlightType, highlightPayload);
-      }
-    }
-  });
 
   return (
     <CommandItem
@@ -399,7 +400,6 @@ function CommandMenuItem({
         className
       )}
       onSelect={handleSelect}
-      ref={ref}
       {...props}
     >
       {children}
