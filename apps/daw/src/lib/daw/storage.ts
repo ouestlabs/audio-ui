@@ -158,24 +158,36 @@ export const keeperOf = (stored: StoredSounds): SoundKeeper => ({
 /** How many samples are written to a file at a time: 16 MB. */
 const PIECE = 4_194_304;
 
-/** Keeps a sound's samples, its channels one after the other, in `file`: written from where they are, a piece at a time, so a long sound is not copied in memory. */
+/** Keeps a sound's samples, its channels one after the other, in `file`: copied a piece at a time to be written, so a long sound is never in memory twice. */
 export async function saveSamples(
   file: string,
   channels: readonly Float32Array[]
 ): Promise<void> {
   const folder = await folderOf(true, SAMPLES);
   const kept = await folder.getFileHandle(file, { create: true });
-  const pieces = new ReadableStream<Float32Array>({
-    start: (controller) => {
-      for (const channel of channels) {
-        for (let from = 0; from < channel.length; from += PIECE) {
-          controller.enqueue(channel.subarray(from, from + PIECE));
-        }
+  const writable = await kept.createWritable();
+  // WebKit writes the whole buffer under a view, so a piece is copied to a
+  // buffer of its own length: the same one each time, but for a channel's end.
+  const held = new Float32Array(
+    Math.min(PIECE, Math.max(0, ...channels.map(({ length }) => length)))
+  );
+  try {
+    for (const channel of channels) {
+      for (let from = 0; from < channel.length; from += held.length) {
+        const piece = channel.subarray(from, from + held.length);
+        const own =
+          piece.length === held.length ? held : new Float32Array(piece.length);
+        own.set(piece);
+        // One at a time: the buffer is free again once it is written.
+        // biome-ignore lint/performance/noAwaitInLoops: see above
+        await writable.write(own);
       }
-      controller.close();
-    },
-  });
-  await pieces.pipeTo(await kept.createWritable());
+    }
+    await writable.close();
+  } catch (error) {
+    await writable.abort().catch(() => undefined);
+    throw error;
+  }
 }
 
 /** The samples kept in `name`, split into their `count` channels, or `null` when they are not kept. */

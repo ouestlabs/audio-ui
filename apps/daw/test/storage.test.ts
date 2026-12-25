@@ -67,13 +67,16 @@ describe("saveSamples", () => {
     const pieces: Blob[] = [];
     const file = {
       createWritable: () =>
-        Promise.resolve(
-          new WritableStream<BlobPart>({
-            write: (piece) => {
-              pieces.push(new Blob([piece]));
-            },
-          })
-        ),
+        Promise.resolve({
+          close: () => Promise.resolve(),
+          // As WebKit does: of a view, the whole buffer under it.
+          write: (piece: Blob | Float32Array<ArrayBuffer>) => {
+            pieces.push(
+              new Blob([piece instanceof Blob ? piece : piece.buffer])
+            );
+            return Promise.resolve();
+          },
+        }),
       getFile: () => Promise.resolve(new Blob(pieces)),
     };
     const folder = {
