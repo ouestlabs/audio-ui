@@ -50,7 +50,7 @@ function PlaygroundComponentPreview({
   const framework = frameworkOfDemo(name);
   const { file } = codeOf(playground, framework, {});
   const source = React.useCallback(
-    (onCode: (code: string) => void, shown: boolean) => (
+    (onCode: (code?: string) => void, shown: boolean) => (
       <PlaygroundSource
         framework={framework}
         name={playground}
@@ -84,7 +84,6 @@ export function ComponentPreview({
   chromeLessOnMobile = false,
   styleName = DEFAULT_STYLE_NAME,
   iconLibrary,
-  code,
   playground,
   ...props
 }: React.ComponentProps<"div"> & {
@@ -99,7 +98,6 @@ export function ComponentPreview({
   type?: "block" | "component" | "example";
   chromeLessOnMobile?: boolean;
   previewClassName?: string;
-  code?: string;
 }) {
   if (isPlayground(playground)) {
     return (
@@ -117,7 +115,6 @@ export function ComponentPreview({
       align={align}
       chromeLessOnMobile={chromeLessOnMobile}
       className={className}
-      code={code}
       hideCode={hideCode}
       iconLibrary={iconLibrary}
       name={name}
@@ -193,7 +190,6 @@ function RegistryComponentPreview({
   chromeLessOnMobile = false,
   styleName = DEFAULT_STYLE_NAME,
   iconLibrary,
-  code,
   ...props
 }: React.ComponentProps<"div"> & {
   name: string;
@@ -205,14 +201,12 @@ function RegistryComponentPreview({
   type?: "block" | "component" | "example";
   chromeLessOnMobile?: boolean;
   previewClassName?: string;
-  code?: string;
 }) {
   const load = getRegistryComponentLoader(name);
   // The code without its own copy button: the panel's bar copies it.
   const source = React.useCallback(
-    (onCode: (code: string) => void, shown: boolean) => (
+    (onCode: (code?: string) => void, shown: boolean) => (
       <ComponentSource
-        code={code}
         hidden={!shown}
         iconLibrary={iconLibrary}
         name={name}
@@ -221,7 +215,7 @@ function RegistryComponentPreview({
         styleName={styleName}
       />
     ),
-    [code, iconLibrary, name, styleName]
+    [iconLibrary, name, styleName]
   );
 
   if (!load) {

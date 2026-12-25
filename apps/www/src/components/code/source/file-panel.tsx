@@ -34,7 +34,7 @@ export function FilePanel({
   /** Where the file lands (`components/audio-ui/knob/core.ts`), or its name. */
   path: string;
   /** The code, given where to report it once loaded, and whether to draw it: a panel not opened yet only loads it, for its copy button. */
-  source: (onCode: (code: string) => void, shown: boolean) => ReactNode;
+  source: (onCode: (code?: string) => void, shown: boolean) => ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [code, setCode] = useState<string>();
