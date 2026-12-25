@@ -1714,6 +1714,9 @@ function ClipSound({
   sources: Sources;
   transport: Transport;
 }) {
+  // It reads the editor's look and notes, which change in place: the React Compiler would keep the first view of the sound.
+  "use no memo";
+
   const sound = useSyncExternalStore(
     editor.subscribe,
     editor.sound,
@@ -1921,6 +1924,9 @@ function ClipPanel({
   tracks: Tracks;
   transport: Transport;
 }) {
+  // It reads the clip shown and its source, which change in place: the React Compiler would keep the first clip, or none.
+  "use no memo";
+
   const state = useSyncExternalStore(
     clipView.subscribe,
     clipView.get,

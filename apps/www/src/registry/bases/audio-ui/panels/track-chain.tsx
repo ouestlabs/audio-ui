@@ -178,6 +178,9 @@ function KeyFrom({
   device: TrackDevice;
   track: string;
 }) {
+  // It reads the other tracks and their names, which change in place: the React Compiler would keep the first ones.
+  "use no memo";
+
   const keys = chains.keys(track);
   const chosen = keys.find((each) => each.id === device.key)?.name;
   const pick = useCallback(
