@@ -748,7 +748,9 @@ export const MODELS_MODULES: Record<string, LibModule> = {
     files: [
       "index.ts",
       "note-passes.ts",
+      "passes.ts",
       "recording-steps.ts",
+      "sound-passes.ts",
       "transport-options.ts",
     ],
     modules: [

@@ -84,6 +84,34 @@ describe("Transport, its position", () => {
     expect(t.playedFrom()).toBeCloseTo(2.02, 9);
   });
 
+  it("says where its play had come when it was last stopped, or moved as it played, wherever the position is since", () => {
+    let now = 0;
+    const t = createTransport({ clock: () => now, returns: true });
+    expect(t.playedTo()).toBe(0);
+    t.play();
+    now += 1;
+    t.seek(16);
+    expect(t.beat()).toBe(16);
+    expect(t.playedTo()).toBe(2);
+    now += 0.5;
+    t.stop();
+    // Back at the start marker, it had come a beat past where it was moved.
+    expect(t.beat()).toBe(0);
+    expect(t.playedTo()).toBe(17);
+    // Moved while it plays nothing, its last play ended where it did.
+    t.seek(8);
+    expect(t.playedTo()).toBe(17);
+    t.play({}, { resume: true });
+    expect(t.beat()).toBe(17);
+    t.stop();
+  });
+
+  it("gives the clock it runs on, to time what it does", () => {
+    const { later, transport: t } = transport();
+    later(2.5);
+    expect(t.clock()).toBe(2.5);
+  });
+
   it("waits where a play begins for what plays it to be heard, then goes", () => {
     const { later, transport: t } = transport();
     t.seek(2);

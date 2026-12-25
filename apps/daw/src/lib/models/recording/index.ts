@@ -1,3 +1,4 @@
+import type { TimelineTempoChange } from "@/components/audio-ui/timeline/meter";
 import type { Meter } from "../meter";
 import type { AgentFace, ModelCallResult, ModelChange, Source } from "../model";
 import type { ChangeOrigin } from "../parameter";
@@ -11,14 +12,19 @@ import {
 } from "../sources";
 import type { Takes } from "../takes";
 import type { Track, Tracks } from "../tracks";
-import type { Transport, TransportState } from "../transport";
+import type { Transport } from "../transport";
 import {
   createNotePasses,
-  LEAST,
   type NotePass,
   type NotePasses,
   type PlayedNote,
 } from "./note-passes";
+import { LEAST, passFrom } from "./passes";
+import {
+  createSoundPasses,
+  type SoundPass,
+  type SoundPasses,
+} from "./sound-passes";
 
 /** Samples coming in, a channel each: what an input gives as it records. */
 export interface RecordStream {
@@ -77,7 +83,7 @@ export interface LiveTake {
   channels: readonly Float32Array[];
   /** How many samples have come. */
   length: number;
-  /** How many samples a beat holds. */
+  /** How many samples a beat holds, on average once the tempo changed in it. */
   rate: number;
   /** The ids of the tracks it goes into. */
   tracks: readonly string[];
@@ -239,59 +245,96 @@ function placeInSource(
   }
   return loop[0] + ((at - loop[0]) % (loop[1] - loop[0]));
 }
-/** How often, in milliseconds, a recording of notes looks where the transport is: for a turn of the loop or the punch out with no note played. */
-const NOTES_TICK = 20;
 
-/** A pass of notes, closed, with who asked for it and the tracks it goes into. */
-interface TakenPass extends NotePass {
+/**
+ * What an input of a recording is doing: starting, started and heard by no
+ * one until the count-in ends, or giving what its passes take.
+ */
+type InputPhase<Stream, Passes> =
+  | { kind: "starting" }
+  | { kind: "ready"; stream: Stream }
+  | { kind: "taking"; passes: Passes };
+
+/** A recording of notes going on, from when it is asked until it ends. */
+interface NoteRun {
+  /** Where it takes from: where it was asked, or where the transport was moved to since, for an input that takes nothing yet. */
+  from: number;
+  /** What its note input is doing: none when it records no notes. */
+  notes?: InputPhase<NoteStream, NotePasses>;
   origin: ChangeOrigin;
-  tracks: readonly Track[];
+  /** Whether it started the transport: an input that refuses stops it then. */
+  started: boolean;
 }
+
+/** A recording into an arrangement going on: its sound, its notes, or both. */
+interface Run extends NoteRun {
+  /** The passes of notes closed, for the next step written: a turn of the loop's sound writes them with it. */
+  closed: NotePass[];
+  /** The tracks its sound goes into, and those its notes do. */
+  into: { notes: readonly Track[]; sound: readonly Track[] };
+  /** What its sound input is doing: none when it records no sound. */
+  sound?: InputPhase<RecordStream, SoundPasses>;
+}
+
+/** The passes an input gives what it hears to, once it does. */
+const passesOf = <Passes>(input: InputPhase<unknown, Passes> | undefined) =>
+  input?.kind === "taking" ? input.passes : undefined;
+
+/** Lets go of an input started that no pass takes yet. */
+const letGo = (
+  input: InputPhase<{ stop: () => void }, unknown> | undefined
+) => {
+  if (input?.kind === "ready") {
+    input.stream.stop();
+  }
+};
+
+/** Each input that gives something, as `phaseOf` takes it: taking, or waiting for the punch in. */
+const inputsOf = (
+  ...inputs: (
+    | InputPhase<unknown, Pick<NotePasses | SoundPasses, "open">>
+    | undefined
+  )[]
+) =>
+  inputs.flatMap<"taking" | "waiting">((input) => {
+    const passes = passesOf(input);
+    return passes ? [passes.open() ? "taking" : "waiting"] : [];
+  });
+
+/**
+ * Starts an input for a recording: `ready` takes its stream, `refused` hears
+ * why it gave none. One that starts once the recording is over, as `goes`
+ * says, is let go of.
+ */
+async function startInput<Stream extends { stop: () => void }>(
+  input: { start: () => Promise<Stream> },
+  on: {
+    goes: () => boolean;
+    ready: (stream: Stream) => void;
+    refused: (error: string) => void;
+  }
+) {
+  let stream: Stream;
+  try {
+    stream = await input.start();
+  } catch (error) {
+    if (on.goes()) {
+      on.refused(error instanceof Error ? error.message : String(error));
+    }
+    return;
+  }
+  if (on.goes()) {
+    on.ready(stream);
+  } else {
+    stream.stop();
+  }
+}
+
+/** The song's tempo changes when it has no meter: none. */
+const STEADY: readonly TimelineTempoChange[] = [];
 
 /** Milliseconds as an agent reads them, to the tenth: `12.5 ms`. */
 const millis = (ms: number) => `${Math.round(ms * 10) / 10} ms`;
-
-/** A buffer holding `length` samples and room for `more`, grown by doubling. */
-function grown(buffer: Float32Array, length: number, more: number) {
-  if (length + more <= buffer.length) {
-    return buffer;
-  }
-  const next = new Float32Array(Math.max(buffer.length * 2, length + more));
-  next.set(buffer.subarray(0, length));
-  return next;
-}
-
-/**
- * Where a recording begun at `position` takes its passes, `beat` the beats a
- * sample lasts: from the position, or with punch in from the loop's start,
- * the samples up to it (or round the loop to it) passed over; each pass to
- * the loop's end when it loops or punches out there, else on and on.
- */
-export function placeOf(
-  position: number,
-  { loop, punch }: Pick<TransportState, "loop" | "punch">,
-  beat: number
-) {
-  // The loop and the punch hold only before the loop's end, as the transport's loop does.
-  const inLoop = position < loop.end;
-  const loops = loop.on && inLoop;
-  const punched = punch.in && inLoop;
-  let passAt = position;
-  let skip = 0;
-  if (punched && position < loop.start) {
-    passAt = loop.start;
-    skip = Math.round((loop.start - position) / beat);
-  } else if (punched && loops && position > loop.start) {
-    passAt = loop.start;
-    skip = Math.round((loop.end - position) / beat);
-  }
-  return {
-    end: loops || (punch.out && inLoop) ? loop.end : Number.POSITIVE_INFINITY,
-    loops,
-    passAt,
-    skip,
-  };
-}
 
 /**
  * Recording into an arrangement's tracks, with no framework and no DOM: an
@@ -301,19 +344,22 @@ export function placeOf(
  * as early as the input's latency and the offset say (the transport's
  * position is what is heard: an engine plays ahead of it by its output's
  * latency), and a turn of the loop comes when as many samples came as the
- * loop lasts. Notes are placed
- * by the transport's clock, as played, and their turn of the loop is the
- * clock going back. Each take is a source of its own (audio at the
- * transport's tempo, or MIDI), a take lane of each track armed holding a
- * clip of it, comped onto the track's lane, in one step of undo with the
- * other takes of its turn. A person's button and key and an agent ask the
- * same.
+ * loop lasts. Notes are placed by the transport's clock, as played, and their
+ * turn of the loop is the clock going back. Each take is a source of its own
+ * (audio at the transport's tempo, or MIDI), a take lane of each track armed
+ * holding a clip of it, comped onto the track's lane, in one step of undo
+ * with the other takes of its turn.
+ *
+ * A take is laid where the transport was all along: moved, it ends a take
+ * where it had come and starts another where it goes; its loop or its punch
+ * changed, the take going on ends by them; its tempo changed, the take goes
+ * through the change. A person's button and key and an agent ask the same.
  */
 export function createRecording(options: {
   /** Makes the commits of several models one step: a history's `batch`. */
   batch?: <T>(run: () => T) => T;
   /** The song's tempo changes: a take recorded through them takes them, so its beats are the song's. */
-  meter?: Pick<Meter, "get" | "tempoAt">;
+  meter?: Pick<Meter, "get"> & Partial<Pick<Meter, "subscribe">>;
   /** Makes the arrangement last until a place, which a take that goes past its end asks, in the step that writes it: `lengthenTo` a meter. */
   lengthen?: (end: number, origin: ChangeOrigin) => void;
   confirm?: string;
@@ -329,7 +375,7 @@ export function createRecording(options: {
   transport: Transport;
 }): Recording {
   const { input, sequence, sources, takes, tracks, transport } = options;
-  const batch = options.batch ?? (<T>(run: () => T) => run());
+  const batch = options.batch ?? (<T>(step: () => T) => step());
   const listeners = new Set<(change: ModelChange) => void>();
   let state: RecordingState = {
     offset: 0,
@@ -339,67 +385,25 @@ export function createRecording(options: {
     quantize: 0,
     recording: false,
   };
+  /** The recording going on, none when it is idle: a new one each time, so an input that starts once it is over is let go of. */
+  let run: Run | undefined;
   let live: LiveTake | null = null;
-  /** The recording going on: what it records into and where it is. */
-  let going:
-    | {
-        /** Beats a sample lasts. */
-        beat: number;
-        /** Whether its take has begun: not before the punch in. */
-        begun: boolean;
-        buffers: Float32Array[];
-        /** Where the pass ends, in beats: the loop's end, or none. */
-        end: number;
-        /** Whether the passes go round the loop. */
-        loops: boolean;
-        /** Samples of the pass so far. */
-        length: number;
-        origin: ChangeOrigin;
-        /** Where the pass starts, in beats. */
-        passAt: number;
-        rate: number;
-        /** Samples still to pass over before the pass starts: up to the punch in. */
-        skip: number;
-        stream: RecordStream | null;
-        tracks: readonly Track[];
-      }
-    | undefined;
-  /** The notes being recorded: their passes, the input they come from and the tracks they go into. */
-  let playing:
-    | {
-        passes: NotePasses;
-        stream: NoteStream;
-        ticker: ReturnType<typeof setInterval>;
-        tracks: readonly Track[];
-      }
-    | undefined;
   let liveNotes: LiveNotes | null = null;
-  /** Passes of notes closed, for the next step written: a turn of the loop's sound writes them with it. */
-  let closed: TakenPass[] = [];
-  /** The recording asked for, until its input starts. */
-  let asked = 0;
 
-  /** The phase from what it holds now: the transport, and each input placed. */
-  const phaseNow = () => {
-    const inputs: ("taking" | "waiting")[] = [];
-    if (going) {
-      inputs.push(going.begun ? "taking" : "waiting");
-    }
-    if (playing) {
-      inputs.push(playing.passes.open() ? "taking" : "waiting");
-    }
-    return phaseOf({
+  /** The phase from what it holds now: the transport, and each input that gives something. */
+  const phaseNow = () =>
+    phaseOf({
       counting: transport.state().counting,
-      inputs,
-      recording: state.recording,
+      inputs: inputsOf(run?.sound, run?.notes),
+      recording: run !== undefined,
     });
-  };
 
   const emit = (origin: ChangeOrigin, reason: string, gesture = false) => {
     const previous = state;
     const phase = phaseNow();
-    if (phase !== state.phase) {
-      state = { ...state, phase };
+    const recording = run !== undefined;
+    if (phase !== state.phase || recording !== state.recording) {
+      state = { ...state, phase, recording };
     }
     const change: ModelChange = {
       gesture,
@@ -424,29 +428,11 @@ export function createRecording(options: {
       ? tracks.get().filter((track) => track.armed && playsNotes(track.kind))
       : [];
 
-  /** The tempo a take from `at` is counted at, and the song's changes after it, from its start: a ramp it began in goes on in it. */
-  const takeTempi = (at: number): Pick<AudioSource, "tempi" | "tempo"> => {
-    const { bpm } = transport.state();
-    const changes = [...(options.meter?.get().tempi ?? [])].sort(
-      (a, b) => a.at - b.at
-    );
-    const tempo = options.meter ? options.meter.tempoAt(at, bpm) : bpm;
-    const after = changes
-      .filter((change) => change.at > at + LEAST)
-      .map((change) => ({ ...change, at: change.at - at }));
-    const ramping =
-      changes.findLast((change) => change.at <= at + LEAST)?.ramp === true &&
-      after.length > 0;
-    return after.length === 0
-      ? { tempo }
-      : {
-          tempi: [
-            { at: 0, bpm: tempo, ...(ramping ? { ramp: true } : {}) },
-            ...after,
-          ],
-          tempo,
-        };
-  };
+  /** The song's tempi now, a tempo being dragged included. */
+  const tempi = () => ({
+    bpm: transport.tempo.get() as number,
+    changes: options.meter?.get().tempi ?? STEADY,
+  });
 
   /** A source id no source has. */
   const freeId = () => {
@@ -457,23 +443,17 @@ export function createRecording(options: {
     return `take-${count}`;
   };
 
-  /** Writes a pass of sound as a take of each track it goes into. */
-  const writeSound = (sound: NonNullable<typeof going>) => {
-    const { buffers, length, origin, passAt, rate } = sound;
-    const id = freeId();
+  /** Writes a sound that starts at `at` as a take of each track it goes into. */
+  const writeSound = (
+    heard: AudioSource,
+    at: number,
+    { into, origin }: Run
+  ) => {
     const told = { ...origin, reason: "record" };
-    const heard: AudioSource = {
-      channels: buffers.map((buffer) => buffer.slice(0, length)),
-      id,
-      kind: "audio",
-      rate,
-      ...takeTempi(passAt),
-    };
-    // Its beats through the song's tempo changes, as it was heard.
     const beats = lengthOf(heard);
     sources.add(heard, told);
     const made = takes.insert(
-      sound.tracks.map((track) => track.id),
+      into.sound.map((track) => track.id),
       told,
       false
     );
@@ -483,16 +463,16 @@ export function createRecording(options: {
         item: {
           lane,
           length: beats,
-          name: `${sound.tracks[index]?.name ?? "Take"} take`,
-          source: id,
-          start: passAt,
+          name: `${into.sound[index]?.name ?? "Take"} take`,
+          source: heard.id,
+          start: at,
         },
         type: "add" as const,
       })),
       told
     );
     for (const lane of ids) {
-      takes.comp(lane, passAt, passAt + beats, told);
+      takes.comp(lane, at, at + beats, told);
     }
   };
 
@@ -501,9 +481,9 @@ export function createRecording(options: {
    * over, a clip another plays the source of made its own first; returns the
    * notes over no clip, by track.
    */
-  const overdub = ({ notes, origin, tracks: into }: TakenPass) => {
+  const overdub = (notes: readonly PlayedNote[], { into, origin }: Run) => {
     const told = { ...origin, reason: "record" };
-    return into.map((track) => {
+    return into.notes.map((track) => {
       const clips = sequence
         .get()
         .filter(
@@ -544,25 +524,29 @@ export function createRecording(options: {
   };
 
   /** Writes a pass of notes, quantized: into the clips they are played over with overdub, as a take of each MIDI track otherwise, or for the notes over no clip. */
-  const writeNotes = (pass: TakenPass) => {
+  const writeNotes = (pass: NotePass, which: Run) => {
     const notes = quantized(pass.notes, state.quantize ?? 0, pass.at, pass.end);
     if (!state.overdub) {
-      writeTake({ ...pass, notes });
+      writeTake({ ...pass, notes }, which.into.notes, which.origin);
       return;
     }
-    for (const left of overdub({ ...pass, notes })) {
+    for (const left of overdub(notes, which)) {
       const starts = sequence
         .get()
         .filter((item) => item.lane === left.track.id)
         .map((item) => item.start);
       for (const gap of gapsOf(left.notes, starts, pass.end)) {
-        writeTake({ ...pass, ...gap, tracks: [left.track] });
+        writeTake(gap, [left.track], which.origin);
       }
     }
   };
 
-  /** Writes a pass of notes as a take of each MIDI track it goes into: a source of its notes, a clip of it on a take lane, comped. */
-  const writeTake = ({ at, end, notes, origin, tracks: into }: TakenPass) => {
+  /** Writes a pass of notes as a take of each MIDI track `into`: a source of its notes, a clip of it on a take lane, comped. */
+  const writeTake = (
+    { at, end, notes }: NotePass,
+    into: readonly Track[],
+    origin: ChangeOrigin
+  ) => {
     const id = freeId();
     const told = { ...origin, reason: "record" };
     sources.add(
@@ -604,34 +588,27 @@ export function createRecording(options: {
     }
   };
 
-  /** Writes the pass of sound so far, unless `withSound` is false, and the passes of notes closed as takes, one step. */
-  const write = (withSound = true) => {
-    const sound =
-      withSound && going && going.length * going.beat >= LEAST
-        ? going
-        : undefined;
-    const passes = closed;
-    closed = [];
-    if (!sound && passes.length === 0) {
+  /** Writes a pass of sound, when one came, and the passes of notes closed as takes, one step. */
+  const write = (which: Run, taken?: SoundPass) => {
+    const passes = which.closed.splice(0);
+    const heard = taken && { ...taken.sound, id: freeId() };
+    const at = taken?.at ?? 0;
+    // Its beats through the song's tempo changes, as it was heard.
+    const beats = heard ? lengthOf(heard) : 0;
+    if (beats < LEAST && passes.length === 0) {
       return;
     }
     batch(() => {
       // Past the arrangement's end, it lasts until the end of what is written first.
-      const end = Math.max(
-        sound ? sound.passAt + sound.length * sound.beat : 0,
-        ...passes.map((pass) => pass.end)
-      );
+      const end = Math.max(at + beats, ...passes.map((pass) => pass.end));
       if (end > sequence.length()) {
-        options.lengthen?.(end, {
-          ...(sound?.origin ?? passes[0]?.origin),
-          reason: "record",
-        });
+        options.lengthen?.(end, { ...which.origin, reason: "record" });
       }
-      if (sound) {
-        writeSound(sound);
+      if (heard && beats >= LEAST) {
+        writeSound(heard, at, which);
       }
       for (const pass of passes) {
-        writeNotes(pass);
+        writeNotes(pass, which);
       }
     });
     state = { ...state, passes: state.passes + 1 };
@@ -639,314 +616,120 @@ export function createRecording(options: {
 
   /** The take as a view draws it: a new object, so a view that compares it sees the change. */
   const publish = () => {
-    live = going
-      ? {
-          at: going.passAt,
-          channels: going.buffers,
-          length: going.length,
-          rate: 1 / going.beat,
-          tracks: going.tracks.map((track) => track.id),
-        }
-      : null;
+    const take = passesOf(run?.sound)?.live();
+    live =
+      take && run
+        ? { ...take, tracks: run.into.sound.map((track) => track.id) }
+        : null;
   };
 
   /** The notes as a view draws them: a new object, so a view that compares them sees the change. */
-  const publishNotes = (now: number) => {
-    const notes = playing?.passes.live(now);
+  const publishNotes = () => {
+    const notes = passesOf(run?.notes)?.live();
     liveNotes =
-      notes && playing
-        ? { ...notes, tracks: playing.tracks.map((track) => track.id) }
+      notes && run
+        ? { ...notes, tracks: run.into.notes.map((track) => track.id) }
         : null;
   };
 
   /** Ends the recording: the passes so far written, the inputs stopped. */
   const finish = (origin: ChangeOrigin) => {
-    const sound = going;
-    const notes = playing;
-    if (!(sound || notes)) {
+    const ended = run;
+    if (!ended) {
       return;
     }
-    notes?.passes.finish();
-    write();
-    sound?.stream?.stop();
-    notes?.stream.stop();
-    clearInterval(notes?.ticker);
-    going = undefined;
-    playing = undefined;
+    run = undefined;
+    passesOf(ended.notes)?.finish();
+    write(ended, passesOf(ended.sound)?.finish());
+    letGo(ended.notes);
+    letGo(ended.sound);
     live = null;
     liveNotes = null;
-    state = { ...state, recording: false };
     emit(origin, "stop");
     // The transport plays on, to the arrangement's end: no longer endless.
     transport.stopAtEnd(origin);
   };
 
-  /** Takes a key pressed or let go into the pass, where the transport is. */
-  const heardNote = (event: NoteEvent) => {
-    const now = transport.beat();
-    if (playing?.passes.hear(event, now)) {
-      publishNotes(now);
-      emit({}, "take", true);
-    }
-  };
-
-  /** Takes a block of samples: into the pass, a turn of the loop or the punch out ending it. */
-  const hear = (block: readonly Float32Array[]) => {
-    let from = 0;
-    const count = block[0]?.length ?? 0;
-    while (going && from < count) {
-      const now = going;
-      if (now.skip > 0) {
-        const passed = Math.min(now.skip, count - from);
-        now.skip -= passed;
-        from += passed;
-        continue;
-      }
-      const room = Number.isFinite(now.end)
-        ? Math.max(
-            0,
-            Math.round((now.end - now.passAt) / now.beat) - now.length
-          )
-        : count - from;
-      const taken = Math.min(room, count - from);
-      now.begun = true;
-      now.buffers = block.map((samples, channel) => {
-        const buffer = grown(
-          now.buffers[channel] ?? new Float32Array(now.rate),
-          now.length,
-          taken
-        );
-        buffer.set(samples.subarray(from, from + taken), now.length);
-        return buffer;
-      });
-      now.length += taken;
-      from += taken;
-      if (taken < room || !Number.isFinite(now.end)) {
-        continue;
-      }
-      // At the loop's end: a turn of the loop starts the next pass, the punch out ends it.
-      if (now.loops) {
-        // The notes' pass of this turn closed, written with it.
-        playing?.passes.advance(transport.beat());
-        write();
-        now.buffers = [];
-        now.length = 0;
-        now.passAt = transport.state().loop.start;
-      } else {
-        finish(now.origin);
-      }
-    }
-    publish();
-    emit({}, "take", true);
-  };
-
-  /** What waits for the count-in's end: an input started during it, placed when the transport plays, dropped when the recording stopped first. */
-  let afterCount: { dropped: () => void; then: () => void; which: number }[] =
-    [];
-
-  /**
-   * Runs `then` once the transport plays: at once, or when its count-in ends;
-   * `dropped` instead when the recording stops first.
-   */
-  const whenPlaying = (
-    which: number,
-    then: () => void,
-    dropped: () => void
-  ) => {
-    if (transport.state().counting) {
-      afterCount.push({ dropped, then, which });
-    } else {
-      then();
-    }
-  };
-
-  /** An input refused: the transport the recording started stops; one that played before plays on, to the arrangement's end. */
-  const refused = (origin: ChangeOrigin, started: boolean) => {
+  /** An input refused: the recording ends, and the transport it started stops; one that played before plays on, to the arrangement's end. */
+  const refused = ({ origin, started }: Run, error: string) => {
+    finish(origin);
+    state = { ...state, error };
+    emit(origin, "error");
     if (started) {
       transport.stop(origin);
-    } else {
-      transport.stopAtEnd(origin);
     }
   };
 
-  /**
-   * Starts the input, and places the take once the transport plays (after a
-   * count-in, what came during it heard by no one): from `from`, where the
-   * recording was asked, the moment the input took to start silent, so
-   * nothing of what was there is left before the take; with punch in, at the
-   * loop's start.
-   */
-  const begin = async (
-    which: number,
-    recorded: readonly Track[],
-    origin: ChangeOrigin,
-    from: number,
-    started: boolean
-  ) => {
-    let stream: RecordStream;
-    try {
-      stream = await input.start();
-    } catch (error) {
-      if (asked === which) {
-        // The notes stop with it.
-        finish(origin);
-        state = {
-          ...state,
-          error: `The input did not start: ${error instanceof Error ? error.message : String(error)}`,
-          recording: false,
-        };
-        emit(origin, "error");
-        refused(origin, started);
-      }
-      return;
-    }
-    // Stopped meanwhile.
-    if (asked !== which || !state.recording) {
-      stream.stop();
-      return;
-    }
-    state = { ...state, inputLatency: stream.latency ?? 0 };
-    whenPlaying(
-      which,
-      () => place(stream, recorded, origin, from),
-      () => stream.stop()
-    );
-  };
-
-  /** Places the take of a stream as the transport plays, and hears it. */
-  const place = (
-    stream: RecordStream,
-    recorded: readonly Track[],
-    origin: ChangeOrigin,
-    from: number
-  ) => {
-    const beat = transport.state().bpm / 60 / stream.rate;
-    const now = transport.beat();
-    const { end, loops, passAt, skip } = placeOf(now, transport.state(), beat);
-    const late = now - from;
-    const held = passAt === now && late > 0;
-    // Punched in later: its take begins when the transport comes to it.
-    const begun = skip === 0;
-    // The first sample came this many samples after the sound reached the input: the input's latency and the offset. A play still waiting where it begins leaves later by as much.
-    const behind = Math.round(
-      ((stream.latency ?? 0) + state.offset / 1000 + transport.held()) *
-        stream.rate
-    );
-    // Where the first sample goes from the pass's start, in samples: before it, those are passed over.
-    const first = (held ? Math.round(late / beat) : -skip) - behind;
-    going = {
-      beat,
-      begun,
-      buffers: [],
-      end,
-      length: Math.max(0, first),
-      loops,
-      origin,
-      passAt: held ? from : passAt,
-      rate: stream.rate,
-      skip: Math.max(0, -first),
+  /** Takes the sound of a stream from now on, as the transport plays. */
+  const takeSound = (which: Run, stream: RecordStream) => {
+    const passes = createSoundPasses(
+      transport,
       stream,
-      tracks: recorded,
-    };
-    stream.listen(hear);
-    publish();
-    emit(origin, "take", true);
-  };
-
-  /** Starts the note input, and takes its notes from `from`, where the recording was asked, or the punch in, once the transport plays: a key played during a count-in is not taken. */
-  const beginNotes = async (
-    which: number,
-    recorded: readonly Track[],
-    origin: ChangeOrigin,
-    from: number,
-    started: boolean
-  ) => {
-    let stream: NoteStream;
-    try {
-      stream = await (options.notes as NoteInput).start();
-    } catch (error) {
-      if (asked === which) {
-        finish(origin);
-        state = {
-          ...state,
-          error: `The MIDI input did not start: ${error instanceof Error ? error.message : String(error)}`,
-          recording: false,
-        };
-        emit(origin, "error");
-        refused(origin, started);
+      {
+        from: passFrom(transport, which.from),
+        offset: state.offset / 1000,
+        tempi,
+      },
+      {
+        changed: () => {
+          publish();
+          emit({}, "take", true);
+        },
+        closed: (pass) => {
+          // The notes' pass of this turn closed, written with it.
+          passesOf(which.notes)?.advance();
+          write(which, pass);
+        },
+        ended: () => finish(which.origin),
       }
-      return;
-    }
-    // Stopped meanwhile.
-    if (asked !== which || !state.recording) {
-      stream.stop();
-      return;
-    }
-    whenPlaying(
-      which,
-      () => placeNotes(stream, recorded, origin, from),
-      () => stream.stop()
     );
+    which.sound = { kind: "taking", passes };
+    publish();
+    emit(which.origin, "take", true);
   };
 
-  /** Takes the notes of a stream as the transport plays. */
-  const placeNotes = (
-    stream: NoteStream,
-    recorded: readonly Track[],
-    origin: ChangeOrigin,
-    from: number
-  ) => {
-    const { end, loops, passAt } = placeOf(from, transport.state(), 1);
+  /** Takes the notes of a stream from now on, as the transport plays: a key played during a count-in is not taken. */
+  const takeNotes = (which: Run, stream: NoteStream) => {
     const passes = createNotePasses(
       transport,
-      { at: passAt, end, from, loops },
+      stream,
+      { from: passFrom(transport, which.from) },
       {
-        closed: (pass) => closed.push({ ...pass, origin, tracks: recorded }),
-        // The punch out ends the recording.
-        ended: () => finish(origin),
-        // With sound recorded, its turn writes them with it, unless it came first, its new pass under half the loop.
-        turned: (next) => {
-          if (!going || going.length * going.beat < (next.end - next.at) / 2) {
-            write(false);
+        changed: () => {
+          publishNotes();
+          emit({}, "take", true);
+        },
+        closed: (pass) => which.closed.push(pass),
+        // Punched out: the sound comes to it later, and ends the recording.
+        ended: () => {
+          if (!passesOf(which.sound)) {
+            finish(which.origin);
+          }
+        },
+        // The sound's pass writes them with it, unless it was closed first.
+        turned: () => {
+          if (!passesOf(which.sound)?.owes()) {
+            write(which);
           }
         },
       }
     );
-    playing = {
-      passes,
-      stream,
-      ticker: setInterval(() => {
-        const now = transport.beat();
-        passes.advance(now);
-        if (playing) {
-          publishNotes(now);
-          emit({}, "take", true);
-        }
-      }, NOTES_TICK),
-      tracks: recorded,
-    };
-    stream.listen(heardNote);
-    passes.advance(transport.beat());
-    publishNotes(transport.beat());
-    emit(origin, "take", true);
+    which.notes = { kind: "taking", passes };
+    passes.advance();
+    if (run === which) {
+      publishNotes();
+      emit(which.origin, "take", true);
+    }
   };
 
   const stop: Recording["stop"] = (origin = {}) => {
-    if (!state.recording) {
+    if (!run) {
       return { error: "Nothing is being recorded.", ok: false };
     }
-    asked += 1;
-    if (going || playing) {
-      finish(origin);
-    } else {
-      state = { ...state, recording: false };
-      emit(origin, "stop");
-    }
-    // Stopped during its count-in, the transport plays nothing; playing, it plays on to the arrangement's end.
+    finish(origin);
+    // Stopped during its count-in, the transport plays nothing.
     if (transport.state().counting) {
       transport.stop(origin);
-    } else {
-      transport.stopAtEnd(origin);
     }
     return { ok: true, passes: state.passes };
   };
@@ -994,12 +777,11 @@ export function createRecording(options: {
   };
 
   const record: Recording["record"] = (origin = {}) => {
-    if (state.recording) {
+    if (run) {
       return stop(origin);
     }
-    const recorded = armed();
-    const played = armedMidi();
-    if (recorded.length + played.length === 0) {
+    const into = { notes: armedMidi(), sound: armed() };
+    if (into.sound.length + into.notes.length === 0) {
       return {
         error: options.notes
           ? "No track is armed: arm an audio or a MIDI track to record into it."
@@ -1007,60 +789,108 @@ export function createRecording(options: {
         ok: false,
       };
     }
-    asked += 1;
+    const { counting, playing } = transport.state();
+    const asked: Run = {
+      closed: [],
+      from: transport.beat(),
+      into,
+      notes: into.notes.length > 0 ? { kind: "starting" } : undefined,
+      origin,
+      sound: into.sound.length > 0 ? { kind: "starting" } : undefined,
+      started: !(counting || playing),
+    };
+    run = asked;
     state = {
       offset: state.offset,
       overdub: state.overdub,
       passes: 0,
       phase: state.phase,
       quantize: state.quantize,
-      recording: true,
+      recording: state.recording,
     };
     emit(origin, "record");
-    // Where it was asked: what hears the transport play may take a while.
-    const from = transport.beat();
-    // Whether it starts the transport: an input that refuses stops it then.
-    const was = transport.state();
-    const started = !(was.counting || was.playing);
     // It records on past the arrangement's end, after the count-in when it is on.
     transport.play(origin, { countIn: true, endless: true });
-    if (recorded.length > 0) {
-      begin(asked, recorded, origin, from, started).catch(() => undefined);
+    // Started during the count-in, an input is heard by no one until it ends.
+    const goes = () => run === asked;
+    if (asked.sound) {
+      startInput(input, {
+        goes,
+        ready: (stream) => {
+          state = { ...state, inputLatency: stream.latency ?? 0 };
+          if (transport.state().counting) {
+            asked.sound = { kind: "ready", stream };
+          } else {
+            takeSound(asked, stream);
+          }
+        },
+        refused: (error) => refused(asked, `The input did not start: ${error}`),
+      }).catch(() => undefined);
     }
-    if (played.length > 0) {
-      beginNotes(asked, played, origin, from, started).catch(() => undefined);
+    if (asked.notes && options.notes) {
+      startInput(options.notes, {
+        goes,
+        ready: (stream) => {
+          if (transport.state().counting) {
+            asked.notes = { kind: "ready", stream };
+          } else {
+            takeNotes(asked, stream);
+          }
+        },
+        refused: (error) =>
+          refused(asked, `The MIDI input did not start: ${error}`),
+      }).catch(() => undefined);
     }
     return {
       ok: true,
       recording: true,
       tracks: tracks
         .get()
-        .filter((track) => recorded.includes(track) || played.includes(track))
+        .filter(
+          (track) => into.sound.includes(track) || into.notes.includes(track)
+        )
         .map((track) => track.name),
     };
   };
 
-  // The count-in over, what waited for it is placed, before the phase is told; the transport stopped, the recording stops with it.
+  /** Follows the transport as it is moved, its loop changed or its count-in ended; stopped, the recording stops with it. */
+  const follow = (going: Run, sought: boolean) => {
+    const { counting, playing } = transport.state();
+    if (!(counting || playing)) {
+      stop({ reason: "transport", source: "programmatic" });
+      return;
+    }
+    if (sought) {
+      going.from = transport.playedFrom();
+    }
+    passesOf(going.sound)?.follow(sought);
+    passesOf(going.notes)?.follow(sought);
+    // The count-in over, what waited for it is taken, before the phase is told.
+    if (playing && going.sound?.kind === "ready") {
+      takeSound(going, going.sound.stream);
+    }
+    if (playing && going.notes?.kind === "ready") {
+      takeNotes(going, going.notes.stream);
+    }
+    if (phaseNow() !== state.phase) {
+      emit({ source: "programmatic" }, "phase");
+    }
+  };
+  /** The song's tempi changed, which moves the transport nowhere. */
+  const retime = ({ type }: ModelChange) => {
+    if (type === "change") {
+      passesOf(run?.sound)?.follow(false);
+    }
+  };
   const stops = [
-    transport.subscribe(() => {
-      const now = transport.state();
-      if (afterCount.length > 0 && !now.counting) {
-        const due = afterCount;
-        afterCount = [];
-        for (const each of due) {
-          if (each.which === asked && state.recording && now.playing) {
-            each.then();
-          } else {
-            each.dropped();
-          }
-        }
-      }
-      if (state.recording && !(now.playing || now.counting)) {
-        stop({ reason: "transport", source: "programmatic" });
-      } else if (phaseNow() !== state.phase) {
-        emit({ source: "programmatic" }, "phase");
+    // Each change is told twice, as it is made and committed. A seek changes nothing in the state.
+    transport.subscribe(({ previous, type, value }) => {
+      if (run && type === "commit") {
+        follow(run, value === previous);
       }
     }),
+    transport.tempo.subscribe(retime),
+    options.meter?.subscribe?.(retime),
   ];
 
   return {
@@ -1122,11 +952,9 @@ export function createRecording(options: {
     },
     confirm: options.confirm,
     destroy: () => {
-      if (state.recording) {
-        stop();
-      }
+      stop();
       for (const each of stops) {
-        each();
+        each?.();
       }
     },
     get: () => state,
@@ -1169,9 +997,9 @@ export type NoteRecording = Pick<
  * it is at its end), or the punch in, after the count-in when it is on, until
  * a stop, the transport stopping or coming to its end, or the punch out.
  * Placed by the transport's clock, as played, in passes as `createRecording`
- * takes them: each pass, its end or a turn of the loop, is written into the
- * sequence as one edit, its notes added to those there (an overdub), so one
- * step of undo each. A note the sequence has no row for, or past its end, is
+ * takes them: each pass, its end, a turn of the loop or a move of the
+ * transport, is written into the sequence as one edit, its notes added to
+ * those there (an overdub), so one step of undo each. A note the sequence has no row for, or past its end, is
  * left out; `editsOf` writes a pass otherwise, as a drum machine puts each hit
  * on its nearest step, and with `hits` each press is taken alone, its let go
  * not waited for. A person's button and key and an agent ask the same.
@@ -1198,34 +1026,23 @@ export function createNoteRecording(options: {
     phase: "idle",
     recording: false,
   };
-  /** The notes being recorded: their passes and the input they come from. */
-  let playing:
-    | {
-        passes: NotePasses;
-        stream: NoteStream;
-        ticker: ReturnType<typeof setInterval>;
-      }
-    | undefined;
+  /** The recording going on, none when it is idle: a new one each time, so an input that starts once it is over is let go of. */
+  let run: NoteRun | undefined;
   let live: LiveNotes | null = null;
-  /** The recording asked for, until its input starts. */
-  let asked = 0;
-  /** What waits for the count-in's end: the input started during it, placed when the transport plays, stopped when the recording stopped first. */
-  let afterCount:
-    | { dropped: () => void; placed: () => void; which: number }
-    | undefined;
 
   const phaseNow = () =>
     phaseOf({
       counting: transport.state().counting,
-      inputs: playing ? [playing.passes.open() ? "taking" : "waiting"] : [],
-      recording: state.recording,
+      inputs: inputsOf(run?.notes),
+      recording: run !== undefined,
     });
 
   const emit = (origin: ChangeOrigin, reason: string, gesture = false) => {
     const previous = state;
     const phase = phaseNow();
-    if (phase !== state.phase) {
-      state = { ...state, phase };
+    const recording = run !== undefined;
+    if (phase !== state.phase || recording !== state.recording) {
+      state = { ...state, phase, recording };
     }
     const change: ModelChange = {
       gesture,
@@ -1273,117 +1090,53 @@ export function createNoteRecording(options: {
   };
 
   /** The notes as a view draws them: a new object, so a view that compares them sees the change. */
-  const publish = (now: number) => {
-    const notes = playing?.passes.live(now);
+  const publish = () => {
+    const notes = passesOf(run?.notes)?.live();
     live = notes ? { ...notes, tracks: [sequence.id] } : null;
   };
 
   /** Ends the recording: the pass so far written, the input stopped. */
   const finish = (origin: ChangeOrigin) => {
-    const notes = playing;
-    if (!notes) {
+    const ended = run;
+    if (!ended) {
       return;
     }
-    notes.passes.finish();
-    notes.stream.stop();
-    clearInterval(notes.ticker);
-    playing = undefined;
+    run = undefined;
+    passesOf(ended.notes)?.finish();
+    letGo(ended.notes);
     live = null;
-    state = { ...state, recording: false };
     emit(origin, "stop");
   };
 
-  /** Takes a key pressed or let go into the pass, where the transport is. */
-  const heard = (event: NoteEvent) => {
-    const now = transport.beat();
-    if (playing?.passes.hear(event, now)) {
-      publish(now);
-      emit({}, "take", true);
-    }
-  };
-
-  /** Takes the notes of a stream as the transport plays, from `from`, or the punch in. */
-  const place = (stream: NoteStream, origin: ChangeOrigin, from: number) => {
-    const { end, loops, passAt } = placeOf(from, transport.state(), 1);
+  /** Takes the notes of a stream from now on, as the transport plays: a key played during a count-in is not taken. */
+  const take = (which: NoteRun, stream: NoteStream) => {
     const passes = createNotePasses(
       transport,
-      { at: passAt, end, from, hits: options.hits, loops },
+      stream,
+      { from: passFrom(transport, which.from), hits: options.hits },
       {
-        closed: (pass) => write(pass, origin),
+        changed: () => {
+          publish();
+          emit({}, "take", true);
+        },
+        closed: (pass) => write(pass, which.origin),
         // The punch out ends the recording.
-        ended: () => finish(origin),
+        ended: () => finish(which.origin),
       }
     );
-    playing = {
-      passes,
-      stream,
-      ticker: setInterval(() => {
-        const now = transport.beat();
-        passes.advance(now);
-        if (playing) {
-          publish(now);
-          emit({}, "take", true);
-        }
-      }, NOTES_TICK),
-    };
-    stream.listen(heard);
-    passes.advance(transport.beat());
-    publish(transport.beat());
-    emit(origin, "take", true);
-  };
-
-  /** Starts the input, and takes its notes once the transport plays: a key played during a count-in is not taken. */
-  const begin = async (
-    which: number,
-    origin: ChangeOrigin,
-    from: number,
-    started: boolean
-  ) => {
-    let stream: NoteStream;
-    try {
-      stream = await input.start();
-    } catch (error) {
-      if (asked === which) {
-        state = {
-          ...state,
-          error: `The MIDI input did not start: ${error instanceof Error ? error.message : String(error)}`,
-          recording: false,
-        };
-        emit(origin, "error");
-        // The transport the recording started stops with it.
-        if (started) {
-          transport.stop(origin);
-        }
-      }
-      return;
-    }
-    // Stopped meanwhile.
-    if (asked !== which || !state.recording) {
-      stream.stop();
-      return;
-    }
-    if (transport.state().counting) {
-      afterCount = {
-        dropped: () => stream.stop(),
-        placed: () => place(stream, origin, from),
-        which,
-      };
-    } else {
-      place(stream, origin, from);
+    which.notes = { kind: "taking", passes };
+    passes.advance();
+    if (run === which) {
+      publish();
+      emit(which.origin, "take", true);
     }
   };
 
   const stop: Recording["stop"] = (origin = {}) => {
-    if (!state.recording) {
+    if (!run) {
       return { error: "Nothing is being recorded.", ok: false };
     }
-    asked += 1;
-    if (playing) {
-      finish(origin);
-    } else {
-      state = { ...state, recording: false };
-      emit(origin, "stop");
-    }
+    finish(origin);
     // Stopped during its count-in, the transport plays nothing; playing, it plays on.
     if (transport.state().counting) {
       transport.stop(origin);
@@ -1392,46 +1145,77 @@ export function createNoteRecording(options: {
   };
 
   const record: Recording["record"] = (origin = {}) => {
-    if (state.recording) {
+    if (run) {
       return stop(origin);
     }
-    asked += 1;
+    const { counting, playing } = transport.state();
+    const asked: NoteRun = {
+      from: transport.beat(),
+      notes: { kind: "starting" },
+      origin,
+      started: !(counting || playing),
+    };
+    run = asked;
     state = {
       offset: state.offset,
       passes: 0,
       phase: state.phase,
-      recording: true,
+      recording: state.recording,
     };
     emit(origin, "record");
-    const was = transport.state();
-    const started = !(was.counting || was.playing);
     transport.play(origin, { countIn: true });
-    // Where it plays from, its count-in counted before it: from the start when it was at the end.
-    const from = transport.beat();
-    begin(asked, origin, from, started).catch(() => undefined);
+    // From the start when it was at the end.
+    if (asked.started) {
+      asked.from = transport.playedFrom();
+    }
+    startInput(input, {
+      goes: () => run === asked,
+      ready: (stream) => {
+        // Started during the count-in, it is heard by no one until it ends.
+        if (transport.state().counting) {
+          asked.notes = { kind: "ready", stream };
+        } else {
+          take(asked, stream);
+        }
+      },
+      refused: (error) => {
+        finish(origin);
+        state = { ...state, error: `The MIDI input did not start: ${error}` };
+        emit(origin, "error");
+        // The transport the recording started stops with it.
+        if (asked.started) {
+          transport.stop(origin);
+        }
+      },
+    }).catch(() => undefined);
     return { ok: true, recording: true };
   };
 
-  // The count-in over, the input that waited for it is placed, before the phase is told; the transport stopped, the recording stops with it.
-  const stops = [
-    transport.subscribe(() => {
-      const now = transport.state();
-      if (afterCount && !now.counting) {
-        const due = afterCount;
-        afterCount = undefined;
-        if (due.which === asked && state.recording && now.playing) {
-          due.placed();
-        } else {
-          due.dropped();
-        }
-      }
-      if (state.recording && !(now.playing || now.counting)) {
-        stop({ reason: "transport", source: "programmatic" });
-      } else if (phaseNow() !== state.phase) {
-        emit({ source: "programmatic" }, "phase");
-      }
-    }),
-  ];
+  /** Follows the transport as it is moved, its loop changed or its count-in ended; stopped, the recording stops with it. */
+  const follow = (going: NoteRun, sought: boolean) => {
+    const { counting, playing } = transport.state();
+    if (!(counting || playing)) {
+      stop({ reason: "transport", source: "programmatic" });
+      return;
+    }
+    if (sought) {
+      going.from = transport.playedFrom();
+    }
+    passesOf(going.notes)?.follow(sought);
+    // The count-in over, the input that waited for it is taken, before the phase is told.
+    if (playing && going.notes?.kind === "ready") {
+      take(going, going.notes.stream);
+    }
+    if (phaseNow() !== state.phase) {
+      emit({ source: "programmatic" }, "phase");
+    }
+  };
+  // Each change is told twice, as it is made and committed. A seek changes nothing in the state.
+  const unfollow = transport.subscribe(({ previous, type, value }) => {
+    if (run && type === "commit") {
+      follow(run, value === previous);
+    }
+  });
 
   /** What an agent reads: whether it records and what, the passes written, the notes coming. */
   const read = () => ({
@@ -1467,12 +1251,8 @@ export function createNoteRecording(options: {
     },
     confirm: options.confirm,
     destroy: () => {
-      if (state.recording) {
-        stop();
-      }
-      for (const each of stops) {
-        each();
-      }
+      stop();
+      unfollow();
     },
     get: () => state,
     id: options.id ?? "recording",

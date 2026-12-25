@@ -1183,7 +1183,9 @@
   "models-recording": [
     "lib/models/recording/index.ts",
     "lib/models/recording/note-passes.ts",
+    "lib/models/recording/passes.ts",
     "lib/models/recording/recording-steps.ts",
+    "lib/models/recording/sound-passes.ts",
     "lib/models/recording/transport-options.ts"
   ],
   "models-selection": [

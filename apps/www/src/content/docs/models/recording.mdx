@@ -13,5 +13,6 @@ recording.setOverdub(true); // the notes go into the MIDI clips they are played 
 recording.record();
 ```
 
+- A take is laid where the transport was. Move the position while it records, and the take ends where the transport had come and another starts where it goes, one step of undo each. Switch the loop or the punch, or move the loop, and the take going on ends by them. Change the tempo, and the take goes through the change, so its beats stay the song's.
 - With overdub, the notes played over a MIDI clip are added to its notes, a clip that plays a source another plays made its own first; the notes over no clip make a take of their own in each gap between the clips, so no clip is covered.
 - `setQuantize` takes a grid in beats, from 0 (none) to 4. Both apply from the next pass written, and an agent sets them with its `overdub` and `quantize` actions.
