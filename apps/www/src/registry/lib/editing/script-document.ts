@@ -36,6 +36,12 @@ export type ScriptReading =
   | { readonly ok: true; readonly script: SoundScript }
   | { readonly at: number; readonly error: string; readonly ok: false };
 
+/** A step of the chain edited, and what tells it from the others. */
+export interface ScriptStep extends SoundStep {
+  /** The same for as long as the step is there, wherever it moves and whatever it is set to: a new one for a step added, or brought back. */
+  readonly id: number;
+}
+
 /** Who asks for a step and why, and what the step is called. */
 export interface StepOrigin extends ChangeOrigin {
   /** What the step does, in a few words: what its undo is called. */
@@ -78,7 +84,7 @@ export interface ScriptDocument extends Model {
   edit: (sound: unknown) => ModelCallResult;
   /** The sound the changes write into, by its place among the sounds: the last, until another is edited. */
   edited: () => number;
-  /** Closes the gesture: its changes one step. */
+  /** Closes the gesture: its changes one step, none where it is back where it began. */
   end: () => void;
   /** Ends a run of typing: the next key typed is a step of its own. */
   endTyping: () => void;
@@ -123,8 +129,8 @@ export interface ScriptDocument extends Model {
   show: (step: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** The step the sound is heard up to, by its place among the chain edited's steps, -1 for none of them; `null` for all of them. */
   shown: () => number | null;
-  /** The steps of the chain edited, those turned off among them; none while the script does not read. */
-  steps: () => readonly SoundStep[];
+  /** The steps of the chain edited, those turned off among them, each with its `id`; none while the script does not read. */
+  steps: () => readonly ScriptStep[];
   text: () => string;
   /** Turns a step of the chain edited off: its call commented out where it stands. */
   turnOff: (step: unknown, origin?: StepOrigin) => ModelCallResult;
@@ -146,7 +152,7 @@ const TYPING_PAUSE = 600;
 const refuse = (error: string) => ({ error, ok: false as const });
 
 /** The steps of a script that does not read: the same list each time, for a page that compares what it read. */
-const NO_STEPS: readonly SoundStep[] = [];
+const NO_STEPS: readonly ScriptStep[] = [];
 
 /** A line's end, which no group's name holds. */
 const LINE_BREAK = /[\n\r]/;
@@ -192,6 +198,48 @@ const blockOf = (text: string, step: SoundStep): ScriptPlace => {
       }
     : own;
 };
+
+/** A step as it was written, and its id. */
+interface KeptStep {
+  readonly call: string;
+  readonly id: number;
+}
+
+/** The name of a call as written: `.gain` of `.gain(-3)`. */
+const calledIn = (call: string) => call.slice(0, call.indexOf("("));
+
+/**
+ * The ids the steps written as `calls` keep from the steps `was`, before a
+ * change of the script: those it left at both ends keep theirs; between them,
+ * the same call its own, wherever it went, then the next one of the same
+ * name, set otherwise. None for a step that was not there.
+ */
+function idsKept(was: readonly KeptStep[], calls: readonly string[]) {
+  const most = Math.min(was.length, calls.length);
+  let start = 0;
+  while (start < most && was[start]?.call === calls[start]) {
+    start += 1;
+  }
+  let end = 0;
+  while (end < most - start && was.at(-1 - end)?.call === calls.at(-1 - end)) {
+    end += 1;
+  }
+  const left = was.slice(start, was.length - end);
+  const take = (fits: (call: string) => boolean) => {
+    const at = left.findIndex(({ call }) => fits(call));
+    return at === -1 ? undefined : left.splice(at, 1)[0]?.id;
+  };
+  const between = calls.slice(start, calls.length - end);
+  const same = between.map((call) => take((each) => each === call));
+  return [
+    ...was.slice(0, start).map(({ id }) => id),
+    ...between.map(
+      (call, index) =>
+        same[index] ?? take((each) => calledIn(each) === calledIn(call))
+    ),
+    ...was.slice(was.length - end).map(({ id }) => id),
+  ];
+}
 
 /** The text with `changes` made, the last first, so each place holds for those before it. */
 export const changed = (text: string, changes: readonly TextChange[]) =>
@@ -441,6 +489,27 @@ export function createScriptDocument({
     }
   };
 
+  /** Ends the gesture as it began: a last change, and no step. */
+  const putBack = (reason: string) => {
+    const open = gesture;
+    if (!open) {
+      return;
+    }
+    gesture = null;
+    const previous = state;
+    state = open.from;
+    for (const listener of listeners) {
+      listener({
+        gesture: false,
+        previous,
+        reason,
+        source: open.origin.source ?? "programmatic",
+        type: "change",
+        value: state,
+      });
+    }
+  };
+
   const endTyping = () => {
     clearTimeout(typing);
     typing = undefined;
@@ -517,6 +586,45 @@ export function createScriptDocument({
     return found.ok
       ? (shownIn(state, found.sound.chain.steps) ?? undefined)
       : state.shown;
+  };
+
+  /** The steps given last, the sound they are of, and each as it was written: what those of the next text keep their ids from. */
+  let listed: {
+    kept: readonly KeptStep[];
+    read: readonly SoundStep[];
+    sound?: string | null;
+    steps: readonly ScriptStep[];
+  } = { kept: [], read: NO_STEPS, steps: NO_STEPS };
+  let lastId = 0;
+  const stepsNow = () => {
+    const found = editing();
+    if (!found.ok) {
+      return NO_STEPS;
+    }
+    const { chain, name } = found.sound;
+    if (chain.steps !== listed.read) {
+      const calls = chain.steps.map(({ place }) =>
+        found.text.slice(place.from, place.to)
+      );
+      const ids = idsKept(name === listed.sound ? listed.kept : [], calls);
+      const kept = calls.map((call, index) => {
+        const same = ids[index];
+        if (same === undefined) {
+          lastId += 1;
+        }
+        return { call, id: same ?? lastId };
+      });
+      listed = {
+        kept,
+        read: chain.steps,
+        sound: name,
+        steps: chain.steps.map((each, index) => ({
+          ...each,
+          id: kept[index]?.id ?? 0,
+        })),
+      };
+    }
+    return listed.steps;
   };
 
   /** Where what is not heard stands: after the step shown, to the end of the chain edited or before its closing step. */
@@ -1092,25 +1200,7 @@ export function createScriptDocument({
       gesture = { from: state, origin, selection: selection?.get() };
       return true;
     },
-    cancel: () => {
-      const open = gesture;
-      if (!open) {
-        return;
-      }
-      gesture = null;
-      const previous = state;
-      state = open.from;
-      for (const listener of listeners) {
-        listener({
-          gesture: false,
-          previous,
-          reason: "cancel",
-          source: open.origin.source ?? "programmatic",
-          type: "change",
-          value: state,
-        });
-      }
-    },
+    cancel: () => putBack("cancel"),
     change: (changes, origin = {}) =>
       step(changes, origin, origin.reason ?? "Edit the script"),
     ...(confirm ? { confirm } : {}),
@@ -1118,16 +1208,19 @@ export function createScriptDocument({
     edited,
     end: () => {
       const open = gesture;
-      if (!open) {
+      if (!open || state === open.from) {
+        gesture = null;
+        return;
+      }
+      const { from } = open;
+      if (state.text === from.text && state.shown === from.shown) {
+        putBack(open.origin.reason ?? "drag");
         return;
       }
       gesture = null;
-      if (state === open.from) {
-        return;
-      }
       for (const listener of listeners) {
         listener({
-          previous: open.from,
+          previous: from,
           reason: open.origin.reason ?? "drag",
           source: open.origin.source ?? "programmatic",
           type: "commit",
@@ -1171,10 +1264,7 @@ export function createScriptDocument({
     setArgument,
     show,
     shown: shownNow,
-    steps: () => {
-      const found = editing();
-      return found.ok ? found.sound.chain.steps : NO_STEPS;
-    },
+    steps: stepsNow,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

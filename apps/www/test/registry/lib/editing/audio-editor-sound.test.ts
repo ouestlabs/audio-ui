@@ -346,6 +346,33 @@ describe("a sound to edit, as audio.js makes it from its script", () => {
     sound.dispose();
   });
 
+  it("follows the step inspected as the script changes around it, and inspects none once it is gone", async () => {
+    const sound = soundOf(
+      "audio('a.wav')\n  .gain(-6)\n  .gain(3)\n  .reverse()"
+    );
+    await sound.ready;
+    const { document, inspection } = sound;
+    const peak = () =>
+      Math.max(...(inspection.get()?.channels[0] ?? []).map(Math.abs));
+    expect(inspection.step()).toBeNull();
+    sound.inspect(1);
+    expect(inspection.step()).toBe(1);
+    await until(() => peak() > 0);
+    expect(peak()).toBeCloseTo(0.25, 1);
+    // The step before it taken away: the sound before it is the one opened.
+    document.remove(0);
+    expect(inspection.step()).toBe(0);
+    await until(() => peak() > 0.4);
+    expect(peak()).toBeCloseTo(0.5, 1);
+    // Gone, the step that takes its place is not inspected in its turn.
+    document.remove(0);
+    expect(document.steps()).toHaveLength(1);
+    expect(inspection.step()).toBeNull();
+    expect(inspection.get()).toBeNull();
+    expect(sound.guides.get()).toEqual([]);
+    sound.dispose();
+  });
+
   it("says how much of the script is made while it is, and follows a setting dragged only where it plays", async () => {
     const sound = soundOf("audio('a.wav')\n  .highpass(80)\n  .gain(-3)");
     await sound.ready;

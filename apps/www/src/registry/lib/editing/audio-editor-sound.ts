@@ -683,12 +683,15 @@ export interface Sound {
    * editor shows a step whose settings are open: the sound before it,
    * drawn and read (`inspection`), and the marks of what it does over it
    * (`stepGuides`), made again as its settings change. What plays stays
-   * the script's. `null` shows the sound as it is again.
+   * the script's. The step is followed as the script changes around it, and
+   * gone, it is inspected no more. `null` shows the sound as it is again.
    */
   inspect: (index: number | null) => void;
   /** The sound before the step inspected, to draw and read in place of the sound: `null` while none is, before it is made, or for several sounds. */
   inspection: {
     get: () => Audio | null;
+    /** The step inspected, by its place among the steps as they are now: `null` for none. */
+    step: () => number | null;
     subscribe: (listener: () => void) => () => void;
   };
   /** A link that opens the script as it is now: its `hash`, for the end of the page's address, and the files of the person's own the script opens, which a link does not carry. */
@@ -1798,12 +1801,17 @@ export function createSound({
       .play({ channels, sampleRate }, time, method, band)
       .catch(() => undefined);
   };
-  /** The step inspected, and the sound before it, the script it is made from. */
+  /** The step inspected, by its id, and the sound before it, the script it is made from. */
   let inspected: {
     audio: Audio | null;
-    index: number;
+    id: number;
     input: string;
   } | null = null;
+  /** Its place among the steps as they are now: `null` for none, or for one that is gone. */
+  const inspectedAt = () => {
+    const at = document.steps().findIndex(({ id }) => id === inspected?.id);
+    return at === -1 ? null : at;
+  };
   let inspectTurn = 0;
   const inspectionListeners = new Set<() => void>();
   const tellInspection = () => {
@@ -1828,7 +1836,8 @@ export function createSound({
   /** Makes the sound before the step inspected where it changed, then its marks over it. */
   const markInspected = async () => {
     const at = inspected;
-    const found = at && beforeStep(at.index);
+    const index = inspectedAt();
+    const found = index === null ? null : beforeStep(index);
     if (!(at && found)) {
       return;
     }
@@ -1864,10 +1873,26 @@ export function createSound({
       })
     );
   };
+  const inspect = (index: number | null) => {
+    const id = index === null ? undefined : document.steps()[index]?.id;
+    inspectTurn += 1;
+    inspected = id === undefined ? null : { audio: null, id, input: "" };
+    guides.pin(inspected !== null);
+    guides.clear();
+    tellInspection();
+    markInspected().catch(() => undefined);
+  };
   document.subscribe(() => {
-    if (inspected) {
-      markInspected().catch(() => undefined);
+    if (!inspected) {
+      return;
     }
+    if (inspectedAt() === null) {
+      inspect(null);
+      return;
+    }
+    // Its place may be another.
+    tellInspection();
+    markInspected().catch(() => undefined);
   });
   const drafted = new ScriptSound({ context, sources });
   const draft = createAudition(
@@ -2470,19 +2495,10 @@ export function createSound({
       get: opened.get,
       subscribe: (listener) => opened.subscribe(listener),
     },
-    inspect: (index) => {
-      inspectTurn += 1;
-      const was = inspected;
-      inspected = index === null ? null : { audio: null, index, input: "" };
-      guides.pin(index !== null);
-      guides.clear();
-      if (was?.audio) {
-        tellInspection();
-      }
-      markInspected().catch(() => undefined);
-    },
+    inspect,
     inspection: {
       get: () => inspected?.audio ?? null,
+      step: inspectedAt,
       subscribe: (listener) => {
         inspectionListeners.add(listener);
         return () => {

@@ -483,12 +483,11 @@ function ChannelName({
   onShowDevices?: (track: string) => void;
   track: string;
 }) {
-  const show = useCallback(() => {
-    // A press that dragged the channel was a move, not a press.
-    if (!moves?.dragged()) {
-      onShowDevices?.(track);
-    }
-  }, [moves, onShowDevices, track]);
+  // A press that dragged the channel ends in no click: the drag takes it.
+  const show = useCallback(
+    () => onShowDevices?.(track),
+    [onShowDevices, track]
+  );
   const keyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>) => moves?.keyDown(track, event),
     [moves, track]
@@ -567,8 +566,6 @@ const NAME_LEAD = 14;
 /** How a mixer's channels move by their names (MIX-017). */
 interface ChannelMoves {
   blur: () => void;
-  /** Whether the last press dragged the channel, so it was no press. */
-  dragged: () => boolean;
   ghost: RefObject<HTMLDivElement | null>;
   keyDown: (track: string, event: KeyboardEvent<HTMLButtonElement>) => void;
   keyUp: (event: KeyboardEvent<HTMLButtonElement>) => void;
@@ -598,7 +595,6 @@ function useChannelMoves(
   const ghost = useRef<HTMLDivElement>(null);
   const holding = useRef<string | null>(null);
   const moving = useRef(false);
-  const draggedRef = useRef(false);
   const where = useCallback(
     (id: string) => {
       const movable = movableOf(tracks.get());
@@ -698,7 +694,6 @@ function useChannelMoves(
   );
   const pointerDown = useCallback(
     (id: string, event: PointerEvent<HTMLButtonElement>) => {
-      draggedRef.current = false;
       const row = root.current?.querySelector<HTMLElement>(
         '[data-slot="mixer-channels"]'
       );
@@ -740,7 +735,6 @@ function useChannelMoves(
             }
           }),
         onLift: () => {
-          draggedRef.current = true;
           setLifted({
             left: clientX - NAME_LEAD,
             name: movable[from]?.name ?? id,
@@ -752,11 +746,9 @@ function useChannelMoves(
     },
     [root, tracks]
   );
-  const dragged = useCallback(() => draggedRef.current, []);
   return useMemo(
     () => ({
       blur,
-      dragged,
       ghost,
       keyDown,
       keyUp,
@@ -765,7 +757,7 @@ function useChannelMoves(
       picked,
       pointerDown,
     }),
-    [blur, dragged, keyDown, keyUp, lifted, message, picked, pointerDown]
+    [blur, keyDown, keyUp, lifted, message, picked, pointerDown]
   );
 }
 
