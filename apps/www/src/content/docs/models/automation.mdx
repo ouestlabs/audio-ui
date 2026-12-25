@@ -17,6 +17,22 @@ const stop = automation.follow(); // while it is shown
 
 While `follow` runs, the points go with the clips that move. A parameter set by hand, a track's fader moved or a device's knob turned, plays as set in place of its line until `reenable`; while the automation records, it writes the line instead. The parameters of a track's devices come from [tracks](/docs/models/tracks#the-parameters-of-its-devices).
 
+### Written while it records
+
+Give it the `transport`, and `writes` to say when a control held writes its line:
+
+```ts
+const automation = createAutomation({
+  places: meter,
+  sequence: points,
+  tracks,
+  transport,
+  writes: () => transport.state().automationArm && recording.get().recording,
+});
+```
+
+The line is written where the transport goes. Held through a turn of the loop, a control writes to the loop's end and on from its start, one step of undo a turn. Move the transport, and what it writes ends where the transport had come and goes on where it goes: the line between stays. With `position` alone, a function that gives the beat, a move forward is not told from time that went by.
+
 ### What plays now
 
 `createPlayed` is a source of what the automation plays, for the controls to follow:

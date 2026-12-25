@@ -549,6 +549,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
       "sequence",
       "time",
       "tracks",
+      "transport",
     ],
   },
   axis: {

@@ -269,10 +269,10 @@ export function createArrangementSession(options: {
     // Written past the end, the arrangement lasts until there.
     lengthen: (end, origin) => lengthenTo(meter, end, origin),
     places: meter,
-    position: transport.beat,
     selection: selected,
     sequence: points,
     tracks,
+    transport,
     writes: () => {
       const { automationArm, playing } = transport.state();
       return automationArm && playing && (recording?.get().recording ?? false);
