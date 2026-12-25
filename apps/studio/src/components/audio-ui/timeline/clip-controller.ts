@@ -1,4 +1,3 @@
-import { bindDrag } from "@ui-sdk/core";
 import {
   bypassesGrid,
   type Grid,
@@ -8,6 +7,7 @@ import {
   withoutSnapPoints,
   withSnapRadius,
 } from "../grid";
+import { createPointerLock } from "../primitive";
 import {
   type ClipLimits,
   type ClipValue,
@@ -402,7 +402,7 @@ export interface ClipController {
  */
 export function createClipController(initial: ClipOptions): ClipController {
   let options = initial;
-  let stop: (() => void) | undefined;
+  const lock = createPointerLock();
   const limits = (): ClipLimits => ({
     duration: options.duration,
     minLength: options.minLength,
@@ -413,7 +413,6 @@ export function createClipController(initial: ClipOptions): ClipController {
   let uncontrolled: ClipValue | undefined;
   // The clip as the gesture under way left it; reset on every render, unless a drag is under way.
   let latest: ClipValue | null = null;
-  let dragging = false;
   let carried = false;
   let dragOffset = 0;
   let dragHeight: number | undefined;
@@ -439,8 +438,9 @@ export function createClipController(initial: ClipOptions): ClipController {
 
   let snapshot: ClipSnapshot | null = null;
   const getSnapshot = (): ClipSnapshot => {
+    const dragging = gesture !== null;
     const value = dragging && latest !== null ? latest : held();
-    const dragTarget = dragging ? (gesture?.target ?? null) : null;
+    const dragTarget = gesture?.target ?? null;
     const disabled = options.disabled ?? false;
     const selected = isSelected();
     if (
@@ -496,14 +496,13 @@ export function createClipController(initial: ClipOptions): ClipController {
     notify();
   };
 
-  const setDragging = (next: boolean) => {
-    dragging = next;
-    if (!next) {
-      latest = null;
-      carried = false;
-      setDragOffset(0);
-      options.onDragEnd?.();
-    }
+  /** The gesture is over: the clip is drawn from its own value, on its own lane. */
+  const settle = () => {
+    gesture = null;
+    latest = null;
+    carried = false;
+    setDragOffset(0);
+    options.onDragEnd?.();
     notify();
   };
 
@@ -554,7 +553,7 @@ export function createClipController(initial: ClipOptions): ClipController {
     if (options.disabled || event.button !== 0) {
       return;
     }
-    if (target === "move" && !options.movable) {
+    if ((target === "move" && !options.movable) || !lock.claim(event)) {
       return;
     }
     handle.setPointerCapture?.(event.pointerId);
@@ -577,7 +576,6 @@ export function createClipController(initial: ClipOptions): ClipController {
     };
     gesture = started;
     select(event);
-    dragging = true;
     notify();
     let last = event;
     let travelled = false;
@@ -627,23 +625,34 @@ export function createClipController(initial: ClipOptions): ClipController {
       }
       told = over;
     };
-    stop?.();
-    stop = bindDrag(handle, event, {
-      onEnd: (end, canceled) => {
+    lock.follow(
+      handle,
+      event,
+      (move) => {
+        last = move;
+        travelled ||=
+          Math.abs(move.clientX - started.startX) > CLICK_SLOP ||
+          Math.abs(move.clientY - started.startY) > CLICK_SLOP;
+        // A fade's handle waits to know a click from a drag, so a click leaves its length as it was.
+        if (fade && !travelled) {
+          return;
+        }
+        edges.follow(move.clientX, move.clientY);
+        place(move);
+      },
+      (end) => {
         edges.stop();
-        const finished = gesture;
-        gesture = null;
         // Read before settling: the clip falls back to the known value after.
         const committed = current();
         const dropLane =
           target === "move" ? laneAt(end, view, lane) : undefined;
-        setDragging(false);
-        const didChange = finished?.changed ?? false;
-        if (fade && !(travelled || canceled)) {
+        settle();
+        // A press the browser took over is no click.
+        if (fade && !travelled && end.type !== "pointercancel") {
           cycleFadeShape(fade, "click", end);
           return;
         }
-        if (didChange || (dropLane && dropLane !== lane)) {
+        if (started.changed || (dropLane && dropLane !== lane)) {
           commit(committed, {
             copy: started.copy,
             delta:
@@ -656,20 +665,8 @@ export function createClipController(initial: ClipOptions): ClipController {
             target,
           } as ClipCommitEventDetails);
         }
-      },
-      onMove: ({ event: move }) => {
-        last = move;
-        travelled ||=
-          Math.abs(move.clientX - started.startX) > CLICK_SLOP ||
-          Math.abs(move.clientY - started.startY) > CLICK_SLOP;
-        // A fade's handle waits to know a click from a drag, so a click leaves its length as it was.
-        if (fade && !travelled) {
-          return;
-        }
-        edges.follow(move.clientX, move.clientY);
-        place(move);
-      },
-    });
+      }
+    );
   };
 
   /** Moves the whole clip so it starts at `start`, from an input or the keys. */
@@ -804,7 +801,7 @@ export function createClipController(initial: ClipOptions): ClipController {
     select,
     setOptions: (next) => {
       options = next;
-      if (!dragging) {
+      if (!gesture) {
         latest = null;
       }
     },

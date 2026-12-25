@@ -19,7 +19,7 @@ function make(options: Record<string, unknown> = {}) {
   const bar = input.parentElement as HTMLElement;
   const thumb = bar.firstElementChild as HTMLElement;
   bar.getBoundingClientRect = () => new DOMRect(0, 0, 160, 8);
-  const pointer = (type: string, clientX: number) =>
+  const pointer = (type: string, clientX: number, pointerId = 1) =>
     bar.dispatchEvent(
       new PointerEvent(type, {
         bubbles: true,
@@ -27,8 +27,8 @@ function make(options: Record<string, unknown> = {}) {
         buttons: type === "pointerup" ? 0 : 1,
         cancelable: true,
         clientX,
-        isPrimary: true,
-        pointerId: 1,
+        isPrimary: pointerId === 1,
+        pointerId,
       })
     );
   const press = (key: string) => {
@@ -44,6 +44,22 @@ function make(options: Record<string, unknown> = {}) {
 }
 
 describe("the scrollbar", () => {
+  it("stays with the finger that drags it, another one on it or not", async () => {
+    const { pointer, view, lay, thumb } = make();
+    try {
+      lay(0);
+      pointer("pointerdown", 20);
+      pointer("pointerdown", 140, 2);
+      pointer("pointerup", 140, 2);
+      pointer("pointermove", 60);
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      expect(thumb.style.left).toBe("25%");
+      pointer("pointerup", 60);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("shows where the window is, and nothing to hold while all of it is shown", () => {
     const { bar, input, lay, thumb, view } = make();
     try {

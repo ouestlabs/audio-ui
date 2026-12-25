@@ -566,10 +566,10 @@ export function bindClips(
       target?.closest(CLIP_HEADER) &&
       !target.closest(TYPED)
     ) {
-      openUnderTracks(root);
+      openUnderTracks(root, event.pointerId);
       const clip = clipAt(target);
       if (clip && kinds) {
-        refuseOtherKinds(root, clip, kinds);
+        refuseOtherKinds(root, clip, kinds, event.pointerId);
       }
     }
   };
