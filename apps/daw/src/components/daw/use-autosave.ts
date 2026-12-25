@@ -97,7 +97,7 @@ export function useAutosave(
             : []
         )
       );
-      // One after the other: each is copied whole as it is written.
+      // One after the other, so one piece at a time is copied to be written.
       await [...fresh.values()].reduce(async (before, sound) => {
         await before;
         const file = stored.nameOf(sound.id);

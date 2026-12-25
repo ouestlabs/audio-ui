@@ -1,8 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import {
   createStoredSounds,
   keepsInFile,
+  loadSamples,
   samplesPath,
+  saveSamples,
 } from "@/lib/daw/storage";
 import { keptOf } from "@/lib/models/sources";
 
@@ -52,5 +54,52 @@ describe("keepsInFile", () => {
     expect(keepsInFile(2, 60 * 48_000, 48_000)).toBe(true);
     expect(keepsInFile(2, 59 * 48_000, 48_000)).toBe(false);
     expect(keepsInFile(6, 600 * 48_000, 48_000)).toBe(false);
+  });
+});
+
+describe("saveSamples", () => {
+  const { storage } = navigator;
+  const kept = (value: unknown) =>
+    Object.defineProperty(navigator, "storage", { configurable: true, value });
+  afterEach(() => kept(storage));
+
+  test("a long sound is written a piece at a time, and read back as it was", async () => {
+    const pieces: Blob[] = [];
+    const file = {
+      createWritable: () =>
+        Promise.resolve({
+          close: () => Promise.resolve(),
+          // As WebKit does: of a view, the whole buffer under it.
+          write: (piece: Blob | Float32Array<ArrayBuffer>) => {
+            pieces.push(
+              new Blob([piece instanceof Blob ? piece : piece.buffer])
+            );
+            return Promise.resolve();
+          },
+        }),
+      getFile: () => Promise.resolve(new Blob(pieces)),
+    };
+    const folder = {
+      getDirectoryHandle: () => Promise.resolve(folder),
+      getFileHandle: () => Promise.resolve(file),
+    };
+    kept({ getDirectory: () => Promise.resolve(folder) });
+    const channels = [1, 2].map((sign) =>
+      Float32Array.from({ length: 5_000_000 }, (_, index) => sign * index)
+    );
+    await saveSamples("long~1", channels);
+    expect(pieces.length).toBe(4);
+    expect(Math.max(...pieces.map((piece) => piece.size))).toBe(16_777_216);
+    const back = await loadSamples("long~1", 2);
+    expect(back?.length).toBe(2);
+    expect(
+      back?.every(
+        (channel, index) =>
+          Buffer.compare(
+            new Uint8Array(channel.buffer),
+            new Uint8Array(channels[index]?.buffer ?? new ArrayBuffer(0))
+          ) === 0
+      )
+    ).toBe(true);
   });
 });

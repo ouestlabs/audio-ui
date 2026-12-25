@@ -155,17 +155,39 @@ export const keeperOf = (stored: StoredSounds): SoundKeeper => ({
   },
 });
 
-/** Keeps a sound's samples, its channels one after the other, in `file`. */
+/** How many samples are written to a file at a time: 16 MB. */
+const PIECE = 4_194_304;
+
+/** Keeps a sound's samples, its channels one after the other, in `file`: copied a piece at a time to be written, so a long sound is never in memory twice. */
 export async function saveSamples(
   file: string,
   channels: readonly Float32Array[]
 ): Promise<void> {
-  const frames = channels[0]?.length ?? 0;
-  const all = new Float32Array(frames * channels.length);
-  for (const [index, channel] of channels.entries()) {
-    all.set(channel, index * frames);
+  const folder = await folderOf(true, SAMPLES);
+  const kept = await folder.getFileHandle(file, { create: true });
+  const writable = await kept.createWritable();
+  // WebKit writes the whole buffer under a view, so a piece is copied to a
+  // buffer of its own length: the same one each time, but for a channel's end.
+  const held = new Float32Array(
+    Math.min(PIECE, Math.max(0, ...channels.map(({ length }) => length)))
+  );
+  try {
+    for (const channel of channels) {
+      for (let from = 0; from < channel.length; from += held.length) {
+        const piece = channel.subarray(from, from + held.length);
+        const own =
+          piece.length === held.length ? held : new Float32Array(piece.length);
+        own.set(piece);
+        // One at a time: the buffer is free again once it is written.
+        // biome-ignore lint/performance/noAwaitInLoops: see above
+        await writable.write(own);
+      }
+    }
+    await writable.close();
+  } catch (error) {
+    await writable.abort().catch(() => undefined);
+    throw error;
   }
-  await write(await folderOf(true, SAMPLES), file, all.buffer);
 }
 
 /** The samples kept in `name`, split into their `count` channels, or `null` when they are not kept. */
