@@ -1636,14 +1636,15 @@ export function createArrangementPlayer(models: {
     sync();
   };
 
-  // Each change is told twice, as it is made and committed, with the same state.
+  // Each change is told twice, as it is made and committed, with the same state. A seek changes nothing in it: the state it leaves is the one before it, and its commit is followed.
   let heard = transport.state();
   const stops = [
-    transport.subscribe(() => {
+    transport.subscribe(({ previous, type, value }) => {
       const now = transport.state();
       const before = heard;
       heard = now;
-      if (now === before) {
+      const sought = type === "commit" && value === previous;
+      if (now === before && !sought) {
         return;
       }
       if (before.metronome && !now.metronome) {

@@ -45,9 +45,9 @@ jobs:
         working-directory: packages/icons
         run: bunx tsc --noEmit
 
-      - name: Test engine and webgl
+      - name: Test the registry's libraries
         working-directory: apps/www
-        run: bun test src/registry/lib
+        run: bun test src/registry/lib test/registry/lib
 
       - name: Test icons
         working-directory: packages/icons
