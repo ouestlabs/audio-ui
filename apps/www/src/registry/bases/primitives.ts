@@ -42,8 +42,10 @@ const MORE_FILES: Record<string, string[]> = {
   knob: ["page-locale.ts"],
   meter: ["meter/levels.ts", "page-locale.ts"],
   piano: ["pitch.ts", "measured-box.ts", "source-watch.ts"],
-  plot: ["adaptive-samples.ts"],
+  plot: ["adaptive-samples.ts", "assistive-inputs.ts"],
+  sequencer: ["assistive-inputs.ts"],
   "piano-roll": [
+    "assistive-inputs.ts",
     "pitch.ts",
     "grid.ts",
     "measured-box.ts",
@@ -55,6 +57,7 @@ const MORE_FILES: Record<string, string[]> = {
   ],
   timeline: [
     "primitive.ts",
+    "assistive-inputs.ts",
     "frame.ts",
     "grid.ts",
     "ruling.ts",
@@ -82,6 +85,7 @@ const MORE_FILES: Record<string, string[]> = {
   transport: ["transport/player.ts", "transport/time.ts"],
   waveform: [
     "primitive.ts",
+    "assistive-inputs.ts",
     "grid.ts",
     "ruling.ts",
     "waveform/aim.ts",

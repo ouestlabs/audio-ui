@@ -7,7 +7,6 @@ import {
   createChange,
   createGridFocus,
   css,
-  definePrimitive,
   dispatch,
   type GridCell,
   type GridFocus,
@@ -19,6 +18,7 @@ import {
   textToCells,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
+import { definePrimitive } from "../assistive-inputs";
 
 /** The pointer gesture that runs: one at a time. */
 type Running = { data: Gesture; pointerId: number; stop: () => void };

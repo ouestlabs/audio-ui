@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createSource } from "@/registry/primitives/primitive";
-import { key, mockRect, pointer } from "./helpers.ts";
+import { assist, assistEach, key, mockRect, pointer } from "./helpers.ts";
 
 /**
  * One suite for the timeline in every framework: it writes no markup of its
@@ -411,6 +411,42 @@ export function timelineSuite(framework: string, mount: MountTimeline) {
       const input = p.inputOf(p.part("scrollInput"));
       expect(input.getAttribute("aria-label")).toBe("Scroll");
       expect(input.type).toBe("range");
+      p.unmount();
+    });
+
+    test("a value set by assistive technology is taken by each native input, and told once", async () => {
+      const p = await render(mount, {
+        clip: {
+          clip: "a",
+          defaultValue: {
+            fadeIn: 0,
+            fadeOut: 0,
+            length: 40,
+            offset: 10,
+            start: 20,
+          },
+        },
+        lane: {},
+        mark: { movable: true, value: 30 },
+        region: { defaultValue: [20, 50], region: "loop" },
+      });
+      expect(
+        await assistEach(p, () => [
+          p.positions.length +
+            p.regions.length +
+            p.clips.length +
+            p.marks.length,
+        ])
+      ).toEqual([]);
+      p.unmount();
+    });
+
+    test("a track's height set by assistive technology is told once, and the input shows the one the app holds", async () => {
+      const p = await render(mount, { track: { height: 48, track: "drums" } });
+      const input = p.part("track-resize-input") as HTMLInputElement;
+      await p.act(() => assist(input, 144));
+      expect(p.heights).toHaveLength(1);
+      expect(input.value).toBe("48");
       p.unmount();
     });
 

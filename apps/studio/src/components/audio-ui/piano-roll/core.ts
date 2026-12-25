@@ -3,7 +3,6 @@ import {
   createChange,
   createResize,
   css,
-  definePrimitive,
   direct,
   dispatch,
   live,
@@ -15,6 +14,7 @@ import {
   type SlotFactory,
   selects,
 } from "@ui-sdk/core";
+import { definePrimitive } from "../assistive-inputs";
 import { isBlackKey, pitchName } from "../pitch";
 import { createSourceWatch } from "../source-watch";
 import {

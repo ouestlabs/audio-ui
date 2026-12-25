@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createSource } from "@/registry/primitives/primitive";
-import { key, mockRect, pointer } from "./helpers.ts";
+import { assist, assistEach, key, mockRect, pointer } from "./helpers.ts";
 
 const MARK_LEFT = /left: (49\.9|50|50\.0)/;
 const HANDLE_TOP = /top: (20|19\.9\d*)%/;
@@ -351,6 +351,14 @@ export function plotSuite(framework: string, mount: MountPlot) {
       p.unmount();
     });
 
+    test("a value set by assistive technology is taken by both inputs of a handle, and told once", async () => {
+      const p = await render(mount, { handles: [{ handle: "band" }] });
+      expect(
+        await assistEach(p, () => [p.changes.length, p.commits.length])
+      ).toEqual([]);
+      p.unmount();
+    });
+
     test("a handle bound to one axis moves along that one alone", async () => {
       const p = await render(mount, {
         handles: [{ axis: "x", handle: "cutoff", label: "Cutoff" }],
@@ -435,6 +443,20 @@ export function plotSuite(framework: string, mount: MountPlot) {
       const [committed] = p.commits.at(-1) ?? [];
       expect(changed?.x).toBeCloseTo(21, 1);
       expect(committed?.x).toBeCloseTo(21, 1);
+      p.unmount();
+    });
+
+    test("the inputs of a handle the app holds take the value assistive technology sets", async () => {
+      const p = await renderHeld(mount, [
+        { handle: "a", label: "A", value: { x: 20, y: 80 } },
+      ]);
+      const across = p.inputs()[0] as HTMLInputElement;
+      for (const asked of [0.4, 0.6]) {
+        // biome-ignore lint/performance/noAwaitInLoops: one value after the other
+        await p.act(() => assist(across, asked));
+        expect(Number(across.value)).toBeCloseTo(asked);
+      }
+      expect(p.changes).toHaveLength(2);
       p.unmount();
     });
 

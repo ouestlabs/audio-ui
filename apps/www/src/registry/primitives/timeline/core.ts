@@ -3,12 +3,12 @@ import {
   createChange,
   createViewport,
   css,
-  definePrimitive,
   dispatch,
   type PrimitiveInstance,
   type PropSpec,
   type SlotDefinition,
 } from "@ui-sdk/core";
+import { definePrimitive } from "../assistive-inputs";
 import { clampFinite, type Grid } from "../grid";
 import { createStore, type Source, type Store } from "../primitive";
 import { createSourceWatch } from "../source-watch";

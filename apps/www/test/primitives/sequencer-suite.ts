@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { key, mockRect, pointer } from "./helpers.ts";
+import { assistEach, key, mockRect, pointer } from "./helpers.ts";
 
 /**
  * One suite for the sequencer in every framework: it writes no markup of its
@@ -334,6 +334,26 @@ export function sequencerSuite(framework: string, mount: MountSequencer) {
       );
       await s.act(() => key(input, "Delete"));
       expect(styleOf(s.velocities()[0])).toContain("--sequencer-velocity: 1");
+      s.unmount();
+    });
+
+    test("a velocity set by assistive technology is taken, and told once", async () => {
+      const told = { changes: 0, commits: 0 };
+      const s = await render(
+        mount,
+        {
+          onVelocityChange: () => {
+            told.changes += 1;
+          },
+          onVelocityCommitted: () => {
+            told.commits += 1;
+          },
+        },
+        { velocityBars: true }
+      );
+      expect(await assistEach(s, () => [told.changes, told.commits])).toEqual(
+        []
+      );
       s.unmount();
     });
 

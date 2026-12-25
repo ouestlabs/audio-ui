@@ -137,3 +137,60 @@ export async function onPageIn(lang: string, check: () => Promise<void>) {
     page.lang = before;
   }
 }
+
+/** Sets a native input as a screen reader or a voice command does: its value, then `input` and `change`, one after the other. */
+export function assist(input: HTMLInputElement, value: number) {
+  // Past the setter React puts on the input to know what it wrote itself.
+  Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value"
+  )?.set?.call(input, String(value));
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+/**
+ * Sets every native range input of `container` twice, as assistive technology
+ * does, and says of each time that went wrong what the input shows and what was
+ * told: it must show the value asked, and each of the counts `told` gives, of
+ * the changes and the commits, must go up by one.
+ */
+export async function assistEach(
+  {
+    act,
+    container,
+  }: {
+    act: (interact: () => void) => Promise<void>;
+    container: HTMLElement;
+  },
+  told: () => number[]
+) {
+  const inputs = container.querySelectorAll<HTMLInputElement>(
+    'input[type="range"]:not(:disabled)'
+  );
+  if (inputs.length === 0) {
+    throw new Error("No native range input to set.");
+  }
+  const wrong: string[] = [];
+  for (const input of inputs) {
+    // Never the value already shown.
+    for (const share of [0.26, 0.51]) {
+      const [min, max] = [Number(input.min), Number(input.max)];
+      const asked = min + (max - min) * share;
+      const before = told();
+      // biome-ignore lint/performance/noAwaitInLoops: one input after the other
+      await act(() => assist(input, asked));
+      const more = told().map((count, index) => count - Number(before[index]));
+      if (
+        Math.abs(Number(input.value) - asked) > 1e-6 ||
+        more.some((count) => count !== 1)
+      ) {
+        const name = input.closest<HTMLElement>("[data-slot]")?.dataset.slot;
+        wrong.push(
+          `${name}: asked ${asked}, shows ${input.value}, told ${more}`
+        );
+      }
+    }
+  }
+  return wrong;
+}

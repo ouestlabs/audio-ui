@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createSource } from "@/registry/primitives/primitive";
-import { key, mockRect, pointer } from "./helpers.ts";
+import { assistEach, key, mockRect, pointer } from "./helpers.ts";
 
 /**
  * One suite for the piano roll in every framework: it writes no markup of its
@@ -411,6 +411,14 @@ export function pianoRollSuite(framework: string, mount: MountPianoRoll) {
       expect(input.getAttribute("aria-valuetext")).toBe("50%");
       await p.act(() => key(input, "ArrowUp"));
       expect(p.changes.at(-1)?.[0][0]?.velocity).toBeGreaterThan(0.5);
+      p.unmount();
+    });
+
+    test("a level set by assistive technology is taken, and told once", async () => {
+      const p = await render(mount);
+      expect(
+        await assistEach(p, () => [p.changes.length, p.commits.length])
+      ).toEqual([]);
       p.unmount();
     });
 
