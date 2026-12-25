@@ -606,6 +606,21 @@ export function notesIn(audio: Audio, view: WaveformViewKind) {
   return found;
 }
 
+/** What a sound plays and shows: what its script makes; or in its place, raised by `gain` dB to be heard, the sound before its edits, or what the step at `index` changes, alone, `level` dB at its peak. */
+export type Hearing =
+  | { kind: "script" }
+  | { audio: Audio; gain: number; kind: "before" }
+  | {
+      audio: Audio;
+      gain: number;
+      index: number;
+      kind: "difference";
+      level: number;
+    };
+
+/** What a sound is asked to play: what its script makes, the sound before its edits, or what a step changes, by its index. */
+export type HearingAsked = "before" | "script" | number;
+
 export interface Sound {
   /** Writes an edit asked by `source`, an agent or a hand, the waveform's or a process of a stretch, into the script, one step: the markers carried along in it, and the edit marked over the sound. */
   ask: (edit: AskedEdit, source: string) => void;
@@ -618,7 +633,8 @@ export interface Sound {
    * them (BS.1770), as audio.js's Before does: the script it was opened from,
    * in what plays and what is drawn until the next `run`, which hears the
    * script again. Gives it with the gain it took, in dB; `null` with no edit,
-   * for a mix of tracks, or when the script changed meanwhile.
+   * for a mix of tracks, or when the script changed or something else was
+   * asked meanwhile.
    */
   compare: () => Promise<{ audio: Audio; gain: number } | null>;
   /** Keeps what was copied as it sounds now, for the pastes to come. */
@@ -632,7 +648,7 @@ export interface Sound {
    * where it is quiet, the script unchanged. Gives its peak, in dB, and the
    * gain it is heard with; or why there is none: a step bypassed, one that
    * moves the sound in time or pitch, one that changes its length or its
-   * channels, a mix of tracks.
+   * channels, a mix of tracks; `""` when something else was asked meanwhile.
    */
   difference: (
     index: number
@@ -653,6 +669,13 @@ export interface Sound {
   readonly frozen: boolean;
   /** The marks over the sound. */
   guides: Guides;
+  /** What plays and is drawn: the script's sound, or in its place the one `compare` or `difference` made, until `run` makes the script again. */
+  hearing: {
+    /** What was asked last, which plays once it is made: what the buttons that ask for it show. */
+    asked: () => HearingAsked;
+    get: () => Hearing;
+    subscribe: (listener: () => void) => () => void;
+  };
   /**
    * Shows what the step at `index` of the chain edited does, as audio.js's
    * editor shows a step whose settings are open: the sound before it,
@@ -1586,6 +1609,7 @@ export function createSound({
   let followedAt = Number.NEGATIVE_INFINITY;
   let following: ReturnType<typeof setTimeout> | undefined;
   const follow = () => {
+    want("script");
     following ??= setTimeout(
       () => {
         following = undefined;
@@ -1643,8 +1667,36 @@ export function createSound({
   let asked = "";
   /** What went wrong the last time it was made. */
   let refused = "";
-  /** The sound as it was last made: what a moment is heard of. */
-  let now: Audio | null = null;
+  /** The sound as the script last made it. */
+  let scripted: Audio | null = null;
+  /** What plays and is drawn. */
+  let hearing: Hearing = { kind: "script" };
+  /** What was asked last to play, once it is made. */
+  let asking: HearingAsked = "script";
+  const hearingListeners = new Set<() => void>();
+  const tellHearing = () => {
+    for (const listener of hearingListeners) {
+      listener();
+    }
+  };
+  const want = (next: HearingAsked) => {
+    if (next !== asking) {
+      asking = next;
+      tellHearing();
+    }
+  };
+  const hear = (next: Hearing) => {
+    hearing = next;
+    tellHearing();
+  };
+  /** `what` could not be made: it is asked no more, and what plays goes on. */
+  const giveUp = (what: HearingAsked) => {
+    if (asking === what) {
+      want(hearing.kind === "difference" ? hearing.index : hearing.kind);
+    }
+  };
+  /** The sound that plays and is drawn: what a moment is heard of. */
+  const heardNow = () => (hearing.kind === "script" ? scripted : hearing.audio);
   const settings = createTrackSettings(
     () => {
       const sounds = heardSounds();
@@ -1668,7 +1720,7 @@ export function createSound({
     if (!audio || asked !== text) {
       return null;
     }
-    now = rows
+    scripted = rows
       ? { ...audio, tracks: rows.rows }
       : {
           ...audio,
@@ -1676,7 +1728,10 @@ export function createSound({
           gainLine: gainLineIn(steps),
         };
     show(rows ? rows.markers : markersOf(output, steps));
-    return now;
+    if (hearing.kind !== "script") {
+      hear({ kind: "script" });
+    }
+    return scripted;
   };
   /** Makes the script as it is heard: up to the step shown. */
   const makeHeard = async () => {
@@ -1698,6 +1753,7 @@ export function createSound({
     return made;
   };
   const run = async () => {
+    want("script");
     // A script is made once the files it opens are there.
     await filled;
     await watch?.begin();
@@ -1729,6 +1785,7 @@ export function createSound({
       letGo();
       return;
     }
+    const now = heardNow();
     const channels =
       now?.tracks?.find(({ name }) => name === track)?.channels ??
       now?.channels;
@@ -1820,12 +1877,12 @@ export function createSound({
   let auditions = true;
   /** How far `time` is past the end of a track shorter than the others. */
   const silenceTo = (time: number, name: string | null) => {
-    const track = now?.tracks?.find((each) => each.name === name);
-    const whole = now?.channels[0]?.length;
-    return now && track && whole
+    const track = scripted?.tracks?.find((each) => each.name === name);
+    const whole = scripted?.channels[0]?.length;
+    return scripted && track && whole
       ? Math.max(
           0,
-          time - ((track.channels[0]?.length ?? 0) * now.duration) / whole
+          time - ((track.channels[0]?.length ?? 0) * scripted.duration) / whole
         )
       : 0;
   };
@@ -1865,7 +1922,7 @@ export function createSound({
   };
   /** Writes `made`, asked as `edit` by `source`, into the script: in its track, or in each a selection through several runs through, one step, which carries the cues along. Whether it was written. */
   const write = (edit: AskedEdit, made: MadeEdit, source: Source) => {
-    const duration = now?.duration ?? 0;
+    const duration = scripted?.duration ?? 0;
     const tracks =
       "across" in edit && edit.across?.length ? edit.across : [edit.track];
     const origin = { name: wordsOfEdit(edit), source };
@@ -2106,7 +2163,7 @@ export function createSound({
     const bytes = await (await fetch(address)).arrayBuffer();
     const channels = await decodeAudioChannels(page, bytes);
     const file = keep(next.name, { channels, sampleRate: page.sampleRate });
-    const before = now;
+    const before = heardNow();
     if (write(next, { ...next, sound: `audio(${writeValue(file)})` }, source)) {
       guides.mark(next, source, before);
     }
@@ -2189,7 +2246,7 @@ export function createSound({
   };
   return {
     ask: (next, source) => {
-      const before = now;
+      const before = heardNow();
       if (next.type === "cue") {
         cues.cue(next, source);
       } else if (next.type === "insert") {
@@ -2220,13 +2277,16 @@ export function createSound({
     },
     compare: async () => {
       const text = document.text();
-      const after = now;
+      const after = scripted;
       const { script: first } = opened.get();
       if (soundsNow().length > 1 || !after?.duration || text === first) {
         return null;
       }
+      want("before");
+      const going = () => asking === "before" && document.text() === text;
       const output = await renderScript(first, sources).catch(() => null);
-      if (!output?.length || document.text() !== text) {
+      if (!(output?.length && going())) {
+        giveUp("before");
         return null;
       }
       const rate = (after.channels[0]?.length ?? 0) / after.duration;
@@ -2240,12 +2300,12 @@ export function createSound({
       asked = "";
       sound.script = gain ? `${base}.gain(${gain})` : base;
       const played = await sound.run();
-      const audio =
-        played && (await listenedPaced(played, () => document.text() === text));
-      if (!audio || document.text() !== text) {
+      const audio = played && (await listenedPaced(played, going));
+      if (!(audio && going())) {
+        giveUp("before");
         return null;
       }
-      now = audio;
+      hear({ audio, gain, kind: "before" });
       return { audio, gain };
     },
     copied: (next) => {
@@ -2266,6 +2326,15 @@ export function createSound({
       if (why || !chain) {
         return { why: why || "There is no such step" };
       }
+      want(index);
+      const going = () => asking === index && document.text() === text;
+      /** Why it does not play after all. */
+      const without = (reason: string) => {
+        giveUp(index);
+        return { why: reason };
+      };
+      const missed = () =>
+        without(document.text() === text ? "" : "The script changed meanwhile");
       // The chain up to `count` steps, those that run: what was kept of each.
       const upTo = (count: number) =>
         writeChain({
@@ -2275,21 +2344,24 @@ export function createSound({
             .filter(({ on }) => on)
             .map(({ call }) => call),
         });
-      const made = await differenceOf(
+      const alone = await differenceOf(
         upTo(index + 1),
         upTo(index),
         sources
       ).catch(() => null);
-      if (!made || "why" in made) {
-        return {
-          why: made
-            ? `It ${made.why}: no difference to hear`
-            : "Its sound could not be made",
-        };
+      if (!going()) {
+        return missed();
       }
-      const peak = peakOf(made.channels);
+      if (!alone || "why" in alone) {
+        return without(
+          alone
+            ? `It ${alone.why}: no difference to hear`
+            : "Its sound could not be made"
+        );
+      }
+      const peak = peakOf(alone.channels);
       if (peak === 0) {
-        return { why: "It changes nothing here" };
+        return without("It changes nothing here");
       }
       const level = Math.round(20 * Math.log10(peak) * 10) / 10;
       // Raised to -6 dB at its peak while it plays: its quiet changes heard, the script left as it is.
@@ -2299,19 +2371,18 @@ export function createSound({
       );
       const by = 10 ** (gain / 20);
       const channels = gain
-        ? made.channels.map((channel) => channel.map((sample) => sample * by))
-        : made.channels;
+        ? alone.channels.map((channel) => channel.map((sample) => sample * by))
+        : alone.channels;
       asked = "";
       const played = await sound.hear({
         channels,
-        sampleRate: made.sampleRate,
+        sampleRate: alone.sampleRate,
       });
-      const audio =
-        played && (await listenedPaced(played, () => document.text() === text));
-      if (!audio || document.text() !== text) {
-        return { why: "The script changed meanwhile" };
+      const audio = played && (await listenedPaced(played, going));
+      if (!(audio && going())) {
+        return missed();
       }
-      now = audio;
+      hear({ audio, gain, index, kind: "difference", level });
       return { audio, gain, level };
     },
     cues,
@@ -2344,6 +2415,16 @@ export function createSound({
     error: () => refused,
     files: () => Object.keys(sources).sort(),
     guides,
+    hearing: {
+      asked: () => asking,
+      get: () => hearing,
+      subscribe: (listener) => {
+        hearingListeners.add(listener);
+        return () => {
+          hearingListeners.delete(listener);
+        };
+      },
+    },
     mark,
     markers: {
       get: () => shown,
@@ -2419,6 +2500,7 @@ export function createSound({
         guides.clear();
         return false;
       }
+      const now = heardNow();
       guides.show(stepEditOf(step, document.text(), now?.duration ?? 0), now);
       return true;
     },

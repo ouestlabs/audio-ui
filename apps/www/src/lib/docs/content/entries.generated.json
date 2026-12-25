@@ -602,6 +602,16 @@
         "summary": "The notes of a sound, the notes view's alone: they are found only once it is shown, a pYIN pass a track."
       },
       {
+        "kind": "type",
+        "name": "Hearing",
+        "summary": "What a sound plays and shows: what its script makes; or in its place, raised by `gain` dB to be heard, the sound before its edits, or what the step at `index` changes, alone, `level` dB at its peak."
+      },
+      {
+        "kind": "type",
+        "name": "HearingAsked",
+        "summary": "What a sound is asked to play: what its script makes, the sound before its edits, or what a step changes, by its index."
+      },
+      {
         "kind": "interface",
         "name": "Sound",
         "summary": ""
