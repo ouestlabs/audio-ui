@@ -91,6 +91,32 @@ describe("createArrangementSession", () => {
     expect(again).toEqual(first.data());
   });
 
+  test("a group folded in its data keeps its tracks, their takes and their clips (MIX-020)", () => {
+    const data = sessionOf({
+      ...DATA,
+      tracks: [
+        { folded: true, id: "band", kind: "group", name: "Band" },
+        {
+          group: "band",
+          id: "drums",
+          name: "Drums",
+          takes: [{ id: "drums-take-1", name: "Take 1" }],
+          takesShown: true,
+        },
+        { group: "band", id: "keys", kind: "midi", name: "Keys" },
+      ],
+    }).data();
+    expect(data.tracks.map(({ group, id }) => ({ group, id }))).toEqual([
+      { group: undefined, id: "band" },
+      { group: "band", id: "drums" },
+      { group: "band", id: "keys" },
+    ]);
+    expect(data.tracks[1]?.takes?.map(({ id }) => id)).toEqual([
+      "drums-take-1",
+    ]);
+    expect(data.clips?.map(({ lane }) => lane)).toEqual(["drums", "keys"]);
+  });
+
   test("an edit through one of its models is in its data, and one step of its history", () => {
     const session = sessionOf(DATA);
     session.clips.duplicate(["beat-1"]);

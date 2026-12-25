@@ -514,7 +514,7 @@ export function createTracks(options: {
     options.initial?.flatMap((each) => each.takes?.map((take) => take.id) ?? [])
   );
   let tracks: readonly Track[] = sequence
-    .lanes()
+    .lanes({ hidden: true })
     .filter((lane) => !given.has(lane.id))
     .map((lane) => ({
       ...options.initial?.find((each) => each.id === lane.id),
