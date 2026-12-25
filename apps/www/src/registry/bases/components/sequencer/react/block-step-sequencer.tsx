@@ -41,10 +41,11 @@ import type { ParameterValue } from "@/engine/device";
 import { decodeAudioChannels } from "@/engine/files";
 import { createMidiInput, type MidiInput } from "@/engine/midi";
 import { pageAgent } from "@/models/agent";
-import type { DeviceChains } from "@/models/chain";
 import type { RackChain, TrackDevice } from "@/models/chain/rack";
+import type { Hold } from "@/models/gesture";
 import { followChoice, type Parameter } from "@/models/parameter";
 import {
+  useHold,
   useKeyboardLayout,
   useParameter,
   useSequence,
@@ -528,31 +529,25 @@ const semitones = (value: number) =>
 const seconds = (value: number) =>
   value < 1 ? `${Math.round(value * 1000)} ms` : `${value.toFixed(2)} s`;
 
+/** What makes a control's turn one step of undo, whichever control of the block it is. */
+interface OneStep {
+  oneStep: Hold["change"];
+}
+
 /** The panel of a row that plays a recording: how far it is tuned and how long it rings, a knob's turn one step of undo. */
 function SamplePanel({
-  chains,
   editor,
+  oneStep,
   row,
-}: Pick<Kit, "chains"> & { editor: Rows; row: RackChain }) {
+}: OneStep & { editor: Rows; row: RackChain }) {
   const sound = row.pad?.sound;
-  const turning = useRef<{ open: boolean }>({ open: false });
   const turn = useCallback(
-    (shape: { decay?: number; tune?: number }) => {
-      const gesture = turning.current;
-      if (!gesture.open) {
-        gesture.open = chains.begin({ reason: "drag", source: "pointer" });
-      }
-      editor.setSample(row.id, shape, { reason: "drag", source: "pointer" });
-    },
-    [chains, editor, row.id]
+    (shape: { decay?: number; tune?: number }) =>
+      oneStep(() =>
+        editor.setSample(row.id, shape, { reason: "drag", source: "pointer" })
+      ),
+    [editor, oneStep, row.id]
   );
-  const turned = useCallback(() => {
-    const gesture = turning.current;
-    if (gesture.open) {
-      gesture.open = false;
-      chains.end();
-    }
-  }, [chains]);
   const tune = useCallback((value: number) => turn({ tune: value }), [turn]);
   const decay = useCallback((value: number) => turn({ decay: value }), [turn]);
   if (sound?.kind !== "sample") {
@@ -572,7 +567,6 @@ function SamplePanel({
           max={24}
           min={-24}
           onValueChange={tune}
-          onValueCommit={turned}
           size="sm"
           step={1}
           value={sound.tune}
@@ -588,7 +582,6 @@ function SamplePanel({
           max={4}
           min={0.02}
           onValueChange={decay}
-          onValueCommit={turned}
           scale="log"
           size="sm"
           step={0.001}
@@ -604,17 +597,17 @@ function SamplePanel({
 
 /** The panel of the row chosen, under the pads: its instrument's controls, kept on its chain, or its recording's tune and decay. */
 function PadPanel({
-  chains,
   chosen,
   controlsOf,
   editor,
   levels,
+  oneStep,
   rows,
   tracks,
-}: Pick<
-  Kit,
-  "chains" | "chosen" | "controlsOf" | "levels" | "rows" | "tracks"
-> & { editor: Rows }) {
+}: OneStep &
+  Pick<Kit, "chosen" | "controlsOf" | "levels" | "rows" | "tracks"> & {
+    editor: Rows;
+  }) {
   const picked = String(useChosenRow(chosen));
   const sound = useRowControls({ controlsOf, tracks }, picked);
   const row = useRows({ rows, tracks }).find((each) => each.id === picked);
@@ -627,51 +620,17 @@ function PadPanel({
       />
     );
   }
-  return row ? <SamplePanel chains={chains} editor={editor} row={row} /> : null;
-}
-
-/**
- * Changes a face makes, a turn of one of its knobs one step of undo: the
- * chains' gesture opens at its first change and ends as the pointer or the
- * key is let go, or a moment after its last change, as a wheel's turn ends.
- */
-function useFaceGesture(chains: DeviceChains) {
-  const gesture = useRef<{
-    open: boolean;
-    timer?: ReturnType<typeof setTimeout>;
-  }>({ open: false });
-  const end = useCallback(() => {
-    const held = gesture.current;
-    clearTimeout(held.timer);
-    window.removeEventListener("pointerup", end, true);
-    window.removeEventListener("keyup", end, true);
-    if (held.open) {
-      held.open = false;
-      chains.end();
-    }
-  }, [chains]);
-  useEffect(() => end, [end]);
-  return useCallback(
-    (apply: () => void) => {
-      const held = gesture.current;
-      if (!held.open) {
-        held.open = chains.begin({ reason: "drag", source: "pointer" });
-        window.addEventListener("pointerup", end, true);
-        window.addEventListener("keyup", end, true);
-      }
-      apply();
-      clearTimeout(held.timer);
-      held.timer = setTimeout(end, 400);
-    },
-    [chains, end]
-  );
+  return row ? (
+    <SamplePanel editor={editor} oneStep={oneStep} row={row} />
+  ) : null;
 }
 
 /** An effect on the row chosen, folded to its name, or drawn with its device's own face, set as it is turned. */
 function EffectFace({
   chains,
   device,
-}: Pick<Kit, "chains"> & { device: TrackDevice }) {
+  oneStep,
+}: OneStep & Pick<Kit, "chains"> & { device: TrackDevice }) {
   const Face = EFFECT_FACES[device.device];
   const entry = findDevice(device.device);
   const name = entry?.device.name ?? device.device;
@@ -698,16 +657,15 @@ function EffectFace({
         : device.state,
     [device.state, entry]
   );
-  const turn = useFaceGesture(chains);
   const change = useCallback(
     (state: Readonly<Record<string, ParameterValue>>) =>
-      turn(() => {
+      oneStep(() =>
         chains.set(KIT_TRACK, device.id, state, {
           reason: "face",
           source: "pointer",
-        });
-      }),
-    [chains, device.id, turn]
+        })
+      ),
+    [chains, device.id, oneStep]
   );
   if (!Face) {
     return null;
@@ -759,9 +717,10 @@ function EffectFace({
 function RowEffects({
   chains,
   chosen,
+  oneStep,
   rows,
   tracks,
-}: Pick<Kit, "chains" | "chosen" | "rows" | "tracks">) {
+}: OneStep & Pick<Kit, "chains" | "chosen" | "rows" | "tracks">) {
   const picked = String(useChosenRow(chosen));
   const row = useRows({ rows, tracks }).find((each) => each.id === picked);
   const effects = row?.devices.filter((device) => !device.instrument) ?? [];
@@ -769,7 +728,12 @@ function RowEffects({
   return effects.length > 0 ? (
     <div className="flex shrink-0 flex-col gap-2 border-t p-2 @max-4xl/views:order-last @max-4xl/views:px-3">
       {effects.map((device) => (
-        <EffectFace chains={chains} device={device} key={device.id} />
+        <EffectFace
+          chains={chains}
+          device={device}
+          key={device.id}
+          oneStep={oneStep}
+        />
       ))}
     </div>
   ) : null;
@@ -1057,12 +1021,12 @@ function RowMenu({
  * and the arrows. A knob's turn is one step of undo.
  */
 function RowStrip({
-  chains,
   chosen,
   editor,
   first,
   last,
   onDrag,
+  oneStep,
   onFiles,
   only,
   own,
@@ -1070,20 +1034,21 @@ function RowStrip({
   picked,
   row,
   sounds,
-}: Pick<Kit, "chains" | "chosen"> & {
-  editor: Rows;
-  first: boolean;
-  last: boolean;
-  /** A press on the row's name, which a drag goes on from. */
-  onDrag: (event: PointerEvent<HTMLButtonElement>, row: RackChain) => void;
-  onFiles: (files: File[], row: string) => void;
-  only: boolean;
-  own: number | undefined;
-  patternSteps: number;
-  picked: boolean;
-  row: RackChain;
-  sounds: readonly RowSound[];
-}) {
+}: OneStep &
+  Pick<Kit, "chosen"> & {
+    editor: Rows;
+    first: boolean;
+    last: boolean;
+    /** A press on the row's name, which a drag goes on from. */
+    onDrag: (event: PointerEvent<HTMLButtonElement>, row: RackChain) => void;
+    onFiles: (files: File[], row: string) => void;
+    only: boolean;
+    own: number | undefined;
+    patternSteps: number;
+    picked: boolean;
+    row: RackChain;
+    sounds: readonly RowSound[];
+  }) {
   const drop = useCallback(
     (event: DragEvent<HTMLElement>) => {
       if (carriesFiles(event)) {
@@ -1134,25 +1099,11 @@ function RowStrip({
     (pressed: boolean) => editor.mix(row.id, { soloed: pressed }, by),
     [by, editor, row.id]
   );
-  // A knob's turn is one step: the chains' gesture opens at its first change and closes at its commit.
-  const turning = useRef<{ open: boolean }>({ open: false });
   const turn = useCallback(
-    (patch: { gain?: number; pan?: number }) => {
-      const gesture = turning.current;
-      if (!gesture.open) {
-        gesture.open = chains.begin({ reason: "drag", source: "pointer" });
-      }
-      editor.mix(row.id, patch, by);
-    },
-    [by, chains, editor, row.id]
+    (patch: { gain?: number; pan?: number }) =>
+      oneStep(() => editor.mix(row.id, patch, by)),
+    [by, editor, oneStep, row.id]
   );
-  const turned = useCallback(() => {
-    const gesture = turning.current;
-    if (gesture.open) {
-      gesture.open = false;
-      chains.end();
-    }
-  }, [chains]);
   const gain = useCallback((value: number) => turn({ gain: value }), [turn]);
   const pan = useCallback((value: number) => turn({ pan: value }), [turn]);
   const press = useCallback(
@@ -1196,7 +1147,6 @@ function RowStrip({
           max={2}
           min={0}
           onValueChange={gain}
-          onValueCommit={turned}
           size="xs"
           step={0.01}
           value={mix.gain}
@@ -1209,7 +1159,6 @@ function RowStrip({
           max={1}
           min={-1}
           onValueChange={pan}
-          onValueCommit={turned}
           size="xs"
           step={0.01}
           value={mix.pan}
@@ -1542,21 +1491,19 @@ function PatternHead({
 
 /** The pattern's grid, filling the room under its head: a row of steps per pad, the rows sharing its height, each step fainter the softer it plays, the velocities of the pad chosen under its row, the step the transport plays marked. */
 function Grid({
-  chains,
   chosen,
   editor,
+  oneStep,
   onFiles,
   pattern,
   rows,
   tracks,
   transport,
-}: Pick<
-  Kit,
-  "chains" | "chosen" | "pattern" | "rows" | "tracks" | "transport"
-> & {
-  editor: Rows;
-  onFiles: (files: File[], row: string) => void;
-}) {
+}: OneStep &
+  Pick<Kit, "chosen" | "pattern" | "rows" | "tracks" | "transport"> & {
+    editor: Rows;
+    onFiles: (files: File[], row: string) => void;
+  }) {
   const { lanes, sequencer, timeline } = useSequence(pattern);
   const picked = useChosenRow(chosen);
   const list = useRows({ rows, tracks });
@@ -1620,12 +1567,12 @@ function Grid({
       const each = list[index];
       return each ? (
         <RowStrip
-          chains={chains}
           chosen={chosen}
           editor={editor}
           first={index === 0}
           last={index === list.length - 1}
           onDrag={drag}
+          oneStep={oneStep}
           onFiles={onFiles}
           only={list.length === 1}
           own={lanes.find((lane) => lane.id === each.id)?.steps}
@@ -1637,12 +1584,12 @@ function Grid({
       ) : null;
     },
     [
-      chains,
       chosen,
       drag,
       editor,
       lanes,
       list,
+      oneStep,
       onFiles,
       patternSteps,
       picked,
@@ -1719,6 +1666,7 @@ export default function BlockStepSequencer() {
     velocity,
   } = kit;
   const layout = useKeyboardLayout();
+  const oneStep = useHold(kit.chains);
   const load = useLoadSample(kit);
   const loadOnRow = useCallback(
     (files: File[], row: string) => {
@@ -1879,17 +1827,18 @@ export default function BlockStepSequencer() {
               />
             </div>
             <PadPanel
-              chains={kit.chains}
               chosen={chosen}
               controlsOf={kit.controlsOf}
               editor={kit.rowsEditor}
               levels={levels}
+              oneStep={oneStep}
               rows={kit.rows}
               tracks={kit.tracks}
             />
             <RowEffects
               chains={kit.chains}
               chosen={chosen}
+              oneStep={oneStep}
               rows={kit.rows}
               tracks={kit.tracks}
             />
@@ -1906,9 +1855,9 @@ export default function BlockStepSequencer() {
               velocity={velocity}
             />
             <Grid
-              chains={kit.chains}
               chosen={chosen}
               editor={kit.rowsEditor}
+              oneStep={oneStep}
               onFiles={loadOnRow}
               pattern={pattern}
               rows={kit.rows}

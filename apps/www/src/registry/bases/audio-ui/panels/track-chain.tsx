@@ -31,6 +31,8 @@ import {
   rackDevices,
   type TrackDevice,
 } from "@/models/chain/rack";
+import type { Hold } from "@/models/gesture";
+import { useHold } from "@/models/react";
 import { devicePanel } from "@/registry/bases/audio-ui/device-panels";
 import {
   DeviceChain,
@@ -49,9 +51,11 @@ import {
 } from "@/registry/bases/audio-ui/panels/rack-panel";
 import { libraryDevice } from "@/registry/lib/devices/device-library";
 
-/** What every part of the chain is told: the chains, the track, the tempo a time parameter syncs to, and how a pad plays a note. */
+/** What every part of the chain is told: the chains, the track, the tempo a time parameter syncs to, how a pad plays a note, and what makes a control's turn one step. */
 interface ChainContext {
   chains: DeviceChains;
+  /** Makes what a control changes while it is held one step of undo. */
+  oneStep: Hold["change"];
   onNoteOff?: (pitch: number) => void;
   onNoteOn?: (pitch: number, velocity: number) => void;
   /** Files dropped on a drum rack's pad, or picked with its Sample button: the drum rack by its id, the pad's note. */
@@ -224,7 +228,7 @@ function KeyFrom({
 
 /** A device of the library on a chain: its own panel, its switch and fold, its key when it takes a sidechain, and its state set as it is turned. */
 function Slot({ device, ...context }: ChainContext & { device: TrackDevice }) {
-  const { chains, tempo, track } = context;
+  const { chains, oneStep, tempo, track } = context;
   const face = devicePanel(device.device);
   const entry = libraryDevice(device.device);
   const [folded, setFolded] = useState(false);
@@ -244,15 +248,17 @@ function Slot({ device, ...context }: ChainContext & { device: TrackDevice }) {
   const change = useCallback(
     (state: State) =>
       // What was turned alone: what the automation plays of the others is not theirs to keep.
-      chains.set(
-        track,
-        device.id,
-        Object.fromEntries(
-          Object.entries(state).filter(([id, value]) => value !== drawn[id])
-        ),
-        { source: "pointer" }
+      oneStep(() =>
+        chains.set(
+          track,
+          device.id,
+          Object.fromEntries(
+            Object.entries(state).filter(([id, value]) => value !== drawn[id])
+          ),
+          { source: "pointer" }
+        )
       ),
-    [chains, device.id, drawn, track]
+    [chains, device.id, drawn, oneStep, track]
   );
   const toggle = useCallback(
     () => chains.toggle(track, device.id, undefined, { source: "pointer" }),
@@ -296,7 +302,7 @@ function Slot({ device, ...context }: ChainContext & { device: TrackDevice }) {
 }
 
 /** The macros, the chains' mixes, and the switch of a rack on a track, as the chains change them. */
-function useRack(chains: DeviceChains, track: string, rack: string) {
+function useRack({ chains, oneStep, track }: ChainContext, rack: string) {
   return useMemo(() => {
     const by = { source: "pointer" };
     return {
@@ -316,16 +322,16 @@ function useRack(chains: DeviceChains, track: string, rack: string) {
           pan: number;
           soloed: boolean;
         }>
-      ) => chains.setChain(track, rack, chain, { mix }, by),
+      ) => oneStep(() => chains.setChain(track, rack, chain, { mix }, by)),
       removeChain: (chain: string) =>
         chains.removeChain(track, rack, chain, by),
       toggle: () => chains.toggle(track, rack, undefined, by),
       turn: (index: number, value: number) =>
-        chains.macro(track, rack, index, value, by),
+        oneStep(() => chains.macro(track, rack, index, value, by)),
       unmap: (index: number, mapping: { device: string; parameter: string }) =>
         chains.unmap(track, rack, index, mapping.device, mapping.parameter, by),
     };
-  }, [chains, rack, track]);
+  }, [chains, oneStep, rack, track]);
 }
 
 /** A rack on a chain: its macros and chains, and the picked chain's devices. */
@@ -333,7 +339,7 @@ function RackSlot({
   device,
   ...context
 }: ChainContext & { device: TrackDevice }) {
-  const { chains, track } = context;
+  const { chains, oneStep, track } = context;
   const live = useLiveDevice(context.played, track, device.id, NO_PARAMETERS);
   const rack = device.rack ?? { chains: [], macros: [] };
   // An instrument rack's chains each start with an instrument, played in layers by their zones.
@@ -346,8 +352,7 @@ function RackSlot({
     rack.chains.find((item) => item.id === picked) ?? rack.chains[0];
   const parameters = useMemo(() => parametersOf(rackDevices(rack)), [rack]);
   const { map, mix, removeChain, toggle, turn, unmap } = useRack(
-    chains,
-    track,
+    context,
     device.id
   );
   const addChain = useCallback(
@@ -358,17 +363,17 @@ function RackSlot({
     () =>
       layered
         ? (chain: string, patch: Partial<ChainZone>) =>
-            chains.setChain(
-              track,
-              device.id,
-              chain,
-              { zone: patch },
-              {
-                source: "pointer",
-              }
+            oneStep(() =>
+              chains.setChain(
+                track,
+                device.id,
+                chain,
+                { zone: patch },
+                { source: "pointer" }
+              )
             )
         : undefined,
-    [chains, device.id, layered, track]
+    [chains, device.id, layered, oneStep, track]
   );
   const place = useMemo(
     () =>
@@ -437,7 +442,7 @@ function DrumSlot({
   device,
   ...context
 }: ChainContext & { device: TrackDevice }) {
-  const { chains, onNoteOff, onNoteOn, onPadFiles, track } = context;
+  const { chains, oneStep, onNoteOff, onNoteOn, onPadFiles, track } = context;
   const live = useLiveDevice(context.played, track, device.id, NO_PARAMETERS);
   const rack = device.rack ?? { chains: [], macros: [] };
   const dropped = useCallback(
@@ -455,15 +460,14 @@ function DrumSlot({
   const pad = rack.chains.find((item) => item.pad?.note === note);
   const parameters = useMemo(() => parametersOf(rackDevices(rack)), [rack]);
   const { map, mix, removeChain, toggle, turn, unmap } = useRack(
-    chains,
-    track,
+    context,
     device.id
   );
   const pads = useMemo(() => {
     const by = { source: "pointer" };
     return {
       change: (chain: string, change: { decay?: number; tune?: number }) =>
-        chains.changePad(track, device.id, chain, change, by),
+        oneStep(() => chains.changePad(track, device.id, chain, change, by)),
       choke: (chain: string, choke: number | null) =>
         chains.choke(track, device.id, chain, choke ?? undefined, by),
       rename: (chain: string, name: string) =>
@@ -471,7 +475,7 @@ function DrumSlot({
       sound: (at: number, sound: DrumSound, name: string) =>
         chains.pad(track, device.id, at, sound, name, by),
     };
-  }, [chains, device.id, track]);
+  }, [chains, device.id, oneStep, track]);
   const padPlace = useMemo(
     () =>
       pad ? { chain: pad.id, instruments: true, rack: device.id } : undefined,
@@ -615,9 +619,9 @@ function Chain({
  * order its sound goes through them, each its own panel; a rack's macros
  * and chains, the picked chain's devices inside it; a drum rack's pads. A
  * device dragged from the library onto it is added there, a slot moved or
- * removed by its header, and a control turned sets the device's state, all
- * through the chains (`createDeviceChains`), so an undo or an agent moves
- * it too. `onNoteOn` and `onNoteOff` play a drum rack's pads; `onPadFiles`
+ * removed by its header, and a control turned sets the device's state, a
+ * whole turn one step of undo, all through the chains (`createDeviceChains`),
+ * so an undo or an agent moves it too. `onNoteOn` and `onNoteOff` play a drum rack's pads; `onPadFiles`
  * takes the recordings dropped on one, for the app to read and put there.
  */
 export function TrackChain({
@@ -649,12 +653,14 @@ export function TrackChain({
     () => chains.devices(track),
     () => chains.devices(track)
   );
+  const oneStep = useHold(chains);
   return (
     <Chain
       chains={chains}
       className="h-full"
       devices={devices}
       end={end}
+      oneStep={oneStep}
       onNoteOff={onNoteOff}
       onNoteOn={onNoteOn}
       onPadFiles={onPadFiles}

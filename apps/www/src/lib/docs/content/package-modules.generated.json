@@ -3163,10 +3163,32 @@
         "kind": "function",
         "name": "viewStep",
         "summary": "A change a view reports to the models it shows: a step of their gesture, as `dragStep` takes it, or the gesture given up (reason `\"cancel\"`: Escape, a pointercancel, the view gone in the middle of a drag), the models back as they were at its start with no commit."
+      },
+      {
+        "kind": "interface",
+        "name": "Holdable",
+        "summary": "A model whose gesture is closed with a commit as well: the tracks, a track's chains, a parameter."
+      },
+      {
+        "kind": "function",
+        "name": "createRelay",
+        "summary": "The gesture of a model carried to the one its changes are written to, such as a channel's volume to the tracks: opened by the gesture's first change, closed by its commit or by its last change when it ends where it began, and put back with no commit when it is given up."
+      },
+      {
+        "kind": "interface",
+        "name": "Hold",
+        "summary": "One turn of a control as one gesture of a model: `createHold`."
+      },
+      {
+        "kind": "function",
+        "name": "createHold",
+        "summary": "The turn of a control that says what it changes and never when it is let go, such as a device's panel: what changes while a pointer or a key is held, or during a run of the wheel, is one gesture of the model, so one commit and one step of undo."
       }
     ],
     "from": "@/lib/models/gesture",
-    "usedBy": []
+    "usedBy": [
+      "drum-machine"
+    ]
   },
   {
     "audiojs": [],
@@ -3719,6 +3741,11 @@
         "kind": "function",
         "name": "useView",
         "summary": "A timeline's window bound to the view: `reveal` asks it for the window the view moved to, `onRangeChange` tells the view what it shows."
+      },
+      {
+        "kind": "function",
+        "name": "useHold",
+        "summary": "What makes the changes of a control that never says when it is let go, such as a device's panel, one step: `const oneStep = useHold(chains)`, then `oneStep(() => chains.set(...))` at each change."
       },
       {
         "kind": "function",

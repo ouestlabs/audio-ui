@@ -20,6 +20,7 @@ import {
   SAMPLE_DECAY,
 } from "@/lib/models/chain/rack";
 import { createDeviceControls, type DeviceControls } from "@/lib/models/device";
+import { createRelay } from "@/lib/models/gesture";
 import { createModelHistory, type ModelHistory } from "@/lib/models/history";
 import { createMeter, type Meter } from "@/lib/models/meter";
 import type { Model, ModelCallResult, ModelChange } from "@/lib/models/model";
@@ -430,35 +431,21 @@ function rowControls(
   );
   let loading = false;
   let writing = false;
-  let open = false;
-  // A change goes to the chain: a gesture opens one of the chains', which its commit ends, so it is one step.
+  // A change goes to the chain, a gesture as one step.
+  const relay = createRelay(chains);
   const forward =
     (write: (origin: ChangeOrigin) => void) => (change: ModelChange) => {
       if (loading) {
         return;
       }
-      const origin = { reason: change.reason, source: change.source };
-      if (change.type === "commit") {
-        if (open) {
-          open = false;
-          chains.end();
+      relay.change(change, (origin) => {
+        writing = true;
+        try {
+          write(origin);
+        } finally {
+          writing = false;
         }
-        return;
-      }
-      if (change.gesture && !open) {
-        open = chains.begin(origin);
-      }
-      writing = true;
-      try {
-        write(origin);
-      } finally {
-        writing = false;
-      }
-      // A gesture given up puts the value back and commits nothing: the chains' gesture ends with it.
-      if (change.reason === "cancel" && open) {
-        open = false;
-        chains.end();
-      }
+      });
     };
   const stops = [
     ...device.parameters.map((descriptor) => {

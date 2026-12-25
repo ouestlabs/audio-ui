@@ -461,14 +461,18 @@ export const heightOf = (height: number) => {
   );
 };
 
+/** Whether two values a track holds say the same: its devices and its values by what they hold, so a knob turned and brought back is no change. */
+const sameHeld = (a: unknown, b: unknown) =>
+  a === b || JSON.stringify(a) === JSON.stringify(b);
+
 /** Whether two lists say the same of the same tracks. */
 const sameTracks = (a: readonly Track[], b: readonly Track[]) =>
   a.length === b.length &&
   a.every((track, index) => {
     const other = b[index] as Track;
     const names = new Set([...Object.keys(track), ...Object.keys(other)]);
-    return [...names].every(
-      (name) => track[name as keyof Track] === other[name as keyof Track]
+    return [...names].every((name) =>
+      sameHeld(track[name as keyof Track], other[name as keyof Track])
     );
   });
 

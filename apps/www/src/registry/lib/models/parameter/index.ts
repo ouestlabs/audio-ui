@@ -89,7 +89,7 @@ export interface Parameter {
   readonly descriptor: ParameterDescriptor;
   /** The value as a readout prints it. */
   display: (value?: ParameterValue) => string;
-  /** Ends a gesture, and commits it when the value moved. */
+  /** Ends a gesture, and commits it when the value moved. Back where it began, it is told as a last change, `gesture` false. */
   end: () => void;
   get: () => ParameterValue;
   /** Calls `listener` before each change: `details.cancel()` keeps the value. */
@@ -136,8 +136,9 @@ export function createParameter(
   const guards = new Set<
     (value: ParameterValue, details: ParameterChangeDetails) => void
   >();
+  /** The gesture going on: where it began, and whether a change of it was told, so its end is too. */
   let gesture:
-    | { origin: Required<ChangeOrigin>; start: ParameterValue }
+    | { origin: Required<ChangeOrigin>; start: ParameterValue; told: boolean }
     | undefined;
 
   const emit = (change: ModelChange) => {
@@ -195,6 +196,9 @@ export function createParameter(
       );
     }
     value = next;
+    if (gesture) {
+      gesture.told = true;
+    }
     const change = { ...full, previous, value };
     emit({ ...change, gesture: gesture !== undefined, type: "change" });
     if (!gesture) {
@@ -299,13 +303,14 @@ export function createParameter(
           source: origin.source ?? "programmatic",
         },
         start: value,
+        told: false,
       };
       return true;
     },
     cancel: () => {
       const ended = gesture;
       gesture = undefined;
-      if (!ended || ended.start === value) {
+      if (!ended?.told) {
         return;
       }
       const previous = value;
@@ -325,14 +330,15 @@ export function createParameter(
     end: () => {
       const ended = gesture;
       gesture = undefined;
-      if (ended && ended.start !== value) {
-        emit({
-          ...ended.origin,
-          previous: ended.start,
-          type: "commit",
-          value,
-        });
+      if (!ended?.told) {
+        return;
       }
+      const last = { ...ended.origin, previous: ended.start, value };
+      emit(
+        ended.start === value
+          ? { ...last, gesture: false, type: "change" }
+          : { ...last, type: "commit" }
+      );
     },
     get: () => value,
     guard: (listener) => {

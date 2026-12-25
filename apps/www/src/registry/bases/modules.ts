@@ -616,7 +616,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
   gesture: {
     dependencies: [],
     description:
-      "A model whose changes a gesture holds as one, opened by its first step and closed by the commit a primitive reports, and the steps a drag and a view take.",
+      "A model whose changes a gesture holds as one: the steps a drag and a view take, a control's turn as one gesture when nothing says it is let go, and a gesture carried from one model to another.",
     files: ["index.ts"],
     modules: ["model"],
   },

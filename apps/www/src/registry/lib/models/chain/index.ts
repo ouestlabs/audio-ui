@@ -418,6 +418,8 @@ export interface DeviceChains extends Model {
   ) => ModelCallResult;
   /** Opens a gesture, such as a knob's drag: its changes are one step, at `end`. */
   begin: (origin?: ChangeOrigin) => boolean;
+  /** Closes the gesture with no commit, what it changed put back. */
+  cancel: () => void;
   /** Changes the sound of a drum rack's pad: how far it is tuned, in semitones, and how long it rings, in seconds. */
   changePad: (
     track: unknown,
@@ -1331,6 +1333,7 @@ export function createDeviceChains(options: {
     changePad,
     begin: (origin = {}) =>
       tracks.begin({ ...origin, reason: origin.reason ?? "drag" }),
+    cancel: () => tracks.cancel(),
     choke,
     confirm: options.confirm,
     devices: (asked) => tracks.trackOf(asked)?.devices ?? NONE,

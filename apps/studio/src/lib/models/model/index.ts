@@ -6,7 +6,9 @@ export type Source = ChangeSource | (string & {});
 /**
  * What a model tells its listeners. A `change` comes with every new value,
  * during a gesture too; a `commit` once the value settles, at the end of a
- * gesture or with a change made at once: the one to save, record or undo.
+ * gesture or with a change made at once: the one to save, record or undo. A
+ * parameter's gesture given up, or back where it began, ends with a `change`
+ * whose `gesture` is false, and no commit.
  */
 export type ModelChange =
   | {
