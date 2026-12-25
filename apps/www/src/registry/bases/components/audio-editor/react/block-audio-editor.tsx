@@ -101,6 +101,7 @@ import {
   WidthIcon,
 } from "@audio-ui/icons/react";
 import { createController, formatShortcut } from "@ui-sdk/core";
+import type { SliderValueChangeDetails } from "@ui-sdk/core/slider";
 import {
   createTooltipController,
   type TooltipContentState,
@@ -269,6 +270,7 @@ import {
   type TransportLoop,
   takeAt,
   valueAt,
+  valueBeside,
   valuesText,
   withCues,
   withoutLine,
@@ -788,6 +790,12 @@ function Bar({
 /** Where a step's slider runs along its range: a thousand places, a frequency's by ratio. */
 const PLACES = 1000;
 
+/** Whether a key moves a slider by one step: an arrow, without the Shift that takes a large one. */
+const isArrow = (event: Event | undefined) =>
+  event instanceof KeyboardEvent &&
+  event.key.startsWith("Arrow") &&
+  !event.shiftKey;
+
 /** A setting of a step: a slider field along its range, or its name and its choices, one pressed. */
 function SettingControl({
   index,
@@ -821,9 +829,24 @@ function SettingControl({
     },
     [choices, index, onSet]
   );
+  // Where the value stands, not rounded to a place: a setting may have values finer than one.
+  const now = typeof value === "number" ? placeOf(setting, value) * PLACES : 0;
   const slide = useCallback(
-    (place: number) => onSet(index, valueAt(setting, place / PLACES)),
-    [index, onSet, setting]
+    (place: number, { event, reason }: SliderValueChangeDetails) => {
+      // An arrow, or a screen reader's own gesture, goes to the next value: a place may be worth less than one.
+      const next =
+        typeof value === "number" &&
+        (reason === "accessibility-adjust"
+          ? Math.abs(place - now) <= 1
+          : reason === "step-key" && isArrow(event))
+          ? valueBeside(setting, value, place > now ? 1 : -1)
+          : valueAt(setting, place / PLACES);
+      // A drag tells each place it goes over, of the value it is at too.
+      if (next !== value) {
+        onSet(index, next);
+      }
+    },
+    [index, now, onSet, setting, value]
   );
   // What the field says, as the setting's value reads: its place along it is no value.
   const readout = useCallback(
@@ -851,7 +874,7 @@ function SettingControl({
             : undefined
         }
         step={1}
-        value={Math.round(placeOf(setting, value) * PLACES)}
+        value={now}
       />
     );
   }

@@ -1906,18 +1906,46 @@ export function placeOf(param: EditSetting, value: number) {
   );
 }
 
-/** The value at a place along a setting's range, 0 to 1, rounded to its step: one by ratio to three figures, one with no step to a thousandth of its range. */
-export function valueAt(param: EditSetting, place: number) {
+/** What a setting moves by around a value: its step, one by ratio to three figures, one with no step to a thousandth of its range. */
+function stepAround(param: EditSetting, value: number) {
   const { log, max = 1, min = 0, step } = param;
-  const at = clampPlace(place);
-  const raw = log && min > 0 ? min * (max / min) ** at : min + at * (max - min);
-  const by =
+  return (
     step ??
     (log
-      ? Math.max(0.01, 10 ** (Math.floor(Math.log10(Math.max(raw, 1e-9))) - 2))
-      : (max - min) / 1000);
-  const digits = Math.max(0, Math.min(6, Math.ceil(-Math.log10(by))));
-  return Number((Math.round(raw / by) * by).toFixed(digits));
+      ? Math.max(
+          0.01,
+          10 ** (Math.floor(Math.log10(Math.max(value, 1e-9))) - 2)
+        )
+      : (max - min) / 1000)
+  );
+}
+
+/** The value `count` steps of `by` from 0, without the digits a float adds. */
+const stepped = (count: number, by: number) =>
+  Number(
+    (count * by).toFixed(Math.max(0, Math.min(6, Math.ceil(-Math.log10(by)))))
+  );
+
+/** The value at a place along a setting's range, 0 to 1, rounded to its step: one by ratio to three figures, one with no step to a thousandth of its range. */
+export function valueAt(param: EditSetting, place: number) {
+  const { log, max = 1, min = 0 } = param;
+  const at = clampPlace(place);
+  const raw = log && min > 0 ? min * (max / min) ** at : min + at * (max - min);
+  const by = stepAround(param, raw);
+  return stepped(Math.round(raw / by), by);
+}
+
+/** The next value a setting can take after `value`, up (`1`) or down (`-1`), as an arrow key moves it: the end of its range past the last. */
+export function valueBeside(param: EditSetting, value: number, way: 1 | -1) {
+  const { max = 1, min = 0 } = param;
+  const from = Math.min(max, Math.max(min, value));
+  // Down from a power of ten, one by ratio moves by the finer step under it.
+  const by = stepAround(param, way < 0 ? from * (1 - 1e-9) : from);
+  let count = Math.round(from / by);
+  while ((stepped(count, by) - from) * way <= 0) {
+    count += way;
+  }
+  return Math.min(max, Math.max(min, stepped(count, by)));
 }
 
 /** An edit's values as its row says them, each with its unit, parted by commas. */

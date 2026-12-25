@@ -459,6 +459,11 @@
         "summary": "The value at a place along a setting's range, 0 to 1, rounded to its step: one by ratio to three figures, one with no step to a thousandth of its range."
       },
       {
+        "kind": "function",
+        "name": "valueBeside",
+        "summary": "The next value a setting can take after `value`, up (`1`) or down (`-1`), as an arrow key moves it: the end of its range past the last."
+      },
+      {
         "kind": "const",
         "name": "valuesText",
         "summary": "An edit's values as its row says them, each with its unit, parted by commas."
