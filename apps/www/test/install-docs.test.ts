@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { shownTo } from "@/lib/docs/content/frameworks";
 import {
   expandInstall,
   installMdx,
   installPlan,
+  pageInstall,
   parseInstallProps,
 } from "@/lib/docs/content/install-docs";
 
@@ -121,4 +123,25 @@ test("every <Install /> of the docs names items the registry has", async () => {
   }
   expect(found).toBeGreaterThan(30);
   expect(missing).toEqual([]);
+});
+
+test("the command of a component's page is one the page gives, in each framework it is shown to", async () => {
+  const wrong: string[] = [];
+  let found = 0;
+  for await (const file of new Bun.Glob("components/base/*/*.mdx").scan(DOCS)) {
+    const text = await Bun.file(`${DOCS}/${file}`).text();
+    const lines = expandInstall(text).split("\n");
+    const url = `/docs/components/base/${file.slice(file.lastIndexOf("/") + 1, -".mdx".length)}`;
+    for (const framework of ["react", "vue"] as const) {
+      if (shownTo(url, framework)) {
+        found += 1;
+        const command = pageInstall(url, framework);
+        if (!lines.includes(command)) {
+          wrong.push(`${url}: ${command}`);
+        }
+      }
+    }
+  }
+  expect(found).toBeGreaterThan(90);
+  expect(wrong).toEqual([]);
 });
