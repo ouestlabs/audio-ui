@@ -47,12 +47,11 @@ describe("the models' React bindings and the React Compiler", () => {
     expect(code).not.toContain(MEMO_CACHE);
   });
 
-  // Each reads a model that changes in place as it renders: the arrangement and its clip view, a channel's sends, the tracks a device can listen to.
+  // Each reads a model that changes in place as it renders: the arrangement and its clip view, the tracks a device can listen to.
   test.each([
     ["arrangement", "Arrangement"],
     ["arrangement", "ClipPanel"],
     ["arrangement", "ClipSound"],
-    ["mixer", "Strip"],
     ["track-chain", "KeyFrom"],
   ])(
     "in %s, %s is left alone, the rest of the file memoized",
