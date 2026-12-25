@@ -23,9 +23,9 @@ A note starts at the frame of the audio clock where it lies on the arrangement, 
 Test: apps/www/src/registry/lib/engine/playback/transport.test.ts "MID-002"
 
 ### MID-003 Chase
-Playback started inside a note plays that note from there to its end.
+Playback started inside a note, after a count-in too, plays that note from there to its end.
 A drum, struck before, is not struck again.
-Test: apps/www/src/registry/lib/models/player/playback.test.ts "a play started inside a note"; apps/daw/test/browser/run.ts "MID-003"
+Test: apps/www/src/registry/lib/models/player/playback.test.ts "a play started inside a note"; apps/www/test/registry/lib/arrangement/arrangement-player.test.ts "a note held where"; apps/daw/test/browser/run.ts "MID-003"
 
 ### MID-004 Notes that do not play
 A muted note, or one of a deactivated clip, plays nothing. A note's chance is rolled once per pass, and its velocity strays by its deviation.

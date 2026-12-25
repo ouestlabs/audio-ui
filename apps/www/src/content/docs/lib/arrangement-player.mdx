@@ -68,7 +68,8 @@ const channels = await renderArrangement(
 - It starts once every clip player has heard of the play and every instrument's and device's engine is in the graph (the player's `ready()`), so a short render never comes out silent.
 - A sound held in memory is read from memory. A sound kept in a file is streamed through the `streamed` given in the models: the render stops every 40 steps until the pages ahead are read.
 - `signal` stops it, the promise rejected with the signal's reason.
-- A play is heard from its very first moment: the transport waits where it begins for the time the speakers take to play it, about 50 ms, and the first time for the page's audio to be ready (`transport.hold`). A play after a count-in starts on the beat it counted.
+- A play is heard from its very first moment: the transport waits where it begins for the time the speakers take to play it, about 50 ms, and the first time for the page's audio to be ready, a second at most (`transport.hold`).
+- A count-in waits the same way, so its clicks are even from the first. The play after it starts on the beat it counted, from where the transport is by then: a seek, a loop moved or a new tempo while it counts are followed.
 - The player keeps time by its `clock`: the page's starts a play 20 ms ahead, so every player hears of it first, and wakes the scheduler every 25 ms, which tells the notes 200 ms ahead: a task that keeps the page busy longer than that makes the notes after it late, and a note put just ahead of the playhead is heard from the next time round; a render's starts on the first frame and is woken every 25 ms of the render's own time.
 
 ```ts
