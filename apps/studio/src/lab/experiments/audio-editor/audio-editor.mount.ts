@@ -3,16 +3,22 @@ import { Transport as VueTransport } from "@/components/audio-ui/transport/Trans
 import "@/components/audio-ui/transport/element";
 import type { TransportLoop } from "@/components/audio-ui/transport/core";
 import { type LoopStore, TEMPO } from "@/lib/audio-editor";
+import type { Recorder } from "@/lib/audio-editor-sound";
 import type { Player } from "@/lib/models/player";
 
 /** What the transport's record button starts and stops: a take at the playhead, taken from the microphone. */
-export interface TransportRecord {
-  /** Whether a take is being recorded. */
-  recording: () => boolean;
-  subscribe: (listener: () => void) => () => void;
+export interface TransportRecord extends Pick<Recorder, "phase" | "subscribe"> {
   /** Starts a take where the playhead is, or stops the one going on. */
   toggle: () => void;
 }
+
+type Phase = ReturnType<Recorder["phase"]>;
+
+/** What the record button shows in a phase: on from the press, blinking while the browser asks for the microphone. */
+const recordOf = (phase: Phase) => ({
+  recording: phase !== "idle",
+  recordWaiting: phase === "starting",
+});
 
 /** The transport as a Vue component, over a player, its record button taking a take. Returns how to take it away. */
 export function mountAudioEditorVue(
@@ -22,13 +28,13 @@ export function mountAudioEditorVue(
   record: TransportRecord
 ) {
   const held = ref<TransportLoop>(loop.get());
-  const recording = ref(record.recording());
+  const phase = ref<Phase>(record.phase());
   const stops = [
     loop.subscribe(() => {
       held.value = loop.get();
     }),
     record.subscribe(() => {
-      recording.value = record.recording();
+      phase.value = record.phase();
     }),
   ];
   const app = createApp(
@@ -45,7 +51,7 @@ export function mountAudioEditorVue(
           onRecordingChange: record.toggle,
           player,
           recordable: true,
-          recording: recording.value,
+          ...recordOf(phase.value),
           tempo: TEMPO,
         })
     )
@@ -75,7 +81,7 @@ export function mountAudioEditorElement(
   Object.assign(element, {
     loop: loop.get(),
     player,
-    recording: record.recording(),
+    ...recordOf(record.phase()),
   });
   element.addEventListener("loopchange", (event: Event) => {
     if (event instanceof CustomEvent && event.detail.value) {
@@ -88,7 +94,7 @@ export function mountAudioEditorElement(
       Object.assign(element, { loop: loop.get() });
     }),
     record.subscribe(() => {
-      Object.assign(element, { recording: record.recording() });
+      Object.assign(element, recordOf(record.phase()));
     }),
   ];
   into.append(element);

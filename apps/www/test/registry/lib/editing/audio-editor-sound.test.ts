@@ -1,4 +1,4 @@
-import { describe, expect, it, spyOn } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { loadAudio, renderScript } from "@/engine/sound";
 import {
   createAudition,
@@ -658,6 +658,195 @@ describe("the tracks and the takes of a sound to edit", () => {
       "const a = audio('a.wav')\nconst b = audio('b.wav')"
     );
     sound.dispose();
+  });
+});
+
+describe("a take from the microphone", () => {
+  const { mediaDevices } = navigator;
+  const { AudioWorkletNode: WorkletNode } = globalThis;
+  /** What the browser was asked: each answer given by hand, and whether the microphone it gave is open. */
+  let asked: { give: () => void; open: boolean; refuse: () => void }[] = [];
+  /** What each microphone opened is heard by. */
+  let ports: { onmessage?: ((event: unknown) => void) | null }[] = [];
+  /** A worklet's node, which hears a microphone. */
+  class Tap {
+    connect = (next: unknown) => next;
+    disconnect = () => undefined;
+    port = {};
+    constructor() {
+      ports.push(this.port);
+    }
+  }
+  const wire = () => ({
+    connect: (next: unknown) => next,
+    disconnect: () => undefined,
+    gain: { value: 1 },
+  });
+  const page = {
+    audioWorklet: { addModule: () => Promise.resolve() },
+    createGain: wire,
+    createMediaStreamSource: wire,
+    resume: () => Promise.resolve(),
+    sampleRate: RATE,
+  };
+
+  beforeEach(() => {
+    asked = [];
+    ports = [];
+    const getUserMedia = () =>
+      new Promise((resolve, reject) => {
+        const one = {
+          give: () => {
+            one.open = true;
+            const stop = () => {
+              one.open = false;
+            };
+            resolve({ getTracks: () => [{ stop }] });
+          },
+          open: false,
+          refuse: () => reject(new Error("Not allowed")),
+        };
+        asked.push(one);
+      });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    Object.assign(globalThis, { AudioWorkletNode: Tap });
+  });
+  afterEach(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: mediaDevices,
+    });
+    Object.assign(globalThis, { AudioWorkletNode: WorkletNode });
+  });
+
+  /** A sound of 2 seconds made, on a page with a microphone, that plays nothing. */
+  const opened = async (context: object = page) => {
+    const sound = createSound({
+      context: () => context as AudioContext,
+      script: "audio('a.wav')",
+      sources: () => ({ "a.wav": struck() }),
+    });
+    await sound.ready;
+    const play = spyOn(sound.player, "play").mockImplementation(
+      () => undefined
+    );
+    return { play, sound };
+  };
+  /** Every answer the browser waits for, given: the microphones open then. */
+  const given = async () => {
+    for (const { give } of asked) {
+      give();
+    }
+    await tick();
+    return asked.filter(({ open }) => open).length;
+  };
+
+  it("is written where it began, the sound played beside it, and the microphone closes", async () => {
+    const { play, sound } = await opened();
+    sound.player.time = 0.5;
+    const started = sound.record();
+    expect(await given()).toBe(1);
+    await started;
+    expect(play).toHaveBeenCalledTimes(1);
+    ports[0]?.onmessage?.({ data: [new Float32Array(RATE / 2).fill(0.1)] });
+    await sound.record();
+    expect(sound.document.text()).toBe(
+      "audio('a.wav')\n  .write(audio('take-1.wav'), { at: 0.5 })"
+    );
+    expect(asked.map(({ open }) => open)).toEqual([false]);
+    sound.dispose();
+  });
+
+  it("says it starts while the browser asks, then that it records, and once more that it does nothing", async () => {
+    const { sound } = await opened();
+    const { recorder } = sound;
+    const phases = [recorder.phase()];
+    recorder.subscribe(() => {
+      if (phases.at(-1) !== recorder.phase()) {
+        phases.push(recorder.phase());
+      }
+    });
+    const started = sound.record();
+    expect(phases).toEqual(["idle", "starting"]);
+    await given();
+    await started;
+    await sound.record();
+    expect(phases).toEqual(["idle", "starting", "recording", "idle"]);
+    sound.dispose();
+  });
+
+  it("begins where the playhead is as the microphone opens, not where it was as it was asked for", async () => {
+    const { sound } = await opened();
+    sound.player.time = 0.5;
+    const started = sound.record();
+    sound.player.time = 1.25;
+    await given();
+    await started;
+    expect(sound.recorder.get()?.at).toBe(1.25);
+    sound.dispose();
+  });
+
+  it("asked for again while the browser asks, is given up: the microphone that comes closes at once", async () => {
+    const { play, sound } = await opened();
+    const presses = [sound.record(), sound.record()];
+    expect(await given()).toBe(0);
+    await Promise.all(presses);
+    expect(sound.recorder.get()).toBeNull();
+    expect(play).not.toHaveBeenCalled();
+    sound.dispose();
+  });
+
+  it("given up then refused, says nothing: no one waits for it", async () => {
+    const { sound } = await opened();
+    const said: unknown[] = [];
+    const presses = [sound.record(), sound.record()].map((press) =>
+      press.catch((error) => said.push(error))
+    );
+    for (const { refuse } of asked) {
+      refuse();
+    }
+    await Promise.all(presses);
+    expect(said).toEqual([]);
+    sound.dispose();
+  });
+
+  it("asked for as the sound is let go of, closes as it comes", async () => {
+    const { sound } = await opened();
+    const started = sound.record();
+    sound.dispose();
+    expect(await given()).toBe(0);
+    await started;
+  });
+
+  it("refused, says why, and can be asked for again", async () => {
+    const { sound } = await opened();
+    const refused = sound.record().catch(String);
+    asked[0]?.refuse();
+    expect(await refused).toBe("Error: Not allowed");
+    const started = sound.record();
+    asked[1]?.give();
+    await started;
+    expect(sound.recorder.get()).not.toBeNull();
+    sound.dispose();
+  });
+
+  it("closes the microphone where the page cannot take from it", async () => {
+    const { sound: silent } = await opened({
+      ...page,
+      resume: () => Promise.reject(new Error("Closed")),
+    });
+    const { sound: bare } = await opened({ ...page, audioWorklet: undefined });
+    const refused = [silent, bare].map((each) => each.record().catch(String));
+    expect(await given()).toBe(0);
+    expect(await Promise.all(refused)).toEqual([
+      "Error: Closed",
+      "Error: This page cannot record: it has no audio worklets.",
+    ]);
+    silent.dispose();
+    bare.dispose();
   });
 });
 

@@ -195,68 +195,124 @@ function grown(buffer: Float32Array, length: number, more: number) {
   return next;
 }
 
+/** Opens the microphone on `opened`, each block of it handed to `port`. Refused with why it cannot be, nothing left open. */
+async function openMicrophone(opened: AudioContext) {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      autoGainControl: false,
+      echoCancellation: false,
+      noiseSuppression: false,
+    },
+  });
+  const stopStream = () => {
+    for (const each of stream.getTracks()) {
+      each.stop();
+    }
+  };
+  try {
+    await opened.resume();
+    if (!(await loadWorklet(opened, TAP))) {
+      throw new Error("This page cannot record: it has no audio worklets.");
+    }
+  } catch (error) {
+    stopStream();
+    throw error;
+  }
+  const node = new AudioWorkletNode(opened, TAP_PROCESSOR);
+  // Pulled by the output, which hears nothing of it.
+  const silent = opened.createGain();
+  silent.gain.value = 0;
+  const input = opened.createMediaStreamSource(stream);
+  input.connect(node);
+  node.connect(silent).connect(opened.destination);
+  return {
+    close: () => {
+      node.port.onmessage = null;
+      input.disconnect();
+      node.disconnect();
+      silent.disconnect();
+      stopStream();
+    },
+    port: node.port,
+  };
+}
+
+/** What a recorder is doing, from the microphone asked for to the take stopped. */
+type RecorderRun =
+  /** The browser asks for the microphone: one that comes once the run is over closes at once. */
+  | { kind: "starting" }
+  | {
+      kind: "recording";
+      /** Closes the microphone and gives the take, `null` when no sample came. */
+      stop: () => Take | null;
+      /** The take so far, as the waveform draws it. */
+      take: WaveformRecording;
+    };
+
 /**
  * Records from the microphone on the page's context, which it never closes:
  * the take as it comes, for the waveform to draw, and its samples once it is
- * stopped.
+ * stopped. One microphone at a time: stopped while the browser still asks for
+ * it, the one that comes closes at once.
  */
 export function createRecorder({
   context,
 }: {
   context: () => AudioContext | null;
 }) {
-  let recording: WaveformRecording | null = null;
-  let stopNow: (() => Take | null) | null = null;
+  /** What it is doing, nothing while it does not record. */
+  let run: RecorderRun | undefined;
   const listeners = new Set<() => void>();
-  const tell = () => {
+  const turn = (next: RecorderRun | undefined) => {
+    run = next;
     for (const listener of listeners) {
       listener();
     }
   };
-  const start = async (at: number, track: string | null) => {
+  const start = async (
+    place: () => { at: number; track: string | null }
+  ): Promise<boolean> => {
     const opened = context();
-    if (stopNow || !opened) {
-      return;
+    if (run || !opened) {
+      return false;
     }
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        autoGainControl: false,
-        echoCancellation: false,
-        noiseSuppression: false,
-      },
-    });
-    const stopStream = () => {
-      for (const each of stream.getTracks()) {
-        each.stop();
+    const starting: RecorderRun = { kind: "starting" };
+    turn(starting);
+    const microphone = await openMicrophone(opened).catch((error) => {
+      if (run === starting) {
+        turn(undefined);
+        throw error;
       }
-    };
-    await opened.resume();
-    if (!(await loadWorklet(opened, TAP))) {
-      stopStream();
-      throw new Error("This page cannot record: it has no audio worklets.");
+      // Stopped meanwhile: no one waits for it.
+      return null;
+    });
+    if (!microphone || run !== starting) {
+      microphone?.close();
+      return false;
     }
-    const node = new AudioWorkletNode(opened, TAP_PROCESSOR);
-    // Pulled by the output, which hears nothing of it.
-    const silent = opened.createGain();
-    silent.gain.value = 0;
-    const input = opened.createMediaStreamSource(stream);
-    input.connect(node);
-    node.connect(silent).connect(opened.destination);
+    const where = { ...place(), rate: opened.sampleRate };
     let buffers: Float32Array[] = [];
     let length = 0;
     let frame = 0;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      microphone.close();
+      return length
+        ? {
+            ...where,
+            channels: buffers.map((buffer) => buffer.slice(0, length)),
+          }
+        : null;
+    };
     const publish = () => {
       frame = 0;
-      recording = {
-        at,
-        channels: buffers,
-        length,
-        rate: opened.sampleRate,
-        track,
-      };
-      tell();
+      turn({
+        kind: "recording",
+        stop,
+        take: { ...where, channels: buffers, length },
+      });
     };
-    node.port.onmessage = ({ data }: MessageEvent<Float32Array[]>) => {
+    microphone.port.onmessage = ({ data }: MessageEvent<Float32Array[]>) => {
       const more = data[0]?.length ?? 0;
       buffers = data.map((block, index) => {
         const buffer = grown(
@@ -271,33 +327,24 @@ export function createRecorder({
       frame ||= requestAnimationFrame(publish);
     };
     publish();
-    stopNow = () => {
-      cancelAnimationFrame(frame);
-      node.port.onmessage = null;
-      input.disconnect();
-      node.disconnect();
-      silent.disconnect();
-      stopStream();
-      const take = length
-        ? {
-            at,
-            channels: buffers.map((buffer) => buffer.slice(0, length)),
-            rate: opened.sampleRate,
-            track,
-          }
-        : null;
-      recording = null;
-      stopNow = null;
-      tell();
-      return take;
-    };
+    return true;
   };
   return {
     /** The take being recorded, `null` when none is. */
-    get: () => recording,
+    get: () => (run?.kind === "recording" ? run.take : null),
+    /** What it is doing: idle, starting while the browser asks for the microphone, or recording. */
+    phase: () => run?.kind ?? "idle",
+    /** Asks for the microphone and records from it, at the `place` it gives as the microphone opens. Whether it does: not where it already records, or was stopped meanwhile. Refused with why the microphone cannot be opened. */
     start,
-    /** Stops the take: its samples, or `null` when none came. */
-    stop: () => stopNow?.() ?? null,
+    /** Stops the take: its samples, or `null` when none came. The browser still asking, the microphone is given up. */
+    stop: () => {
+      if (!run) {
+        return null;
+      }
+      const take = run.kind === "recording" ? run.stop() : null;
+      turn(undefined);
+      return take;
+    },
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {
@@ -657,9 +704,9 @@ export interface Sound {
   point: (index: number | null) => boolean;
   /** The sound's samples, once audio.js has made it: what the waveform draws. */
   ready: Promise<Audio | null>;
-  /** Records a take from the microphone at the playhead, into the track edited, the others playing; again, stops it and writes it into the script (`take`). */
+  /** Records a take from the microphone at the playhead, into the track edited, the others playing; again, stops it and writes it into the script (`take`), or gives the microphone up where the browser still asks for it. */
   record: () => Promise<void>;
-  /** The take being recorded, for the waveform to draw. */
+  /** The take being recorded, for the waveform to draw, and its `phase`, for the record button. */
   recorder: Recorder;
   /** Makes the script as it is now: what plays is that from then on. `null` while it does not read, or when it changed again meanwhile. */
   run: () => Promise<Audio | null>;
@@ -2066,18 +2113,28 @@ export function createSound({
   };
   let editedTrack: string | null = null;
   const record = async () => {
-    const [first, second] = soundsNow();
-    const track = first && second ? (editedTrack ?? nameOf(first, 0)) : null;
-    if (recorder.get()) {
-      player.pause();
+    const phase = recorder.phase();
+    if (phase !== "idle") {
+      // The browser still asking, nothing was taken: what plays goes on.
+      if (phase === "recording") {
+        player.pause();
+      }
       const stopped = recorder.stop();
       if (stopped) {
         take(stopped);
       }
       return;
     }
-    await recorder.start(player.time, track);
-    player.play();
+    const recording = await recorder.start(() => {
+      const [first, second] = soundsNow();
+      return {
+        at: player.time,
+        track: first && second ? (editedTrack ?? nameOf(first, 0)) : null,
+      };
+    });
+    if (recording) {
+      player.play();
+    }
   };
   /** What was copied, as this sound's script opens it: the files it opens kept here by name, under another where this sound's file of that name is not the same. */
   const pasted = () => {
