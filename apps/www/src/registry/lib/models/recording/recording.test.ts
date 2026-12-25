@@ -77,11 +77,11 @@ function fakeNotes() {
   };
 }
 
-/** Eight bars: the drums an audio track, armed, the keys a MIDI one; with `notes` false, no MIDI input. */
 /** A beat to the thousandth, as a clock's steps leave it. */
 const roundedBeat = (beat: number | undefined) =>
   Math.round((beat ?? 0) * 1000) / 1000;
 
+/** Eight bars: the drums an audio track, armed, the keys a MIDI one; with `notes` false, no MIDI input. */
 function song(
   options: {
     armed?: string[];
@@ -90,6 +90,8 @@ function song(
     latency?: number;
     notes?: boolean;
     refuse?: string;
+    /** Whether a stop goes back to the start marker, as an arrangement's does. */
+    returns?: boolean;
   } = {}
 ) {
   const meter = createMeter({ length: 32 });
@@ -126,7 +128,15 @@ function song(
   history.track(meter);
   const takes = createTakes({ places: meter, selection, sequence, tracks });
   let now = 0;
-  const transport = createTransport({ clock: () => now, meter });
+  let creeping = 0;
+  const transport = createTransport({
+    clock: () => {
+      now += creeping;
+      return now;
+    },
+    meter,
+    returns: options.returns,
+  });
   const fed = fakeInput(options.refuse, options.latency);
   const played = fakeNotes();
   const recording = createRecording({
@@ -163,19 +173,44 @@ function song(
       note.velocity,
     ]);
   };
+  /** Moves the transport's clock on by so many seconds. */
+  const later = (seconds: number) => {
+    now += seconds;
+  };
   return {
+    /** Makes the clock move on by a microsecond each time it is read, as a page's does. */
+    creep: () => {
+      creeping = 1e-6;
+    },
     fed,
     history,
     lane,
+    later,
     meter,
     notesOf,
     played,
-    /** Moves the transport's clock on by so many seconds. */
-    later: (seconds: number) => {
-      now += seconds;
-    },
     recording,
+    /** Plays so many seconds, the input's sound coming as they go, an eighth of a second at a time. */
+    run: (seconds: number) => {
+      for (let left = seconds; left > 0; left -= 0.125) {
+        later(0.125);
+        fed.push(RATE / 8);
+      }
+    },
     sequence,
+    /** What the takes of a track hold, in the order they were recorded: where each starts, its beats, and for a sound the first and the last sample of the input in it. */
+    takesOf: (track = "drums") =>
+      takeLanes(track).map((id) => {
+        const [start, length, source] = lane(id)[0] ?? [];
+        const sound = sources.source(source as string);
+        const samples =
+          sound?.kind === "audio" ? (sound.channels?.[0] ?? []) : [];
+        return [
+          roundedBeat(start as number),
+          roundedBeat(length as number),
+          ...(sound?.kind === "audio" ? [samples[0], samples.at(-1)] : []),
+        ];
+      }),
     sources,
     takeLanes,
     tracks,
@@ -1056,8 +1091,541 @@ describe("recording", () => {
   });
 });
 
+describe("recording while the transport is moved, or its loop or its tempo changed", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("moved, ends the take where the transport had come and starts another where it goes, the notes one step with the sound", async () => {
+    const {
+      history,
+      notesOf,
+      played,
+      recording,
+      run,
+      takeLanes,
+      takesOf,
+      transport,
+    } = song({ armed: ["drums", "keys"] });
+    recording.record();
+    await started();
+    played.press(60);
+    run(0.5);
+    played.release(60);
+    run(0.5);
+    transport.seek(16);
+    run(0.5);
+    played.press(64);
+    run(0.5);
+    recording.stop();
+    expect(takesOf()).toEqual([
+      [0, 2, 0, 999],
+      [16, 2, 1000, 1999],
+    ]);
+    expect(takesOf("keys")).toEqual([
+      [0, 2],
+      [16, 2],
+    ]);
+    const [first, second] = takeLanes("keys");
+    expect(notesOf(first as string)).toEqual([[60, 0, 1, 0.8]]);
+    expect(notesOf(second as string)).toEqual([[64, 1, 1, 0.8]]);
+    expect(recording.get().passes).toBe(2);
+    history.undo();
+    expect(takesOf()).toEqual([[0, 2, 0, 999]]);
+    expect(takesOf("keys")).toEqual([[0, 2]]);
+  });
+
+  it("moved back, it does the same, a key held split where the transport left", async () => {
+    const { notesOf, played, recording, run, takeLanes, takesOf, transport } =
+      song({ armed: ["drums", "keys"] });
+    transport.seek(16);
+    recording.record();
+    await started();
+    run(0.5);
+    played.press(60);
+    run(0.5);
+    transport.seek(0);
+    run(0.5);
+    played.release(60);
+    run(0.5);
+    recording.stop();
+    expect(takesOf()).toEqual([
+      [16, 2, 0, 999],
+      [0, 2, 1000, 1999],
+    ]);
+    const [first, second] = takeLanes("keys");
+    expect(notesOf(first as string)).toEqual([[60, 1, 1, 0.8]]);
+    expect(notesOf(second as string)).toEqual([[60, 0, 1, 0.8]]);
+  });
+
+  it("moved, keeps in each take what was played in it, however late the sound comes", async () => {
+    const { recording, run, takesOf, transport } = song({ latency: 0.25 });
+    recording.record();
+    await started();
+    run(1);
+    transport.seek(16);
+    run(1);
+    recording.stop();
+    expect(takesOf()).toEqual([
+      [0, 2, 250, 1249],
+      [16, 1.5, 1250, 1999],
+    ]);
+  });
+
+  it("starts each take when the play leaves, which what plays it may have wait where it begins", async () => {
+    const { recording, run, takesOf, transport } = song();
+    // As a player does, which hears of a play after the recording.
+    transport.subscribe(() => transport.hold(0.25));
+    recording.record();
+    await started();
+    run(1.25);
+    transport.seek(16);
+    run(1.25);
+    recording.stop();
+    expect(takesOf()).toEqual([
+      [0, 2, 250, 1249],
+      [16, 2, 1500, 2499],
+    ]);
+  });
+
+  it("starts the take when the play leaves, sooner than it first said: what plays it was ready", async () => {
+    const { recording, run, takesOf, transport } = song();
+    const unsubscribe = transport.subscribe(() => transport.hold(1));
+    recording.record();
+    unsubscribe();
+    await started();
+    run(0.5);
+    transport.hold(0.25);
+    run(1.25);
+    recording.stop();
+    expect(takesOf()).toEqual([[0, 2, 750, 1749]]);
+  });
+
+  /** Two beats recorded, `change`, then four more, a key held all along: the takes of sound and of notes. */
+  const through = async (
+    change: (transport: ReturnType<typeof song>["transport"]) => void,
+    looping = false
+  ) => {
+    const { played, recording, run, takesOf, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    if (looping) {
+      transport.loop(0, 4);
+    }
+    recording.record();
+    await started();
+    played.press(60);
+    run(1);
+    change(transport);
+    run(2);
+    recording.stop();
+    return { notes: takesOf("keys"), sound: takesOf() };
+  };
+
+  it("its loop switched off, or moved further, goes on in the same take", async () => {
+    const whole = { notes: [[0, 6]], sound: [[0, 6, 0, 2999]] };
+    expect(await through((transport) => transport.loop(false), true)).toEqual(
+      whole
+    );
+    expect(
+      await through((transport) => transport.moveLoop(0, 8), true)
+    ).toEqual(whole);
+  });
+
+  it("its loop switched on, turns at its end: a take for each turn", async () => {
+    expect(await through((transport) => transport.loop(0, 4))).toEqual({
+      notes: [
+        [0, 4],
+        [0, 2],
+      ],
+      sound: [
+        [0, 4, 0, 1999],
+        [0, 2, 2000, 2999],
+      ],
+    });
+  });
+
+  it("its loop changed while the sound of its last turn still comes, ends that take at the turn", async () => {
+    const { recording, run, takesOf, transport } = song({ latency: 0.25 });
+    transport.loop(0, 4);
+    recording.record();
+    await started();
+    // A quarter of a beat past the turn, the sound a quarter of a second behind.
+    run(2.125);
+    transport.loop(false);
+    run(2);
+    recording.stop();
+    expect(takesOf()).toEqual([
+      [0, 4, 250, 2249],
+      [0, 3.75, 2250, 4124],
+    ]);
+  });
+
+  it("its tempo changed, the take goes through the change, its beats the song's", async () => {
+    const { played, recording, run, sources, takesOf, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    recording.record();
+    await started();
+    played.press(60);
+    run(1);
+    transport.tempo.set(60);
+    run(2);
+    recording.stop();
+    expect(takesOf()).toEqual([[0, 4, 0, 2999]]);
+    expect(takesOf("keys")).toEqual([[0, 4]]);
+    expect(sources.get()[0]).toMatchObject({
+      tempi: [
+        { at: 0, bpm: 120 },
+        { at: 2, bpm: 60 },
+      ],
+      tempo: 120,
+    });
+  });
+
+  it("its tempo changed in a turn of the loop, the next turn is at the new one all along", async () => {
+    const { played, recording, run, sources, takesOf, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    transport.loop(0, 4);
+    recording.record();
+    await started();
+    played.press(60);
+    run(1);
+    transport.tempo.set(60);
+    // Two beats to the turn, then three.
+    run(5);
+    recording.stop();
+    expect(takesOf()).toEqual([
+      [0, 4, 0, 2999],
+      [0, 3, 3000, 5999],
+    ]);
+    expect(takesOf("keys")).toEqual([
+      [0, 4],
+      [0, 3],
+    ]);
+    const sounds = sources.get().filter((source) => source.kind === "audio");
+    expect(sounds[1]).toMatchObject({ tempo: 60 });
+    expect(sounds[1]).not.toHaveProperty("tempi");
+  });
+
+  it("its tempo dragged, follows it as it goes, committed or not", async () => {
+    const { recording, run, takesOf, transport } = song();
+    recording.record();
+    await started();
+    run(1);
+    transport.tempo.begin();
+    transport.tempo.set(60);
+    run(1);
+    transport.tempo.set(120);
+    transport.tempo.end();
+    run(1);
+    recording.stop();
+    // Two beats, one, then two more.
+    expect(takesOf()).toEqual([[0, 5, 0, 2999]]);
+  });
+
+  it("a tempo written in the song behind where it plays is heard from where it is", async () => {
+    const { meter, recording, run, sources, takesOf } = song();
+    recording.record();
+    await started();
+    run(1.5);
+    meter.tempo("1.3", 60);
+    run(1);
+    recording.stop();
+    expect(takesOf()).toEqual([[0, 4, 0, 2499]]);
+    expect(sources.get()[0]).toMatchObject({
+      tempi: [
+        { at: 0, bpm: 120 },
+        { at: 3, bpm: 60 },
+      ],
+    });
+  });
+
+  it("moved while its input starts, takes from where it goes, and leaves what was there before", async () => {
+    const { lane, later, recording, run, takesOf, transport } = song({
+      items: [
+        {
+          id: "beat",
+          lane: "drums",
+          length: 4,
+          name: "Beat",
+          source: "loop",
+          start: 4,
+        },
+      ],
+    });
+    recording.record();
+    later(0.5);
+    transport.seek(16);
+    // A beat before the input starts, silent in the take.
+    later(0.5);
+    await started();
+    run(0.5);
+    recording.stop();
+    expect(takesOf()).toEqual([[16, 2, 0, 499]]);
+    expect(lane("drums").map(([start, length]) => [start, length])).toEqual([
+      [4, 4],
+      [16, 2],
+    ]);
+  });
+
+  it("moved while it counts in, takes from where it goes", async () => {
+    jest.useFakeTimers();
+    const { later, played, recording, run, takesOf, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    transport.countIn(true);
+    recording.record();
+    await settled();
+    transport.seek(16);
+    later(2);
+    jest.advanceTimersByTime(2000);
+    played.press(60);
+    run(1);
+    recording.stop();
+    expect(takesOf()).toEqual([[16, 2, 0, 999]]);
+    expect(takesOf("keys")).toEqual([[16, 2]]);
+  });
+
+  it("moved while it waits for the punch in, still starts there", async () => {
+    const { played, recording, run, takesOf, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    transport.loop(8, 12);
+    transport.loop(false);
+    transport.punch("in", true);
+    recording.record();
+    await started();
+    run(1);
+    transport.seek(6);
+    run(0.5);
+    expect(recording.get().phase).toBe("waiting");
+    run(0.5);
+    played.press(60);
+    run(1);
+    recording.stop();
+    expect(takesOf()).toEqual([[8, 2, 2000, 2999]]);
+    expect(takesOf("keys")).toEqual([[8, 2]]);
+  });
+
+  it("moved to the punch in, takes from there at once, the clock moving on as it is read", async () => {
+    const { creep, played, recording, run, takesOf, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    transport.loop(4, 8);
+    transport.punch("in", true);
+    recording.record();
+    await started();
+    run(0.5);
+    creep();
+    transport.seek(4);
+    played.press(60);
+    run(1);
+    recording.stop();
+    expect(takesOf()).toEqual([[4, 2, 500, 1499]]);
+    expect(takesOf("keys")).toEqual([[4, 2]]);
+  });
+
+  it("waits for the punch in where the loop is moved, as fast as the song goes", async () => {
+    const { played, recording, run, takesOf, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    transport.loop(8, 12);
+    transport.loop(false);
+    transport.punch("in", true);
+    recording.record();
+    await started();
+    run(1);
+    transport.moveLoop(4, 8);
+    run(0.5);
+    transport.tempo.set(60);
+    run(1);
+    played.press(60);
+    run(1);
+    recording.stop();
+    expect(takesOf()).toEqual([[4, 1, 2500, 3499]]);
+    expect(takesOf("keys")).toEqual([[4, 1]]);
+  });
+
+  it("its input starting after the punch in, takes from the punch in, and leaves what is before it", async () => {
+    const { later, recording, run, takesOf, transport } = song();
+    transport.loop(4, 8);
+    transport.loop(false);
+    transport.punch("in", true);
+    transport.seek(2);
+    recording.record();
+    later(1.5);
+    await started();
+    run(0.5);
+    recording.stop();
+    expect(takesOf()).toEqual([[4, 2, 0, 499]]);
+  });
+
+  it("its input starting after the loop turned, takes from where it was asked in the turn going on, or from where the transport is before that", async () => {
+    const past = song();
+    past.transport.loop(0, 4);
+    past.transport.seek(2);
+    past.recording.record();
+    // Two beats to the turn, and three more: a beat past where it was asked.
+    past.later(2.5);
+    await started();
+    past.run(1);
+    past.recording.stop();
+    expect(past.takesOf()).toEqual([
+      [2, 2, 0, 499],
+      [0, 1, 500, 999],
+    ]);
+
+    const before = song();
+    before.transport.loop(0, 4);
+    before.transport.seek(2);
+    before.recording.record();
+    before.later(1.5);
+    await started();
+    before.run(1);
+    before.recording.stop();
+    expect(before.takesOf()).toEqual([[1, 2, 0, 999]]);
+  });
+
+  it("asked while the loop goes round, takes from where it is asked", async () => {
+    const { later, played, recording, run, takesOf, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    transport.loop(0, 4);
+    transport.play();
+    // Two turns and two beats.
+    later(5);
+    recording.record();
+    await started();
+    played.press(60);
+    run(1.5);
+    recording.stop();
+    expect(takesOf()).toEqual([
+      [2, 2, 0, 999],
+      [0, 1, 1000, 1499],
+    ]);
+    expect(takesOf("keys")).toEqual([
+      [2, 2],
+      [0, 1],
+    ]);
+  });
+
+  it("stopped with a transport that goes back to its start marker, keeps the notes with the sound", async () => {
+    const { notesOf, played, recording, run, takesOf, transport } = song({
+      armed: ["drums", "keys"],
+      returns: true,
+    });
+    transport.seek(4);
+    recording.record();
+    await started();
+    run(0.5);
+    played.press(60);
+    run(0.5);
+    transport.stop();
+    expect(transport.beat()).toBe(4);
+    expect(recording.get()).toMatchObject({ passes: 1, recording: false });
+    expect(takesOf()).toEqual([[4, 2, 0, 999]]);
+    expect(takesOf("keys")).toEqual([[4, 2]]);
+    expect(notesOf("keys")).toEqual([[60, 1, 1, 0.8]]);
+  });
+
+  it("counts a turn of the loop through the song's tempo changes", async () => {
+    const { meter, played, recording, run, takesOf, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    meter.tempo("3.1", 60);
+    transport.loop(8, 12);
+    transport.seek(8);
+    recording.record();
+    await started();
+    played.press(60);
+    run(6);
+    recording.stop();
+    expect(takesOf()).toEqual([
+      [8, 4, 0, 3999],
+      [8, 2, 4000, 5999],
+    ]);
+    expect(takesOf("keys")).toEqual([
+      [8, 4],
+      [8, 2],
+    ]);
+  });
+
+  it("counts the moment its input took, and the way to the punch in, through the song's tempo changes", async () => {
+    const late = song();
+    late.meter.tempo("3.1", 60);
+    late.transport.seek(8);
+    late.recording.record();
+    late.later(3);
+    await started();
+    late.run(1);
+    late.recording.stop();
+    expect(late.takesOf()).toEqual([[8, 4, 0, 999]]);
+
+    const punched = song();
+    punched.meter.tempo("3.1", 60);
+    punched.transport.loop(12, 16);
+    punched.transport.loop(false);
+    punched.transport.punch("in", true);
+    punched.transport.seek(6);
+    punched.recording.record();
+    await started();
+    // Two beats at 120, four at 60, then two more.
+    punched.run(7);
+    punched.recording.stop();
+    expect(punched.takesOf()).toEqual([[12, 2, 5000, 6999]]);
+  });
+
+  it("punched out, waits for the sound still to come, the notes written with it", async () => {
+    const { fed, played, recording, run, takesOf, transport } = song({
+      armed: ["drums", "keys"],
+      latency: 0.25,
+    });
+    transport.loop(0, 4);
+    transport.loop(false);
+    transport.punch("out", true);
+    recording.record();
+    await started();
+    played.press(60);
+    run(2);
+    // Past the punch out: no note is taken any more.
+    played.press(64);
+    expect(recording.get()).toMatchObject({ passes: 0, recording: true });
+    run(0.25);
+    expect(recording.get()).toMatchObject({ passes: 1, recording: false });
+    expect(takesOf()).toEqual([[0, 4, 250, 2249]]);
+    expect(takesOf("keys")).toEqual([[0, 4]]);
+    expect([fed.stopped(), played.stopped()]).toEqual([1, 1]);
+  });
+
+  it("writes the notes with the sound of a first turn shorter than the loop, one step", async () => {
+    const { played, recording, run, takesOf, transport } = song({
+      armed: ["drums", "keys"],
+    });
+    transport.loop(0, 4);
+    transport.seek(3);
+    recording.record();
+    await started();
+    played.press(60);
+    run(1);
+    expect(recording.get().passes).toBe(1);
+    recording.stop();
+    expect(takesOf()).toEqual([
+      [3, 1, 0, 499],
+      [0, 1, 500, 999],
+    ]);
+    expect(takesOf("keys")).toEqual([
+      [3, 1],
+      [0, 1],
+    ]);
+  });
+});
+
 /** Four bars of notes, C2 to C7, with `items` in them, a transport over a meter as long, and a recording of the notes played into them. */
-function melody(options: { items?: Item[]; refuse?: string } = {}) {
+function melody(
+  options: { items?: Item[]; refuse?: string; returns?: boolean } = {}
+) {
   const meter = createMeter({ length: 16 });
   const notes = createSequence(
     {
@@ -1073,7 +1641,11 @@ function melody(options: { items?: Item[]; refuse?: string } = {}) {
   const history = createModelHistory();
   history.track(notes);
   let now = 0;
-  const transport = createTransport({ clock: () => now, meter });
+  const transport = createTransport({
+    clock: () => now,
+    meter,
+    returns: options.returns,
+  });
   const played = fakeNotes();
   const refused: NoteInput = {
     start: () => Promise.reject(new Error(options.refuse)),
@@ -1215,6 +1787,96 @@ describe("recording notes into a sequence of notes", () => {
     recording.stop();
     expect(written()).toEqual([[60, 0, 1, 0.8]]);
     transport.stop();
+  });
+
+  it("moved, ends a pass where the transport had come and starts another where it goes, a step each", async () => {
+    const { history, later, played, recording, transport, written } = melody();
+    recording.record();
+    await started();
+    played.press(60);
+    later(1);
+    transport.seek(8);
+    later(0.5);
+    played.release(60);
+    recording.stop();
+    expect(recording.get().passes).toBe(2);
+    expect(written()).toEqual([
+      [60, 0, 2, 0.8],
+      [60, 8, 1, 0.8],
+    ]);
+    history.undo();
+    expect(written()).toEqual([[60, 0, 2, 0.8]]);
+    transport.stop();
+  });
+
+  it("follows the loop as it is changed: on in the same pass once it is off, a pass a turn once it is on", async () => {
+    const off = melody();
+    off.transport.loop(0, 4);
+    off.recording.record();
+    await started();
+    off.played.press(60);
+    off.later(1);
+    off.transport.loop(false);
+    off.later(2);
+    off.recording.stop();
+    expect(off.written()).toEqual([[60, 0, 6, 0.8]]);
+    off.transport.stop();
+
+    const on = melody();
+    on.recording.record();
+    await started();
+    on.played.press(60);
+    on.later(1);
+    on.transport.loop(0, 4);
+    on.later(2);
+    on.recording.stop();
+    expect(on.written()).toEqual([
+      [60, 0, 4, 0.8],
+      [60, 0, 2, 0.8],
+    ]);
+    on.transport.stop();
+  });
+
+  it("moved while it counts in, or while its input starts, takes the notes from where it goes", async () => {
+    const starting = melody();
+    starting.recording.record();
+    starting.later(0.5);
+    starting.transport.seek(8);
+    await started();
+    starting.played.press(60);
+    starting.later(0.5);
+    starting.recording.stop();
+    expect(starting.written()).toEqual([[60, 8, 1, 0.8]]);
+    starting.transport.stop();
+
+    jest.useFakeTimers();
+    const counting = melody();
+    counting.transport.countIn(true);
+    counting.recording.record();
+    await settled();
+    counting.transport.seek(8);
+    counting.later(2);
+    jest.advanceTimersByTime(2000);
+    counting.played.press(60);
+    counting.later(0.5);
+    counting.recording.stop();
+    expect(counting.written()).toEqual([[60, 8, 1, 0.8]]);
+    counting.transport.stop();
+  });
+
+  it("stopped with a transport that goes back to its start marker, keeps the notes", async () => {
+    const { later, played, recording, transport, written } = melody({
+      returns: true,
+    });
+    transport.seek(4);
+    recording.record();
+    await started();
+    later(0.5);
+    played.press(60);
+    later(0.5);
+    transport.stop();
+    expect(transport.beat()).toBe(4);
+    expect(written()).toEqual([[60, 5, 1, 0.8]]);
   });
 
   it("is an agent's: it records and stops, and reads the notes as they come", async () => {

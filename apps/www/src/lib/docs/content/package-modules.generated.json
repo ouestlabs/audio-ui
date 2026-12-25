@@ -3809,11 +3809,6 @@
       },
       {
         "kind": "function",
-        "name": "placeOf",
-        "summary": "Where a recording begun at `position` takes its passes, `beat` the beats a sample lasts: from the position, or with punch in from the loop's start, the samples up to it (or round the loop to it) passed over; each pass to the loop's end when it loops or punches out there, else on and on."
-      },
-      {
-        "kind": "function",
         "name": "createRecording",
         "summary": "Recording into an arrangement's tracks, with no framework and no DOM: an input's sound and the notes played written as takes."
       },

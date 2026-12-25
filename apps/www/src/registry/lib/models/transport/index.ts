@@ -133,6 +133,8 @@ export interface Transport {
   automationArm: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** The position in beats from the start, now: read it per frame, it is never pushed. */
   beat: () => number;
+  /** Now, in seconds, on the clock it runs on: what times something that follows it. */
+  clock: () => number;
   readonly confirm?: string;
   /** The count-in going on, now, `undefined` when none is: read it per frame. */
   countdown: () => Countdown | undefined;
@@ -186,6 +188,8 @@ export interface Transport {
   ) => ModelCallResult;
   /** Where its play began while it plays, or where it stands while stopped: what a player starts from, the moment before it heard of the play included. */
   playedFrom: () => number;
+  /** Where its play had come when it last stopped, or was moved as it played: the position is elsewhere by the time it is heard of. */
+  playedTo: () => number;
   /** Switches punch in or out, at the loop's edges: `on` given, or the other way round. */
   punch: (
     edge: unknown,
@@ -244,12 +248,12 @@ export function createTransport(
   /** Stopped, counting in or playing: the one thing the play button, the position and the count-in read. */
   let run: TransportRun = STOPPED;
   let anchor = { beat: 0, time: clock() };
-  /** The start marker, and where the last play stopped. */
+  /** The start marker, and where the last play had come when it stopped, or was moved. */
   let marker = 0;
-  let stoppedAt = 0;
+  let playedTo = 0;
   /** Where a stop at `at` leaves the position. */
   const stopsAt = (at: number) => {
-    stoppedAt = at;
+    playedTo = at;
     return options.returns ? marker : at;
   };
   let loop: Loop = { end: signature.beatsPerBar * 4, on: false, start: 0 };
@@ -468,7 +472,7 @@ export function createTransport(
     const was = run;
     const endless = how.endless === true;
     if (was.kind === "stopped" && how.resume) {
-      anchor = { ...anchor, beat: stoppedAt };
+      anchor = { ...anchor, beat: playedTo };
     }
     // Played from the end, it starts again from the start; endless, from where it is.
     const end = endless ? undefined : endOf();
@@ -573,6 +577,8 @@ export function createTransport(
     }
     if (run.kind === "stopped") {
       marker = to;
+    } else if (run.kind === "playing") {
+      playedTo = beat();
     }
     anchor = { beat: to, time: clock() };
     if (run.kind === "counting") {
@@ -806,7 +812,7 @@ export function createTransport(
       read,
     },
     beat,
-    playedFrom: () => anchor.beat,
+    clock,
     confirm: options.confirm,
     countdown,
     countIn: setCountIn,
@@ -822,6 +828,8 @@ export function createTransport(
     nameOf,
     parse,
     play,
+    playedFrom: () => anchor.beat,
+    playedTo: () => playedTo,
     punch: setPunch,
     seek,
     state: () => state,

@@ -48,3 +48,7 @@ Test: apps/daw/test/browser/run.ts "REC-004"
 While a take records, each of its tracks shows it as a red clip from where it started to the playhead, growing as playback moves, an audio take's sound drawn as it comes in.
 Deviation: no capture of what was played while not recording.
 Test: apps/daw/test/browser/run.ts "REC-004"
+
+### REC-012 The transport changed while recording
+A take is laid where playback was. The cursor moved while a take records ends that take where playback had come, and starts another where it goes, a step of undo each; a key held is split there. The loop switched on, off or moved, and the punch, end the take going on where they now say. The tempo changed, the take goes through the change, its beats the song's. Moved while the input starts, or while a count-in goes on, the take starts where playback goes, and what was at the first place stays. Stopped by Space, a MIDI take is kept as an audio one is.
+Test: apps/www/src/registry/lib/models/recording/recording.test.ts "recording while the transport is moved, or its loop or its tempo changed"; apps/www/src/registry/lib/models/recording/recording.test.ts "stopped with a transport that goes back to its start marker, keeps the notes"
