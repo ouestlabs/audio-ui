@@ -436,6 +436,25 @@ describe("a sound to edit, as audio.js makes it from its script", () => {
     sound.dispose();
   });
 
+  it("holds the sound its script made last, whatever plays, told of each", async () => {
+    const sound = soundOf();
+    const { hearing } = sound;
+    const held: (number | undefined)[] = [];
+    hearing.subscribe(() => {
+      const seconds = hearing.made()?.duration;
+      held.push(seconds && Math.round(seconds));
+    });
+    expect(hearing.made()?.duration).toBeUndefined();
+    await sound.ready;
+    expect(held).toEqual([2]);
+    sound.ask(deleted, "pointer");
+    await sound.run();
+    expect(held).toEqual([2, 1]);
+    expect((await sound.compare())?.audio.duration).toBe(2);
+    expect(hearing.made()?.duration).toBeCloseTo(1, 2);
+    sound.dispose();
+  });
+
   it("asks no more for what it could not make, what plays going on", async () => {
     const sound = soundOf("audio('a.wav')\n  .gain(-6)\n  .gain(0)");
     await sound.ready;

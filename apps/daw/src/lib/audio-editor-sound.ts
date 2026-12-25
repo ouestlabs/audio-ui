@@ -674,6 +674,8 @@ export interface Sound {
     /** What was asked last, which plays once it is made: what the buttons that ask for it show. */
     asked: () => HearingAsked;
     get: () => Hearing;
+    /** The sound as the script last made it, whatever plays: what a file saved holds. `null` until it is made. */
+    made: () => Audio | null;
     subscribe: (listener: () => void) => () => void;
   };
   /**
@@ -1727,10 +1729,8 @@ export function createSound({
           cues: cuesWarped(audio.cues, steps),
           gainLine: gainLineIn(steps),
         };
+    hear({ kind: "script" });
     show(rows ? rows.markers : markersOf(output, steps));
-    if (hearing.kind !== "script") {
-      hear({ kind: "script" });
-    }
     return scripted;
   };
   /** Makes the script as it is heard: up to the step shown. */
@@ -2418,6 +2418,7 @@ export function createSound({
     hearing: {
       asked: () => asking,
       get: () => hearing,
+      made: () => scripted,
       subscribe: (listener) => {
         hearingListeners.add(listener);
         return () => {

@@ -1915,7 +1915,7 @@ function useInspection(sound: Sound | null) {
 /** What the script makes, for an editor with no sound yet. */
 const SCRIPT_HEARD: Hearing = { kind: "script" };
 
-/** What the sound plays and shows, and what was asked last to: each tab's sound its own. */
+/** What the sound plays and shows, what was asked last to, and what its script made: each tab's sound its own. */
 function useHearing(sound: Sound | null) {
   const subscribe = sound?.hearing.subscribe ?? NO_CHANGE;
   const hearing = useSyncExternalStore<Hearing>(
@@ -1928,12 +1928,17 @@ function useHearing(sound: Sound | null) {
     () => sound?.hearing.asked() ?? "script",
     () => "script"
   );
-  return { asked, hearing };
+  const made = useSyncExternalStore(
+    subscribe,
+    () => sound?.hearing.made() ?? null,
+    () => null
+  );
+  return { asked, hearing, made };
 }
 
-/** What the editor plays and draws of its sound: what the script `made` last, or what is heard in its place. */
-function useHeard(sound: Sound | null, made: Audio | null) {
-  const { asked, hearing } = useHearing(sound);
+/** What the editor plays and draws of its sound: what the script made last, or what is heard in its place. */
+function useHeard(sound: Sound | null) {
+  const { asked, hearing, made } = useHearing(sound);
   const inspection = useInspection(sound);
   const scripted = hearing.kind === "script";
   return {
@@ -1943,6 +1948,7 @@ function useHeard(sound: Sound | null, made: Audio | null) {
     heard: scripted ? made : hearing.audio,
     /** While a step's settings are open, the sound before it, drawn and read in place of the sound; not while Before or a difference plays. */
     inspecting: scripted ? inspection : null,
+    made,
     /** What the status bar says of it, where nothing else is said. */
     status: differenceSaid(hearing),
   };
@@ -4770,21 +4776,25 @@ function useFileDrop(
   return { dropped, dropping, left, over };
 }
 
+/** What is wrong in the script of a sound since it was last made, as it is said under the code: `""` for nothing. */
+function problemSaid({ document, error }: Sound) {
+  const [wrong] = problemsOf(document, error());
+  return wrong
+    ? `Line ${document.text().slice(0, wrong.from).split("\n").length}: ${wrong.message}`
+    : "";
+}
+
 /**
- * A tab's sound, as its tab is shown: `onShown` is given it as it was last
- * made (`made`), at once, or `null`, then `onMade` once it is first made; a
- * file it could not keep for the next visit is given to `onUnkept`.
+ * A tab's sound, given to `onShown` as its tab is shown; a file it could not
+ * keep for the next visit is given to `onUnkept`.
  */
 function useTabSound(
   sound: Sound | null,
-  made: RefObject<WeakMap<Sound, Audio>>,
   {
-    onMade,
     onShown,
     onUnkept,
   }: {
-    onMade: (audio: Audio) => void;
-    onShown: (last: Audio | null) => void;
+    onShown: (sound: Sound) => void;
     onUnkept: (file: string) => void;
   }
 ) {
@@ -4792,30 +4802,14 @@ function useTabSound(
     if (!sound) {
       return;
     }
-    let gone = false;
-    const last = made.current.get(sound) ?? null;
-    onShown(last);
-    if (!last) {
-      sound.ready
-        .then((samples) => {
-          if (!gone && samples) {
-            made.current.set(sound, samples);
-            onMade(samples);
-          }
-        })
-        .catch(() => undefined);
-    }
-    const stop = sound.unkept.subscribe(() => {
+    onShown(sound);
+    return sound.unkept.subscribe(() => {
       const file = sound.unkept.get().at(-1);
       if (file) {
         onUnkept(file);
       }
     });
-    return () => {
-      gone = true;
-      stop();
-    };
-  }, [made, onMade, onShown, onUnkept, sound]);
+  }, [onShown, onUnkept, sound]);
 }
 
 /**
@@ -4940,8 +4934,6 @@ function useSoundTabs(
 export default function BlockAudioEditor() {
   const settings = useMemo(() => createAudioEditorSettings(), []);
   const loop = useMemo(() => createLoopStore(), []);
-  // The sound as the script last made it.
-  const [audio, setAudio] = useState<Audio | null>(null);
   // The list of edits, over what is selected on the waveform, through its commands as their keys.
   const commands = useMemo(() => createController<WaveformApi>(), []);
   const [selection, setSelection] = useState<readonly [number, number] | null>(
@@ -4983,10 +4975,8 @@ export default function BlockAudioEditor() {
     [settings]
   );
   // What plays and is drawn: the script's sound, or in its place the one before its edits or a step's difference alone.
-  const { before, difference, heard, inspecting, status } = useHeard(
-    sound,
-    audio
-  );
+  const { before, difference, heard, inspecting, made, status } =
+    useHeard(sound);
   const shown = useMemo(
     () => (heard && !lined ? withoutLine(heard) : heard),
     [heard, lined]
@@ -5038,24 +5028,16 @@ export default function BlockAudioEditor() {
   // A file dragged over the editor opens where it is let go: in the tab shown, or in a new one.
   const picture = useRef<HTMLDivElement>(null);
   const { dropped, dropping, left, over } = useFileDrop(picture, open);
-  // Each tab's sound as it was last made, shown at once when its tab is shown again; what was asked of the tab before let go.
-  const made = useRef(new WeakMap<Sound, Audio>());
-  const tabShown = useCallback(
-    (last: Audio | null) => {
-      setNotice(sound?.frozen && !last ? FROZEN : null);
-      setSelection(null);
-      setAudio(last);
-    },
-    [sound]
-  );
+  // A tab shown: what was said and selected in the one before is let go, what is wrong in its own script said.
+  const tabShown = useCallback((next: Sound) => {
+    setNotice(next.frozen && !next.hearing.made() ? FROZEN : null);
+    setSelection(null);
+    setProblem(problemSaid(next));
+  }, []);
   const unkept = useCallback((file: string) => {
     setNotice(`${file} could not be kept for the next visit`);
   }, []);
-  useTabSound(sound, made, {
-    onMade: setAudio,
-    onShown: tabShown,
-    onUnkept: unkept,
-  });
+  useTabSound(sound, { onShown: tabShown, onUnkept: unkept });
   // A link that carries a script opens it in the tab shown; what it opens that the page has not is said.
   const linked = useCallback((missing: readonly string[]) => {
     lacking.current = missing;
@@ -5078,15 +5060,8 @@ export default function BlockAudioEditor() {
         return;
       }
       setRuns((count) => count + 1);
-      const [wrong] = problemsOf(document, sound.error());
-      setProblem(
-        wrong
-          ? `Line ${text.slice(0, wrong.from).split("\n").length}: ${wrong.message}`
-          : ""
-      );
+      setProblem(problemSaid(sound));
       if (samples) {
-        made.current.set(sound, samples);
-        setAudio(samples);
         lacking.current = [];
         setNotice((said) => (said === UNMADE || said === FROZEN ? null : said));
       } else if (
@@ -5163,7 +5138,7 @@ export default function BlockAudioEditor() {
   const save = useCallback(
     async (chosen: AudioFileFormat) => {
       setFormat(chosen);
-      if (!audio) {
+      if (!made) {
         return;
       }
       const base = opened.name.replace(EXTENSION, "");
@@ -5171,8 +5146,8 @@ export default function BlockAudioEditor() {
       setNotice("Encoding…");
       try {
         const { file } = await exportSound(
-          audio.channels,
-          Math.round((audio.channels[0]?.length ?? 0) / audio.duration),
+          made.channels,
+          Math.round((made.channels[0]?.length ?? 0) / made.duration),
           { ...DEFAULT_EXPORT_SETTINGS, format: chosen }
         );
         downloadFile(file, name);
@@ -5181,7 +5156,7 @@ export default function BlockAudioEditor() {
         setNotice(`${name} could not be encoded`);
       }
     },
-    [audio, opened]
+    [made, opened]
   );
   const saveAs = useCallback(
     (chosen: AudioFileFormat) => {
@@ -5355,7 +5330,7 @@ export default function BlockAudioEditor() {
                   onBefore={toggleBefore}
                   onCode={toggleCode}
                   onSave={saveAs}
-                  saveable={audio !== null}
+                  saveable={made !== null}
                   sound={sound}
                 />
               ) : null
@@ -5390,7 +5365,7 @@ export default function BlockAudioEditor() {
           {sound ? (
             <BeforeToggle onToggle={toggleBefore} sound={sound} />
           ) : null}
-          <SaveMenu disabled={!audio} format={format} onSave={saveAs} />
+          <SaveMenu disabled={!made} format={format} onSave={saveAs} />
           {sound ? <CodeToggle onToggle={toggleCode} shown={code} /> : null}
         </div>
       </div>
