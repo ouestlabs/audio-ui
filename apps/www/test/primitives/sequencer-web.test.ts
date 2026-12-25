@@ -51,6 +51,16 @@ sequencerSuite("custom elements", async ({ options, velocityBars }) => {
     }>;
     options.onValueCommit(detail.value, { reason: detail.reason });
   });
+  for (const [name, told] of [
+    ["velocitychange", options.onVelocityChange],
+    ["velocitycommit", options.onVelocityCommitted],
+  ] as const) {
+    if (typeof told === "function") {
+      sequencer.addEventListener(name, (event) =>
+        told((event as CustomEvent).detail)
+      );
+    }
+  }
   await Promise.resolve();
   await Promise.resolve();
   return {

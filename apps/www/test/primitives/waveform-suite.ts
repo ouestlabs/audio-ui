@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createController } from "@ui-sdk/core";
 import { createSource } from "@/registry/primitives/primitive";
 import type { WaveformApi } from "@/registry/primitives/waveform/core.ts";
-import { key, mockRect, pointer } from "./helpers.ts";
+import { assist, assistEach, key, mockRect, pointer } from "./helpers.ts";
 
 /**
  * One suite for the waveform in every framework: it writes no markup of its
@@ -219,6 +219,35 @@ export function waveformSuite(framework: string, mount: MountWaveform) {
       await p.act(() => key(p.input, "ArrowRight"));
       expect(p.changes).toHaveLength(1);
       expect(styleOf(p.playhead)).toContain("--waveform-position: 0%");
+      p.unmount();
+    });
+
+    test("a value set by assistive technology is taken by each native input, and told once", async () => {
+      const p = await render(mount, {
+        region: { defaultValue: [20, 50], region: "loop" },
+      });
+      expect(
+        await assistEach(p, () => [
+          p.changes.length + p.regions.length,
+          p.commits.length + p.regionCommits.length,
+        ])
+      ).toEqual([]);
+      p.unmount();
+    });
+
+    test("a value set by assistive technology can be refused, and the input shows the one kept", async () => {
+      const p = await render(
+        mount,
+        {},
+        {
+          onValueChange: (_value: number, details: ChangeDetails) =>
+            details.cancel(),
+        }
+      );
+      await p.act(() => assist(p.input, 40));
+      expect(p.changes).toHaveLength(1);
+      expect(p.commits).toEqual([]);
+      expect(p.input.value).toBe("0");
       p.unmount();
     });
 

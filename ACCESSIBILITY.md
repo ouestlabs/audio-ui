@@ -23,11 +23,10 @@ The [`audio-ui` skill](skills/audio-ui) gives the same rules to coding agents.
 
 ## How it is checked
 
-The tests of the primitives run the same scenarios in the four frameworks on every pull request, and cover roles, names, values and keys. The checklist of a pull request asks to try a change to the interface with the keyboard. Neither replaces a person who uses a screen reader every day.
+The tests of the primitives run the same scenarios in the four frameworks on every pull request, and cover roles, names, values, keys and the values assistive technology sets. The checklist of a pull request asks to try a change to the interface with the keyboard. Neither replaces a person who uses a screen reader every day.
 
 ## Known limits
 
-- In React, a value set by a screen reader or by voice control is dropped on the timeline, the waveform, the plot and the velocities of the sequencer. The arrow keys work. Followed in [#1073](https://github.com/ouestlabs/audio-ui/issues/1073).
 - A waveform, a spectrum or a stereo field is a picture. Its handles and its position are read, the shape of the sound is not.
 - The components have no styles of their own for forced colors, such as the contrast themes of Windows.
 

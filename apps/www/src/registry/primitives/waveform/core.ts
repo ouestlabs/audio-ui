@@ -7,7 +7,6 @@ import {
   createSpans,
   createViewport,
   css,
-  definePrimitive,
   direct,
   dispatch,
   isFocusFromKeyboard,
@@ -22,6 +21,7 @@ import {
   type SpansDraft,
 } from "@ui-sdk/core";
 import { clamp } from "@ui-sdk/core/number";
+import { definePrimitive } from "../assistive-inputs";
 import {
   moveRange,
   normalizeRange,

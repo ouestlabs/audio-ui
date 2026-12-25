@@ -1,7 +1,6 @@
 import {
   bindDrag,
   css,
-  definePrimitive,
   dispatch,
   type PointerSample,
   type PrimitiveInstance,
@@ -16,6 +15,7 @@ import {
   valueAt,
 } from "@ui-sdk/core/number";
 import { adaptiveSamples } from "../adaptive-samples";
+import { definePrimitive } from "../assistive-inputs";
 
 /** What a gesture hears, from the press that started it to its release. */
 interface GestureHandlers<Data> {
