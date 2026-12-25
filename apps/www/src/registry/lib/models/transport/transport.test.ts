@@ -134,7 +134,11 @@ describe("Transport, its position", () => {
     const t = createTransport({ clock: () => now });
     t.countIn(1);
     const asked: boolean[] = [];
-    const stop = t.subscribe(() => asked.push(t.hold(0.05)));
+    const stop = t.subscribe(() => {
+      if (!t.state().counting) {
+        asked.push(t.hold(0.05));
+      }
+    });
     t.play({}, { countIn: true });
     now = 2;
     jest.advanceTimersByTime(2000);
@@ -338,6 +342,7 @@ describe("Transport, its run", () => {
     bar: 4,
     beat: 1,
     beats: 4,
+    origin: {},
     seconds: 2,
     start: 0,
     timer: setTimeout(() => undefined, 0),
@@ -515,6 +520,63 @@ describe("Transport, its count-in", () => {
     later(0.5, 0.5);
     expect(t.beat()).toBeCloseTo(6.998, 6);
     t.stop();
+    jest.useRealTimers();
+  });
+
+  it("waits where it begins for what clicks it to be heard, and plays on the beat it counts", () => {
+    const { later, transport: t } = counted();
+    t.countIn(1);
+    // The first time for the audio to be ready, then for the time the speakers take.
+    const stop = t.subscribe(() => t.hold(1));
+    t.play({}, { countIn: true });
+    stop();
+    later(0.3);
+    expect(t.countdown()?.left).toBe(3);
+    expect(t.hold(0.25)).toBe(true);
+    expect(t.held()).toBeCloseTo(0.25, 9);
+    later(0.75);
+    expect(t.held()).toBe(0);
+    expect(t.countdown()?.left).toBeCloseTo(2, 9);
+    // It counts: it waits no more.
+    expect(t.hold(0.25)).toBe(false);
+    later(0.99);
+    expect(t.state()).toMatchObject({ counting: true, playing: false });
+    later(0.26);
+    expect(t.state()).toMatchObject({ counting: false, playing: true });
+    expect(t.beat()).toBeCloseTo(6.5, 9);
+    t.stop();
+    jest.useRealTimers();
+  });
+
+  it("counts on through a seek, on its beat, whatever listens asks", () => {
+    const { later, transport: t } = counted();
+    t.countIn(1);
+    t.play({}, { countIn: true });
+    const asked: boolean[] = [];
+    const stop = t.subscribe(() => asked.push(t.hold(0.25)));
+    later(0.5);
+    t.seek(12);
+    expect(asked).not.toContain(true);
+    expect(t.countdown()?.left).toBeCloseTo(2, 9);
+    stop();
+    later(1.5);
+    expect(t.beat()).toBeCloseTo(13, 9);
+    t.stop();
+    jest.useRealTimers();
+  });
+
+  it("stops while it waits, playing nothing", () => {
+    const { later, transport: t } = counted();
+    t.countIn(1);
+    const stop = t.subscribe(() => t.hold(1));
+    t.play({}, { countIn: true });
+    stop();
+    later(0.5);
+    t.stop();
+    expect(t.held()).toBe(0);
+    later(5);
+    expect(t.state()).toMatchObject({ counting: false, playing: false });
+    expect(t.beat()).toBe(6);
     jest.useRealTimers();
   });
 

@@ -4653,7 +4653,7 @@
       {
         "kind": "interface",
         "name": "CountingIn",
-        "summary": "A count-in as the transport holds it while it goes on: what it counts, when it began and how long it lasts, on the clock, and the timer that plays at its end."
+        "summary": "A count-in as the transport holds it while it goes on: what it counts, who asked it, when it begins and how long it lasts, on the clock, and the timer that plays at its end."
       },
       {
         "kind": "type",

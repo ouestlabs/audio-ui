@@ -32,6 +32,10 @@ _Avoid_: component (when the headless building block is meant), widget
 What a person, a host and an agent act on, with no view: a Parameter, a Trigger, a Transport, a Sequence, the arrangement's tracks and clips. Each has an id and a label, reports each change and each Commit as a `ModelChange` that says who made it, and shows an agent the actions it takes. A binding for each framework (`@/lib/models/react`, `vue`, `svelte`, `web`) gives a Primitive the props of a model; any number of views can show one model, and an agent reaches it shown or not. Installed from the registry as `models-<module>`, beside the engine.
 _Avoid_: store, state (a model holds state and its rules), view model
 
+**State machine**:
+What something is doing, as one value, when only some combinations of its facts make sense: a union told apart by `kind`, each state holding only what it has (`TransportRun`, `ClipDrag`), or of plain names when none holds anything. Its owner keeps it in one variable and reads from it every flag it shows (`state().playing`). A move that only decides the next state is a pure function beside the type, tested on its own (`runOnPlay`); one that plays, draws or waits is its owner's.
+_Avoid_: a boolean for each fact, status, mode
+
 **Element**:
 A styled registry wrapper over a primitive, copied into user projects via the registry. Adds appearance only, never behavior.
 _Avoid_: styled component, wrapper

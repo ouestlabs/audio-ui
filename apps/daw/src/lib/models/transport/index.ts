@@ -51,11 +51,12 @@ export interface Countdown {
 /** The lengths a count-in has, in bars. */
 export const COUNT_IN_BARS = [1, 2, 4] as const;
 
-/** A count-in as the transport holds it while it goes on: what it counts, when it began and how long it lasts, on the clock, and the timer that plays at its end. */
+/** A count-in as the transport holds it while it goes on: what it counts, who asked it, when it begins and how long it lasts, on the clock, and the timer that plays at its end. */
 export interface CountingIn {
   bar: number;
   beat: number;
   beats: number;
+  origin: ChangeOrigin;
   seconds: number;
   start: number;
   timer: ReturnType<typeof setTimeout>;
@@ -137,15 +138,16 @@ export interface Transport {
   countdown: () => Countdown | undefined;
   /** Switches the count-in a recording plays first: `true` or `false`, a length in bars (1, 2 or 4) that switches it on, or the other way round with nothing. */
   countIn: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
-  /** How long a play still waits where it begins, in seconds: 0 once it goes. */
+  /** How long a play, or the count-in before it, still waits where it begins, in seconds: 0 once it goes. */
   held: () => number;
   /**
    * Makes a play wait where it begins, `seconds` from now, and says whether it
    * does: what plays it asks this for the time its sound takes to be heard, so
-   * it is heard from its first moment, the position leaving with it. Asked as
-   * the play begins, or begins again where it is moved to, by what listens to
-   * it, and again while it still waits. One on its way is not held, nor one
-   * after a count-in, which gave its beat.
+   * it is heard from its first moment, the position leaving with it. A
+   * count-in waits the same way before its first beat. Asked as either begins,
+   * or as a play begins again where it is moved to, by what listens to it, and
+   * again while it still waits. One on its way is not held, nor a play after a
+   * count-in, which gave its beat.
    */
   hold: (seconds: number) => boolean;
   readonly id: string;
@@ -312,16 +314,27 @@ export function createTransport(
     return end !== undefined && anchor.beat < end ? Math.min(gone, end) : gone;
   };
   const beat = () => beatAt(clock());
-  /** Whether a play is beginning: while its listeners hear of it, who may have it wait. */
+  /** Whether a play or a count-in is beginning: while its listeners hear of it, who may have it wait. */
   let beginning = false;
-  const held = () =>
-    run.kind === "playing" ? Math.max(0, anchor.time - clock()) : 0;
-  const hold = (seconds: number) => {
-    const holds = run.kind === "playing" && (beginning || held() > 0);
-    if (holds) {
-      anchor = { ...anchor, time: clock() + seconds };
+  const held = () => {
+    if (run.kind === "stopped") {
+      return 0;
     }
-    return holds;
+    const begins = run.kind === "counting" ? run.count.start : anchor.time;
+    return Math.max(0, begins - clock());
+  };
+  const hold = (seconds: number) => {
+    if (run.kind === "stopped" || !(beginning || held() > 0)) {
+      return false;
+    }
+    const time = clock() + seconds;
+    if (run.kind === "counting") {
+      clearTimeout(run.count.timer);
+      run = { ...run, count: countAt(time, run.count) };
+    } else {
+      anchor = { ...anchor, time };
+    }
+    return true;
   };
   /** Anchored where it is, at `now`: what changes from here on starts from it, a play that waits still waiting. */
   const anchorAt = (at: number, now = clock()) => {
@@ -394,7 +407,7 @@ export function createTransport(
     }
   };
 
-  /** Tells of a play that begins, or begins again elsewhere. */
+  /** Tells of a play or a count-in that begins, or of a play that begins again elsewhere. */
   const begin = (origin: ChangeOrigin, reason: string) => {
     beginning = true;
     emit(origin, reason);
@@ -412,16 +425,25 @@ export function createTransport(
   });
 
   /** The count-in ended: it plays from the moment it was due, a page's timer coming late or not. */
-  const counted = (origin: ChangeOrigin) => {
+  const counted = () => {
     if (run.kind !== "counting") {
       return;
     }
     const { count } = run;
     anchor = { beat: anchor.beat, time: count.start + count.seconds };
     run = runOnCounted(run);
-    emit(origin, "play");
+    emit(count.origin, "play");
   };
-  /** The count-in to count before playing from `from`: its bars of the signature and at the tempo there, its timer playing at its end. */
+  /** A count-in that begins at `start` on the clock, its timer playing at its end. */
+  const countAt = (
+    start: number,
+    count: Omit<CountingIn, "start" | "timer">
+  ): CountingIn => ({
+    ...count,
+    start,
+    timer: setTimeout(counted, (start - clock() + count.seconds) * 1000),
+  });
+  /** The count-in to count before playing from `from`: its bars of the signature and at the tempo there. */
   const countFrom = (from: number, origin: ChangeOrigin): CountingIn => {
     const signatures = meter?.get().signatures ?? [];
     const section = sectionsOf(signatures[0] ?? signature, signatures).findLast(
@@ -436,14 +458,7 @@ export function createTransport(
       secondsAt(from + beats * length, at, tempi) - secondsAt(from, at, tempi);
     const start = clock();
     anchor = { beat: from, time: start };
-    return {
-      bar,
-      beat: length,
-      beats,
-      seconds,
-      start,
-      timer: setTimeout(() => counted(origin), seconds * 1000),
-    };
+    return countAt(start, { bar, beat: length, beats, origin, seconds });
   };
 
   const play = (
@@ -468,7 +483,7 @@ export function createTransport(
       // Endless now, it has no end to stop at.
       watchEnd();
     } else if (run.kind === "counting") {
-      emit(origin, "countIn");
+      begin(origin, "countIn");
     } else {
       anchor = { beat: from, time: clock() };
       begin(origin, "play");
@@ -518,9 +533,10 @@ export function createTransport(
       bar: count.bar,
       beat: count.beat,
       beats: count.beats,
-      left: Math.max(
-        0,
-        count.beats * (1 - (clock() - count.start) / count.seconds)
+      // All of them while it still waits to begin.
+      left: Math.min(
+        count.beats,
+        Math.max(0, count.beats * (1 - (clock() - count.start) / count.seconds))
       ),
     };
   };
@@ -559,7 +575,12 @@ export function createTransport(
       marker = to;
     }
     anchor = { beat: to, time: clock() };
-    begin(origin, "seek");
+    if (run.kind === "counting") {
+      // The count goes on, on its beat.
+      emit(origin, "seek");
+    } else {
+      begin(origin, "seek");
+    }
     return where();
   };
 
