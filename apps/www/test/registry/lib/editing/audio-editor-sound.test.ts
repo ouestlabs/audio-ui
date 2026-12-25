@@ -823,9 +823,9 @@ describe("a take from the microphone", () => {
 
   it("refused, says why, and can be asked for again", async () => {
     const { sound } = await opened();
-    const refused = expect(sound.record()).rejects.toThrow("Not allowed");
+    const refused = sound.record().catch(String);
     asked[0]?.refuse();
-    await refused;
+    expect(await refused).toBe("Error: Not allowed");
     const started = sound.record();
     asked[1]?.give();
     await started;
@@ -839,12 +839,12 @@ describe("a take from the microphone", () => {
       resume: () => Promise.reject(new Error("Closed")),
     });
     const { sound: bare } = await opened({ ...page, audioWorklet: undefined });
-    const refused = [
-      expect(silent.record()).rejects.toThrow("Closed"),
-      expect(bare.record()).rejects.toThrow("it has no audio worklets"),
-    ];
+    const refused = [silent, bare].map((each) => each.record().catch(String));
     expect(await given()).toBe(0);
-    await Promise.all(refused);
+    expect(await Promise.all(refused)).toEqual([
+      "Error: Closed",
+      "Error: This page cannot record: it has no audio worklets.",
+    ]);
     silent.dispose();
     bare.dispose();
   });
