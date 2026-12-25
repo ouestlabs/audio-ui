@@ -464,6 +464,11 @@
         "summary": "The next value a setting can take after `value`, up (`1`) or down (`-1`), as an arrow key moves it: the end of its range past the last."
       },
       {
+        "kind": "function",
+        "name": "parseValue",
+        "summary": "The value a person types for a setting, as `formatValue` writes it or nearly (`−4.5dB`, `-4,5`, `1.2k`, `1.2 kHz`), in its range and on its step: `undefined` for text that names none."
+      },
+      {
         "kind": "const",
         "name": "valuesText",
         "summary": "An edit's values as its row says them, each with its unit, parted by commas."

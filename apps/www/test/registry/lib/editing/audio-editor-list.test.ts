@@ -15,6 +15,7 @@ import {
   LISTED_EDITS,
   listedEdit,
   listedEditOf,
+  parseValue,
   placeOf,
   pressedValues,
   readListedCall,
@@ -252,6 +253,56 @@ describe("a value dragged along a row", () => {
     }
     expect(settings).toBeGreaterThan(50);
     expect(stalled).toEqual([]);
+  });
+
+  it("reads a value typed, in its range and on its step", () => {
+    const [freq] = edit("highpass").settings;
+    const [gain] = edit("gain").settings;
+    if (!(freq && gain)) {
+      throw new Error("No settings");
+    }
+    for (const [text, value] of [
+      ["−4.5dB", -4.5],
+      ["-4,5 db", -4.5],
+      ["-4.46", -4.5],
+      ["20", 12],
+      ["-100", -36],
+      ["", undefined],
+      ["loud", undefined],
+      ["3 Hz", undefined],
+    ] as const) {
+      expect([text, parseValue(gain, text)]).toEqual([text, value]);
+    }
+    for (const [text, value] of [
+      ["440", 440],
+      ["1.2k", 1200],
+      ["1,2 kHz", 1200],
+      ["1,200", 1200],
+      ["8khz", 8000],
+      ["5", 20],
+    ] as const) {
+      expect([text, parseValue(freq, text)]).toEqual([text, value]);
+    }
+  });
+
+  it("reads back the text it writes for every setting's default and ends", () => {
+    for (const { name, settings } of LISTED_EDITS) {
+      for (const setting of settings) {
+        const { choices, default: from, max, min } = setting;
+        if (choices) {
+          continue;
+        }
+        for (const value of [from, max, min]) {
+          const text = formatValue(value as number, setting);
+          const read = parseValue(setting, text) as number;
+          expect([name, setting.name, formatValue(read, setting)]).toEqual([
+            name,
+            setting.name,
+            text,
+          ]);
+        }
+      }
+    }
   });
 
   it("puts an infinite value at its end", () => {

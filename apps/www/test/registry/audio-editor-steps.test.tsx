@@ -7,7 +7,7 @@ import {
   spyOn,
   test,
 } from "bun:test";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { matchesShortcut } from "@ui-sdk/core";
 import { act } from "react";
 import { ScriptSound } from "@/engine/sound";
@@ -345,6 +345,45 @@ describe("a setting of a step", () => {
     expect(
       (await pressed("Azimuth", [["ArrowLeft", { shiftKey: true }]])).at(-1)
     ).toBe(".azimuth(1.6)");
+  });
+
+  test("typed, takes the value written, and opens on its own", async () => {
+    const editor = await edited(
+      "audio('chime.wav')\n  .gain(-3)\n  .highpass(80)\n  .azimuth(2)"
+    );
+    /** Types `text` in the setting of the step `name`: what it opened on, and what the step reads then. */
+    const typed = async (name: string, text: string) => {
+      await editor.click(editor.pill(name));
+      const popup = editor.popup() as HTMLElement;
+      act(() =>
+        popup.querySelector<HTMLElement>('input[type="range"]')?.focus()
+      );
+      await editor.press("Enter");
+      const input = popup.querySelector<HTMLInputElement>(
+        '[data-part="slider-field-input"]'
+      ) as HTMLInputElement;
+      const opened = input.value;
+      fireEvent.change(input, { target: { value: text } });
+      await editor.press("Enter");
+      const call = editor.open();
+      await editor.press("Escape");
+      await editor.press("Escape");
+      return [opened, call];
+    };
+    expect(await typed("Gain", "-6")).toEqual(["−3dB", ".gain(-6)"]);
+    await editor.press("z", MOD);
+    expect(editor.names()[0]).toBe("Gain −3dB");
+    expect(await typed("Gain", "loud")).toEqual(["−3dB", ".gain(-3)"]);
+    expect(await typed("Highpass", "1.2k")).toEqual([
+      "80Hz",
+      ".highpass(1200, 2)",
+    ]);
+    expect(await typed("Highpass", "100 Hz")).toEqual([
+      "1.2kHz",
+      ".highpass(100, 2)",
+    ]);
+    // At the slider's own place, finer than it holds.
+    expect(await typed("Azimuth", "1.999")).toEqual(["2ms", ".azimuth(1.999)"]);
   });
 
   test("given up, the sound is made again as it was; of a step not heard, it is not", async () => {
