@@ -1786,10 +1786,10 @@ export function settingsChange(
 }
 
 /** The steps of a chain as its pills show them, its marks left to the markers' strip: each by its place among the chain's steps, with what its pill says, and the name of the group it is in. */
-export function pillsOf({
+export function pillsOf<Step extends SoundStep>({
   groups,
   steps,
-}: Pick<SoundChain, "groups" | "steps">) {
+}: Pick<SoundChain, "groups"> & { steps: readonly Step[] }) {
   return steps.flatMap((step, index) =>
     step.call.name === "mark"
       ? []

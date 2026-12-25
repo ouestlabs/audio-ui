@@ -2243,6 +2243,11 @@
       },
       {
         "kind": "interface",
+        "name": "ScriptStep",
+        "summary": "A step of the chain edited, and what tells it from the others."
+      },
+      {
+        "kind": "interface",
         "name": "StepOrigin",
         "summary": "Who asks for a step and why, and what the step is called."
       },

@@ -24,11 +24,11 @@ document.group(0, 1, "Shape"); // a comment with its name over them, they set in
 document.history.undo(); // the text before the last step
 ```
 
-- `steps()` are the steps of the sound edited, those turned off among them, each with where it stands and where its arguments do. `read()` gives the whole script, or why it does not read and where it stops (`at`).
+- `steps()` are the steps of the sound edited, those turned off among them, each with where it stands and where its arguments do, and its `id`: the same for as long as the step is there, wherever it moves and whatever it is set to, a new one for a step added or brought back. `read()` gives the whole script, or why it does not read and where it stops (`at`).
 - An argument is set where it stands: `setArgument(0, [1, "d"], 2)` sets the `d` of the second argument's object, and adds it there when the object has none; the next argument is added as a whole value.
 - A call added goes at the end of the chain edited, before a closing `save()` or `play()`, a line of its own; `addGroup` adds several under a name. The sound edited is the last, until `edit` names another.
 - Each change is one step of `history`, named by what it did (`get().name`: "Add gain", "Turn off reverse"). Given a `selection` (what is selected on the page), each step keeps what was selected when it was taken, which undo gives back, and what was selected when it was undone, which redo gives back. The selection stays out of the script.
-- `type` is the text as typed in a code editor: keys join one step until typing pauses. Between `begin` and `end`, as a slider is dragged, its changes are one step; `cancel` gives the gesture up and leaves none.
+- `type` is the text as typed in a code editor: keys join one step until typing pauses. Between `begin` and `end`, as a slider is dragged, its changes are one step, none where the script is back as it was; `cancel` gives the gesture up and leaves none.
 - `write` puts a whole text, and refuses one that does not read; `change` makes text changes (`{ from, to, insert }`) as one step.
 - `show(step)` hears the sound up to a step of the chain edited, -1 for the sound alone, `null` for all of it: `heard()` is the script with the chain cut after it, a closing `save()` or `play()` kept, and `unheard()` where the steps after it stand. A call added then goes after it, and is heard; a step taken away or moved keeps each of the others heard or not. It is no step of the history, but undo and redo give it back with the text.
 - `problemsOf(document, error)` says what is wrong, where it stands: where the script stops reading, else the steps an engine's error names. `writeChain(chain)` writes a chain read back, its steps that run, as a script of its own.

@@ -198,11 +198,11 @@ import {
   decodeAudioChannels,
   downloadFile,
 } from "@/engine/files";
-import { type SoundStep, soundCalls } from "@/engine/sound";
+import { soundCalls } from "@/engine/sound";
 import { pageAgent } from "@/models/agent";
 import type { Parameter } from "@/models/parameter";
 import { positionOf } from "@/models/player";
-import { useChoice } from "@/models/react";
+import { useChoice, useHold } from "@/models/react";
 import { bindPageKeys, transportShortcuts } from "@/models/transport/keys";
 import { ChoiceField } from "@/registry/bases/audio-ui/elements/choice-field";
 import { SelectField } from "@/registry/bases/audio-ui/elements/select-field";
@@ -296,7 +296,10 @@ import {
   DEFAULT_EXPORT_SETTINGS,
   exportSound,
 } from "@/registry/lib/editing/audio-export";
-import { problemsOf } from "@/registry/lib/editing/script-document";
+import {
+  problemsOf,
+  type ScriptStep,
+} from "@/registry/lib/editing/script-document";
 import type { ScriptEditor } from "@/registry/lib/editing/script-editor";
 import { startSortableDrag } from "@/registry/lib/sortable-drag";
 import { cn } from "@/registry/lib/utils";
@@ -788,16 +791,13 @@ const PLACES = 1000;
 /** A setting of a step: a slider field along its range, or its name and its choices, one pressed. */
 function SettingControl({
   index,
-  onCommit,
-  onMove,
+  onSet,
   setting,
   value,
 }: {
   index: number;
-  /** The setting is set, one step of undo; with no value, the drag that moved it ends. */
-  onCommit: (index: number, value?: number | string) => void;
-  /** The setting moves, as its slider is dragged. */
-  onMove: (index: number, value: number | string) => void;
+  /** The setting takes a value: each one, as its slider is dragged. */
+  onSet: (index: number, value: number | string) => void;
   setting: EditSetting;
   value: number | string;
 }) {
@@ -816,16 +816,15 @@ function SettingControl({
     (picked: string) => {
       const choice = choices?.find((each) => String(each) === picked);
       if (choice !== undefined) {
-        onCommit(index, choice);
+        onSet(index, choice);
       }
     },
-    [choices, index, onCommit]
+    [choices, index, onSet]
   );
   const slide = useCallback(
-    (place: number) => onMove(index, valueAt(setting, place / PLACES)),
-    [index, onMove, setting]
+    (place: number) => onSet(index, valueAt(setting, place / PLACES)),
+    [index, onSet, setting]
   );
-  const settle = useCallback(() => onCommit(index), [index, onCommit]);
   // What the field says, as the setting's value reads: its place along it is no value.
   const readout = useCallback(
     (place: number) => formatValue(valueAt(setting, place / PLACES), setting),
@@ -845,7 +844,6 @@ function SettingControl({
         max={PLACES}
         min={0}
         onValueChange={slide}
-        onValueCommit={settle}
         // A range across 0, a gain's or a shift's, fills from 0 either way.
         origin={
           min < 0 && max > 0
@@ -894,10 +892,8 @@ function StepSettings({
   onBypass,
   onDifference,
   onHear,
-  refused,
   onRemove,
   onSet,
-  onSetting,
   step,
   text,
 }: {
@@ -909,38 +905,37 @@ function StepSettings({
   /** Whether the sound is heard up to it, the marker of the steps heard right after it; `null` for the last step, which all of it is heard up to. */
   heardTo: boolean | null;
   onBypass: () => void;
-  /** Plays what it changes alone, or the sound again. */
-  onDifference: (on: boolean) => void;
+  /** Plays what it changes alone, or the sound again: why it could not, or `""`. */
+  onDifference: (on: boolean) => Promise<string>;
   /** Hears the sound up to it, or all of it again where it is. */
   onHear: () => void;
-  /** Why what it changes could not play alone, the last time it was asked: `""` for none. */
-  refused: string;
   onRemove: () => void;
-  /** A setting moves, as a slider is dragged. */
+  /** Its settings take these values. */
   onSet: (values: readonly (number | string)[]) => void;
-  /** A setting is set, at the end of a drag or by a press. */
-  onSetting: (values?: readonly (number | string)[]) => void;
-  step: SoundStep;
+  step: ScriptStep;
   /** The script, whose text the step's call is read from. */
   text: string;
 }) {
   const { edit, values } = face;
   const settings = edit?.settings;
-  const valuesWith = useCallback(
+  const set = useCallback(
     (index: number, value: number | string) =>
-      (settings ?? []).map((setting, at) =>
-        at === index ? value : (values[at] ?? setting.default)
+      onSet(
+        (settings ?? []).map((setting, at) =>
+          at === index ? value : (values[at] ?? setting.default)
+        )
       ),
-    [settings, values]
+    [onSet, settings, values]
   );
-  const move = useCallback(
-    (index: number, value: number | string) => onSet(valuesWith(index, value)),
-    [onSet, valuesWith]
-  );
-  const commit = useCallback(
-    (index: number, value?: number | string) =>
-      onSetting(value === undefined ? undefined : valuesWith(index, value)),
-    [onSetting, valuesWith]
+  // Why what it changes could not play alone, the last time it was asked while its settings are open.
+  const [refused, setRefused] = useState("");
+  const difference = useCallback(
+    (on: boolean) => {
+      onDifference(on)
+        .then(setRefused)
+        .catch(() => undefined);
+    },
+    [onDifference]
   );
   return (
     <div className="flex flex-col gap-3">
@@ -962,8 +957,7 @@ function StepSettings({
         <SettingControl
           index={index}
           key={setting.name}
-          onCommit={commit}
-          onMove={move}
+          onSet={set}
           setting={setting}
           value={values[index] ?? setting.default}
         />
@@ -978,7 +972,7 @@ function StepSettings({
       <SwitchField
         checked={differenceOn}
         label="Difference alone"
-        onCheckedChange={onDifference}
+        onCheckedChange={difference}
       />
       {refused ? (
         <p className="text-muted-foreground text-xs" role="status">
@@ -1008,14 +1002,14 @@ interface Pill {
   group: string | null;
   /** Its place among the chain's steps, the script's. */
   index: number;
-  step: SoundStep;
+  step: ScriptStep;
 }
 
 /** What a pill's row does with a pill, by its place along the row. */
 interface PillActions {
   bypass: (place: number) => void;
-  /** Plays what the pill's step changes alone, or the sound again. */
-  difference: (place: number, on: boolean) => void;
+  /** Plays what the pill's step changes alone, or the sound again: why it could not, or `""`. */
+  difference: (place: number, on: boolean) => Promise<string>;
   drag: (place: number, event: PointerEvent<HTMLButtonElement>) => void;
   /** Hears the sound up to the pill, or all of it again where it is heard up to it. */
   hear: (place: number) => void;
@@ -1024,7 +1018,6 @@ interface PillActions {
   point: (index: number | null, place?: number) => void;
   remove: (place: number, keyed: boolean) => void;
   set: (place: number, values: readonly (number | string)[]) => void;
-  setting: (place: number, values?: readonly (number | string)[]) => void;
 }
 
 /** A step's pill: its name and what it is set to, dimmed while it is turned off; pressed, its settings. */
@@ -1037,7 +1030,6 @@ function StepPill({
   open,
   pill,
   place,
-  refused,
   text,
 }: {
   actions: PillActions;
@@ -1050,26 +1042,14 @@ function StepPill({
   /** Whether the sound is heard up to it, the marker right after it; `null` for the last. */
   heardTo: boolean | null;
   open: boolean;
-  /** Why what it changes could not play alone: `""` for none. */
-  refused: string;
   pill: Pill;
   place: number;
   text: string;
 }) {
   const { face, index, step } = pill;
   const Icon = stepGlyph(pill);
-  const {
-    bypass,
-    difference,
-    drag,
-    hear,
-    key,
-    openAt,
-    point,
-    remove,
-    set,
-    setting,
-  } = actions;
+  const { bypass, difference, drag, hear, key, openAt, point, remove, set } =
+    actions;
   const onKey = useCallback(
     (event: KeyEvent<HTMLButtonElement>) => key(place, event),
     [key, place]
@@ -1095,10 +1075,6 @@ function StepPill({
   const onSet = useCallback(
     (values: readonly (number | string)[]) => set(place, values),
     [place, set]
-  );
-  const onSetting = useCallback(
-    (values?: readonly (number | string)[]) => setting(place, values),
-    [place, setting]
   );
   return (
     <Popover onOpenChange={onOpen} open={open}>
@@ -1147,8 +1123,6 @@ function StepPill({
           onHear={onHear}
           onRemove={onRemove}
           onSet={onSet}
-          onSetting={onSetting}
-          refused={refused}
           step={step}
           text={text}
         />
@@ -1447,10 +1421,6 @@ function ChainRow({
   sound: Sound;
 }) {
   const { document: script } = sound;
-  /** Why the difference of a step could not play alone, the last time it was asked. */
-  const [refused, setRefused] = useState<{ index: number; why: string } | null>(
-    null
-  );
   const steps = useSyncExternalStore(
     script.subscribe,
     script.steps,
@@ -1472,8 +1442,13 @@ function ChainRow({
   const row = useRef<HTMLDivElement>(null);
   const label = useId();
   const ghost = useRef<HTMLDivElement>(null);
-  const dragged = useRef<boolean>(false);
-  const [open, setOpen] = useState<number | null>(null);
+  // The step whose settings are open is the one the sound inspects: the sound before it drawn, its marks over it, followed as the script changes.
+  const { inspect, inspection } = sound;
+  const open = useSyncExternalStore(
+    inspection.subscribe,
+    inspection.step,
+    inspection.step
+  );
   const [active, setActive] = useState(0);
   const [said, setSaid] = useState("");
   const [lifted, setLifted] = useState<{
@@ -1505,7 +1480,7 @@ function ChainRow({
       if (!pill) {
         return;
       }
-      setOpen(null);
+      inspect(null);
       script.remove(pill.index, {
         name: `Remove ${pill.face.label}`,
         source: keyed ? "keyboard" : "pointer",
@@ -1515,7 +1490,7 @@ function ChainRow({
         focusAt(place - 1);
       }
     },
-    [focusAt, pills, script]
+    [focusAt, inspect, pills, script]
   );
   const bypass = useCallback(
     (place: number) => {
@@ -1556,20 +1531,19 @@ function ChainRow({
       if (!(pill && target) || place === to) {
         return;
       }
-      setOpen(null);
+      inspect(null);
       script.move(pill.index, target.index, {
         name: `Move ${pill.face.label}`,
         source: keyed ? "keyboard" : "pointer",
       });
       setSaid(`${pill.face.label} moved to ${to + 1} of ${pills.length}.`);
-      if (keyed) {
-        setActive(to);
-        focusAt(to);
-      }
+      // The keys go with it: the next one is for the step moved.
+      setActive(to);
+      focusAt(to);
     },
-    [focusAt, pills, script]
+    [focusAt, inspect, pills, script]
   );
-  // A setting moved as a slider is dragged is one step, at its end.
+  const oneStep = useHold(script);
   const set = useCallback(
     (place: number, values: readonly (number | string)[]) => {
       const pill = pills[place];
@@ -1577,21 +1551,14 @@ function ChainRow({
       if (!(pill && now)) {
         return;
       }
-      script.begin({ reason: "drag", source: "pointer" });
-      script.change([settingsChange(now, script.text(), values)], {
-        name: `Set ${pill.face.label}`,
-      });
+      oneStep(() =>
+        script.change([settingsChange(now, script.text(), values)], {
+          name: `Set ${pill.face.label}`,
+          source: "pointer",
+        })
+      );
     },
-    [pills, script]
-  );
-  const setting = useCallback(
-    (place: number, values?: readonly (number | string)[]) => {
-      if (values) {
-        set(place, values);
-      }
-      script.end();
-    },
-    [script, set]
+    [oneStep, pills, script]
   );
   /** Where the marker is dragged over, the pills heard or not as it goes: `null` at rest. */
   const [preview, setPreview] = useState<number | null>(null);
@@ -1644,7 +1611,6 @@ function ChainRow({
         return;
       }
       const { clientX, clientY } = event;
-      dragged.current = false;
       startSortableDrag({
         axis: "x",
         event: event.nativeEvent,
@@ -1661,7 +1627,7 @@ function ChainRow({
             }
           }),
         onLift: () => {
-          dragged.current = true;
+          inspect(null);
           setLifted({
             Icon: stepGlyph(pill),
             label: pill.face.label,
@@ -1672,21 +1638,9 @@ function ChainRow({
         scroller: row.current,
       });
     },
-    [move, pills, pillsHere]
+    [inspect, move, pills, pillsHere]
   );
-  // The step whose settings are open is inspected: the sound before it drawn, its marks over it.
-  useEffect(() => {
-    sound.inspect(open);
-  }, [open, sound]);
-  useEffect(() => () => sound.inspect(null), [sound]);
-  const openAt = useCallback((index: number | null) => {
-    // A drag ends with no settings opened.
-    if (index !== null && dragged.current) {
-      dragged.current = false;
-      return;
-    }
-    setOpen(index);
-  }, []);
+  useEffect(() => () => inspect(null), [inspect]);
   const point = useCallback(
     (index: number | null, place?: number) => {
       if (place !== undefined) {
@@ -1708,15 +1662,8 @@ function ChainRow({
     [pills, script]
   );
   const difference = useCallback(
-    (place: number, on: boolean) => {
-      const pill = pills[place];
-      if (!pill) {
-        return;
-      }
-      onDifference(on ? pill.index : null)
-        .then((why) => setRefused(why ? { index: pill.index, why } : null))
-        .catch(() => undefined);
-    },
+    (place: number, on: boolean) =>
+      onDifference(on ? (pills[place]?.index ?? null) : null),
     [onDifference, pills]
   );
   const actions = useMemo<PillActions>(
@@ -1726,13 +1673,12 @@ function ChainRow({
       drag,
       hear,
       key,
-      openAt,
+      openAt: inspect,
       point,
       remove,
       set,
-      setting,
     }),
-    [bypass, difference, drag, hear, key, openAt, point, remove, set, setting]
+    [bypass, difference, drag, hear, inspect, key, point, remove, set]
   );
   // The row scrolls across with no bar: a wheel turned up or down scrolls it too, and an edge it runs past fades.
   const some = pills.length > 0;
@@ -1795,7 +1741,7 @@ function ChainRow({
         ref={row}
         role="toolbar"
       >
-        {runsOf(pills).map(({ group, places }) => {
+        {runsOf(pills).flatMap(({ group, places }) => {
           const items = places.map((place) => {
             const pill = pills[place] as Pill;
             return (
@@ -1805,11 +1751,10 @@ function ChainRow({
                 focusable={place === reached}
                 heard={place < seen}
                 heardTo={place === pills.length - 1 ? null : gap === place + 1}
-                key={pill.index}
+                key={pill.step.id}
                 open={open === pill.index}
                 pill={pill}
                 place={place}
-                refused={refused?.index === pill.index ? refused.why : ""}
                 text={text}
               />
             );
@@ -1821,7 +1766,7 @@ function ChainRow({
             <ButtonGroup
               aria-label={group}
               className="shrink-0"
-              key={`group ${places[0]}`}
+              key={`group ${pills[places[0] ?? 0]?.step.id}`}
             >
               {items}
             </ButtonGroup>
@@ -5076,8 +5021,8 @@ export default function BlockAudioEditor() {
         );
       }
     };
-    // What is heard: the script up to the step shown. A step shown elsewhere is made again, a change of a step not heard is not.
-    let last = document.heard();
+    // What is heard: the script up to the step shown, none while what plays follows a setting as it moves. A step shown elsewhere is made again, a change of a step not heard is not.
+    let last: string | null = document.heard();
     let queued = false;
     let typed: ReturnType<typeof setTimeout> | undefined;
     const settle = (typing: boolean) => {
@@ -5090,8 +5035,11 @@ export default function BlockAudioEditor() {
     // The changes of one gesture, a moved marker's step taken away and written again, are made once; the keys typed, a moment after typing stops.
     const stop = document.subscribe((change) => {
       clearTimeout(typed);
-      // A setting dragged is heard as it moves, then made once it pauses, as keys typed are.
+      // A setting dragged is heard as it moves, then made once it pauses, as keys typed are; given up, as it was before.
       if (change.type === "change" && change.gesture) {
+        if (document.heard() !== last) {
+          last = null;
+        }
         sound.follow();
       }
       if (

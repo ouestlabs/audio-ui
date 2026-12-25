@@ -299,6 +299,82 @@ describe("createScriptDocument", () => {
     expect(dragged.history.canRedo()).toBe(true);
   });
 
+  test("leaves no step of a gesture back where it began, and tells its end", () => {
+    const document = createScriptDocument({ text: "audio('a.wav').gain(-3)" });
+    const told: string[] = [];
+    document.subscribe((change) =>
+      told.push(
+        change.type === "change" && change.gesture ? "change held" : change.type
+      )
+    );
+    document.begin({ reason: "set", source: "pointer" });
+    document.setArgument(0, 0, -6);
+    document.setArgument(0, 0, -3);
+    document.end();
+    expect(told).toEqual(["change held", "change held", "change"]);
+    expect(document.history.canUndo()).toBe(false);
+    // What follows is a step of its own.
+    document.turnOff(0);
+    document.turnOn(0);
+    document.history.undo();
+    expect(stepsOf(document)).toEqual(["off .gain(-3)"]);
+    // Ended with nothing changed, a gesture says nothing.
+    told.length = 0;
+    document.begin();
+    document.end();
+    expect(told).toEqual([]);
+  });
+
+  test("tells the steps apart by an id each keeps, set, turned off and on, or moved; a new one for a step added or brought back", () => {
+    const document = createScriptDocument({
+      text: "audio('a.wav')\n  .gain(-3)\n  .fade(0.5)\n  .reverse()",
+    });
+    const ids = () => document.steps().map(({ id }) => id);
+    const [gain = 0, fade = 0, reverse = 0] = ids();
+    expect(new Set([gain, fade, reverse]).size).toBe(3);
+    document.setArgument(0, 0, -6);
+    expect(ids()).toEqual([gain, fade, reverse]);
+    document.turnOff(1);
+    expect(ids()).toEqual([gain, fade, reverse]);
+    document.turnOn(1);
+    expect(ids()).toEqual([gain, fade, reverse]);
+    document.move(0, 2);
+    expect(ids()).toEqual([fade, reverse, gain]);
+    document.history.undo();
+    expect(ids()).toEqual([gain, fade, reverse]);
+    document.history.redo();
+    expect(ids()).toEqual([fade, reverse, gain]);
+    // Taken away and brought back before the others, it is another; they are the same.
+    document.remove(0);
+    expect(ids()).toEqual([reverse, gain]);
+    document.history.undo();
+    const [back = 0] = ids();
+    expect(ids()).toEqual([back, reverse, gain]);
+    expect([gain, fade, reverse]).not.toContain(back);
+    // One like another added beside it has its own.
+    document.add("gain(-6)");
+    const added = ids().at(-1);
+    expect(ids().slice(0, 3)).toEqual([back, reverse, gain]);
+    expect([gain, fade, reverse, back]).not.toContain(added);
+  });
+
+  test("keeps the steps' ids through a text that does not read, and gives others to those of another sound", () => {
+    const document = createScriptDocument({
+      text: "const a = audio('a.wav').gain(-3)\nconst b = audio('b.wav').gain(-3).fade(1)",
+    });
+    const ids = () => document.steps().map(({ id }) => id);
+    const [gain = 0, fade = 0] = ids();
+    const { text } = document;
+    const written = text();
+    document.type(written.replace("fade(1)", "fade("));
+    expect(ids()).toEqual([]);
+    document.type(written.replace("fade(1)", "fade(2)"));
+    expect(ids()).toEqual([gain, fade]);
+    document.edit("a");
+    expect(ids()).toHaveLength(1);
+    expect([gain, fade]).not.toContain(ids()[0] ?? 0);
+  });
+
   test("lets the agent read the steps and make each change by its action", () => {
     const document = createScriptDocument({
       text: "audio('a.wav')\n  .gain(-3)\n  // .fade(0.5)",
