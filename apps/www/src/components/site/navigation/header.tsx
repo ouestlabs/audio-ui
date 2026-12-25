@@ -126,6 +126,7 @@ export function SiteHeader({
         framed && "lg:hidden",
         sticky && "sticky top-0 z-40"
       )}
+      data-agent-hidden=""
     >
       <div className="container-wrapper">
         <div className="flex h-[calc(var(--header-height)-1px)] items-center gap-3.5">

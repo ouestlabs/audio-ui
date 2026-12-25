@@ -20,6 +20,7 @@ import { PresetHandler } from "@/components/customizer/preset-handler";
 import { IconsProvider } from "@/components/icons/icons-context";
 import { FpsIndicator } from "@/components/site/fps-indicator";
 import { JsonLd } from "@/components/site/json-ld";
+import { PageTools } from "@/components/site/page-tools";
 import { QueryProvider } from "@/components/site/providers/query-provider";
 import { TailwindIndicator } from "@/components/site/tailwind-indicator";
 import { keptBase } from "@/hooks/use-config";
@@ -325,6 +326,7 @@ function RootDocument() {
             <PreloadErrors />
             <TranslatedPage />
             <PresetHandler />
+            <PageTools />
           </QueryProvider>
           <ColorSchemeClass />
         </Preferences>

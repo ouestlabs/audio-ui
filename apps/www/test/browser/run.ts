@@ -19,7 +19,11 @@ const files =
     : [...new Bun.Glob("*.check.ts").scanSync(import.meta.dir)].sort();
 
 const browser = await chromium.launch({
-  args: ["--autoplay-policy=no-user-gesture-required"],
+  args: [
+    "--autoplay-policy=no-user-gesture-required",
+    // The tools of a page, for the browser's agent.
+    "--enable-features=WebMCP",
+  ],
   executablePath: process.env.CHROME_PATH,
 });
 

@@ -356,7 +356,7 @@ interface ModelContext {
   registerTool: (
     tool: Record<string, unknown>,
     options: { signal: AbortSignal }
-  ) => unknown;
+  ) => Promise<unknown>;
 }
 
 /**
@@ -372,32 +372,40 @@ export function registerModelTools(agent: ModelAgent) {
       : undefined;
   const controller = new AbortController();
   for (const tool of context ? agentTools : []) {
-    context?.registerTool(
-      {
-        ...tool,
-        annotations: {
-          consequentialHint: tool.name === "act",
-          readOnlyHint: tool.name === "snapshot",
-          untrustedContentHint: true,
-        },
-        execute: async (
-          input: Parameters<ModelAgent["act"]>[0] &
-            Parameters<ModelAgent["query"]>[0]
-        ) => {
-          try {
-            if (tool.name === "snapshot") {
-              return agent.snapshot();
+    context
+      ?.registerTool(
+        {
+          ...tool,
+          annotations: {
+            consequentialHint: tool.name === "act",
+            readOnlyHint: tool.name === "snapshot",
+            untrustedContentHint: true,
+          },
+          execute: async (
+            input: Parameters<ModelAgent["act"]>[0] &
+              Parameters<ModelAgent["query"]>[0],
+            options?: { signal?: AbortSignal }
+          ) => {
+            try {
+              if (tool.name === "snapshot") {
+                return agent.snapshot();
+              }
+              return tool.name === "act"
+                ? await agent.act(input, options)
+                : await agent.query(input);
+            } catch (error) {
+              return { error: String(error) };
             }
-            return tool.name === "act"
-              ? await agent.act(input)
-              : await agent.query(input);
-          } catch (error) {
-            return { error: String(error) };
-          }
+          },
         },
-      },
-      { signal: controller.signal }
-    );
+        { signal: controller.signal }
+      )
+      .catch((error) => {
+        // Taken back before the browser had it, as React's strict mode does.
+        if (!controller.signal.aborted) {
+          throw error;
+        }
+      });
   }
   return () => controller.abort();
 }
