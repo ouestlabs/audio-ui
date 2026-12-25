@@ -1,6 +1,38 @@
 ---
 title: gesture
-description: "A model whose changes a gesture holds as one, opened by its first step and closed by the commit a primitive reports, and the steps a drag and a view take."
+description: "A model whose changes a gesture holds as one: the steps a drag and a view take, a control's turn as one gesture when nothing says it is let go, and a gesture carried from one model to another."
 ---
 
 <Module from="@/lib/models/gesture" />
+
+## Usage
+
+A device's panel reports what it changes, not when its control is let go. `createHold` follows the page: what changes while a pointer or a key is held, or during a run of the wheel, is one gesture of the model.
+
+```ts
+import { createHold } from "@/lib/models/gesture";
+
+const hold = createHold(chains);
+const stop = hold.watch(); // the window's pointers, keys and wheel, until stop()
+
+panel.onValueChange = (state) =>
+  hold.change(() => chains.set("Bass", "compressor-1", state));
+```
+
+- A pointer or a key let go ends the gesture with one commit. A run of the wheel ends 400 ms after its last notch, or at the next press.
+- Escape during a drag, a `pointercancel` or the window left gives it up: the model goes back as it was, with no commit.
+- A change made with nothing held is its own commit.
+- In React, `useHold(model)` of [react](/docs/models/react) gives `change`, watched while the component is on the page.
+
+`createRelay` carries a gesture from the model that tells it to the one its changes are written to, such as a channel's volume to the tracks.
+
+```ts
+import { createRelay } from "@/lib/models/gesture";
+
+const relay = createRelay(tracks);
+volume.subscribe((change) =>
+  relay.change(change, (origin) =>
+    tracks.setValue("bass", "volume", volume.get(), origin)
+  )
+);
+```

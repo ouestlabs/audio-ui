@@ -38,6 +38,7 @@ import {
 import type { DeviceChains } from "@/models/chain";
 import { DRUM_DECAYS, type DrumVoice } from "@/models/chain/rack";
 import type { ClipView } from "@/models/clip-view";
+import { useHold } from "@/models/react";
 import type { Item, Sequence } from "@/models/sequence";
 import {
   type MidiSource,
@@ -295,7 +296,6 @@ interface ChannelActions {
   remove: (pad: Pad) => void;
   rename: (pad: Pad, name: string) => void;
   turn: (pad: Pad, mix: { gain?: number; pan?: number }) => void;
-  turned: () => void;
 }
 
 /** A channel's menu: renamed, copied, moved, its own length, taken away. */
@@ -463,7 +463,6 @@ function ChannelStrip({
         max={2}
         min={0}
         onValueChange={gain}
-        onValueCommit={actions.turned}
         size="xs"
         step={0.01}
         value={mix.gain}
@@ -476,7 +475,6 @@ function ChannelStrip({
         max={1}
         min={-1}
         onValueChange={pan}
-        onValueCommit={actions.turned}
         size="xs"
         step={0.01}
         value={mix.pan}
@@ -556,8 +554,7 @@ export function ClipSteps({
     () => clipStepOf(clipView, transport, sources),
     [clipView, sources, transport]
   );
-  // A knob's turn is one step: the chains' gesture opens at its first change and closes at its commit.
-  const turning = useRef<{ open: boolean }>({ open: false });
+  const oneStep = useHold(tracks);
   const actions = useMemo<ChannelActions | undefined>(() => {
     if (!(chains && pads && track)) {
       return;
@@ -621,22 +618,10 @@ export function ClipSteps({
       remove: (pad) => chains.removeChain(track, rack, pad.id, BY_MENU),
       rename: (pad, name) =>
         chains.setChain(track, rack, pad.id, { name }, BY_STRIP),
-      turn: (pad, mix) => {
-        const gesture = turning.current;
-        if (!gesture.open) {
-          gesture.open = chains.begin({ reason: "drag", source: "pointer" });
-        }
-        chains.setChain(track, rack, pad.id, { mix }, BY_STRIP);
-      },
-      turned: () => {
-        const gesture = turning.current;
-        if (gesture.open) {
-          gesture.open = false;
-          chains.end();
-        }
-      },
+      turn: (pad, mix) =>
+        oneStep(() => chains.setChain(track, rack, pad.id, { mix }, BY_STRIP)),
     };
-  }, [batch, chains, pads, pattern, sources, track, tracks]);
+  }, [batch, chains, oneStep, pads, pattern, sources, track, tracks]);
   const commit = useCallback(
     (value: boolean[][], details: { reason?: string }) => {
       if (pattern) {

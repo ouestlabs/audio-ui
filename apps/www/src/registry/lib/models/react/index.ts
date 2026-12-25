@@ -26,7 +26,7 @@ import {
 import type { AxisGrid, AxisState, TimeAxis } from "../axis";
 import { createClipHandlers } from "../clips/clip-drag";
 import type { DeviceEnvelope } from "../device/envelope";
-import { dragStep, viewStep } from "../gesture";
+import { createHold, dragStep, type Holdable, viewStep } from "../gesture";
 import type { ModelHistory } from "../history";
 import { type Parameter, typedNumber, typedPosition } from "../parameter";
 import type { PitchAxis } from "../plane";
@@ -870,6 +870,20 @@ export function useView(view: View) {
     [view]
   );
   return { onRangeChange, reveal };
+}
+
+/**
+ * What makes the changes of a control that never says when it is let go, such
+ * as a device's panel, one step: `const oneStep = useHold(chains)`, then
+ * `oneStep(() => chains.set(...))` at each change. Those made while a pointer
+ * or a key is held, or during a run of the wheel, are one gesture of the
+ * model, given up as the control is by Escape. One of it serves every control
+ * of a view.
+ */
+export function useHold(model: Holdable) {
+  const hold = useMemo(() => createHold(model), [model]);
+  useEffect(() => hold.watch(), [hold]);
+  return hold.change;
 }
 
 /** The page's keyboard layout, once the browser tells it: the letter each key writes, by its place. Undefined until then, and where the browser does not tell it. */

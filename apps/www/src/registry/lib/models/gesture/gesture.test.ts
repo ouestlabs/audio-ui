@@ -6,7 +6,7 @@ import { createSequence } from "../sequence";
 import { placesOf } from "../time";
 import { createTracks } from "../tracks";
 import { createTransport, loopOf } from "../transport";
-import { dragStep, type Gestured, viewStep } from ".";
+import { createHold, createRelay, dragStep, type Gestured, viewStep } from ".";
 
 const DRAG = { reason: "drag", source: "mouse" } as const;
 const KEY = { reason: "keyboard", source: "keyboard" } as const;
@@ -268,5 +268,315 @@ describe("a view's step", () => {
     const { parameter } = level();
     expect(viewStep(parameter, DRAG, () => parameter.set(8, DRAG))).toBe(false);
     expect(parameter.read()).not.toHaveProperty("gesture");
+  });
+});
+
+describe("a relay, a gesture carried to the model written to", () => {
+  const relayed = () => {
+    const from = level().parameter;
+    const { heard, parameter: to } = level();
+    const relay = createRelay(to);
+    from.subscribe((change) =>
+      relay.change(change, (origin) => to.set(from.get(), origin))
+    );
+    return { from, heard, relay, to };
+  };
+  const drag = (from: ReturnType<typeof relayed>["from"], value: number) =>
+    viewStep(from, DRAG, () => from.set(value, DRAG));
+
+  it("commits once what a gesture changed", () => {
+    const { from, heard } = relayed();
+    drag(from, 1);
+    drag(from, 2);
+    from.end();
+    expect(heard).toEqual(["drag 1", "drag 2", "commit 0 to 2"]);
+  });
+
+  it("puts back a gesture given up, and leaves the next change its own", () => {
+    const { from, heard, to } = relayed();
+    drag(from, 4);
+    viewStep(from, { ...DRAG, reason: "cancel" }, () => from.set(0, DRAG));
+    expect(to.get()).toBe(0);
+    to.set(1, KEY);
+    expect(heard).toEqual([
+      "drag 4",
+      "cancel 0",
+      "keyboard 1",
+      "commit 0 to 1",
+    ]);
+  });
+
+  for (const how of ["cancel", "end"] as const) {
+    it(`closes with a gesture back where it began, by ${how}`, () => {
+      const { from, heard, to } = relayed();
+      drag(from, 4);
+      drag(from, 0);
+      from[how]();
+      to.set(1, KEY);
+      expect(heard.filter((each) => each.startsWith("commit"))).toEqual([
+        "commit 0 to 1",
+      ]);
+    });
+  }
+
+  it("keeps what the others changed when one of a shared gesture is back where it began", () => {
+    const parameters = ["pan", "volume"].map((id) => ({ ...LEVEL, id }));
+    const tracks = createTracks({ parameters, sequence: twoTracks() });
+    const heard: string[] = [];
+    tracks.subscribe((change) => heard.push(change.type));
+    const relay = createRelay(tracks);
+    const [pan, sent] = parameters.map((each) => {
+      const from = createParameter(each);
+      from.subscribe((change) =>
+        relay.change(change, (origin) =>
+          tracks.setValue("drums", each.id, from.get(), origin)
+        )
+      );
+      return from;
+    }) as [
+      ReturnType<typeof createParameter>,
+      ReturnType<typeof createParameter>,
+    ];
+    for (const value of [4, 0]) {
+      drag(pan, value);
+      drag(sent, 3);
+    }
+    pan.end();
+    sent.end();
+    expect(tracks.value("drums", "volume")).toBe(3);
+    expect(heard.filter((each) => each === "commit")).toHaveLength(1);
+  });
+
+  it("keeps what was changed when it stops in the middle", () => {
+    const { from, heard, relay } = relayed();
+    drag(from, 2);
+    relay.stop();
+    expect(heard.at(-1)).toBe("commit 0 to 2");
+  });
+});
+
+/** What a page sends: a press of the pointer, of a key, a notch of the wheel. */
+const page = () => {
+  const view = new EventTarget();
+  const send = (type: string, init: object = {}) =>
+    view.dispatchEvent(Object.assign(new Event(type), init));
+  return {
+    cancel: (pointerId = 1) => send("pointercancel", { pointerId }),
+    down: (pointerId = 1) => send("pointerdown", { pointerId }),
+    keyDown: (key: string, repeat = false) => send("keydown", { key, repeat }),
+    keyUp: (key: string) => send("keyup", { key }),
+    leave: () => send("blur"),
+    moveUnpressed: () =>
+      send("pointermove", { buttons: 0, pointerId: 1, pointerType: "mouse" }),
+    up: (pointerId = 1) => send("pointerup", { pointerId }),
+    view,
+    wheel: () => send("wheel"),
+  };
+};
+
+/** The task after this one: what is let go is over by then. */
+const next = () => new Promise((resolve) => setTimeout(resolve, 1));
+
+describe("a hold, what turns a control", () => {
+  const held = () => {
+    const { heard, parameter } = level();
+    const user = page();
+    const hold = createHold(parameter);
+    const stop = hold.watch(user.view);
+    const turn = (value: number) =>
+      hold.change(() => parameter.set(value, DRAG));
+    return { heard, parameter, stop, turn, user };
+  };
+
+  it("makes a turn of the pointer one commit, once it is let go", async () => {
+    const { heard, turn, user } = held();
+    user.down();
+    turn(1);
+    turn(2);
+    user.up();
+    // The change a control makes as it is let go, or the click after it, is of the same turn.
+    turn(3);
+    expect(heard).toEqual(["drag 1", "drag 2", "drag 3"]);
+    await next();
+    expect(heard.at(-1)).toBe("commit 0 to 3");
+    expect(heard).toHaveLength(4);
+  });
+
+  it("leaves a change made with nothing held its own commit", () => {
+    const { heard, turn } = held();
+    turn(1);
+    turn(2);
+    expect(heard).toEqual([
+      "drag 1",
+      "commit 0 to 1",
+      "drag 2",
+      "commit 1 to 2",
+    ]);
+  });
+
+  it("commits nothing for a press that changes nothing", async () => {
+    const { heard, user } = held();
+    user.down();
+    user.up();
+    await next();
+    expect(heard).toEqual([]);
+  });
+
+  for (const [how, giveUp] of [
+    ["Escape", (user: ReturnType<typeof page>) => user.keyDown("Escape")],
+    ["a pointercancel", (user: ReturnType<typeof page>) => user.cancel()],
+    ["the window left", (user: ReturnType<typeof page>) => user.leave()],
+  ] as const) {
+    it(`puts back a turn given up by ${how}, with no commit, and takes the next`, async () => {
+      const { heard, parameter, turn, user } = held();
+      user.down();
+      turn(4);
+      giveUp(user);
+      // The control puts its value back itself, in the same event.
+      turn(0);
+      user.up();
+      await next();
+      expect(parameter.get()).toBe(0);
+      expect(heard.some((each) => each.startsWith("commit"))).toBe(false);
+      user.down();
+      turn(2);
+      user.up();
+      await next();
+      expect(heard.at(-1)).toBe("commit 0 to 2");
+    });
+  }
+
+  it("holds a control that goes on after Escape as a turn of its own", async () => {
+    const { heard, turn, user } = held();
+    user.down();
+    turn(4);
+    user.keyDown("Escape");
+    await next();
+    turn(1);
+    turn(2);
+    user.up();
+    await next();
+    expect(heard.filter((each) => each.startsWith("commit"))).toEqual([
+      "commit 0 to 2",
+    ]);
+  });
+
+  it("makes a key held one commit, and each press its own", async () => {
+    const { heard, turn, user } = held();
+    user.keyDown("ArrowUp");
+    turn(1);
+    user.keyDown("ArrowUp", true);
+    turn(2);
+    user.keyUp("ArrowUp");
+    await next();
+    user.keyDown("ArrowUp");
+    turn(3);
+    // Pressed before the last was let go.
+    user.keyDown("ArrowDown");
+    turn(2);
+    user.keyUp("ArrowDown");
+    await next();
+    expect(heard.filter((each) => each.startsWith("commit"))).toEqual([
+      "commit 0 to 2",
+      "commit 2 to 3",
+      "commit 3 to 2",
+    ]);
+  });
+
+  it("goes on through a key pressed during a turn of the pointer", async () => {
+    const { heard, turn, user } = held();
+    user.down();
+    turn(1);
+    user.keyDown("Shift");
+    turn(2);
+    user.keyUp("Shift");
+    await next();
+    turn(3);
+    user.up();
+    await next();
+    expect(heard.filter((each) => each.startsWith("commit"))).toEqual([
+      "commit 0 to 3",
+    ]);
+  });
+
+  it("makes a run of the wheel one commit, a moment after it or at the next press", async () => {
+    const { heard, turn, user } = held();
+    user.wheel();
+    turn(1);
+    user.wheel();
+    turn(2);
+    await next();
+    expect(heard.at(-1)).toBe("drag 2");
+    user.down();
+    expect(heard.at(-1)).toBe("commit 0 to 2");
+    user.up();
+    user.wheel();
+    turn(3);
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(heard.at(-1)).toBe("commit 2 to 3");
+  });
+
+  it("ends once the last of two fingers is let go", async () => {
+    const { heard, turn, user } = held();
+    user.down(1);
+    user.down(2);
+    turn(1);
+    user.up(1);
+    await next();
+    expect(heard).toEqual(["drag 1"]);
+    turn(2);
+    user.up(2);
+    await next();
+    expect(heard.at(-1)).toBe("commit 0 to 2");
+  });
+
+  it("ends a turn whose release the page never saw, as the mouse comes back", async () => {
+    const { heard, turn, user } = held();
+    user.down();
+    turn(1);
+    user.moveUnpressed();
+    await next();
+    expect(heard.at(-1)).toBe("commit 0 to 1");
+  });
+
+  it("leaves a turn refused from its start no gesture", async () => {
+    const { heard, parameter, turn, user } = held();
+    user.down();
+    turn(9);
+    parameter.set(2, KEY);
+    expect(heard.at(-1)).toBe("commit 0 to 2");
+    user.up();
+    await next();
+    expect(heard.filter((each) => each.startsWith("commit"))).toHaveLength(1);
+  });
+
+  it("leaves another's gesture to whoever opened it", async () => {
+    const { heard, parameter, turn, user } = held();
+    parameter.begin(DRAG);
+    user.down();
+    turn(3);
+    user.up();
+    await next();
+    expect(heard).toEqual(["drag 3"]);
+    parameter.end();
+    expect(heard.at(-1)).toBe("commit 0 to 3");
+  });
+
+  it("keeps a run of the wheel once nothing watches it", () => {
+    const { heard, stop, turn, user } = held();
+    user.wheel();
+    turn(3);
+    stop();
+    expect(heard.at(-1)).toBe("commit 0 to 3");
+  });
+
+  it("gives up the turn going on once nothing watches it", () => {
+    const { heard, parameter, stop, turn, user } = held();
+    user.down();
+    turn(3);
+    stop();
+    expect(parameter.get()).toBe(0);
+    turn(5);
+    expect(heard.at(-1)).toBe("commit 0 to 5");
   });
 });

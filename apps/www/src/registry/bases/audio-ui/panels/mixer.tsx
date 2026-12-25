@@ -16,6 +16,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ParameterDescriptor } from "@/engine/device";
 import type { Played } from "@/models/automation/played";
+import { createRelay } from "@/models/gesture";
 import { createParameter, type Parameter } from "@/models/parameter";
 import { useParameter } from "@/models/react";
 import type { Levels, LevelsFrame } from "@/models/signal/levels";
@@ -104,8 +105,8 @@ function useTrackParameter(
     [descriptor, standing, track]
   );
   useEffect(() => {
-    let open = false;
     let sending = false;
+    const relay = createRelay(tracks);
     const follow = () => {
       const held = sending ? undefined : standing();
       if (held !== undefined && held !== parameter.get()) {
@@ -116,28 +117,19 @@ function useTrackParameter(
       if (change.reason === FOLLOWING.reason) {
         return;
       }
-      const origin = { reason: change.reason, source: change.source };
-      if (change.type === "commit") {
-        if (open) {
-          open = false;
+      relay.change(change, (origin) => {
+        // The other tracks selected with it move by as much, in the same step (MIX-014).
+        const once =
+          alongside(tracks, track).length > 0 && tracks.begin(origin);
+        // The change is heard by all that follows the track before it is read back.
+        sending = true;
+        tracks.setValue(track, descriptor.id, change.value, origin);
+        moveAlong(tracks, track, descriptor.id, change, origin);
+        sending = false;
+        if (once) {
           tracks.end();
         }
-        return;
-      }
-      if (change.gesture && !open) {
-        open = tracks.begin(origin);
-      }
-      // The other tracks selected with it move by as much, in the same step (MIX-014).
-      const once =
-        !open && alongside(tracks, track).length > 0 && tracks.begin(origin);
-      // The change is heard by all that follows the track before it is read back.
-      sending = true;
-      tracks.setValue(track, descriptor.id, change.value, origin);
-      moveAlong(tracks, track, descriptor.id, change, origin);
-      sending = false;
-      if (once) {
-        tracks.end();
-      }
+      });
     });
     const stopsIn = [tracks.subscribe(follow), played?.subscribe(follow)];
     follow();
@@ -146,9 +138,7 @@ function useTrackParameter(
       for (const stop of stopsIn) {
         stop?.();
       }
-      if (open) {
-        tracks.end();
-      }
+      relay.stop();
     };
   }, [descriptor, parameter, played, standing, track, tracks]);
   return parameter;
