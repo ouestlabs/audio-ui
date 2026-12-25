@@ -85,6 +85,33 @@ describe("the meter's tempi", () => {
     expect(tempoAt(8, 120, changes)).toBe(60);
     expect(tempoAt(20, 120, changes)).toBe(240);
   });
+
+  it("follows another tempo for the same changes, and new changes for the same tempo", () => {
+    expect(secondsAt(8, 120, changes)).toBe(4);
+    expect(secondsAt(8, 60, changes)).toBe(8);
+    expect(secondsAt(8, 120, [{ at: 4, bpm: 60 }])).toBe(6);
+    expect(secondsAt(8, 120, changes)).toBe(4);
+    expect(quartersAtSeconds(4, 60)).toBe(4);
+    expect(quartersAtSeconds(4, 120)).toBe(8);
+  });
+
+  it("reads changes that are out of order, at one place or not a tempo", () => {
+    const mixed = [
+      { at: 8, bpm: 30 },
+      { at: 4, bpm: 60 },
+      { at: 6, bpm: 0 },
+      { at: 8, bpm: 120 },
+    ];
+    expect(secondsAt(8, 120, mixed)).toBe(6);
+    expect(secondsAt(10, 120, mixed)).toBe(7);
+    expect(quartersAtSeconds(7, 120, mixed)).toBe(10);
+  });
+
+  it("starts the song at zero, whatever is asked before it", () => {
+    expect(secondsAt(-4, 120, changes)).toBe(0);
+    expect(quartersAtSeconds(-1, 120, changes)).toBe(0);
+    expect(tempoAt(-4, 120, changes)).toBe(120);
+  });
 });
 
 describe("a tempo ramp", () => {
