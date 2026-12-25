@@ -155,17 +155,27 @@ export const keeperOf = (stored: StoredSounds): SoundKeeper => ({
   },
 });
 
-/** Keeps a sound's samples, its channels one after the other, in `file`. */
+/** How many samples are written to a file at a time: 16 MB. */
+const PIECE = 4_194_304;
+
+/** Keeps a sound's samples, its channels one after the other, in `file`: written from where they are, a piece at a time, so a long sound is not copied in memory. */
 export async function saveSamples(
   file: string,
   channels: readonly Float32Array[]
 ): Promise<void> {
-  const frames = channels[0]?.length ?? 0;
-  const all = new Float32Array(frames * channels.length);
-  for (const [index, channel] of channels.entries()) {
-    all.set(channel, index * frames);
-  }
-  await write(await folderOf(true, SAMPLES), file, all.buffer);
+  const folder = await folderOf(true, SAMPLES);
+  const kept = await folder.getFileHandle(file, { create: true });
+  const pieces = new ReadableStream<Float32Array>({
+    start: (controller) => {
+      for (const channel of channels) {
+        for (let from = 0; from < channel.length; from += PIECE) {
+          controller.enqueue(channel.subarray(from, from + PIECE));
+        }
+      }
+      controller.close();
+    },
+  });
+  await pieces.pipeTo(await kept.createWritable());
 }
 
 /** The samples kept in `name`, split into their `count` channels, or `null` when they are not kept. */
