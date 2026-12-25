@@ -12,7 +12,7 @@ import type {
   TimelinePublicState,
   TimelineState,
 } from "./core";
-import { readsNone } from "./reads";
+import { readsNone, readsView } from "./reads";
 
 /**
  * The scrollbar, the waveform's: a thin bar with the window shown inside it,
@@ -279,7 +279,7 @@ export function scrollbarSlots(
           api.scrollPress(event, el);
         },
       },
-      selects: readsNone,
+      selects: readsView,
       state: (state: TimelineState) => publicOf(state),
     }),
     "scroll-input": slot<PartProps & { getAriaValueText?: DescribePosition }>({
@@ -316,7 +316,7 @@ export function scrollbarSlots(
         },
       },
       props: { getAriaValueText: "value" },
-      selects: readsNone,
+      selects: readsView,
     }),
     "scroll-thumb": slot<PartProps, TimelinePublicState>({
       attrs: () => ({ style: css({ position: "absolute" }) }),
@@ -326,7 +326,7 @@ export function scrollbarSlots(
           style: css({ left: percent(left), width: percent(width) }),
         };
       }),
-      selects: readsNone,
+      selects: readsView,
       state: (state: TimelineState) => publicOf(state),
     }),
     // Beside the tracks, when they are more than fit: hidden from a screen reader, as the focus brings each track into view.
