@@ -168,6 +168,7 @@ export function AudioEditor() {
   const cues = useStore(sound.cues);
   const guides = useStore(sound.guides);
   const recording = useStore(sound.recorder);
+  const phase = useStore({ get: sound.recorder.phase, subscribe: sound.recorder.subscribe });
   const trackSettings = useStore(sound.settings);${when(
     settings.markers,
     `
@@ -181,7 +182,8 @@ export function AudioEditor() {
         onRecordingChange={sound.record}
         player={player}
         recordable
-        recording={recording !== null}
+        recording={phase !== "idle"}
+        recordWaiting={phase === "starting"}
         tempo={TEMPO}
       />
       <HistoryButtons history={script.history} />
@@ -248,6 +250,7 @@ const refOf = ({ get, subscribe }) => {
 const cues = refOf(sound.cues);
 const guides = refOf(sound.guides);
 const recording = refOf(sound.recorder);
+const phase = refOf({ get: sound.recorder.phase, subscribe: sound.recorder.subscribe });
 const trackSettings = refOf(sound.settings);${when(
     settings.markers,
     `
@@ -261,7 +264,8 @@ const audio = computed(() => made.value && withCues(${shownOf(settings, "made.va
     aria-label="Transport"
     :player="player"
     recordable
-    :recording="recording !== null"
+    :record-waiting="phase === 'starting'"
+    :recording="phase !== 'idle'"
     :tempo="TEMPO"
     @recording-change="sound.record"
   />
@@ -313,6 +317,10 @@ ${headOf(settings)}
 const transport = document.querySelector("audio-ui-transport");
 Object.assign(transport, { player, recordable: true, tempo: TEMPO });
 transport.addEventListener("recordingchange", () => sound.record());
+sound.recorder.subscribe(() => {
+  const phase = sound.recorder.phase();
+  Object.assign(transport, { recording: phase !== "idle", recordWaiting: phase === "starting" });
+});
 
 ${PAINT}const waveform = document.querySelector("audio-ui-waveform");
 Object.assign(waveform, {

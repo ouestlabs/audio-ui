@@ -93,7 +93,7 @@ function Bar({
     [loop]
   );
   const { recorder } = sound;
-  const recording = useSyncExternalStore(recorder.subscribe, recorder.get);
+  const phase = useSyncExternalStore(recorder.subscribe, recorder.phase);
   const [refused, setRefused] = useState(false);
   const record = useCallback(() => {
     setRefused(false);
@@ -105,7 +105,7 @@ function Bar({
       return;
     }
     const recordOf = {
-      recording: () => recorder.get() !== null,
+      phase: recorder.phase,
       subscribe: recorder.subscribe,
       toggle: record,
     };
@@ -127,7 +127,8 @@ function Bar({
             onRecordingChange={record}
             player={sound.player}
             recordable
-            recording={recording !== null}
+            recording={phase !== "idle"}
+            recordWaiting={phase === "starting"}
             tempo={TEMPO}
           />
         </div>

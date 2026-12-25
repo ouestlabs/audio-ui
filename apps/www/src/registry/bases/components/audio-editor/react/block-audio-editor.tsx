@@ -753,10 +753,10 @@ function Bar({
     [loop]
   );
   const { recorder } = sound;
-  const recording = useSyncExternalStore(
+  const phase = useSyncExternalStore(
     recorder.subscribe,
-    recorder.get,
-    recorder.get
+    recorder.phase,
+    recorder.phase
   );
   // The transport takes what the bar leaves it, which it folds into its ⋯ when there is too little, never less than folded: back, play, record, the position, the sound's name and the ⋯. Once the bar has folded too, the name gives way, down to a few letters.
   return (
@@ -769,7 +769,8 @@ function Bar({
         onRecordingChange={onRecord}
         player={sound.player}
         recordable
-        recording={recording !== null}
+        recording={phase !== "idle"}
+        recordWaiting={phase === "starting"}
         shortcuts={SHORTCUTS}
         tempo={TEMPO}
       >
