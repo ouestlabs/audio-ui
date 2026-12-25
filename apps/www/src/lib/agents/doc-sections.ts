@@ -4,6 +4,8 @@
  * `###` subsections included. Fenced code is skipped: a `## ` inside it is text.
  */
 
+/** A whole page longer than this is cut, so one call stays a few thousand tokens. */
+const CHARACTER_LIMIT = 25_000;
 const FENCE = /^(```|~~~)/;
 const H2 = /^## (.+?)\s*$/;
 
@@ -43,4 +45,14 @@ export function sectionNames(markdown: string) {
 export function pickSection(markdown: string, slug: string) {
   const section = readSections(markdown).find((item) => item.slug === slug);
   return section?.lines.join("\n").trimEnd();
+}
+
+/** Markdown longer than the limit is cut at a line, and the reply says so, with the hint that follows. */
+export function fitText(markdown: string, hint = "") {
+  if (markdown.length <= CHARACTER_LIMIT) {
+    return markdown;
+  }
+  const cut = markdown.lastIndexOf("\n", CHARACTER_LIMIT);
+  const head = markdown.slice(0, cut > 0 ? cut : CHARACTER_LIMIT);
+  return `${head}\n\n[Truncated: ${markdown.length} characters, the first ${head.length} shown.${hint}]`;
 }

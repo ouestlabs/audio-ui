@@ -12,6 +12,7 @@
     "---For agents---",
     "agents",
     "mcp",
+    "webmcp",
     "api",
     "[llms.txt](/llms.txt)",
     "---Project---",

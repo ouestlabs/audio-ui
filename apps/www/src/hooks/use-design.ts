@@ -29,14 +29,15 @@ export function useDesign() {
   return useMemo(() => allowedDesign(choices), [choices]);
 }
 
-/** Puts choices on the page and keeps them. */
+/** Puts choices on the page and keeps them: over once the page shows them. */
 export function useSetChoices() {
   const [, setParams] = useDesignSystemSearchParams();
   const [, setConfig] = useConfig();
   return useCallback(
     (choices: Partial<ReturnType<typeof useChoices>>) => {
-      setParams(choices);
+      const shown = setParams(choices);
       setConfig((previous) => ({ ...previous, ...choices }));
+      return shown;
     },
     [setParams, setConfig]
   );

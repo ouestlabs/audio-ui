@@ -27,6 +27,15 @@ describe("the choices one design allows", () => {
     expect(allowedDesign({ ...design, style: "rhea" }).radius).toBe("default");
   });
 
+  test("the theme of a base color goes with that base color alone", () => {
+    expect(
+      allowedDesign({ ...design, baseColor: "stone", theme: "neutral" }).theme
+    ).toBe("stone");
+    expect(
+      allowedDesign({ ...design, baseColor: "stone", theme: "blue" }).theme
+    ).toBe("blue");
+  });
+
   test("a translucent menu takes no bold accent", () => {
     const menus = [
       "default",

@@ -75,7 +75,7 @@ export function DocsDesignSystemEffects() {
     return FONTS.find((fontOption) => fontOption.value === config.fontHeading);
   }, [config.fontHeading, config.font, selectedFont]);
 
-  const { menuAccent, radius } = allowedDesign(config);
+  const { menuAccent, radius, theme } = allowedDesign(config);
   // The theme's colors and radius, and the base color, so the previews show what the customizer picks.
   React.useLayoutEffect(() => {
     const { body } = document;
@@ -83,10 +83,10 @@ export function DocsDesignSystemEffects() {
     const { cssVars } = buildRegistryTheme({
       ...DEFAULT_CONFIG,
       baseColor: config.baseColor,
-      chartColor: config.theme,
+      chartColor: theme,
       menuAccent,
       radius,
-      theme: config.theme,
+      theme,
     });
     writeThemeVars(element, cssVars);
     for (const className of Array.from(body.classList)) {
@@ -95,7 +95,7 @@ export function DocsDesignSystemEffects() {
       }
     }
     body.classList.add(`base-color-${config.baseColor}`);
-  }, [config.baseColor, config.theme, menuAccent, radius]);
+  }, [config.baseColor, theme, menuAccent, radius]);
 
   React.useLayoutEffect(() => {
     const { body } = document;

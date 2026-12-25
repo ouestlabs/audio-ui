@@ -52,7 +52,7 @@ export const searchInteger = (value: unknown) => {
  * What the address says for each key of `readers`, read by its reader, and the
  * way to change it. The router keeps the address: a change goes to the same
  * page with its search changed, the scroll and the hash left as they are, and
- * `null` takes a key out.
+ * `null` takes a key out. It is over once the page shows it.
  */
 export function useSearchParams<const R extends Readers>(
   readers: R,
@@ -83,7 +83,7 @@ export function useSearchParams<const R extends Readers>(
     (
       update: Partial<Record<keyof R, SearchValue | null>>,
       options: SearchOptions = {}
-    ) => {
+    ) =>
       navigate({
         hash: true,
         replace: (options.history ?? history) === "replace",
@@ -101,8 +101,7 @@ export function useSearchParams<const R extends Readers>(
         },
         state: true,
         to: pathname,
-      } as never);
-    },
+      } as never),
     [history, navigate, pathname]
   );
 

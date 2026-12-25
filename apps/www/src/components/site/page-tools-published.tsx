@@ -1,5 +1,11 @@
-import { useRouterState } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useRouterState } from "@tanstack/react-router";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,7 +16,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useDesign, useSetChoices } from "@/hooks/use-design";
+import { useFramework } from "@/hooks/use-framework";
 import { publishDemoTools, publishDocsTools } from "@/lib/agents/page-tools";
+import { publishSiteTools } from "@/lib/agents/site-tools";
+import { pageOfAddress } from "@/lib/docs/content/addresses";
 
 const DEMO = '[data-slot="component-preview"], [data-demo]';
 
@@ -27,6 +37,58 @@ function useDemo() {
   return demo;
 }
 
+/** Publishes the tools that open a page, read it, and choose the framework and the design. */
+function useSiteTools() {
+  const router = useRouter();
+  const [framework, chooseFramework] = useFramework();
+  const design = useDesign();
+  const setDesign = useSetChoices();
+  // A tool is called long after it was published: it reads the page as it is by then.
+  const now = useEffectEvent(() => ({
+    chooseFramework,
+    design,
+    framework,
+    setDesign,
+  }));
+  useEffect(() => {
+    const controller = new AbortController();
+    publishSiteTools(
+      {
+        address: () =>
+          new URL(router.state.location.publicHref, location.origin).href,
+        chooseFramework: (next) => now().chooseFramework(next),
+        design: () => now().design,
+        framework: () => now().framework,
+        open: async (address) => {
+          const { hash, pathname, searchParams } = pageOfAddress(address);
+          const page = {
+            hash: hash.slice(1),
+            search: Object.fromEntries(searchParams),
+            to: pathname,
+          } as never;
+          const found = (await router.preloadRoute(page))?.at(-1);
+          const route = found?.routeId as keyof typeof router.routesById;
+          // The addresses of the APIs are routes too, and draw nothing.
+          const exists =
+            found?.status === "success" &&
+            router.routesById[route].options.component !== undefined;
+          if (exists) {
+            await router.navigate(page);
+          }
+          return exists;
+        },
+        page: () => router.state.location.pathname,
+        scrollTo: (hash) =>
+          router.navigate({ hash, replace: true, search: true, to: "." }),
+        setDesign: (choices) => now().setDesign(choices),
+      },
+      controller.signal
+      // Taken back before the browser had them, as React's strict mode does.
+    ).catch(() => undefined);
+    return () => controller.abort();
+  }, [router]);
+}
+
 /**
  * The tools of the page, and the question asked before an agent changes a
  * demo: once a visit, the answer kept until the page is loaded again.
@@ -37,6 +99,7 @@ export default function PublishedTools() {
     null
   );
   const demo = useDemo();
+  useSiteTools();
 
   useEffect(() => {
     const controller = new AbortController();

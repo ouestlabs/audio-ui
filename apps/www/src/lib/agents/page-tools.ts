@@ -3,20 +3,8 @@ import { type ModelAgent, pageAgent, registerModelTools } from "@/models/agent";
 /**
  * The tools a page of the site gives the agent of the reader's browser
  * (WebMCP): the docs', answered by the MCP server, and the demo's on screen.
+ * Those that move the site itself are in `site-tools.ts`.
  */
-
-/** The browser's side of WebMCP, as much of it as is used here. */
-interface ModelContext {
-  registerTool: (
-    tool: ServerTool & {
-      execute: (
-        input: object,
-        options?: { signal?: AbortSignal }
-      ) => Promise<unknown>;
-    },
-    options: { signal: AbortSignal }
-  ) => Promise<unknown>;
-}
 
 /** A tool as the MCP server lists it. */
 interface ServerTool {
@@ -27,9 +15,32 @@ interface ServerTool {
   title?: string;
 }
 
+/** A tool as the browser takes it, as much of it as is used here. */
+export interface PageTool extends ServerTool {
+  execute: (
+    input: object,
+    options?: { signal?: AbortSignal }
+  ) => Promise<unknown>;
+}
+
 interface ToolAnswer {
   content: { text: string }[];
   isError?: boolean;
+}
+
+/** Gives tools to the browser's agent (WebMCP) until `signal` aborts. */
+export function publishTools(tools: readonly PageTool[], signal: AbortSignal) {
+  const { modelContext } = document as unknown as {
+    modelContext: {
+      registerTool: (
+        tool: PageTool,
+        options: { signal: AbortSignal }
+      ) => Promise<unknown>;
+    };
+  };
+  return Promise.all(
+    tools.map((tool) => modelContext.registerTool(tool, { signal }))
+  );
 }
 
 /** Asks the site's own MCP server, which keeps no session: a call is one request. */
@@ -62,40 +73,33 @@ async function mcp<Result>(
  * there, written once.
  */
 export async function publishDocsTools(signal: AbortSignal) {
-  const { modelContext } = document as unknown as {
-    modelContext: ModelContext;
-  };
   const { tools } = await mcp<{ tools: ServerTool[] }>(
     "tools/list",
     {},
     signal
   );
-  await Promise.all(
-    tools.map(({ annotations, description, inputSchema, name, title }) =>
-      modelContext.registerTool(
-        {
-          annotations: { readOnlyHint: annotations?.readOnlyHint },
-          description,
-          execute: async (input, options) => {
-            try {
-              const { content, isError } = await mcp<ToolAnswer>(
-                "tools/call",
-                { arguments: input, name },
-                options?.signal
-              );
-              const text = content.map((part) => part.text).join("\n");
-              return isError ? { error: text } : text;
-            } catch (error) {
-              return { error: String(error) };
-            }
-          },
-          inputSchema,
-          name,
-          title,
-        },
-        { signal }
-      )
-    )
+  await publishTools(
+    tools.map(({ annotations, description, inputSchema, name, title }) => ({
+      annotations: { readOnlyHint: annotations?.readOnlyHint },
+      description,
+      execute: async (input, options) => {
+        try {
+          const { content, isError } = await mcp<ToolAnswer>(
+            "tools/call",
+            { arguments: input, name },
+            options?.signal
+          );
+          const text = content.map((part) => part.text).join("\n");
+          return isError ? { error: text } : text;
+        } catch (error) {
+          return { error: String(error) };
+        }
+      },
+      inputSchema,
+      name,
+      title,
+    })),
+    signal
   );
 }
 

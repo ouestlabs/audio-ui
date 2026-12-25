@@ -1,0 +1,50 @@
+---
+title: WebMCP
+description: Let your browser's own agent read these docs, open pages, set the design and play the demos, with nothing to connect.
+---
+
+Chrome is trying out WebMCP, which lets a page hand its tools to the browser's own agent. Where it is on, every page of this site publishes the tools below. There is nothing to install or to connect.
+
+It is off by default for now. To try it, start Chrome with `--enable-features=WebMCP`. Its DevTools list the tools of a page under Application, WebMCP.
+
+## Docs
+
+The four tools of the [MCP server](/docs/mcp), with the same names and the same answers.
+
+<TypeTable title="Docs tools">
+<TypeRow name="search_docs">Search the docs text in plain words.</TypeRow>
+<TypeRow name="list_components">All components with their docs URL and install command.</TypeRow>
+<TypeRow name="get_component_docs">One component's docs as markdown, or one section of them.</TypeRow>
+<TypeRow name="search_catalog">Find ready-made blocks by words like `synth`.</TypeRow>
+</TypeTable>
+
+## Site
+
+What you do yourself in the sidebar and the customizer. A framework or a design an agent chooses is kept for your next visits, as when you choose it.
+
+<TypeTable title="Site tools">
+<TypeRow name="open_page">Opens a page, at the `section` named if there is one. Its answer has the page's sections and the command that installs what it is about.</TypeRow>
+<TypeRow name="read_page">The page on screen as markdown, or one `section` of it.</TypeRow>
+<TypeRow name="set_framework">Switches the docs to `react`, `vue`, `svelte` or `web`.</TypeRow>
+<TypeRow name="set_design">Sets the style, the colors, the fonts, the icons, the radius and the menus, or a whole `preset`. Its answer has the preset code of the design, and the one that puts the old design back.</TypeRow>
+</TypeTable>
+
+## Demo
+
+A page with a demo has three more tools, for the demo itself.
+
+<TypeTable title="Demo tools">
+<TypeRow name="snapshot">What the demo holds: its knobs, its steps, its transport, each with its value and the actions it takes.</TypeRow>
+<TypeRow name="query">The controls that match a word or a kind.</TypeRow>
+<TypeRow name="act">Plays, sets a step or turns a knob, several in one call. The page asks you once before the first change, as it can start sound.</TypeRow>
+</TypeTable>
+
+## Usage
+
+Ask your browser's agent in plain words:
+
+- Open the knob's page for Vue and tell me how to install it.
+- Try this site in the Lyra style with a blue theme, then put it back.
+- Play this drum pattern and add a snare on step 13.
+
+Your own app can publish its knobs, sequences and transport the same way: see [`registerModelTools`](/docs/models/agent).

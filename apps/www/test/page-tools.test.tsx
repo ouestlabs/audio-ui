@@ -5,12 +5,19 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  notFound,
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import "./fixtures/agent-docs";
 import { PageTools } from "@/components/site/page-tools";
+import { rememberFramework } from "@/hooks/use-framework";
+import {
+  DEFAULT_PRESET_CODE,
+  getPresetCode,
+} from "@/lib/design-system/preset-code";
+import { addressOfPage, pageOfAddress } from "@/lib/docs/content/addresses";
 import { pageAgent } from "@/models/agent";
 import { createParameter } from "@/models/parameter";
 
@@ -32,11 +39,33 @@ const DOCS_TOOLS = [
   "search_catalog",
   "search_docs",
 ];
+const SITE_TOOLS = ["open_page", "read_page", "set_design", "set_framework"];
+const EVERYWHERE = [...DOCS_TOOLS, ...SITE_TOOLS].sort();
 const DEMO_TOOLS = ["act", "query", "snapshot"];
 const CUTOFF = { default: 0, id: "cutoff", label: "Cutoff", max: 1, min: 0 };
 
-/** The site's MCP route, over the same server. */
-async function serve(_url: unknown, init?: RequestInit) {
+const KNOB = "/docs/components/base/knob";
+const KNOB_MARKDOWN = `# Knob
+
+A rotary control.
+
+## Installation
+
+\`\`\`bash
+npx shadcn@latest add @audio-ui/knob  # React
+npx @audio-ui/cli add knob  # Vue, Svelte, web
+\`\`\`
+
+## What's inside
+
+A dial.
+`;
+
+/** The site's markdown of a page, and its MCP route, over the same server. */
+async function serve(url: unknown, init?: RequestInit) {
+  if (url === "/llm/components/base/knob") {
+    return new Response(KNOB_MARKDOWN);
+  }
   const transport = new WebStandardStreamableHTTPServerTransport({
     enableJsonResponse: true,
     sessionIdGenerator: undefined,
@@ -50,7 +79,7 @@ async function serve(_url: unknown, init?: RequestInit) {
 const tools = new Map<string, Tool>();
 let asked: ReturnType<typeof spyOn<typeof globalThis, "fetch">>;
 
-/** Two pages in the site's shell: `/` shows a demo, `/text` none. */
+/** Three pages in the site's shell: `/` shows a demo, `/text` none, and the docs have the knob's. */
 async function open(path = "/") {
   const root = createRootRoute({
     component: () => (
@@ -66,9 +95,43 @@ async function open(path = "/") {
       getParentRoute: () => root,
       path: at,
     });
+  const docs = createRoute({
+    component: () => (
+      <article data-doc="">
+        <h2 id="installation">Installation</h2>
+        <h2 id="whats-inside">What's inside</h2>
+      </article>
+    ),
+    getParentRoute: () => root,
+    loader: ({ location }) => {
+      if (location.pathname !== KNOB) {
+        throw notFound();
+      }
+    },
+    path: "/docs/$",
+  });
+  const elsewhere = createRoute({
+    getParentRoute: () => root,
+    loader: () => {
+      throw notFound();
+    },
+    path: "$",
+  });
+  const api = createRoute({ getParentRoute: () => root, path: "/mcp" });
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: [path] }),
-    routeTree: root.addChildren([page("/", true), page("/text", false)]),
+    // As the site's own: a framework is in the address, and not in its search.
+    rewrite: {
+      input: ({ url }) => pageOfAddress(url),
+      output: ({ url }) => addressOfPage(url),
+    },
+    routeTree: root.addChildren([
+      page("/", true),
+      page("/text", false),
+      docs,
+      elsewhere,
+      api,
+    ]),
   });
   await act(() => {
     render(<RouterProvider router={router as never} />);
@@ -77,6 +140,15 @@ async function open(path = "/") {
 }
 
 const names = () => [...tools.keys()].sort();
+/** Runs one of the site's own tools, once it is there. */
+async function run(name: string, input: object = {}) {
+  await waitFor(() => expect(names()).toContain(name));
+  let answer: unknown;
+  await act(async () => {
+    answer = await tools.get(name)?.execute(input);
+  });
+  return answer;
+}
 const setCutoff = (value: number) =>
   tools.get("act")?.execute({
     steps: [{ action: "set", args: [value], ref: "Cutoff" }],
@@ -90,8 +162,15 @@ async function askToSet(value: number) {
   return call;
 }
 
+const { href } = window.location;
+const goTo = (url: string) =>
+  (
+    window as unknown as { happyDOM: { setURL: (url: string) => void } }
+  ).happyDOM.setURL(url);
+
 beforeEach(() => {
   tools.clear();
+  goTo("https://preview.audio-ui.dev/");
   asked = spyOn(globalThis, "fetch").mockImplementation(serve as typeof fetch);
   Object.defineProperty(document, "modelContext", {
     configurable: true,
@@ -107,6 +186,9 @@ beforeEach(() => {
 
 afterEach(() => {
   asked.mockRestore();
+  localStorage.clear();
+  goTo(href);
+  rememberFramework(null);
   Reflect.deleteProperty(document, "modelContext");
 });
 
@@ -120,7 +202,7 @@ describe("the tools of a page, for the browser's agent", () => {
 
   test("every page has the docs' tools, answered as the MCP server does", async () => {
     await open("/text");
-    await waitFor(() => expect(names()).toEqual(DOCS_TOOLS));
+    await waitFor(() => expect(names()).toEqual(EVERYWHERE));
     const list = tools.get("list_components");
     expect(list?.inputSchema).toHaveProperty("properties.kind.enum");
     expect(
@@ -138,10 +220,10 @@ describe("the tools of a page, for the browser's agent", () => {
   test("a page with a demo has the demo's tools, until the reader leaves it", async () => {
     const router = await open();
     await waitFor(() =>
-      expect(names()).toEqual([...DEMO_TOOLS, ...DOCS_TOOLS].sort())
+      expect(names()).toEqual([...DEMO_TOOLS, ...EVERYWHERE].sort())
     );
     await act(() => router.navigate({ to: "/text" as never }));
-    await waitFor(() => expect(names()).toEqual(DOCS_TOOLS));
+    await waitFor(() => expect(names()).toEqual(EVERYWHERE));
   });
 
   test("the reader is asked once before an agent changes a demo, and not before it reads", async () => {
@@ -175,5 +257,114 @@ describe("the tools of a page, for the browser's agent", () => {
     expect(await setCutoff(0.5)).toMatchObject({ ok: false });
     expect(cutoff.agent.read()).toMatchObject({ value: 0 });
     stop();
+  });
+});
+
+describe("the site, as the browser's agent moves it", () => {
+  test("opens a page at an address another tool gave, on the section named", async () => {
+    const router = await open("/text");
+    expect(
+      await run("open_page", {
+        address: `https://www.audio-ui.dev${KNOB}`,
+        section: "what-s-inside",
+      })
+    ).toEqual({
+      address: `https://preview.audio-ui.dev${KNOB}#whats-inside`,
+      framework: "react",
+      install: "npx shadcn@latest add @audio-ui/knob",
+      sections: ["installation", "what-s-inside"],
+    });
+    expect(router.state.location).toMatchObject({
+      hash: "whats-inside",
+      pathname: KNOB,
+    });
+  });
+
+  test("leaves the reader where they are when there is no such page", async () => {
+    const router = await open("/text");
+    for (const address of [
+      "/docs/nothing",
+      "/nothing",
+      "/mcp",
+      `https://example.com${KNOB}`,
+    ]) {
+      // biome-ignore lint/performance/noAwaitInLoops: one page at a time
+      expect(await run("open_page", { address })).toEqual({
+        error: expect.stringContaining(address),
+      });
+      expect(router.state.location.pathname).toBe("/text");
+    }
+  });
+
+  test("says so when the page has no such section, and opens it", async () => {
+    const router = await open("/text");
+    expect(
+      await run("open_page", { address: KNOB, section: "price" })
+    ).toMatchObject({ note: expect.stringContaining("price") });
+    expect(router.state.location.pathname).toBe(KNOB);
+  });
+
+  test("reads the page on screen as markdown, whole or a section of it", async () => {
+    await open(KNOB);
+    expect(await run("read_page")).toMatchObject({ markdown: KNOB_MARKDOWN });
+    expect(await run("read_page", { section: "What's inside" })).toMatchObject({
+      markdown: "## What's inside\n\nA dial.",
+    });
+    expect(await run("read_page", { section: "price" })).toEqual({
+      error: expect.stringContaining("installation, what-s-inside"),
+    });
+  });
+
+  test("has no markdown for a page outside the docs, and says so", async () => {
+    await open("/text");
+    expect(await run("read_page")).toEqual({
+      error: expect.stringContaining("docs"),
+    });
+  });
+
+  test("switches the framework, the address and the install with it", async () => {
+    await open(KNOB);
+    expect(await run("set_framework", { framework: "vue" })).toMatchObject({
+      address: expect.stringContaining("/docs/vue/components/base/knob"),
+      framework: "vue",
+      install: "npx @audio-ui/cli add knob",
+    });
+    expect(await run("read_page")).toMatchObject({ framework: "vue" });
+  });
+
+  test("sets the design as the customizer does, and gives what puts the old one back", async () => {
+    await open("/text");
+    const lyra = await run("set_design", { radius: "large", style: "lyra" });
+    const preset = getPresetCode({ radius: "none", style: "lyra" });
+    expect(lyra).toEqual({
+      command: expect.stringContaining(`--preset ${preset}`),
+      design: expect.objectContaining({ radius: "none", style: "lyra" }),
+      preset,
+      previousPreset: DEFAULT_PRESET_CODE,
+    });
+    expect(await run("set_design")).toMatchObject({ preset });
+    expect(
+      await run("set_design", { preset: DEFAULT_PRESET_CODE })
+    ).toMatchObject({
+      design: { radius: "default", style: "nova" },
+      preset: DEFAULT_PRESET_CODE,
+      previousPreset: preset,
+    });
+  });
+
+  test("changes nothing for a choice the site does not have", async () => {
+    await open("/text");
+    expect(await run("set_design", { style: "baroque" })).toEqual({
+      error: expect.stringContaining("nova"),
+    });
+    expect(await run("set_design", { colour: "blue" })).toEqual({
+      error: expect.stringContaining("colour"),
+    });
+    expect(await run("set_design", { preset: "not a code" })).toEqual({
+      error: expect.stringContaining("not a code"),
+    });
+    expect(await run("set_design")).toMatchObject({
+      preset: DEFAULT_PRESET_CODE,
+    });
   });
 });
