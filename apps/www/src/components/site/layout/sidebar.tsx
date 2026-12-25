@@ -224,6 +224,7 @@ export function Sidebar({
       <Sheet onOpenChange={slide} open={drawer === side}>
         <SheetContent
           className={SHEETS[side]}
+          data-agent-hidden=""
           onClick={followLink}
           showCloseButton={false}
           side={side}
@@ -247,6 +248,7 @@ export function Sidebar({
         "shrink-0 overflow-hidden max-lg:hidden",
         COLUMNS[side].width
       )}
+      data-agent-hidden=""
       data-slot="site-sidebar"
       id={COLUMNS[side].id}
     >

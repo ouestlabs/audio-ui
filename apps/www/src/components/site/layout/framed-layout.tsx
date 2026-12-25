@@ -190,7 +190,10 @@ export function FramedLayout({
         <SidebarInset>
           <InsetPane>
             <Frame className="h-full">
-              <FrameHeader className="min-h-11 shrink-0 flex-row items-center gap-2 px-2 py-1.5">
+              <FrameHeader
+                className="min-h-11 shrink-0 flex-row items-center gap-2 px-2 py-1.5"
+                data-agent-hidden=""
+              >
                 <NavigationToggle />
                 <Separator className={CLOSED_BLOCK} orientation="vertical" />
                 <div className={CLOSED_BLOCK}>{closedStart}</div>

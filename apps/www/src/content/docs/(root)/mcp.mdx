@@ -80,6 +80,20 @@ Any client that supports remote servers over Streamable HTTP works. Add a server
 <TypeRow name="search_catalog">Find ready-made blocks by words like `synth`, 25 per page. Pass `next_offset` as `offset` for the next page.</TypeRow>
 </TypeTable>
 
+## In your browser
+
+Chrome is trying out WebMCP, which lets a page hand its tools to the browser's own agent. Where it is on, this site publishes the four tools above on every page, with nothing to connect.
+
+A page with a demo publishes three more, for the demo itself:
+
+<TypeTable title="Demo tools">
+<TypeRow name="snapshot">What the demo holds: its knobs, its steps, its transport, each with its value and the actions it takes.</TypeRow>
+<TypeRow name="query">The controls that match a word or a kind.</TypeRow>
+<TypeRow name="act">Plays, sets a step or turns a knob, several in one call. The page asks you once before the first change, as it can start sound.</TypeRow>
+</TypeTable>
+
+Your own app can publish the same: see [`registerModelTools`](/docs/models/agent).
+
 ## Usage
 
 Ask your agent in plain words:
