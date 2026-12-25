@@ -682,18 +682,19 @@ export const knob: KnobPrimitive = definePrimitive({
     const finish = (end: PointerEvent, ended: Gesture, allowTap: boolean) => {
       const turned = displayed(state());
       context.store.set({ dragging: false, draft: null });
-      if (allowTap && ended.maxDistance <= TAP_MAX_MOVE_PX) {
-        const now = performance.now();
-        const isDoubleTap = now - lastTapAt <= DOUBLE_TAP_MAX_MS;
-        lastTapAt = isDoubleTap ? 0 : now;
-        if (isDoubleTap) {
-          setAtOnce(resetValue(state()), "reset", end);
-        }
-        return;
-      }
-      lastTapAt = 0;
+      // A tap that turned it a little is a change all the same.
       if (ended.changed) {
         commit(turned, "drag", end);
+      }
+      if (!(allowTap && ended.maxDistance <= TAP_MAX_MOVE_PX)) {
+        lastTapAt = 0;
+        return;
+      }
+      const now = performance.now();
+      const isDoubleTap = now - lastTapAt <= DOUBLE_TAP_MAX_MS;
+      lastTapAt = isDoubleTap ? 0 : now;
+      if (isDoubleTap) {
+        setAtOnce(resetValue(state()), "reset", end);
       }
     };
 

@@ -472,6 +472,38 @@ export function knobSuite(
       k.unmount();
     });
 
+    test("a turn of a few pixels commits as a long one does, and a tap that turns nothing commits nothing", async () => {
+      const still = await render(mount);
+      await still.act(() => tap(still.control, 1));
+      expect(still.commits).toEqual([]);
+      still.unmount();
+      const k = await render(mount, { dragMode: "vertical" });
+      await k.act(() => {
+        pointer(k.control, "pointerdown", {
+          clientX: 50,
+          clientY: 50,
+          pointerId: 2,
+        });
+        pointer(k.control, "pointermove", {
+          clientX: 50,
+          clientY: 45,
+          pointerId: 2,
+        });
+      });
+      await frame();
+      const turned = k.changes.at(-1)?.[0] as number;
+      expect(turned).toBeGreaterThan(50);
+      await k.act(() =>
+        pointer(k.control, "pointerup", {
+          clientX: 50,
+          clientY: 45,
+          pointerId: 2,
+        })
+      );
+      expect(k.commits).toEqual([[turned, "drag"]]);
+      k.unmount();
+    });
+
     test("two quick taps, Delete and Alt + click return to defaultValue", async () => {
       const k = await render(mount, { defaultValue: 30 });
       await k.act(() => key(k.input, "End"));

@@ -261,6 +261,17 @@ describe("a channel's pan in the mixer", () => {
     expect(muted(mixer)).toBe(1);
   });
 
+  test("turned by a few pixels is one step too", async () => {
+    const mixer = drawn();
+    mixer.pan.hold();
+    await mixer.pan.to(56);
+    mixer.pan.release();
+    await settled();
+    expect(mixer.pan.value()).not.toBe(0);
+    expect(mixer.steps).toHaveLength(1);
+    expect(muted(mixer)).toBe(2);
+  });
+
   test("turned and brought back leaves what follows its own step", async () => {
     const mixer = drawn();
     act(() => mixer.tracks.setValue("drums", "pan", 0));
