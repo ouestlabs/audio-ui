@@ -370,18 +370,22 @@ function database(): Promise<IDBDatabase> {
   });
 }
 
-/** Keeps the folder the project belongs to, or forgets it with null, across reloads. */
+/** Keeps the folder the project belongs to, or forgets it with null, across reloads: not where the browser refuses to. */
 export async function rememberFolder(
   folder: FileSystemDirectoryHandle | null
 ): Promise<void> {
-  const db = await database();
-  await new Promise<void>((resolve, reject) => {
-    const store = db.transaction(HANDLES, "readwrite").objectStore(HANDLES);
-    const request = folder ? store.put(folder, FOLDER) : store.delete(FOLDER);
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-  });
-  db.close();
+  try {
+    const db = await database();
+    await new Promise<void>((resolve, reject) => {
+      const store = db.transaction(HANDLES, "readwrite").objectStore(HANDLES);
+      const request = folder ? store.put(folder, FOLDER) : store.delete(FOLDER);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+  } catch {
+    // Refused: the project belongs to it for this visit.
+  }
 }
 
 /** The folder the project belongs to, if one was remembered. */

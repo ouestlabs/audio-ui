@@ -251,8 +251,12 @@ export async function clearProject(): Promise<void> {
   if (!canStore()) {
     return;
   }
-  const root = await navigator.storage.getDirectory();
-  await root.removeEntry(FOLDER, { recursive: true }).catch(() => undefined);
+  try {
+    const root = await navigator.storage.getDirectory();
+    await root.removeEntry(FOLDER, { recursive: true });
+  } catch {
+    // Nothing kept, or the browser keeps nothing.
+  }
 }
 
 /** What the version before the models kept, at the root of the storage: its document and each recording's bytes, as they were dropped. */
