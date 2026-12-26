@@ -251,6 +251,7 @@ import {
   type LoopStore,
   listedEdit,
   listedEditOf,
+  parseValue,
   pillsOf,
   placeOf,
   pressedValues,
@@ -831,16 +832,35 @@ function SettingControl({
   );
   // Where the value stands, not rounded to a place: a setting may have values finer than one.
   const now = typeof value === "number" ? placeOf(setting, value) * PLACES : 0;
+  // The value last typed in, exact, where a place may hold only one near it.
+  const typed = useRef<number | null>(null);
+  const parse = useCallback(
+    (text: string) => {
+      const read = parseValue(setting, text);
+      if (read === undefined || typeof value !== "number") {
+        return;
+      }
+      typed.current = read;
+      const place = Math.round(placeOf(setting, read) * PLACES);
+      // The slider tells a change of place alone: one typed at the place it stands at goes to the next.
+      return place === now ? place + Math.sign(read - value) : place;
+    },
+    [now, setting, value]
+  );
   const slide = useCallback(
     (place: number, { event, reason }: SliderValueChangeDetails) => {
-      // An arrow, or a screen reader's own gesture, goes to the next value: a place may be worth less than one.
-      const next =
+      let next = valueAt(setting, place / PLACES);
+      if (reason === "imperative" && typed.current !== null) {
+        next = typed.current;
+      } else if (
         typeof value === "number" &&
         (reason === "accessibility-adjust"
           ? Math.abs(place - now) <= 1
           : reason === "step-key" && isArrow(event))
-          ? valueBeside(setting, value, place > now ? 1 : -1)
-          : valueAt(setting, place / PLACES);
+      ) {
+        // An arrow, or a screen reader's own gesture, goes to the next value: a place may be worth less than one.
+        next = valueBeside(setting, value, place > now ? 1 : -1);
+      }
       // A drag tells each place it goes over, of the value it is at too.
       if (next !== value) {
         onSet(index, next);
@@ -873,6 +893,7 @@ function SettingControl({
             ? Math.round(placeOf(setting, 0) * PLACES)
             : undefined
         }
+        parse={parse}
         step={1}
         value={now}
       />

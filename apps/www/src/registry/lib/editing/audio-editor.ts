@@ -1,4 +1,8 @@
-import type { ChoiceParameter, ToggleParameter } from "@/engine/device";
+import {
+  type ChoiceParameter,
+  parseOf,
+  type ToggleParameter,
+} from "@/engine/device";
 import { SCRUB_METHODS, type ScrubMethod } from "@/engine/scrub";
 import {
   isChain,
@@ -1926,13 +1930,18 @@ const stepped = (count: number, by: number) =>
     (count * by).toFixed(Math.max(0, Math.min(6, Math.ceil(-Math.log10(by)))))
   );
 
+/** `value` on its setting's step. */
+function roundedTo(param: EditSetting, value: number) {
+  const by = stepAround(param, value);
+  return stepped(Math.round(value / by), by);
+}
+
 /** The value at a place along a setting's range, 0 to 1, rounded to its step: one by ratio to three figures, one with no step to a thousandth of its range. */
 export function valueAt(param: EditSetting, place: number) {
   const { log, max = 1, min = 0 } = param;
   const at = clampPlace(place);
   const raw = log && min > 0 ? min * (max / min) ** at : min + at * (max - min);
-  const by = stepAround(param, raw);
-  return stepped(Math.round(raw / by), by);
+  return roundedTo(param, raw);
 }
 
 /** The next value a setting can take after `value`, up (`1`) or down (`-1`), as an arrow key moves it: the end of its range past the last. */
@@ -1946,6 +1955,21 @@ export function valueBeside(param: EditSetting, value: number, way: 1 | -1) {
     count += way;
   }
   return Math.min(max, Math.max(min, stepped(count, by)));
+}
+
+/** The signs `formatValue` writes that a number is not read with: a times or a degree after it. */
+const SIGNS = /[×°]\s*$/;
+
+/** The value a person types for a setting, as `formatValue` writes it or nearly (`−4.5dB`, `-4,5`, `1.2k`, `1.2 kHz`), in its range and on its step: `undefined` for text that names none. */
+export function parseValue(param: EditSetting, text: string) {
+  const { max = 1, min = 0, name, unit } = param;
+  const read = parseOf(
+    { default: min, id: name, label: name, max, min, unit },
+    text.replace("−", "-").replace(SIGNS, "")
+  );
+  return typeof read === "number"
+    ? Math.min(max, Math.max(min, roundedTo(param, read)))
+    : undefined;
 }
 
 /** An edit's values as its row says them, each with its unit, parted by commas. */
