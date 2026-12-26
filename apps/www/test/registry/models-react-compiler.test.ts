@@ -79,4 +79,11 @@ describe("the models' React bindings and the React Compiler", () => {
     expect(code).toContain(MEMO_CACHE);
     expect(code).not.toContain("axis.snapStep(");
   });
+
+  test("a channel it memoizes takes its parameters through a subscription, not from the tracks as it renders", async () => {
+    const source = await Bun.file(`${PANELS}/mixer.tsx`).text();
+    const { code, memoized } = await compile(source);
+    expect(memoized).toContain("Strip");
+    expect(code.includes("= tracks.parameters(")).toBe(false);
+  });
 });

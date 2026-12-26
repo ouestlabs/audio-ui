@@ -297,7 +297,16 @@ function Strip({
   tracks: Tracks;
 }) {
   const into = tracks.trackOf(track.group)?.name;
-  const parameters = tracks.parameters(track);
+  // Subscribed to, not read as it renders: a return added, renamed or deleted changes the sends of a track that stays the same object.
+  const parametersNow = useCallback(
+    () => tracks.parameters(track),
+    [track, tracks]
+  );
+  const parameters = useSyncExternalStore(
+    tracks.subscribe,
+    parametersNow,
+    parametersNow
+  );
   const sends = parameters.filter(
     (each) => returnOfSend(each.id) !== undefined
   );

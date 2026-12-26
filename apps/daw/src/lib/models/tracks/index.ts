@@ -208,6 +208,17 @@ export const sendsFor = (list: readonly Track[]): ParameterDescriptor[] =>
       unit: "dB",
     }));
 
+/** Whether two lists of sends are the same: to the same returns, in their order and by their names. */
+const sameSends = (
+  a: readonly ParameterDescriptor[],
+  b: readonly ParameterDescriptor[]
+) =>
+  a.length === b.length &&
+  a.every(({ id, label }, index) => {
+    const other = b[index];
+    return id === other?.id && label === other.label;
+  });
+
 /** Whether a track makes no sound of its own: a track of notes with no instrument among its devices. */
 export const noOutput = (track: Pick<Track, "devices" | "kind">) =>
   playsNotes(track.kind) && !track.devices?.some((each) => each.instrument);
@@ -388,7 +399,7 @@ export interface Tracks {
   parameterGroups: (
     track: Pick<Track, "devices">
   ) => readonly DeviceParameterGroup[];
-  /** What a track's automation can be of: the parameters every track has, its own, then its devices'. */
+  /** What a track's automation can be of: the parameters every track has, its own, then its devices'. The same list while the track and the returns are the same, so a view can subscribe to it. */
   parameters: (
     track: Pick<Track, "devices" | "kind" | "parameters">
   ) => readonly ParameterDescriptor[];
@@ -525,27 +536,26 @@ export function createTracks(options: {
       id: lane.id,
       name: lane.label,
     }));
+  /** The sends to the returns there are now: the same list until a return comes, goes, moves or is renamed. */
+  let sends: readonly ParameterDescriptor[] = sendsFor(tracks);
   const described = new WeakMap<
     object,
-    { parameters: readonly ParameterDescriptor[]; tracks: readonly Track[] }
+    {
+      parameters: readonly ParameterDescriptor[];
+      sends: readonly ParameterDescriptor[];
+    }
   >();
   /** A track's parameters: every track's, its sends to the returns there are now unless it is one, its own, then its devices'. */
   const paramsOf = (
     track: Pick<Track, "devices" | "kind" | "parameters">
   ): readonly ParameterDescriptor[] => {
-    // Read often, as the automation is drawn and played: worked out once a list of tracks.
+    // Read often, as the automation is drawn and played: worked out once for a track and the returns.
     const kept = described.get(track);
-    if (kept?.tracks === tracks) {
+    if (kept?.sends === sends) {
       return kept.parameters;
     }
-    const parameters = parametersOf(
-      track,
-      common,
-      sendsFor(tracks),
-      describe,
-      silent
-    );
-    described.set(track, { parameters, tracks });
+    const parameters = parametersOf(track, common, sends, describe, silent);
+    described.set(track, { parameters, sends });
     return parameters;
   };
   // A return saved among the other tracks goes after them, a group's tracks after it; the sequence's lanes follow.
@@ -590,6 +600,8 @@ export function createTracks(options: {
     const previous = tracks;
     const next = arranged(asked);
     tracks = next;
+    const sent = sendsFor(next);
+    sends = sameSends(sends, sent) ? sends : sent;
     // The clips' lanes first, so what hears the tracks finds their clips there.
     if (lanesOf(previous) !== lanesOf(next)) {
       sequence.setLanes(lanesFor(next), told);

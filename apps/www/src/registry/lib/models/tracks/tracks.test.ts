@@ -5,7 +5,13 @@ import { mixAt } from "../player/playback";
 import { createSelection } from "../selection";
 import { createSequence } from "../sequence";
 import { holdKinds } from "../sources";
-import { createTracks, returnOfSend, SEND_OFF, type Tracks } from ".";
+import {
+  createTracks,
+  returnOfSend,
+  SEND_OFF,
+  type Track,
+  type Tracks,
+} from ".";
 
 const AGENT = { reason: "agent", source: "agent" };
 
@@ -628,6 +634,27 @@ describe("return tracks and the sends to them", () => {
     );
     expect(tracks.add("Bus", undefined, {}, "group").ok).toBe(true);
     expect(tracks.add("Odd", undefined, {}, "bus").ok).toBe(false);
+  });
+
+  it("leave a track the same list of parameters until it or the returns change", () => {
+    const { tracks } = withReturn();
+    const drums = tracks.trackOf("drums") as Track;
+    const list = () => tracks.parameters(drums);
+    const labels = () => list().map((each) => each.label);
+    const first = list();
+    // Another track's volume, as a drag of its fader moves it, and what a return holds beside its name.
+    tracks.setValue("verb", "volume", -12);
+    tracks.preFader("verb", true);
+    expect(tracks.trackOf("drums")).toBe(drums);
+    expect(list()).toBe(first);
+
+    tracks.add("B Delay", undefined, {}, "return");
+    expect(tracks.trackOf("drums")).toBe(drums);
+    expect(labels()).toEqual(["Volume", "Send A Reverb", "Send B Delay"]);
+    tracks.rename("A Reverb", "A Hall");
+    expect(labels()).toEqual(["Volume", "Send A Hall", "Send B Delay"]);
+    tracks.remove("B Delay");
+    expect(labels()).toEqual(["Volume", "Send A Hall"]);
   });
 
   it("stay heard while another track is soloed, unless muted", () => {
