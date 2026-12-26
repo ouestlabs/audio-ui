@@ -14,6 +14,7 @@ import {
   type ClipEngine,
   createClipEditor,
   edgesAfter,
+  editorPropsOf,
   movedBy,
   namesOf,
   type Samples,
@@ -33,6 +34,9 @@ const BEAT: AudioSource = {
   tempo: 120,
 };
 
+/** A paste of what was copied with an edit. */
+const PASTED =
+  /insert\(audio\('beat\.wav'\)\.remove\([^)]*\)\.crop\(\{ at: 0, d: 1 \}\)/;
 /** What a script's removes take off, in seconds. */
 const REMOVED = /\.remove\(\{ at: [\d.]+, d: ([\d.]+)/g;
 
@@ -419,6 +423,52 @@ describe("createClipEditor", () => {
     await editor.ask(paste, "agent");
     expect(scripts[0]).toContain(".crop({ at: 0, d: 1 })");
     expect(scripts[0]).toContain(".insert(audio('beat.wav')");
+  });
+
+  test("a copy asked while an edit is made takes the sound that edit leaves, and gives way to a later one", async () => {
+    const { editor } = setup();
+    const { engine, scripts } = fakeEngine();
+    editor.connect(engine);
+    const paste = {
+      at: [2],
+      clip: { ranges: [[0, 1]], track: null },
+      range: [2, 2],
+      track: null,
+      type: "paste",
+    } as WaveformEdit;
+    // The waveform draws the edit already: what is copied is a stretch of the sound with it.
+    const made = editor.ask(removed(1, 2), "keyboard");
+    editor.copied({ ranges: [[0, 1]], track: null });
+    await Promise.all([made, editor.ask(paste, "keyboard")]);
+    expect(scripts[1]).toMatch(PASTED);
+    const next = editor.ask(removed(0, 0.5), "keyboard");
+    editor.copied({ ranges: [[0, 1]], track: null });
+    editor.copied(null);
+    await next;
+    expect(await editor.ask(paste, "keyboard")).toEqual({
+      error: "Nothing was copied to paste.",
+      ok: false,
+    });
+  });
+
+  test("an edit refused says why, and the sound is given again for the waveform to draw it in place of the edit", async () => {
+    const { editor } = setup();
+    const { engine } = fakeEngine();
+    editor.connect({ ...engine, render: () => Promise.resolve(null) });
+    const said: string[] = [];
+    const { onEdit } = editorPropsOf(editor, (why) => said.push(why));
+    const before = editor.sound();
+    onEdit(removed(0, 4), { source: "keyboard" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(said).toEqual(["The engine made nothing of that edit."]);
+    const after = editor.sound();
+    expect(after?.channels[0]).not.toBe(before?.channels[0]);
+    expect(after).toEqual(before as typeof after);
+    // Made, it says nothing, and what was said goes.
+    editor.connect(engine);
+    onEdit(removed(1, 2), { source: "keyboard" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(said.at(-1)).toBe("");
   });
 
   test("an edit of a sound that changed while it was made is dropped", async () => {

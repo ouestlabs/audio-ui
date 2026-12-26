@@ -1190,6 +1190,16 @@ function useShownClip(clipView: ClipView, sequence: Sequence) {
   return items.find((item) => item.id === id);
 }
 
+/** Why the last edit of the sound could not be made, while the clip it was asked of is `shown`, and what says it. */
+function useSoundSaid(clipView: ClipView, shown: string | undefined) {
+  const [last, setLast] = useState<{ clip?: string; why: string }>({ why: "" });
+  const say = useCallback(
+    (why: string) => setLast({ clip: clipView.shown()?.id, why }),
+    [clipView]
+  );
+  return [last.clip === shown ? last.why : "", say] as const;
+}
+
 /** How the clip's sound plays at the song's tempo, as a menu in its bar, one step of undo. */
 function WarpMenu({
   clipView,
@@ -1760,7 +1770,7 @@ function ClipSound({
     <ContextMenu>
       <ContextMenuTrigger className="h-full *:data-[slot=waveform]:h-full *:data-[slot=waveform]:grid-rows-[auto_minmax(0,1fr)_auto_auto]">
         <Waveform
-          {...editorPropsOf(editor)}
+          {...editorPropsOf(editor, onSaid)}
           aria-label={sound.label}
           channels={sound.channels}
           className="h-auto min-h-0 rounded-none"
@@ -1947,7 +1957,7 @@ function ClipPanel({
   );
   // What the bar's sound tools ask the waveform.
   const commands = useMemo(() => createController<WaveformApi>(), []);
-  const [soundSaid, setSoundSaid] = useState("");
+  const [soundSaid, setSoundSaid] = useSoundSaid(clipView, shown?.id);
   // The tools of the notes in its bar, and B, as in Vue and on the web.
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
