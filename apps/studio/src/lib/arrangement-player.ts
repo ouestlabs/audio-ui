@@ -534,6 +534,8 @@ export function createArrangementPlayer(models: {
   const clock = models.clock ?? PAGE_CLOCK;
   let ctx: BaseAudioContext | undefined;
   let bus: MasterBus | undefined;
+  /** What the clicks go through to the output: they wait there as the mix does, so a click falls with the beat it counts. */
+  let clicking: DelayNode | undefined;
   let room: ConvolverNode | undefined;
   let players = false;
   let readiness: PlayerReadiness = "none";
@@ -566,10 +568,10 @@ export function createArrangementPlayer(models: {
     }
   };
   const click = (into: Clicks, at: number, accent: boolean) => {
-    if (!bus) {
+    if (!clicking) {
       return;
     }
-    const made = triggerClick(bus.input, at, accent);
+    const made = triggerClick(clicking, at, accent);
     into.set(made, at);
     made.onended = () => into.delete(made);
   };
@@ -901,6 +903,9 @@ export function createArrangementPlayer(models: {
         param.value = seconds;
       }
     };
+    if (clicking) {
+      wait(clicking.delayTime, late * rate);
+    }
     for (const [id, strip] of strips) {
       wait(strip.out.delayTime, out.get(id));
       for (const [to, send] of strip.sends) {
@@ -1292,7 +1297,7 @@ export function createArrangementPlayer(models: {
 
   /** Clicks the beats of `run` with the metronome on, through the output, none before `floor`. */
   const playClicks = (run: Run, floor?: number) => {
-    if (!(bus && transport.state().metronome)) {
+    if (!(clicking && transport.state().metronome)) {
       return;
     }
     const { signatures } = meter.get();
@@ -1520,7 +1525,9 @@ export function createArrangementPlayer(models: {
     if (!ctx) {
       return;
     }
-    const lag = clock.lead + latencyOf(ctx);
+    // The clicks, and the play they lead to, come out as late as the mix does.
+    const later = latencyOf(ctx) + late;
+    const lag = clock.lead + later;
     const wait = transport.hold?.(lag) ? lag : 0;
     const count = transport.countdown();
     if (!count) {
@@ -1528,7 +1535,7 @@ export function createArrangementPlayer(models: {
     }
     const beats = countInClicks(count, transport.beat(), time);
     const left = (beats[0]?.before ?? 0) * (count.left / count.beats);
-    const due = ctx.currentTime + wait + left - latencyOf(ctx);
+    const due = ctx.currentTime + wait + left - later;
     for (const { accent, before } of beats) {
       const at = due - before;
       if (at >= ctx.currentTime - lag) {
@@ -1585,6 +1592,8 @@ export function createArrangementPlayer(models: {
     ctx = audio;
     // Nothing limits the main output: a mix over full scale shows on the meters (MIX-009).
     bus = createMasterBus(audio, levelOf(), { limit: false });
+    clicking = audio.createDelay(MAX_WAIT);
+    clicking.connect(bus.input);
     room = roomOf(audio);
     room.connect(bus.input);
     build();
@@ -1789,6 +1798,7 @@ export function createArrangementPlayer(models: {
       each.stop?.();
     }
     metered.clear();
+    clicking?.disconnect();
     room?.disconnect();
     bus?.dispose();
   };
