@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Knob } from "@/components/audio-ui/knob/react";
 import { Daw } from "@/components/daw/daw";
 import { SmallScreenNotice } from "@/components/daw/small-screen-notice";
 import type { OpenedProject } from "@/components/daw/use-project-folder";
-import { recallFolder, rememberFolder } from "@/lib/daw/folder";
+import { recallFolder } from "@/lib/daw/folder";
 import {
   fromOlderDocument,
   type OlderDocument,
@@ -201,14 +201,42 @@ function Home() {
       setProject({ ...opened, folder, opened: 0 })
     );
   }, []);
-  // A project opened from a folder takes the place of this one: a new workstation, from its own state.
-  const open = useCallback(
+  // Another project takes the place of this one: a new workstation, from its own state.
+  const show = useCallback(
     (opened: OpenedProject) =>
       setProject((current) => ({
         ...opened,
         opened: (current?.opened ?? 0) + 1,
       })),
     []
+  );
+  // The notice of the project being read, if one is. The last project asked for is the one shown: another asked for leaves it.
+  const reading = useRef<number | string | null>(null);
+  const leave = useCallback(() => {
+    if (reading.current !== null) {
+      toast.dismiss(reading.current);
+      reading.current = null;
+    }
+  }, []);
+  const open = useCallback(
+    async (name: string, read: () => Promise<OpenedProject>) => {
+      leave();
+      const told = toast.loading(`Opening ${name}…`);
+      reading.current = told;
+      try {
+        const opened = await read();
+        if (reading.current === told) {
+          leave();
+          show(opened);
+        }
+      } catch (error) {
+        if (reading.current === told) {
+          leave();
+          toast(`${name} could not be opened: ${message(error)}`);
+        }
+      }
+    },
+    [leave, show]
   );
   // Told once the workstation, and the toaster in it, shows.
   const notice = project?.notice;
@@ -217,16 +245,11 @@ function Home() {
       toast(notice);
     }
   }, [notice]);
-  // A new project takes the place of this one, and of what was kept of it: a new workstation, from its own state.
+  // A new project, once what was kept of this one is let go.
   const renew = useCallback(() => {
-    Promise.all([clearProject(), rememberFolder(null)]).then(() =>
-      setProject((current) => ({
-        folder: null,
-        initial: newProject(),
-        opened: (current?.opened ?? 0) + 1,
-      }))
-    );
-  }, []);
+    leave();
+    clearProject().then(() => show({ initial: newProject() }));
+  }, [leave, show]);
   if (!project) {
     return (
       <main className="flex h-svh items-center justify-center text-muted-foreground text-sm">

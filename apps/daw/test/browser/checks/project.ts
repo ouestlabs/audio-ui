@@ -1,5 +1,6 @@
 /** The checks of docs/daw-spec/project.md. */
 import { strFromU8, unzipSync } from "fflate";
+import type { Browser, Page } from "playwright-core";
 import {
   addFromLibrary,
   assert,
@@ -18,6 +19,59 @@ const HERO = await Bun.file(
 const hasDelay = () =>
   document.querySelector('[role="tabpanel"]')?.textContent?.includes("Delay") ??
   false;
+
+/** The system's folder picker cannot be driven: it gives a folder of the private storage, which works the same. */
+const pickSong = () => {
+  (
+    window as unknown as {
+      showDirectoryPicker: () => Promise<FileSystemDirectoryHandle>;
+    }
+  ).showDirectoryPicker = async () => {
+    document.documentElement.dataset.picked = "true";
+    const root = await navigator.storage.getDirectory();
+    const picked = await root.getDirectoryHandle("picked", { create: true });
+    return picked.getDirectoryHandle("Song", { create: true });
+  };
+};
+
+/** A page whose picker gives the folder "Song", with a clip "Loop" in its project, and its disk two seconds slower to `slow` a sound. */
+async function withLoop(browser: Browser, slow: "read" | "write") {
+  const context = await browser.newContext({
+    viewport: { height: 1000, width: 1440 },
+  });
+  const shared = await context.newPage();
+  await shared.addInitScript(pickSong);
+  await shared.addInitScript((slowed) => {
+    const late = () => new Promise((resolve) => setTimeout(resolve, 2000));
+    const { createWritable, getFile } = FileSystemFileHandle.prototype;
+    FileSystemFileHandle.prototype.createWritable = async function write(
+      options
+    ) {
+      if (slowed === "write" && this.name === "Loop.wav") {
+        await late();
+      }
+      return createWritable.call(this, options);
+    };
+    FileSystemFileHandle.prototype.getFile = async function read() {
+      if (slowed === "read" && this.name === "Loop.wav") {
+        await late();
+      }
+      return getFile.call(this);
+    };
+  }, slow);
+  const page = await open(browser, { shared });
+  await dropChord(page, '[data-track="track-1"]', "Loop", 1);
+  await loopClip(page).waitFor();
+  return page;
+}
+
+const loopClip = (page: Page) =>
+  page.locator("[data-slot=timeline-clip-header]", { hasText: "Loop" });
+
+async function startNew(page: Page) {
+  await page.getByRole("menuitem", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New project" }).click();
+}
 
 export const checks: Checks = {
   "PRJ-001: the project comes back when the page is loaded again": async (
@@ -93,21 +147,7 @@ export const checks: Checks = {
         viewport: { height: 1000, width: 1440 },
       });
       const shared = await context.newPage();
-      // The system's folder picker cannot be driven: it gives a folder of the private storage, which works the same.
-      await shared.addInitScript(() => {
-        (
-          window as unknown as {
-            showDirectoryPicker: () => Promise<FileSystemDirectoryHandle>;
-          }
-        ).showDirectoryPicker = async () =>
-          (
-            await (
-              await navigator.storage.getDirectory()
-            ).getDirectoryHandle("picked", {
-              create: true,
-            })
-          ).getDirectoryHandle("Song", { create: true });
-      });
+      await shared.addInitScript(pickSong);
       const page = await open(browser, { shared });
       await dropChord(page, '[data-track="track-1"]', "Kick", 1);
       await page
@@ -156,6 +196,47 @@ export const checks: Checks = {
         .waitFor({
           timeout: 15_000,
         });
+    },
+
+  "PRJ-007 and PRJ-009: New project asked while a folder is being opened is the one shown":
+    async (browser) => {
+      const page = await withLoop(browser, "read");
+      await page.keyboard.press("ControlOrMeta+KeyS");
+      await page.getByText("Saved to Song.").waitFor({ timeout: 15_000 });
+      await startNew(page);
+      await loopClip(page).waitFor({ state: "detached" });
+      await page.keyboard.press("ControlOrMeta+KeyO");
+      const said = page.getByText("Opening Song…");
+      await said.waitFor();
+      await startNew(page);
+      await said.waitFor({ state: "detached" });
+      // Long enough for the folder to be read.
+      await page.waitForTimeout(3500);
+      assert((await loopClip(page).count()) === 0, "the new project is kept");
+      await page.keyboard.press("ControlOrMeta+KeyO");
+      await loopClip(page).waitFor({ timeout: 15_000 });
+      await said.waitFor({ state: "detached" });
+    },
+
+  "PRJ-009: New project asked while the last one is saved to its folder does not belong to it":
+    async (browser) => {
+      const page = await withLoop(browser, "write");
+      await page.keyboard.press("ControlOrMeta+KeyS");
+      await page.waitForTimeout(300);
+      await startNew(page);
+      await loopClip(page).waitFor({ state: "detached" });
+      await page.getByText("Saved to Song.").waitFor({ timeout: 15_000 });
+      await waitSaved(page);
+      await page.reload();
+      await page.waitForSelector("[data-track]");
+      await page.keyboard.press("ControlOrMeta+KeyS");
+      await page.getByText("Saved to Song.").waitFor({ timeout: 15_000 });
+      assert(
+        await page.evaluate(
+          () => document.documentElement.dataset.picked === "true"
+        ),
+        "the first save after a reload asks for a folder"
+      );
     },
 
   "PRJ-008: a project goes out as a .dawproject file with its sounds, and comes back in from it":

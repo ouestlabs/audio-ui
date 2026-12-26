@@ -2,11 +2,10 @@ import { useCallback } from "react";
 import { toast } from "sonner";
 import type { ArrangementSession } from "@/lib/arrangement-session";
 import { exportDawproject, importDawproject } from "@/lib/daw/dawproject";
-import { rememberFolder } from "@/lib/daw/folder";
 import { downloadFile } from "@/lib/engine/files";
 import type { Parameter } from "@/lib/models/parameter";
 import { webAudio } from "@/lib/web-audio";
-import type { OpenedProject } from "./use-project-folder";
+import type { OpenProject } from "./use-project-folder";
 
 /** What a report of the format says was left out, in a sentence. */
 const leftOut = (report: readonly string[]) =>
@@ -28,7 +27,7 @@ export function useDawproject({
   volume,
 }: {
   name: string;
-  onOpen: (opened: OpenedProject) => void;
+  onOpen: OpenProject;
   session: ArrangementSession;
   volume: Parameter;
 }) {
@@ -46,27 +45,24 @@ export function useDawproject({
     }
   }, [name, session, volume]);
   const importProject = useCallback(
-    async (file: File) => {
+    (file: File) => {
       const context = webAudio.getContext();
       if (!context) {
         return;
       }
-      try {
+      onOpen(file.name, async () => {
         const { data, mainVolume, report } = await importDawproject(
           file,
           context
         );
         // It belongs to no folder: the first save asks for one.
-        await rememberFolder(null);
-        onOpen({
+        return {
           folder: null,
           initial: data,
           mainVolume,
           notice: `Opened ${file.name}.${leftOut(report)}`,
-        });
-      } catch (error) {
-        toast(`${file.name} could not be opened: ${message(error)}`);
-      }
+        };
+      });
     },
     [onOpen]
   );

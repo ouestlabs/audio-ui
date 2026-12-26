@@ -89,7 +89,7 @@ import {
   readScores,
   useFileDrop,
 } from "./use-file-drop";
-import { type OpenedProject, useProjectFolder } from "./use-project-folder";
+import { type OpenProject, useProjectFolder } from "./use-project-folder";
 import { useSavedState } from "./use-saved-view";
 import { useShortcuts } from "./use-shortcuts";
 
@@ -298,8 +298,8 @@ export interface DawProps {
   names?: SoundNames;
   /** Asks for an empty project in this one's place. */
   onNew: () => void;
-  /** A project opened from a folder, in this one's place. */
-  onOpen: (opened: OpenedProject) => void;
+  /** Asks for the project `read` brings, from a folder or a file named `name`, in this one's place. */
+  onOpen: OpenProject;
   /** The file of each sound the edits of the sounds of `initial` open by name, in the browser's storage. */
   storedNames?: readonly SavedName[];
   /** The file of each sound of `initial` whose samples the browser's storage holds as they are. */
