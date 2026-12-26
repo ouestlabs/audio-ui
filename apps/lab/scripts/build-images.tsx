@@ -1,35 +1,15 @@
 /**
- * Writes the lab's Open Graph images to public/og/, at build: one card for the
- * home and one per device, from its `meta.json` and its `preview.png`. They
- * share the look of the site's image (`apps/www/src/lib/seo/og.tsx`): the name,
- * one line, and what it shows on three stacked cards. They are files, not
- * routes: the site serves them as static assets, and Workers render nothing per
- * request.
+ * Writes the lab's Open Graph images to public/og/, at build: a drawing for the
+ * home, and for each device its `preview.png` with its name from `meta.json`.
+ * They are files, not routes: the site serves them as static assets, and
+ * Workers render nothing per request.
  *
  * bun run images:build
  */
-import { Resvg } from "@resvg/resvg-js";
-import type { ReactElement, ReactNode } from "react";
-import satori from "satori";
+import { Card, FRONT_WIDTH, PANEL, Panel, png, SIZE, tokens } from "./og-card";
 
 const root = `${import.meta.dir}/..`;
 const DEVICES = `${root}/src/components/devices`;
-const SIZE = { height: 630, width: 1200 };
-
-const tokens = {
-  background: "#0a0a0a",
-  foreground: "#ffffff",
-  line: "#b4b4b4",
-};
-
-/** The stacked cards, back to front: the last one holds what the image shows. */
-const CARDS = [
-  { border: "#1f1f1f", fill: "#101010", inset: 148, top: 265 },
-  { border: "#303030", fill: "#161616", inset: 130, top: 276 },
-  { border: "#474747", fill: "#1e1e1e", inset: 112, top: 287 },
-];
-/** The front card inside its border. */
-const FRONT_WIDTH = 972;
 
 interface Device {
   description: string;
@@ -37,17 +17,6 @@ interface Device {
   slug: string;
   title: string;
 }
-
-const fonts = [
-  Object.freeze({
-    data: await Bun.file(
-      `${root}/node_modules/@fontsource/geist-mono/files/geist-mono-latin-600-normal.woff`
-    ).arrayBuffer(),
-    name: "Geist Mono",
-    style: "normal",
-    weight: 600,
-  }),
-];
 
 function Capture({ preview, width }: { preview: string; width: number }) {
   return (
@@ -60,117 +29,196 @@ function Capture({ preview, width }: { preview: string; width: number }) {
   );
 }
 
-function Card({
-  children,
-  line,
-  title,
-}: {
-  children: ReactNode;
-  line: string;
-  title: string;
-}) {
+/** A point of a circle, its angle in degrees from the top. */
+function polar(cx: number, cy: number, radius: number, angle: number) {
+  const rad = (angle * Math.PI) / 180;
+  return `${(cx + radius * Math.sin(rad)).toFixed(2)} ${(cy - radius * Math.cos(rad)).toFixed(2)}`;
+}
+
+/** The three screens above the keyboard. */
+const SCREEN = { height: 124, width: 278 };
+const SCREENS = { envelope: 612, meter: 306, tape: 0 };
+
+/** Satori draws only plain SVG elements inside an svg, so the parts are functions called, not components. */
+function screen(x: number) {
   return (
-    <div
-      style={{
-        alignItems: "center",
-        background: tokens.background,
-        display: "flex",
-        flexDirection: "column",
-        fontFamily: "Geist Mono",
-        height: "100%",
-        overflow: "hidden",
-        paddingTop: "46px",
-        position: "relative",
-        width: "100%",
-      }}
-    >
-      <span
-        style={{
-          color: tokens.foreground,
-          fontSize: "104px",
-          letterSpacing: "-0.02em",
-          lineHeight: 1,
-        }}
-      >
-        {title}
-      </span>
-      <span
-        style={{
-          color: tokens.line,
-          fontSize: "36px",
-          letterSpacing: "0.01em",
-          lineHeight: 1,
-          marginTop: "28px",
-        }}
-      >
-        {line}
-      </span>
-      {CARDS.map(({ border, fill, inset, top }, index) => (
-        <div
-          key={inset}
-          style={{
-            background: fill,
-            border: `2px solid ${border}`,
-            borderBottomWidth: 0,
-            borderTopLeftRadius: "22px",
-            borderTopRightRadius: "22px",
-            bottom: 0,
-            display: "flex",
-            left: inset,
-            overflow: "hidden",
-            position: "absolute",
-            right: inset,
-            top,
-          }}
-        >
-          {index === CARDS.length - 1 ? children : null}
-        </div>
-      ))}
-    </div>
+    <rect
+      fill={tokens.well}
+      height={SCREEN.height}
+      rx="14"
+      stroke={tokens.border}
+      strokeWidth="2"
+      width={SCREEN.width - 2}
+      x={x + 1}
+      y="1"
+    />
   );
 }
 
-/** The devices the home card shows, row by row: as different as they can be. */
-const SHOWN = [
-  "deneb-1",
-  "vega-8",
-  "lyra-8",
-  "pulsar-x",
-  "sera-27",
-  "vesta-16",
-];
-const COLUMNS = 3;
+const REELS = [74, 204];
+const SPOKES = [0, 120, 240];
 
-/** The home's card: the devices side by side, the last row leaving by the bottom. */
-function HomeCard({ previews }: { previews: string[] }) {
+/** A tape machine: two reels, and the tape between them. */
+function tape() {
+  return (
+    <g>
+      {screen(SCREENS.tape)}
+      <path
+        d={`M ${REELS[0]} 104 H ${REELS[1]}`}
+        stroke={tokens.soft}
+        strokeWidth="4"
+      />
+      {REELS.map((x) => (
+        <g key={x}>
+          <circle
+            cx={x}
+            cy="62"
+            fill={tokens.body}
+            r="42"
+            stroke={tokens.soft}
+            strokeWidth="4"
+          />
+          {SPOKES.map((angle) => (
+            <path
+              d={`M ${polar(x, 62, 12, angle + 20)} L ${polar(x, 62, 28, angle + 20)}`}
+              key={angle}
+              stroke={tokens.ink}
+              strokeLinecap="round"
+              strokeWidth="8"
+            />
+          ))}
+          <circle cx={x} cy="62" fill={tokens.ink} r="9" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+const TICKS = [-48, -32, -16, 0, 16, 32, 48];
+const NEEDLE = 22;
+
+/** A needle meter. */
+function meter() {
+  const x = SCREENS.meter + SCREEN.width / 2;
+  const y = 132;
+  return (
+    <g>
+      {screen(SCREENS.meter)}
+      <path
+        d={`M ${polar(x, y, 92, -48)} A 92 92 0 0 1 ${polar(x, y, 92, 48)}`}
+        fill="none"
+        stroke={tokens.soft}
+        strokeWidth="4"
+      />
+      {TICKS.map((angle) => (
+        <path
+          d={`M ${polar(x, y, 92, angle)} L ${polar(x, y, 106, angle)}`}
+          key={angle}
+          stroke={tokens.ink}
+          strokeLinecap="round"
+          strokeWidth="4"
+        />
+      ))}
+      <path
+        d={`M ${polar(x, y, 24, NEEDLE)} L ${polar(x, y, 98, NEEDLE)}`}
+        stroke={tokens.accent}
+        strokeLinecap="round"
+        strokeWidth="5"
+      />
+    </g>
+  );
+}
+
+/** The envelope's points inside its screen: attack, decay, sustain, release. */
+const ENVELOPE = [
+  { x: 28, y: 98 },
+  { x: 82, y: 28 },
+  { x: 128, y: 62 },
+  { x: 196, y: 62 },
+  { x: 250, y: 98 },
+];
+
+function envelope() {
+  const points = ENVELOPE.map(({ x, y }) => ({ x: SCREENS.envelope + x, y }));
+  return (
+    <g>
+      {screen(SCREENS.envelope)}
+      <path
+        d={`M ${points.map(({ x, y }) => `${x} ${y}`).join(" L ")}`}
+        fill="none"
+        stroke={tokens.ink}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="5"
+      />
+      {points.map(({ x, y }) => (
+        <circle
+          cx={x}
+          cy={y}
+          fill={tokens.well}
+          key={x}
+          r="8"
+          stroke={tokens.ink}
+          strokeWidth="4"
+        />
+      ))}
+    </g>
+  );
+}
+
+const KEYS = Array.from({ length: 14 }, (_, index) => index);
+const KEY_WIDTH = PANEL.width / KEYS.length;
+const KEY_TOP = 154;
+/** The white keys of an octave with a black key on their right. */
+const SHARPS = new Set([0, 1, 3, 4, 5]);
+const PRESSED = 4;
+
+/** Two octaves of a keyboard that leaves by the bottom, one key held. */
+function keyboard() {
+  return (
+    <g>
+      {KEYS.map((key) => (
+        <rect
+          fill={key === PRESSED ? tokens.accent : tokens.body}
+          height="200"
+          key={key}
+          rx="9"
+          stroke={key === PRESSED ? tokens.accent : tokens.border}
+          strokeWidth="2"
+          width={KEY_WIDTH - 6}
+          x={key * KEY_WIDTH + 3}
+          y={KEY_TOP}
+        />
+      ))}
+      {KEYS.filter((key) => SHARPS.has(key % 7)).map((key) => (
+        <rect
+          fill={tokens.well}
+          height="86"
+          key={key}
+          rx="8"
+          stroke={tokens.border}
+          strokeWidth="2"
+          width="38"
+          x={(key + 1) * KEY_WIDTH - 19}
+          y={KEY_TOP - 1}
+        />
+      ))}
+    </g>
+  );
+}
+
+/** The home's card: an instrument drawn in lines, of no device in particular. */
+function HomeCard() {
   return (
     <Card line="Audio interfaces you can play" title="Audio UI Lab">
-      <div
-        style={{
-          background: tokens.background,
-          display: "flex",
-          flexWrap: "wrap",
-          paddingTop: "14px",
-          width: FRONT_WIDTH,
-        }}
-      >
-        {previews.map((preview) => (
-          <Capture
-            key={preview.slice(-32)}
-            preview={preview}
-            width={FRONT_WIDTH / COLUMNS}
-          />
-        ))}
-      </div>
+      <Panel>
+        {tape()}
+        {meter()}
+        {envelope()}
+        {keyboard()}
+      </Panel>
     </Card>
   );
-}
-
-async function png(element: ReactElement) {
-  const svg = await satori(element, { ...SIZE, fonts });
-  return new Resvg(svg, { fitTo: { mode: "width", value: SIZE.width } })
-    .render()
-    .asPng();
 }
 
 async function readDevices(): Promise<Device[]> {
@@ -200,17 +248,7 @@ const devices = await readDevices();
 const kind = (device: Device) => device.description.split(":")[0] ?? "";
 
 await Promise.all([
-  Bun.write(
-    `${root}/public/og/default.png`,
-    await png(
-      <HomeCard
-        previews={SHOWN.flatMap(
-          (slug) =>
-            devices.find((device) => device.slug === slug)?.preview ?? []
-        )}
-      />
-    )
-  ),
+  Bun.write(`${root}/public/og/default.png`, await png(<HomeCard />)),
   ...devices.map(async (device) =>
     Bun.write(
       `${root}/public/og/${device.slug}.png`,
