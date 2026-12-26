@@ -7,7 +7,7 @@ tags: ai, tools, state
 
 ## Tools edit state, not the DOM
 
-audio/ui components are controlled: their whole state is a plain value. The model produces the next value through tools; React renders it and the audio follows, exactly as when a person drags.
+Audio UI components are controlled: their whole state is a plain value. The model produces the next value through tools; React renders it and the audio follows, exactly as when a person drags.
 
 ```
 text ─▶ model ─▶ { name, args } ─▶ schema.parse ─▶ apply(state, args) ─▶ setState ─▶ component + audio

@@ -62,7 +62,7 @@ export const Route = createRootRoute({
         media: "(prefers-color-scheme: dark)",
         name: "theme-color",
       },
-      { content: "audio/ui", name: "author" },
+      { content: "Audio UI", name: "author" },
     ],
   }),
   notFoundComponent: NotFound,

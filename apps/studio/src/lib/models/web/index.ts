@@ -32,7 +32,7 @@ import {
 } from "../sequence";
 import type { Trigger } from "../trigger";
 
-/** What a custom element of audio/ui or ui-sdk reports with a change. */
+/** What a custom element of Audio UI or ui-sdk reports with a change. */
 interface ChangeEventDetail {
   reason?: string;
   source?: string;
@@ -47,7 +47,7 @@ interface ChangeEventDetail {
  */
 export type ParameterBinding = "control" | "field" | "travel";
 
-/** The events an element reports a change and its end with: audio/ui's parts use the native names, ui-sdk's its own. */
+/** The events an element reports a change and its end with: Audio UI's parts use the native names, ui-sdk's its own. */
 const eventsOf = (element: Element) =>
   element.localName.startsWith("ui-")
     ? { change: "valuechange", commit: "valuecommit" }

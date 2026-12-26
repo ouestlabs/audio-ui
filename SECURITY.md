@@ -36,4 +36,4 @@ npx shadcn@latest add @audio-ui/<name> --overwrite
 
 ## In a dependency
 
-Report a vulnerability of audio.js, UI SDK, shadcn/ui or another dependency to its own project. Tell us too when the way audio/ui uses it is what exposes people.
+Report a vulnerability of audio.js, UI SDK, shadcn/ui or another dependency to its own project. Tell us too when the way Audio UI uses it is what exposes people.

@@ -2,7 +2,7 @@ import { RackIcon } from "@audio-ui/icons/react";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/lib/config";
 
-/** The lab, beside GitHub: complete devices built with audio/ui. */
+/** The lab, beside GitHub: complete devices built with Audio UI. */
 export function LabLink() {
   return (
     <Button

@@ -77,7 +77,7 @@ export function indexSheet(current: string, sheets: string[]) {
   const skins = missing.filter((sheet) => sheet.startsWith(SKIN));
   const others = missing.filter((sheet) => !sheet.startsWith(SKIN));
   if (!current) {
-    return `/* The sheets of the audio/ui components: import this file once, at the root of the app. */\n${[...others, ...skins].map(importOf).join("\n")}\n`;
+    return `/* The sheets of the Audio UI components: import this file once, at the root of the app. */\n${[...others, ...skins].map(importOf).join("\n")}\n`;
   }
   const firstSkin = SKIN_IMPORT.exec(current)?.index ?? -1;
   const body = current.trimEnd();

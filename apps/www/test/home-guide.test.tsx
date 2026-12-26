@@ -86,7 +86,7 @@ describe("HomeGuide", () => {
     }
   });
 
-  test("says what audio/ui is in words a crawler reads, without running scripts", async () => {
+  test("says what Audio UI is in words a crawler reads, without running scripts", async () => {
     const { container } = await renderGuide();
     const text = container.cloneNode(true) as HTMLElement;
     for (const script of text.querySelectorAll("script")) {

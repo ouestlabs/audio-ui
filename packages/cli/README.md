@@ -1,6 +1,6 @@
 # @audio-ui/cli
 
-Adds [audio/ui](https://www.audio-ui.dev) components to a React, Vue, Svelte or plain web project. The files are copied into the project, and they are yours. Installed, its command is `audio-ui`.
+Adds [Audio UI](https://www.audio-ui.dev) components to a React, Vue, Svelte or plain web project. The files are copied into the project, and they are yours. Installed, its command is `audio-ui`.
 
 ```bash
 npx @audio-ui/cli add knob

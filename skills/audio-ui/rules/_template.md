@@ -18,5 +18,5 @@ Why the rule matters, in two or three sentences: what goes wrong without it, and
 **Correct (what's right):**
 
 ```tsx
-// the fix, with the real audio/ui API
+// the fix, with the real Audio UI API
 ```

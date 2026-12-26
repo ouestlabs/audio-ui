@@ -18,12 +18,12 @@ describe("llms.txt", () => {
   const llms = getLlmsTxt();
 
   test("opens with the H1 and the summary, as llmstxt.org lays it out", () => {
-    expect(llms.startsWith("# audio/ui\n\n> ")).toBe(true);
+    expect(llms.startsWith("# Audio UI\n\n> ")).toBe(true);
   });
 
-  test("tells an agent when to use audio/ui, and when not", () => {
+  test("tells an agent when to use Audio UI, and when not", () => {
     const details = head(llms);
-    expect(details).toContain("When to use audio/ui:");
+    expect(details).toContain("When to use Audio UI:");
     expect(details).toContain("It is not made for React Native");
     expect(details).toContain("the registry has every primitive for them");
   });
@@ -91,7 +91,7 @@ describe("buildOrganizationJsonLd", () => {
 describe("buildWebSiteJsonLd", () => {
   test("names the site the ways people type it", () => {
     expect(buildWebSiteJsonLd().alternateName).toEqual(
-      expect.arrayContaining(["audio-ui", "audio/ui component library"])
+      expect.arrayContaining(["audio-ui", "Audio UI component library"])
     );
   });
 });

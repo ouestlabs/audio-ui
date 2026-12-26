@@ -1,6 +1,6 @@
 # video
 
-The motion videos of audio/ui, made with [Remotion](https://www.remotion.dev). They film the registry's real components, driven frame by frame: when a component changes, the next render shows it as it is now.
+The motion videos of Audio UI, made with [Remotion](https://www.remotion.dev). They film the registry's real components, driven frame by frame: when a component changes, the next render shows it as it is now.
 
 ## Workflows
 

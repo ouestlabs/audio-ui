@@ -1,32 +1,34 @@
+import { MARK_LOBES, MARK_STROKE, MARK_VIEWBOX } from "@audio-ui/brand";
 import type { CSSProperties } from "react";
 import { lerp, MOTION, ramp } from "./motion.ts";
 
-/** The slot cut through the glyph, in degrees clockwise from 12 o'clock: where its knob points. */
-export const LOGO_NOTCH_ANGLE = 30;
+/** The mark's width beside the name, in em, as the site's wordmark sets it. */
+const MARK_EM = 0.92;
+/** What parts the mark from the name, in em. */
+const GAP_EM = 0.2;
 
-/** The outline of the site's glyph (`Icons.audioUi`), on a 24-unit square. */
-export const LOGO_PATH =
-  "M13.799 11.884L18.243 4.188A10 10 0 1 1 15.645 2.688L11.201 10.384Z";
-
-/** The site's glyph: a knob at the end of its sweep. */
+/** The site's mark: half a wave above the axis, half below. */
 export function Logo({ size, style }: { size: number; style?: CSSProperties }) {
   return (
     <svg
       aria-hidden="true"
-      className="block fill-current"
+      className="block shrink-0 fill-current stroke-current"
       height={size}
+      strokeWidth={MARK_STROKE}
       style={style}
-      viewBox="0 0 24 24"
+      viewBox={MARK_VIEWBOX}
       width={size}
     >
-      <path d={LOGO_PATH} />
+      {MARK_LOBES.map((d) => (
+        <path d={d} key={d} />
+      ))}
     </svg>
   );
 }
 
 /**
- * How the glyph enters, wherever it appears: it comes into focus, grows from
- * 94% and settles with a short clockwise turn, like a knob coming to rest.
+ * How the mark enters, wherever it appears: it comes into focus, grows from
+ * 94% and settles with a short clockwise turn.
  * `progress` is already eased.
  */
 export function glyphEntrance(progress: number): CSSProperties {
@@ -38,9 +40,9 @@ export function glyphEntrance(progress: number): CSSProperties {
 }
 
 /**
- * `text` in the serif, each letter rising out of a mask from `t` = 0 and,
+ * `text` in the wordmark's heavy sans, each letter rising out of a mask from `t` = 0 and,
  * with `leave`, the whole word fading out from there, in one piece. The
- * wordmark is `"audio/ui"`.
+ * wordmark is `"Audio UI"`.
  */
 export function Rise({
   leave,
@@ -57,7 +59,7 @@ export function Rise({
   const out = leave === undefined ? 0 : MOTION.enter(ramp(t - leave, 0.35));
   return (
     <div
-      className="flex overflow-hidden whitespace-nowrap font-serif leading-none"
+      className="flex overflow-hidden whitespace-nowrap font-semibold font-site-sans leading-none tracking-[-0.05em]"
       style={{
         fontSize: size,
         marginBottom: -size * 0.16,
@@ -126,9 +128,8 @@ export function Typed({
 }
 
 /**
- * The glyph and "audio/ui" side by side, in the site header's proportions: the
- * glyph as tall as the text, 0.2em apart, the serif lifted 0.115em so it sits
- * on the glyph's center. Letters rise from `t` when it is given.
+ * The mark and "Audio UI" side by side, in the proportions of the site's
+ * wordmark. Letters rise from `t` when it is given.
  */
 export function Lockup({
   iconStyle,
@@ -140,24 +141,22 @@ export function Lockup({
   t?: number;
 }) {
   return (
-    <div className="flex items-center" style={{ gap: size * 0.2 }}>
-      <Logo size={size} style={iconStyle} />
-      <div style={{ marginTop: size * -0.115 }}>
-        <Rise size={size} t={t} text="audio/ui" />
-      </div>
+    <div className="flex items-center" style={{ gap: size * GAP_EM }}>
+      <Logo size={size * MARK_EM} style={iconStyle} />
+      <Rise size={size} t={t} text="Audio UI" />
     </div>
   );
 }
 
-/** "audio/ui" in Instrument Serif, in em. */
-const WORDMARK_EM = 2.916;
+/** "Audio UI" in the wordmark's Geist, in em. */
+const WORDMARK_EM = 3.58;
 /** Every Geist Mono character, in em. */
 export const MONO_ADVANCE_EM = 0.6;
 
 /**
  * An address typed under a `Lockup` of the same `size`, set to span exactly
- * what the lockup shows: from the glyph's disc (2 of its 24 units are margin)
- * to the end of the wordmark. It types from that box's left edge.
+ * what the lockup shows, from the mark to the end of the name. It types from
+ * that box's left edge.
  */
 export function LockupUrl({
   size,
@@ -168,13 +167,12 @@ export function LockupUrl({
   t: number;
   text: string;
 }) {
-  const ink = size * (1.2 + WORDMARK_EM - 1 / 12);
+  const ink = size * (MARK_EM + GAP_EM + WORDMARK_EM);
   const fontSize = ink / (text.length * MONO_ADVANCE_EM);
   return (
     <div
       className="font-mono text-muted-foreground leading-none"
-      // The lockup is centered with the glyph's margin: shift by half of it.
-      style={{ fontSize, transform: `translateX(${size / 24}px)`, width: ink }}
+      style={{ fontSize, width: ink }}
     >
       <Typed caretHeight={fontSize * 1.05} t={t} text={text} />
     </div>

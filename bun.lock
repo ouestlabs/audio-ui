@@ -311,6 +311,7 @@
       "name": "video",
       "version": "0.0.0",
       "dependencies": {
+        "@audio-ui/brand": "workspace:*",
         "@remotion/bundler": "4.0.535",
         "@remotion/cli": "4.0.535",
         "@remotion/google-fonts": "4.0.535",

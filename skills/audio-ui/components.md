@@ -74,7 +74,7 @@ The pieces of any audio interface: controls, keyboards and displays. Each takes 
 
 ## Workstation
 
-The surfaces of a DAW: the arrangement, the editors, the piano roll's tools, the transport and the mixing. They are controlled and engine-agnostic: notes, clips and positions come in as values and live sources, edits go out through callbacks, so they work over audio/ui's Web Audio hooks or over an engine of your own (an AudioWorklet, WASM).
+The surfaces of a DAW: the arrangement, the editors, the piano roll's tools, the transport and the mixing. They are controlled and engine-agnostic: notes, clips and positions come in as values and live sources, edits go out through callbacks, so they work over Audio UI's Web Audio hooks or over an engine of your own (an AudioWorklet, WASM).
 
 ### Arrangement
 
@@ -262,7 +262,7 @@ What a person, a host and an agent act on, with no view: a parameter, a trigger,
 | `models-react` | `@/lib/models/react` | The React bindings: a hook for each model (`useParameter`, `useTrigger`, `useTransport`, `useSequence`...) that gives its value and the props that bind a primitive to it. |
 | `models-vue` | `@/lib/models/vue` | The Vue bindings: a composable for each model (`useParameter`, `useTrigger`, `useSequence`...) that gives its value and the props that bind a primitive to it. |
 | `models-svelte` | `@/lib/models/svelte` | The Svelte bindings, on runes: a function for each model (`useParameter`, `useTrigger`, `useSequence`...) that gives its value and the props that bind a primitive to it. |
-| `models-web` | `@/lib/models/web` | The custom element bindings: `bindParameter`, `bindTrigger`, `bindSequence` and the rest bind an element of audio/ui or ui-sdk to a model, with no framework. |
+| `models-web` | `@/lib/models/web` | The custom element bindings: `bindParameter`, `bindTrigger`, `bindSequence` and the rest bind an element of Audio UI or ui-sdk to a model, with no framework. |
 | `models-time` | `@/lib/models/time` | Time in beats: the bars of a meter, the beats at a position, a length in bars, beats and sixteenths, and the places a ruler reads. |
 | `models-meter` | `@/lib/models/meter` | The arrangement's meter: its time signatures, its tempo changes and its length in beats, and the seconds at a beat and back. |
 | `models-grid` | `@/lib/models/grid` | The grid as a model: its division, fixed or adaptive to the zoom, its triplets, and whether it snaps. |

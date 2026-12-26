@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
 import appCss from "../styles/globals.css?url";
 
 const SITE = "https://daw.audio-ui.dev";
-const TITLE = "DAW · audio/ui";
+const TITLE = "DAW · Audio UI";
 const DESCRIPTION =
-  "A digital audio workstation in the browser, built on audio/ui: arrangement, mixer, devices, export.";
+  "A digital audio workstation in the browser, built on Audio UI: arrangement, mixer, devices, export.";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -32,7 +32,7 @@ export const Route = createRootRoute({
       { content: "1200", property: "og:image:width" },
       { content: "630", property: "og:image:height" },
       {
-        content: "The audio/ui DAW playing a song: arrangement and drum rack",
+        content: "The Audio UI DAW playing a song: arrangement and drum rack",
         property: "og:image:alt",
       },
       { content: "summary_large_image", name: "twitter:card" },

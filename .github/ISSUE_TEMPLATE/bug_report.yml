@@ -27,7 +27,7 @@ body:
     id: components-affected
     attributes:
       label: Affected component/components
-      description: Which audio/ui components, hooks or primitives are affected?
+      description: Which Audio UI components, hooks or primitives are affected?
       placeholder: ex. Knob, Timeline, use-audio-levels...
     validations:
       required: true

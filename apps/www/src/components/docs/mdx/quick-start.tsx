@@ -59,7 +59,7 @@ function PromptBox({
 }
 
 /**
- * How to set audio/ui up, as a prompt for an agent rather than a command: the
+ * How to set Audio UI up, as a prompt for an agent rather than a command: the
  * framework picked here is the one the whole site keeps, and a second prompt
  * asks for a first component.
  */

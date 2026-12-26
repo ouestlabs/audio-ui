@@ -41,7 +41,7 @@ export function installAgent(name: string): InstallPart[] {
       type: "text",
     },
     {
-      text: `Install the audio/ui skill with \`npx skills add ouestlabs/audio-ui\`, then follow it to add the ${name.replaceAll("-", " ")} from audio/ui to my project and wire it to my audio code. Read the docs at https://www.audio-ui.dev/llms.txt first.`,
+      text: `Install the Audio UI skill with \`npx skills add ouestlabs/audio-ui\`, then follow it to add the ${name.replaceAll("-", " ")} from Audio UI to my project and wire it to my audio code. Read the docs at https://www.audio-ui.dev/llms.txt first.`,
       type: "prompt",
     },
     {

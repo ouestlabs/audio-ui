@@ -7,7 +7,7 @@ tags: drag, pointer, layout, getBoundingClientRect
 
 ## Measure at the press, then only write
 
-A control of your own beside the audio/ui ones (a splitter, a crossfader, a custom handle) follows the pointer on every frame. A box read after a style was written makes the browser lay the page out on the spot, in every move, and the drag falls behind the hand. Read the box once at the press, before anything is written, and let the moves only write. When a primitive does the job (`knob`, `fader`, `xypad`, a `plot` handle), use it: it already does this.
+A control of your own beside the Audio UI ones (a splitter, a crossfader, a custom handle) follows the pointer on every frame. A box read after a style was written makes the browser lay the page out on the spot, in every move, and the drag falls behind the hand. Read the box once at the press, before anything is written, and let the moves only write. When a primitive does the job (`knob`, `fader`, `xypad`, a `plot` handle), use it: it already does this.
 
 **Incorrect (each move writes, then reads):**
 

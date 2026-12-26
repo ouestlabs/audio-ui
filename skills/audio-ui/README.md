@@ -1,6 +1,6 @@
-# audio/ui agent skills
+# Audio UI agent skills
 
-The skills coding agents use to build audio interfaces with audio/ui. They are four, so an agent loads only what the task needs. People install them with:
+The skills coding agents use to build audio interfaces with Audio UI. They are four, so an agent loads only what the task needs. People install them with:
 
 ```bash
 npx skills add ouestlabs/audio-ui
@@ -35,7 +35,7 @@ Skills refer to each other by name (the `design` skill), never by relative link,
 ## Adding a rule
 
 1. Copy `rules/_template.md` to `<skill>/rules/<prefix>-<name>.md`. The skill is the one the prefix belongs to (table above), and the prefix is a section from its `rules/_sections.md`: `audio-`, `live-`, `values-`, `a11y-`, `core-`, `design-`, `style-` or `ai-`.
-2. Fill in the frontmatter (`title`, `impact`, `impactDescription`, `tags`), the explanation, and an incorrect and a correct example that use the real audio/ui API.
+2. Fill in the frontmatter (`title`, `impact`, `impactDescription`, `tags`), the explanation, and an incorrect and a correct example that use the real Audio UI API.
 3. List the rule in the Quick Reference of that skill's `SKILL.md`, under its section.
 4. From `apps/www`: `bun run skill:build`, then `bun test test/skills.test.ts`.
 

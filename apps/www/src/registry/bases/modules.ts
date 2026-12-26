@@ -905,7 +905,7 @@ export const MODELS_MODULES: Record<string, LibModule> = {
   web: {
     dependencies: ["@ui-sdk/core"],
     description:
-      "The custom element bindings: `bindParameter`, `bindTrigger`, `bindSequence` and the rest bind an element of audio/ui or ui-sdk to a model, with no framework.",
+      "The custom element bindings: `bindParameter`, `bindTrigger`, `bindSequence` and the rest bind an element of Audio UI or ui-sdk to a model, with no framework.",
     files: ["index.ts"],
     modules: [
       "axis",

@@ -290,7 +290,7 @@ export function IconLibraryPicker({
           >
             <PickerGroup>
               <PickerLabel className="text-pretty">
-                For shadcn/ui's components. audio/ui's have their own icons.
+                For shadcn/ui's components. Audio UI's have their own icons.
               </PickerLabel>
               {Object.values(iconLibraries).map((iconLibrary, index) => (
                 <React.Fragment key={iconLibrary.name}>

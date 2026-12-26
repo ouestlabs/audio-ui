@@ -1,6 +1,6 @@
-# audio/ui
+# Audio UI
 
-**audio/ui** is an open-source library of accessible, composable Audio UI components for React: headless primitives and a shadcn registry of styled components built on them, all copied from the registry, designed to be copied, pasted, and owned.
+**Audio UI** is an open-source library of accessible, composable audio components for React: headless primitives and a shadcn registry of styled components built on them, all copied from the registry, designed to be copied, pasted, and owned.
 
 - Site: https://www.audio-ui.dev · Repo: https://github.com/ouestlabs/audio-ui
 - Registry endpoint: `https://www.audio-ui.dev/r/{style}/{name}.json`
@@ -65,7 +65,7 @@ bun test
 
 ### `apps/www/src/registry/`: one registry tree
 
-`registry/` holds the design system (`styles/`, `icons/`, `fonts.ts`, `themes.ts`, `config.ts`: started as a fork of shadcn/ui, now audio/ui's own, so edit it freely) and, in `bases/`, everything the registry publishes, **the contribution surface**.
+`registry/` holds the design system (`styles/`, `icons/`, `fonts.ts`, `themes.ts`, `config.ts`: started as a fork of shadcn/ui, now Audio UI's own, so edit it freely) and, in `bases/`, everything the registry publishes, **the contribution surface**.
 
 The registry is built on one shadcn **base**, ui-sdk (styles `ui-sdk-<style>`): a project on another base installs none of its items (`/r/styles/base-*` answers 404). `bases/` holds every item by kind, beside `lib/` and `primitives/` at the registry root, and a file imports another item by its path there (`@/registry/bases/audio-ui/elements/knob`), which the build rewrites to where it installs. The ui components are shadcn's, served as it publishes them (`@shadcn/<name>` in `registryDependencies`, imported as `@/components/ui/<name>`); a ui-sdk component shadcn does not publish is imported from `@ui-sdk/react/<name>` itself, with `@ui-sdk/core` and `@ui-sdk/react` in the item's `dependencies`, never re-exported as an item of ours. In this repo, `bun run ui:sync` writes `components/ui/` from shadcn's own source for the base, its `cn-*` classes left as they are, and shadcn's style sheets, `styles/style-<style>.css`, which resolve them on the page: the whole site takes the style and the menus the customizer picks. The style hooks of the audio components are `styles/audio/style-<style>.css`. The other apps (`apps/studio`, `apps/lab`, `apps/daw`) take their `components/ui` from the same base, in their own style, as the CLI writes them: `bun run ui:sync` in an app runs `scripts/sync-ui.ts`, which installs the components the app imports and drops the others, and from the root it runs in every app and the site. Keep an app's own components out of its `components/ui`. What an app installs from the registry stays in step with it: `bun run registry:drift`, run in CI, names the files that differ and the `bun run registry:local` command that installs them again, so a change to an item installs again in the apps that use it, in the same PR.
 
@@ -150,7 +150,7 @@ A primitive has one page: the component's (`components/base/(elements|workstatio
 - A ui component's `data-slot` is its library's: on the ui-sdk base the part writes its own over the one given. Name a ui component an element renders, or one it looks up, with `data-part` (`<BareButton data-part="track-grip" />`, `querySelector('[data-part="track-grip"]')`); `test/registry/ui-data-part.test.ts` fails on a `data-slot` given to one
 - Semantic color tokens only (`text-muted-foreground`, `bg-primary`), never raw palette colors; don't add `border-border`, it's the default
 - React imports are named, never `import * as React`
-- `registryDependencies`: audio/ui items as `"@audio-ui/{name}"`, shadcn as `"@shadcn/{name}"`; npm imports go in `dependencies`
+- `registryDependencies`: Audio UI items as `"@audio-ui/{name}"`, shadcn as `"@shadcn/{name}"`; npm imports go in `dependencies`
 - Installed components land in `components/audio-ui/<file>.tsx` (hooks in `hooks/`, libs in `lib/`, blocks in `components/examples/`), so docs and the skill import them as `@/components/audio-ui/<name>`. `apps/www/test/install-paths.test.ts` fails on an import the registry doesn't install
 
 ### Published packages
@@ -161,7 +161,7 @@ A primitive has one page: the component's (`components/base/(elements|workstatio
 ### Writing (docs, changesets, comments, commit messages, UI copy)
 
 - No em dashes. Use a comma, a colon or a period.
-- Describe audio/ui's own API. Don't name the DAWs a feature is modeled on.
+- Describe Audio UI's own API. Don't name the DAWs a feature is modeled on.
 - Quote an MDX frontmatter `description:` that contains `": "`, or every docs page 500s.
 - No AI attribution in a commit or a pull request: no `Co-Authored-By` trailer for an agent, no "Generated with" line, no session link.
 

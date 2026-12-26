@@ -1,17 +1,17 @@
-# audio/ui web-audio
+# Audio UI web-audio
 
 **Version 1.2.1**  
-audio/ui  
+Audio UI  
 October 2026
 
 > **Note:**  
-> This document is for agents and LLMs building audio interfaces with audio/ui. It is generated from `rules/` by `bun run skill:build` in `apps/www`: edit the rules, not this file.
+> This document is for agents and LLMs building audio interfaces with Audio UI. It is generated from `rules/` by `bun run skill:build` in `apps/www`: edit the rules, not this file.
 
 ---
 
 ## Abstract
 
-How to get sound out of audio/ui controls and show it live, for AI agents and LLMs: the audio context, click-free parameter ramps, gain, scheduling, and meters, spectra, waveforms and playheads that never re-render React per frame. Each rule shows the incorrect code an agent tends to write and the correct code with the real audio/ui API.
+How to get sound out of Audio UI controls and show it live, for AI agents and LLMs: the audio context, click-free parameter ramps, gain, scheduling, and meters, spectra, waveforms and playheads that never re-render React per frame. Each rule shows the incorrect code an agent tends to write and the correct code with the real Audio UI API.
 
 ---
 

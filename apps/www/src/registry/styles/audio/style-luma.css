@@ -1,5 +1,5 @@
 /*
- * audio/ui style hooks, companion to registry/styles/style-luma.css.
+ * Audio UI style hooks, companion to registry/styles/style-luma.css.
  * Radius / ring / shadow are sourced from this style's shadcn primitives:
  * slider (track + thumb), button (control chips), card (surfaces), popover
  * (floating). Regenerate via scripts, do not hand-edit.

@@ -1,17 +1,17 @@
-# audio/ui design
+# Audio UI design
 
 **Version 1.3.0**  
-audio/ui  
+Audio UI  
 October 2026
 
 > **Note:**  
-> This document is for agents and LLMs building audio interfaces with audio/ui. It is generated from `rules/` by `bun run skill:build` in `apps/www`: edit the rules, not this file.
+> This document is for agents and LLMs building audio interfaces with Audio UI. It is generated from `rules/` by `bun run skill:build` in `apps/www`: edit the rules, not this file.
 
 ---
 
 ## Abstract
 
-How to give the headless audio/ui primitives a look, for AI agents and LLMs: one visual direction (retro hardware, minimal, modern), the structure each part needs, and the habits that make a panel read as an instrument. Each rule shows the incorrect markup an agent tends to write and the correct markup with the real audio/ui API.
+How to give the headless Audio UI primitives a look, for AI agents and LLMs: one visual direction (retro hardware, minimal, modern), the structure each part needs, and the habits that make a panel read as an instrument. Each rule shows the incorrect markup an agent tends to write and the correct markup with the real Audio UI API.
 
 ---
 

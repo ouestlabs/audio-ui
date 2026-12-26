@@ -34,12 +34,12 @@ const FAQ: FaqItem[] = [
   {
     answer:
       "An open-source library of accessible audio components for the web: knobs, faders, meters, waveforms, timelines, step sequencers, piano rolls and more, as headless primitives for React, Vue, Svelte and the web, or as styled shadcn/ui components you own.",
-    question: "What is audio/ui?",
+    question: "What is Audio UI?",
   },
   {
     answer:
       "Yes. It is open source under the MIT license, for personal and commercial projects.",
-    question: "Is audio/ui free?",
+    question: "Is Audio UI free?",
   },
   {
     answer:
@@ -49,7 +49,7 @@ const FAQ: FaqItem[] = [
   {
     answer:
       "The components are the interface: they take values and report changes, so they work with any engine, from the Web Audio API to an AudioWorklet or WebAssembly. The registry also has hooks and devices that make the sound with the Web Audio API.",
-    question: "Does audio/ui play sound?",
+    question: "Does Audio UI play sound?",
   },
   {
     answer:
@@ -188,7 +188,7 @@ export function HomeGuide({ guides, primitives, spaces }: HomeIndex) {
             Built for AI agents
           </h2>
           <p className={LEAD}>
-            Coding agents use audio/ui as much as people do. Every docs page is
+            Coding agents use Audio UI as much as people do. Every docs page is
             also served as markdown, and every component can be found, read and
             installed without a browser.
           </p>

@@ -14,7 +14,7 @@ const primitiveFiles = Object.fromEntries(
     .filter((entry) => entry.isDirectory())
     .map((entry) => [
       `@/primitives/${entry.name}$`,
-      path.join(primitives, entry.name, `${entry.name}.ts`),
+      path.join(primitives, entry.name, "core.ts"),
     ])
 );
 

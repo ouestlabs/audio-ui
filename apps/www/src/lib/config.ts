@@ -1,4 +1,4 @@
-const siteName = "audio/ui";
+const siteName = "Audio UI";
 // The canonical origin is fixed, so no deployment setting can point canonical
 // and Open Graph URLs at another domain.
 export const baseUrl =

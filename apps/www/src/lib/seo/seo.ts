@@ -259,7 +259,7 @@ export function isCanonicalComponentDoc(
 }
 
 function getGenericComponentDocDescription(label: string) {
-  return `Install the open-source shadcn/ui ${label.toLowerCase()} component for React and Tailwind CSS with audio/ui examples, CLI setup, and API guidance.`;
+  return `Install the open-source shadcn/ui ${label.toLowerCase()} component for React and Tailwind CSS with Audio UI examples, CLI setup, and API guidance.`;
 }
 
 export interface ComponentDocSeo {
@@ -288,7 +288,7 @@ export function getComponentDocSeo(
   const displayTitle = label;
 
   const docHook = docDescription?.trim() ?? "";
-  const leadDescription = docHook || `${label} component for audio/ui.`;
+  const leadDescription = docHook || `${label} component for Audio UI.`;
 
   // Read for another framework, the page is its headless primitive: named for that framework, at that framework's address.
   if (framework && framework.id !== "react") {
@@ -377,7 +377,7 @@ export function buildOrganizationJsonLd() {
       url: absoluteUrl("/contact"),
     },
     description:
-      "audio/ui is an open-source project by Ouest Labs: accessible audio controls for React, Vue, Svelte and the web, published in a shadcn registry as headless primitives and as styled components for shadcn/ui, under the MIT license.",
+      "Audio UI is an open-source project by Ouest Labs: accessible audio controls for React, Vue, Svelte and the web, published in a shadcn registry as headless primitives and as styled components for shadcn/ui, under the MIT license.",
     email: siteConfig.email,
     founder: { "@id": `${getSiteUrl()}/#author` },
     knowsAbout: [
@@ -417,7 +417,7 @@ export function buildSoftwareJsonLd() {
     codeRepository: siteConfig.links.github,
     description: siteConfig.description,
     license: "https://opensource.org/licenses/MIT",
-    name: "audio/ui",
+    name: "Audio UI",
     programmingLanguage: "TypeScript",
     runtimePlatform: "React 19",
     sameAs: [siteConfig.links.npm],
@@ -431,7 +431,7 @@ export function buildWebSiteJsonLd() {
     "@type": "WebSite",
     "@id": `${getSiteUrl()}/#website`,
     // How people type the name: search engines read these as the site's name too.
-    alternateName: ["audio-ui", "Audio UI", "audio/ui component library"],
+    alternateName: ["audio-ui", "audio/ui", "Audio UI component library"],
     description: siteConfig.description,
     inLanguage: "en",
     name: siteConfig.name,

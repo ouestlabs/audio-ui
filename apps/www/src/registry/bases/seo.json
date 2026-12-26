@@ -1,7 +1,7 @@
 {
   "root": {
     "description": "Accessible, composable Audio UI components for React. {{count}} copy-ready blocks and demos covering players, faders, knobs, XY pads, and transport controls, built on top of shadcn/ui.",
-    "intro": "Browse {{count}} audio/ui components for React and Tailwind CSS. Built on shadcn/ui and @audio-ui/primitives' headless primitives, every block is copy-ready and fully compatible with your shadcn/ui setup.",
+    "intro": "Browse {{count}} Audio UI components for React and Tailwind CSS. Built on shadcn/ui and @audio-ui/primitives' headless primitives, every block is copy-ready and fully compatible with your shadcn/ui setup.",
     "keywords": [
       "audio ui components",
       "react audio components",
@@ -18,217 +18,217 @@
   },
   "envelope": {
     "description": "Interactive envelope components for editing linear ramp breakpoints. {{count}} components.",
-    "intro": "Browse {{count}} envelope components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} envelope components for Audio UI, built on top of shadcn/ui.",
     "title": "Envelope"
   },
   "fader": {
     "description": "Fader components for level, gain, and mix controls. {{count}} components.",
-    "intro": "Browse {{count}} fader components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} fader components for Audio UI, built on top of shadcn/ui.",
     "title": "Fader"
   },
   "knob": {
     "description": "Rotary knob components for continuous parameters like level, cutoff, and pan. {{count}} components.",
-    "intro": "Browse {{count}} knob components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} knob components for Audio UI, built on top of shadcn/ui.",
     "title": "Knob"
   },
   "hardware": {
     "description": "Hardware-panel pieces: LEDs, small screens, values as they read, and rocker switches. {{count}} components.",
-    "intro": "Browse {{count}} hardware components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} hardware components for Audio UI, built on top of shadcn/ui.",
     "title": "Hardware"
   },
   "parameter-field": {
     "description": "Numeric fields for audio parameters: type a value, step it, or drag its label or unit to scrub it, with units and precision. {{count}} components.",
-    "intro": "Browse {{count}} parameter field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} parameter field components for Audio UI, built on top of shadcn/ui.",
     "title": "Parameter field"
   },
   "slider-field": {
     "description": "Settings drawn as fields that are their sliders: a name and a value over a fill, dragged sideways or stepped with the arrows. {{count}} components.",
-    "intro": "Browse {{count}} slider field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} slider field components for Audio UI, built on top of shadcn/ui.",
     "title": "Slider field"
   },
   "choice-field": {
     "description": "Settings with a few values drawn as fields: a name and its values, the one chosen pressed in, by a press or the arrows. {{count}} components.",
-    "intro": "Browse {{count}} choice field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} choice field components for Audio UI, built on top of shadcn/ui.",
     "title": "Choice field"
   },
   "switch-field": {
     "description": "Settings on or off drawn as fields: a name and the style's switch, a press anywhere in the field toggling it. {{count}} components.",
-    "intro": "Browse {{count}} switch field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} switch field components for Audio UI, built on top of shadcn/ui.",
     "title": "Switch field"
   },
   "select-field": {
     "description": "Settings with many values drawn as fields: a name and the value chosen, a press opening the style's menu of the values. {{count}} components.",
-    "intro": "Browse {{count}} select field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} select field components for Audio UI, built on top of shadcn/ui.",
     "title": "Select field"
   },
   "range-field": {
     "description": "Settings that span two values drawn as fields: a name and both ends over a fill, a press moving the nearer end. {{count}} components.",
-    "intro": "Browse {{count}} range field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} range field components for Audio UI, built on top of shadcn/ui.",
     "title": "Range field"
   },
   "text-field": {
     "description": "Settings that are text drawn as fields: a name and the text edited in place, or lines of text that grow. {{count}} components.",
-    "intro": "Browse {{count}} text field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} text field components for Audio UI, built on top of shadcn/ui.",
     "title": "Text field"
   },
   "color-field": {
     "description": "Settings that are colors drawn as fields: a name, the color as text and its swatch, a press opening a picker. {{count}} components.",
-    "intro": "Browse {{count}} color field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} color field components for Audio UI, built on top of shadcn/ui.",
     "title": "Color field"
   },
   "action-field": {
     "description": "Settings that are something to do drawn as fields: the field as one button, or a name and its buttons. {{count}} components.",
-    "intro": "Browse {{count}} action field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} action field components for Audio UI, built on top of shadcn/ui.",
     "title": "Action field"
   },
   "vector-field": {
     "description": "Settings that are two to four numbers drawn as fields: a name and an axis a number, each letter scrubbed, with a link that keeps their proportions. {{count}} components.",
-    "intro": "Browse {{count}} vector field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} vector field components for Audio UI, built on top of shadcn/ui.",
     "title": "Vector field"
   },
   "xy-field": {
     "description": "Settings that are a point on two axes drawn as fields: a name and the point over a pad, edge to edge. {{count}} components.",
-    "intro": "Browse {{count}} xy field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} xy field components for Audio UI, built on top of shadcn/ui.",
     "title": "XY field"
   },
   "angle-field": {
     "description": "Settings that are an angle drawn as fields: a name, a dial that goes all the way round and the angle in degrees. {{count}} components.",
-    "intro": "Browse {{count}} angle field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} angle field components for Audio UI, built on top of shadcn/ui.",
     "title": "Angle field"
   },
   "settings-panel": {
     "description": "A panel of settings drawn from their descriptions: a field per entry, folders and separators, values by key. {{count}} components.",
-    "intro": "Browse {{count}} settings panel components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} settings panel components for Audio UI, built on top of shadcn/ui.",
     "title": "Settings panel"
   },
   "monitor-field": {
     "description": "Values that move drawn as fields, read only: a name and the latest reading over the last moments. {{count}} components.",
-    "intro": "Browse {{count}} monitor field components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} monitor field components for Audio UI, built on top of shadcn/ui.",
     "title": "Monitor field"
   },
   "meter": {
     "description": "Decibel meter components for monitoring stereo and multi-channel audio levels. {{count}} components.",
-    "intro": "Browse {{count}} meter components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} meter components for Audio UI, built on top of shadcn/ui.",
     "title": "Meter"
   },
   "mixer": {
     "description": "Mixing consoles: channel strips with pan, fader, meter, mute and solo, into a master. {{count}} components.",
-    "intro": "Browse {{count}} mixer components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} mixer components for Audio UI, built on top of shadcn/ui.",
     "title": "Mixer"
   },
   "device-chain": {
     "description": "Device chains: a track's effects in a row, reordered, folded, switched off and removed. {{count}} components.",
-    "intro": "Browse {{count}} device chain components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} device chain components for Audio UI, built on top of shadcn/ui.",
     "title": "Device chain"
   },
   "device-browser": {
     "description": "Device browsers: a library of devices by shelf, with a search, to add one from or drag it onto a chain. {{count}} components.",
-    "intro": "Browse {{count}} device browser components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} device browser components for Audio UI, built on top of shadcn/ui.",
     "title": "Device browser"
   },
   "spectrum": {
     "description": "Spectrum analyzers: the level of a sound across frequencies, live, with held peaks. {{count}} components.",
-    "intro": "Browse {{count}} spectrum components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} spectrum components for Audio UI, built on top of shadcn/ui.",
     "title": "Spectrum"
   },
   "dynamics": {
     "description": "Dynamics devices: compressors, a limiter, a gate, a de-esser and a transient shaper, each a state, a panel, an engine and the tools an agent drives it with. {{count}} components.",
-    "intro": "Browse {{count}} dynamics components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} dynamics components for Audio UI, built on top of shadcn/ui.",
     "title": "Dynamics"
   },
   "eq": {
     "description": "EQ and filter devices: an equalizer, a channel EQ and a filter, with a curve you drag. {{count}} components.",
-    "intro": "Browse {{count}} eq and filters components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} eq and filters components for Audio UI, built on top of shadcn/ui.",
     "title": "EQ and filters"
   },
   "distortion": {
     "description": "Distortion devices: an overdrive, a saturator, a distortion and a bit crusher. {{count}} components.",
-    "intro": "Browse {{count}} distortion components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} distortion components for Audio UI, built on top of shadcn/ui.",
     "title": "Distortion"
   },
   "delay-reverb": {
     "description": "Delay and reverb devices: echoes free or in time with the tempo, and a room. {{count}} components.",
-    "intro": "Browse {{count}} delay and reverb components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} delay and reverb components for Audio UI, built on top of shadcn/ui.",
     "title": "Delay and reverb"
   },
   "modulation": {
     "description": "Modulation devices: a chorus, a phaser and flanger, and an auto pan. {{count}} components.",
-    "intro": "Browse {{count}} modulation components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} modulation components for Audio UI, built on top of shadcn/ui.",
     "title": "Modulation"
   },
   "utility": {
     "description": "Utility devices: gain, pan, width, mono and phase invert. {{count}} components.",
-    "intro": "Browse {{count}} utility components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} utility components for Audio UI, built on top of shadcn/ui.",
     "title": "Utility"
   },
   "instrument": {
     "description": "Instrument devices: synths played from a pad, by pointer or by an agent. {{count}} components.",
-    "intro": "Browse {{count}} instruments components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} instruments components for Audio UI, built on top of shadcn/ui.",
     "title": "Instruments"
   },
   "tuner": {
     "description": "Tuners: the note and the pitch of a sound, live from the microphone. {{count}} components.",
-    "intro": "Browse {{count}} tuner components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} tuner components for Audio UI, built on top of shadcn/ui.",
     "title": "Tuner"
   },
   "plot": {
     "description": "Plots for drawing curves and dragging points on them: equalizers, filters and compressors. {{count}} components.",
-    "intro": "Browse {{count}} plot components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} plot components for Audio UI, built on top of shadcn/ui.",
     "title": "Plot"
   },
   "pad": {
     "description": "Drum pad grids: strike them by pointer or keyboard, with velocity and choke groups. {{count}} components.",
-    "intro": "Browse {{count}} pad components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} pad components for Audio UI, built on top of shadcn/ui.",
     "title": "Pad"
   },
   "piano": {
     "description": "Virtual piano keyboard components with MIDI note ranges and glissando. {{count}} components.",
-    "intro": "Browse {{count}} piano components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} piano components for Audio UI, built on top of shadcn/ui.",
     "title": "Piano"
   },
   "piano-roll": {
     "description": "Piano roll editors and their parts: a scale menu, note find and note edits, playback, undo and MIDI files. {{count}} components.",
-    "intro": "Browse {{count}} piano roll components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} piano roll components for Audio UI, built on top of shadcn/ui.",
     "title": "Piano roll"
   },
   "synth": {
     "description": "Synth control patterns combining knobs, XY pads, and toggles. {{count}} components.",
-    "intro": "Browse {{count}} synth components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} synth components for Audio UI, built on top of shadcn/ui.",
     "title": "Synth"
   },
   "sequencer": {
     "description": "Step sequencer components: grids of steps to draw a pattern on, that you can hear. {{count}} components.",
-    "intro": "Browse {{count}} sequencer components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} sequencer components for Audio UI, built on top of shadcn/ui.",
     "title": "Sequencer"
   },
   "scrubber": {
     "description": "Seek bars: play or pause, position and a bar to scrub on. {{count}} components.",
-    "intro": "Browse {{count}} scrubber components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} scrubber components for Audio UI, built on top of shadcn/ui.",
     "title": "Scrubber"
   },
   "transport": {
     "description": "Transport controls over whatever plays: back to the start, play, record, loop, punch, the metronome and the count-in, with the position in bars and beats, the time and a seek. {{count}} components.",
-    "intro": "Browse {{count}} transport components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} transport components for Audio UI, built on top of shadcn/ui.",
     "title": "Transport"
   },
   "audio-editor": {
     "description": "An audio editor for one sound: transport, recording, a waveform that zooms to the samples and a device chain. {{count}} components.",
-    "intro": "Browse {{count}} audio editor components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} audio editor components for Audio UI, built on top of shadcn/ui.",
     "title": "Audio editor"
   },
   "timeline": {
     "description": "Zoomable, snapping timeline components for arrangements, clip editors and piano rolls. {{count}} components.",
-    "intro": "Browse {{count}} timeline components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} timeline components for Audio UI, built on top of shadcn/ui.",
     "title": "Timeline"
   },
   "waveform": {
     "description": "Seekable waveform components for scrubbing and visualizing audio playback. {{count}} components.",
-    "intro": "Browse {{count}} waveform components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} waveform components for Audio UI, built on top of shadcn/ui.",
     "title": "Waveform"
   },
   "xypad": {
     "description": "Two-dimensional XY pad components for filter and effect controls. {{count}} components.",
-    "intro": "Browse {{count}} xy pad components for audio/ui, built on top of shadcn/ui.",
+    "intro": "Browse {{count}} xy pad components for Audio UI, built on top of shadcn/ui.",
     "title": "XY Pad"
   }
 }

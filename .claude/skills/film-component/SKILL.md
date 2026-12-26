@@ -1,6 +1,6 @@
 ---
 name: film-component
-description: Render a video of an audio/ui component with the Remotion app in apps/video (a new component, an updated one, the whole library, or the teaser), or add or fix a component's showcase. Use when the user asks for a video, a clip, a render or a teaser of a component.
+description: Render a video of an Audio UI component with the Remotion app in apps/video (a new component, an updated one, the whole library, or the teaser), or add or fix a component's showcase. Use when the user asks for a video, a clip, a render or a teaser of a component.
 ---
 
 # Film a component

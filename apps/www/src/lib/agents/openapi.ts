@@ -474,7 +474,7 @@ The docs are not described here: every page is also served as markdown, and ${ur
 ${VERSIONING}`,
       license: { identifier: "MIT", name: "MIT" },
       summary:
-        "The audio/ui REST API, registry, docs and MCP server, for programs and agents.",
+        "The Audio UI REST API, registry, docs and MCP server, for programs and agents.",
       title: `${siteConfig.name} API`,
       version: "1.0.0",
     },

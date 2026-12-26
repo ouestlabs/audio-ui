@@ -36,7 +36,7 @@ export function LabSidebar() {
             className="w-fit pl-2"
             render={
               <Link
-                aria-label="audio/ui lab, home"
+                aria-label="Audio UI lab, home"
                 className="flex items-center"
                 draggable={false}
                 to="/"

@@ -25,16 +25,16 @@ export function projectPrompt(framework: FrameworkId, design: ProjectDesign) {
   return (
     framework === "react"
       ? [
-          "Make sure the audio/ui, shadcn/ui and UI SDK skills are installed. If not, install them with:",
+          "Make sure the Audio UI, shadcn/ui and UI SDK skills are installed. If not, install them with:",
           `${AUDIO_SKILL}\nnpx skills add shadcn/ui\nnpx skills add vercel-labs/ui --skill ui-sdk`,
-          "Then create a new TanStack Start app, with a first audio/ui component, using the following command:",
+          "Then create a new TanStack Start app, with a first Audio UI component, using the following command:",
           command,
           "Add the other components the app needs the same way: npx shadcn@latest add @audio-ui/<name>",
         ]
       : [
-          "Make sure the audio/ui skill is installed. If not, install it with:",
+          "Make sure the Audio UI skill is installed. If not, install it with:",
           AUDIO_SKILL,
-          "Then add a first audio/ui component to this project using the following command:",
+          "Then add a first Audio UI component to this project using the following command:",
           command,
           "Add the other components the project needs the same way.",
         ]

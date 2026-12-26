@@ -1,6 +1,6 @@
-# audio/ui lab
+# Audio UI lab
 
-The devices built with audio/ui, running on the sources of this repository: a TanStack Start app on Cloudflare, at https://lab.audio-ui.dev.
+The devices built with Audio UI, running on the sources of this repository: a TanStack Start app on Cloudflare, at https://lab.audio-ui.dev.
 
 ```sh
 bun run dev      # http://localhost:3000
@@ -13,7 +13,7 @@ bun run build    # the packages, the social images, then the site
 
 What the lab reads, at the root of the folder:
 
-- `meta.json`: `title`, `description`, `category`, `uses` (the audio/ui components it is made of) and, optionally, `collection` (a series the gallery can show on its own, such as `"shadcn styles"`)
+- `meta.json`: `title`, `description`, `category`, `uses` (the Audio UI components it is made of) and, optionally, `collection` (a series the gallery can show on its own, such as `"shadcn styles"`)
 - `index.tsx`: the device, as the default export, with its own `h1`. It only composes the panel
 - `index.css` (optional): its style
 - `preview.png` (optional): a capture, 1200x630, for its card and its social image

@@ -1,8 +1,8 @@
 export const SITE = Object.freeze({
   description:
-    "Interactive audio interfaces built with audio/ui: synths, mixers and devices that run on the real components, with Web Audio.",
+    "Interactive audio interfaces built with Audio UI: synths, mixers and devices that run on the real components, with Web Audio.",
   locale: "en_US",
-  name: "audio/ui lab",
+  name: "Audio UI lab",
   themeColor: { dark: "#0a0a0a", light: "#ffffff" },
   twitter: "@ouestlabs",
   repository: "https://github.com/ouestlabs/audio-ui",
@@ -68,7 +68,7 @@ export const websiteJsonLd = {
   name: SITE.name,
   publisher: {
     "@type": "Organization",
-    name: "audio/ui",
+    name: "Audio UI",
     url: "https://www.audio-ui.dev",
   },
   url: SITE.url,

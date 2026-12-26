@@ -42,7 +42,7 @@ function FrameworkBadge({ id }: { id: FrameworkId }) {
   );
 }
 
-/** A framework's name over what it gets of audio/ui. */
+/** A framework's name over what it gets of Audio UI. */
 function FrameworkText({ framework }: { framework: Framework }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col">

@@ -4,7 +4,7 @@ import { siteConfig } from "@/lib/config";
 import { buildPageMetadata } from "@/lib/seo/seo";
 
 const description =
-  "audio/ui is an open-source library of accessible audio controls for React, Vue, Svelte and the web, made by Ouest Labs and released under the MIT license.";
+  "Audio UI is an open-source library of accessible audio controls for React, Vue, Svelte and the web, made by Ouest Labs and released under the MIT license.";
 
 export const Route = createFileRoute("/_site/about")({
   component: AboutPage,
@@ -19,10 +19,10 @@ export const Route = createFileRoute("/_site/about")({
 
 function AboutPage() {
   return (
-    <TextPage lead={description} title="About audio/ui">
+    <TextPage lead={description} title="About Audio UI">
       <h2>What it is</h2>
       <p>
-        audio/ui is a set of accessible, composable controls for audio
+        Audio UI is a set of accessible, composable controls for audio
         interfaces: knobs, faders, XY pads, envelopes, meters, waveforms,
         timelines, sequencers, drum pads, piano keyboards and piano rolls, and
         the panels of effects and instruments built from them. Each control
@@ -43,7 +43,7 @@ function AboutPage() {
       </ul>
       <h2>Who makes it</h2>
       <p>
-        audio/ui is made by{" "}
+        Audio UI is made by{" "}
         <a href="https://github.com/ouestlabs" rel="noopener noreferrer">
           Ouest Labs
         </a>
@@ -70,7 +70,7 @@ function AboutPage() {
       </p>
       <h2>Built for agents</h2>
       <p>
-        AI coding agents use audio/ui as much as people do. Every docs page is
+        AI coding agents use Audio UI as much as people do. Every docs page is
         also served as markdown, the{" "}
         <Link params={{ _splat: "mcp" }} to="/docs/$">
           MCP server

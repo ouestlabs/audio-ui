@@ -1,13 +1,13 @@
 ---
 name: audio-ui
-description: "Picks, installs and wires audio/ui components in React, with or without shadcn: chooses between the styled components of the @audio-ui shadcn registry and its headless primitives, installs the right knob, fader, XY pad, envelope, level meter, waveform, EQ or filter plot, timeline, step sequencer, drum pad, piano, piano roll or transport bar, and sets how its value and events flow (controlled or uncontrolled, change versus commit, scales, anchors), keeps it accessible, styles it with the registry's props and tokens, and lets an AI model drive it through tools. Use for any request to add an audio control or display to a React app, to build a synth, mixer, DAW, sampler or player from those parts, or when a project has an @audio-ui registry in components.json or components copied from it, even if the user does not name audio/ui. Sound and live signals are the web-audio skill, the look is the design skill, and the primitives for Vue, Svelte and the web, and the framework-free controllers, are the core skill."
+description: "Picks, installs and wires Audio UI components in React, with or without shadcn: chooses between the styled components of the @audio-ui shadcn registry and its headless primitives, installs the right knob, fader, XY pad, envelope, level meter, waveform, EQ or filter plot, timeline, step sequencer, drum pad, piano, piano roll or transport bar, and sets how its value and events flow (controlled or uncontrolled, change versus commit, scales, anchors), keeps it accessible, styles it with the registry's props and tokens, and lets an AI model drive it through tools. Use for any request to add an audio control or display to a React app, to build a synth, mixer, DAW, sampler or player from those parts, or when a project has an @audio-ui registry in components.json or components copied from it, even if the user does not name Audio UI. Sound and live signals are the web-audio skill, the look is the design skill, and the primitives for Vue, Svelte and the web, and the framework-free controllers, are the core skill."
 license: MIT
 metadata:
-  author: audio/ui
+  author: Audio UI
   version: "1.3.0"
 ---
 
-# audio/ui
+# Audio UI
 
 Accessible, composable audio controls, in two layers:
 
@@ -18,9 +18,9 @@ Accessible, composable audio controls, in two layers:
 
 Run commands with the project's package manager, read from its lockfile: `npx shadcn@latest`, `pnpm dlx shadcn@latest`, `bunx --bun shadcn@latest` or `yarn dlx shadcn@latest`. Examples use `npx`.
 
-## The audio/ui skills
+## The Audio UI skills
 
-audio/ui ships as one plugin of four skills. Each one loads when its job comes up; use the neighbor for the rest.
+Audio UI ships as one plugin of four skills. Each one loads when its job comes up; use the neighbor for the rest.
 
 | Skill | Job |
 | --- | --- |

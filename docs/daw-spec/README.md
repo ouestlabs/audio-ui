@@ -1,6 +1,6 @@
 # DAW behavior spec
 
-What `apps/daw` must do, written as rules it can be tested against. The app exists to put audio/ui under the load of a real product: when it cannot follow a rule because a package or a registry item falls short, the fix goes upstream ([gaps.md](gaps.md) keeps the list).
+What `apps/daw` must do, written as rules it can be tested against. The app exists to put Audio UI under the load of a real product: when it cannot follow a rule because a package or a registry item falls short, the fix goes upstream ([gaps.md](gaps.md) keeps the list).
 
 ## On the models
 

@@ -130,7 +130,7 @@ const SECTION = z
 const openPage = (site: Site) =>
   tool({
     description:
-      "Open a page of the audio/ui site for the person, at one of its sections if you name one. Takes a path such as /docs/components/base/knob, or the `docs` address list_components gives. Returns the address now on screen, the framework the page is read for, the command that installs what it is about, and its sections.",
+      "Open a page of the Audio UI site for the person, at one of its sections if you name one. Takes a path such as /docs/components/base/knob, or the `docs` address list_components gives. Returns the address now on screen, the framework the page is read for, the command that installs what it is about, and its sections.",
     input: z.strictObject({
       address: z
         .string()

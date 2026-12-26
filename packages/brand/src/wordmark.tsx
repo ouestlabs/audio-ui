@@ -9,7 +9,7 @@ tapSpeakers();
 
 const SVG = "http://www.w3.org/2000/svg";
 
-/** The name, set as audio.js sets its own: the mark, the word in Geist (`--font-wordmark`), heavy and tight, `/ui` close after it in the regular weight, then the app's tag. */
+/** The wordmark, set as audio.js sets its own: the mark, the name in Geist (`--font-wordmark`), heavy and tight, then the app's tag. */
 const WORDMARK_CLASS =
   "flex shrink-0 select-none items-center font-[650] font-wordmark leading-none";
 /** The mark's box, as wide as a letter, the live canvas over it taller than it. */
@@ -18,7 +18,6 @@ const STILL_CLASS = "block size-full overflow-visible";
 const CANVAS_CLASS =
   "pointer-events-none absolute top-1/2 left-0 h-[168%] w-full -translate-y-1/2";
 const WORD_CLASS = "tracking-[-0.05em]";
-const SLASH_CLASS = "font-normal tracking-[-0.02em]";
 const TAG_CLASS =
   "ms-3 rounded-md border px-1.5 py-0.5 font-medium font-sans text-muted-foreground text-xs tracking-normal";
 
@@ -77,11 +76,7 @@ function makeWordmark(tag: string | undefined) {
   logo.appendChild(canvas);
   const word = document.createElement("span");
   word.className = WORD_CLASS;
-  const slash = document.createElement("span");
-  slash.className = SLASH_CLASS;
-  slash.textContent = "/ui";
-  word.appendChild(document.createTextNode("audio"));
-  word.appendChild(slash);
+  word.textContent = "Audio UI";
   wordmark.appendChild(logo);
   wordmark.appendChild(word);
   if (tag) {
@@ -117,17 +112,14 @@ function StillWordmark({
           ))}
         </svg>
       </span>
-      <span className={WORD_CLASS}>
-        audio
-        <span className={SLASH_CLASS}>/ui</span>
-      </span>
+      <span className={WORD_CLASS}>Audio UI</span>
       {tag ? <span className={TAG_CLASS}>{tag}</span> : null}
     </span>
   );
 }
 
 /**
- * The audio/ui wordmark with audio.js's mark drawn live by their module:
+ * The Audio UI wordmark with audio.js's mark drawn live by their module:
  * hovered, the mark copies the pointer's sideways moves; dragged, the whole
  * wordmark is its handle and the mark turns; the tab's icon follows it. Where
  * WebGL is missing, the static mark stays. It moves with what the page does,

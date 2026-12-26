@@ -1,5 +1,5 @@
 /**
- * Compiles the rules of each audio/ui agent skill (`skills/<name>/rules/*.md`)
+ * Compiles the rules of each Audio UI agent skill (`skills/<name>/rules/*.md`)
  * into `skills/<name>/AGENTS.md`, the single document agents without skill
  * support read, and validates the rules on the way. `test/skills.test.ts`
  * fails when a compiled file is stale or a rule is malformed.
@@ -209,9 +209,9 @@ export async function compileSkill(dir = SKILL_DIR): Promise<string> {
   );
 
   return `${[
-    `# ${dir.endsWith("/audio-ui") ? "audio/ui" : `audio/ui ${dir.split("/").pop()}`}`,
+    `# ${dir.endsWith("/audio-ui") ? "Audio UI" : `Audio UI ${dir.split("/").pop()}`}`,
     `**Version ${metadata.version}**  \n${metadata.organization}  \n${metadata.date}`,
-    "> **Note:**  \n> This document is for agents and LLMs building audio interfaces with audio/ui. It is generated from `rules/` by `bun run skill:build` in `apps/www`: edit the rules, not this file.",
+    "> **Note:**  \n> This document is for agents and LLMs building audio interfaces with Audio UI. It is generated from `rules/` by `bun run skill:build` in `apps/www`: edit the rules, not this file.",
     "---",
     `## Abstract\n\n${metadata.abstract}`,
     "---",

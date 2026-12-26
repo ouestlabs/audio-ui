@@ -111,7 +111,7 @@ describe("PRJ-001 a project as a document", () => {
   test("a file of another kind or version is refused, saying why", () => {
     expect(() => readProject("{")).toThrow("not JSON");
     expect(() => readProject('{"format":"other"}')).toThrow(
-      "not an audio/ui project"
+      "not an Audio UI project"
     );
     expect(() =>
       readProject('{"format":"audio-ui-daw","version":1,"doc":{}}')

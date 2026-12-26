@@ -4,7 +4,7 @@ export const BASES: RegistryItem[] = [
   {
     dependencies: ["@ui-sdk/core", "@ui-sdk/react"],
     description:
-      "Components for building accessible web apps, on the behaviors audio/ui's primitives share.",
+      "Components for building accessible web apps, on the behaviors Audio UI's primitives share.",
     name: "ui-sdk",
     title: "UI SDK",
     type: "registry:style",

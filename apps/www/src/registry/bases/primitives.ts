@@ -173,7 +173,7 @@ export const SHARED_ITEMS: Record<
   },
   primitive: {
     description:
-      "What every audio/ui primitive shares: the parts named in kebab case, a value reported as a change and a commit, one pointer gesture at a time, sources and stores you push to.",
+      "What every Audio UI primitive shares: the parts named in kebab case, a value reported as a change and a commit, one pointer gesture at a time, sources and stores you push to.",
     files: ["primitive.ts"],
     uiSdk: true,
   },

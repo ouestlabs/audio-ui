@@ -17,7 +17,7 @@ export function GitHubLink() {
   return (
     <ButtonGroup>
       <Button
-        aria-label="audio/ui on GitHub"
+        aria-label="Audio UI on GitHub"
         className="shadow-none"
         render={<a href={SITE.repository} rel="noreferrer" target="_blank" />}
         variant="outline"

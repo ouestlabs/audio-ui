@@ -1,6 +1,6 @@
 ---
 name: add-registry-item
-description: Add, change, rename or remove an item of the audio/ui shadcn registry in apps/www/src/registry (a block, a demo, a styled element over a primitive, a hook or a lib), and wire it into _registry.ts, categories, the generated manifests and the docs. Use for any work under registry/, even a one-line change to a block, because the generated JSON goes stale otherwise.
+description: Add, change, rename or remove an item of the Audio UI shadcn registry in apps/www/src/registry (a block, a demo, a styled element over a primitive, a hook or a lib), and wire it into _registry.ts, categories, the generated manifests and the docs. Use for any work under registry/, even a one-line change to a block, because the generated JSON goes stale otherwise.
 ---
 
 # Add or change a registry item

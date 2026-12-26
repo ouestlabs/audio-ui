@@ -14,7 +14,7 @@ import { siteConfig } from "@/lib/config";
 const DOC_HITS = 8;
 
 const INSTRUCTIONS =
-  "audio/ui is a React library of audio interface components: elements (knob, fader, meter, piano), workstation parts (timeline, piano roll, mixer) and devices (compressor, reverb, synth). To find something, call search_docs with the question in plain words, or list_components to browse. Then call get_component_docs with the component and the section the hit names: fetch one section, not the whole page, which can be 100 KB. Every result carries the command that installs the component. Use search_catalog for a ready-made block, such as a device panel or a mixer.";
+  "Audio UI is a React library of audio interface components: elements (knob, fader, meter, piano), workstation parts (timeline, piano roll, mixer) and devices (compressor, reverb, synth). To find something, call search_docs with the question in plain words, or list_components to browse. Then call get_component_docs with the component and the section the hit names: fetch one section, not the whole page, which can be 100 KB. Every result carries the command that installs the component. Use search_catalog for a ready-made block, such as a device panel or a mixer.";
 
 const readOnly = Object.freeze({
   destructiveHint: false,
@@ -64,7 +64,7 @@ export function createAudioUiMcpServer() {
   const server = new McpServer(
     {
       name: "audio-ui-mcp-server",
-      title: "audio/ui",
+      title: "Audio UI",
       version: "1.0.0",
       websiteUrl: siteConfig.url,
     },
@@ -76,7 +76,7 @@ export function createAudioUiMcpServer() {
     {
       annotations: readOnly,
       description:
-        "List the audio/ui component pages, optionally one kind: elements, workstation or devices. Returns an array of { name, kind, title, description, docs, install }; each name works with get_component_docs. To find a component by what it does, use search_docs instead.",
+        "List the Audio UI component pages, optionally one kind: elements, workstation or devices. Returns an array of { name, kind, title, description, docs, install }; each name works with get_component_docs. To find a component by what it does, use search_docs instead.",
       inputSchema: {
         kind: z
           .enum(COMPONENT_KINDS)
@@ -85,7 +85,7 @@ export function createAudioUiMcpServer() {
             "Only this kind: elements (knob, fader, meter, piano), workstation (timeline, piano roll, mixer) or devices (compressor, reverb, synth). Empty lists all."
           ),
       },
-      title: "List audio/ui components",
+      title: "List Audio UI components",
     },
     ({ kind }) => text(listComponents(kind))
   );
@@ -95,7 +95,7 @@ export function createAudioUiMcpServer() {
     {
       annotations: readOnly,
       description:
-        "Search the text of the audio/ui component docs, such as 'log scale frequency knob' or 'drag handle on a plot'. Returns hits as { component, section, heading, snippet }, best first; pass component and section to get_component_docs to read that part. Returns an empty list when nothing matches.",
+        "Search the text of the Audio UI component docs, such as 'log scale frequency knob' or 'drag handle on a plot'. Returns hits as { component, section, heading, snippet }, best first; pass component and section to get_component_docs to read that part. Returns an empty list when nothing matches.",
       inputSchema: {
         limit: z
           .number()
@@ -130,7 +130,7 @@ export function createAudioUiMcpServer() {
     {
       annotations: readOnly,
       description:
-        "Get the documentation of one audio/ui component as markdown: installation, API, props, accessibility, examples and the source to copy. Use a name from list_components (for example 'knob' or 'piano-roll'). Pass a section to get only that part: every page has 'installation', and the others differ by page (a device's page has no 'api-reference'). Returns markdown. A name within two edits of exactly one component, such as 'pianoroll', returns that component; an unknown section returns the page's overview, or its first section, and lists the page's sections. Either reply starts with a note that says what is shown instead. Any other unknown name returns an error with the nearest names.",
+        "Get the documentation of one Audio UI component as markdown: installation, API, props, accessibility, examples and the source to copy. Use a name from list_components (for example 'knob' or 'piano-roll'). Pass a section to get only that part: every page has 'installation', and the others differ by page (a device's page has no 'api-reference'). Returns markdown. A name within two edits of exactly one component, such as 'pianoroll', returns that component; an unknown section returns the page's overview, or its first section, and lists the page's sections. Either reply starts with a note that says what is shown instead. Any other unknown name returns an error with the nearest names.",
       inputSchema: {
         name: z
           .string()
@@ -170,7 +170,7 @@ export function createAudioUiMcpServer() {
     {
       annotations: readOnly,
       description:
-        "Search the audio/ui catalog of ready-made blocks and demos (players, synth panels, mixers, piano rolls, wave shapers). Returns up to 25 items per page with their name, categories and install command; leave the query empty to list everything. Returns items, total, has_more and next_offset: when has_more is true, call again with offset set to next_offset.",
+        "Search the Audio UI catalog of ready-made blocks and demos (players, synth panels, mixers, piano rolls, wave shapers). Returns up to 25 items per page with their name, categories and install command; leave the query empty to list everything. Returns items, total, has_more and next_offset: when has_more is true, call again with offset set to next_offset.",
       inputSchema: {
         offset: z
           .number()

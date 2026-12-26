@@ -1,11 +1,6 @@
+import { MARK_LOBES, MARK_STROKE, MARK_VIEWBOX } from "@audio-ui/brand";
 import { Knob } from "@/registry/bases/audio-ui/elements/knob";
-import {
-  glyphEntrance,
-  LOGO_PATH,
-  Lockup,
-  LockupUrl,
-  Rise,
-} from "../brand.tsx";
+import { glyphEntrance, Lockup, LockupUrl, Rise } from "../brand.tsx";
 import { lerp, MOTION, ramp, tw, useSeconds } from "../motion.ts";
 import { SHOWCASES } from "../showcases/index.ts";
 import { knobRing, knobValue } from "../showcases/knob.tsx";
@@ -30,10 +25,9 @@ const CUES = {
 };
 
 /**
- * The glyph opens the piece, in one piece: it comes into focus and settles
- * like a knob coming to rest, and the camera slides it aside for its name.
- * Then it lightens into the real Cutoff knob it stands for, at the same size
- * and angle, its panel appears round it, and the camera pulls back onto it.
+ * The mark opens the piece: it comes into focus and settles, and the camera
+ * slides it aside for its name. Then it fades off the real Cutoff knob it sat
+ * on, the knob's panel appears round it, and the camera pulls back onto it.
  */
 const INTRO = {
   /** The glyph comes into focus and settles. */
@@ -54,7 +48,7 @@ const within = (T: number, span: { end: number; start: number }) =>
   ramp(T - span.start, span.end - span.start);
 /** The `lg` knob's diameter, in px. */
 const KNOB_SIZE = 64;
-/** The glyph's disc is 20 of its 24 units: it is drawn as wide as the dial. */
+/** The disc under the mark is 20 of the box's 24 units, as wide as the dial. */
 const GLYPH_SIZE = (KNOB_SIZE * INTRO_SCALE * 24) / 20;
 /** How much the glyph's disc still hides the knob's details. */
 const coverAt = (T: number) =>
@@ -350,7 +344,7 @@ function Instrument({
   );
 }
 
-/** The glyph, named, then lightened into the knob it stands for. */
+/** The mark, named, then faded off the knob that stands under it. */
 function Intro({ T, cam, format }: { T: number; cam: Camera; format: Format }) {
   if (T >= INTRO.back.end) {
     return null;
@@ -386,25 +380,34 @@ function Intro({ T, cam, format }: { T: number; cam: Camera; format: Format }) {
         >
           {/* The page under the slot: the knob's indicator never shows through. */}
           <circle cx={12} cy={12} fill="var(--background)" r={10} />
-          <path
-            d={LOGO_PATH}
-            fill={`color-mix(in oklab, var(--foreground) ${100 * dark}%, var(--secondary))`}
-          />
+          <svg
+            aria-hidden="true"
+            className="fill-current stroke-current"
+            height={18}
+            strokeWidth={MARK_STROKE}
+            style={{ opacity: dark }}
+            viewBox={MARK_VIEWBOX}
+            width={18}
+            x={3}
+            y={3}
+          >
+            {MARK_LOBES.map((d) => (
+              <path d={d} key={d} />
+            ))}
+          </svg>
         </svg>
       ) : null}
-      {/* The lockup's wordmark: as tall as the glyph, 0.2em after it, lifted onto its center. */}
+      {/* The name, after the mark. */}
       <div
         className="absolute flex h-0 items-center"
         style={{ left: x + size * 0.7, top: y }}
       >
-        <div style={{ marginTop: size * -0.115 }}>
-          <Rise
-            leave={INTRO.leave - INTRO.word}
-            size={GLYPH_SIZE}
-            t={T - INTRO.word}
-            text="audio/ui"
-          />
-        </div>
+        <Rise
+          leave={INTRO.leave - INTRO.word}
+          size={GLYPH_SIZE}
+          t={T - INTRO.word}
+          text="Audio UI"
+        />
       </div>
     </>
   );

@@ -1,5 +1,5 @@
 /**
- * What every primitive of audio/ui shares and the kernel does not do: parts
+ * What every primitive of Audio UI shares and the kernel does not do: parts
  * named in kebab case, a value reported as `onValueChange` and
  * `onValueCommitted`, one pointer gesture at a time, and a native input
  * hidden from sight. The primitives import it from `../primitive`.

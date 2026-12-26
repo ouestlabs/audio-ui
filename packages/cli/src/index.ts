@@ -14,7 +14,7 @@ import { DEFAULT_REGISTRY } from "./registry.ts";
 
 const HELP = `audio-ui ${pkg.version}
 
-Adds audio/ui components to a project: the files are copied in, and they are yours.
+Adds Audio UI components to a project: the files are copied in, and they are yours.
 
 Usage
   npx @audio-ui/cli add <name...> [options]
