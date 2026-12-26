@@ -8,6 +8,8 @@ import {
   lineEdits,
   openedLine,
   pastedLine,
+  scaledLine,
+  tiltedLine,
 } from "./shift";
 
 const VOLUME: ParameterDescriptor = {
@@ -116,6 +118,25 @@ describe("an automation line through the time commands", () => {
       ["off", 0, 0],
       ["on", 24, 1],
     ]);
+  });
+
+  it("scales and tilts a stretch that ends on a point, which keeps its id alone", () => {
+    const scaled = scaledLine(LINE, 4, 12, -0.5, VOLUME, LANE);
+    expect(places(scaled)).toStrictEqual([
+      ["a", 4, -20],
+      ["new", 12, scaled[1]?.value],
+      ["b", 12, 0],
+      ["c", 20, -10],
+    ]);
+    expect(scaled[1]?.value).toBeLessThan(0);
+    const tilted = tiltedLine(LINE, 4, 12, "end", -0.25, VOLUME, LANE);
+    expect(places(tilted)).toStrictEqual([
+      ["a", 4, -20],
+      ["new", 12, tilted[1]?.value],
+      ["b", 12, 0],
+      ["c", 20, -10],
+    ]);
+    expect(tilted[1]?.value).toBeLessThan(0);
   });
 
   it("takes a lane that changes off and puts it back in order, the ids kept", () => {
