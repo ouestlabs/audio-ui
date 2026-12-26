@@ -74,6 +74,11 @@ jobs:
         working-directory: apps/www
         run: bun test test/skills.test.ts test/install-paths.test.ts
 
+      # The registry, the site, the DAW, the studio and the packages.
+      - name: No new implicit state machine
+        working-directory: apps/www
+        run: bun test test/implicit-states.test.ts
+
       # The DAW's own code: what it installs from the registry is checked where it comes from.
       - name: Lint daw
         working-directory: apps/daw
