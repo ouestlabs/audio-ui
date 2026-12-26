@@ -133,6 +133,8 @@ export interface Transport {
   automationArm: (on?: unknown, origin?: ChangeOrigin) => ModelCallResult;
   /** The position in beats from the start, now: read it per frame, it is never pushed. */
   beat: () => number;
+  /** The tempo the position runs at, now: the tempo's, or the one committed last on a transport that waits for it (`createTransport`'s `tempoOnCommit`). */
+  bpm: () => number;
   /** Now, in seconds, on the clock it runs on: what times something that follows it. */
   clock: () => number;
   readonly confirm?: string;
@@ -228,6 +230,8 @@ export function createTransport(
     /** A stop goes back to the start marker, as an arrangement plays: where the position was put while stopped, or `mark` put it. Without it, a stop holds where it is. */
     returns?: boolean;
     tempo?: Tempo;
+    /** The position runs at a tempo once it is committed, as an arrangement's player plays it: one being dragged moves nothing until it is let go. Without it, the position runs at the tempo as it is dragged, as a pattern's steps are played. */
+    tempoOnCommit?: boolean;
   } = {}
 ): Transport {
   const { meter } = options;
@@ -245,6 +249,10 @@ export function createTransport(
     },
     { confirm: options.confirm }
   );
+  /** The tempo committed last. */
+  let committed = tempo.get() as number;
+  const bpmNow = () =>
+    options.tempoOnCommit ? committed : (tempo.get() as number);
   /** Stopped, counting in or playing: the one thing the play button, the position and the count-in read. */
   let run: TransportRun = STOPPED;
   let anchor = { beat: 0, time: clock() };
@@ -263,7 +271,7 @@ export function createTransport(
   let countIn: CountIn = { bars: 1, on: false };
   const stateNow = (): TransportState => ({
     automationArm,
-    bpm: tempo.get() as number,
+    bpm: bpmNow(),
     countIn,
     counting: run.kind === "counting",
     loop,
@@ -274,7 +282,7 @@ export function createTransport(
   let state: TransportState = stateNow();
   const listeners = new Set<(change: ModelChange) => void>();
 
-  const tempoNow = (bpm = tempo.get() as number): Tempo => ({
+  const tempoNow = (bpm = bpmNow()): Tempo => ({
     ...signature,
     bpm,
   });
@@ -291,7 +299,7 @@ export function createTransport(
   ) => {
     // Never before where it plays from: a count-in's timer may come a hair before the clock says.
     const elapsed = Math.max(0, now - anchor.time);
-    const at = bpm ?? (tempo.get() as number);
+    const at = bpm ?? bpmNow();
     return tempi
       ? quartersAtSeconds(
           secondsAt(anchor.beat, at, tempi) + elapsed,
@@ -387,7 +395,7 @@ export function createTransport(
     if (run.kind !== "playing" || end === undefined || looping) {
       return;
     }
-    const at = tempo.get() as number;
+    const at = bpmNow();
     const tempi = meter?.get().tempi ?? [];
     const left = secondsAt(end, at, tempi) - secondsAt(beat(), at, tempi);
     ending = setTimeout(reachEnd, Math.max(0, left * 1000));
@@ -456,7 +464,7 @@ export function createTransport(
     const bar = section?.beatsPerBar ?? signature.beatsPerBar;
     const length = section?.beat ?? 4 / signature.beatUnit;
     const beats = countIn.bars * bar;
-    const at = tempo.get() as number;
+    const at = bpmNow();
     const tempi = meter?.get().tempi ?? [];
     const seconds =
       secondsAt(from + beats * length, at, tempi) - secondsAt(from, at, tempi);
@@ -736,12 +744,17 @@ export function createTransport(
   });
 
   // A new tempo keeps the position where it is: re-anchored at the old tempo.
-  tempo.subscribe((change) => {
-    if (change.type === "change") {
+  tempo.subscribe(({ previous, reason, source, type, value }) => {
+    if (type === (options.tempoOnCommit ? "commit" : "change")) {
       const now = clock();
-      anchorAt(beatAt(now, change.previous as number), now);
-    } else if (state.bpm !== change.value) {
-      emit({ reason: change.reason, source: change.source }, "tempo");
+      const before = options.tempoOnCommit ? committed : (previous as number);
+      anchorAt(beatAt(now, before), now);
+    }
+    if (type === "commit") {
+      committed = value as number;
+      if (state.bpm !== value) {
+        emit({ reason, source }, "tempo");
+      }
     }
   });
 
@@ -812,6 +825,7 @@ export function createTransport(
       read,
     },
     beat,
+    bpm: bpmNow,
     clock,
     confirm: options.confirm,
     countdown,

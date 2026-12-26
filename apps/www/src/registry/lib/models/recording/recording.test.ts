@@ -92,6 +92,8 @@ function song(
     refuse?: string;
     /** Whether a stop goes back to the start marker, as an arrangement's does. */
     returns?: boolean;
+    /** Whether the transport waits for a tempo dragged to be let go, as an arrangement's does. */
+    tempoOnCommit?: boolean;
   } = {}
 ) {
   const meter = createMeter({ length: 32 });
@@ -136,6 +138,7 @@ function song(
     },
     meter,
     returns: options.returns,
+    tempoOnCommit: options.tempoOnCommit,
   });
   const fed = fakeInput(options.refuse, options.latency);
   const played = fakeNotes();
@@ -1322,6 +1325,23 @@ describe("recording while the transport is moved, or its loop or its tempo chang
     run(1);
     recording.stop();
     // Two beats, one, then two more.
+    expect(takesOf()).toEqual([[0, 5, 0, 2999]]);
+  });
+
+  it("its tempo dragged on a transport that waits for it, counts at the one it ran at until it is let go", async () => {
+    const { recording, run, takesOf, transport } = song({
+      tempoOnCommit: true,
+    });
+    recording.record();
+    await started();
+    run(1);
+    transport.tempo.begin();
+    transport.tempo.set(60);
+    run(1);
+    transport.tempo.end();
+    run(1);
+    recording.stop();
+    // Two beats, two more, then one.
     expect(takesOf()).toEqual([[0, 5, 0, 2999]]);
   });
 
