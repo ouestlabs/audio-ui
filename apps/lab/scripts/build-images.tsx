@@ -210,7 +210,7 @@ function keyboard() {
 /** The home's card: an instrument drawn in lines, of no device in particular. */
 function HomeCard() {
   return (
-    <Card line="Audio interfaces you can play" title="Audio UI Lab">
+    <Card line="Audio interfaces you can play" product="Lab" title="Audio UI">
       <Panel>
         {tape()}
         {meter()}

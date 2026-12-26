@@ -184,7 +184,11 @@ function playhead() {
 await Bun.write(
   `${import.meta.dir}/../../daw/public/og.png`,
   await png(
-    <Card line="A music workstation in the browser" title="Audio UI DAW">
+    <Card
+      line="A music workstation in the browser"
+      product="DAW"
+      title="Audio UI"
+    >
       <Panel>
         {ruler()}
         {TRACKS.map((track, row) => {

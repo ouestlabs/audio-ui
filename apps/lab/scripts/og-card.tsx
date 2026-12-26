@@ -21,11 +21,13 @@ export const tokens = {
   well: "#0f0f0f",
 };
 
+const FRONT = { border: "#474747", fill: "#1e1e1e" };
+
 /** The stacked cards, back to front: the last one holds what the image shows. */
 const CARDS = [
   { border: "#1f1f1f", fill: "#101010", inset: 148, top: 265 },
   { border: "#303030", fill: "#161616", inset: 130, top: 276 },
-  { border: "#474747", fill: "#1e1e1e", inset: 112, top: 287 },
+  { ...FRONT, inset: 112, top: 287 },
 ];
 /** The front card inside its border. */
 export const FRONT_WIDTH = 972;
@@ -43,13 +45,16 @@ const fonts = [
   }),
 ];
 
+/** `product` names one of Audio UI's products beside the brand, in a tag as the header of its site has it. */
 export function Card({
   children,
   line,
+  product,
   title,
 }: {
   children: ReactNode;
   line: string;
+  product?: string;
   title: string;
 }) {
   return (
@@ -67,16 +72,34 @@ export function Card({
         width: "100%",
       }}
     >
-      <span
+      <div
         style={{
+          alignItems: "center",
           color: tokens.foreground,
+          display: "flex",
           fontSize: "104px",
+          gap: "44px",
+          height: "104px",
           letterSpacing: "-0.02em",
           lineHeight: 1,
         }}
       >
         {title}
-      </span>
+        {product ? (
+          <div
+            style={{
+              background: FRONT.fill,
+              border: `3px solid ${FRONT.border}`,
+              borderRadius: "22px",
+              display: "flex",
+              fontSize: "84px",
+              padding: "8px 24px 12px",
+            }}
+          >
+            {product}
+          </div>
+        ) : null}
+      </div>
       <span
         style={{
           color: tokens.line,
