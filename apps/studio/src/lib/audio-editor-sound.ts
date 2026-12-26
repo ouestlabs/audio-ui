@@ -1768,7 +1768,14 @@ export function createSound({
   };
   const voice = createScrub({ context });
   let method: ScrubMethod | null = "hybrid";
+  /** Whether what played goes on once the hand lets go. */
   let resumes = false;
+  // Played again meanwhile, it is no more ours to resume: paused then, it stays so.
+  player.subscribe(() => {
+    if (player.playing) {
+      resumes = false;
+    }
+  });
   /** What plays waits for what is heard by hand. */
   const hold = () => {
     if (player.playing) {
