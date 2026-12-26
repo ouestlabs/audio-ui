@@ -219,6 +219,72 @@ describe("the steps of the audio editor", () => {
   });
 });
 
+describe("the line of the steps heard", () => {
+  /** The line taken from after the last step to before the third, and held there: 100 px a step. */
+  const held = async () => {
+    const editor = await edited();
+    const line = document.querySelector<HTMLElement>(
+      '[data-part="chain-heard"]'
+    ) as HTMLElement;
+    const pills = editor.names().length;
+    for (const [index, pill] of document
+      .querySelectorAll<HTMLElement>('[data-part="chain-step"]')
+      .entries()) {
+      Object.defineProperty(pill, "offsetLeft", { value: index * 100 });
+      Object.defineProperty(pill, "offsetWidth", { value: 100 });
+    }
+    const send = (type: string, clientX: number) =>
+      act(() => {
+        line.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            button: 0,
+            clientX,
+            isPrimary: true,
+            pointerId: 1,
+          })
+        );
+      });
+    send("pointerdown", pills * 100);
+    send("pointermove", 200);
+    await settled();
+    return {
+      editor,
+      /** The steps after the line, drawn as not heard. */
+      dimmed: () =>
+        editor.names().filter((name) => name?.endsWith(", not heard")).length,
+      heard: () => line.getAttribute("aria-valuenow"),
+      left: () => line.parentElement?.style.left,
+      send,
+    };
+  };
+
+  test("dragged, is where it is let go", async () => {
+    const { dimmed, heard, send } = await held();
+    expect([heard(), dimmed()]).toEqual(["4", 2]);
+    send("pointerup", 200);
+    await settled();
+    expect([heard(), dimmed()]).toEqual(["2", 2]);
+  });
+
+  test("given up by Escape, is back as it was, whatever the pointer does then", async () => {
+    const { dimmed, editor, heard, left, send } = await held();
+    await editor.press("Escape");
+    expect([heard(), dimmed(), left()]).toEqual(["4", 0, "400px"]);
+    send("pointermove", 100);
+    send("pointerup", 100);
+    await settled();
+    expect([heard(), dimmed(), left()]).toEqual(["4", 0, "400px"]);
+  });
+
+  test("taken by the browser, is back as it was", async () => {
+    const { dimmed, heard, left, send } = await held();
+    send("pointercancel", 0);
+    await settled();
+    expect([heard(), dimmed(), left()]).toEqual(["4", 0, "400px"]);
+  });
+});
+
 describe("a setting of a step", () => {
   /** Turns two steps off, each an edit of its own, then takes the last back: what is left. */
   const bypassedThenUndone = async (

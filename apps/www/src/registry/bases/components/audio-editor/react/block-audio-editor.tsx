@@ -1293,7 +1293,8 @@ function runsOf(pills: readonly Pill[]) {
  * steps after it dimmed, and an edit made is written at it. Dragged, it
  * follows the pointer, the pills it passes dimmed or not as it goes, and the
  * sound is made where it is let go, where it settles; nothing moves as it
- * does. The arrows, Home and End move it a place; Escape takes it back after
+ * does. Given up, with Escape or taken by the browser, it goes back to where
+ * it was. The arrows, Home and End move it a place; Escape takes it back after
  * the last, all of the sound heard.
  */
 function HeardMarker({
@@ -1312,6 +1313,9 @@ function HeardMarker({
   row: RefObject<HTMLDivElement | null>;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  /** What the last drag listens with, dropped with the marker. */
+  const dragged = useRef<AbortController | null>(null);
+  useEffect(() => () => dragged.current?.abort(), []);
   const all = gap >= pills.length;
   /** Puts it where it stands, as the row is laid out: not while it is dragged, as it follows the pointer. */
   const place = useCallback(() => {
@@ -1376,6 +1380,8 @@ function HeardMarker({
       const start = event.clientX;
       let to = gap;
       element.setAttribute("data-dragging", "");
+      const drag = new AbortController();
+      dragged.current = drag;
       const follow = (moved: globalThis.PointerEvent) => {
         const at = Math.min(
           most,
@@ -1388,19 +1394,34 @@ function HeardMarker({
           onPreview(next);
         }
       };
-      const stop = () => {
-        target.removeEventListener("pointermove", follow);
-        target.removeEventListener("pointerup", stop);
-        target.removeEventListener("pointercancel", stop);
-        // It settles where it was let go, gliding there, and the sound is made once.
+      const end = (at: number) => {
+        drag.abort();
+        // It settles there, gliding.
         element.removeAttribute("data-dragging");
-        element.style.left = `${gapLeft(parent, to)}px`;
+        element.style.left = `${gapLeft(parent, at)}px`;
+      };
+      const letGo = () => {
+        end(to);
+        // The sound is made once.
         onGap(to, "pointer");
         onPreview(null);
       };
-      target.addEventListener("pointermove", follow);
-      target.addEventListener("pointerup", stop);
-      target.addEventListener("pointercancel", stop);
+      const giveUp = () => {
+        end(gap);
+        onPreview(null);
+      };
+      const onEscape = (key: KeyboardEvent) => {
+        if (key.key === "Escape") {
+          key.preventDefault();
+          key.stopImmediatePropagation();
+          giveUp();
+        }
+      };
+      const { signal } = drag;
+      target.addEventListener("pointermove", follow, { signal });
+      target.addEventListener("pointerup", letGo, { signal });
+      target.addEventListener("pointercancel", giveUp, { signal });
+      addEventListener("keydown", onEscape, { capture: true, signal });
     },
     [gap, onGap, onPreview, row]
   );
