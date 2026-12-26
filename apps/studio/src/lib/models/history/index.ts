@@ -297,11 +297,20 @@ const inField = (target: EventTarget | null) =>
       target instanceof HTMLSelectElement ||
       (target instanceof HTMLElement && target.isContentEditable);
 
+/** Whether an element is in a modal dialog open in front of `root`, one that closes left out: what is behind it answers no key. */
+const behindModal = (target: EventTarget | null, root: Element) => {
+  const modal =
+    target instanceof Element
+      ? target.closest('[aria-modal="true"]:not([inert])')
+      : null;
+  return modal !== null && !modal.contains(root);
+};
+
 /**
  * Undo and redo by their keys anywhere in the page `root` is in
  * (`historyShortcuts`), held down to go on, each with the source `keyboard`; a
- * text field keeps its own. `shortcuts` gives them other keys. Returns how to
- * stop.
+ * text field keeps its own, and behind a modal dialog neither is made.
+ * `shortcuts` gives them other keys. Returns how to stop.
  */
 export function bindHistoryKeys(
   root: Element,
@@ -312,7 +321,11 @@ export function bindHistoryKeys(
 ) {
   const page = root.ownerDocument;
   const down = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || inField(event.target)) {
+    if (
+      event.defaultPrevented ||
+      inField(event.target) ||
+      behindModal(event.target, root)
+    ) {
       return;
     }
     if (matchesShortcut(event, shortcuts.undo) && history.canUndo()) {

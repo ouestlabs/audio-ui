@@ -94,6 +94,15 @@ const inField = (target: EventTarget | null) =>
       target instanceof HTMLSelectElement ||
       (target instanceof HTMLElement && target.isContentEditable);
 
+/** What is answered before the rest of the page, while it is open: one that closes is inert. */
+const MODAL = '[aria-modal="true"]:not([inert])';
+
+/** Whether a key is for a modal dialog open in front of `root`, or of the page: what is behind it answers none. */
+export function behindModal({ target }: KeyboardEvent, root?: Element) {
+  const modal = target instanceof Element ? target.closest(MODAL) : null;
+  return modal !== null && !modal.contains(root ?? null);
+}
+
 /** The keys a control of a value keeps, to go to its ends. */
 const ENDS = new Set(["Home", "End"]);
 
@@ -102,8 +111,9 @@ const ENDS = new Set(["Home", "End"]);
  * them: what each of `actions` does, by its shortcut (`Space`, `Home`, `L`).
  * A field keeps every key and a control of a value its Home and End; a button
  * keeps Space when the keys brought the focus to it, not when a pointer
- * pressed it, and a menu, a list or a dialog keep it always. What a part of
- * the page answers first stays its own, and a key held down does it once.
+ * pressed it, and a menu, a list or a dialog keep it always. Behind a modal
+ * dialog, none is answered. What a part of the page answers first stays its
+ * own, and a key held down does it once.
  * `root` says the keys. Returns how to stop.
  */
 export function bindPageKeys(
@@ -144,7 +154,11 @@ export function bindPageKeys(
     return ENDS.has(key) && target.closest(VALUED) !== null;
   };
   const down = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || inField(event.target)) {
+    if (
+      event.defaultPrevented ||
+      inField(event.target) ||
+      behindModal(event, root)
+    ) {
       return;
     }
     const keys = Object.keys(actions).find((each) =>
