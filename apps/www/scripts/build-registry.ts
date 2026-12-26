@@ -390,7 +390,7 @@ async function buildManifests(): Promise<void> {
         `${category.description} {{count}} components.`,
       intro:
         category.seo?.intro ??
-        `Browse {{count}} ${category.label.toLowerCase()} components for audio/ui, built on top of shadcn/ui.`,
+        `Browse {{count}} ${category.label.toLowerCase()} components for Audio UI, built on top of shadcn/ui.`,
       title: category.seo?.title ?? category.label,
     };
   }
@@ -468,7 +468,7 @@ function defaultTarget(item: SourceItem, file: SourceFile, fileName: string) {
     return `components/examples/${fileName}`;
   }
   switch (file.type) {
-    // Every audio/ui component lands in one folder named after the library,
+    // Every Audio UI component lands in one folder named after the library,
     // imported as `@/components/audio-ui/<name>`.
     case "registry:ui":
       return `components/audio-ui/${fileName}`;

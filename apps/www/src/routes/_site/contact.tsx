@@ -4,7 +4,7 @@ import { siteConfig } from "@/lib/config";
 import { buildPageMetadata } from "@/lib/seo/seo";
 
 const description =
-  "How to reach the people behind audio/ui: questions, bug reports, security reports and everything else.";
+  "How to reach the people behind Audio UI: questions, bug reports, security reports and everything else.";
 
 export const Route = createFileRoute("/_site/contact")({
   component: ContactPage,
@@ -22,7 +22,7 @@ function ContactPage() {
   return (
     <TextPage lead={description} title="Contact">
       <p>
-        audio/ui is made in the open by Ouest Labs, so most questions get the
+        Audio UI is made in the open by Ouest Labs, so most questions get the
         fastest answer on GitHub, where everyone who uses the library can see it
         and add to it.
       </p>

@@ -1,11 +1,11 @@
 import { Knob } from "@/registry/bases/audio-ui/elements/knob";
 import { START_ANGLE, SWEEP_ANGLE } from "@/registry/primitives/knob/core";
-import { LOGO_NOTCH_ANGLE } from "../brand.tsx";
 import { activeRing, clamp, MOTION, pressed, ramp, tw } from "../motion.ts";
 
-/** The first knob rests where the logo points, so the intro's glyph lands on it as it is. */
+/** Where the first knob points at rest, in degrees clockwise from 12 o'clock. */
+const REST_ANGLE = 30;
 export const CUTOFF_AT_REST =
-  ((((LOGO_NOTCH_ANGLE - START_ANGLE) % 360) + 360) % 360) / SWEEP_ANGLE;
+  ((((REST_ANGLE - START_ANGLE) % 360) + 360) % 360) / SWEEP_ANGLE;
 
 const KNOBS = [
   {
@@ -17,7 +17,7 @@ const KNOBS = [
     },
     from: CUTOFF_AT_REST,
     label: "Cutoff",
-    // On clockwise, the way the intro's glyph was spinning.
+    // On clockwise, the way the intro's mark was turning.
     to: 0.8,
   },
   {

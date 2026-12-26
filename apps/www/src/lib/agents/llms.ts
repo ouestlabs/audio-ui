@@ -32,10 +32,10 @@ export function getLlmsTxt() {
     `- [${p.title}](${markdownUrl(p.url)}): ${p.description}`;
 
   const body = [
-    "# audio/ui",
+    "# Audio UI",
     `> ${siteConfig.description}`,
     [
-      "audio/ui has two layers, both in the `@audio-ui` shadcn registry, whose code you copy into your project and own: headless, accessible primitives, one adapter per framework (React, Vue, Svelte and the web), and styled components and ready blocks for React. The styled components need React 19 and Tailwind CSS v4.",
+      "Audio UI has two layers, both in the `@audio-ui` shadcn registry, whose code you copy into your project and own: headless, accessible primitives, one adapter per framework (React, Vue, Svelte and the web), and styled components and ready blocks for React. The styled components need React 19 and Tailwind CSS v4.",
       "",
       "- Install a component: `npx shadcn@latest add @audio-ui/knob`",
       "- Install a headless primitive: `npx shadcn@latest add @audio-ui/knob-react` (`-vue`, `-svelte` and `-web` for the other frameworks)",
@@ -44,7 +44,7 @@ export function getLlmsTxt() {
     ].join("\n"),
     // llms.txt allows no heading before the file lists: the guidance is plain text.
     [
-      "When to use audio/ui:",
+      "When to use Audio UI:",
       "",
       "- An app needs an audio control or display that works with a pointer, a keyboard and a screen reader: a knob, fader, XY pad, envelope, level meter, waveform, spectrum analyzer, tuner, drum pad or piano keyboard.",
       "- You are building the screens of a DAW, a synth, a mixer, a sampler or a player: an arrangement timeline, a piano roll, a step sequencer, a mixer, a transport bar, or the panel of an effect such as a compressor, an EQ or a reverb.",
@@ -83,7 +83,7 @@ export function getLlmsTxt() {
       "## Optional",
       `- [Component catalog](${siteConfig.url}/components): ${getAllCatalogItems().length} ready blocks and demos.`,
       `- [Changelog feed](${siteConfig.url}/rss.xml)`,
-      `- [About](${siteConfig.url}/about): who makes audio/ui, and its license.`,
+      `- [About](${siteConfig.url}/about): who makes Audio UI, and its license.`,
       `- [Contact](${siteConfig.url}/contact): questions, bugs and security reports.`,
       `- [Privacy](${siteConfig.url}/privacy): what the site and the MCP server record.`,
     ].join("\n"),

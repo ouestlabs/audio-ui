@@ -89,9 +89,9 @@ function Home() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-8">
       <div className="flex flex-col gap-2">
-        <h1 className="font-semibold text-2xl">audio/ui lab</h1>
+        <h1 className="font-semibold text-2xl">Audio UI lab</h1>
         <p className="max-w-2xl text-muted-foreground">
-          Devices built with audio/ui, running on the sources of this
+          Devices built with Audio UI, running on the sources of this
           repository.
         </p>
       </div>

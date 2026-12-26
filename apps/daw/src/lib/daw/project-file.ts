@@ -109,7 +109,7 @@ export function readProject(text: string): ProjectDocument {
   }
   const document = parsed as Partial<ProjectDocument> | null;
   if (document?.format !== PROJECT_FORMAT) {
-    throw new Error("This is not an audio/ui project.");
+    throw new Error("This is not an Audio UI project.");
   }
   if (document.version !== PROJECT_VERSION) {
     throw new Error(

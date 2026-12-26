@@ -1,6 +1,6 @@
-# Contributing to `audio/ui`
+# Contributing to Audio UI
 
-Thank you for your interest in contributing to `audio/ui`! This guide covers everything you need to know to add components, blocks, demos, hooks, and library utilities.
+Thank you for your interest in contributing to Audio UI! This guide covers everything you need to know to add components, blocks, demos, hooks, and library utilities.
 
 ---
 
@@ -21,7 +21,7 @@ Changes to the published package (`packages/icons`) require a changeset (`bun ru
 
 ## The Registry Tree
 
-`apps/www/src/registry/` is the one registry tree: the design system (styles, icons, fonts, themes, started from shadcn/ui and now audio/ui's own) and, in `bases/`, the audio components, devices, blocks, demos and hooks, with `lib/` and `primitives/` beside it. It is all editable, and `bases/` is where contributions go.
+`apps/www/src/registry/` is the one registry tree: the design system (styles, icons, fonts, themes, started from shadcn/ui and now Audio UI's own) and, in `bases/`, the audio components, devices, blocks, demos and hooks, with `lib/` and `primitives/` beside it. It is all editable, and `bases/` is where contributions go.
 
 ### `src/registry/` layout
 
@@ -252,7 +252,7 @@ Every registry item is declared in the `_registry.ts` of its folder. Blocks and 
 
 ```ts
 registryDependencies: [
-  "@audio-ui/{name}",  // audio/ui item (component, hook, or lib) → @audio-ui/name
+  "@audio-ui/{name}",  // Audio UI item (component, hook, or lib) → @audio-ui/name
   "@shadcn/{name}", // shadcn/ui component, the base answers with its own → @audio-ui/name
 ]
 ```
@@ -362,4 +362,4 @@ A component that is dragged, zoomed or played holds 60 frames a second on a proc
 - Read docs at [https://www.audio-ui.dev](https://www.audio-ui.dev/docs)
 - Open an issue on [GitHub](https://github.com/ouestlabs/audio-ui/issues)
 
-Thank you for contributing to `audio/ui`!
+Thank you for contributing to Audio UI!

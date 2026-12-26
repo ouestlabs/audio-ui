@@ -1,17 +1,17 @@
-# audio/ui
+# Audio UI
 
 **Version 1.3.0**  
-audio/ui  
+Audio UI  
 October 2026
 
 > **Note:**  
-> This document is for agents and LLMs building audio interfaces with audio/ui. It is generated from `rules/` by `bun run skill:build` in `apps/www`: edit the rules, not this file.
+> This document is for agents and LLMs building audio interfaces with Audio UI. It is generated from `rules/` by `bun run skill:build` in `apps/www`: edit the rules, not this file.
 
 ---
 
 ## Abstract
 
-How to pick, install and wire audio/ui components in React, for AI agents and LLMs: how a control's value flows, accessibility, styling and letting a model drive the interface. Rules across four categories, prioritized by impact, each with the incorrect code an agent tends to write and the correct code with the real audio/ui API.
+How to pick, install and wire Audio UI components in React, for AI agents and LLMs: how a control's value flows, accessibility, styling and letting a model drive the interface. Rules across four categories, prioritized by impact, each with the incorrect code an agent tends to write and the correct code with the real Audio UI API.
 
 ---
 
@@ -295,7 +295,7 @@ Hearing is logarithmic. On a linear 20 Hz to 20 kHz knob, the whole musical rang
 
 **Impact: MEDIUM (no layout forced in the middle of a drag)**
 
-A control of your own beside the audio/ui ones (a splitter, a crossfader, a custom handle) follows the pointer on every frame. A box read after a style was written makes the browser lay the page out on the spot, in every move, and the drag falls behind the hand. Read the box once at the press, before anything is written, and let the moves only write. When a primitive does the job (`knob`, `fader`, `xypad`, a `plot` handle), use it: it already does this.
+A control of your own beside the Audio UI ones (a splitter, a crossfader, a custom handle) follows the pointer on every frame. A box read after a style was written makes the browser lay the page out on the spot, in every move, and the drag falls behind the hand. Read the box once at the press, before anything is written, and let the moves only write. When a primitive does the job (`knob`, `fader`, `xypad`, a `plot` handle), use it: it already does this.
 
 **Incorrect (each move writes, then reads):**
 
@@ -787,7 +787,7 @@ agent.snapshot(); // what an agent reads: every model registered, its actions an
 
 **Impact: HIGH (UI, audio and undo never fall out of sync)**
 
-audio/ui components are controlled: their whole state is a plain value. The model produces the next value through tools; React renders it and the audio follows, exactly as when a person drags.
+Audio UI components are controlled: their whole state is a plain value. The model produces the next value through tools; React renders it and the audio follows, exactly as when a person drags.
 
 ```
 text ─▶ model ─▶ { name, args } ─▶ schema.parse ─▶ apply(state, args) ─▶ setState ─▶ component + audio

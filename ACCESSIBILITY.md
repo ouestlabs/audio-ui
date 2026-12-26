@@ -1,8 +1,8 @@
 # Accessibility
 
-Audio controls are often drawn by hand and work with a mouse alone. audio/ui is made so that a knob, a fader or a timeline also works with a keyboard and a screen reader, in React, Vue, Svelte and plain HTML.
+Audio controls are often drawn by hand and work with a mouse alone. Audio UI is made so that a knob, a fader or a timeline also works with a keyboard and a screen reader, in React, Vue, Svelte and plain HTML.
 
-audio/ui has not had a formal audit against WCAG, so we claim no level of conformance. A barrier is a bug: please [report it](#report-a-barrier).
+Audio UI has not had a formal audit against WCAG, so we claim no level of conformance. A barrier is a bug: please [report it](#report-a-barrier).
 
 ## What the components do
 

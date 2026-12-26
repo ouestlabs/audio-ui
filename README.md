@@ -1,13 +1,13 @@
 ![Audio UI: audio controls for the web](/apps/www/public/illustration.png)
 
-# audio/ui
+# Audio UI
 
-Accessible, composable Audio UI components for the web, in React, Vue, Svelte or plain HTML: knobs, faders, meters, pads, waveforms, timelines, piano rolls and the synths, mixers and players made from them.
+Accessible, composable audio components for the web, in React, Vue, Svelte or plain HTML: knobs, faders, meters, pads, waveforms, timelines, piano rolls and the synths, mixers and players made from them.
 
 - **Primitives.** Headless, accessible parts with the behavior built in and the styling left to you, written once on the UI SDK kernel and copied into your project for React, Vue, Svelte or the web.
 - **Components you own.** A shadcn registry of styled components, blocks and hooks built on the primitives, copied into your project with the CLI.
 - **Web Audio API first.** Meters, spectrum analyzers and tuners read real signals from `AnalyserNode`s, and live values move without re-rendering React.
-- **Built on [audio.js](https://audio.js.org).** The engine's decoders, effects, analysis and MIDI files come from audio.js; audio/ui is the interface on top of it.
+- **Built on [audio.js](https://audio.js.org).** The engine's decoders, effects, analysis and MIDI files come from audio.js; Audio UI is the interface on top of it.
 
 Docs and demos: **https://www.audio-ui.dev**
 

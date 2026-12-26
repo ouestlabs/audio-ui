@@ -1,5 +1,5 @@
 name: "Feature request"
-description: Create a feature request for audio/ui
+description: Create a feature request for Audio UI
 title: '[feat]: '
 labels: ['area: request']
 body:

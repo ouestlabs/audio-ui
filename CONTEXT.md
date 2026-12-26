@@ -1,4 +1,4 @@
-# audio/ui
+# Audio UI
 
 Accessible, composable audio UI components for React: headless primitives, one adapter per framework, and a copy-paste registry of styled components built on them.
 

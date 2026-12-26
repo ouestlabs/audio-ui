@@ -5,7 +5,7 @@ import { Icons } from "@/components/site/icons";
 import { Button } from "@/components/ui/button";
 import { useFramework } from "@/hooks/use-framework";
 
-/** Where audio/ui runs, each with its logo: the web's is JavaScript's, as on the Elements page. */
+/** Where Audio UI runs, each with its logo: the web's is JavaScript's, as on the Elements page. */
 const WORDS = [
   { logo: Icons.javascript, word: "Web" },
   { logo: Icons.reactColor, word: "React" },
@@ -21,7 +21,7 @@ const HOLD_MS = 2500;
 const ROLL_MS = 600;
 
 /**
- * The hero's last word, rolling through where audio/ui runs: one strip of
+ * The hero's last word, rolling through where Audio UI runs: one strip of
  * words, each after its logo, in a slot as wide as the longest, moving up a
  * row at a time. With a framework chosen in the sidebar, it rolls to that one
  * and stays. The words are generated content, so the heading reads as the
@@ -95,7 +95,7 @@ function HeroReel() {
 
 /**
  * The top of the home, as any page of the site opens: the title, one line,
- * and the ways in. What audio/ui is shows in what follows, not in a staged
+ * and the ways in. What Audio UI is shows in what follows, not in a staged
  * section.
  */
 export function HomeHero() {

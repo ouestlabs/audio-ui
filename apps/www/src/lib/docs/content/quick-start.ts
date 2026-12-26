@@ -1,7 +1,7 @@
 import type { FrameworkId } from "@/lib/docs/content/frameworks";
 
 const AGENT_NOTE =
-  "Add a note to AGENTS.md, creating it if needed: before using audio/ui, follow the audio-ui skill if it is installed, and read https://www.audio-ui.dev/llms.txt. A component's page is https://www.audio-ui.dev/docs/components/base/<name>, and every docs page is also served as markdown.";
+  "Add a note to AGENTS.md, creating it if needed: before using Audio UI, follow the audio-ui skill if it is installed, and read https://www.audio-ui.dev/llms.txt. A component's page is https://www.audio-ui.dev/docs/components/base/<name>, and every docs page is also served as markdown.";
 const SKILLS_STEP =
   "If you support skills, run: npx skills@latest add ouestlabs/audio-ui";
 const MCP_STEP =
@@ -14,9 +14,9 @@ const RELEASE_AGE =
 const steps = (lines: readonly string[]) =>
   lines.map((line, index) => `${index + 1}. ${line}`).join("\n");
 
-/** What a reader pastes into an agent to set audio/ui up in a project of their framework. */
+/** What a reader pastes into an agent to set Audio UI up in a project of their framework. */
 export const QUICK_START_PROMPTS: Record<FrameworkId, string> = {
-  react: `Set up audio/ui in this React project. It needs React 19 or newer and Tailwind CSS v4, with shadcn/ui set up (components.json).
+  react: `Set up Audio UI in this React project. It needs React 19 or newer and Tailwind CSS v4, with shadcn/ui set up (components.json).
 
 ${steps([
   `Components install with the shadcn CLI, and @audio-ui is in shadcn's registry directory, so there is nothing to configure. For example: npx shadcn@latest add @audio-ui/knob. The headless primitive alone is @audio-ui/knob-react. ${RELEASE_AGE}`,
@@ -24,7 +24,7 @@ ${steps([
   SKILLS_STEP,
   MCP_STEP,
 ])}`,
-  svelte: `Set up audio/ui in this Svelte project. It needs Svelte 5. The files go in src/lib/components/audio-ui: import them through the alias of src/lib ($lib, or #lib in the latest SvelteKit; outside SvelteKit, add the alias to the bundler's config): create what is missing. Tailwind CSS is not needed.
+  svelte: `Set up Audio UI in this Svelte project. It needs Svelte 5. The files go in src/lib/components/audio-ui: import them through the alias of src/lib ($lib, or #lib in the latest SvelteKit; outside SvelteKit, add the alias to the bundler's config): create what is missing. Tailwind CSS is not needed.
 
 ${steps([
   `The shadcn CLI is for React, so do it by hand. The address of its item is https://www.audio-ui.dev/r/styles/ui-sdk-nova/knob-svelte.json for the knob, <primitive>-svelte.json for the others. ${RELEASE_AGE} ${BY_HAND}`,
@@ -32,7 +32,7 @@ ${steps([
   SKILLS_STEP,
   MCP_STEP,
 ])}`,
-  vue: `Set up audio/ui in this Vue project. It needs Vue 3. The files go in src/components/audio-ui, and the bundler needs the @ alias to import them: create what is missing. Tailwind CSS is not needed.
+  vue: `Set up Audio UI in this Vue project. It needs Vue 3. The files go in src/components/audio-ui, and the bundler needs the @ alias to import them: create what is missing. Tailwind CSS is not needed.
 
 ${steps([
   `The shadcn CLI is for React, so do it by hand. The address of its item is https://www.audio-ui.dev/r/styles/ui-sdk-nova/knob-vue.json for the knob, <primitive>-vue.json for the others. ${RELEASE_AGE} ${BY_HAND}`,
@@ -40,7 +40,7 @@ ${steps([
   SKILLS_STEP,
   MCP_STEP,
 ])}`,
-  web: `Set up audio/ui in this project, with no framework: plain HTML and a module script. No Tailwind CSS.
+  web: `Set up Audio UI in this project, with no framework: plain HTML and a module script. No Tailwind CSS.
 
 ${steps([
   `The shadcn CLI is for React, so do it by hand. The address of its item is https://www.audio-ui.dev/r/styles/ui-sdk-nova/knob-web.json for the knob, <primitive>-web.json for the others. Import the file once, and it registers the audio-ui-knob tags. ${RELEASE_AGE} ${BY_HAND}`,
@@ -52,7 +52,7 @@ ${steps([
 
 /** The first thing to ask an agent once it is set up. */
 export const BUILD_PROMPT =
-  "Build a filter cutoff control with audio/ui: a knob from 20 Hz to 20 kHz on a log scale, that shows its value in Hz and returns to 1 kHz on a double click. Use our existing styles.";
+  "Build a filter cutoff control with Audio UI: a knob from 20 Hz to 20 kHz on a log scale, that shows its value in Hz and returns to 1 kHz on a double click. Use our existing styles.";
 
 const TAG = /<QuickStart\s*\/>/g;
 

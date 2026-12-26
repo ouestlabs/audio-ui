@@ -31,7 +31,7 @@ const WORDMARK_CLASS = "h-full flex-1 pr-2.5 pl-2 text-foreground";
 function SiteLogo() {
   return (
     <Link
-      aria-label="audio/ui home"
+      aria-label="Audio UI home"
       className={cn(LOGO_CLASS, "h-8 flex-1")}
       draggable={false}
       to="/"
@@ -134,7 +134,7 @@ export function SiteHeader({
             <SiteHeaderMobileNav navItems={siteConfig.navItems} tree={tree} />
           ) : null}
           <Link
-            aria-label="audio/ui home"
+            aria-label="Audio UI home"
             className={cn(LOGO_CLASS, "self-stretch max-md:hidden")}
             draggable={false}
             to="/"

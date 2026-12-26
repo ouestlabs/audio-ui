@@ -1,5 +1,5 @@
 /**
- * Films audio/ui:
+ * Films Audio UI:
  *
  *   bun run new <name>                        a new component: what it is, playing, and its install command
  *   bun run update <name> [--note "…"]…        an updated one: what changed (from --note, or the pending changesets)

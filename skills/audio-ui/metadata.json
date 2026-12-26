@@ -1,8 +1,8 @@
 {
   "version": "1.3.0",
-  "organization": "audio/ui",
+  "organization": "Audio UI",
   "date": "October 2026",
-  "abstract": "How to pick, install and wire audio/ui components in React, for AI agents and LLMs: how a control's value flows, accessibility, styling and letting a model drive the interface. Rules across four categories, prioritized by impact, each with the incorrect code an agent tends to write and the correct code with the real audio/ui API.",
+  "abstract": "How to pick, install and wire Audio UI components in React, for AI agents and LLMs: how a control's value flows, accessibility, styling and letting a model drive the interface. Rules across four categories, prioritized by impact, each with the incorrect code an agent tends to write and the correct code with the real Audio UI API.",
   "references": [
     "https://www.audio-ui.dev/docs",
     "https://www.audio-ui.dev/llms.txt",

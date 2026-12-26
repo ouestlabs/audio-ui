@@ -6,7 +6,7 @@ import { type ComponentType, lazy } from "react";
  *
  * What the lab reads, at the root of the folder:
  * - `meta.json`: a `title`, a `description`, a `category`, the `uses` (the
- *   audio/ui components it is made of) and, optionally, the `collection` it
+ *   Audio UI components it is made of) and, optionally, the `collection` it
  *   belongs to (a series, such as the devices named after the shadcn styles)
  * - `index.tsx`: the device, as the default export, with its own `h1`; it only
  *   composes the panel

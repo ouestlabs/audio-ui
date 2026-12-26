@@ -18,6 +18,7 @@
     "update": "bun scripts/render.ts update"
   },
   "dependencies": {
+    "@audio-ui/brand": "workspace:*",
     "@remotion/bundler": "4.0.535",
     "@remotion/cli": "4.0.535",
     "@remotion/google-fonts": "4.0.535",

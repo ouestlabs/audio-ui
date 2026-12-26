@@ -30,7 +30,7 @@ export const Icons = {
       xmlns="http://www.w3.org/2000/svg"
       {...props}
     >
-      <title>audio/ui</title>
+      <title>Audio UI</title>
       {MARK_LOBES.map((d) => (
         <path d={d} key={d} />
       ))}

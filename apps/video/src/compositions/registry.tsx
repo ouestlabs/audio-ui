@@ -173,7 +173,7 @@ function Signoff({ T }: { T: number }) {
   );
 }
 
-/** audio/ui from the shadcn CLI: one command, and the knob it installs, turning. */
+/** Audio UI from the shadcn CLI: one command, and the knob it installs, turning. */
 export function Registry({ theme }: { theme: "dark" | "light" }) {
   const T = useSeconds();
   return (

@@ -53,7 +53,7 @@ const PANEL_EDGES = 2;
 
 /**
  * The component in the site's own frame, as the docs show it: a tinted frame,
- * one bar on top (audio/ui and its name, its description, its status badge at
+ * one bar on top (Audio UI and its name, its description, its status badge at
  * the end) and the component alone in the panel. For an update, what changed
  * gets a panel of its own under the component, as the docs put the code under
  * a preview. The whole frame is scaled as one, so it keeps the site's

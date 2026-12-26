@@ -2,7 +2,7 @@ import { TracksIcon } from "@audio-ui/icons/react";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/lib/config";
 
-/** The DAW, beside the lab: a workstation built with audio/ui. From `sm` up; under it, the menu lists it. */
+/** The DAW, beside the lab: a workstation built with Audio UI. From `sm` up; under it, the menu lists it. */
 export function DawLink() {
   return (
     <Button

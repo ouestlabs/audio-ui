@@ -15,7 +15,7 @@
 export interface CategorySeoOverrides {
   /** Defaults to `"${description} {{count}} components."` */
   description?: string;
-  /** Defaults to `"Browse {{count}} ${label.toLowerCase()} components for audio/ui, built on top of shadcn/ui."` */
+  /** Defaults to `"Browse {{count}} ${label.toLowerCase()} components for Audio UI, built on top of shadcn/ui."` */
   intro?: string;
   /** Defaults to `label`. */
   title?: string;
@@ -41,7 +41,7 @@ export const rootSeo: RootSeo = {
   description:
     "Accessible, composable Audio UI components for React. {{count}} copy-ready blocks and demos covering players, faders, knobs, XY pads, and transport controls, built on top of shadcn/ui.",
   intro:
-    "Browse {{count}} audio/ui components for React and Tailwind CSS. Built on shadcn/ui and @audio-ui/primitives' headless primitives, every block is copy-ready and fully compatible with your shadcn/ui setup.",
+    "Browse {{count}} Audio UI components for React and Tailwind CSS. Built on shadcn/ui and @audio-ui/primitives' headless primitives, every block is copy-ready and fully compatible with your shadcn/ui setup.",
   keywords: [
     "audio ui components",
     "react audio components",

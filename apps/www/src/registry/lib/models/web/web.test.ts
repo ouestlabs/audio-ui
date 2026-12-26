@@ -39,14 +39,14 @@ function numberField(label: string) {
   return field;
 }
 
-/** An element of audio/ui from its markup, as a page writes it. */
+/** An element of Audio UI from its markup, as a page writes it. */
 function fromMarkup(markup: string) {
   const template = document.createElement("template");
   template.innerHTML = markup.trim();
   return template.content.firstElementChild as HTMLElement;
 }
 
-/** audio/ui's knob with its parts, named `label`. */
+/** Audio UI's knob with its parts, named `label`. */
 const knobOf = (label: string) =>
   fromMarkup(`
     <audio-ui-knob>
@@ -58,7 +58,7 @@ const knobOf = (label: string) =>
       <audio-ui-knob-value></audio-ui-knob-value>
     </audio-ui-knob>`);
 
-/** audio/ui's fader with its parts, named `label`. */
+/** Audio UI's fader with its parts, named `label`. */
 const faderOf = (label: string) =>
   fromMarkup(`
     <audio-ui-fader>
@@ -71,7 +71,7 @@ const faderOf = (label: string) =>
       <audio-ui-fader-value></audio-ui-fader-value>
     </audio-ui-fader>`);
 
-/** The cutoff as custom elements on `into`: audio/ui's knob and fader, and ui-sdk's number input, each bound to it. */
+/** The cutoff as custom elements on `into`: Audio UI's knob and fader, and ui-sdk's number input, each bound to it. */
 function mountParameterElements(into: Element, parameter: Parameter) {
   const knob = knobOf(parameter.label);
   const fader = faderOf(parameter.label);

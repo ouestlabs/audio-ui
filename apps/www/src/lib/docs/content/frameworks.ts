@@ -7,7 +7,7 @@ import { DOCS_SECTIONS, type DocsSection } from "@/lib/docs/content/sections";
 
 /**
  * The frameworks a reader of the docs can say they use, as the sidebar's
- * switch lists them: what each gets of audio/ui.
+ * switch lists them: what each gets of Audio UI.
  */
 export const FRAMEWORKS = [
   {

@@ -608,7 +608,7 @@ export function writeDawproject(
   data: ArrangementData,
   mainVolume: number,
   sounds: ReadonlyMap<string, DawprojectSound>,
-  application = { name: "audio/ui", version: "1" }
+  application = { name: "Audio UI", version: "1" }
 ): { metadata: string; project: string; report: string[] } {
   const report: string[] = [];
   const returns = data.tracks.filter((track) => track.kind === "return");

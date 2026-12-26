@@ -55,11 +55,11 @@ Current components stay documented until their model is proven on the bench; a m
 
 ### What stays with ui-sdk
 
-Switch, Toggle, SegmentedControl, Select, the linear Slider, Number input and Button; the kernel for every gesture; the bridge (`createAgent`: `snapshot`, `act`, `query`, `allow`, `data-agent-confirm`, `data-agent-hidden`) for the page's own controls; `observe` and `createHistory` for them. audio/ui ships what ui-sdk lacks: log and dB scales, rotary and 2D travel, triggers, time, and readouts.
+Switch, Toggle, SegmentedControl, Select, the linear Slider, Number input and Button; the kernel for every gesture; the bridge (`createAgent`: `snapshot`, `act`, `query`, `allow`, `data-agent-confirm`, `data-agent-hidden`) for the page's own controls; `observe` and `createHistory` for them. Audio UI ships what ui-sdk lacks: log and dB scales, rotary and 2D travel, triggers, time, and readouts.
 
 ### Every framework
 
-A model has no framework, so nothing in it is written twice. A view binds to it with a few lines per framework and no change to its gesture: `useParameter(model)` in React gives the props of a Knob (`control`, the value on its scale), a Fader (`travel`, the place from 0 to 1, as a host drives a control with no scale of its own) and a field (`field`); `bindParameter(element, model)` does the same for any custom element, audio/ui's or ui-sdk's, in any page. Every bound view shows the model whoever changes it, reports its gesture to it, cancels its change when the model's guard refuses, and stays out of the page agent's sight (`data-agent-hidden`). Both are proven on the bench, React and custom elements; Vue, Svelte and Solid bind the same way and come next, on the shared suite of 0001.
+A model has no framework, so nothing in it is written twice. A view binds to it with a few lines per framework and no change to its gesture: `useParameter(model)` in React gives the props of a Knob (`control`, the value on its scale), a Fader (`travel`, the place from 0 to 1, as a host drives a control with no scale of its own) and a field (`field`); `bindParameter(element, model)` does the same for any custom element, Audio UI's or ui-sdk's, in any page. Every bound view shows the model whoever changes it, reports its gesture to it, cancels its change when the model's guard refuses, and stays out of the page agent's sight (`data-agent-hidden`). Both are proven on the bench, React and custom elements; Vue, Svelte and Solid bind the same way and come next, on the shared suite of 0001.
 
 ### How an agent reaches a model: the probe
 

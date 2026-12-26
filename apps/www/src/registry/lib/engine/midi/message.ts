@@ -1,7 +1,7 @@
 /**
  * Live MIDI 1.0 channel messages, as a Web MIDI input delivers them (one
  * message per event, a status byte then its data bytes). Values are
- * normalized the way the rest of audio/ui reads them: velocity and controller
+ * normalized the way the rest of Audio UI reads them: velocity and controller
  * values from 0 to 1, pitch bend from -1 to 1. The byte a device sent is
  * `Math.round(value * 127)`.
  */

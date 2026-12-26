@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "audio-ui",
-  "description": "The audio/ui skill for Claude Code: audio interfaces on the web, from a knob to a DAW.",
+  "description": "The Audio UI skill for Claude Code: audio interfaces on the web, from a knob to a DAW.",
   "owner": {
     "name": "Ouest Labs",
     "url": "https://www.audio-ui.dev"
@@ -10,7 +10,7 @@
     {
       "name": "audio-ui",
       "source": "./skills",
-      "description": "Builds audio interfaces with audio/ui, in three skills: audio-ui picks, installs and wires the components, web-audio gets sound out without clicks and keeps live meters and playheads out of React state, and design styles the headless primitives into retro hardware, minimal or modern panels.",
+      "description": "Builds audio interfaces with Audio UI, in three skills: audio-ui picks, installs and wires the components, web-audio gets sound out without clicks and keeps live meters and playheads out of React state, and design styles the headless primitives into retro hardware, minimal or modern panels.",
       "category": "development",
       "tags": ["audio", "web-audio", "react", "shadcn", "daw"],
       "homepage": "https://www.audio-ui.dev/docs/agents",

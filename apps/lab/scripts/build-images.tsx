@@ -103,8 +103,7 @@ function Mark() {
           letterSpacing: "-0.05em",
         }}
       >
-        <span>audio</span>
-        <span style={{ fontWeight: 400, letterSpacing: "-0.02em" }}>/ui</span>
+        Audio UI
       </div>
       <div
         style={{

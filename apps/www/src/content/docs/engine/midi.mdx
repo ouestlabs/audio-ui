@@ -28,7 +28,7 @@ Devices plugged in later are heard as they come, and `setInputEnabled(name, fals
 
 ## Messages
 
-`parseMidiMessage(data)` reads the bytes of one message into a `MidiMessage`: a note on or off, a control change or a pitch bend, on its channel, or `null` for anything else. Values are normalized the way the rest of audio/ui reads them: a velocity or a controller from 0 to 1, a pitch bend from -1 to 1. A note on with a velocity of 0 is read as the note off it stands for.
+`parseMidiMessage(data)` reads the bytes of one message into a `MidiMessage`: a note on or off, a control change or a pitch bend, on its channel, or `null` for anything else. Values are normalized the way the rest of Audio UI reads them: a velocity or a controller from 0 to 1, a pitch bend from -1 to 1. A note on with a velocity of 0 is read as the note off it stands for.
 
 `pitchBendToSemitones(value, range)` turns a bend into semitones for a receiver that bends `range` semitones each way, `DEFAULT_PITCH_BEND_RANGE` (2) unless told otherwise.
 

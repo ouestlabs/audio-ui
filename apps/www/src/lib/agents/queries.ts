@@ -13,7 +13,7 @@ import {
 } from "@/lib/registry/core/registry";
 
 /**
- * What an agent asks of audio/ui, answered once for the MCP server and the
+ * What an agent asks of Audio UI, answered once for the MCP server and the
  * REST API alike: the components, their docs, and the catalog of blocks.
  */
 
