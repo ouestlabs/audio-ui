@@ -129,10 +129,21 @@ function held() {
   };
 }
 
+/** The window is left, or come back to: what has the keys in the page stays the one that has them. */
+function windowed(there: boolean) {
+  document.hasFocus = () => there;
+  act(() => {
+    document.activeElement?.dispatchEvent(
+      new FocusEvent(there ? "focusin" : "focusout", { bubbles: true })
+    );
+  });
+}
+
 beforeEach(() => {
   localStorage.clear();
 });
 afterEach(() => {
+  Reflect.deleteProperty(document, "hasFocus");
   loading = () => Promise.resolve();
   cleanup();
   window.location.hash = "";
@@ -206,6 +217,29 @@ describe("the code of the audio editor", () => {
     expect(loaded()).toBe(true);
     expect(typing()).toBeNull();
     expect(document.activeElement).toBe(step);
+  });
+
+  test("pressed, then the window left and come back to while it loads, has the caret where it was", async () => {
+    const { press, typing } = await coded();
+    const come = held();
+    await press(1);
+    windowed(false);
+    windowed(true);
+    await come();
+    expect(typing()).toBe(endOf(1));
+  });
+
+  test("pressed, then loaded in a window left, has the keys on the way back", async () => {
+    const { code, loaded, press, typing } = await coded();
+    const come = held();
+    await press(1);
+    windowed(false);
+    await come();
+    expect(loaded()).toBe(true);
+    // Taken now, they would be taken from where the window's went.
+    expect(document.activeElement).toBe(code);
+    windowed(true);
+    expect(typing()).toBe(endOf(1));
   });
 
   test("under a finger that scrolls the page, leaves the keys where they are", async () => {
