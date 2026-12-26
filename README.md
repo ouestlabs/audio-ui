@@ -1,4 +1,4 @@
-![Audio UI Illustration](/apps/www/public/illustration.svg)
+![Audio UI: audio controls for the web](/apps/www/public/illustration.png)
 
 # audio/ui
 
