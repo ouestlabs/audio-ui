@@ -320,6 +320,8 @@ export function createClipEditor(options: {
   let selection: readonly [number, number] | null = null;
   /** What was copied, as a script of the sound it was copied from. */
   let copied = "";
+  /** The last copy asked: one that waited for an edit gives way to it. */
+  let copying: WaveformClip | null = null;
   const changed = new Set<() => void>();
   // Made again or taken back, the sound is not the one the marks were over.
   const guides = createGuides({
@@ -627,8 +629,13 @@ export function createClipEditor(options: {
       return await make(engine, clip, source, edit, by);
     });
   };
-  const ask = (edit: WaveformEdit | CallEdit, by: string) =>
-    askOf(() => edit, by);
+  const ask = async (edit: WaveformEdit | CallEdit, by: string) => {
+    const done = await askOf(() => edit, by);
+    if (!done.ok) {
+      giveAgain();
+    }
+    return done;
+  };
 
   /** Sounds worked out for a source, the same object while it is. */
   const drawn = new WeakMap<
@@ -637,6 +644,19 @@ export function createClipEditor(options: {
   >();
   /** The sound last drawn, the same object while its clip and its source are. */
   let last: { clip: Item; source: AudioSource; value: ClipSound } | undefined;
+  /** Gives the sound shown again, the same samples in views of their own: a waveform draws the edit it asked until samples come. */
+  const giveAgain = () => {
+    const now = shown();
+    const known = now && drawn.get(now.source);
+    if (known) {
+      drawn.set(now.source, {
+        ...known,
+        channels: known.channels.map((channel) => channel.subarray()),
+      });
+      last = undefined;
+      tell();
+    }
+  };
   const sound = (): ClipSound | undefined => {
     const now = shown();
     if (!now) {
@@ -774,10 +794,22 @@ export function createClipEditor(options: {
       engine = next;
       tell();
     },
-    /** Keeps what was copied of the sound shown, as it sounds now, for the pastes to come. */
+    /** Keeps what was copied of the sound shown, as it sounds now, for the pastes to come: with the edits being made, which its picture draws already, once they are. */
     copied: (clip: WaveformClip | null) => {
-      const now = shown();
-      copied = clip && now ? clipOf(clip, scriptOf(now.source)) : "";
+      const copy = () => {
+        const now = shown();
+        copied = clip && now ? clipOf(clip, scriptOf(now.source)) : "";
+      };
+      copying = clip;
+      copy();
+      // Before the edits asked after it: each waits for this one too.
+      turn
+        ?.then((done) => {
+          if (done.ok && copying === clip) {
+            copy();
+          }
+        })
+        .catch(() => undefined);
     },
     destroy: () => {
       for (const stop of stops) {
@@ -856,14 +888,21 @@ export const placeIn =
  * and the moment scrubbed go. It edits, selects and zooms as an audio
  * editor's does.
  */
-export function editorPropsOf(editor: ClipEditor) {
+export function editorPropsOf(
+  editor: ClipEditor,
+  /** Hears why an edit asked could not be made, and nothing (`""`) once one is. */
+  onSaid?: (said: string) => void
+) {
   return {
     ...editor.look(),
     editable: true,
     onAudition: editor.audition,
     onClipChange: editor.copied,
     onEdit: (edit: WaveformEdit, details: { source: string }) => {
-      editor.ask(edit, details.source).catch(() => undefined);
+      editor
+        .ask(edit, details.source)
+        .then((done) => onSaid?.(done.ok ? "" : String(done.error ?? "")))
+        .catch(() => undefined);
     },
     onFrameLookChange: (frameLook: WaveformFrameLook) =>
       editor.turn({ frameLook }),
