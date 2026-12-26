@@ -992,7 +992,8 @@ describe("a take from the microphone", () => {
             const stop = () => {
               one.open = false;
             };
-            resolve({ getTracks: () => [{ stop }] });
+            const getSettings = () => ({ latency: 0.02 });
+            resolve({ getTracks: () => [{ getSettings, stop }] });
           },
           open: false,
           refuse: () => reject(new Error("Not allowed")),
@@ -1048,6 +1049,56 @@ describe("a take from the microphone", () => {
       "audio('a.wav')\n  .write(audio('take-1.wav'), { at: 0.5 })"
     );
     expect(asked.map(({ open }) => open)).toEqual([false]);
+    sound.dispose();
+  });
+
+  it("begins with what was heard at its place, less what came while the sound started and by the latencies", async () => {
+    // The speakers play now what was sent to them at 10.25.
+    const { sound } = await opened({
+      ...page,
+      getOutputTimestamp: () => ({
+        contextTime: 10.25,
+        performanceTime: performance.now(),
+      }),
+      outputLatency: 0.03,
+    });
+    const { player, recorder } = sound;
+    player.time = 0.5;
+    const started = sound.record();
+    await given();
+    await started;
+    const hear = (from: number, seconds: number) =>
+      ports[0]?.onmessage?.({
+        data: [
+          Float32Array.from(
+            { length: seconds * RATE },
+            (_, index) => from + index / RATE
+          ),
+        ],
+      });
+    const frame = () => new Promise(requestAnimationFrame);
+    // The first sample came at 10; the sound is not heard yet: nothing is left out.
+    ports[0]?.onmessage?.({ data: 10 });
+    hear(0, 0.1);
+    await frame();
+    expect(recorder.get()?.length).toBeCloseTo(0.1 * RATE, 0);
+    // Heard 0.1 s past its place, it left for the speakers at 10.15 and came back at 10.2: 0.2 s after the first sample.
+    Object.defineProperties(player, {
+      playing: { get: () => true },
+      time: { get: () => 0.6 },
+    });
+    await frame();
+    hear(0.1, 0.9);
+    await frame();
+    await frame();
+    const take = recorder.get();
+    expect(take?.at).toBe(0.5);
+    expect((take?.length ?? 0) / RATE).toBeCloseTo(0.8, 2);
+    expect(take?.channels[0]?.[0]).toBeCloseTo(0.2, 2);
+    await sound.record();
+    expect(sound.document.text()).toBe(
+      "audio('a.wav')\n  .write(audio('take-1.wav'), { at: 0.5 })"
+    );
     sound.dispose();
   });
 
