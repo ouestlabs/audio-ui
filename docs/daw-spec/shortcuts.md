@@ -51,7 +51,7 @@ Status: partial: which other keys Chrome and Safari keep is checked by hand.
 | KEY-031 | Cmd+C, Cmd+X, Cmd+V, Cmd+J | Copy, cut, paste; one clip per track of the time selected, rendered (ARR-020) |
 | KEY-033 | Cmd+G, Cmd+Shift+G | Group the picked tracks; ungroup the picked group, or the one a picked track is in (MIX-020) |
 | KEY-032 | Cmd+O, Cmd+S, Cmd+Shift+S | Open a project folder, save to the project's folder, save to another (PRJ-007); where the browser cannot write a folder, the browser keeps these keys |
-| KEY-035 | Cmd+Shift+Comma | Open the settings: the theme, the audio output, input and latency, the MIDI devices, recording, and the shortcuts, each rebound by pressing its new keys. Cmd+Comma stays the browser's |
+| KEY-035 | Cmd+Shift+Comma | Open the settings: the theme, the audio output, input and latency, the MIDI devices, recording, and the shortcuts, each rebound by pressing its new keys. Cmd+Comma stays the browser's. While they or the export's settings are open, no key acts on what is behind |
 
 Delete takes the selected clips or, with none, a track its header picked: a press on a lane only puts the cursor there. In the clip view, on a device, a locator or a time signature, Delete takes what is focused there, a note for one, and the clip it is in stays (KEY-012, apps/daw/test/browser/run.ts). The menu of the top bar lists every key.
 

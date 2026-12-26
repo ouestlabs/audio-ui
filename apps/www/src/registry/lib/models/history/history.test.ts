@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createParameter } from "../parameter";
 import { createTransport, loopOf } from "../transport";
-import { createModelHistory } from ".";
+import { bindHistoryKeys, createModelHistory } from ".";
 
 const cutoff = () =>
   createParameter({
@@ -176,6 +176,41 @@ describe("the models' history", () => {
     untrack();
     parameter.set(2000);
     expect(history.entries()).toStrictEqual([]);
+  });
+});
+
+describe("the models' history, its keys", () => {
+  it("answer anywhere in the page, but behind an open modal dialog", () => {
+    const history = createModelHistory();
+    const parameter = cutoff();
+    history.track(parameter);
+    const root = document.createElement("div");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.appendChild(root);
+    document.body.appendChild(dialog);
+    const stop = bindHistoryKeys(root, history);
+    const undo = (target: EventTarget) =>
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          bubbles: true,
+          cancelable: true,
+          ctrlKey: true,
+          key: "z",
+        })
+      );
+    parameter.set(2000);
+    undo(dialog);
+    expect(parameter.get()).toBe(2000);
+    undo(document.body);
+    expect(parameter.get()).toBe(1000);
+    // Within the dialog, its own history is.
+    parameter.set(2000);
+    dialog.appendChild(root);
+    undo(dialog);
+    expect(parameter.get()).toBe(1000);
+    stop();
+    document.body.replaceChildren();
   });
 });
 

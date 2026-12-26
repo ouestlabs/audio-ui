@@ -3245,7 +3245,7 @@
       {
         "kind": "function",
         "name": "bindHistoryKeys",
-        "summary": "Undo and redo by their keys anywhere in the page `root` is in (`historyShortcuts`), held down to go on, each with the source `keyboard`; a text field keeps its own."
+        "summary": "Undo and redo by their keys anywhere in the page `root` is in (`historyShortcuts`), held down to go on, each with the source `keyboard`; a text field keeps its own, and behind a modal dialog neither is made."
       }
     ],
     "from": "@/lib/models/history",

@@ -1,6 +1,7 @@
 import { matchesShortcut } from "@ui-sdk/core";
 import { useEffect, useRef } from "react";
 import type { AppCommand, Keymap } from "@/lib/daw/shortcuts";
+import { behindModal } from "@/lib/models/transport/keys";
 
 /**
  * Whether a shortcut with Shift and the comma was pressed, read by where the
@@ -31,8 +32,9 @@ const typed = (event: KeyboardEvent) =>
  * The workstation's own keys over the whole page, as `shortcuts` gives them:
  * a command with a handler runs, the browser's own action prevented; a
  * command with none leaves its keys to the browser. A field keeps what is
- * typed in it, and a key answered already is done with. One listener, which
- * reads the handlers and the keys given last.
+ * typed in it, and a key answered already is done with. Behind an open dialog
+ * no command runs, and its keys are still kept from the browser. One listener,
+ * which reads the handlers and the keys given last.
  */
 export function useAppKeys(
   handlers: Partial<Record<AppCommand, () => void>>,
@@ -55,7 +57,9 @@ export function useAppKeys(
           (matchesShortcut(event, keys) || commaPressed(event, keys))
         ) {
           event.preventDefault();
-          run();
+          if (!behindModal(event)) {
+            run();
+          }
           return;
         }
       }

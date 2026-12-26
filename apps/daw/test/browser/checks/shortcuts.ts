@@ -262,6 +262,38 @@ export const checks: Checks = {
       assert((await clipNames(page)).includes("Verse"), "the clip is named");
     },
 
+  "KEY-035: while the settings are open, no key makes, undoes or opens anything behind them":
+    async (browser) => {
+      const page = await open(browser);
+      const tracks = async () => (await laneIds(page)).length;
+      const before = await tracks();
+      await page.keyboard.press("Control+t");
+      await page.waitForFunction(
+        (count) => document.querySelectorAll("[data-track]").length === count,
+        before + 1
+      );
+      const list = await openShortcuts(page);
+      const loop = await loopOn(page);
+      await page.keyboard.press("l");
+      await page.keyboard.press("ControlOrMeta+z");
+      await page.keyboard.press("Control+t");
+      await page.keyboard.press("Control+t");
+      await page.keyboard.press("ControlOrMeta+Shift+KeyR");
+      await page.waitForTimeout(300);
+      assert((await tracks()) === before + 1, "the tracks are as they were");
+      assert((await loopOn(page)) === loop, "the loop too");
+      assert(
+        (await page.getByRole("dialog").count()) === 1,
+        "the export did not open over them"
+      );
+      await list.close();
+      await page.keyboard.press("ControlOrMeta+z");
+      await page.waitForFunction(
+        (count) => document.querySelectorAll("[data-track]").length === count,
+        before
+      );
+    },
+
   "KEY-022: once given Shift+Tab, it switches between the clip view and the devices":
     async (browser) => {
       const page = await open(browser);

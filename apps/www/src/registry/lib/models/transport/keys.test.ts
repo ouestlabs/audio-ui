@@ -65,6 +65,26 @@ describe("the page's keys", () => {
     expect(ran).toStrictEqual(["play"]);
   });
 
+  it("answers none behind an open modal dialog, and its own within one", () => {
+    const { ran, root } = bind();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("aria-modal", "true");
+    document.body.appendChild(dialog);
+    expect(press(dialog, "l").defaultPrevented).toBe(false);
+    press(dialog, " ");
+    press(dialog, "Home");
+    expect(ran).toStrictEqual([]);
+    // Closing, it keeps none.
+    dialog.toggleAttribute("inert", true);
+    press(dialog, "l");
+    expect(ran).toStrictEqual(["loop"]);
+    // What is in it answers there.
+    dialog.toggleAttribute("inert", false);
+    dialog.appendChild(root);
+    press(dialog, "Home");
+    expect(ran).toStrictEqual(["loop", "start"]);
+  });
+
   it("leaves Space to a button the keys came to, a menu, and what answered it first", () => {
     const { ran, root } = bind();
     const button = document.createElement("button");
