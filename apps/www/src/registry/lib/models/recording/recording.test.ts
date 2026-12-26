@@ -1286,6 +1286,23 @@ describe("recording while the transport is moved, or its loop or its tempo chang
     });
   });
 
+  it("a tempo changed inside a ramp, the take keeps the beats of the ramp it went through", async () => {
+    const { meter, recording, run, takesOf, transport } = song();
+    meter.tempo("2.1", 120);
+    meter.tempo("4.1", 60);
+    meter.ramp("2.1", true);
+    transport.seek("2.1");
+    recording.record();
+    await started();
+    run(2);
+    // Where the ramp goes, almost half of it played.
+    meter.tempo("4.1", 100);
+    run(1);
+    const played = transport.beat() - 4;
+    recording.stop();
+    expect(takesOf()).toEqual([[4, roundedBeat(played), 0, 2999]]);
+  });
+
   it("its tempo changed in a turn of the loop, the next turn is at the new one all along", async () => {
     const { played, recording, run, sources, takesOf, transport } = song({
       armed: ["drums", "keys"],
