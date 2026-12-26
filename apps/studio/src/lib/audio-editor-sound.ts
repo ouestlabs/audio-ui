@@ -168,12 +168,19 @@ export function createAudition(
   };
 }
 
-/** The processor that hands on each block of the microphone, a copy per channel. */
+/** The processor that hands on each block of the microphone, a copy per channel. Told anything, it ends, so its node can go. */
 const TAP_PROCESSOR = "audioui-take-tap";
 const TAP = `registerProcessor("${TAP_PROCESSOR}", class extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.open = true;
+    this.port.onmessage = () => {
+      this.open = false;
+    };
+  }
   process([input]) {
-    if (input?.length) this.port.postMessage(input.map((channel) => channel.slice()));
-    return true;
+    if (this.open && input?.length) this.port.postMessage(input.map((channel) => channel.slice()));
+    return this.open;
   }
 });`;
 
@@ -228,6 +235,8 @@ async function openMicrophone(opened: AudioContext) {
   return {
     close: () => {
       node.port.onmessage = null;
+      // A processor that runs on keeps its node, however disconnected.
+      node.port.postMessage("close");
       input.disconnect();
       node.disconnect();
       silent.disconnect();
