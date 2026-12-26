@@ -12,7 +12,7 @@ const tokens = Object.freeze({
 
 /** The home image's inks: greys on black, and one accent kept for what is active. */
 const home = Object.freeze({
-  accent: "#ff4b3e",
+  accent: "#ffffff",
   background: "#0a0a0a",
   body: "#2b2b2b",
   border: "#4a4a4a",
