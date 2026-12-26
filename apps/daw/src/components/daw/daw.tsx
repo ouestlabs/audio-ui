@@ -524,7 +524,13 @@ export function Daw({
     volume,
   });
   const [exportOpen, setExportOpen] = useState(false);
-  const openExport = useCallback(() => setExportOpen(true), []);
+  const { exporting } = exporter;
+  // While one runs, its keys do nothing, as its menu item does.
+  const openExport = useCallback(() => {
+    if (!exporting) {
+      setExportOpen(true);
+    }
+  }, [exporting]);
   const [settings, setSettings] = useState<{
     open: boolean;
     section: SettingsSection;
@@ -813,7 +819,7 @@ export function Daw({
       <div className="flex h-svh flex-col">
         <TopBar
           commands={appCommands}
-          exporting={exporter.exporting}
+          exporting={exporting}
           keymap={shortcuts.keymap}
           onExport={openExport}
           onExportProject={exchange.exportProject}

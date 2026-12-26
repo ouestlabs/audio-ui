@@ -77,6 +77,66 @@ export const checks: Checks = {
       assert(downloads === 0, "no file is written");
     },
 
+  "EXP-008: Cancel ends an export that is being encoded too, with no file":
+    async (browser) => {
+      const page = await open(browser);
+      let downloads = 0;
+      page.on("download", () => {
+        downloads += 1;
+      });
+      await page.keyboard.press("Meta+Shift+KeyR");
+      // An MP3 is the longest to encode.
+      await page.getByRole("combobox", { name: "Format" }).click();
+      await page.getByRole("option", { name: "MP3" }).click();
+      await page
+        .locator('[data-slot="dialog-footer"] button', { hasText: "Export" })
+        .click();
+      // Pressed by the page itself: the encoding of a short song is soon over.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            const look = () => {
+              const toast = [
+                ...document.querySelectorAll("[data-sonner-toast]"),
+              ].find((each) => each.textContent?.includes("Encoding…"));
+              const cancel = toast?.querySelector("button");
+              if (cancel) {
+                cancel.click();
+                resolve();
+              } else {
+                requestAnimationFrame(look);
+              }
+            };
+            look();
+          })
+      );
+      await page.getByText("Export canceled.").waitFor();
+      await page.waitForTimeout(1000);
+      assert(downloads === 0, "no file is written");
+    },
+
+  "EXP-008: the export's keys ask for no other while one runs": async (
+    browser
+  ) => {
+    const page = await open(browser);
+    await page.keyboard.press("Meta+Shift+KeyR");
+    await page
+      .locator('[data-slot="dialog-footer"] button', { hasText: "Export" })
+      .click();
+    await page.getByText("Exporting…").first().waitFor();
+    const dialog = page.getByRole("dialog", { name: "Export" });
+    await dialog.waitFor({ state: "detached" });
+    await page.keyboard.press("Meta+Shift+KeyR");
+    await page.waitForTimeout(500);
+    assert((await dialog.count()) === 0, "its dialog stays closed");
+    await page
+      .locator("[data-sonner-toast] button", { hasText: "Cancel" })
+      .click();
+    await page.getByText("Export canceled.").waitFor();
+    await page.keyboard.press("Meta+Shift+KeyR");
+    await dialog.waitFor();
+  },
+
   "EXP-004, EXP-005 and EXP-010: normalized to -14 LUFS, a 16-bit file says how loud it came out":
     async (browser) => {
       const page = await open(browser);
@@ -114,5 +174,9 @@ export const checks: Checks = {
         lufs <= -13.5 && lufs > -30 && peak <= -0.9,
         `the notice says ${notice}`
       );
+      assert(!notice?.includes("Cancel"), "with nothing left to cancel");
+      await page
+        .locator("[data-sonner-toast]", { hasText: "LUFS" })
+        .waitFor({ state: "detached" });
     },
 };
