@@ -139,6 +139,8 @@ export function createArrangementSession(options: {
     meter,
     returns: true,
     tempo: { ...DEFAULT_TEMPO, bpm: data.bpm ?? DEFAULT_TEMPO.bpm },
+    // Its player takes a tempo dragged once it is let go: so do its position and its takes.
+    tempoOnCommit: true,
   });
   if (data.loop) {
     transport.moveLoop(data.loop.start, data.loop.end);

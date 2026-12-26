@@ -179,6 +179,7 @@ export default function BlockPianoRoll() {
         id: "melody-transport",
         label: "Melody transport",
         meter: bars,
+        tempoOnCommit: true,
       }),
     };
   }, []);

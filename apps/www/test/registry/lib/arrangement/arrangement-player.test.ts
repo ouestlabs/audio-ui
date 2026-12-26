@@ -361,6 +361,22 @@ describe("createArrangementPlayer, as the transport goes", () => {
     expect(told.at(-1)).toMatchObject({ playing: true });
   });
 
+  test("a tempo dragged moves the playhead as the clips play, once it is let go", async () => {
+    const { transport } = await playing();
+    const { length } = told;
+    await later(1000);
+    transport.tempo.begin();
+    transport.tempo.set(60);
+    await later(1000);
+    // Two seconds at 120 bpm, less the moment the play waited to be heard.
+    expect(hundredths(transport.beat())).toBe(3.9);
+    expect(told.length).toBe(length);
+    transport.tempo.end();
+    expect(told.length).toBe(length + 1);
+    await later(1000);
+    expect(hundredths(transport.beat())).toBe(4.9);
+  });
+
   test("a track added with a change of tempo plays", async () => {
     const { session } = await playing();
     session.meter.tempo(32, 90);

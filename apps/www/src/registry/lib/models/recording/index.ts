@@ -428,9 +428,9 @@ export function createRecording(options: {
       ? tracks.get().filter((track) => track.armed && playsNotes(track.kind))
       : [];
 
-  /** The song's tempi now, a tempo being dragged included. */
+  /** The song's tempi now, as the transport runs through them. */
   const tempi = () => ({
-    bpm: transport.tempo.get() as number,
+    bpm: transport.bpm(),
     changes: options.meter?.get().tempi ?? STEADY,
   });
 

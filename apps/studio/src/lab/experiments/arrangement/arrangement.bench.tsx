@@ -1448,7 +1448,10 @@ export function ArrangementBench({
     () => createSequence(ARRANGEMENT, { confirm, items: CLIPS, places: meter }),
     [confirm, meter]
   );
-  const transport = useMemo(() => createTransport({ meter }), [meter]);
+  const transport = useMemo(
+    () => createTransport({ meter, tempoOnCommit: true }),
+    [meter]
+  );
   const points = useMemo(
     () => createSequence(AUTOMATION, { confirm, items: POINTS, places: meter }),
     [confirm, meter]

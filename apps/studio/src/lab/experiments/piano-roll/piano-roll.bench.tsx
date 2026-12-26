@@ -128,6 +128,7 @@ export function PianoRollBench({ confirm, onChange, settings }: BenchProps) {
         id: "melody-transport",
         label: "Melody transport",
         meter: bars,
+        tempoOnCommit: true,
       }),
     };
   }, [confirm]);

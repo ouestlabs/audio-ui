@@ -13,9 +13,9 @@ import {
 } from ".";
 
 /** A transport on a clock the test moves: at 120 BPM a beat is half a second. */
-function transport() {
+function transport(options: { tempoOnCommit?: boolean } = {}) {
   let now = 0;
-  const made = createTransport({ clock: () => now });
+  const made = createTransport({ clock: () => now, ...options });
   return {
     later: (seconds: number) => {
       now += seconds;
@@ -247,6 +247,47 @@ describe("Transport, its position", () => {
     expect(t.beat()).toBe(2);
     later(1);
     expect(t.beat()).toBe(3);
+  });
+
+  it("runs at a tempo as it is dragged", () => {
+    const { later, transport: t } = transport();
+    t.play();
+    later(1);
+    t.tempo.begin();
+    t.tempo.set(60);
+    later(1);
+    expect([t.beat(), t.bpm()]).toEqual([3, 60]);
+    t.tempo.end();
+    later(1);
+    expect(t.beat()).toBe(4);
+  });
+
+  it("with tempoOnCommit, runs at the tempo it had until the drag lets go", () => {
+    const { later, transport: t } = transport({ tempoOnCommit: true });
+    t.play();
+    later(1);
+    t.tempo.begin();
+    t.tempo.set(60);
+    later(1);
+    expect([t.beat(), t.bpm(), t.state().bpm]).toEqual([4, 120, 120]);
+    // Another change told meanwhile leaves it so.
+    t.metronome(true);
+    expect(t.state().bpm).toBe(120);
+    t.tempo.end();
+    expect([t.beat(), t.bpm(), t.state().bpm]).toEqual([4, 60, 60]);
+    later(1);
+    expect(t.beat()).toBe(5);
+  });
+
+  it("with tempoOnCommit, a drag given up leaves it as it ran", () => {
+    const { later, transport: t } = transport({ tempoOnCommit: true });
+    t.play();
+    t.tempo.begin();
+    t.tempo.set(60);
+    later(1);
+    t.tempo.cancel();
+    later(1);
+    expect([t.beat(), t.bpm()]).toEqual([4, 120]);
   });
 });
 
