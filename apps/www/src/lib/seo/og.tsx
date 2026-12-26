@@ -1,9 +1,17 @@
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 
 export const OG_SIZE = { height: 630, width: 1200 };
 
-/** The images' inks: greys on black, and one accent kept for what is active. */
-const inks = Object.freeze({
+/** The docs images' greys. */
+const tokens = Object.freeze({
+  accent: "#686868",
+  background: "#0a0a0a",
+  borderMid: "#282828",
+  foreground: "#e8e8e8",
+});
+
+/** The home image's inks: greys on black, and one accent kept for what is active. */
+const home = Object.freeze({
   accent: "#ffffff",
   background: "#0a0a0a",
   body: "#2b2b2b",
@@ -65,14 +73,14 @@ function arc(cx: number, cy: number, angle: number) {
 /** Satori draws only plain SVG elements inside an svg, so its parts are functions called, not components. */
 function strip({ angle, level, x }: (typeof STRIPS)[number], active: boolean) {
   const cy = 38;
-  const ink = active ? inks.accent : inks.ink;
+  const ink = active ? home.accent : home.ink;
   const thumb = FADER.bottom - level * (FADER.bottom - FADER.top);
   return (
     <g key={x}>
       <path
         d={arc(x, cy, KNOB_SWEEP)}
         fill="none"
-        stroke={inks.border}
+        stroke={home.border}
         strokeLinecap="round"
         strokeWidth="5"
       />
@@ -86,9 +94,9 @@ function strip({ angle, level, x }: (typeof STRIPS)[number], active: boolean) {
       <circle
         cx={x}
         cy={cy}
-        fill={inks.body}
+        fill={home.body}
         r="23"
-        stroke={inks.border}
+        stroke={home.border}
         strokeWidth="2"
       />
       <path
@@ -98,17 +106,17 @@ function strip({ angle, level, x }: (typeof STRIPS)[number], active: boolean) {
         strokeWidth="4"
       />
       <rect
-        fill={inks.well}
+        fill={home.well}
         height={FADER.bottom - FADER.top}
         rx="5"
-        stroke={inks.border}
+        stroke={home.border}
         strokeWidth="2"
         width="10"
         x={x - 5}
         y={FADER.top}
       />
       <rect
-        fill={active ? inks.accent : inks.soft}
+        fill={active ? home.accent : home.soft}
         height={FADER.bottom - thumb}
         rx="5"
         width="10"
@@ -116,17 +124,17 @@ function strip({ angle, level, x }: (typeof STRIPS)[number], active: boolean) {
         y={thumb}
       />
       <rect
-        fill={active ? inks.accent : inks.body}
+        fill={active ? home.accent : home.body}
         height="24"
         rx="8"
-        stroke={active ? inks.accent : inks.border}
+        stroke={active ? home.accent : home.border}
         strokeWidth="2"
         width="52"
         x={x - 26}
         y={thumb - 12}
       />
       <rect
-        fill={active ? inks.background : inks.ink}
+        fill={active ? home.background : home.ink}
         height="4"
         rx="2"
         width="24"
@@ -147,7 +155,7 @@ function clip() {
     <g>
       {WAVE.map((level, i) => (
         <rect
-          fill={i < PLAYED ? inks.accent : inks.soft}
+          fill={i < PLAYED ? home.accent : home.soft}
           height={level * 96}
           key={String(i)}
           rx="5"
@@ -157,7 +165,7 @@ function clip() {
         />
       ))}
       <rect
-        fill={inks.foreground}
+        fill={home.foreground}
         height="116"
         rx="2"
         width="4"
@@ -173,14 +181,14 @@ function steps() {
     <g>
       {STEPS.map(({ column, lit, row }) => {
         const active = lit && column === ACTIVE_STEP;
-        const fill = lit ? inks.soft : inks.well;
+        const fill = lit ? home.soft : home.well;
         return (
           <rect
-            fill={active ? inks.accent : fill}
+            fill={active ? home.accent : fill}
             height="48"
             key={`${row}-${column}`}
             rx="11"
-            stroke={active ? inks.accent : inks.border}
+            stroke={active ? home.accent : home.border}
             strokeWidth="2"
             width="40"
             x={490 + column * 50.3}
@@ -192,21 +200,12 @@ function steps() {
   );
 }
 
-/** Geist Mono's advance in em, with the title's tracking. */
-const TITLE_ADVANCE = 0.58;
-const TITLE = { height: 104, width: 976 };
-
-/** The name in large type, a line or two under it, and the interface on its stacked cards. */
-function Poster({ children, title }: { children: ReactNode; title: string }) {
-  const fontSize = Math.min(
-    TITLE.height,
-    Math.floor(TITLE.width / (title.length * TITLE_ADVANCE))
-  );
+export function generateHomeOG(): ReactElement {
   return (
     <div
       style={{
         alignItems: "center",
-        backgroundColor: inks.background,
+        backgroundColor: home.background,
         display: "flex",
         flexDirection: "column",
         fontFamily: "Geist Mono, monospace",
@@ -217,21 +216,28 @@ function Poster({ children, title }: { children: ReactNode; title: string }) {
         width: "100%",
       }}
     >
-      <div
+      <span
         style={{
-          alignItems: "center",
-          color: inks.foreground,
-          display: "flex",
-          fontSize: `${fontSize}px`,
+          color: home.foreground,
+          fontSize: "104px",
           fontWeight: 600,
-          height: `${TITLE.height}px`,
           letterSpacing: "-0.02em",
           lineHeight: 1,
         }}
       >
-        {title}
-      </div>
-      {children}
+        Audio UI
+      </span>
+      <span
+        style={{
+          color: home.line,
+          fontSize: "36px",
+          letterSpacing: "0.01em",
+          lineHeight: 1,
+          marginTop: "28px",
+        }}
+      >
+        Audio controls for the web
+      </span>
 
       {CARDS.map(({ border, fill, inset, top }) => (
         <div
@@ -260,7 +266,7 @@ function Poster({ children, title }: { children: ReactNode; title: string }) {
       >
         {STRIPS.map((channel, i) => strip(channel, i === ACTIVE_STRIP))}
         <rect
-          fill={inks.border}
+          fill={home.border}
           height={PANEL.height}
           width="2"
           x="443"
@@ -273,38 +279,44 @@ function Poster({ children, title }: { children: ReactNode; title: string }) {
   );
 }
 
-export function generateHomeOG(): ReactElement {
+function DocsWaveform() {
+  const W = 1040;
+  const H = 260;
+  const bars = 90;
+  const barW = 7;
+  const gap = (W - bars * barW) / (bars - 1);
+
+  const heights = Array.from({ length: bars }, (_, i) => {
+    const t = i / bars;
+    const wave =
+      Math.sin(t * Math.PI * 3.5) * 0.38 +
+      Math.sin(t * Math.PI * 8.1) * 0.22 +
+      Math.sin(t * Math.PI * 14.7) * 0.12 +
+      0.55;
+    return Math.max(0.08, Math.min(1, wave));
+  });
+
   return (
-    <Poster title="Audio UI">
-      <span
-        style={{
-          color: inks.line,
-          fontSize: "36px",
-          letterSpacing: "0.01em",
-          lineHeight: 1,
-          marginTop: "28px",
-        }}
-      >
-        Audio controls for the web
-      </span>
-    </Poster>
+    <svg
+      aria-hidden="true"
+      height={H}
+      style={{ display: "block", width: "100%" }}
+      viewBox={`0 0 ${W} ${H}`}
+      width="100%"
+    >
+      {heights.map((h, i) => (
+        <rect
+          fill={tokens.borderMid}
+          height={Math.round(h * H)}
+          key={String(i)}
+          rx="3"
+          width={barW}
+          x={i * (barW + gap)}
+          y={0}
+        />
+      ))}
+    </svg>
   );
-}
-
-/** What two lines hold, with room for the words that wrap. */
-const SUMMARY_LENGTH = 108;
-/** The end of a clause: what follows it can go. */
-const CLAUSE_END = /[,.:;](?= )/g;
-
-/** The clauses of a description that fit under the title. */
-function summary(description: string) {
-  if (description.length <= SUMMARY_LENGTH) {
-    return description;
-  }
-  const ends = [...description.matchAll(CLAUSE_END)]
-    .map(({ index }) => index)
-    .filter((index) => index <= SUMMARY_LENGTH);
-  return description.slice(0, ends.at(-1));
 }
 
 export function generateDocsOG({
@@ -315,23 +327,60 @@ export function generateDocsOG({
   description?: string;
 }): ReactElement {
   return (
-    <Poster title={title}>
+    <div
+      style={{
+        backgroundColor: tokens.background,
+        display: "flex",
+        flexDirection: "column",
+        fontFamily: "Geist Mono, monospace",
+        height: "100%",
+        overflow: "hidden",
+        padding: "72px 80px",
+        position: "relative",
+        width: "100%",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          height: "260px",
+          left: 0,
+          overflow: "hidden",
+          position: "absolute",
+          right: 0,
+          top: 0,
+        }}
+      >
+        <DocsWaveform />
+      </div>
+
+      <span
+        style={{
+          color: tokens.foreground,
+          fontSize: "88px",
+          fontWeight: 600,
+          letterSpacing: "-0.01em",
+          lineHeight: 1,
+          marginTop: "auto",
+          maxWidth: "720px",
+        }}
+      >
+        {title}
+      </span>
+
       {description ? (
         <span
           style={{
-            color: inks.line,
-            display: "block",
+            color: tokens.accent,
             fontSize: "26px",
-            lineClamp: 2,
-            lineHeight: 1.35,
-            marginTop: "16px",
-            maxWidth: `${TITLE.width}px`,
-            textAlign: "center",
+            lineHeight: 1.4,
+            marginTop: "20px",
+            maxWidth: "680px",
           }}
         >
-          {summary(description)}
+          {description}
         </span>
       ) : null}
-    </Poster>
+    </div>
   );
 }
