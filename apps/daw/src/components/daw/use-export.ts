@@ -93,6 +93,8 @@ export function useExport({
         action: { label: "Cancel", onClick: () => stop.abort() },
         duration: Number.POSITIVE_INFINITY,
       });
+      // Once it is over, its notice has nothing left to cancel, and goes as any other.
+      const over = { action: undefined, duration: undefined, id: told };
       setExporting(true);
       try {
         const rendered = await renderArrangement(models, {
@@ -109,19 +111,22 @@ export function useExport({
         const channels = finishedChannels(rendered, rate, settings);
         const file = await encodeAudio(channels, {
           ...settings,
+          // Canceled, it stops at the next chunk.
+          onProgress: () => stop.signal.throwIfAborted(),
           sampleRate: rate,
         });
+        stop.signal.throwIfAborted();
         downloadFile(file, `${name}.${settings.format}`);
         toast.success(`Exported ${name}.${settings.format}.`, {
+          ...over,
           description: loudnessSaid(channels, rate),
-          id: told,
         });
       } catch (error) {
         toast(
           stop.signal.aborted
             ? "Export canceled."
             : `The export failed: ${error instanceof Error ? error.message : String(error)}`,
-          { id: told }
+          over
         );
       } finally {
         setExporting(false);
