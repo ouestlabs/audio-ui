@@ -1,5 +1,8 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { recallFolder, rememberFolder } from "@/lib/daw/folder";
+import { readSettings } from "@/lib/daw/settings";
 import {
+  clearProject,
   createStoredSounds,
   keepsInFile,
   loadSamples,
@@ -101,5 +104,51 @@ describe("saveSamples", () => {
           ) === 0
       )
     ).toBe(true);
+  });
+});
+
+describe("a browser that refuses to keep anything", () => {
+  const refused = () => {
+    throw new DOMException("Access is denied.", "SecurityError");
+  };
+  const names = ["indexedDB", "localStorage"] as const;
+  const was = names.map(
+    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const
+  );
+  const { storage } = navigator;
+  beforeEach(() => {
+    for (const name of names) {
+      Object.defineProperty(globalThis, name, {
+        configurable: true,
+        get: refused,
+      });
+    }
+    Object.defineProperty(navigator, "storage", {
+      configurable: true,
+      value: { getDirectory: async () => refused() },
+    });
+  });
+  afterEach(() => {
+    for (const [name, descriptor] of was) {
+      if (descriptor) {
+        Object.defineProperty(globalThis, name, descriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, name);
+      }
+    }
+    Object.defineProperty(navigator, "storage", {
+      configurable: true,
+      value: storage,
+    });
+  });
+
+  test("opens with the settings as new, and no folder", async () => {
+    expect(readSettings().latency).toBe("interactive");
+    expect(await recallFolder()).toBeNull();
+  });
+
+  test("lets a new project start, with nothing to forget", async () => {
+    await clearProject();
+    await rememberFolder(null);
   });
 });

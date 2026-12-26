@@ -57,10 +57,11 @@ const DEFAULTS: Settings = {
 const KEPT = "audio-ui-daw:settings";
 
 export function readSettings(): Settings {
-  if (typeof localStorage === "undefined") {
-    return DEFAULTS;
-  }
   try {
+    // Where the browser refuses storage, its very name throws.
+    if (typeof localStorage === "undefined") {
+      return DEFAULTS;
+    }
     return {
       ...DEFAULTS,
       ...(JSON.parse(localStorage.getItem(KEPT) ?? "{}") as Partial<Settings>),
