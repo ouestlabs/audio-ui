@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { loadAudio, renderScript } from "@/engine/sound";
+import { loadAudio, renderScript, ScriptSound } from "@/engine/sound";
 import {
   createAudition,
   createSound,
@@ -571,6 +571,77 @@ const until = async (done: () => boolean, turns = 50): Promise<void> => {
     await until(done, turns - 1);
   }
 };
+
+describe("what plays while the sound is held by hand", () => {
+  const held = { band: null, track: null };
+  /** A sound that says it plays, with no context to play on. */
+  const playing = async () => {
+    let on = false;
+    const told = (self: EventTarget, next: boolean) => {
+      on = next;
+      self.dispatchEvent(new Event(next ? "play" : "pause"));
+    };
+    const { prototype } = ScriptSound;
+    const real = Object.getOwnPropertyDescriptor(prototype, "playing");
+    Object.defineProperty(prototype, "playing", {
+      configurable: true,
+      get: () => on,
+    });
+    const spies = [
+      spyOn(prototype, "pause").mockImplementation(function (
+        this: ScriptSound
+      ) {
+        told(this, false);
+      }),
+      spyOn(prototype, "play").mockImplementation(function (this: ScriptSound) {
+        told(this, true);
+        return Promise.resolve();
+      }),
+    ];
+    const sound = soundOf();
+    await sound.ready;
+    sound.player.play();
+    return {
+      restore: () => {
+        for (const spy of spies) {
+          spy.mockRestore();
+        }
+        Object.defineProperty(prototype, "playing", real ?? {});
+        sound.dispose();
+      },
+      sound,
+    };
+  };
+
+  it("waits, and goes on once it is let go", async () => {
+    const { restore, sound } = await playing();
+    sound.scrub(1, held);
+    expect(sound.player.playing).toBe(false);
+    sound.scrub(1.5, held);
+    sound.scrub(null, held);
+    expect(sound.player.playing).toBe(true);
+    restore();
+  });
+
+  it("played then paused meanwhile, stays paused once it is let go", async () => {
+    const { restore, sound } = await playing();
+    sound.scrub(1, held);
+    sound.player.play();
+    sound.player.pause();
+    sound.scrub(null, held);
+    expect(sound.player.playing).toBe(false);
+    restore();
+  });
+
+  it("played meanwhile, plays on once it is let go", async () => {
+    const { restore, sound } = await playing();
+    sound.scrub(1, held);
+    sound.player.play();
+    sound.scrub(null, held);
+    expect(sound.player.playing).toBe(true);
+    restore();
+  });
+});
 
 describe("the sounds an editor opens and the files it keeps", () => {
   it("opens another sound as one step, undo bringing back the sound before, its edits and its cues", async () => {
