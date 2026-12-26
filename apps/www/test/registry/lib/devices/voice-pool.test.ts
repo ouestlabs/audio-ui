@@ -3,7 +3,7 @@ import type { LibraryDevice } from "@/registry/lib/devices/device-library";
 import { createVoicePool } from "@/registry/lib/devices/voice-pool";
 
 /** An instrument whose engines write down what they are asked. */
-function instrument(mono: boolean) {
+function instrument(mono: boolean, { releases = false } = {}) {
   const calls: string[][] = [];
   const entry = {
     create: () => {
@@ -16,6 +16,7 @@ function instrument(mono: boolean) {
         noteOn: (_note: unknown, { id }: { id?: number | string } = {}) =>
           log.push(`on ${id}`),
         output: { connect: () => undefined },
+        release: releases ? () => log.push("release") : undefined,
         update: () => undefined,
       };
     },
@@ -49,5 +50,16 @@ describe("createVoicePool", () => {
     pool.noteOff(3, "x");
     pool.release(4);
     expect(calls).toEqual([["on a", "on b", "off a", "off b"]]);
+  });
+
+  test("a mono instrument told to keep a note lets go of the others by their ids", () => {
+    const { calls, entry } = instrument(true, { releases: true });
+    const pool = createVoicePool(ctx, entry, {}, undefined, 8, output);
+    pool.noteOn(NOTE, 0, "a");
+    pool.noteOn(NOTE, 1, "b");
+    pool.release(2, new Set(["a"]));
+    expect(calls).toEqual([["on a", "on b", "off b"]]);
+    pool.release(3);
+    expect(calls).toEqual([["on a", "on b", "off b", "release"]]);
   });
 });

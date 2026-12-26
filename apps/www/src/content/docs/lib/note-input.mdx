@@ -28,4 +28,5 @@ const stop = bindMonitor({ monitor: player.monitor, source, tracks });
 ```
 
 - `open()` asks the browser for the MIDI devices and is refused with why when there are none.
+- `createDeviceNotes` lets go of the keys held once a device is unplugged or switched off, since it tells no more of them.
 - `bindMonitor` listens only while a MIDI track is armed, and lets go of the keys held when it stops, so none rings on.

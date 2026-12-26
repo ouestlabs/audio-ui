@@ -295,15 +295,21 @@ export function createDrumRackEngine(
     });
   };
 
-  const cancel = (time: number) => {
+  /** The id a pad's instrument holds the note `id` by. */
+  const idOn = (chain: string, id: string) => `${id}:${chain}`;
+
+  const cancel = (time: number, kept: ReadonlySet<string> = new Set()) => {
     for (const hit of pending) {
       if (hit.time >= time) {
         hit.gain.disconnect();
       }
     }
     pending = [];
-    for (const player of players.values()) {
-      player.pool.release(time);
+    for (const [chain, player] of players) {
+      player.pool.release(
+        time,
+        new Set([...kept].map((id) => idOn(chain, id)))
+      );
     }
     // A choke still ahead does not cut what plays after the stop.
     for (const gain of padGains.values()) {
@@ -344,7 +350,7 @@ export function createDrumRackEngine(
         player.pool.noteOn(
           { pitch: PAD_PITCH, velocity },
           time,
-          `${id}:${chain.id}`
+          idOn(chain.id, id)
         );
       } else if (chain.pad.sound) {
         const gain = ctx.createGain();
@@ -376,7 +382,7 @@ export function createDrumRackEngine(
     // A pad's instrument is let go; a pad's own sound rings for its decay, whatever the note's length.
     noteOff: (time, id) => {
       for (const [chain, player] of players) {
-        player.pool.noteOff(time, `${id}:${chain}`);
+        player.pool.noteOff(time, idOn(chain, id));
       }
     },
     noteOn: (note, time, id) => hit(note.pitch, note.velocity, time, id),

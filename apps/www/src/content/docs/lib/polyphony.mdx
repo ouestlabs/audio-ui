@@ -16,6 +16,7 @@ const voices = createPolyphony(engines);
 voices.noteOn({ frequency: 440, velocity: 0.8 }, "a4", time);
 voices.noteOff("a4", time + 0.5);
 voices.release(stopTime); // every note held, as a stop does
+voices.release(stopTime, new Set(["a4"])); // the same, "a4" held on
 ```
 
 Notes are ordered by when they came, not by a clock. On a page, [`usePolyphony`](/docs/hooks/use-polyphony) makes the engines and gives you `noteOn` and `noteOff`; for a device of the library, [`voice-pool`](/docs/lib/voice-pool) plays on it.

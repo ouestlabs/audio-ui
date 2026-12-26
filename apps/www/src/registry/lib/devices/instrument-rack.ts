@@ -100,9 +100,9 @@ export function createInstrumentRackEngine(
         ...[...layers.values()].map((layer) => layer.pool.ready()),
       ]);
     },
-    release: (time) => {
+    release: (time, kept) => {
       for (const layer of layers.values()) {
-        layer.pool.release(time);
+        layer.pool.release(time, kept);
       }
     },
     update: (next, context, outer) => {

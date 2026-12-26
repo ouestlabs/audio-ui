@@ -17,8 +17,8 @@ export interface Polyphony<Note> {
    * held longest, whose note is let go first.
    */
   noteOn: (note: Note, id: string, at?: number) => void;
-  /** Lets go of every note, as a stop does, and takes back those told to begin from `at` on. A voice that cannot lets go of the note it holds, one not begun yet as it begins. */
-  release: (at?: number) => void;
+  /** Lets go of every note, as a stop does, and takes back those told to begin from `at` on; a note of `kept` is held on. A voice that cannot lets go of the note it holds, one not begun yet as it begins. */
+  release: (at?: number, kept?: ReadonlySet<string>) => void;
 }
 
 /**
@@ -87,9 +87,12 @@ export function createPolyphony<Note>(
         holding[index] = { at, id, order: came };
       }
     },
-    release: (at) => {
+    release: (at, kept) => {
       for (const [index, engine] of engines.entries()) {
         const held = holding[index];
+        if (held && kept?.has(held.id)) {
+          continue;
+        }
         if (engine.release) {
           engine.release(at);
           holding[index] = null;
