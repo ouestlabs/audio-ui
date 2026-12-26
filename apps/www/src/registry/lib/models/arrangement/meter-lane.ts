@@ -1,5 +1,6 @@
 import { ariaKeyshortcuts, bindDrag } from "@ui-sdk/core";
 import {
+  LENGTH_PROPERTY,
   OFFSET_PROPERTY,
   UNIT_PROPERTY,
 } from "@/registry/primitives/timeline/layout";
@@ -35,9 +36,9 @@ type Naming =
   | (Named & { phase: "asked" })
   | (Named & { field: HTMLElement; phase: "open" });
 
-/** A place of the changes, as small as the ruler's numbers: after the bar's number on a bar line, else marked by its own line. */
+/** A place of the changes, as small as the ruler's numbers: after the bar's number on a bar line, else marked by its own line. Cut at the next place, but for the one in use. */
 const PLACE_CLASS =
-  "pointer-events-none absolute inset-y-0 flex items-stretch whitespace-nowrap text-[0.625rem] data-off-bar:border-foreground/40 data-off-bar:border-s";
+  "pointer-events-none absolute inset-y-0 flex overflow-x-clip focus-within:z-10 focus-within:overflow-x-visible items-stretch whitespace-nowrap text-[0.625rem] data-off-bar:border-foreground/40 data-off-bar:border-s";
 const CHANGE_CLASS =
   "pointer-events-auto flex cursor-ew-resize items-center bg-background px-0.5 tabular-nums outline-none focus-visible:bg-accent data-[kind=signature]:font-medium data-[kind=signature]:text-foreground data-[kind=tempo]:text-muted-foreground data-[own]:cursor-default data-dragging:z-10 data-cut:border-foreground/60 data-cut:border-s data-cut:border-dashed";
 /** The start's own signature and tempo, in a corner of the head. */
@@ -401,6 +402,12 @@ export function bindMeterLane(
     const places = placesOf(placed);
     places.forEach((at, index) => {
       const wrapper = wrapperAt(at, index);
+      const next = places[index + 1];
+      wrapper.style.setProperty(LENGTH_PROPERTY, String((next ?? at) - at));
+      wrapper.style.maxWidth =
+        next === undefined
+          ? ""
+          : `calc(var(${UNIT_PROPERTY}) * var(${LENGTH_PROPERTY}))`;
       const wanted = placed
         .filter((each) => same(each.at, at))
         .map((each) => nodeFor(each));

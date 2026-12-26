@@ -98,6 +98,41 @@ describe("the ruler through signature and tempo changes", () => {
     expect(close.find(({ label }) => label === "3.2")?.value).toBe(8.5);
   });
 
+  it("writes no number over another where signatures are close, at any zoom", () => {
+    // 4/4 with a bar of 7/8 and one of 6/8 in it, then the same again later.
+    const changes = [
+      { at: 32, beatUnit: 8, beatsPerBar: 7 },
+      { at: 35.5, beatUnit: 8, beatsPerBar: 6 },
+      { at: 38.5, ...common },
+      { at: 98.5, beatUnit: 8, beatsPerBar: 7 },
+      { at: 102, ...common },
+    ];
+    for (let perBeat = 0.5; perBeat < 120; perBeat *= 1.1) {
+      const numbered = barTicks([0, 160], 160 * perBeat, common, changes)
+        .filter(({ label }) => label !== null)
+        .map(({ value }) => value * perBeat);
+      const apart = numbered
+        .slice(1)
+        .map((at, index) => at - (numbered[index] as number));
+      expect(Math.min(...apart)).toBeGreaterThanOrEqual(30);
+    }
+  });
+
+  it("keeps the same numbers as the window scrolls", () => {
+    const changes = [
+      { at: 32, beatUnit: 8, beatsPerBar: 7 },
+      { at: 35.5, ...common },
+    ];
+    const numbered = (start: number) =>
+      barTicks([start, start + 100], 300, common, changes)
+        .filter(({ label, value }) => label !== null && value < 100)
+        .map(({ value }) => value);
+    const whole = numbered(0);
+    for (let start = 0; start < 60; start += 1) {
+      expect(numbered(start)).toEqual(whole.filter((at) => at >= start));
+    }
+  });
+
   it("reads the time through a change of tempo", () => {
     // 120 for 8 quarter notes (4 s), then 60: each quarter note a second.
     const ticks = timeTicks([0, 16], 800, 120, [{ at: 8, bpm: 60 }]);

@@ -78,6 +78,22 @@ describe("the meter's changes, named on the ruler", () => {
     expect(meter.get().tempi.map((each) => each.at)).toStrictEqual([8]);
   });
 
+  it("keeps each change to the stretch before the next one", () => {
+    const { lane, meter } = made();
+    meter.signature("4.1.1", "3/4");
+    const lengths = [...lane.children].map((place) => {
+      const { style } = place as HTMLElement;
+      return [style.getPropertyValue("--timeline-length"), style.maxWidth];
+    });
+    const cut = "calc(var(--timeline-unit) * var(--timeline-length))";
+    // The start's own, the tempo at 8, the signature at 12: the last has the rest.
+    expect(lengths).toStrictEqual([
+      ["8", cut],
+      ["4", cut],
+      ["0", ""],
+    ]);
+  });
+
   it("lets a field go for another without taking back the one opened since", () => {
     const { change, field, meter } = made();
     key(change("Tempo 100") as HTMLElement, "Enter");
