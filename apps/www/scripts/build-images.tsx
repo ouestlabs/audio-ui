@@ -1,7 +1,8 @@
 /**
- * Writes the site's images to public/: the icons and the Open Graph image of
- * the home (committed), and one Open Graph image per docs page (generated at
- * build, under public/og/docs). They are files, not routes: the site serves
+ * Writes the site's images to public/: the icons, the Open Graph image of the
+ * home and the README's picture of it (committed), and one Open Graph image per
+ * docs page (generated at build, under public/og/docs). The skills' icons
+ * (committed) go to their own folders. They are files, not routes: the site serves
  * them as static assets, and Workers render nothing per request.
  *
  * bun run images:build
@@ -23,7 +24,8 @@ const fontData = await Bun.file(
 async function png(
   element: ReactElement,
   size: { height: number; width: number },
-  withFont = false
+  withFont = false,
+  scale = 1
 ) {
   const svg = await satori(element, {
     ...size,
@@ -38,19 +40,19 @@ async function png(
         ]
       : [],
   });
-  return new Resvg(svg, { fitTo: { mode: "width", value: size.width } })
+  return new Resvg(svg, { fitTo: { mode: "width", value: size.width * scale } })
     .render()
     .asPng();
 }
 
-/** The mark in the studio's light ink on its dark ground, as the favicon, the web app icon and the iOS icon draw it. */
-function icon(glyph: number, rounded = false) {
+/** The mark in the studio's light ink on its dark ground, as the favicon, the web app icon, the iOS icon and the skills' icons draw it. */
+function icon(glyph: number, radius = 0) {
   return (
     <div
       style={{
         alignItems: "center",
         background: "#141414",
-        borderRadius: rounded ? "5px" : "0px",
+        borderRadius: `${radius}px`,
         display: "flex",
         height: "100%",
         justifyContent: "center",
@@ -79,7 +81,7 @@ async function write(path: string, bytes: Uint8Array) {
   await Bun.write(`${root}/public/${path}`, bytes);
 }
 
-await write("icon.png", await png(icon(20, true), { height: 32, width: 32 }));
+await write("icon.png", await png(icon(20, 5), { height: 32, width: 32 }));
 // Maskable: full-bleed background, the mark inside the 80% safe zone.
 await write("icon-512.png", await png(icon(280), { height: 512, width: 512 }));
 await write(
@@ -87,6 +89,17 @@ await write(
   await png(icon(110), { height: 180, width: 180 })
 );
 await write("og/home.png", await png(generateHomeOG(), OG_SIZE, true));
+// The README's picture: the home image at twice its size.
+await write("illustration.png", await png(generateHomeOG(), OG_SIZE, true, 2));
+
+const skillIcon = await png(icon(320, 80), { height: 512, width: 512 });
+const skillIconSmall = await png(icon(40, 10), { height: 64, width: 64 });
+await Promise.all(
+  ["audio-ui", "design", "web-audio"].flatMap((skill) => [
+    write(`../../../skills/${skill}/assets/audio-ui.png`, skillIcon),
+    write(`../../../skills/${skill}/assets/audio-ui-small.png`, skillIconSmall),
+  ])
+);
 
 const FRONTMATTER = /^---\n([\s\S]*?)\n---/;
 let count = 0;
