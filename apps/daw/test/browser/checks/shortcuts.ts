@@ -274,10 +274,11 @@ export const checks: Checks = {
       );
       const list = await openShortcuts(page);
       const loop = await loopOn(page);
-      const keys = ["l", "ControlOrMeta+z", "Control+t", "Control+t"];
-      for (const each of [...keys, "ControlOrMeta+Shift+KeyR"]) {
-        await page.keyboard.press(each);
-      }
+      await page.keyboard.press("l");
+      await page.keyboard.press("ControlOrMeta+z");
+      await page.keyboard.press("Control+t");
+      await page.keyboard.press("Control+t");
+      await page.keyboard.press("ControlOrMeta+Shift+KeyR");
       await page.waitForTimeout(300);
       assert((await tracks()) === before + 1, "the tracks are as they were");
       assert((await loopOn(page)) === loop, "the loop too");
