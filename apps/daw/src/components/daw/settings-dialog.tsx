@@ -34,6 +34,7 @@ import {
   type Latency,
   playOn,
   readSettings,
+  runningLatency,
 } from "@/lib/daw/settings";
 import type { MidiInput } from "@/lib/engine/midi";
 import type { Parameter } from "@/lib/models/parameter";
@@ -283,8 +284,6 @@ function AudioSection({
   const [input, setInput] = useState(() => readSettings().input);
   const [output, setOutput] = useState(() => readSettings().output);
   const [latency, setLatency] = useState(() => readSettings().latency);
-  // The latency the context runs with: a new one takes the next load.
-  const [running] = useState(latency);
   const pickOutput = useCallback((value: string) => {
     const device = value === SYSTEM_DEVICE ? "" : value;
     setOutput(device);
@@ -345,7 +344,7 @@ function AudioSection({
       <MonitorInput parameter={monitorInput} />
       <Row
         description={
-          latency === running ? (
+          latency === runningLatency() ? (
             LATENCIES.find((item) => item.value === latency)?.description
           ) : (
             <>
