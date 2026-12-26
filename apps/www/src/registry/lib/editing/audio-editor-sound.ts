@@ -169,7 +169,7 @@ export function createAudition(
   };
 }
 
-/** The processor that hands on each block of the microphone, a copy per channel. Told anything, it ends, so its node can go. */
+/** The processor that hands on each block of the microphone, a copy per channel, after the context's time its first one came at. Told anything, it ends, so its node can go. */
 const TAP_PROCESSOR = "audioui-take-tap";
 const TAP = `registerProcessor("${TAP_PROCESSOR}", class extends AudioWorkletProcessor {
   constructor() {
@@ -180,7 +180,13 @@ const TAP = `registerProcessor("${TAP_PROCESSOR}", class extends AudioWorkletPro
     };
   }
   process([input]) {
-    if (this.open && input?.length) this.port.postMessage(input.map((channel) => channel.slice()));
+    if (this.open && input?.length) {
+      if (!this.began) {
+        this.began = true;
+        this.port.postMessage(currentTime);
+      }
+      this.port.postMessage(input.map((channel) => channel.slice()));
+    }
     return this.open;
   }
 });`;
@@ -203,7 +209,19 @@ function grown(buffer: Float32Array, length: number, more: number) {
   return next;
 }
 
-/** Opens the microphone on `opened`, each block of it handed to `port`. Refused with why it cannot be, nothing left open. */
+/** The context's time of what its speakers play now, as audio.js reads it for the time of a sound. */
+function spokenAt(context: AudioContext) {
+  const { contextTime = 0, performanceTime = 0 } =
+    context.getOutputTimestamp?.() ?? {};
+  return contextTime > 0 && performanceTime > 0
+    ? contextTime + (performance.now() - performanceTime) / 1000
+    : context.currentTime - outputLatencyOf(context);
+}
+/** How long what a context plays takes to be heard, in seconds, where the browser says. */
+const outputLatencyOf = (context: AudioContext) =>
+  context.outputLatency || context.baseLatency || 0;
+
+/** Opens the microphone on `opened`, each block of it handed to `port`, as late as its `latency` says, in seconds. Refused with why it cannot be, nothing left open. */
 async function openMicrophone(opened: AudioContext) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
@@ -233,6 +251,9 @@ async function openMicrophone(opened: AudioContext) {
   const input = opened.createMediaStreamSource(stream);
   input.connect(node);
   node.connect(silent).connect(opened.destination);
+  const { latency = 0 } = (stream.getTracks()[0]?.getSettings() ?? {}) as {
+    latency?: number;
+  };
   return {
     close: () => {
       node.port.onmessage = null;
@@ -243,6 +264,7 @@ async function openMicrophone(opened: AudioContext) {
       silent.disconnect();
       stopStream();
     },
+    latency,
     port: node.port,
   };
 }
@@ -262,13 +284,19 @@ type RecorderRun =
 /**
  * Records from the microphone on the page's context, which it never closes:
  * the take as it comes, for the waveform to draw, and its samples once it is
- * stopped. One microphone at a time: stopped while the browser still asks for
- * it, the one that comes closes at once.
+ * stopped. Made beside a sound that plays from its place, the take begins with
+ * what was heard there: what came before, while the sound started and by the
+ * latencies of the speakers and of the microphone, is left out. One
+ * microphone at a time: stopped while the browser still asks for it, the one
+ * that comes closes at once.
  */
 export function createRecorder({
   context,
+  heard,
 }: {
   context: () => AudioContext | null;
+  /** The second of the sound heard now, `null` while none plays. */
+  heard: () => number | null;
 }) {
   /** What it is doing, nothing while it does not record. */
   let run: RecorderRun | undefined;
@@ -304,6 +332,32 @@ export function createRecorder({
     let buffers: Float32Array[] = [];
     let length = 0;
     let frame = 0;
+    /** The context's time its first sample came at. */
+    let began: number | undefined;
+    /** The samples that came before what was heard at its place, still to leave out: none known until the sound plays. */
+    let early: number | undefined;
+    const align = () => {
+      const now = heard();
+      if (
+        early === undefined &&
+        began !== undefined &&
+        now !== null &&
+        now > where.at
+      ) {
+        // When its place left for the speakers, then what it took to be heard and to come back.
+        const left = spokenAt(opened) - (now - where.at);
+        const came = left + outputLatencyOf(opened) + microphone.latency;
+        early = Math.max(0, Math.round((came - began) * where.rate));
+      }
+      const gone = Math.min(early ?? 0, length);
+      if (early && gone > 0) {
+        for (const buffer of buffers) {
+          buffer.copyWithin(0, gone, length);
+        }
+        length -= gone;
+        early -= gone;
+      }
+    };
     const stop = () => {
       cancelAnimationFrame(frame);
       microphone.close();
@@ -316,13 +370,20 @@ export function createRecorder({
     };
     const publish = () => {
       frame = 0;
+      align();
       turn({
         kind: "recording",
         stop,
         take: { ...where, channels: buffers, length },
       });
     };
-    microphone.port.onmessage = ({ data }: MessageEvent<Float32Array[]>) => {
+    microphone.port.onmessage = ({
+      data,
+    }: MessageEvent<Float32Array[] | number>) => {
+      if (typeof data === "number") {
+        began = data;
+        return;
+      }
       const more = data[0]?.length ?? 0;
       buffers = data.map((block, index) => {
         const buffer = grown(
@@ -2177,7 +2238,10 @@ export function createSound({
     writeMarkers(before, next, source ?? "programmatic");
     return { ok: true };
   };
-  const recorder = createRecorder({ context });
+  const recorder = createRecorder({
+    context,
+    heard: () => (player.playing ? player.time : null),
+  });
   let takes = 0;
   const take: Sound["take"] = ({ at, channels, rate, track }) => {
     takes += 1;
