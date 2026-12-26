@@ -4,15 +4,21 @@ import type { DropLine, DropReading } from "./use-file-drop";
  * What a drop draws over the arrangement: while files are carried over a
  * lane, a line at the time they would land, with that time (ARR-005); while
  * the files dropped are read, an outline where they land, named after them
- * (ARR-026).
+ * (ARR-026), the last drop's alone where several land at the same place.
  */
 export function DropOverlay({
   line,
-  reading,
+  readings,
 }: {
   line: DropLine | null;
-  reading: DropReading | null;
+  readings: readonly DropReading[];
 }) {
+  const shown = readings.filter(
+    ({ left, top }, index) =>
+      !readings
+        .slice(index + 1)
+        .some((later) => later.left === left && later.top === top)
+  );
   return (
     <>
       {line ? (
@@ -27,10 +33,11 @@ export function DropOverlay({
           </span>
         </div>
       ) : null}
-      {reading ? (
+      {shown.map((reading) => (
         <div
           className="pointer-events-none absolute z-20 flex animate-pulse items-center rounded-xs border border-primary bg-primary/10 px-2 text-xs motion-reduce:animate-none"
           data-drop-reading=""
+          key={reading.id}
           role="status"
           style={{
             height: reading.height,
@@ -41,7 +48,7 @@ export function DropOverlay({
         >
           <span className="truncate">Reading {reading.label}…</span>
         </div>
-      ) : null}
+      ))}
     </>
   );
 }

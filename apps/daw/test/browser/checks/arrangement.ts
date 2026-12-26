@@ -195,6 +195,34 @@ export const checks: Checks = {
       );
     },
 
+  "ARR-026: files dropped while others are read have an outline of their own, and leave theirs":
+    async (browser) => {
+      const page = await open(browser);
+      // The first file takes a second and a half to come.
+      await page.evaluate(() => {
+        const { arrayBuffer } = File.prototype;
+        File.prototype.arrayBuffer = async function slow() {
+          if (this.name.startsWith("First")) {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+          }
+          return arrayBuffer.call(this);
+        };
+      });
+      const outlines = () =>
+        page.locator("[data-drop-reading]").allTextContents();
+      const clip = (name: string) =>
+        page.locator("[data-slot=timeline-clip-header]", { hasText: name });
+      await dropChord(page, '[data-track="track-1"]', "First", 4);
+      await dropChord(page, "[data-add-track]", "Second", 2);
+      await clip("Second").waitFor();
+      assert(
+        (await outlines()).join() === "Reading First…",
+        "the first is still said to be read"
+      );
+      await clip("First").waitFor();
+      assert((await outlines()).length === 0, "then no outline is left");
+    },
+
   "ARR-006: an audio file dropped on the add-track row makes an audio track of its own":
     async (browser) => {
       const page = await open(browser);

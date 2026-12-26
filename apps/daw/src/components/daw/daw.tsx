@@ -867,7 +867,7 @@ export function Daw({
                       shortcuts={shortcuts.keymap}
                     />
                   </div>
-                  <DropOverlay line={drops.line} reading={drops.reading} />
+                  <DropOverlay line={drops.line} readings={drops.readings} />
                 </div>
               </ResizablePanel>
               <ResizableHandle className="z-10" />
