@@ -49,6 +49,8 @@ export function bindAutomationControls(
     automation.held(lane.id) ?? automation.valueAt(lane.id, position());
   /** The lane whose value has the keys, and whether a key moved it. */
   let keyed: AutomationLane | undefined;
+  /** Ends each drag going on, one a pointer. */
+  const drags = new Set<() => void>();
 
   const press = (event: PointerEvent) => {
     const value = (event.target as Element | null)?.closest<HTMLElement>(VALUE);
@@ -66,12 +68,14 @@ export function bindAutomationControls(
       source: event.pointerType === "touch" ? "touch" : "mouse",
     };
     let moved = false;
-    bindDrag(root, event, {
-      onEnd: () => {
-        if (moved) {
-          automation.release(lane.id, origin);
-        }
-      },
+    const drop = () => {
+      drags.delete(end);
+      if (moved) {
+        automation.release(lane.id, origin);
+      }
+    };
+    const unbind = bindDrag(root, event, {
+      onEnd: drop,
       onMove: ({ event: now }) => {
         moved = true;
         const up =
@@ -85,6 +89,11 @@ export function bindAutomationControls(
       },
       threshold: SLOP,
     });
+    const end = () => {
+      unbind();
+      drop();
+    };
+    drags.add(end);
   };
 
   const keyDown = (event: KeyboardEvent) => {
@@ -137,6 +146,9 @@ export function bindAutomationControls(
   root.addEventListener("click", click);
   return () => {
     letGo();
+    for (const end of [...drags]) {
+      end();
+    }
     root.removeEventListener("pointerdown", press);
     root.removeEventListener("keydown", keyDown, true);
     root.removeEventListener("keyup", keyUp, true);

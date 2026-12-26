@@ -1101,6 +1101,98 @@ describe("a control moved by hand", () => {
     ]);
   });
 
+  it("held before the recording starts, writes from its start though it does not move again", () => {
+    const { automation, history, run, transport } = played();
+    transport.seek(4);
+    automation.touch("Drums, Volume", -6, { source: "mouse" });
+    run(1);
+    expect(automation.hand("drums/volume")).toBe("override");
+    transport.play();
+    expect(automation.hand("drums/volume")).toBe("writing");
+    run(1.007);
+    automation.release("Drums, Volume");
+    expect(volumeOf(automation)).toEqual([
+      [4, 0],
+      [4, -6],
+      [6.014, -6],
+      [6.014, 0],
+    ]);
+    expect(automation.hand("drums/volume")).toBe("line");
+    history.undo();
+    expect(volumeOf(automation)).toEqual([]);
+  });
+
+  it("held through a count-in, writes from where it ends", () => {
+    const { automation, run, transport } = played();
+    transport.countIn(1);
+    automation.touch("Drums, Volume", -6, { source: "keyboard" });
+    transport.play({}, { countIn: true });
+    run(1.9);
+    expect(automation.hand("drums/volume")).toBe("override");
+    run(0.6);
+    automation.release("Drums, Volume");
+    expect(volumeOf(automation)).toEqual([
+      [0, 0],
+      [0, -6],
+      [1, -6],
+      [1, 0],
+    ]);
+  });
+
+  it("held as a recording starts over what plays, is written from there, and again by the next", () => {
+    const { automation, history, writing } = recorded();
+    jest.useFakeTimers();
+    writing.on = false;
+    writing.at = 2;
+    automation.touch("Drums, Volume", -6, { source: "mouse" });
+    writing.on = true;
+    jest.advanceTimersByTime(20);
+    writing.at = 4;
+    jest.advanceTimersByTime(20);
+    writing.on = false;
+    jest.advanceTimersByTime(20);
+    expect(automation.hand("drums/volume")).toBe("override");
+    writing.at = 8;
+    writing.on = true;
+    jest.advanceTimersByTime(20);
+    writing.at = 10;
+    automation.release();
+    expect(placesOf(automation, "drums/volume")).toEqual([
+      [2, 0],
+      [2, -6],
+      [4, -6],
+      [4, 0],
+      [8, 0],
+      [8, -6],
+      [10, -6],
+      [10, 0],
+    ]);
+    history.undo();
+    expect(placesOf(automation, "drums/volume")).toHaveLength(4);
+  });
+
+  it("let go, put back or set by no hand before the recording starts, is not written", () => {
+    const { automation, run, tracks, transport } = played();
+    automation.touch("Drums, Volume", -6, { source: "mouse" });
+    automation.release("Drums, Volume");
+    automation.touch("Keys, Cutoff", 1000, { source: "mouse" });
+    automation.reenable("Keys, Cutoff");
+    automation.touch("Drums, Pan", 0.5, AGENT);
+    transport.play();
+    run(1);
+    expect(volumeOf(automation)).toEqual([]);
+    expect(automation.hand("drums/volume")).toBe("override");
+    expect(automation.hand("keys/cutoff")).toBe("line");
+    expect(automation.hand("drums/pan")).toBe("override");
+    transport.stop();
+    // A fader moved a moment before: nothing says its hand stays.
+    tracks.setValue("keys", "cutoff", 1000, { source: "mouse" });
+    transport.play();
+    run(1);
+    expect(automation.hand("keys/cutoff")).toBe("override");
+    expect(jest.getTimerCount()).toBeLessThanOrEqual(1);
+  });
+
   it("a fader just moved, the transport moved, is let go where that had come, and writes nothing where it goes", () => {
     const { automation, run, tracks, transport } = played();
     transport.play();

@@ -31,7 +31,7 @@ const automation = createAutomation({
 });
 ```
 
-The line is written where the transport goes. Held through a turn of the loop, a control writes to the loop's end and on from its start, one step of undo a turn. Move the transport, and what it writes ends where the transport had come and goes on where it goes: the line between stays. With `position` alone, a function that gives the beat, a move forward is not told from time that went by.
+The line is written where the transport goes. Held through a turn of the loop, a control writes to the loop's end and on from its start, one step of undo a turn. A control a hand already holds as the recording starts, through its count-in too, writes from there: `touch` told with the hand's `source` (`"mouse"`, `"touch"`, `"pen"` or `"keyboard"`), until `release`. Move the transport, and what it writes ends where the transport had come and goes on where it goes: the line between stays. With `position` alone, a function that gives the beat, a move forward is not told from time that went by.
 
 ### What plays now
 
