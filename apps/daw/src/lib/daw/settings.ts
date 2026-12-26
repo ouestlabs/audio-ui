@@ -81,9 +81,15 @@ export function keepSettings(change: Partial<Settings>) {
   }
 }
 
+let running: Latency = DEFAULTS.latency;
+
+/** The latency the page's audio context is made with: another one kept since takes the next load. */
+export const runningLatency = () => running;
+
 /** Gives the audio context the latency kept: call it before anything asks for the context, as the page opens. */
 export function configureAudio() {
-  webAudio.configure({ latencyHint: readSettings().latency });
+  running = readSettings().latency;
+  webAudio.configure({ latencyHint: running });
 }
 
 /** An audio context that can play on another output than the system's: not every browser can. */

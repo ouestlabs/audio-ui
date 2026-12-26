@@ -129,6 +129,34 @@ export const checks: Checks = {
       );
     },
 
+  "KEY-035: a latency picked is said to wait for a reload until there is one, whatever is opened meanwhile":
+    async (browser) => {
+      const page = await open(browser);
+      const settings = page.getByRole("dialog", { name: "Settings" });
+      const audio = settings.getByRole("tab", { name: "Audio" });
+      const waits = settings.getByText("when the workstation loads again");
+      await page.keyboard.press("ControlOrMeta+Shift+Comma");
+      await audio.click();
+      await settings.getByLabel("Latency").click();
+      await page.getByRole("option", { name: "Steadiest" }).click();
+      await waits.waitFor();
+      await settings.getByRole("tab", { name: "MIDI" }).click();
+      await audio.click();
+      await waits.waitFor({ timeout: 2000 });
+      await page.keyboard.press("Escape");
+      await settings.waitFor({ state: "hidden" });
+      await page.keyboard.press("ControlOrMeta+Shift+Comma");
+      await audio.click();
+      await waits.waitFor({ timeout: 2000 });
+      await settings.getByRole("button", { name: "Reload now" }).click();
+      await waits.waitFor({ state: "detached" });
+      await page.waitForSelector("[data-track]");
+      await page.keyboard.press("ControlOrMeta+Shift+Comma");
+      await audio.click();
+      await settings.getByText("Steadiest").waitFor();
+      assert((await waits.count()) === 0, "loaded again, it runs");
+    },
+
   "KEY-035: a command is given the keys pressed, refused when another has them, kept through a reload and reset":
     async (browser) => {
       const page = await open(browser);
