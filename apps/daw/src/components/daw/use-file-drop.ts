@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { ArrangementSession } from "@/lib/arrangement-session";
 import {
@@ -54,6 +54,8 @@ export interface DropLine {
 /** Files being read, drawn where they will land: on the lane from their time, or on the add-track row for tracks of their own. */
 export interface DropReading {
   height: number;
+  /** Its drop's, among those of the page. */
+  id: number;
   /** The file's name, or how many files there are. */
   label: string;
   left: number;
@@ -130,7 +132,7 @@ function readingOf(
   element: HTMLElement,
   line: DropLine | null,
   files: readonly File[]
-): DropReading | null {
+): Omit<DropReading, "id"> | null {
   const [only] = files;
   const label =
     files.length === 1 && only ? stemOf(only.name) : `${files.length} files`;
@@ -291,10 +293,10 @@ async function layFiles(
  * file or a MusicXML score is read as parts and laid as `layScores` does
  * (MID-008): on a MIDI track, a clip of each, else a MIDI track for each
  * part; an audio track takes none. While they are read, an outline says so
- * where they will land (ARR-026). Let go anywhere else on the page, they are
+ * where they will land (ARR-026), one for each drop still read. Let go anywhere else on the page, they are
  * refused (ARR-025). A long sound `keep` takes is kept in a file once read,
  * not in memory (CLP-025). What it gives: a ref for the element that
- * takes the drops, and the line and the outline to draw over it.
+ * takes the drops, and the line and the outlines to draw over it.
  */
 export function useFileDrop(
   session: ArrangementSession,
@@ -302,7 +304,8 @@ export function useFileDrop(
   keep: KeepSound = KEEP_NONE
 ) {
   const [line, setLine] = useState<DropLine | null>(null);
-  const [reading, setReading] = useState<DropReading | null>(null);
+  const [readings, setReadings] = useState<readonly DropReading[]>([]);
+  const dropped = useRef(0);
   const dropsOn = useCallback(
     (element: HTMLElement | null) => {
       if (!element) {
@@ -332,11 +335,20 @@ export function useFileDrop(
         event.preventDefault();
         const place = placeOf(session, event);
         const files = [...event.dataTransfer.files];
-        setReading(readingOf(element, lineOf(session, element, place), files));
+        const outline = readingOf(
+          element,
+          lineOf(session, element, place),
+          files
+        );
+        dropped.current += 1;
+        const id = dropped.current;
+        if (outline) {
+          setReadings((current) => [...current, { ...outline, id }]);
+        }
         try {
           await layFiles(session, chains, context, files, place, keep);
         } finally {
-          setReading(null);
+          setReadings((current) => current.filter((each) => each.id !== id));
         }
       };
       element.addEventListener("dragover", over);
@@ -358,5 +370,5 @@ export function useFileDrop(
       document.removeEventListener("drop", refuseElsewhere);
     };
   }, []);
-  return { dropsOn, line, reading };
+  return { dropsOn, line, readings };
 }
