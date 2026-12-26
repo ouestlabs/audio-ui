@@ -23,6 +23,9 @@ import {
 /** How long after the last edit the project is written: a drag writes once it is let go. */
 const WAIT = 500;
 
+/** The saves of the page, one after the other: the first of a project waits for the last of the one before it. */
+let queue = Promise.resolve();
+
 const sounds = (session: ArrangementSession) =>
   (session.data().sources ?? []).filter(
     (source): source is AudioSource => source.kind === "audio"
@@ -34,6 +37,8 @@ const sounds = (session: ArrangementSession) =>
  * that changed, in a file of their own, those an undo can bring back too, and
  * the first sound of each sound edited, by the name its edits open it with. A
  * long sound written is kept in its file from then on, its samples let go.
+ * A save under way stops where it is once another project takes this one's
+ * place: the storage is that one's.
  * `stored` knows the file of each sound's samples the storage already holds.
  * What it says is the engine line's: saved, saving, or why it cannot.
  */
@@ -50,7 +55,8 @@ export function useAutosave(
       return;
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let queue = Promise.resolve();
+    /** Aborted once another project has taken this one's place. */
+    const place = new AbortController();
     /** How many saves were asked for: the last one alone can say all is saved. */
     let asked = 0;
     /** What is known of the samples of each long sound written, made as they were. */
@@ -84,6 +90,7 @@ export function useAutosave(
       }
     };
     const save = async () => {
+      place.signal.throwIfAborted();
       const writing = asked;
       const current = sounds(session);
       // What an undo or a redo can bring back is kept too.
@@ -100,6 +107,7 @@ export function useAutosave(
       // One after the other, so one piece at a time is copied to be written.
       await [...fresh.values()].reduce(async (before, sound) => {
         await before;
+        place.signal.throwIfAborted();
         const file = stored.nameOf(sound.id);
         await saveSamples(file, sound.channels);
         // What draws a long sound once it is kept in its file.
@@ -114,6 +122,7 @@ export function useAutosave(
       await Object.entries(session.editor.names).reduce(
         async (before, [name, { channels, sampleRate }]) => {
           await before;
+          place.signal.throwIfAborted();
           if (stored.namedOf(name)) {
             return;
           }
@@ -132,6 +141,7 @@ export function useAutosave(
         },
         Promise.resolve()
       );
+      place.signal.throwIfAborted();
       // The document as it is now: an edit made while the files were written is in it, with the first sound it opens.
       const data = session.data();
       const opened = new Set(
@@ -151,6 +161,7 @@ export function useAutosave(
           stored.named().filter((saved) => opened.has(saved.name))
         )
       );
+      place.signal.throwIfAborted();
       // A first sound stays while the page is open: an undo can bring back an edit over it.
       stored.only(
         new Set([
@@ -158,7 +169,7 @@ export function useAutosave(
           ...stored.named().map((saved) => saved.path),
         ])
       );
-      await pruneSamples(stored.keeps);
+      await pruneSamples((file) => place.signal.aborted || stored.keeps(file));
       letGo();
       session.editor.letGo();
       // A change made meanwhile waits for its own save.
@@ -195,6 +206,7 @@ export function useAutosave(
       volume.subscribe(committed),
     ];
     return () => {
+      place.abort();
       clearTimeout(timer);
       for (const stop of stops) {
         stop();

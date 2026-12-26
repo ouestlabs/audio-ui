@@ -307,6 +307,49 @@ export const checks: Checks = {
       );
     },
 
+  "PRJ-009: New project asked while the last one is being written is the one kept":
+    async (browser) => {
+      const context = await browser.newContext({
+        viewport: { height: 1000, width: 1440 },
+      });
+      const shared = await context.newPage();
+      // A slow disk: a sound takes two seconds to write.
+      await shared.addInitScript(() => {
+        const { write } = FileSystemWritableFileStream.prototype;
+        FileSystemWritableFileStream.prototype.write = async function slow(
+          data
+        ) {
+          if (data instanceof Float32Array) {
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+          }
+          return write.call(this, data);
+        };
+      });
+      const page = await open(browser, { shared });
+      await waitSaved(page);
+      await dropChord(page, '[data-track="track-1"]', "Loop", 4);
+      await page
+        .locator("[data-slot=timeline-clip-header]", { hasText: "Loop" })
+        .waitFor();
+      // Past the wait before a save: its sound is being written.
+      await page.waitForTimeout(1200);
+      await page.getByRole("menuitem", { name: "File", exact: true }).click();
+      await page.getByRole("menuitem", { name: "New project" }).click();
+      await page
+        .locator("[data-slot=timeline-clip-header]", { hasText: "Loop" })
+        .waitFor({ state: "detached" });
+      await waitSaved(page);
+      // Long enough for what the first one was writing to be written.
+      await page.waitForTimeout(3000);
+      await page.reload();
+      await page.waitForSelector("[data-track]");
+      await page.waitForTimeout(500);
+      assert(
+        !(await clipNames(page)).includes("Loop"),
+        "the first project did not come back over it"
+      );
+    },
+
   "PRJ-011: a project of the previous version opens with its tracks, clips and tempo":
     async (browser) => {
       const page = await open(browser, { song: HERO });
