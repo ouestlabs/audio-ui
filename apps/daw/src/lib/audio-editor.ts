@@ -1828,6 +1828,33 @@ export function pillsOf<Step extends SoundStep>({
 }
 
 /**
+ * The move a step dragged along the row makes where it is let go: from its
+ * place to where it lands, among the pills as they are `now`. It was lifted
+ * from `from` among those there `was`, and lands at `landed` of them, once it
+ * left its place. Where the script changed meanwhile, both are found again: it
+ * goes before the step it was dropped before, or the one after where that one
+ * is gone. `null` for a step that is gone, or that is there already.
+ */
+export function dropOf(
+  { from, landed }: { from: number; landed: number },
+  was: readonly { step: { id: number } }[],
+  now: readonly { step: { id: number } }[]
+) {
+  const places = now.map(({ step }) => step.id);
+  const place = places.indexOf(was[from]?.step.id ?? Number.NaN);
+  if (place === -1) {
+    return null;
+  }
+  const others = places.toSpliced(place, 1);
+  const before = was
+    .toSpliced(from, 1)
+    .slice(landed)
+    .find(({ step }) => others.includes(step.id));
+  const to = before ? others.indexOf(before.step.id) : others.length;
+  return to === place ? null : { place, to };
+}
+
+/**
  * The calls a script's code offers after a dot: the list's edits first, kind
  * by kind, each with what it does, its settings, and the values a press of it
  * writes, then audio.js's other calls (`soundCalls()`), their parameters'
