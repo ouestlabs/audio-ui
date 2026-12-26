@@ -178,12 +178,12 @@ export function DocsTableOfContents({
   return (
     <div
       className={cn(
-        "group/toc -translate-y-1/2 fixed top-1/2 right-4 z-40",
+        "group/toc -translate-y-1/2 fixed top-1/2 right-4 z-40 beside-customizer:right-66",
         className
       )}
       data-pinned={pinned}
     >
-      <div className="relative flex flex-col items-end gap-3 py-2 before:absolute before:-inset-y-2 before:-inset-x-6 before:content-[''] transition-opacity duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/toc:opacity-0 group-hover/toc:duration-250 group-focus-within/toc:opacity-0 group-focus-within/toc:duration-250 group-data-[pinned=true]/toc:opacity-0 group-data-[pinned=true]/toc:duration-250">
+      <div className="relative flex flex-col items-end gap-3 py-2 before:absolute before:-inset-y-2 before:-inset-x-6 beside-customizer:before:-right-2 beside-customizer:before:-left-4 before:content-[''] transition-opacity duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/toc:opacity-0 group-hover/toc:duration-250 group-focus-within/toc:opacity-0 group-focus-within/toc:duration-250 group-data-[pinned=true]/toc:opacity-0 group-data-[pinned=true]/toc:duration-250">
         {toc.map((item, index) => (
           <span
             className={cn(

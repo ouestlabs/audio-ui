@@ -26,6 +26,18 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * From `lg` to `xl`, while the customizer's panel is open: for what is placed
+ * from the window's edge, over the page, and has to leave the panel its 16rem.
+ */
+@custom-variant beside-customizer {
+  @media (width >= 64rem) and (width < 80rem) {
+    html:not([data-customizer="closed"]) [data-customizable] & {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --font-sans: var(--font-sans);
   --font-wordmark: var(--font-geist-sans);
