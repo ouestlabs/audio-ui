@@ -205,19 +205,26 @@ const takeFiles = (event: DragEvent<HTMLElement>) => {
 /**
  * Loads the first of `files` as a recording the kit keeps, on the page's
  * audio context, and has the row `row` play it, or a new row; the row that
- * plays it is chosen. A file the browser cannot decode changes nothing.
+ * plays it is chosen. A file the browser cannot decode changes nothing, and
+ * of two files for one row, the last asked is the one it keeps, whichever is
+ * read first.
  */
 function useLoadSample({
   chosen,
   recordings,
   rowsEditor,
 }: Pick<Kit, "chosen" | "recordings" | "rowsEditor">) {
+  const asked = useRef(0);
+  /** Which of the files asked each row plays, by the order they were asked in. */
+  const loaded = useRef(new Map<string, number>());
   return useCallback(
     async (files: readonly File[], row?: string) => {
       const [file] = files;
       if (!file) {
         return;
       }
+      asked.current += 1;
+      const turn = asked.current;
       const context = webAudio.getContext();
       if (!context) {
         return;
@@ -226,7 +233,7 @@ function useLoadSample({
         context,
         await file.arrayBuffer()
       ).catch(() => undefined);
-      if (!channels) {
+      if (!channels || (row && turn < (loaded.current.get(row) ?? 0))) {
         return;
       }
       const id = recordings.add({
@@ -240,6 +247,7 @@ function useLoadSample({
       ) as { ok: boolean; row?: string };
       const played = row ?? done.row;
       if (done.ok && played) {
+        loaded.current.set(played, turn);
         chosen.set(played, { reason: "row", source: "pointer" });
       }
     },
