@@ -242,6 +242,43 @@ export const checks: Checks = {
       );
     },
 
+  "KEY-035: one command at a time waits for its keys, where a press gives a button no focus too":
+    async (browser) => {
+      const page = await open(browser);
+      // As Safari does: a button pressed is not focused, what is around it is.
+      await page.evaluate(() =>
+        document.addEventListener("mousedown", (event) => {
+          const button = (event.target as Element).closest("button");
+          if (button && !event.defaultPrevented) {
+            event.preventDefault();
+            button.parentElement?.closest<HTMLElement>("[tabindex]")?.focus();
+          }
+        })
+      );
+      const list = await openShortcuts(page);
+      const waiting = list.settings.getByRole("button", {
+        name: "press the new keys",
+      });
+      const button = (name: string) =>
+        list.settings.getByRole("button", { name: `${name}: ` });
+      await button("Play or stop").click();
+      await button("Go to the start").click();
+      assert((await waiting.count()) === 1, "the second one alone waits");
+      await page.keyboard.press("Control+Alt+k");
+      await list.settings
+        .getByRole("button", { name: "Reset the keys of Go to the start" })
+        .waitFor();
+      assert((await waiting.count()) === 0, "it was given them");
+      await button("Play or stop").click();
+      await waiting.waitFor();
+      await button("Play or stop").click();
+      assert((await waiting.count()) === 0, "pressed again, it gives up");
+      await button("Play or stop").click();
+      await waiting.waitFor();
+      await list.settings.getByText("Press a shortcut to change it").click();
+      assert((await waiting.count()) === 0, "a press elsewhere gives up");
+    },
+
   "KEY-002 and KEY-009: Shift+Space plays, Cmd+R renames the clip selected":
     async (browser) => {
       const page = await open(browser);

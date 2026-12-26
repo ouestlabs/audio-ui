@@ -1,6 +1,13 @@
 import { rotateCcw } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
@@ -58,6 +65,12 @@ function useKeysPressed(
     window.addEventListener("keydown", heard, true);
     return () => window.removeEventListener("keydown", heard, true);
   }, [giveUp, on, press]);
+}
+
+/** Focuses the button pressed: Safari leaves it without, and leaving it is what gives up. */
+function holdFocus(event: MouseEvent<HTMLButtonElement>) {
+  event.preventDefault();
+  event.currentTarget.focus();
 }
 
 /** A command with its keys, a button: pressed, the next keys are the command's. Changed, another gives it its own again. */
@@ -143,6 +156,7 @@ function CommandRow({
             aria-pressed={recording}
             onBlur={stop}
             onClick={toggle}
+            onMouseDown={holdFocus}
             ref={button}
             size="sm"
             variant={recording ? "secondary" : "outline"}
