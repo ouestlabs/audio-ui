@@ -22,8 +22,8 @@ export interface NotePlayer {
   noteOn: (note: PlayedNote, time: number, id: string) => void;
   /** Resolves once its engines are in the graph. */
   ready: () => Promise<void>;
-  /** Lets go of every note, and takes back what starts from `time` on, as a stop does. */
-  release: (time: number) => void;
+  /** Lets go of every note but those of `kept`, by their ids, and takes back what starts from `time` on, as a stop does. */
+  release: (time: number, kept?: ReadonlySet<string>) => void;
 }
 
 /** The note parameters an instrument is given for `note`: its defaults, the pitch's frequency, the velocity, then the note's own. */
@@ -74,15 +74,19 @@ function createMonoPlayer(
     ready: async () => {
       await engine.ready;
     },
-    release: (time) => {
-      if (engine.release) {
+    release: (time, kept) => {
+      // Its engine lets go of every note at once: with one to keep, each other by its id.
+      if (engine.release && ![...held.keys()].some((id) => kept?.has(id))) {
         engine.release(time);
-      } else {
-        for (const [id, start] of held) {
+        held.clear();
+        return;
+      }
+      for (const [id, start] of held) {
+        if (!kept?.has(id)) {
           engine.noteOff?.({ at: Math.max(time, start), id });
+          held.delete(id);
         }
       }
-      held.clear();
     },
     update: (next, nextContext) => engine.update(next, nextContext),
   };
@@ -124,7 +128,7 @@ export function createVoicePool(
     ready: async () => {
       await Promise.all(engines.map((engine) => engine.ready));
     },
-    release: (time) => voices.release(time),
+    release: (time, kept) => voices.release(time, kept),
     update: (next, nextContext) => {
       for (const engine of engines) {
         engine.update(next, nextContext);

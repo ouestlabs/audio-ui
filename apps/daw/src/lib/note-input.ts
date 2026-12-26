@@ -75,17 +75,47 @@ export function createCodeNotes(
   };
 }
 
-/** The page's MIDI devices through the registry's MIDI input: each key pressed or let go on any of them. */
+/** The devices a MIDI input hears: those connected and not switched off. */
+const heardOn = (midi: MidiInput) => {
+  const { inputs, muted } = midi.getSnapshot();
+  return inputs.filter((name) => !muted.includes(name));
+};
+
+/** The page's MIDI devices through the registry's MIDI input: each key pressed or let go on any of them. A device unplugged or switched off tells no more of its keys: those held are let go. */
 export function createDeviceNotes(midi: MidiInput): NoteSource {
   return {
-    listen: (note) =>
-      midi.listen((message) => {
-        if (message.type === "noteon") {
-          note({ on: true, pitch: message.note, velocity: message.velocity });
-        } else if (message.type === "noteoff") {
-          note({ on: false, pitch: message.note, velocity: 0 });
+    listen: (note) => {
+      const held = new Set<number>();
+      const letGo = (pitch: number) => {
+        held.delete(pitch);
+        note({ on: false, pitch, velocity: 0 });
+      };
+      let heard = heardOn(midi);
+      const stops = [
+        midi.listen((message) => {
+          if (message.type === "noteon") {
+            held.add(message.note);
+            note({ on: true, pitch: message.note, velocity: message.velocity });
+          } else if (message.type === "noteoff") {
+            letGo(message.note);
+          }
+        }),
+        midi.subscribe(() => {
+          const now = heardOn(midi);
+          if (heard.some((name) => !now.includes(name))) {
+            for (const pitch of held) {
+              letGo(pitch);
+            }
+          }
+          heard = now;
+        }),
+      ];
+      return () => {
+        for (const stop of stops) {
+          stop();
         }
-      }),
+      };
+    },
     open: async () => {
       if (!midi.getSnapshot().connected) {
         await midi.connect();

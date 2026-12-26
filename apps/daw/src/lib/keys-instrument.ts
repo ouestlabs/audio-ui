@@ -83,8 +83,8 @@ export interface KeysPlayer {
   ) => void;
   /** Resolves once its engines are in the graph. */
   ready?: () => Promise<unknown>;
-  /** Lets go of every note, as a stop does, and takes back those not begun yet. */
-  release: (at: number) => void;
+  /** Lets go of every note but those of `kept`, by their ids, as a stop does, and takes back those not begun yet. */
+  release: (at: number, kept?: ReadonlySet<string>) => void;
   /** Gives every voice the instrument's controls, the ones sounding and the next, each moving as its engine ramps it. */
   update: (state: unknown) => void;
 }
@@ -134,9 +134,13 @@ export function createKeysPlayer(
       );
     },
     ready: () => Promise.all(engines.map((engine) => engine.ready)),
-    release: (at) => {
-      spread.release(at);
-      starts.clear();
+    release: (at, kept) => {
+      spread.release(at, kept);
+      for (const note of starts.keys()) {
+        if (!kept?.has(note)) {
+          starts.delete(note);
+        }
+      }
     },
     update: (state) => {
       for (const engine of engines) {

@@ -16,6 +16,8 @@ let told: PlaybackState[] = [];
 let clicks = new Set<Click>();
 /** What the instrument of the keys was asked, in order, and for when. */
 let keys: { at: number; asked: "on" | "release" }[] = [];
+/** The notes the instrument of the keys holds, by their ids. */
+let held = new Set<unknown>();
 /** What each test opened, let go once it is over, passed or not. */
 let opened: (() => void)[] = [];
 
@@ -149,12 +151,16 @@ const KEYS = playableDevice(
   }),
   (ctx) => ({
     dispose: () => undefined,
-    noteOff: () => undefined,
+    noteOff: (timing) => {
+      held.delete(timing?.id);
+    },
     noteOn: (_note, timing) => {
+      held.add(timing?.id);
       keys.push({ asked: "on", at: timing?.at ?? 0 });
     },
     output: ctx.createGain(),
     release: (at = 0) => {
+      held.clear();
       keys.push({ asked: "release", at });
     },
     update: () => undefined,
@@ -304,6 +310,7 @@ beforeEach(() => {
   told = [];
   clicks = new Set();
   keys = [];
+  held = new Set();
   opened = [];
   globalThis.AudioWorkletNode = ToldNode as unknown as typeof AudioWorkletNode;
 });
@@ -491,6 +498,37 @@ describe("createArrangementPlayer, its audio starting", () => {
     await ready();
     expect(clicksAt()).toEqual([]);
     expect(told.some((state) => state.playing)).toBe(false);
+  });
+});
+
+describe("createArrangementPlayer, a key held by hand", () => {
+  const PRESSED = { on: true, pitch: 60, velocity: 0.8 };
+
+  test("it sounds on as the transport plays, moves and stops, and the notes of the clips do not", async () => {
+    const { player, transport } = await playing();
+    transport.stop();
+    expect(held.size).toBe(0);
+    player.monitor(["keys"], PRESSED);
+    const [key] = held;
+    transport.play();
+    expect(held.size).toBe(2);
+    transport.seek(18);
+    expect([...held]).toEqual([key]);
+    transport.seek(2);
+    transport.stop();
+    expect([...held]).toEqual([key]);
+  });
+
+  test("it is let go as the hand lets it go, whatever the transport did", async () => {
+    const { player, transport } = await playing();
+    player.monitor(["keys"], PRESSED);
+    transport.stop();
+    expect(held.size).toBe(1);
+    player.monitor(["keys"], { ...PRESSED, on: false });
+    expect(held.size).toBe(0);
+    transport.play();
+    transport.stop();
+    expect(held.size).toBe(0);
   });
 });
 

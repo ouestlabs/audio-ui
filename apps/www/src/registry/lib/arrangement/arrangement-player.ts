@@ -265,7 +265,7 @@ const asKeys = (player: NotePlayer): KeysPlayer => ({
   noteOff: (id, at) => player.noteOff(at, id),
   noteOn: (note, id, at) => player.noteOn(note, at, id),
   ready: () => player.ready(),
-  release: (at) => player.release(at),
+  release: (at, kept) => player.release(at, kept),
   update: () => undefined,
 });
 
@@ -1225,15 +1225,21 @@ export function createArrangementPlayer(models: {
     }
   };
 
-  /** Lets go of every note, those not begun yet too, and takes back the clicks: now, or from `from` on, on the context's clock. */
+  /** The keys played live, by pitch: the tracks each sounds on, let go there. */
+  const live = new Map<number, readonly string[]>();
+  /** The id a key played live is held by. */
+  const liveId = (pitch: number) => `live-${pitch}`;
+
+  /** Lets go of every note the arrangement plays, those not begun yet too, and takes back the clicks: now, or from `from` on, on the context's clock. A key held by hand is let go by the hand alone. */
   const silence = (from = ctx?.currentTime) => {
     if (from === undefined) {
       return;
     }
     takeBack(clicks, from);
     takeBack(counts, from);
+    const held = new Set([...live.keys()].map(liveId));
     for (const strip of strips.values()) {
-      strip.keys?.release(from);
+      strip.keys?.release(from, held);
     }
     offs = [];
   };
@@ -1702,8 +1708,6 @@ export function createArrangementPlayer(models: {
     volume?.subscribe(() => bus?.setVolume(levelOf())) ?? (() => undefined),
   ];
 
-  /** The keys played live, by pitch: the tracks each sounds on, let go there. */
-  const live = new Map<number, readonly string[]>();
   /**
    * Plays a key pressed or let go on the MIDI tracks `into`, now, as an
    * instrument played live is heard; a key let go is let go where it was
@@ -1715,7 +1719,7 @@ export function createArrangementPlayer(models: {
       return;
     }
     wake(ctx);
-    const id = `live-${event.pitch}`;
+    const id = liveId(event.pitch);
     for (const track of live.get(event.pitch) ?? []) {
       strips.get(track)?.keys?.noteOff(id, ctx.currentTime);
     }
