@@ -1,4 +1,10 @@
-import { type DragEvent, useCallback, useEffect, useState } from "react";
+import {
+  type DragEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { midiToHz } from "@/engine/pitch";
 import {
   type SamplerNote,
@@ -45,6 +51,8 @@ export default function BlockSampler() {
 
   // A file dropped on the sampler is decoded and played in place of its own sample.
   const [file, setFile] = useState<string | null>(null);
+  /** The files dropped so far, and which of them plays: the last dropped, whichever is read first. */
+  const drops = useRef({ count: 0, playing: 0 });
   const takeFile = useCallback((event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
   }, []);
@@ -56,8 +64,14 @@ export default function BlockSampler() {
       if (!(dropped && ctx && engines.length > 0)) {
         return;
       }
+      drops.current.count += 1;
+      const turn = drops.current.count;
       try {
         const buffer = await ctx.decodeAudioData(await dropped.arrayBuffer());
+        if (turn < drops.current.playing) {
+          return;
+        }
+        drops.current.playing = turn;
         for (const engine of engines) {
           engine.load(buffer);
         }
