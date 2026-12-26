@@ -1,359 +1,280 @@
 import type { ReactElement } from "react";
-import { siteConfig } from "@/lib/config";
 
 export const OG_SIZE = { height: 630, width: 1200 };
 
-export const tokens = Object.freeze({
+/** The docs images' greys. */
+const tokens = Object.freeze({
   accent: "#686868",
   background: "#0a0a0a",
-
-  border: "#333333",
-  borderBack: "#1e1e1e",
   borderMid: "#282828",
-  controlBody: "#202020",
-  controlBorder: "#3a3a3a",
-  controlFill: "#404040",
-  controlThumb: "#303030",
-  controlThumbBorder: "#505050",
-
-  controlTrack: "#242424",
   foreground: "#e8e8e8",
-  surface: "#1a1a1a",
-  surfaceBack: "#111111",
-  surfaceMid: "#151515",
 });
 
-export function Knob({ angle }: { angle: number }) {
+/** The home image's inks: greys on black, and one accent kept for what is active. */
+const home = Object.freeze({
+  accent: "#ffffff",
+  background: "#0a0a0a",
+  body: "#2b2b2b",
+  border: "#4a4a4a",
+  foreground: "#ffffff",
+  ink: "#a6a6a6",
+  line: "#b4b4b4",
+  soft: "#5e5e5e",
+  well: "#0f0f0f",
+});
+
+/** The stacked cards, back to front: the last one holds the interface. */
+const CARDS = [
+  { border: "#1f1f1f", fill: "#101010", inset: 148, top: 265 },
+  { border: "#303030", fill: "#161616", inset: 130, top: 276 },
+  { border: "#474747", fill: "#1e1e1e", inset: 112, top: 287 },
+];
+
+/** The interface's box, inside the front card. */
+const PANEL = { height: 256, left: 155, top: 331, width: 890 };
+
+/** The knob's travel each side of its top, in degrees. */
+const KNOB_SWEEP = 135;
+const KNOB_RADIUS = 33;
+const FADER = { bottom: 253, top: 98 };
+
+const STRIPS = [
+  { angle: -50, level: 0.42, x: 36 },
+  { angle: 65, level: 0.78, x: 145 },
+  { angle: 10, level: 0.55, x: 254 },
+  { angle: -85, level: 0.3, x: 363 },
+];
+const ACTIVE_STRIP = 1;
+
+const WAVE = [
+  0.2, 0.42, 0.7, 0.5, 0.86, 1, 0.62, 0.78, 0.44, 0, 0.52, 0.82, 0.66, 0.94,
+  0.58, 0.36, 0.6, 0.4, 0.24, 0.46, 0.3, 0.16,
+];
+/** The bars already played: the next one, at 0, leaves its place to the playhead. */
+const PLAYED = 9;
+
+/** The sequencer's steps, a row a voice, and the column being played. */
+const STEPS = ["x..x..x.", "..x...xx"].flatMap((voice, row) =>
+  [...voice].map((step, column) => ({ column, lit: step === "x", row }))
+);
+const ACTIVE_STEP = 3;
+
+/** A point of a circle, its angle in degrees from the top. */
+function polar(cx: number, cy: number, radius: number, angle: number) {
   const rad = (angle * Math.PI) / 180;
-  const cx = 30;
-  const cy = 30;
-  const dotR = 18;
-  const dotX = +(cx + dotR * Math.sin(rad)).toFixed(2);
-  const dotY = +(cy - dotR * Math.cos(rad)).toFixed(2);
+  return `${(cx + radius * Math.sin(rad)).toFixed(2)} ${(cy - radius * Math.cos(rad)).toFixed(2)}`;
+}
 
-  const arcR = 23;
-  const a0 = (-135 * Math.PI) / 180;
-  const a1 = (135 * Math.PI) / 180;
-  const sx = +(cx + arcR * Math.sin(a0)).toFixed(2);
-  const sy = +(cy - arcR * Math.cos(a0)).toFixed(2);
-  const ex = +(cx + arcR * Math.sin(a1)).toFixed(2);
-  const ey = +(cy - arcR * Math.cos(a1)).toFixed(2);
-  const arcD = `M ${sx} ${sy} A ${arcR} ${arcR} 0 1 1 ${ex} ${ey}`;
+function arc(cx: number, cy: number, angle: number) {
+  const large = angle + KNOB_SWEEP > 180 ? 1 : 0;
+  return `M ${polar(cx, cy, KNOB_RADIUS, -KNOB_SWEEP)} A ${KNOB_RADIUS} ${KNOB_RADIUS} 0 ${large} 1 ${polar(cx, cy, KNOB_RADIUS, angle)}`;
+}
 
-  const aRad = Math.max(-135, Math.min(135, angle));
-  const aRadRad = (aRad * Math.PI) / 180;
-  const ax = +(cx + arcR * Math.sin(aRadRad)).toFixed(2);
-  const ay = +(cy - arcR * Math.cos(aRadRad)).toFixed(2);
-  const sweep = aRad + 135;
-  const largeArc = sweep > 180 ? 1 : 0;
-  const activeD = `M ${sx} ${sy} A ${arcR} ${arcR} 0 ${largeArc} 1 ${ax} ${ay}`;
-
+/** Satori draws only plain SVG elements inside an svg, so its parts are functions called, not components. */
+function strip({ angle, level, x }: (typeof STRIPS)[number], active: boolean) {
+  const cy = 38;
+  const ink = active ? home.accent : home.ink;
+  const thumb = FADER.bottom - level * (FADER.bottom - FADER.top);
   return (
-    <svg aria-hidden="true" height="60" viewBox="0 0 60 60" width="60">
+    <g key={x}>
+      <path
+        d={arc(x, cy, KNOB_SWEEP)}
+        fill="none"
+        stroke={home.border}
+        strokeLinecap="round"
+        strokeWidth="5"
+      />
+      <path
+        d={arc(x, cy, angle)}
+        fill="none"
+        stroke={ink}
+        strokeLinecap="round"
+        strokeWidth="5"
+      />
       <circle
-        cx={30}
-        cy={30}
-        fill={tokens.controlBody}
-        r={27}
-        stroke={tokens.controlBorder}
-        strokeWidth="1"
+        cx={x}
+        cy={cy}
+        fill={home.body}
+        r="23"
+        stroke={home.border}
+        strokeWidth="2"
       />
       <path
-        d={arcD}
-        fill="none"
-        stroke={tokens.controlBorder}
+        d={`M ${polar(x, cy, 9, angle)} L ${polar(x, cy, 17, angle)}`}
+        stroke={ink}
         strokeLinecap="round"
-        strokeWidth="2.5"
+        strokeWidth="4"
       />
-      <path
-        d={activeD}
-        fill="none"
-        stroke={tokens.accent}
-        strokeLinecap="round"
-        strokeWidth="2.5"
+      <rect
+        fill={home.well}
+        height={FADER.bottom - FADER.top}
+        rx="5"
+        stroke={home.border}
+        strokeWidth="2"
+        width="10"
+        x={x - 5}
+        y={FADER.top}
       />
-      <circle cx={dotX} cy={dotY} fill={tokens.accent} r={4} />
-    </svg>
+      <rect
+        fill={active ? home.accent : home.soft}
+        height={FADER.bottom - thumb}
+        rx="5"
+        width="10"
+        x={x - 5}
+        y={thumb}
+      />
+      <rect
+        fill={active ? home.accent : home.body}
+        height="24"
+        rx="8"
+        stroke={active ? home.accent : home.border}
+        strokeWidth="2"
+        width="52"
+        x={x - 26}
+        y={thumb - 12}
+      />
+      <rect
+        fill={active ? home.background : home.ink}
+        height="4"
+        rx="2"
+        width="24"
+        x={x - 12}
+        y={thumb - 2}
+      />
+    </g>
   );
 }
 
-export function Fader({ pos }: { pos: number }) {
-  const trackH = 108;
-  const thumbH = 12;
-  const thumbTop = Math.round(pos * (trackH - thumbH));
+/** A clip's waveform, played up to its playhead. */
+function clip() {
+  const left = 490;
+  const middle = 58;
+  const pitch = 18.2;
+  const playhead = left + PLAYED * pitch + 5;
+  return (
+    <g>
+      {WAVE.map((level, i) => (
+        <rect
+          fill={i < PLAYED ? home.accent : home.soft}
+          height={level * 96}
+          key={String(i)}
+          rx="5"
+          width="10"
+          x={left + i * pitch}
+          y={middle - level * 48}
+        />
+      ))}
+      <rect
+        fill={home.foreground}
+        height="116"
+        rx="2"
+        width="4"
+        x={playhead - 2}
+        y="0"
+      />
+    </g>
+  );
+}
 
+function steps() {
+  return (
+    <g>
+      {STEPS.map(({ column, lit, row }) => {
+        const active = lit && column === ACTIVE_STEP;
+        const fill = lit ? home.soft : home.well;
+        return (
+          <rect
+            fill={active ? home.accent : fill}
+            height="48"
+            key={`${row}-${column}`}
+            rx="11"
+            stroke={active ? home.accent : home.border}
+            strokeWidth="2"
+            width="40"
+            x={490 + column * 50.3}
+            y={146 + row * 60}
+          />
+        );
+      })}
+    </g>
+  );
+}
+
+export function generateHomeOG(): ReactElement {
   return (
     <div
       style={{
         alignItems: "center",
-        display: "flex",
-        height: `${trackH}px`,
-        justifyContent: "center",
-        position: "relative",
-        width: "40px",
-      }}
-    >
-      <div
-        style={{
-          backgroundColor: tokens.controlTrack,
-          border: `1px solid ${tokens.controlBorder}`,
-          borderRadius: "3px",
-          height: `${trackH}px`,
-          left: "17px",
-          position: "absolute",
-          width: "6px",
-        }}
-      />
-      <div
-        style={{
-          backgroundColor: tokens.controlThumb,
-          border: `1px solid ${tokens.controlThumbBorder}`,
-          borderRadius: "4px",
-          height: "14px",
-          left: "1px",
-          position: "absolute",
-          top: `${thumbTop}px`,
-          width: "38px",
-        }}
-      />
-    </div>
-  );
-}
-
-export function Transport({ progress }: { progress: number }) {
-  const w = 760;
-  const thumbX = Math.round(progress * w);
-
-  return (
-    <div
-      style={{
-        backgroundColor: tokens.controlTrack,
-        borderRadius: "999px",
-        display: "flex",
-        height: "5px",
-        position: "relative",
-        width: `${w}px`,
-      }}
-    >
-      <div
-        style={{
-          backgroundColor: tokens.controlFill,
-          borderRadius: "999px",
-          height: "100%",
-          width: `${thumbX}px`,
-        }}
-      />
-      <div
-        style={{
-          backgroundColor: tokens.accent,
-          border: `1px solid ${tokens.controlThumbBorder}`,
-          borderRadius: "50%",
-          height: "8px",
-          left: `${thumbX - 4}px`,
-          position: "absolute",
-          top: "-2px",
-          width: "8px",
-        }}
-      />
-    </div>
-  );
-}
-
-export function XYPad({ x, y }: { x: number; y: number }) {
-  const s = 182;
-  const dotX = +(x * s).toFixed(1);
-  const dotY = +((1 - y) * s).toFixed(1);
-
-  return (
-    <svg
-      aria-hidden="true"
-      height={s}
-      style={{ borderRadius: "6px" }}
-      viewBox={`0 0 ${s} ${s}`}
-      width={s}
-    >
-      <rect
-        fill={tokens.controlTrack}
-        height={s}
-        rx="6"
-        width={s}
-        x="0"
-        y="0"
-      />
-      <rect
-        fill="none"
-        height={s}
-        rx="6"
-        stroke={tokens.controlBorder}
-        strokeWidth="1"
-        width={s}
-        x="0"
-        y="0"
-      />
-      <line
-        stroke={tokens.controlBorder}
-        strokeWidth="1"
-        x1="0"
-        x2={s}
-        y1={dotY}
-        y2={dotY}
-      />
-      <line
-        stroke={tokens.controlBorder}
-        strokeWidth="1"
-        x1={dotX}
-        x2={dotX}
-        y1="0"
-        y2={s}
-      />
-      <circle
-        cx={dotX}
-        cy={dotY}
-        fill={tokens.accent}
-        r="6"
-        stroke={tokens.controlThumbBorder}
-        strokeWidth="1"
-      />
-    </svg>
-  );
-}
-
-const STRIPS: [angle: number, pos: number][] = [
-  [-60, 0.25],
-  [30, 0.55],
-  [90, 0.35],
-  [-20, 0.7],
-  [60, 0.45],
-];
-
-const CARD_TOP = 358;
-
-export function generateHomeOG(): ReactElement {
-  const cardBase = {
-    borderTopLeftRadius: "18px",
-    borderTopRightRadius: "18px",
-    bottom: 0,
-    position: "absolute" as const,
-  };
-
-  return (
-    <div
-      style={{
-        backgroundColor: tokens.background,
+        backgroundColor: home.background,
         display: "flex",
         flexDirection: "column",
         fontFamily: "Geist Mono, monospace",
         height: "100%",
         overflow: "hidden",
+        paddingTop: "46px",
         position: "relative",
         width: "100%",
       }}
     >
-      <div
+      <span
         style={{
-          alignItems: "center",
-          display: "flex",
-          flexDirection: "column",
-          gap: "14px",
-          paddingTop: "68px",
+          color: home.foreground,
+          fontSize: "104px",
+          fontWeight: 600,
+          letterSpacing: "-0.02em",
+          lineHeight: 1,
         }}
       >
-        <span
-          style={{
-            color: tokens.foreground,
-            fontSize: "88px",
-            fontWeight: 600,
-            letterSpacing: "-0.01em",
-            lineHeight: 1,
-          }}
-        >
-          {siteConfig.name}
-        </span>
-        <span
-          style={{
-            color: tokens.accent,
-            fontSize: "26px",
-            letterSpacing: "0.01em",
-            lineHeight: 1.4,
-            maxWidth: "780px",
-            textAlign: "center",
-          }}
-        >
-          {siteConfig.description}
-        </span>
-      </div>
-
-      <div
+        Audio UI
+      </span>
+      <span
         style={{
-          ...cardBase,
-          backgroundColor: tokens.surfaceBack,
-          borderLeft: `1px solid ${tokens.borderBack}`,
-          borderRight: `1px solid ${tokens.borderBack}`,
-          borderTop: `1px solid ${tokens.borderBack}`,
-          left: 196,
-          right: 196,
-          top: CARD_TOP - 20,
-        }}
-      />
-      <div
-        style={{
-          ...cardBase,
-          backgroundColor: tokens.surfaceMid,
-          borderLeft: `1px solid ${tokens.borderMid}`,
-          borderRight: `1px solid ${tokens.borderMid}`,
-          borderTop: `1px solid ${tokens.borderMid}`,
-          left: 178,
-          right: 178,
-          top: CARD_TOP - 10,
-        }}
-      />
-
-      <div
-        style={{
-          ...cardBase,
-          alignItems: "center",
-          backgroundColor: tokens.surface,
-          borderLeft: `1px solid ${tokens.border}`,
-          borderRight: `1px solid ${tokens.border}`,
-          borderTop: `1px solid ${tokens.border}`,
-          display: "flex",
-          flexDirection: "column",
-          gap: "18px",
-          left: 160,
-          padding: "26px 40px 0",
-          right: 160,
-          top: CARD_TOP,
+          color: home.line,
+          fontSize: "36px",
+          letterSpacing: "0.01em",
+          lineHeight: 1,
+          marginTop: "28px",
         }}
       >
-        <div style={{ alignItems: "flex-end", display: "flex", gap: "32px" }}>
-          {STRIPS.map(([angle, pos], i) => (
-            <div
-              key={String(i)}
-              style={{
-                alignItems: "center",
-                display: "flex",
-                flexDirection: "column",
-                gap: "14px",
-              }}
-            >
-              <Knob angle={angle} />
-              <Fader pos={pos} />
-            </div>
-          ))}
+        Audio controls for the web
+      </span>
 
-          <div
-            style={{
-              backgroundColor: tokens.border,
-              height: "182px",
-              width: "1px",
-            }}
-          />
+      {CARDS.map(({ border, fill, inset, top }) => (
+        <div
+          key={inset}
+          style={{
+            backgroundColor: fill,
+            border: `2px solid ${border}`,
+            borderBottomWidth: 0,
+            borderTopLeftRadius: "22px",
+            borderTopRightRadius: "22px",
+            bottom: 0,
+            left: inset,
+            position: "absolute",
+            right: inset,
+            top,
+          }}
+        />
+      ))}
 
-          <XYPad x={0.62} y={0.4} />
-        </div>
-
-        <Transport progress={0.38} />
-      </div>
+      <svg
+        aria-hidden="true"
+        height={PANEL.height}
+        style={{ left: PANEL.left, position: "absolute", top: PANEL.top }}
+        viewBox={`0 0 ${PANEL.width} ${PANEL.height}`}
+        width={PANEL.width}
+      >
+        {STRIPS.map((channel, i) => strip(channel, i === ACTIVE_STRIP))}
+        <rect
+          fill={home.border}
+          height={PANEL.height}
+          width="2"
+          x="443"
+          y="0"
+        />
+        {clip()}
+        {steps()}
+      </svg>
     </div>
   );
 }
