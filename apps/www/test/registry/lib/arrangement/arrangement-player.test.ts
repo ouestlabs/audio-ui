@@ -30,10 +30,13 @@ class SilentNode {
   readonly context: unknown;
   readonly delayTime = param();
   readonly gain = param();
+  /** Where its sound goes last. */
+  into: unknown;
   constructor(context?: unknown) {
     this.context = context;
   }
   connect<T>(to: T): T {
+    this.into = to;
     return to;
   }
   disconnect() {
@@ -78,6 +81,20 @@ const hundredths = (seconds: number) => Math.round(seconds * 100) / 100;
 
 /** When each click told comes, in seconds of the audio clock. */
 const clicksAt = () => [...clicks].map(({ at }) => hundredths(at)).toSorted();
+
+/** When each click told comes out, after what it waits on its way. */
+const clicksHeardAt = () =>
+  [...clicks]
+    .map((click) => {
+      let heard = click.at;
+      let node: unknown = click;
+      while (node instanceof SilentNode) {
+        heard += node.delayTime.value;
+        node = node.into;
+      }
+      return hundredths(heard);
+    })
+    .toSorted();
 
 /** What the keys were asked last, and for when. */
 const asked = () =>
@@ -145,6 +162,26 @@ const KEYS = playableDevice(
   { mono: true }
 );
 
+/** How late an effect that looks ahead lets the sound out, in seconds. */
+const LOOKAHEAD = 0.1;
+
+/** An effect that looks ahead, as a limiter does. */
+const LATE = playableDevice(
+  defineDevice({
+    description: "Lets the sound out late.",
+    id: "test.late",
+    latency: () => LOOKAHEAD,
+    name: "Late",
+    parameters: [],
+  }),
+  (ctx) => ({
+    dispose: () => undefined,
+    input: ctx.createGain(),
+    output: ctx.createGain(),
+    update: () => undefined,
+  })
+);
+
 /** Lets what waits for a promise go on. */
 const settled = async () => {
   for (let turn = 0; turn < 50; turn += 1) {
@@ -162,14 +199,17 @@ const later = async (ms: number) => {
 /**
  * A track of sound and one of notes, 64 beats at 120 bpm, a note held over
  * the first eight, and their player, its audio not made yet. `first` hears
- * the transport before the player does; `waits` says whether the transport
+ * the transport before the player does; `late` puts an effect that looks ahead
+ * on the track of sound; `waits` says whether the transport
  * can wait for it (`hold`), as ours does and an app's own may not.
  */
 function played({
   first,
+  late = false,
   waits = true,
 }: {
   first?: (transport: Transport) => void;
+  late?: boolean;
   waits?: boolean;
 } = {}) {
   const session = createArrangementSession({
@@ -189,7 +229,11 @@ function played({
         },
       ],
       tracks: [
-        { id: "drums", name: "Drums" },
+        {
+          devices: late ? [{ device: "test.late", id: "l", state: {} }] : [],
+          id: "drums",
+          name: "Drums",
+        },
         {
           devices: [
             { device: "test.keys", id: "k", instrument: true, state: {} },
@@ -209,7 +253,7 @@ function played({
   const player = createArrangementPlayer({
     ...session,
     context: () => audio.context as unknown as BaseAudioContext,
-    devices: deviceFinder([KEYS]),
+    devices: deviceFinder([KEYS, LATE]),
     transport: waits ? transport : { ...transport, hold: undefined },
   });
   opened.push(() => {
@@ -230,16 +274,16 @@ function played({
 }
 
 /** The same, played from the start, its audio ready. */
-async function playing() {
-  const made = played();
+async function playing(options?: Parameters<typeof played>[0]) {
+  const made = played(options);
   made.transport.play();
   await made.ready();
   return made;
 }
 
 /** The same, a bar counted in before it plays from `from`: two seconds. */
-async function counting(from = 0) {
-  const made = await playing();
+async function counting(from = 0, options?: Parameters<typeof played>[0]) {
+  const made = await playing(options);
   const { transport } = made;
   transport.stop();
   transport.seek(from);
@@ -447,6 +491,33 @@ describe("createArrangementPlayer, its audio starting", () => {
     await ready();
     expect(clicksAt()).toEqual([]);
     expect(told.some((state) => state.playing)).toBe(false);
+  });
+});
+
+describe("createArrangementPlayer, its mix made late by an effect", () => {
+  test("the metronome clicks as late as the mix comes out", async () => {
+    const { ready, transport } = played({ late: true });
+    transport.metronome(true);
+    transport.play();
+    await ready();
+    expect(told.at(-1)).toMatchObject({ at: 0.02 * RATE, position: 0 });
+    expect(clicksHeardAt()[0]).toBe(hundredths(0.02 + LOOKAHEAD));
+  });
+
+  test("a count-in clicks as late too, and the play it leads to is on its beat", async () => {
+    await counting(0, { late: true });
+    expect(clicksHeardAt()).toEqual(
+      BAR.map((at) => hundredths(at + LOOKAHEAD))
+    );
+    expect(told.at(-1)).toMatchObject({ at: AFTER_BAR, position: 0 });
+  });
+
+  test("the playhead leaves the count-in's last beat as the mix is heard", async () => {
+    const { transport } = await counting(0, { late: true });
+    await later((2.02 + LOOKAHEAD + SPEAKERS) * 1000 - 1);
+    expect(transport.state().playing).toBe(false);
+    await later(1);
+    expect(transport.state().playing).toBe(true);
   });
 });
 
