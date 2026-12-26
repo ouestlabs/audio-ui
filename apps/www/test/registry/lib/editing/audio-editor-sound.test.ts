@@ -858,12 +858,17 @@ describe("a take from the microphone", () => {
   /** What the browser was asked: each answer given by hand, and whether the microphone it gave is open. */
   let asked: { give: () => void; open: boolean; refuse: () => void }[] = [];
   /** What each microphone opened is heard by. */
-  let ports: { onmessage?: ((event: unknown) => void) | null }[] = [];
+  let ports: {
+    onmessage?: ((event: unknown) => void) | null;
+    postMessage: (told: unknown) => void;
+  }[] = [];
+  /** What each of their processors was told. */
+  let told: unknown[] = [];
   /** A worklet's node, which hears a microphone. */
   class Tap {
     connect = (next: unknown) => next;
     disconnect = () => undefined;
-    port = {};
+    port = { postMessage: (message: unknown) => told.push(message) };
     constructor() {
       ports.push(this.port);
     }
@@ -884,6 +889,7 @@ describe("a take from the microphone", () => {
   beforeEach(() => {
     asked = [];
     ports = [];
+    told = [];
     const getUserMedia = () =>
       new Promise((resolve, reject) => {
         const one = {
@@ -948,6 +954,17 @@ describe("a take from the microphone", () => {
       "audio('a.wav')\n  .write(audio('take-1.wav'), { at: 0.5 })"
     );
     expect(asked.map(({ open }) => open)).toEqual([false]);
+    sound.dispose();
+  });
+
+  it("ends its processor as the take stops, which would keep its node for good", async () => {
+    const { sound } = await opened();
+    const started = sound.record();
+    await given();
+    await started;
+    expect(told).toEqual([]);
+    await sound.record();
+    expect(told).toEqual(["close"]);
     sound.dispose();
   });
 
