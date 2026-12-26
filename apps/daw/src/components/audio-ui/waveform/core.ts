@@ -4340,8 +4340,14 @@ export const waveform: WaveformPrimitive = definePrimitive({
       look();
     };
 
-    /** The pointer lifting, or being taken, ends what is heard. */
+    /** The press that is heard until its pointer lifts; `null` with none. */
+    let hearing: { pointerId: number; stop: () => void } | null = null;
+    /** Whether another pointer is heard: a press beside it does nothing. */
+    const heardByAnother = (event: PointerEvent) =>
+      hearing !== null && hearing.pointerId !== event.pointerId;
+    /** Its pointer lifting, or being taken, ends what is heard. */
     const heardUntilRelease = (event: PointerEvent) => {
+      hearing?.stop();
       const target = event.target as Element | null;
       const view = target?.ownerDocument.defaultView;
       dragging = true;
@@ -4350,7 +4356,8 @@ export const waveform: WaveformPrimitive = definePrimitive({
         watch(target);
       }
       let unsubscribe: () => void = noop;
-      const release = () => {
+      const stop = () => {
+        hearing = null;
         unsubscribe();
         view?.removeEventListener("pointerup", release);
         view?.removeEventListener("pointercancel", release);
@@ -4362,6 +4369,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
         light(null);
         scrub(null);
       };
+      const release = (by: PointerEvent) => {
+        if (by.pointerId === event.pointerId) {
+          stop();
+        }
+      };
+      hearing = { pointerId: event.pointerId, stop };
       // While a selection is drawn or resized, the edge that moves is the one heard.
       let last: number | null = null;
       unsubscribe = context.store.subscribe(() => {
@@ -4958,11 +4971,15 @@ export const waveform: WaveformPrimitive = definePrimitive({
         state().zoomable &&
         event.pointerType === "touch" &&
         event.pointerId !== first.pointerId;
-      firstTouch = event.pointerType === "touch" && !second ? event : null;
+      firstTouch =
+        event.pointerType === "touch" && !(second || heardByAnother(event))
+          ? event
+          : null;
       if (!(first && second)) {
         return false;
       }
       letHoldGo();
+      hearing?.stop();
       gestures.cancel();
       spans.cancel();
       dropEdit();
@@ -7218,7 +7235,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
 
     /** A press on an edge of the active range: a drag resizes it. */
     const pressEdge = (event: PointerEvent) => {
-      if (inert()) {
+      if (inert() || heardByAnother(event)) {
         return;
       }
       const surface = surfaces();
@@ -7712,7 +7729,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         const other = othersOf(state()).find(
           (each) => !isCaret(each) && String(each[0]) === time
         );
-        if (inert() || !other) {
+        if (inert() || heardByAnother(event) || !other) {
           return;
         }
         if (!event.shiftKey) {
@@ -7721,7 +7738,12 @@ export const waveform: WaveformPrimitive = definePrimitive({
         pressEdge(event);
       },
       pressRuler: (event: PointerEvent, element: HTMLElement) => {
-        if (inert() || !state().selectable || event.button !== 0) {
+        if (
+          inert() ||
+          !state().selectable ||
+          event.button !== 0 ||
+          heardByAnother(event)
+        ) {
           return;
         }
         if (event.shiftKey) {
@@ -7908,6 +7930,7 @@ export const waveform: WaveformPrimitive = definePrimitive({
         if (
           handedToPinch(event) ||
           inert() ||
+          heardByAnother(event) ||
           event.button !== 0 ||
           !gestures.accepts(event, (stale) => finish(stale, event))
         ) {
