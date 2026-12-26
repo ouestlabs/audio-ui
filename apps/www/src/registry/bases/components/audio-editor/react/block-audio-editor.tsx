@@ -238,6 +238,7 @@ import {
   createEditListModel,
   createLoopStore,
   dragsValue,
+  dropOf,
   EDIT_KINDS,
   EDIT_RECIPES,
   type EditedSound,
@@ -1590,9 +1591,9 @@ function ChainRow({
     [pills, script]
   );
   const move = useCallback(
-    (place: number, to: number, keyed: boolean) => {
-      const pill = pills[place];
-      const target = pills[to];
+    (place: number, to: number, keyed: boolean, among = pills) => {
+      const pill = among[place];
+      const target = among[to];
       if (!(pill && target) || place === to) {
         return;
       }
@@ -1601,7 +1602,7 @@ function ChainRow({
         name: `Move ${pill.face.label}`,
         source: keyed ? "keyboard" : "pointer",
       });
-      setSaid(`${pill.face.label} moved to ${to + 1} of ${pills.length}.`);
+      setSaid(`${pill.face.label} moved to ${to + 1} of ${among.length}.`);
       // The keys go with it: the next one is for the step moved.
       setActive(to);
       focusAt(to);
@@ -1687,8 +1688,14 @@ function ChainRow({
         onEnd: (landed) =>
           flushSync(() => {
             setLifted(null);
-            if (landed !== null) {
-              move(place, landed, false);
+            // The script may have changed since the press, by an undo or an agent.
+            const now = pillsOf({ groups: [], steps: script.steps() });
+            const drop =
+              landed === null
+                ? null
+                : dropOf({ from: place, landed }, pills, now);
+            if (drop) {
+              move(drop.place, drop.to, false, now);
             }
           }),
         onLift: () => {
@@ -1703,7 +1710,7 @@ function ChainRow({
         scroller: row.current,
       });
     },
-    [inspect, move, pills, pillsHere]
+    [inspect, move, pills, pillsHere, script]
   );
   useEffect(() => () => inspect(null), [inspect]);
   const point = useCallback(

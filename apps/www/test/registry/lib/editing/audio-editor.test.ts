@@ -7,6 +7,7 @@ import {
   cuesBy,
   cuesWarped,
   cuesWith,
+  dropOf,
   edited,
   flippedIn,
   gainLineIn,
@@ -634,6 +635,41 @@ describe("the pills of a chain", () => {
       [6, "Take", "2", null, true],
       [7, "Remove", "", null, true],
     ]);
+  });
+
+  it("land where they are let go, whatever became of the script since the press", () => {
+    const document = createScriptDocument({
+      text: "audio('a.wav')\n  .gain(-3)\n  .fade(0.5)\n  .trim()",
+    });
+    const row = () => pillsOf({ groups: [], steps: document.steps() });
+    const names = () => document.steps().map(({ call }) => call.name);
+    const drop = (from: number, landed: number, seen: ReturnType<typeof row>) =>
+      dropOf({ from, landed }, seen, row());
+
+    // Nothing changed: as the row was seen.
+    expect(drop(0, 2, row())).toEqual({ place: 0, to: 2 });
+    expect(drop(2, 0, row())).toEqual({ place: 2, to: 0 });
+    expect(drop(0, 1, row())).toEqual({ place: 0, to: 1 });
+
+    // The step dragged is elsewhere by now, taken back by an undo: it is still the one that moves.
+    document.move(0, 1);
+    let was = row();
+    document.history.undo();
+    expect(names()).toEqual(["gain", "fade", "trim"]);
+    expect(drop(1, 2, was)).toEqual({ place: 0, to: 2 });
+    // Let go where the undo put it, it stays.
+    expect(drop(1, 0, was)).toBeNull();
+
+    // The last step gone: dropped after it, it is the last.
+    was = row();
+    document.remove(2);
+    expect(drop(0, 2, was)).toEqual({ place: 0, to: 1 });
+    // The step it was dropped before gone: it goes before the one after.
+    document.history.undo();
+    was = row();
+    document.remove(1);
+    expect(drop(2, 1, was)).toBeNull();
+    expect(drop(1, 0, was)).toBeNull();
   });
 
   it("write a step's settings again in place, its other arguments as they were", () => {
