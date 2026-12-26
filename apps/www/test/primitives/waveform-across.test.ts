@@ -127,6 +127,9 @@ describe("a selection through several tracks", () => {
         .find((found) => found.label === "Song") as Record<string, unknown>;
       expect(entry.across).toStrictEqual(["Chime", "Pan"]);
       expect((await act("selectAcross", ["Bell"])).ok).toBe(false);
+      expect((await act("selectAcross")).error?.message).toContain(
+        "takes a list of tracks"
+      );
       expect((await act("selectAcross", null)).ok).toBe(true);
       expect(view.state.across).toBeNull();
     } finally {

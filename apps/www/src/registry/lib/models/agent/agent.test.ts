@@ -63,6 +63,42 @@ describe("a model agent's tools, for the browser's agent", () => {
     expect(tools.size).toBe(0);
   });
 
+  it("says what act takes when it is given something else", async () => {
+    const agent = createModelAgent();
+    const model = cutoff();
+    agent.register(model);
+    const step = { action: "set", args: [0.5], ref: "Cutoff" };
+    for (const [input, at] of [
+      [undefined, 0],
+      [{}, 0],
+      [{ steps: "Cutoff" }, 0],
+      [{ steps: [step, { action: "set" }] }, 1],
+      [{ steps: [step, null] }, 1],
+      [{ steps: [step, { ...step, args: 1 }] }, 1],
+    ] as const) {
+      // biome-ignore lint/performance/noAwaitInLoops: one call at a time
+      expect(await agent.act(input as never)).toMatchObject({
+        error: { message: expect.stringContaining('"ref"'), step: at },
+        ok: false,
+      });
+    }
+    expect(model.agent.read()).toMatchObject({ value: 0 });
+  });
+
+  it("takes setValue for a model with one value, and says what else it takes", async () => {
+    const agent = createModelAgent();
+    const model = cutoff();
+    agent.register(model);
+    expect(
+      await agent.act({
+        steps: [{ action: "setValue", args: [0.5], ref: "Cutoff" }],
+      })
+    ).toMatchObject({ ok: true });
+    expect(model.agent.read()).toMatchObject({ value: 0.5 });
+    const act = agent.tools.find((tool) => tool.name === "act");
+    expect(act?.description).toContain("nudge");
+  });
+
   it("taken back before the browser had them, the tools leave no error behind", async () => {
     const tools = browser();
     const errors: unknown[] = [];

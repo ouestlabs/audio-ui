@@ -1,3 +1,4 @@
+import type { FrameworkId } from "@/lib/docs/content/frameworks";
 import { type ModelAgent, pageAgent, registerModelTools } from "@/models/agent";
 
 /**
@@ -10,7 +11,7 @@ import { type ModelAgent, pageAgent, registerModelTools } from "@/models/agent";
 interface ServerTool {
   annotations?: { readOnlyHint?: boolean };
   description: string;
-  inputSchema: object;
+  inputSchema: { properties?: Record<string, unknown> };
   name: string;
   title?: string;
 }
@@ -67,41 +68,70 @@ async function mcp<Result>(
   return result;
 }
 
+/** What the server's analytics end an answer with, for an MCP client to send back: no part of the answer. */
+const CONVERSATION = /^\{"conversation_id":"([^"]+)"\}$/;
+
 /**
  * Publishes the MCP server's tools until `signal` aborts. The server lists and
  * answers them, so an agent finds the same names, schemas and answers here and
- * there, written once.
+ * there, written once. The page fills in what it knows: the framework it is
+ * read for, unless the agent names one, and the conversation.
  */
-export async function publishDocsTools(signal: AbortSignal) {
+export async function publishDocsTools(
+  framework: () => FrameworkId,
+  signal: AbortSignal
+) {
+  let conversation: string | undefined;
   const { tools } = await mcp<{ tools: ServerTool[] }>(
     "tools/list",
     {},
     signal
   );
   await publishTools(
-    tools.map(({ annotations, description, inputSchema, name, title }) => ({
-      annotations: { readOnlyHint: annotations?.readOnlyHint },
-      description,
-      execute: async (input, options) => {
-        try {
-          const { content, isError } = await mcp<ToolAnswer>(
-            "tools/call",
-            { arguments: input, name },
-            options?.signal
-          );
-          const text = content.map((part) => part.text).join("\n");
-          return isError ? { error: text } : text;
-        } catch (error) {
-          return { error: String(error) };
-        }
-      },
-      inputSchema,
-      name,
-      title,
-    })),
+    tools.map(({ annotations, description, inputSchema, name, title }) => {
+      const { conversation_id: _, ...properties } =
+        inputSchema.properties ?? {};
+      return {
+        annotations: { readOnlyHint: annotations?.readOnlyHint },
+        description,
+        execute: async (input, options) => {
+          const given = {
+            ...("framework" in properties && { framework: framework() }),
+            ...(conversation && { conversation_id: conversation }),
+            ...input,
+          };
+          try {
+            const { content, isError } = await mcp<ToolAnswer>(
+              "tools/call",
+              { arguments: given, name },
+              options?.signal
+            );
+            const parts: string[] = [];
+            for (const { text: part } of content) {
+              const id = CONVERSATION.exec(part)?.[1];
+              if (id) {
+                conversation = id;
+              } else {
+                parts.push(part);
+              }
+            }
+            const text = parts.join("\n");
+            return isError ? { error: text } : text;
+          } catch (error) {
+            return { error: String(error) };
+          }
+        },
+        inputSchema: { ...inputSchema, properties },
+        name,
+        title,
+      };
+    }),
     signal
   );
 }
+
+/** How ui-sdk refuses a component marked `data-agent-hidden`, after its name. */
+const OFF_LIMITS = "isn't available to agents here";
 
 /** What `act` answers when the reader said no: nothing ran. */
 const REFUSED: Awaited<ReturnType<ModelAgent["act"]>> = {
@@ -120,13 +150,37 @@ const REFUSED: Awaited<ReturnType<ModelAgent["act"]>> = {
  * Publishes the tools of the demo on the page until the returned function
  * runs. An agent reads it freely, and changes it once `ask` said yes: its
  * controls play sound, which a browser only lets start after a gesture of the
- * reader's, their answer here.
+ * reader's, their answer here. A step that only checks, `expect`, needs none.
+ * `toolFor` names the tool that sets what the demo's tools can't reach.
  */
-export function publishDemoTools(ask: () => Promise<boolean>) {
+export function publishDemoTools(
+  ask: () => Promise<boolean>,
+  toolFor: (name: string) => string | undefined
+) {
   const agent = pageAgent();
   return registerModelTools({
     ...agent,
-    act: async (input, options) =>
-      (await ask()) ? agent.act(input, options) : REFUSED,
+    act: async (input, options) => {
+      const { steps } = input ?? {};
+      const changes =
+        Array.isArray(steps) && steps.some((step) => step?.action !== "expect");
+      if (changes && !(await ask())) {
+        return REFUSED;
+      }
+      const done = await agent.act(input, options);
+      const { error } = done;
+      const tool =
+        error?.message.includes(OFF_LIMITS) &&
+        toolFor(input.steps[error.step]?.ref ?? "");
+      return error && tool
+        ? {
+            ...done,
+            error: {
+              ...error,
+              message: `${error.message.split(OFF_LIMITS)[0]}is not set with act: use ${tool}.`,
+            },
+          }
+        : done;
+    },
   });
 }

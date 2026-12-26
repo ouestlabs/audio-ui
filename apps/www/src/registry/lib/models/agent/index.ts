@@ -47,6 +47,44 @@ async function asked(
   }
 }
 
+/** A model's own name for an action: what a field of the page calls `setValue`, a model with one value calls `set`. */
+const actionOf = ({ agent: { actions, read } }: Model, action: string) =>
+  action === "setValue" &&
+  actions.includes("set") &&
+  !actions.includes("setValue") &&
+  "value" in read()
+    ? "set"
+    : action;
+
+const STEP = '{ "ref": "…", "action": "…", "args": […] }';
+
+/** What is wrong with the input of `act`, which an agent writes by hand, and the step it is in; undefined when it can run. */
+function malformed(input: unknown) {
+  const steps = (input as { steps?: unknown } | null | undefined)?.steps;
+  if (!Array.isArray(steps)) {
+    return { message: `act takes { "steps": [${STEP}] }.`, step: 0 };
+  }
+  const step = steps.findIndex(
+    (each) =>
+      typeof each?.ref !== "string" ||
+      typeof each.action !== "string" ||
+      !(each.args === undefined || Array.isArray(each.args))
+  );
+  return step === -1
+    ? undefined
+    : { message: `A step is ${STEP}. No step ran.`, step };
+}
+
+/** ui-sdk's tools, `act` saying what a model takes besides what a component does. */
+const modelTools = agentTools.map((tool) =>
+  tool.name === "act"
+    ? {
+        ...tool,
+        description: `${tool.description} A model, such as a parameter, a sequence or a transport, takes the actions snapshot lists for it: a parameter takes set, with a value or text in its unit such as "-20 dB", nudge, with a number of steps, and reset.`,
+      }
+    : tool
+);
+
 /**
  * One agent for a whole audio interface: the models (parameters, transport,
  * sequences), reached whether a view shows them or not, and the ui-sdk
@@ -139,19 +177,20 @@ export function createModelAgent(
     { error: string } | { committed: boolean; result: Record<string, unknown> }
   > => {
     const { actions, component } = model.agent;
+    const name = actionOf(model, step.action);
     if (actions.length === 0) {
       return {
         error: `${model.label} (${model.id}) is a reading: it takes no action. Read it in the snapshot.`,
       };
     }
-    if (!actions.includes(step.action)) {
+    if (!actions.includes(name)) {
       return {
         error: `${model.label} (${model.id}) takes no ${step.action}. It takes: ${actions.join(", ")}.`,
       };
     }
     const args = step.args ?? [];
     const action: AgentAction = {
-      action: step.action,
+      action: name,
       args,
       component,
       label: model.label,
@@ -167,19 +206,52 @@ export function createModelAgent(
       return {
         error: model.confirm
           ? `The person said no to "${model.confirm}".`
-          : `${step.action} on ${model.label} is not allowed.`,
+          : `${name} on ${model.label} is not allowed.`,
       };
     }
     let committed = false;
     const stop = model.subscribe((change) => {
       committed ||= change.type === "commit";
     });
-    const result = model.agent.call(step.action, args, {
-      reason: step.action,
+    const result = model.agent.call(name, args, {
+      reason: name,
       source: "agent",
     });
     stop();
     return result.ok ? { committed, result } : { error: result.error };
+  };
+
+  /**
+   * The step on the one component its ref can mean, when several labels hold
+   * its words: the one with that very label, else the one of that kind, so
+   * `knob` is the knob on screen and not the rows that document its parts.
+   */
+  const aimed = async (
+    bridge: PageAgent,
+    step: AgentStep
+  ): Promise<AgentStep> => {
+    const listed = async (input: Parameters<PageAgent["query"]>[0]) => {
+      const found = await bridge.query(input);
+      return "error" in found ? [] : found;
+    };
+    const wanted = fold(step.ref);
+    const named = await listed({ text: step.ref });
+    if (named.length < 2) {
+      return step;
+    }
+    const able = (one: AgentComponent) =>
+      step.action === "expect" || one.actions.includes(step.action);
+    const exact = named.filter(
+      (one) => fold(one.label ?? "") === wanted && able(one)
+    );
+    const meant =
+      exact.length > 0
+        ? exact
+        : (await listed({ kind: wanted })).filter(
+            (one) => one.component === wanted && able(one)
+          );
+    const [only] = meant;
+    return only && meant.length === 1 ? { ...step, ref: only.ref } : step;
   };
 
   /** Runs a step that names no model on the page's bridge, into `done`; false when it failed. */
@@ -196,7 +268,10 @@ export function createModelAgent(
         `No model "${each.ref}". Its models: ${known.join(", ") || "none"}.`
       );
     }
-    const result = await page.act({ steps: [each] }, { signal });
+    const result = await page.act(
+      { steps: [await aimed(page, each)] },
+      { signal }
+    );
     done.appeared.push(...result.appeared);
     Object.assign(done.values, result.values);
     done.open = result.open ?? done.open;
@@ -262,6 +337,10 @@ export function createModelAgent(
       steps: [],
       values: {},
     };
+    const error = malformed(input);
+    if (error) {
+      return { ...done, error, ok: false };
+    }
     const from = async (index: number): Promise<void> => {
       const each = input.steps[index];
       if (each && (await runStep(done, each, index, signal))) {
@@ -328,7 +407,7 @@ export function createModelAgent(
         stop?.();
       };
     },
-    tools: page?.tools ?? agentTools,
+    tools: modelTools,
   };
 }
 
@@ -371,7 +450,7 @@ export function registerModelTools(agent: ModelAgent) {
       ? (document.modelContext as ModelContext)
       : undefined;
   const controller = new AbortController();
-  for (const tool of context ? agentTools : []) {
+  for (const tool of context ? modelTools : []) {
     context
       ?.registerTool(
         {

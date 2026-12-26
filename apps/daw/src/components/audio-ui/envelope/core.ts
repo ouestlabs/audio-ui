@@ -754,6 +754,13 @@ export const envelope: EnvelopePrimitive = definePrimitive({
         if (current.disabled) {
           return;
         }
+        // An agent writes the place by hand, and can leave it out.
+        const given: Partial<typeof at> | undefined = at;
+        if (typeof given?.x !== "number" || typeof given.y !== "number") {
+          throw new Error(
+            'addPoint takes a place on the graph, such as { "x": 0.5, "y": 0.8 }.'
+          );
+        }
         const base = displayed(current);
         if (base.length >= current.maxPoints) {
           signal("add", { isAddBlocked: true });
@@ -963,6 +970,9 @@ export const envelope: EnvelopePrimitive = definePrimitive({
         });
       },
       removePoint: (index: number, event: MouseEvent | KeyboardEvent) => {
+        if (typeof index !== "number") {
+          throw new Error("removePoint takes a point's place, counted from 0.");
+        }
         if (remove(index, event)) {
           focusPoint(Math.min(index, displayed(state()).length - 1));
         }

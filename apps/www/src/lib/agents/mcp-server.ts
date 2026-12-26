@@ -10,6 +10,7 @@ import {
   searchComponentDocs,
 } from "@/lib/agents/queries";
 import { siteConfig } from "@/lib/config";
+import { FRAMEWORKS } from "@/lib/docs/content/frameworks";
 
 const DOC_HITS = 8;
 
@@ -78,6 +79,12 @@ export function createAudioUiMcpServer() {
       description:
         "List the Audio UI component pages, optionally one kind: elements, workstation or devices. Returns an array of { name, kind, title, description, docs, install }; each name works with get_component_docs. To find a component by what it does, use search_docs instead.",
       inputSchema: {
+        framework: z
+          .enum(FRAMEWORKS.map(({ id }) => id))
+          .default("react")
+          .describe(
+            "The framework `install` is for; web is plain HTML with custom elements. A component whose page is for React alone keeps React's command, npx shadcn@latest."
+          ),
         kind: z
           .enum(COMPONENT_KINDS)
           .optional()
@@ -87,7 +94,7 @@ export function createAudioUiMcpServer() {
       },
       title: "List Audio UI components",
     },
-    ({ kind }) => text(listComponents(kind))
+    ({ framework, kind }) => text(listComponents(kind, framework))
   );
 
   server.registerTool(
@@ -170,7 +177,7 @@ export function createAudioUiMcpServer() {
     {
       annotations: readOnly,
       description:
-        "Search the Audio UI catalog of ready-made blocks and demos (players, synth panels, mixers, piano rolls, wave shapers). Returns up to 25 items per page with their name, categories and install command; leave the query empty to list everything. Returns items, total, has_more and next_offset: when has_more is true, call again with offset set to next_offset.",
+        "Search the Audio UI catalog of ready-made blocks and demos (players, synth panels, mixers, piano rolls, wave shapers). Returns up to 25 items per page with their name, categories and install command, all of them React's; leave the query empty to list everything. Returns items, total, has_more and next_offset: when has_more is true, call again with offset set to next_offset.",
       inputSchema: {
         offset: z
           .number()

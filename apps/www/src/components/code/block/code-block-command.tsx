@@ -66,7 +66,8 @@ export function CodeBlockCommand({
             onValueChange={handlePackageManagerChange}
             value={packageManager}
           >
-            <SelectTrigger aria-label="Package manager">
+            {/* A page can hold several commands: each menu is named by its own. */}
+            <SelectTrigger aria-label={`Package manager for ${__npm__}`}>
               <SelectValue>
                 {({ label, value }) => {
                   const Icon = Icons[value as PackageManager];

@@ -12,6 +12,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDesign } from "@/hooks/use-design";
 import { useFramework } from "@/hooks/use-framework";
 import { usePresetCode } from "@/hooks/use-preset-code";
+import { useSkin } from "@/hooks/use-skin";
+import { useSkinAxes } from "@/hooks/use-skin-axes";
+import { lookDeclarations } from "@/lib/design-system/look";
 import {
   projectCommand,
   projectPrompt,
@@ -22,7 +25,9 @@ export function GetCode() {
   const [framework] = useFramework();
   const { style } = useDesign();
   const preset = usePresetCode();
-  const design = { preset, style };
+  const [skin] = useSkin();
+  const { values } = useSkinAxes();
+  const design = { axes: lookDeclarations(values), preset, skin, style };
 
   return (
     <Dialog>

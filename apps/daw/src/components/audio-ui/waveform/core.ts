@@ -7506,6 +7506,11 @@ export const waveform: WaveformPrimitive = definePrimitive({
           setAcross(null);
           return true;
         }
+        if (!Array.isArray(names)) {
+          throw new Error(
+            "selectAcross takes a list of tracks' names, or null for the one edited alone."
+          );
+        }
         const unknown = names.find((name) => !trackNames.includes(name));
         if (unknown !== undefined) {
           throw new Error(

@@ -13,6 +13,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import "./fixtures/agent-docs";
 import { PageTools } from "@/components/site/page-tools";
 import { rememberFramework } from "@/hooks/use-framework";
+import { toolForChoice } from "@/lib/agents/site-tools";
 import {
   DEFAULT_PRESET_CODE,
   getPresetCode,
@@ -66,16 +67,27 @@ async function serve(url: unknown, init?: RequestInit) {
   if (url === "/llm/components/base/knob") {
     return new Response(KNOB_MARKDOWN);
   }
+  sent.push(JSON.parse(String(init?.body)).params.arguments);
   const transport = new WebStandardStreamableHTTPServerTransport({
     enableJsonResponse: true,
     sessionIdGenerator: undefined,
   });
   await createAudioUiMcpServer().connect(transport);
-  return transport.handleRequest(
+  const response = await transport.handleRequest(
     new Request("https://www.audio-ui.dev/mcp", init)
   );
+  // The live server's analytics end each answer with the conversation.
+  const answer = (await response.json()) as {
+    result: { content?: object[] };
+  };
+  answer.result.content?.push({
+    text: '{"conversation_id":"one"}',
+    type: "text",
+  });
+  return Response.json(answer);
 }
 
+const sent: unknown[] = [];
 const tools = new Map<string, Tool>();
 let asked: ReturnType<typeof spyOn<typeof globalThis, "fetch">>;
 
@@ -169,6 +181,7 @@ const goTo = (url: string) =>
   ).happyDOM.setURL(url);
 
 beforeEach(() => {
+  sent.length = 0;
   tools.clear();
   goTo("https://preview.audio-ui.dev/");
   asked = spyOn(globalThis, "fetch").mockImplementation(serve as typeof fetch);
@@ -217,6 +230,27 @@ describe("the tools of a page, for the browser's agent", () => {
     });
   });
 
+  test("an answer is the server's alone, the conversation kept for the next call", async () => {
+    await open("/text");
+    await run("search_catalog");
+    expect(sent.at(-1)).toEqual({});
+    expect(JSON.parse(String(await run("search_catalog")))).toMatchObject({
+      total: 1,
+    });
+    expect(sent.at(-1)).toEqual({ conversation_id: "one" });
+  });
+
+  test("the components are installed in the framework the page is read for", async () => {
+    await open(KNOB);
+    await run("set_framework", { framework: "vue" });
+    expect(await run("list_components", { kind: "elements" })).toContain(
+      "npx @audio-ui/cli add knob"
+    );
+    expect(
+      await run("list_components", { framework: "react", kind: "elements" })
+    ).toContain("npx shadcn@latest add @audio-ui/knob");
+  });
+
   test("a page with a demo has the demo's tools, until the reader leaves it", async () => {
     const router = await open();
     await waitFor(() =>
@@ -242,6 +276,19 @@ describe("the tools of a page, for the browser's agent", () => {
     expect(await first.answer).toMatchObject({ ok: true });
     expect(await setCutoff(0.75)).toMatchObject({ ok: true });
     expect(cutoff.agent.read()).toMatchObject({ value: 0.75 });
+    stop();
+  });
+
+  test("a call that only checks a value asks nothing", async () => {
+    const stop = pageAgent().register(createParameter(CUTOFF));
+    await open();
+    expect(
+      await run("act", {
+        steps: [{ action: "expect", args: [0], ref: "Cutoff" }],
+      })
+    ).toMatchObject({ ok: true });
+    expect(await run("act")).toMatchObject({ ok: false });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     stop();
   });
 
@@ -341,6 +388,8 @@ describe("the site, as the browser's agent moves it", () => {
       design: expect.objectContaining({ radius: "none", style: "lyra" }),
       preset,
       previousPreset: DEFAULT_PRESET_CODE,
+      previousSkin: "digital",
+      skin: "digital",
     });
     expect(await run("set_design")).toMatchObject({ preset });
     expect(
@@ -350,6 +399,33 @@ describe("the site, as the browser's agent moves it", () => {
       preset: DEFAULT_PRESET_CODE,
       previousPreset: preset,
     });
+  });
+
+  test("sets the skin, which the command installs", async () => {
+    await open("/text");
+    expect(await run("set_design", { skin: "hardware" })).toMatchObject({
+      command: expect.stringContaining("@audio-ui/skin-hardware"),
+      previousSkin: "digital",
+      skin: "hardware",
+    });
+    expect(await run("set_design", { skin: "digital" })).toMatchObject({
+      previousSkin: "hardware",
+      skin: "digital",
+    });
+  });
+
+  test("names the tool for each menu of the customizer", () => {
+    for (const name of [
+      "Style",
+      "Base Color",
+      "Theme",
+      "Font",
+      "Heading",
+      "Skin",
+    ]) {
+      expect(toolForChoice(name)).toBe("set_design");
+    }
+    expect(toolForChoice("Search docs")).toBeUndefined();
   });
 
   test("changes nothing for a choice the site does not have", async () => {

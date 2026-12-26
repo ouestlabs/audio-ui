@@ -4,6 +4,7 @@ import { expandDeviceUsage } from "@/lib/docs/content/device-usage";
 import { expandEntries } from "@/lib/docs/content/entries";
 import { expandIconCatalog } from "@/lib/docs/content/icon-docs";
 import { expandInstall } from "@/lib/docs/content/install-docs";
+import { expandItemFiles } from "@/lib/docs/content/item-files";
 import {
   mdxToMarkdown,
   parseAttrs,
@@ -60,7 +61,9 @@ export async function processMdxForLLMs(content: string): Promise<string> {
           expandInstall(
             expandDeviceControls(
               expandPrimitiveApi(
-                expandLinkCards(expandQuickStart(replaceFrontmatter(content)))
+                expandLinkCards(
+                  expandQuickStart(expandItemFiles(replaceFrontmatter(content)))
+                )
               )
             )
           ).replace(ELEMENTS_PREVIEW_REGEX, "")

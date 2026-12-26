@@ -69,7 +69,7 @@ export function createKeptChoice<const T extends string>({
     const choose = useCallback(
       (next: T | null) => {
         remember(next);
-        setSearch({ [param]: next });
+        return setSearch({ [param]: next });
       },
       [setSearch]
     );

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SKINS, type SkinId } from "@/hooks/use-skin";
 import {
   fitText,
   pickSection,
@@ -53,6 +54,9 @@ export interface Site {
   /** Goes to an element of the page. */
   scrollTo: (id: string) => Promise<void>;
   setDesign: (choices: Partial<Design>) => Promise<void>;
+  setSkin: (skin: SkinId) => Promise<void>;
+  /** The skin the components are drawn in, a preference apart from the design. */
+  skin: () => SkinId;
 }
 
 /** The command a page gives React to install what it is about, and the one it gives the others. */
@@ -206,59 +210,85 @@ const setFramework = (site: Site) =>
 
 const FONT_NAMES = FONTS.map(({ value }) => value);
 
+const DESIGN_INPUT = z.strictObject({
+  baseColor: z.enum(BASE_COLORS.map(({ name }) => name)).optional(),
+  font: z.enum(FONT_NAMES).optional().describe("The text's font."),
+  fontHeading: z
+    .enum(["inherit", ...FONT_NAMES])
+    .optional()
+    .describe("The headings' font; inherit takes the text's."),
+  iconLibrary: z
+    .enum(Object.values(iconLibraries).map(({ name }) => name))
+    .optional(),
+  menuAccent: z.enum(MENU_ACCENTS.map(({ value }) => value)).optional(),
+  menuColor: z.enum(MENU_COLORS.map(({ value }) => value)).optional(),
+  preset: z
+    .string()
+    .optional()
+    .describe(
+      "A preset code, as previousPreset gives one. A choice given with it wins."
+    ),
+  radius: z.enum(RADII.map(({ name }) => name)).optional(),
+  skin: z
+    .enum(SKINS.map(({ id }) => id))
+    .optional()
+    .describe(
+      "The material the audio components are made of; digital is none. It is no part of a preset."
+    ),
+  style: z
+    .enum(STYLES.map(({ name }) => name))
+    .optional()
+    .describe("The shapes and spacing of every component."),
+  theme: z
+    .enum(THEMES.map(({ name }) => name))
+    .optional()
+    .describe("The accent color."),
+});
+
+const NOT_LETTERS = /[^a-z]/g;
+
+/** The tool that sets a choice of the customizer, by the name its menu shows: `Base Color` is `baseColor`, and `Heading` is `fontHeading`. */
+export function toolForChoice(name: string) {
+  const wanted = name.toLowerCase().replace(NOT_LETTERS, "");
+  const isChoice = Object.keys(DESIGN_INPUT.shape).some((key) =>
+    key.toLowerCase().endsWith(wanted)
+  );
+  return wanted && isChoice ? "set_design" : undefined;
+}
+
 const setDesign = (site: Site) =>
   tool({
     description:
-      "Set the design the site and its components are drawn in: any of the choices below, or a preset code, which holds them all. It is kept for the person's next visits, as when they choose it themselves. Some choices rule out others (a square style has no radius, the theme of a base color goes with that base color alone), so read in the answer what is drawn. Returns the design on screen, its preset code, the command that starts a project with it, and previousPreset, which puts the design back as it was. With no choice, changes nothing and returns the design.",
-    input: z.strictObject({
-      baseColor: z.enum(BASE_COLORS.map(({ name }) => name)).optional(),
-      font: z.enum(FONT_NAMES).optional().describe("The text's font."),
-      fontHeading: z
-        .enum(["inherit", ...FONT_NAMES])
-        .optional()
-        .describe("The headings' font; inherit takes the text's."),
-      iconLibrary: z
-        .enum(Object.values(iconLibraries).map(({ name }) => name))
-        .optional(),
-      menuAccent: z.enum(MENU_ACCENTS.map(({ value }) => value)).optional(),
-      menuColor: z.enum(MENU_COLORS.map(({ value }) => value)).optional(),
-      preset: z
-        .string()
-        .optional()
-        .describe(
-          "A preset code, as previousPreset gives one. A choice given with it wins."
-        ),
-      radius: z.enum(RADII.map(({ name }) => name)).optional(),
-      style: z
-        .enum(STYLES.map(({ name }) => name))
-        .optional()
-        .describe("The shapes and spacing of every component."),
-      theme: z
-        .enum(THEMES.map(({ name }) => name))
-        .optional()
-        .describe("The accent color."),
-    }),
+      "Set the design the site and its components are drawn in: any of the choices below, or a preset code, which holds them all but the skin. It is kept for the person's next visits, as when they choose it themselves. Some choices rule out others (a square style has no radius, the theme of a base color goes with that base color alone), so read in the answer what is drawn. Returns the design on screen, its preset code, the command that starts a project with it, and previousPreset and previousSkin, which put the design back as it was. With no choice, changes nothing and returns the design.",
+    input: DESIGN_INPUT,
     name: "set_design",
-    run: async ({ preset, ...choices }) => {
+    run: async ({ preset, skin, ...choices }) => {
       const code = preset === undefined ? null : parsePresetInput(preset);
       if (preset !== undefined && code === null) {
         return { error: `'${preset}' is not a preset code.` };
       }
       const previousPreset = getPresetCode(site.design());
+      const previousSkin = site.skin();
       const next = { ...(code ? readPresetCode(code) : {}), ...choices };
       if (Object.keys(next).length > 0) {
         await site.setDesign(next);
+      }
+      if (skin) {
+        await site.setSkin(skin);
       }
       const design = site.design();
       const shown = getPresetCode(design);
       return {
         command: projectCommand(site.framework(), {
           preset: shown,
+          skin: site.skin(),
           style: design.style,
         }),
         design,
         preset: shown,
         previousPreset,
+        previousSkin,
+        skin: site.skin(),
       };
     },
     title: "Set the design",
