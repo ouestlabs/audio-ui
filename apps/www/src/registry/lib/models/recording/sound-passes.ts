@@ -2,6 +2,7 @@ import {
   quartersAtSeconds,
   secondsAt,
   type TimelineTempoChange,
+  tempoAt,
 } from "@/registry/primitives/timeline/meter";
 import type { AudioSource } from "../sources";
 import type { Transport } from "../transport";
@@ -248,10 +249,17 @@ export function createSoundPasses(
       song.bpm,
       song.changes
     );
+    const before = (pass.tempi ?? [{ at: 0, bpm: pass.tempo }]).filter(
+      (change) => change.at < beats - LEAST
+    );
+    // A ramp goes to the next change: cut there, it comes to the tempo it had come to, and no other.
+    const cut = beats - LEAST;
+    const come = before.at(-1)?.ramp
+      ? [{ at: cut, bpm: tempoAt(cut, pass.tempo, pass.tempi) }]
+      : [];
     const changes = [
-      ...(pass.tempi ?? [{ at: 0, bpm: pass.tempo }]).filter(
-        (change) => change.at < beats - LEAST
-      ),
+      ...before,
+      ...come,
       ...(after ?? [{ at: 0, bpm: tempo }]).map((change) => ({
         ...change,
         at: change.at + beats,
