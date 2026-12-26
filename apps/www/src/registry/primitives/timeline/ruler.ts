@@ -22,6 +22,8 @@ export interface RulerTick {
 
 /** The fewest pixels between two labelled ticks. */
 const LABEL_ROOM = 56;
+/** What a bar's number takes where a signature is too short for that, in px. */
+const NUMBER_ROOM = 30;
 /** The fewest pixels between two ticks. */
 const TICK_ROOM = 8;
 /** A beat cut in four, the finest the ruler counts in. */
@@ -86,9 +88,42 @@ function labelIn(
 }
 
 /**
+ * Whether each signature's first bar has the room for its number, `perQuarter`
+ * px to a quarter note: always where the signature lasts `LABEL_ROOM`, and
+ * where it is shorter only away from the numbers before and after. Decided
+ * from the song's start, so no number comes and goes as the window scrolls.
+ */
+function firstsNamed(sections: readonly MeterSection[], perQuarter: number) {
+  const wide = sections.map(
+    ({ at }, index) =>
+      ((sections[index + 1]?.at ?? Number.POSITIVE_INFINITY) - at) *
+        perQuarter >=
+      LABEL_ROOM
+  );
+  let last = Number.NEGATIVE_INFINITY;
+  return sections.map(({ at }, index) => {
+    if (wide[index]) {
+      // The numbers inside it stop short of the next signature.
+      last = Number.NEGATIVE_INFINITY;
+      return true;
+    }
+    const next =
+      sections[wide.indexOf(true, index)]?.at ?? Number.POSITIVE_INFINITY;
+    const named =
+      (at - last) * perQuarter >= NUMBER_ROOM &&
+      (next - at) * perQuarter >= NUMBER_ROOM;
+    if (named) {
+      last = at;
+    }
+    return named;
+  });
+}
+
+/**
  * The bars and beats of the window `[start, end]`, in quarter notes, drawn
  * over `width` px, through the signature `changes`: labelled by a step that
- * follows the zoom, each signature counted from its own first bar.
+ * follows the zoom, each signature counted from its own first bar, no number
+ * over another.
  */
 export function barTicks(
   [start, end]: readonly [number, number],
@@ -102,6 +137,7 @@ export function barTicks(
   }
   const perQuarter = width / span;
   const sections = sectionsOf(signature, changes);
+  const firsts = firstsNamed(sections, perQuarter);
   const ticks: RulerTick[] = [];
   sections.forEach((section, index) => {
     const until = sections[index + 1]?.at ?? Number.POSITIVE_INFINITY;
@@ -125,9 +161,12 @@ export function barTicks(
       count += 1
     ) {
       const value = section.at + count * minor || 0;
+      const named =
+        count === 0
+          ? firsts[index]
+          : count % every === 0 && (until - value) * perQuarter >= NUMBER_ROOM;
       ticks.push({
-        label:
-          count % every === 0 ? labelIn(section, sections, value, major) : null,
+        label: named ? labelIn(section, sections, value, major) : null,
         value,
       });
     }
