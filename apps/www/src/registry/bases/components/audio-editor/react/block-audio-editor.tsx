@@ -4512,7 +4512,28 @@ function Picture({
   const marks = useSyncExternalStore(guides.subscribe, guides.get, guides.get);
   const edit = useCallback<
     NonNullable<ComponentProps<typeof Waveform>["onEdit"]>
-  >((next, details) => ask(next, details.source), [ask]);
+  >(
+    (next, details) => {
+      const done = ask(next, details.source);
+      if (!done.ok) {
+        details.cancel();
+        onNotice(done.error);
+      }
+    },
+    [ask, onNotice]
+  );
+  const markAt = useCallback<
+    NonNullable<ComponentProps<typeof Waveform>["onMarkersChange"]>
+  >(
+    (next, details) => {
+      const done = mark(next, details);
+      if (!done.ok) {
+        details.cancel();
+        onNotice(done.error);
+      }
+    },
+    [mark, onNotice]
+  );
   const held = useSyncExternalStore(loop.subscribe, loop.get, loop.get);
   const move = useCallback(
     (value: readonly [number, number]) => {
@@ -4588,13 +4609,16 @@ function Picture({
   const process = useCallback(
     (name: SoundProcess) => {
       if (selection) {
-        ask(
+        const done = ask(
           { process: name, range: selection, track: null, type: "process" },
           "programmatic"
         );
+        if (!done.ok) {
+          onNotice(done.error);
+        }
       }
     },
-    [ask, selection]
+    [ask, onNotice, selection]
   );
   // The channels in one row are inked in the theme's own colours, the first over the second; the playhead is its line alone, with no thumb; the caret shows where the keys are, with no ring around the sound. The sound fills the height it is given, and half its width where nothing gives one, in every view; a line at its left, as the level ruler has one at its right, frames it zoomed in or not.
   return (
@@ -4629,7 +4653,7 @@ function Picture({
           onClipChange={copy}
           onEdit={edit}
           onGuidesChange={guides.set}
-          onMarkersChange={mark}
+          onMarkersChange={markAt}
           onRangeChange={setVisible}
           onScrub={scrub}
           onSelectionChange={onSelectionChange}
@@ -5288,7 +5312,12 @@ export default function BlockAudioEditor() {
     () =>
       sound && now && heard
         ? {
-            ask: (edit) => sound.ask(edit, "programmatic"),
+            ask: (edit) => {
+              const done = sound.ask(edit, "programmatic");
+              if (!done.ok) {
+                setNotice(done.error);
+              }
+            },
             caret: () => sound.player.time,
             commands,
             now,

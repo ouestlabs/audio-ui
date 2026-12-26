@@ -45,6 +45,7 @@ import {
   markedBy,
   markersOf,
   PLANNED_CALLS,
+  retimingOf,
   soundSource,
   stepEditOf,
   stepGuides,
@@ -631,8 +632,8 @@ export type Hearing =
 export type HearingAsked = "before" | "script" | number;
 
 export interface Sound {
-  /** Writes an edit asked by `source`, an agent or a hand, the waveform's or a process of a stretch, into the script, one step: the markers carried along in it, and the edit marked over the sound. */
-  ask: (edit: AskedEdit, source: string) => void;
+  /** Writes an edit asked by `source`, an agent or a hand, the waveform's or a process of a stretch, into the script, one step: the markers carried along in it, and the edit marked over the sound. Refused, with why, where its times are not the script's: at a moment of the sound before its edits, once an edit moved it in time. */
+  ask: (edit: AskedEdit, source: string) => ModelCallResult;
   /** Plays an edit as it is being made, until `null`: of the track edited alone. What played waits, and goes on after. */
   audition: (heard: WaveformAudition | null) => void;
   /** Whether an edit being made is heard. */
@@ -710,11 +711,11 @@ export interface Sound {
     get: () => number | null;
     subscribe: (listener: () => void) => () => void;
   };
-  /** Takes the markers as the waveform gives them, a step of the script: one put is a `mark()` step at the end, one taken away its step gone, one moved or named its step written again, or at the end where an edit comes after it. Those an edit took along are audio.js's already. */
+  /** Takes the markers as the waveform gives them, a step of the script: one put is a `mark()` step at the end, one taken away its step gone, one moved or named its step written again, or at the end where an edit comes after it. Those an edit took along are audio.js's already. Refused as an edit is, where their times are not the script's. */
   mark: (
     markers: readonly WaveformMarker[],
     details: { reason: string; source?: string }
-  ) => void;
+  ) => ModelCallResult;
   /** The markers shown: where audio.js placed the `mark()` steps at the last run, or as the waveform just gave them, till the script is made again. */
   markers: {
     get: () => readonly WaveformMarker[];
@@ -1309,6 +1310,20 @@ function runnable(script: string) {
     return script;
   }
 }
+
+/** Why an edit of the sound before its edits is not made. */
+const ELSEWHERE: ModelCallResult = {
+  error: "Leave Before to edit: the edits moved the sound",
+  ok: false,
+};
+/** Why an edit is not made where the script takes no step. */
+const UNWRITTEN: ModelCallResult = {
+  error: "The script could not take the edit",
+  ok: false,
+};
+
+/** A call that names a moment of the sound, `gate(-40, { at: 1, d: 2 })`. */
+const A_MOMENT = /\bat:/;
 
 /** A marker's number among the `mark()` steps of its chain that run, in its id. */
 const MARKER_NUMBER = /marker-(\d+)$/;
@@ -2066,6 +2081,22 @@ export function createSound({
       return done;
     }).ok;
   };
+  /** Whether what is drawn is the sound before its edits and one of them moved it in time since: a moment of the one is another of the script's. */
+  const elsewhere = () => {
+    if (hearing.kind !== "before") {
+      return false;
+    }
+    const moved = (sounds: readonly SoundStatement[]) =>
+      JSON.stringify(sounds.map(({ chain }) => retimingOf(chain.steps)));
+    return (
+      Math.abs(hearing.audio.duration - (scripted?.duration ?? 0)) > 1e-3 ||
+      moved(heardSounds(opened.get().script)) !== moved(heardSounds())
+    );
+  };
+  /** Whether an edit is of the sound as a whole, naming no moment of it. */
+  const isWhole = (edit: AskedEdit) =>
+    edit.type === "whole" ||
+    (edit.type === "calls" && !edit.calls.some((call) => A_MOMENT.test(call)));
   /** The markers of `track` as the waveform changed them, written into its sound's chain. */
   const writeMarkersOf = (
     track: string | null,
@@ -2136,11 +2167,15 @@ export function createSound({
   };
   const mark: Sound["mark"] = (next, { reason, source }) => {
     if (reason === "edit") {
-      return;
+      return { ok: true };
+    }
+    if (elsewhere()) {
+      return ELSEWHERE;
     }
     const before = shown;
     show(next);
     writeMarkers(before, next, source ?? "programmatic");
+    return { ok: true };
   };
   const recorder = createRecorder({ context });
   let takes = 0;
@@ -2254,7 +2289,7 @@ export function createSound({
     return clip;
   };
   const audition = (next: WaveformAudition | null) => {
-    if (!next) {
+    if (!next || elsewhere()) {
       draft.stop();
       letGo();
     } else if (auditions) {
@@ -2287,15 +2322,18 @@ export function createSound({
   };
   return {
     ask: (next, source) => {
+      if (elsewhere() && !isWhole(next)) {
+        return ELSEWHERE;
+      }
       const before = heardNow();
       if (next.type === "cue") {
         cues.cue(next, source);
       } else if (next.type === "insert") {
         insertFile(next, source).catch(() => undefined);
-        return;
+        return { ok: true };
       } else if (next.type === "move" && next.into !== undefined) {
         if (!carry(next, source)) {
-          return;
+          return UNWRITTEN;
         }
       } else {
         const made: MadeEdit =
@@ -2307,10 +2345,11 @@ export function createSound({
               }
             : next;
         if (!write(next, made, source)) {
-          return;
+          return UNWRITTEN;
         }
       }
       guides.mark(next, source, before);
+      return { ok: true };
     },
     audition,
     auditionBy: (on) => {
@@ -2350,7 +2389,10 @@ export function createSound({
       return { audio, gain };
     },
     copied: (next) => {
-      const copy = next ? clipOf(next, scriptOf(next.track)) : "";
+      const from = elsewhere()
+        ? runnable(opened.get().script)
+        : scriptOf(next?.track ?? null);
+      const copy = next ? clipOf(next, from) : "";
       // The files it opens go with it, for a paste into another sound.
       const files = Object.fromEntries(
         Object.entries(sources).filter(([file]) =>

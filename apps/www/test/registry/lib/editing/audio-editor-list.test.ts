@@ -359,7 +359,9 @@ describe("the list, as an agent drives it", () => {
   const make = (now: EditedSound | null = whole) => {
     const asked: { edit: CallEdit; source: string }[] = [];
     const model = createEditListModel({
-      ask: (made, source) => asked.push({ edit: made, source }),
+      ask: (made, source) => {
+        asked.push({ edit: made, source });
+      },
       sound: () => now,
     });
     const agent = createModelAgent({ allow: () => true });

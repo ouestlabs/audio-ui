@@ -13,7 +13,12 @@ import {
   type SoundStep,
   type SoundValue,
 } from "@/engine/sound";
-import type { Model, ModelChange, Source } from "@/models/model";
+import type {
+  Model,
+  ModelCallResult,
+  ModelChange,
+  Source,
+} from "@/models/model";
 import { createParameter } from "@/models/parameter";
 import type { WaveformClip } from "@/registry/primitives/waveform/clip";
 import {
@@ -951,6 +956,17 @@ const MOVING = new Set([
   "stretch",
   "write",
 ]);
+
+/** The calls among `steps` that put a moment of the sound at another time, those that run: what follows them, or what they reach. A take written over it moves nothing. */
+export const retimingOf = (steps: readonly SoundStep[]) =>
+  steps.flatMap(({ call, on }) =>
+    on &&
+    (call.name === "warp" ||
+      call.name === "reverse" ||
+      (MOVING.has(call.name) && call.name !== "write"))
+      ? [call]
+      : []
+  );
 
 /** The cues found in a sound, each one moved where a warp of the steps put it: a stretched sound may not be found there again. A step that moves the sound leaves those found alone. */
 export function cuesWarped(
@@ -2307,7 +2323,9 @@ export function createEditListModel({
   ask,
   sound,
 }: {
-  ask: (edit: CallEdit, source: string) => void;
+  /** Makes the edit: what it refuses, if it says so, is what the agent hears. */
+  // biome-ignore lint/suspicious/noConfusingVoidType: a host may say nothing
+  ask: (edit: CallEdit, source: string) => ModelCallResult | void;
   /** The sound as it is now; `null` while there is none. */
   sound: () => EditedSound | null;
 }): Model {
@@ -2347,8 +2365,7 @@ export function createEditListModel({
           ok: false,
         };
       }
-      ask(recipeEditOf(recipe, now), source);
-      return { ok: true };
+      return ask(recipeEditOf(recipe, now), source) ?? { ok: true };
     }
     const asked = action === "edit" ? readListedCall(String(what)) : null;
     if (!asked) {
@@ -2361,8 +2378,9 @@ export function createEditListModel({
     if (asked.edit.learns && !now.selection) {
       return { error: `Select ${asked.edit.learns} first.`, ok: false };
     }
-    ask(listedEditOf(asked.edit, asked.values, now), source);
-    return { ok: true };
+    return (
+      ask(listedEditOf(asked.edit, asked.values, now), source) ?? { ok: true }
+    );
   };
   return {
     agent: { actions: ["edit", "recipe"], call, component: "edit-list", read },

@@ -244,6 +244,11 @@
         "summary": "The gain line the steps draw: the points of the last step that runs, while it is a gain written as a line; a line has all its points, and the next edit made over it takes it in."
       },
       {
+        "kind": "const",
+        "name": "retimingOf",
+        "summary": "The calls among `steps` that put a moment of the sound at another time, those that run: what follows them, or what they reach."
+      },
+      {
         "kind": "function",
         "name": "cuesWarped",
         "summary": "The cues found in a sound, each one moved where a warp of the steps put it: a stretched sound may not be found there again."
