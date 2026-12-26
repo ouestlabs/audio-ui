@@ -409,6 +409,100 @@ describe("a sound to edit, as audio.js makes it from its script", () => {
     sound.dispose();
   });
 
+  it("writes no edit at a moment of the sound before its edits once one moved it, which would be another of the script's", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    sound.ask(deleted, "pointer");
+    await sound.run();
+    const text = sound.document.text();
+    await sound.compare();
+    const late = { range: [1.5, 1.7], track: null } as const;
+    for (const made of [
+      sound.ask({ ...late, ranges: [[1.5, 1.7]], type: "remove" }, "pointer"),
+      sound.ask({ ...late, process: "declick", type: "process" }, "pointer"),
+      sound.ask(
+        {
+          calls: ["reverse({ at: 1.5, d: 0.2 })"],
+          label: "Reversed",
+          ...late,
+          track: null,
+          type: "calls",
+        },
+        "agent"
+      ),
+      sound.mark([{ id: "new", label: "Here", time: 1.5 }], { reason: "drag" }),
+    ]) {
+      expect(made).toEqual({
+        error: "Leave Before to edit: the edits moved the sound",
+        ok: false,
+      });
+    }
+    expect(sound.document.text()).toBe(text);
+    // What is copied is of the sound drawn.
+    const clip = { ranges: [[1.5, 1.7]] as const, track: null };
+    sound.copied(clip);
+    // One of the whole sound names no moment.
+    expect(
+      sound.ask(
+        {
+          calls: ["highpass(80)"],
+          label: "Highpass",
+          range: [0, 2],
+          track: null,
+          type: "calls",
+        },
+        "agent"
+      ).ok
+    ).toBe(true);
+    // And back after its edits, each is made.
+    await sound.run();
+    sound.ask(
+      { at: [0], clip, range: [0, 0], track: null, type: "paste" },
+      "pointer"
+    );
+    expect(sound.document.text()).toContain(
+      "audio('a.wav').crop({ at: 1.5, d: 0.2 })"
+    );
+    expect(
+      sound.ask(
+        { db: -3, range: [0.5, 0.7], track: null, type: "gain" },
+        "pointer"
+      ).ok
+    ).toBe(true);
+    sound.dispose();
+  });
+
+  it("writes an edit of the sound before its edits where none moved it, its times the script's", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    sound.ask({ db: -6, range: [0, 2], track: null, type: "gain" }, "pointer");
+    await sound.run();
+    await sound.compare();
+    expect(sound.ask(deleted, "pointer")).toEqual({ ok: true });
+    expect((await sound.run())?.duration).toBeCloseTo(1, 2);
+    sound.dispose();
+  });
+
+  it("writes no edit where one moved the sound within its length", async () => {
+    const sound = soundOf();
+    await sound.ready;
+    sound.ask(
+      {
+        calls: ["reverse()"],
+        label: "Reversed",
+        range: [0, 2],
+        track: null,
+        type: "calls",
+      },
+      "pointer"
+    );
+    const made = await sound.run();
+    expect(made?.duration).toBe(2);
+    await sound.compare();
+    expect(sound.ask(deleted, "pointer").ok).toBe(false);
+    sound.dispose();
+  });
+
   it("plays the script again where it is asked as the sound before its edits is still being made", async () => {
     const sound = soundOf();
     await sound.ready;
