@@ -2348,7 +2348,8 @@ function CodePanel({
           holder.current = { editor, kind: "editor" };
           // Shown first: what is hidden takes no keys.
           flushSync(() => setTyping(true));
-          if (at !== null) {
+          // In a window left meanwhile, on the way back to it.
+          if (at !== null && parent.ownerDocument.hasFocus()) {
             editor.focus(at);
           }
         })
@@ -2410,18 +2411,29 @@ function CodePanel({
   const keys = useCallback(
     (event: FocusEvent<HTMLPreElement>) => {
       const { current } = holder;
+      if (event.target !== event.currentTarget) {
+        return;
+      }
+      if (current.kind === "editor") {
+        // Back in a window left while CodeMirror loaded.
+        current.editor.focus();
+        return;
+      }
       // A press has asked for its own place.
-      const asked = current.kind === "loading" && current.caret !== null;
-      if (event.target === event.currentTarget && !asked) {
+      if (current.kind === "text" || current.caret === null) {
         reach(0);
       }
     },
     [reach]
   );
   const leave = useCallback((event: FocusEvent<HTMLPreElement>) => {
+    const { currentTarget, target } = event;
+    // A window left keeps its keys where they are, for when it is back.
+    const away = currentTarget.ownerDocument.activeElement === currentTarget;
     if (
-      event.target === event.currentTarget &&
-      holder.current.kind === "loading"
+      target === currentTarget &&
+      holder.current.kind === "loading" &&
+      !away
     ) {
       holder.current = { caret: null, kind: "loading" };
     }
