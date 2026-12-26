@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import type {
   ArrangementData,
@@ -26,6 +26,12 @@ export interface OpenedProject {
   /** What the reader is told once it shows: what it lacks, as it was opened. */
   notice?: string;
 }
+
+/** Opens the project `read` brings in the place of the one shown, `name` said while it is read. */
+export type OpenProject = (
+  name: string,
+  read: () => Promise<OpenedProject>
+) => void;
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -55,13 +61,17 @@ export function useProjectFolder({
   session,
   volume,
 }: {
-  onOpen: (opened: OpenedProject) => void;
+  onOpen: OpenProject;
   /** The folder the project was opened from or last saved to. */
   openedIn: FileSystemDirectoryHandle | null;
   session: ArrangementSession;
   volume: Parameter;
 }) {
   const [folder, setFolder] = useState(openedIn);
+  // The folder of the project shown is the one remembered: a save that ends once another project took its place changes nothing.
+  useEffect(() => {
+    rememberFolder(folder);
+  }, [folder]);
   const writeTo = useCallback(
     async (target: FileSystemDirectoryHandle) => {
       try {
@@ -76,7 +86,6 @@ export function useProjectFolder({
           (source) => session.sources.samples(source.id),
           session.editor.namedSamples
         );
-        await rememberFolder(target);
         setFolder(target);
         toast(`Saved to ${target.name}.`);
       } catch (error) {
@@ -101,19 +110,16 @@ export function useProjectFolder({
     if (!(picked && context)) {
       return;
     }
-    try {
+    onOpen(picked.name, async () => {
       const opened = await openFolder(picked, context);
-      await rememberFolder(picked);
-      onOpen({
+      return {
         folder: picked,
         initial: opened.data,
         mainVolume: opened.mainVolume,
         names: opened.names,
         notice: noticeOf(opened),
-      });
-    } catch (error) {
-      toast(`${picked.name} could not be opened: ${message(error)}`);
-    }
+      };
+    });
   }, [onOpen]);
   return { folder, open, save, saveAs };
 }
