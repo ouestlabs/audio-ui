@@ -1,5 +1,11 @@
 # @audio-ui/cli
 
+## 0.4.1
+
+### Patch Changes
+
+- 754623d: The CLI writes the library's name as Audio UI in its help, its README and the style sheet it creates.
+
 ## 0.4.0
 
 ### Minor Changes
