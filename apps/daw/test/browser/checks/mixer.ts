@@ -452,7 +452,7 @@ export const checks: Checks = {
       await headerReaches("3 Audio", 0.25);
       await headerReaches("4 Audio", 0.01, true);
       await page
-        .getByTestId("arrangement")
+        .locator("#arrangement")
         .getByRole("button", { name: "Mute 3 Audio" })
         .click();
       await headerReaches("3 Audio", 0.05, true);

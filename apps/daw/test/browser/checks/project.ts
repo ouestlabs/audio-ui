@@ -153,7 +153,7 @@ export const checks: Checks = {
       await page
         .locator("[data-slot=timeline-clip-header]", { hasText: "Kick" })
         .waitFor();
-      await page.keyboard.press("Meta+KeyS");
+      await page.keyboard.press("ControlOrMeta+KeyS");
       await page.getByText("Saved to Song.").waitFor({ timeout: 15_000 });
       const folder = await page.evaluate(async () => {
         const song = await (
@@ -190,7 +190,7 @@ export const checks: Checks = {
             ...document.querySelectorAll("[data-slot=timeline-clip-header]"),
           ].some((header) => header.textContent?.includes("Kick"))
       );
-      await page.keyboard.press("Meta+KeyO");
+      await page.keyboard.press("ControlOrMeta+KeyO");
       await page
         .locator("[data-slot=timeline-clip-header]", { hasText: "Kick" })
         .waitFor({

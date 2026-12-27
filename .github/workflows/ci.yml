@@ -124,3 +124,41 @@ jobs:
       - name: Vue, Svelte, React and Next.js apps
         working-directory: packages/cli
         run: bun run test:consumers
+
+  # The DAW's rules (docs/daw-spec) end to end: the app built, driven in Chrome
+  # with the mouse and the keyboard, its sound recorded. Not required: it plays
+  # in real time, on a machine others share.
+  daw:
+    name: DAW in Chrome (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v6
+
+      - name: Setup bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build daw
+        working-directory: apps/daw
+        run: bun run build
+
+      - name: Drive it
+        working-directory: apps/daw
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          DAW_URL: http://localhost:4173/
+          SHARD: ${{ matrix.shard }}
+        run: |
+          bun run preview --port 4173 &
+          curl --silent --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused "$DAW_URL"
+          bun run test:browser

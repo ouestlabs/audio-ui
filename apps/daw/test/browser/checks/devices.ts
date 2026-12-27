@@ -530,7 +530,7 @@ export const checks: Checks = {
       const page = await open(browser);
       await showDevices(page, "3 Audio");
       const add = page
-        .getByTestId("panel")
+        .getByRole("tabpanel", { name: "Devices" })
         .getByRole("button", { exact: true, name: "Rack" });
       await page
         .getByText("Drag a device from the library here, or start with a rack.")
@@ -593,12 +593,15 @@ export const checks: Checks = {
       // The macro at 0 puts the gain at the bottom of its travel, 35 dB down, and at 1 at its top.
       await page.getByRole("button", { exact: true, name: "Play" }).click();
       const sounds = async (key: string, db: number, under: boolean) => {
-        await page.getByRole("tab", { name: "Devices" }).click();
         await rack.getByRole("slider", { name: "Macro 1" }).press(key);
         await page.getByRole("tab", { name: "Mixer" }).click();
         await mainReaches(page, db, under);
       };
       await sounds("End", -20, false);
+      // The rack comes back with its macros folded once the mixer took its place.
+      await rack.waitFor({ state: "detached" });
+      await page.getByRole("tab", { name: "Devices" }).click();
+      await rack.getByRole("button", { exact: true, name: "Macros" }).click();
       await sounds("Home", -35, true);
     },
 

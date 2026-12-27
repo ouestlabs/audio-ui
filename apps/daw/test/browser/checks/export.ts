@@ -26,7 +26,7 @@ export const checks: Checks = {
           ?.getBoundingClientRect();
         return lane && stretch ? stretch.width / lane.width : 0;
       });
-      await page.keyboard.press("Meta+Shift+KeyR");
+      await page.keyboard.press("ControlOrMeta+Shift+KeyR");
       const downloaded = page.waitForEvent("download", { timeout: 60_000 });
       await page
         .locator('[data-slot="dialog-footer"] button', { hasText: "Export" })
@@ -64,7 +64,7 @@ export const checks: Checks = {
       page.on("download", () => {
         downloads += 1;
       });
-      await page.keyboard.press("Meta+Shift+KeyR");
+      await page.keyboard.press("ControlOrMeta+Shift+KeyR");
       await page
         .locator('[data-slot="dialog-footer"] button', { hasText: "Export" })
         .click();
@@ -84,7 +84,7 @@ export const checks: Checks = {
       page.on("download", () => {
         downloads += 1;
       });
-      await page.keyboard.press("Meta+Shift+KeyR");
+      await page.keyboard.press("ControlOrMeta+Shift+KeyR");
       // An MP3 is the longest to encode.
       await page.getByRole("combobox", { name: "Format" }).click();
       await page.getByRole("option", { name: "MP3" }).click();
@@ -119,21 +119,21 @@ export const checks: Checks = {
     browser
   ) => {
     const page = await open(browser);
-    await page.keyboard.press("Meta+Shift+KeyR");
+    await page.keyboard.press("ControlOrMeta+Shift+KeyR");
     await page
       .locator('[data-slot="dialog-footer"] button', { hasText: "Export" })
       .click();
     await page.getByText("Exporting…").first().waitFor();
     const dialog = page.getByRole("dialog", { name: "Export" });
     await dialog.waitFor({ state: "detached" });
-    await page.keyboard.press("Meta+Shift+KeyR");
+    await page.keyboard.press("ControlOrMeta+Shift+KeyR");
     await page.waitForTimeout(500);
     assert((await dialog.count()) === 0, "its dialog stays closed");
     await page
       .locator("[data-sonner-toast] button", { hasText: "Cancel" })
       .click();
     await page.getByText("Export canceled.").waitFor();
-    await page.keyboard.press("Meta+Shift+KeyR");
+    await page.keyboard.press("ControlOrMeta+Shift+KeyR");
     await dialog.waitFor();
   },
 
@@ -144,7 +144,7 @@ export const checks: Checks = {
       await page
         .locator("[data-slot=timeline-clip-header]", { hasText: "Chord" })
         .waitFor();
-      await page.keyboard.press("Meta+Shift+KeyR");
+      await page.keyboard.press("ControlOrMeta+Shift+KeyR");
       await page.getByRole("combobox", { name: "Bit depth" }).click();
       await page.getByRole("option", { name: "16-bit" }).click();
       await page.getByRole("combobox", { name: "Normalize" }).click();
