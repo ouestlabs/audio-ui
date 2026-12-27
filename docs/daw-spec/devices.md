@@ -25,7 +25,7 @@ A device switched off passes its input unchanged to the frame, and keeps the lat
 Test: apps/www/test/registry/lib/devices/latency.test.ts (the latency); none yet for the switch (#999)
 
 ### DEV-006 Folding
-The fold button of a device's title bar folds it to a narrow strip, and so does a press on the title bar outside its buttons: a drag of it moves the device instead. A click anywhere on the strip, outside its buttons, unfolds it; a drag of the strip moves the device and leaves it folded. The on square stays where it is, with the same shape. The strip has that square at the top, the device's name down it, and its arrow at the bottom. The fold button is the title bar's one button and the device's stop for the keyboard: Left and Right move the device, Delete removes it, and a right-click offers the same.
+The fold button of a device's title bar folds it to a narrow strip, and so does a press on the title bar outside its buttons: a drag of it moves the device instead. A click anywhere on the strip, outside its buttons, unfolds it; a drag of the strip moves the device and leaves it folded. The on square stays where it is, with the same shape. The strip has that square at the top, the device's name down it, and its arrow at the bottom. The fold button ends the title bar, after the button of its window (DEV-016), and is the device's stop for the keyboard: Left and Right move the device, Delete removes it, and a right-click offers the same.
 Test: apps/daw/test/browser/run.ts "DEV-006"
 
 ### DEV-007 No gap in the sound
@@ -60,3 +60,8 @@ Test: apps/www/src/registry/lib/models/chain/chain.test.ts "adds a device into a
 ### DEV-015 Zones
 Each chain of an instrument rack plays a zone: a range of keys and a range of velocities, both ends in. A note plays the chains whose zone holds both its pitch and its velocity: chains split across the keyboard, or soft and hard layers. A new chain plays every key and every velocity. The rack's Zones switch shows each chain's two ranges, the keys by their names and the velocities from 0 to 127; a drag of one is one step of undo.
 Test: apps/www/src/registry/lib/models/chain/chain.test.ts "puts a pad's sound on, moves a pad and keeps a zone in range"; apps/daw/test/browser/run.ts "DEV-015"
+
+### DEV-016 A device's window
+A device of a track, a rack with all it holds included, goes in its own window over the workstation, from a button of its title bar or a right-click: it stays in sight beside the clip, the mixer or the panel folded, while its track is the one shown. Its strip keeps its place in the chain, and a press on it, or on the window's button, puts the device back. The window is moved by the device's title bar, or by the arrow keys on that button, and the one pressed last is over the others. The windows and their places are kept with the view, past a reload; another project opens with none.
+No device is ever cut off, squashed or scrolled up and down. One the panel is too short for shows as its strip, and a press opens it whole in its window; the panel tall enough again, it is back in the chain. A rack that a device just added makes too tall goes in its window at once. A window stays inside the page however it is resized, and a page smaller than the device draws it smaller, down to 60 % across: a rack wider than that slides sideways, as a chain does. A choice of this workstation: the reference docks its own devices and floats only plugins.
+Test: apps/www/test/registry/shared/audio-ui/device-chain.test.tsx "windows"; apps/daw/test/browser/run.ts "DEV-016"

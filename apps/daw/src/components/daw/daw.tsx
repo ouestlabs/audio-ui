@@ -15,10 +15,17 @@ import {
 import { toast } from "sonner";
 import { Arrangement, headerWidth } from "@/components/audio-ui/arrangement";
 import { Mixer } from "@/components/audio-ui/mixer";
-import { TrackChain } from "@/components/audio-ui/track-chain";
+import {
+  type DeviceWindows,
+  TrackChain,
+} from "@/components/audio-ui/track-chain";
 import { EngineLine, useEngineStatus } from "@/components/daw/engine-line";
 import { LibraryPanel } from "@/components/daw/library-panel";
-import { PanelBar, type PanelView } from "@/components/daw/panel-strip";
+import {
+  PanelBar,
+  PanelTabs,
+  type PanelView,
+} from "@/components/daw/panel-strip";
 import { TopBar } from "@/components/daw/top-bar";
 import { Toaster } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
@@ -63,7 +70,7 @@ import { pageAgent } from "@/lib/models/agent";
 import { createPlayed } from "@/lib/models/automation/played";
 import { createDeviceChains, type DeviceChains } from "@/lib/models/chain";
 import { DRUM_RACK_DEVICE, RACK_DEVICE } from "@/lib/models/chain/rack";
-import { createParameter } from "@/lib/models/parameter";
+import { type ChangeOrigin, createParameter } from "@/lib/models/parameter";
 import { createLevels, type Levels } from "@/lib/models/signal/levels";
 import {
   type AudioSource,
@@ -75,6 +82,7 @@ import { MAIN_TRACK, type Tracks } from "@/lib/models/tracks";
 import { positionSourceOf } from "@/lib/models/transport";
 import { bindMonitor, createDeviceNotes, noteInputOf } from "@/lib/note-input";
 import { bindInputMonitor, createMicInput } from "@/lib/record-input";
+import { cn } from "@/lib/utils";
 import { webAudio } from "@/lib/web-audio";
 import { DropOverlay } from "./drop-overlay";
 import { ExportDialog } from "./export-dialog";
@@ -146,12 +154,52 @@ const MONITOR_INPUT: ParameterDescriptor = {
 /** Below this share of the height, a panel opened is given its first height again. */
 const OPEN_SHARE = 25;
 
-const PANEL_VIEWS: readonly PanelView[] = ["devices", "mixer"];
+const PANEL_VIEWS: readonly PanelView[] = ["clip", "devices", "mixer"];
+
+/** The least height of the panel on each view, its bar included: the devices' holds the tallest device whole, so none is cut off. */
+const LEAST: Record<PanelView, ResizableSize> = {
+  clip: "10rem",
+  devices: "26.25rem",
+  mixer: "10rem",
+};
+
+/** A page too short for a whole device and the tracks over it: the devices' least is the others', and those that do not fit open in their own window. */
+const SHORT = "(max-height: 42rem)";
+const isShort = () => window.matchMedia(SHORT).matches;
+function watchShort(listener: () => void) {
+  const query = window.matchMedia(SHORT);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
+
+/** Gives the keys to the panel's bar, once it is drawn. */
+function focusPanelBar() {
+  requestAnimationFrame(() =>
+    document
+      .getElementById("panel")
+      ?.querySelector<HTMLElement>("button[aria-expanded]")
+      ?.focus({ preventScroll: true })
+  );
+}
+
+/** The clip view laid in the panel's grid: its own bar beside the tabs, what it shows under both. */
+const CLIP_IN_PANEL =
+  "contents *:data-clip-view:contents [&>[data-clip-view]>:first-child]:col-start-1 [&>[data-clip-view]>:first-child]:row-start-1 [&>[data-clip-view]>:first-child]:h-auto [&>[data-clip-view]>:first-child]:min-w-0 [&>[data-clip-view]>:first-child]:border-border [&>[data-clip-view]>:first-child]:border-b [&>[data-clip-view]>:last-child]:col-span-2 [&>[data-clip-view]>:last-child]:row-start-2";
 
 const NONE: readonly ProjectSample[] = [];
+const NO_WINDOWS: DeviceWindows = {};
 const NO_NAMES: readonly SavedName[] = [];
 
 const BY_KEYBOARD = { source: "keyboard" } as const;
+const BY_POINTER = { source: "pointer" } as const;
+
+/** What the panel's bar says it shows. */
+function titleOf(view: PanelView, track: string | undefined) {
+  if (view === "devices") {
+    return track;
+  }
+  return view === "clip" ? "Clip" : "Mixer";
+}
 
 /** Cmd+L (KEY-004): the loop over the stretch selected, or around the clips selected, on; with neither, the loop switched on or off where it is. */
 function loopSelection({ selected, sequence, transport }: ArrangementSession) {
@@ -172,13 +220,6 @@ function loopSelection({ selected, sequence, transport }: ArrangementSession) {
   return loop.on
     ? transport.loop(false, undefined, BY_KEYBOARD)
     : transport.loop(loop.start, loop.end, BY_KEYBOARD);
-}
-
-/** Cmd+Option+3 (KEY-023): the clip view shown or hidden. */
-function toggleClipView({ clipView }: ArrangementSession) {
-  return clipView.get().open
-    ? clipView.close(BY_KEYBOARD)
-    : clipView.open(undefined, BY_KEYBOARD);
 }
 
 /** What an export renders, said (EXP-002): the stretch selected, or the song. */
@@ -719,10 +760,69 @@ export function Daw({
 
   const [libraryOpen, setLibraryOpen] = useSavedState("libraryOpen", true);
   const librarySearch = useRef<HTMLInputElement>(null);
-  const [shown, setShown] = useSavedState("panelView", "devices", (view) =>
-    PANEL_VIEWS.includes(view)
+  const { clipView } = session;
+  const [keptView, setKeptView] = useSavedState(
+    "panelView",
+    "devices",
+    (view) => PANEL_VIEWS.includes(view)
   );
-  const [folded, setFolded] = useSavedState("panelFolded", false);
+  const [keptFolded, setKeptFolded] = useSavedState("panelFolded", false);
+  // The session says whether the clip view is open: open, it is the panel's view; closed, a panel left on it is folded.
+  const clipOpen = useSyncExternalStore(
+    clipView.subscribe,
+    () => clipView.get().open,
+    () => clipView.get().open
+  );
+  const shown = clipOpen ? "clip" : keptView;
+  const folded = !clipOpen && (keptFolded || keptView === "clip");
+  // However it was opened, by a clip, a key or the page's agent, the panel stays on it once it closes.
+  useEffect(
+    () =>
+      clipView.subscribe((change) => {
+        if (change.type !== "commit") {
+          return;
+        }
+        if (clipView.get().open) {
+          setKeptView("clip");
+          setKeptFolded(false);
+        } else if (change.reason === "toggle") {
+          focusPanelBar();
+        }
+      }),
+    [clipView, setKeptFolded, setKeptView]
+  );
+  const showView = useCallback(
+    (view: PanelView, origin: ChangeOrigin = BY_POINTER) => {
+      if (view === "clip") {
+        clipView.open(undefined, origin);
+        return;
+      }
+      setKeptView(view);
+      setKeptFolded(false);
+      clipView.close(origin);
+    },
+    [clipView, setKeptFolded, setKeptView]
+  );
+  const foldPanel = useCallback(
+    (fold: boolean, origin: ChangeOrigin = BY_POINTER) => {
+      if (!fold) {
+        showView(shown, origin);
+        return;
+      }
+      setKeptFolded(true);
+      clipView.close(origin);
+    },
+    [clipView, setKeptFolded, showView, shown]
+  );
+  const [windows, setWindows] = useSavedState("deviceWindows", NO_WINDOWS);
+  // A device in its own window stays there whatever the panel shows, folded too.
+  const anyWindow = () =>
+    chained !== undefined &&
+    chains.devices(chained.id).some((device) => device.id in windows);
+  const windowed = useSyncExternalStore(chains.subscribe, anyWindow, anyWindow);
+  const short = useSyncExternalStore(watchShort, isShort, () => false);
+  // Where the arrangement draws the clip view.
+  const [clipHost, setClipHost] = useState<HTMLDivElement | null>(null);
   // Folded, the panel is no taller than its bar; unfolded, as tall as it was.
   const [panels] = useState(createResizableController);
   // Read once: a size given anew while the line is dragged would restart the drag.
@@ -742,19 +842,38 @@ export function Daw({
       }
     }
   }, [folded, panels]);
-  // Dragged down to its bar, it is folded; dragged up from it, unfolded.
+  // Dragged down to its bar, it is folded; dragged up from it, unfolded. A page resized, or a view with another least, changes neither.
   const followFold = useCallback(
-    () => setFolded(panels.isCollapsed("panel")),
-    [panels, setFolded]
+    (_layout: number[], { reason }: { reason: string }) => {
+      const collapsed = panels.isCollapsed("panel");
+      if (collapsed === folded) {
+        return;
+      }
+      if (reason !== "resize") {
+        foldPanel(collapsed);
+      } else if (folded) {
+        panels.collapse("panel");
+      } else {
+        panels.expand("panel");
+      }
+    },
+    [foldPanel, folded, panels]
   );
   const pickView = useCallback(
     (view: unknown) => {
       if (PANEL_VIEWS.includes(view as PanelView)) {
-        setShown(view as PanelView);
-        setFolded(false);
+        showView(view as PanelView);
       }
     },
-    [setFolded, setShown]
+    [showView]
+  );
+  // The bar pressed is another once the panel is folded or opened: the keys go to it.
+  const pressBar = useCallback(
+    (fold: boolean) => {
+      foldPanel(fold);
+      focusPanelBar();
+    },
+    [foldPanel]
   );
   // A channel's name in the mixer shows its track's devices.
   const showDevices = useCallback(
@@ -773,28 +892,20 @@ export function Daw({
   const togglePanel = useCallback(
     (view: PanelView) => {
       if (shown === view && !folded) {
-        setFolded(true);
+        foldPanel(true, BY_KEYBOARD);
       } else {
-        setShown(view);
-        setFolded(false);
+        showView(view, BY_KEYBOARD);
       }
     },
-    [folded, setFolded, setShown, shown]
+    [foldPanel, folded, showView, shown]
   );
   // The clip view and the devices in turn, one in place of the other (KEY-022).
-  const switchDetail = () => {
-    if (session.clipView.get().open) {
-      session.clipView.close(BY_KEYBOARD);
-      pickView("devices");
-    } else {
-      session.clipView.open(undefined, BY_KEYBOARD);
-      setFolded(true);
-    }
-  };
+  const switchDetail = () =>
+    showView(clipOpen ? "devices" : "clip", BY_KEYBOARD);
   const shortcuts = useShortcuts();
   const appCommands = {
     audioTrack: () => tracks.add(undefined, undefined, BY_KEYBOARD, "audio"),
-    clipView: () => toggleClipView(session),
+    clipView: () => togglePanel("clip"),
     detailView: switchDetail,
     deviceView: () => togglePanel("devices"),
     export: openExport,
@@ -816,7 +927,8 @@ export function Daw({
 
   return (
     <>
-      <div className="flex h-svh flex-col">
+      {/* On a layer of its own: a device's window is over all of it. */}
+      <div className="isolate flex h-svh flex-col">
         <TopBar
           commands={appCommands}
           exporting={exporting}
@@ -841,7 +953,7 @@ export function Daw({
             searchRef={librarySearch}
           />
           <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {/* The arrangement over the device view or the mixer, the line between them dragged to share the height. */}
+            {/* The arrangement over the clip, the devices or the mixer, the line between them dragged to share the height. */}
             <ResizablePanelGroup
               className="min-h-0 flex-1"
               controller={panels}
@@ -862,6 +974,7 @@ export function Daw({
                   <div className="absolute inset-0">
                     <Arrangement
                       chains={chains}
+                      clipViewIn={clipHost}
                       levelsOf={levelsOf}
                       session={session}
                       shortcuts={shortcuts.keymap}
@@ -878,52 +991,76 @@ export function Daw({
                 defaultSize={startSize}
                 id="panel"
                 maxSize="70%"
-                minSize="10rem"
+                minSize={short ? LEAST.mixer : LEAST[shown]}
                 style={UNSCROLLED}
               >
                 <Tabs
-                  className="h-full gap-0"
+                  className="@container/panel grid h-full grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] gap-0"
                   onValueChange={pickView}
                   value={shown}
                 >
-                  <PanelBar
-                    folded={folded}
-                    onFoldedChange={setFolded}
-                    title={shown === "devices" ? chained?.name : "Mixer"}
-                  />
-                  {folded ? null : (
-                    <>
-                      <TabsContent
-                        className="cn-audio-panel min-h-0 bg-muted/30"
-                        value="devices"
-                      >
-                        {chained ? (
-                          <TrackChain
-                            chains={chains}
-                            end={<AddRack chains={chains} track={chained.id} />}
-                            onNoteOff={noteOff}
-                            onNoteOn={noteOn}
-                            onPadFiles={padFiles}
-                            played={automated}
-                            tempo={tempo}
-                            track={chained.id}
-                          />
-                        ) : null}
-                      </TabsContent>
-                      <TabsContent
-                        className="cn-audio-panel min-h-0"
-                        value="mixer"
-                      >
-                        <Mixer
-                          levelsOf={levelsOf}
-                          main={volume}
-                          onShowDevices={showDevices}
-                          played={automated}
-                          tracks={tracks}
-                        />
-                      </TabsContent>
-                    </>
+                  {clipOpen ? null : (
+                    <PanelBar
+                      folded={folded}
+                      onFoldedChange={pressBar}
+                      title={titleOf(shown, chained?.name)}
+                    />
                   )}
+                  <div
+                    className="col-start-2 row-start-1 flex items-center px-1 data-open:border-b"
+                    data-open={folded ? undefined : ""}
+                  >
+                    <PanelTabs
+                      onPress={folded ? showView : undefined}
+                      tight={clipOpen}
+                    />
+                  </div>
+                  {folded && !windowed ? null : (
+                    <TabsContent
+                      className={cn(
+                        "cn-audio-panel col-span-2 min-h-0 bg-muted/30",
+                        folded && "hidden"
+                      )}
+                      keepMounted={windowed}
+                      value="devices"
+                    >
+                      {chained ? (
+                        <TrackChain
+                          chains={chains}
+                          end={<AddRack chains={chains} track={chained.id} />}
+                          onNoteOff={noteOff}
+                          onNoteOn={noteOn}
+                          onPadFiles={padFiles}
+                          onWindowsChange={setWindows}
+                          played={automated}
+                          tempo={tempo}
+                          track={chained.id}
+                          windows={windows}
+                        />
+                      ) : null}
+                    </TabsContent>
+                  )}
+                  {folded ? null : (
+                    <TabsContent
+                      className="cn-audio-panel col-span-2 min-h-0"
+                      value="mixer"
+                    >
+                      <Mixer
+                        levelsOf={levelsOf}
+                        main={volume}
+                        onShowDevices={showDevices}
+                        played={automated}
+                        tracks={tracks}
+                      />
+                    </TabsContent>
+                  )}
+                  {/* Always there: a clip opened gives its notes the keys at once. */}
+                  <TabsContent
+                    className={clipOpen ? CLIP_IN_PANEL : "hidden"}
+                    keepMounted
+                    ref={setClipHost}
+                    value="clip"
+                  />
                 </Tabs>
               </ResizablePanel>
             </ResizablePanelGroup>

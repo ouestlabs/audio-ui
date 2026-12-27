@@ -310,7 +310,7 @@ export const checks: Checks = {
         );
         const view = page.locator("[data-clip-view]");
         if ((await view.getAttribute("data-open")) === null) {
-          await page.locator('[data-clip-view-action="toggle"]').click();
+          await page.getByRole("tab", { name: "Clip" }).click();
         }
         return view;
       };
@@ -353,7 +353,7 @@ export const checks: Checks = {
       await page.mouse.click(clip.x + Math.min(20, clip.width / 2), clip.y + 6);
       const view = page.locator("[data-clip-view]");
       if ((await view.getAttribute("data-open")) === null) {
-        await page.locator('[data-clip-view-action="toggle"]').click();
+        await page.getByRole("tab", { name: "Clip" }).click();
       }
       const pitches = () =>
         view
@@ -406,7 +406,7 @@ export const checks: Checks = {
       await page.mouse.click(box.x + 12, box.y + 6);
       const view = page.locator("[data-clip-view]");
       if ((await view.getAttribute("data-open")) === null) {
-        await page.locator('[data-clip-view-action="toggle"]').click();
+        await page.getByRole("tab", { name: "Clip" }).click();
       }
       const keyboard = view.locator('[data-slot="piano-roll-keys"]');
       await keyboard.waitFor();

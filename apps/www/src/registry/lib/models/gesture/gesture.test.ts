@@ -446,6 +446,26 @@ describe("a hold, what turns a control", () => {
     });
   }
 
+  it("keeps a quick press that takes the focus from another control", async () => {
+    const { heard, parameter } = level();
+    const hold = createHold(parameter);
+    const stop = hold.watch();
+    const other = document.body.appendChild(document.createElement("button"));
+    other.focus();
+    const press = (type: string) =>
+      window.dispatchEvent(Object.assign(new Event(type), { pointerId: 1 }));
+    // The browser moves the focus once it is pressed; a tap is let go and clicked in the same task.
+    press("pointerdown");
+    other.blur();
+    press("pointerup");
+    hold.change(() => parameter.set(4, DRAG));
+    await next();
+    expect(parameter.get()).toBe(4);
+    expect(heard).toEqual(["drag 4", "commit 0 to 4"]);
+    stop();
+    other.remove();
+  });
+
   it("holds a control that goes on after Escape as a turn of its own", async () => {
     const { heard, turn, user } = held();
     user.down();

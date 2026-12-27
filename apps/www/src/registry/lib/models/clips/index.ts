@@ -89,7 +89,7 @@ export interface Clips {
     origin?: ChangeOrigin
   ) => ModelCallResult;
   readonly confirm?: string;
-  /** Joins clips into one a track, which plays them as they were. */
+  /** Joins clips into one a track, which plays them as they were: clips of notes into one of their notes, when `joinNotes` says how, others as its parts. */
   consolidate: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
   /** Copies clips, or what the time selection holds of them, to the clipboard. */
   copy: (clips?: Asked, origin?: ChangeOrigin) => ModelCallResult;
@@ -208,11 +208,19 @@ const keptOf = ({ color, scale, swing, swingStep }: Item): Partial<Item> =>
  * of undo, that a guard can refuse. A person's keys and an agent ask the same.
  */
 export function createClips(options: {
+  /** Makes the commits of several models one step: a history's `batch`. */
+  batch?: <T>(run: () => T) => T;
   /** Where copies go: without it, the clips are not copied, cut or pasted. */
   clipboard?: Clipboard;
   confirm?: string;
   id?: string;
   label?: string;
+  /** Makes the notes the clips of notes `parts` play one source, and gives its id (`Sources.join`), or none when one plays a sound: without it, a clip joined plays its parts. */
+  joinNotes?: (
+    parts: readonly Item[],
+    made: { lane: string; length: number; name: string },
+    origin: ChangeOrigin
+  ) => string | undefined;
   /** Where a clip loops, its kind's way too: without it, only a clip's own loop. */
   loopOf?: (clip: Item) => readonly [number, number] | undefined;
   /** Hears each edit made, once it is. */
@@ -225,7 +233,8 @@ export function createClips(options: {
   /** Whether a clip plays a sound, which alone fades and reverses: notes do neither. Without it, every clip does. */
   soundOf?: (clip: Item) => boolean;
 }): Clips {
-  const { clipboard, onEdit, places, selection, sequence } = options;
+  const { clipboard, joinNotes, onEdit, places, selection, sequence } = options;
+  const batch = options.batch ?? (<T>(run: () => T) => run());
   const { nameOf, parse } = places;
   const loopOf = options.loopOf ?? ((clip: Item) => clip.loop ?? undefined);
   const soundOf = options.soundOf ?? (() => true);
@@ -442,50 +451,60 @@ export function createClips(options: {
       return clips;
     }
     const time = timeAsked(asked);
-    const edits: Edit[] = [];
-    const joined: Stretch[] = [];
-    for (const lane of new Set(clips.found.map(({ item }) => item.lane))) {
-      const own = clips.found.filter(({ item }) => item.lane === lane);
-      const from = time?.[0] ?? Math.min(...own.map((each) => each.from));
-      const to = time?.[1] ?? Math.max(...own.map((each) => each.to));
-      // What lies between two clips joined is joined too: a track plays one clip at a time.
-      const under = sequence
-        .get()
-        .filter(
-          (item) => item.lane === lane && item.start < to && endOf(item) > from
-        )
-        .map((item) => ({
-          from: Math.max(from, item.start),
-          item,
-          to: Math.min(to, endOf(item)),
-        }));
-      const parts = under.map((each) => {
-        const piece = pieceOf(each.item, each.from, each.to);
-        return { ...piece, start: piece.start - from };
-      });
-      const [first] = under;
-      if (!first) {
-        continue;
-      }
-      joined.push(...under);
-      edits.push(
-        ...under.flatMap((each) =>
-          around(each, () => undefined, fadeOf(each.item))
-        ),
-        {
-          item: {
-            ...keptOf(first.item),
-            lane,
-            length: to - from,
-            name: first.item.name ?? "Clip",
-            parts,
-            start: from,
-          },
-          type: "add",
+    // The notes made for each track and the clips that play them are one step.
+    const result = batch(() => {
+      const edits: Edit[] = [];
+      const joined: Stretch[] = [];
+      for (const lane of new Set(clips.found.map(({ item }) => item.lane))) {
+        const own = clips.found.filter(({ item }) => item.lane === lane);
+        const from = time?.[0] ?? Math.min(...own.map((each) => each.from));
+        const to = time?.[1] ?? Math.max(...own.map((each) => each.to));
+        // What lies between two clips joined is joined too: a track plays one clip at a time.
+        const under = sequence
+          .get()
+          .filter(
+            (item) =>
+              item.lane === lane && item.start < to && endOf(item) > from
+          )
+          .map((item) => ({
+            from: Math.max(from, item.start),
+            item,
+            to: Math.min(to, endOf(item)),
+          }));
+        const parts = under.map((each) => {
+          const piece = pieceOf(each.item, each.from, each.to);
+          return { ...piece, start: piece.start - from };
+        });
+        const [first] = under;
+        if (!first) {
+          continue;
         }
-      );
-    }
-    const result = make("consolidate", edits, joined, origin);
+        joined.push(...under);
+        const name = first.item.name ?? "Clip";
+        const source = joinNotes?.(
+          parts,
+          { lane, length: to - from, name },
+          { ...origin, reason: "consolidate" }
+        );
+        edits.push(
+          ...under.flatMap((each) =>
+            around(each, () => undefined, fadeOf(each.item))
+          ),
+          {
+            item: {
+              ...keptOf(first.item),
+              lane,
+              length: to - from,
+              name,
+              ...(source === undefined ? { parts } : { source }),
+              start: from,
+            },
+            type: "add",
+          }
+        );
+      }
+      return make("consolidate", edits, joined, origin);
+    });
     if (result.ok && !time) {
       selection.selectClips(result.added, origin);
     }

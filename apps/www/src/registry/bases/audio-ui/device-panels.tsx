@@ -66,7 +66,7 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
       import("@/registry/bases/devices/compressor/panel").then(
         (m) => m.CompressorPanel
       ),
-    "w-96"
+    "w-[28rem]"
   ),
   "audioui.deesser": entry(() =>
     import("@/registry/bases/devices/deesser/panel").then((m) => m.DeesserPanel)
@@ -225,7 +225,7 @@ export const DEVICE_PANELS: Readonly<Record<string, DevicePanelEntry>> = {
       import("@/registry/bases/devices/multiband/panel").then(
         (m) => m.MultibandPanel
       ),
-    "w-96"
+    "w-[36rem]"
   ),
   "audioui.overdrive": entry(() =>
     import("@/registry/bases/devices/overdrive/panel").then(
