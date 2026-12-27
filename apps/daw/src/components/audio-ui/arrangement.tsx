@@ -48,6 +48,43 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
+import { ClipSteps, PatternMenu } from "@/components/audio-ui/clip-steps";
+import { Meter } from "@/components/audio-ui/meter";
+import { NoteRoll } from "@/components/audio-ui/note-roll";
+import { ParameterField } from "@/components/audio-ui/parameter-field";
+import { PianoRollStrip } from "@/components/audio-ui/piano-roll";
+import {
+  gridLines,
+  Timeline,
+  TimelineClip,
+  TimelineClipFade,
+  TimelineClipFadeHandle,
+  TimelineClipHandle,
+  TimelineClipHeader,
+  TimelineLane,
+  TimelineMark,
+  TimelinePlayhead,
+  TimelineRegion,
+  TimelineRegionHandle,
+  TimelineRuler,
+  TimelineScrollbar,
+  TimelineTicks,
+  TimelineTrack,
+  TimelineTrackHeader,
+  TimelineTrackResizeHandle,
+  TimelineTrackScrollbar,
+  TimelineViewport,
+} from "@/components/audio-ui/timeline";
+import {
+  Waveform,
+  WaveformRegion,
+  WaveformRegionHandle,
+} from "@/components/audio-ui/waveform";
+import {
+  type WaveformApi,
+  type WaveformMarker,
+  waveformShortcuts,
+} from "@/components/audio-ui/waveform/core";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -69,6 +106,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toggleVariants } from "@/components/ui/toggle";
+import type { ArrangementSession } from "@/lib/arrangement-session";
+import {
+  LISTED_EDITS,
+  listedEdit,
+  pressedValues,
+  valuesText,
+} from "@/lib/audio-editor";
+import {
+  CLIP_EDGE_LABELS,
+  type ClipEditor,
+  editorPropsOf,
+  placeIn,
+} from "@/lib/clip-editor";
 import {
   type ArrangementHandlers,
   createArrangementHandlers,
@@ -207,60 +257,7 @@ import {
 } from "@/lib/models/tracks";
 import type { Transport } from "@/lib/models/transport";
 import { bindTransportKeys } from "@/lib/models/transport/keys";
-import { Meter } from "@/components/audio-ui/meter";
-import { ParameterField } from "@/components/audio-ui/parameter-field";
-import { PianoRollStrip } from "@/components/audio-ui/piano-roll";
-import {
-  gridLines,
-  Timeline,
-  TimelineClip,
-  TimelineClipFade,
-  TimelineClipFadeHandle,
-  TimelineClipHandle,
-  TimelineClipHeader,
-  TimelineLane,
-  TimelineMark,
-  TimelinePlayhead,
-  TimelineRegion,
-  TimelineRegionHandle,
-  TimelineRuler,
-  TimelineScrollbar,
-  TimelineTicks,
-  TimelineTrack,
-  TimelineTrackHeader,
-  TimelineTrackResizeHandle,
-  TimelineTrackScrollbar,
-  TimelineViewport,
-} from "@/components/audio-ui/timeline";
-import {
-  Waveform,
-  WaveformRegion,
-  WaveformRegionHandle,
-} from "@/components/audio-ui/waveform";
-import {
-  ClipSteps,
-  PatternMenu,
-} from "@/components/audio-ui/clip-steps";
-import { NoteRoll } from "@/components/audio-ui/note-roll";
-import type { ArrangementSession } from "@/lib/arrangement-session";
-import {
-  LISTED_EDITS,
-  listedEdit,
-  pressedValues,
-  valuesText,
-} from "@/lib/audio-editor";
-import {
-  CLIP_EDGE_LABELS,
-  type ClipEditor,
-  editorPropsOf,
-  placeIn,
-} from "@/lib/clip-editor";
 import { cn } from "@/lib/utils";
-import {
-  type WaveformApi,
-  type WaveformMarker,
-  waveformShortcuts,
-} from "@/components/audio-ui/waveform/core";
 
 type Track = ReturnType<typeof tracksOf>[number];
 
@@ -2144,7 +2141,7 @@ export function Arrangement({
 }: {
   /** The device chains of the session's tracks: with them, a clip on a sequencer track shows its pattern's steps, a row per pad of its drum rack, and its channels are set through them. */
   chains?: DeviceChains;
-  /** The element the clip view is drawn in: under the tracks without it, nowhere while it is `null`. */
+  /** The element the clip view is drawn in: under the tracks without it, nowhere while it is `null`. It has `data-folded` while opening the clip view would take room from the tracks. */
   clipViewIn?: HTMLElement | null;
   /** Each track's levels, as its channel sends them on: no meter in the headers without it. */
   levelsOf?: (track: string) => Levels;
