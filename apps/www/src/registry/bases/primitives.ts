@@ -233,10 +233,12 @@ export const SHARED_ITEMS: Record<
   },
   "timeline-layout": {
     description:
-      "Where a timeline places what it draws, with no view: the CSS properties of a beat's width and a part's offset and length, the stretch in view, and the scroll at its edges during a drag.",
+      "Where a timeline places what it draws, with no view: the CSS properties of a beat's width and a part's offset and length, the stretch in view, the scroll at its edges during a drag, and where its ruler puts its ticks and numbers.",
     files: [
       "frame.ts",
       "timeline/layout.ts",
+      "timeline/meter.ts",
+      "timeline/ruler.ts",
       "timeline/window.ts",
       "timeline/edge-scroll.ts",
     ],
