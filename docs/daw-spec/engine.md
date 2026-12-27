@@ -11,9 +11,8 @@ Browsers keep audio asleep until the page is used: the engine starts suspended, 
 Test: none yet (#999)
 
 ### ENG-003 Interrupted
-When the system takes the audio away (another app, a call), the line says so and playback stops; the engine comes back when it can, and playback does not restart by itself.
-Status: partial: the line says so; whether playback stops is not checked (#999).
-Test: none yet (#999)
+When the system takes the audio away (another app, a call), the line says so and playback stops; the engine comes back when it can, and playback does not restart by itself. A change of output, which puts the audio to sleep an instant, stops nothing.
+Test: apps/daw/test/browser/run.ts "ENG-003"
 
 ### ENG-004 One clock
 The audio clock is the only clock of playback: the playhead, the notes and the clips all read it, never a timer of the page.
