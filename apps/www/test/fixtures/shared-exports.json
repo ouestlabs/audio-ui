@@ -193,6 +193,16 @@
     "sectionsOf",
     "tempoAt"
   ],
+  "timeline/ruler.ts": [
+    "RulerTick",
+    "TimelineSignature",
+    "barTicks",
+    "formatTime",
+    "placeOf",
+    "timeStep",
+    "timeTicks",
+    "unnumberedAt"
+  ],
   "timeline/window.ts": [
     "TimelineWindow",
     "WindowCamera",
