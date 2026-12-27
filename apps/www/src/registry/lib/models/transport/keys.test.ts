@@ -123,6 +123,28 @@ describe("the page's keys", () => {
     expect(release.defaultPrevented).toBe(true);
   });
 
+  it("takes Space from a tab the pointer picked, and leaves it to one the keys came to", () => {
+    const { ran, root } = bind();
+    const tabs = document.createElement("div");
+    tabs.setAttribute("role", "tablist");
+    const [clip, mixer] = ["Clip", "Mixer"].map((name) => {
+      const tab = document.createElement("button");
+      tab.setAttribute("role", "tab");
+      tab.textContent = name;
+      tabs.appendChild(tab);
+      return tab;
+    }) as [HTMLButtonElement, HTMLButtonElement];
+    root.appendChild(tabs);
+    document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    clip.focus();
+    press(clip, " ");
+    expect(ran).toStrictEqual(["play"]);
+    press(clip, "ArrowRight");
+    mixer.focus();
+    press(mixer, " ");
+    expect(ran).toStrictEqual(["play"]);
+  });
+
   it("keeps a Space taken until its own release, whatever key comes while it is held", () => {
     const { ran, root } = bind();
     const button = document.createElement("button");

@@ -13,6 +13,7 @@ import {
   pictureOf,
   placeOn,
   showClip,
+  started,
   times,
   waitSaved,
 } from "../helpers";
@@ -76,7 +77,7 @@ async function dropped(page: Page) {
 
 /** The song exported, its clicks and the pitch of its tone, from 0.15 to 0.45 s. */
 async function heard(page: Page) {
-  await page.keyboard.press("Meta+Shift+KeyR");
+  await page.keyboard.press("ControlOrMeta+Shift+KeyR");
   const downloaded = page.waitForEvent("download", { timeout: 120_000 });
   await page
     .locator('[data-slot="dialog-footer"] button', { hasText: "Export" })
@@ -269,6 +270,7 @@ async function longDrawn(page: Page) {
 async function playedPeak(page: Page) {
   await forgetOutput(page);
   await page.keyboard.press("Space");
+  await started(page);
   await page.waitForTimeout(2500);
   await page.keyboard.press("Space");
   const { samples } = await outputHeard(page);
@@ -281,7 +283,7 @@ async function playedPeak(page: Page) {
 
 /** The peak of the song exported as a WAV file of 24-bit samples, over its first `seconds`. */
 async function exportedPeak(page: Page, seconds: number) {
-  await page.keyboard.press("Meta+Shift+KeyR");
+  await page.keyboard.press("ControlOrMeta+Shift+KeyR");
   const downloaded = page.waitForEvent("download", { timeout: 120_000 });
   await page
     .locator('[data-slot="dialog-footer"] button', { hasText: "Export" })
@@ -365,7 +367,7 @@ export const checks: Checks = {
       await page.mouse.move(x(1.2), y, { steps: 4 });
       await page.mouse.up();
       assert((await tempo()) === "100.00", `dragged, ${await tempo()} BPM`);
-      await page.keyboard.press("Meta+KeyZ");
+      await page.keyboard.press("ControlOrMeta+KeyZ");
       assert((await tempo()) === "96.00", `undone, ${await tempo()} BPM`);
       await view.getByRole("slider", { name: "Markers" }).focus();
       await page.keyboard.press("Delete");
@@ -615,6 +617,7 @@ export const checks: Checks = {
       page.on("worker", (worker) => workers.push(worker.url()));
       await forgetOutput(page);
       await page.keyboard.press("Space");
+      await started(page);
       await page.waitForTimeout(2500);
       await page.keyboard.press("Space");
       const { samples } = await outputHeard(page);
@@ -662,6 +665,7 @@ export const checks: Checks = {
       assert(undone > 0.5, `${undone} of its clip is drawn once undone`);
       await forgetOutput(page);
       await page.keyboard.press("Space");
+      await started(page);
       await page.waitForTimeout(2500);
       await page.keyboard.press("Space");
       const played = await outputHeard(page);

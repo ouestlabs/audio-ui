@@ -9,6 +9,7 @@ import {
   laneIds,
   open,
   showClip,
+  started,
   waitSaved,
 } from "../helpers";
 
@@ -152,6 +153,7 @@ export const checks: Checks = {
         `one commit drew ${opened.most} of the ${opened.notes} parts of notes`
       );
       await page.keyboard.press("Space");
+      await started(page);
       await page.waitForTimeout(800);
       await page.keyboard.press("Space");
       await page.waitForTimeout(300);
@@ -376,7 +378,7 @@ export const checks: Checks = {
         semitones.join() === "C#4,F4",
         `up a semitone: ${semitones.join()}`
       );
-      await page.keyboard.press("Meta+KeyZ");
+      await page.keyboard.press("ControlOrMeta+KeyZ");
       await view.getByRole("button", { name: SCALE_OFF }).click();
       await page.getByRole("menuitemcheckbox", { name: "Show scale" }).click();
       // Its button closes the scale's menu again.

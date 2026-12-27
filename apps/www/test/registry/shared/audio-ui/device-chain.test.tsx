@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { useCallback, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import type { DeviceWindowPlace } from "@/registry/bases/audio-ui/elements/device-chain";
 
 mock.module("@/components/icon-placeholder", () => ({
@@ -211,5 +211,75 @@ describe("windows", () => {
     );
     view.getByRole("dialog", { name: "Delay" });
     restore();
+  });
+});
+
+describe("a device selected by its title bar", () => {
+  /** A chain of a delay, and a rack that holds a reverb, with what each chain is asked to remove. */
+  function chains() {
+    const outer = mock();
+    const inner = mock();
+    const slot = (title: string, extra?: ReactNode) => (
+      <DeviceChainSlot title={title} value={title.toLowerCase()}>
+        <div data-slot="device-header">
+          <span>{title} bar</span>
+          <DeviceChainSlotControls />
+        </div>
+        <input aria-label={`${title} name`} />
+        {extra}
+      </DeviceChainSlot>
+    );
+    const view = render(
+      <DeviceChain onRemove={outer} order={["delay", "rack"]}>
+        {slot("Delay")}
+        {slot(
+          "Rack",
+          <DeviceChain onRemove={inner} order={["reverb"]}>
+            {slot("Reverb")}
+          </DeviceChain>
+        )}
+      </DeviceChain>
+    );
+    return { inner, outer, view };
+  }
+
+  test("a click selects it and leaves it open; Delete and Backspace remove it", () => {
+    const { outer, view } = chains();
+    fireEvent.click(view.getByText("Delay bar"));
+    const slot = view.getByRole("group", { name: "Delay" });
+    expect(document.activeElement).toBe(slot);
+    view.getByRole("button", { name: "Fold Delay" });
+    fireEvent.keyDown(slot, { key: "Delete" });
+    fireEvent.keyDown(slot, { key: "Backspace" });
+    expect(outer.mock.calls).toEqual([["delay"], ["delay"]]);
+  });
+
+  test("a key held down, or pressed on a control inside, removes nothing", () => {
+    const { outer, view } = chains();
+    fireEvent.click(view.getByText("Delay bar"));
+    fireEvent.keyDown(view.getByRole("group", { name: "Delay" }), {
+      key: "Delete",
+      repeat: true,
+    });
+    fireEvent.keyDown(view.getByRole("textbox", { name: "Delay name" }), {
+      key: "Backspace",
+    });
+    expect(outer).not.toHaveBeenCalled();
+  });
+
+  test("a device of a rack goes, not the rack", () => {
+    const { inner, outer, view } = chains();
+    fireEvent.click(view.getByText("Reverb bar"));
+    const slot = view.getByRole("group", { name: "Reverb" });
+    expect(document.activeElement).toBe(slot);
+    fireEvent.keyDown(slot, { key: "Delete" });
+    expect(inner.mock.calls).toEqual([["reverb"]]);
+    expect(outer).not.toHaveBeenCalled();
+  });
+
+  test("a double-click folds it", () => {
+    const { view } = chains();
+    fireEvent.doubleClick(view.getByText("Delay bar"));
+    view.getByRole("button", { name: "Unfold Delay" });
   });
 });

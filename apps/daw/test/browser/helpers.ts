@@ -43,6 +43,14 @@ export async function open(
       contentType: "application/json",
     })
   );
+  // 48 kHz whatever the machine's output, so a sound of the checks is not resampled.
+  await page.addInitScript(() => {
+    window.AudioContext = class extends AudioContext {
+      constructor(asked?: AudioContextOptions) {
+        super({ sampleRate: 48_000, ...asked });
+      }
+    };
+  });
   await page.goto(URL);
   await page.waitForSelector("[data-track]", { timeout: 30_000 });
   return page;
@@ -234,6 +242,10 @@ export async function clipsAre(page: Page, track: string, wanted: string) {
   const now = await settled(40);
   assert(now === wanted, `the clips lie at "${now}", not "${wanted}"`);
 }
+
+/** Waits until the song plays: the page's first play wakes the audio first, which takes a slow machine a second. */
+export const started = (page: Page) =>
+  page.getByRole("button", { exact: true, name: "Stop" }).waitFor();
 
 /** Where `beat` is on the lane of `track`, on the page, `down` px from its top. */
 export async function placeOn(

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { Transport } from "@/lib/models/transport";
 import { webAudio } from "@/lib/web-audio";
 
 /** The page's audio context as the engine line shows it. */
@@ -71,6 +72,40 @@ export function useEngineStatus(): EngineStatus {
     };
   }, []);
   return status;
+}
+
+/** How long the audio sleeps before playback stops, in milliseconds: a change of output puts it to sleep an instant. */
+const ASLEEP = 1000;
+
+/** Stops playback, or a count-in, when the system takes the audio away (ENG-003): it does not restart by itself once the audio is back. */
+export function useStopWhenCut(transport: Pick<Transport, "state" | "stop">) {
+  useEffect(() => {
+    const context = webAudio.getContext();
+    if (!context) {
+      return;
+    }
+    let asleep: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      const { counting, playing } = transport.state();
+      if (counting || playing) {
+        transport.stop({ reason: "interrupted", source: "programmatic" });
+      }
+    };
+    const follow = () => {
+      clearTimeout(asleep);
+      const state = context.state as EngineStatus["state"];
+      if (state === "suspended") {
+        asleep = setTimeout(stop, ASLEEP);
+      } else if (state !== "running") {
+        stop();
+      }
+    };
+    context.addEventListener("statechange", follow);
+    return () => {
+      clearTimeout(asleep);
+      context.removeEventListener("statechange", follow);
+    };
+  }, [transport]);
 }
 
 /** "1 dropout", "3 dropouts". */

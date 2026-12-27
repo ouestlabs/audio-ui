@@ -233,10 +233,11 @@ A device can be a rack: chains of devices side by side, summed, with eight macro
 <KeyTable title="Chain">
 <KeyRow gesture={"Drag a device by its title bar"}>Moves it. A label with its name follows the pointer, the device shows dimmed where it would land, the others aside, and the row scrolls near its edges. `Escape` puts it back. With `onReceive`, a device goes in or out of a rack's chain the same way.</KeyRow>
 <KeyRow gesture={"Hold a device over a chain"}>The chain that would take it lights up, with a line where it lands, its end included. Over a rack is into the rack: its chain lights up, from its title bar and its list of chains too. Its first 24 px are the chain around it, to put a device before the rack.</KeyRow>
-<KeyRow gesture={"`ArrowLeft` / `ArrowRight` on the fold button"}>Move the device a place.</KeyRow>
-<KeyRow gesture={"`Delete` / `Backspace` on the fold button"}>Remove the device.</KeyRow>
+<KeyRow gesture={"Click a device's title bar"}>Selects the device, outside its buttons, and outlines it: the keys below are then its own. A drag of the title bar moves it instead.</KeyRow>
+<KeyRow gesture={"`ArrowLeft` / `ArrowRight` on the selected device or its fold button"}>Move the device a place.</KeyRow>
+<KeyRow gesture={"`Delete` / `Backspace` on the selected device or its fold button"}>Remove the device, in its window too. The one that takes its place is selected. On a control of the device, the key is the control's.</KeyRow>
 <KeyRow gesture={"Right-click a device"}>Move it left or right, or remove it.</KeyRow>
-<KeyRow gesture={"Click a device's title bar"}>Folds it, outside its buttons: a drag of the title bar moves it instead.</KeyRow>
+<KeyRow gesture={"Double-click a device's title bar"}>Folds it, outside its buttons.</KeyRow>
 <KeyRow gesture={"Fold button"}>Folds the device to a strip with its square, its name down it and its arrow at the bottom; a click anywhere on the strip, outside its buttons, unfolds it.</KeyRow>
 <KeyRow gesture={"Window button"}>With `onWindowChange`, puts the device in its own window; in the window, puts it back in the chain, as a press on its strip does.</KeyRow>
 <KeyRow gesture={"Drag a window by its title bar"}>Moves it, inside the page. `Escape` puts it back.</KeyRow>

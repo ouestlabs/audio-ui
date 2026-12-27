@@ -100,6 +100,7 @@ function useSlot() {
 }
 
 const CHAIN = '[data-slot="device-chain"]';
+const SLOT = '[data-slot="device-chain-slot"]';
 /** How far the label of a dragged device starts up and left of the pointer, in px: small enough to stay out of what it is over. */
 const LABEL_LEAD = 14;
 
@@ -186,14 +187,24 @@ function takesDevice(event: DragEvent<HTMLElement>) {
   return Array.from(event.dataTransfer.types).includes(DEVICE_DRAG_TYPE);
 }
 
-/** A slot's stop for the keyboard, its fold button: where the focus goes after a move or a removal. */
-function keyOf(root: HTMLElement | null, id: string | undefined) {
+/** Whether a device is selected: its title bar was pressed, so its slot or its window has the keys, not a control in it. */
+const deviceSelected = () =>
+  document.activeElement?.matches(`${SLOT}, ${DEVICE_WINDOW}`) ?? false;
+
+/** Where the focus goes after a move or a removal: a slot's fold button, its stop for the keyboard, or the slot itself, to select it. */
+function keyOf(
+  root: HTMLElement | null,
+  id: string | undefined,
+  select: boolean
+) {
   if (!(root && id)) {
     return null;
   }
-  return root.querySelector<HTMLElement>(
+  const button = root.querySelector<HTMLElement>(
     `[data-device-key="${CSS.escape(id)}"]`
   );
+  // A device in its window has its button on its strip, in its slot.
+  return select ? (button?.closest<HTMLElement>(SLOT) ?? null) : button;
 }
 
 interface DeviceChainProps extends ComponentProps<"div"> {
@@ -274,10 +285,11 @@ function DeviceChain({
     ) {
       return;
     }
+    const select = deviceSelected();
     apply(id, index);
     setMessage(`${title} moved to ${index + 1} of ${ids.length}.`);
-    // The slot is drawn again in its new place: its fold button keeps the focus the key was pressed on.
-    requestAnimationFrame(() => keyOf(root.current, id)?.focus());
+    // The slot is drawn again in its new place: what the key was pressed on keeps the focus.
+    requestAnimationFrame(() => keyOf(root.current, id, select)?.focus());
   }, []);
 
   const remove = useCallback((id: string, title: string) => {
@@ -287,12 +299,13 @@ function DeviceChain({
     }
     const index = ids.indexOf(id);
     const neighbor = ids[index + 1] ?? ids[index - 1];
+    const select = deviceSelected();
     apply(id);
     setMessage(`${title} removed.`);
     // The focus goes to the slot that takes its place, or to the end of the chain.
     requestAnimationFrame(() =>
       (
-        keyOf(root.current, neighbor) ??
+        keyOf(root.current, neighbor, select) ??
         root.current?.querySelector<HTMLElement>(
           '[data-part="device-chain-add"]'
         )
@@ -549,16 +562,15 @@ const STRIP_GLYPHS: Record<SlotFace, Glyph> = {
   window: minimize,
 };
 
-/**
- * The slot's fold button, and the device's stop for the keyboard: Left and
- * Right move it, Delete removes it. Dragging the title bar moves it too, a
- * press on it folds it, and a right-click offers the same commands.
- */
-function SlotFold() {
-  const { move, remove } = useDeviceChain();
-  const { face, index, title, toggleFold, value } = useSlot();
+/** The keys of a device, on its fold button and on its slot once selected: Left and Right move it, Delete and Backspace remove it. A key pressed on a control inside is the control's. */
+function useSlotKeys(value: string, title: string) {
+  const { move, order, remove } = useDeviceChain();
+  const index = order.indexOf(value);
   const handleKey = useCallback(
-    (event: KeyboardEvent<HTMLButtonElement>) => {
+    (event: KeyboardEvent<HTMLElement>) => {
+      if (event.target !== event.currentTarget) {
+        return;
+      }
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
       if (step && move) {
         event.preventDefault();
@@ -568,7 +580,10 @@ function SlotFold() {
         remove
       ) {
         event.preventDefault();
-        remove(value, title);
+        // Held down, it removes one device, not the chain.
+        if (!event.repeat) {
+          remove(value, title);
+        }
       }
     },
     [index, move, remove, title, value]
@@ -576,12 +591,24 @@ function SlotFold() {
   const keys = [move && "ArrowLeft ArrowRight", remove && "Delete"]
     .filter(Boolean)
     .join(" ");
+  return { handleKey, keys: keys || undefined };
+}
+
+/**
+ * The slot's fold button, and the device's stop for the keyboard: Left and
+ * Right move it, Delete removes it. Dragging the title bar moves it too, a
+ * press on it selects it for the same keys, and a right-click offers the same
+ * commands.
+ */
+function SlotFold() {
+  const { face, title, toggleFold, value } = useSlot();
+  const { handleKey, keys } = useSlotKeys(value, title);
   // On the strip, the whole of it is what is pressed: this only says so, and is how the keyboard opens the device.
   if (face !== "open") {
     return (
       <button
         aria-expanded={false}
-        aria-keyshortcuts={keys || undefined}
+        aria-keyshortcuts={keys}
         aria-label={STRIP_SAYS[face](title)}
         className="flex size-6 shrink-0 cursor-pointer items-center justify-center text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         data-device-key={value}
@@ -601,7 +628,7 @@ function SlotFold() {
   return (
     <Button
       aria-expanded
-      aria-keyshortcuts={keys || undefined}
+      aria-keyshortcuts={keys}
       aria-label={STRIP_SAYS.open(title)}
       data-device-key={value}
       data-part="device-chain-slot-fold"
@@ -831,7 +858,7 @@ interface DeviceChainSlotProps extends Omit<ComponentProps<"div">, "title"> {
  * others aside; or press Left or Right on its fold button; Delete removes it,
  * and a right-click gives the same commands. Folded, the slot is a narrow strip with
  * its on and off square at the top, its glyph, the device's name down it, and the same
- * controls at the bottom; a click anywhere else on the strip unfolds it. Open, a click on its title bar, outside its buttons, folds it; a drag of the title bar moves it.
+ * controls at the bottom; a click anywhere else on the strip unfolds it. Open, a click on its title bar, outside its buttons, selects it, outlined, for the same keys, and a double-click folds it.
  * Where the chain has windows, a button of the title bar puts the device in its own, its strip keeping its place in the chain. A device the chain is too short for is
  * its strip too, and opens in its window; one that outgrows the chain as it is edited, a rack given a device, goes there at once.
  */
@@ -853,11 +880,13 @@ function DeviceChainSlot({
     dropIndex,
     flat,
     order,
+    remove,
     scroller,
     startDrag,
     toWindow,
     windows,
   } = useDeviceChain();
+  const { handleKey } = useSlotKeys(value, title);
   const [ownFolded, setOwnFolded] = useState(defaultFolded);
   const folded = foldedProp ?? ownFolded;
   const root = useRef<HTMLDivElement>(null);
@@ -912,11 +941,14 @@ function DeviceChainSlot({
     fitted.current = face === "folded" ? "asked" : 0;
     setFolded(face === "open");
     // The button that was pressed is gone with the face it was on: the focus goes to the one that takes its place.
-    requestAnimationFrame(() =>
-      root.current
-        ?.querySelector<HTMLElement>('[data-part="device-chain-slot-fold"]')
-        ?.focus()
-    );
+    // A press on the title bar or the strip selected the slot, which stays.
+    requestAnimationFrame(() => {
+      if (document.activeElement !== root.current) {
+        root.current
+          ?.querySelector<HTMLElement>('[data-part="device-chain-slot-fold"]')
+          ?.focus();
+      }
+    });
   }, [detach, face, setFolded, toWindow, value]);
 
   // The device is in the chain whole or not at all: the chain too short for it, its strip is.
@@ -978,21 +1010,43 @@ function DeviceChainSlot({
     },
     [startDrag, value]
   );
-  // A click folds or unfolds, outside the buttons and not at the end of a drag: folded, anywhere on the strip; open, on the title bar of this device, not on that of one inside it.
-  const handleClick = useCallback(
+  /** Whether a click is on the title bar of this device, outside its buttons: not on that of one inside it, nor at the end of a drag. */
+  const onBar = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
       const target = event.target as Element;
-      if (travelled.current || target.closest(CONTROL)) {
+      return (
+        !(travelled.current || target.closest(CONTROL)) &&
+        (strip ||
+          (target.closest('[data-slot="device-header"]') !== null &&
+            target.closest(SLOT) === root.current))
+      );
+    },
+    [strip]
+  );
+  // A click on the strip unfolds the device; on its title bar, it selects it: the slot has the keys.
+  const handleClick = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      if (!onBar(event)) {
         return;
       }
-      const onOwnHeader =
-        target.closest('[data-slot="device-header"]') !== null &&
-        target.closest('[data-slot="device-chain-slot"]') === root.current;
-      if (strip || onOwnHeader) {
+      root.current?.focus({ preventScroll: true });
+      if (strip) {
         toggleFold();
       }
     },
-    [strip, toggleFold]
+    [onBar, strip, toggleFold]
+  );
+  const handleDoubleClick = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      if (!strip && onBar(event)) {
+        toggleFold();
+      }
+    },
+    [onBar, strip, toggleFold]
+  );
+  const removeIt = useCallback(
+    () => remove?.(value, title),
+    [remove, title, value]
   );
   const slot = useMemo<SlotContextValue>(
     () => ({
@@ -1053,6 +1107,8 @@ function DeviceChainSlot({
     "aria-label": title,
     className: cn(
       "relative flex shrink-0 flex-col",
+      // Selected.
+      "focus:outline-2 focus:outline-primary focus:outline-solid focus:-outline-offset-2",
       // The line a device would land on, in the middle of the gap before this slot; or after the last, for the end of the chain.
       // Flat, the first slot starts at the chain's edge: its line stands inside, clear of the ring of a chain marked.
       "before:absolute before:inset-y-0 before:z-10 before:hidden before:w-1 before:rounded-full before:bg-primary data-drop:before:block",
@@ -1073,9 +1129,12 @@ function DeviceChainSlot({
     "data-folded": strip ? "" : undefined,
     "data-slot": "device-chain-slot",
     onClick: handleClick,
+    onDoubleClick: handleDoubleClick,
+    onKeyDown: handleKey,
     onPointerDown: handlePointerDown,
     ref: root,
     role: "group",
+    tabIndex: -1,
     ...props,
   };
 
@@ -1087,6 +1146,7 @@ function DeviceChainSlot({
           className={className}
           id={value}
           onPlaceChange={placeWindow}
+          onRemove={removeIt}
           place={place}
           title={title}
         >

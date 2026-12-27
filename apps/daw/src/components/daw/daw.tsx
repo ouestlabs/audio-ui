@@ -19,7 +19,11 @@ import {
   type DeviceWindows,
   TrackChain,
 } from "@/components/audio-ui/track-chain";
-import { EngineLine, useEngineStatus } from "@/components/daw/engine-line";
+import {
+  EngineLine,
+  useEngineStatus,
+  useStopWhenCut,
+} from "@/components/daw/engine-line";
 import { LibraryPanel } from "@/components/daw/library-panel";
 import {
   PanelBar,
@@ -888,6 +892,7 @@ export function Daw({
     [pickView, session]
   );
   const status = useEngineStatus();
+  useStopWhenCut(transport);
   // The panel under the arrangement shows the view asked, or folds when it shows it already.
   const togglePanel = useCallback(
     (view: PanelView) => {
