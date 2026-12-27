@@ -1645,7 +1645,13 @@ describe.each([
     await hit("j", mod);
     expect(entry("Arrangement")).toMatchObject({
       items: expect.arrayContaining([
-        expect.objectContaining({ joined: 1, length: "16 beats" }),
+        expect.objectContaining({ length: "16 beats", name: "Chords" }),
+      ]),
+    });
+    // Notes joined are the clip's own, not parts of it.
+    expect(entry("Arrangement")).not.toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({ joined: expect.anything() }),
       ]),
     });
   });
