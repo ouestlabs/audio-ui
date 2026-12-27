@@ -169,7 +169,11 @@ export function createHold(model: Holdable): Hold {
   };
 
   const listeners: Record<string, (event: Event) => void> = {
-    blur: () => {
+    blur: ({ currentTarget, target }) => {
+      // A control's own, heard on its way: the focus moves as another is pressed.
+      if (target !== currentTarget) {
+        return;
+      }
       if (pointers.size > 0) {
         pointers.clear();
         finishIn("cancel");
