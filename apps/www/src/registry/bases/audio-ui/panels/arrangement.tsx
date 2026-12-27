@@ -2144,7 +2144,7 @@ export function Arrangement({
 }: {
   /** The device chains of the session's tracks: with them, a clip on a sequencer track shows its pattern's steps, a row per pad of its drum rack, and its channels are set through them. */
   chains?: DeviceChains;
-  /** The element the clip view is drawn in: under the tracks without it, nowhere while it is `null`. It has `data-folded` while opening the clip view would take room from the tracks. */
+  /** The element the clip view is drawn in: under the tracks without it, nowhere while it is `null`. */
   clipViewIn?: HTMLElement | null;
   /** Each track's levels, as its channel sends them on: no meter in the headers without it. */
   levelsOf?: (track: string) => Levels;
