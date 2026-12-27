@@ -1,7 +1,10 @@
 import type { ParameterDescriptor } from "@/lib/engine/device";
 import { DEFAULT_TEMPO } from "@/lib/engine/time";
 import { pageAgent } from "@/lib/models/agent";
-import { insertNoteClips } from "@/lib/models/arrangement/clip-steps";
+import {
+  insertNoteClipAt,
+  insertNoteClips,
+} from "@/lib/models/arrangement/clip-steps";
 import { arrangementPictureOf } from "@/lib/models/arrangement/picture";
 import { createAutomation } from "@/lib/models/automation";
 import { createTimeAxis } from "@/lib/models/axis";
@@ -352,6 +355,23 @@ export function createArrangementSession(options: {
     insertNotes: (origin: ChangeOrigin) =>
       insertNoteClips(
         { batch: history.batch, selection: selected, sources, tracks },
+        origin
+      ),
+    /** An empty clip of notes over the bar at a place on a track of notes, one step: a pattern on a sequencer track. */
+    insertNotesAt: (
+      place: { at: number; track: string },
+      origin: ChangeOrigin
+    ) =>
+      insertNoteClipAt(
+        {
+          batch: history.batch,
+          meter,
+          selection: selected,
+          sequence,
+          sources,
+          tracks,
+        },
+        place,
         origin
       ),
     /**

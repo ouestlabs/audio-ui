@@ -271,7 +271,8 @@ function clipMenu(
  * keys (`clipShortcuts`), and the same in a menu a right-click on a lane
  * opens. They go to the clips selected or to the time selection; a clip
  * focused and not selected is the one meant. A double-click on a clip's title
- * bar, or F2, names it in place. The time commands have their keys
+ * bar, or F2, names it in place; on the bare lane of a track of notes, it
+ * makes an empty clip a bar long. The time commands have their keys
  * (`timeShortcuts`) and the menu's Time, through every track. With `kinds`, a
  * clip held passes over the tracks of the other kind. `shortcuts` gives the
  * commands other keys, the clips' (`clips`) and the time's (`time`). Returns
@@ -283,6 +284,11 @@ export function bindClips(
     clips: Clips;
     /** Makes a clip of notes of its own over the time selected on each track of notes: without it, the menu has no Insert MIDI clip. */
     insertNotes?: (origin: ChangeOrigin) => ModelCallResult;
+    /** Makes one over the bar at a place, in beats, on a track of notes: without it, a double-click on a bare lane makes none. */
+    insertNotesAt?: (
+      place: { at: number; track: string },
+      origin: ChangeOrigin
+    ) => ModelCallResult;
     kinds?: Kinds;
     selection: Selection;
     sequence: Sequence;
@@ -335,6 +341,15 @@ export function bindClips(
               item.start + item.length > range[0]
           )
       : [];
+  };
+
+  /** The place under the pointer on a lane, in beats. */
+  const beatAt = (lane: Element, event: MouseEvent) => {
+    const rect = lane.getBoundingClientRect();
+    return (
+      ((event.clientX - rect.left) / Math.max(rect.width, 1)) *
+      sequence.length()
+    );
   };
 
   /** The keys stay over the arrangement when the element they came from is gone. */
@@ -521,10 +536,7 @@ export function bindClips(
     event.stopPropagation();
     const clip = clipAt(target);
     const track = lane.getAttribute("data-track") as string;
-    const rect = lane.getBoundingClientRect();
-    const at =
-      ((event.clientX - rect.left) / Math.max(rect.width, 1)) *
-      sequence.length();
+    const at = beatAt(lane, event);
     const { range, tracks } = selection.get();
     const inRange =
       range && tracks.includes(track) && at >= range[0] && at <= range[1];
@@ -593,6 +605,16 @@ export function bindClips(
       event.preventDefault();
       event.stopPropagation();
       rename([clip.id]);
+      return;
+    }
+    const lane = target?.closest(LANE);
+    const track = lane?.getAttribute("data-track");
+    const plain = !(event.shiftKey || event.metaKey || event.ctrlKey);
+    if (lane && track && plain && !target?.closest(`${CLIP}, ${TYPED}`)) {
+      models.insertNotesAt?.(
+        { at: beatAt(lane, event), track },
+        { source: "mouse" }
+      );
     }
   };
 
