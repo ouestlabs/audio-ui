@@ -87,6 +87,7 @@ export const clipViewShortcuts = { back: "Escape", open: "Enter" } as const;
 const PANEL = "[data-clip-view]";
 const TOGGLE = '[data-clip-view-action="toggle"]';
 const CLIP = '[data-slot="timeline-clip"]';
+const HEADER = '[data-slot="timeline-clip-header"]';
 /** A menu open in the clip view, or the button it opened from: Escape closes it. */
 const MENU = '[role="menu"], [aria-haspopup="menu"][aria-expanded="true"]';
 /** A stretch of the sound selected there: Escape lets it go first. */
@@ -99,8 +100,16 @@ const NOT_BODY =
 const NAME_FIELD = 'input:not([type="range"])';
 /** How far a pointer goes, in px, before a press is a drag. */
 const CLICK_SLOP = 3;
-/** How long a press waits for a second one, in ms, when what it opens would move the clip from under the pointer. */
-const SECOND_PRESS = 300;
+/** How long after a press, in ms, a second one at its place makes a double-click. */
+const DOUBLE_PRESS = 500;
+/** What follows a press, to the double-click it may end. */
+const AFTER_PRESS = [
+  "mousedown",
+  "pointerup",
+  "mouseup",
+  "click",
+  "dblclick",
+] as const;
 
 /** What the clip view's bar says and what it shows, the same in every view. `kinds` gives each lane's track kind: a clip on a sequencer track shows its pattern's steps then. */
 export function clipPanelOf(
@@ -284,10 +293,10 @@ export function trimFromRegion(
  * it the keys too; its bar (`data-clip-view-action="toggle"`)
  * opens and closes it; Escape there, with no note selected, gives the keys
  * back to the clip. `shortcuts.clipView` gives them other keys. `apart` is
- * what holds the panel when a host draws it out of `root`, with `data-folded`
- * while opening it would take room from the arrangement: a press then waits
- * for a second one, so a double-click ends on the clip it began on. Returns
- * how to stop.
+ * what holds the panel when a host draws it out of `root`.
+ * Opened, it may take room from the arrangement and move the clip from under
+ * the pointer: a second press at the same place is still the clip's, so a
+ * double-click ends where it began. Returns how to stop.
  */
 export function bindClipView(
   root: HTMLElement,
@@ -318,10 +327,12 @@ export function bindClipView(
   const clipOf = (target: Element | null) =>
     target?.closest(CLIP)?.getAttribute("data-clip") ?? undefined;
 
-  let pressed: { at: [number, number]; clip: string } | undefined;
-  let waiting: ReturnType<typeof setTimeout> | undefined;
+  let pressed: { at: number; clip: string; x: number; y: number } | undefined;
+  const near = (event: MouseEvent) =>
+    pressed !== undefined &&
+    Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) <
+      CLICK_SLOP;
   const press = (event: PointerEvent) => {
-    clearTimeout(waiting);
     const target = event.target as Element | null;
     const clip = target?.closest(NAME_FIELD) ? undefined : clipOf(target);
     const plain = !(
@@ -332,27 +343,60 @@ export function bindClipView(
     );
     pressed =
       clip && plain && event.button === 0
-        ? { at: [event.clientX, event.clientY], clip }
+        ? { at: event.timeStamp, clip, x: event.clientX, y: event.clientY }
         : undefined;
   };
+  /** The part of a clip a press opened the view from, while a second press may come: the view opened moves the tracks, and may lie where the clip was. */
+  let opened: { clip: string; part: string } | undefined;
+  /** Whether a second press going on is the clip's, away from under the pointer: what it lands on hears nothing of it. */
+  let taken = false;
   const click = (event: MouseEvent) => {
     // The second press of a double-click is the double-click's.
-    if (!pressed || event.detail !== 1) {
+    if (!pressed || event.detail !== 1 || !near(event)) {
       return;
     }
-    const { at, clip } = pressed;
+    const { clip } = pressed;
+    const header = (event.target as Element | null)?.closest(HEADER);
+    if (!clipView.get().open) {
+      opened = { clip, part: header ? HEADER : "" };
+    }
+    clipView.open(clip, { reason: "press", source: "mouse" });
+  };
+  const second = (event: PointerEvent) => {
+    const from = opened;
+    opened = undefined;
+    taken = false;
     if (
-      Math.hypot(event.clientX - at[0], event.clientY - at[1]) >= CLICK_SLOP
+      !(from && pressed && near(event)) ||
+      event.button !== 0 ||
+      event.timeStamp - pressed.at > DOUBLE_PRESS
     ) {
       return;
     }
-    const show = () =>
-      clipView.open(clip, { reason: "press", source: "mouse" });
-    const moves = !apart || apart.hasAttribute("data-folded");
-    if (moves && !clipView.get().open) {
-      waiting = setTimeout(show, SECOND_PRESS);
-    } else {
-      show();
+    const target = event.target as Element | null;
+    const same =
+      clipOf(target) === from.clip &&
+      Boolean(target?.closest(HEADER)) === (from.part === HEADER);
+    const part = root.querySelector(
+      `${CLIP}[data-clip="${CSS.escape(from.clip)}"] ${from.part}`.trim()
+    );
+    if (same || !part) {
+      return;
+    }
+    hush(event);
+    part.dispatchEvent(
+      new MouseEvent("dblclick", { bubbles: true, cancelable: true })
+    );
+    taken = true;
+  };
+  const hush = (event: Event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  /** What follows the second press, to its double-click; a key's click is not its. */
+  const rest = (event: UIEvent) => {
+    if (taken && !(event.type === "click" && event.detail === 0)) {
+      hush(event);
     }
   };
 
@@ -423,6 +467,11 @@ export function bindClipView(
   };
 
   const unsay = sayKeys(root, shortcuts);
+  // Before what the page itself listens for: the second press is not its own.
+  window.addEventListener("pointerdown", second, true);
+  for (const type of AFTER_PRESS) {
+    window.addEventListener(type, rest, true);
+  }
   root.addEventListener("pointerdown", press, true);
   root.addEventListener("click", click);
   root.addEventListener("dblclick", doubleClick);
@@ -431,7 +480,10 @@ export function bindClipView(
   panelRoot.addEventListener("click", toggle);
   return () => {
     unsay();
-    clearTimeout(waiting);
+    window.removeEventListener("pointerdown", second, true);
+    for (const type of AFTER_PRESS) {
+      window.removeEventListener(type, rest, true);
+    }
     root.removeEventListener("pointerdown", press, true);
     root.removeEventListener("click", click);
     root.removeEventListener("dblclick", doubleClick);

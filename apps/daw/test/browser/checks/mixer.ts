@@ -3,7 +3,6 @@ import {
   addFromLibrary,
   assert,
   type Checks,
-  clipNames,
   clipsAre,
   drag,
   dropChord,
@@ -651,7 +650,7 @@ export const checks: Checks = {
       await page.keyboard.up("Shift");
       await stays("a click with Shift");
     },
-  "MIX-018: a click on a clip opens a folded panel, and a double-click ends on the clip it began on":
+  "MIX-018: a click on a clip opens a folded panel at once, and a double-click ends on the clip it began on":
     async (browser) => {
       const page = await open(browser);
       // The last track of clips: the panel opens over where it was.
@@ -659,27 +658,36 @@ export const checks: Checks = {
       await clipsAre(page, "track-2", "0+32");
       const shown = page.locator("[data-clip-view][data-open]");
       const fold = async () => {
-        await page.getByRole("button", { name: "Fold the panel" }).click();
+        await page.locator('[data-clip-view-action="toggle"]').click();
         await page.getByRole("button", { name: "Open the panel" }).waitFor();
         await page.waitForTimeout(300);
       };
-      await fold();
+      /** Presses twice, the second once the panel has opened and moved the tracks. */
+      const doublePress = async (at: { x: number; y: number }) => {
+        await page.mouse.click(at.x, at.y);
+        await shown.waitFor();
+        await page.mouse.down({ clickCount: 2 });
+        await page.mouse.up({ clickCount: 2 });
+      };
+      await page.getByRole("button", { name: "Fold the panel" }).click();
+      await page.getByRole("button", { name: "Open the panel" }).waitFor();
+      await page.waitForTimeout(300);
       const header = await placeOn(page, "track-2", 16, 8);
-      await page.mouse.dblclick(header.x, header.y, { delay: 40 });
+      await doublePress(header);
       const field = page.getByRole("textbox", { name: "Clip name" });
       await field.fill("renamed");
       await field.press("Enter");
-      await page.waitForTimeout(500);
-      assert((await clipNames(page)).includes("renamed"), "the clip is named");
-      assert((await shown.count()) === 0, "the panel stays folded");
-      await page.mouse.click(header.x, header.y);
-      await shown.waitFor();
-      await page.locator('[data-clip-view-action="toggle"]').click();
-      await page.getByRole("button", { name: "Open the panel" }).waitFor();
-      await page.waitForTimeout(300);
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector(
+              '[data-track="track-2"] [data-slot=timeline-clip-title]'
+            )
+            ?.textContent?.trim() === "renamed"
+      );
+      await fold();
       const body = await placeOn(page, "track-2", 16);
-      await page.mouse.dblclick(body.x, body.y, { delay: 40 });
-      await shown.waitFor();
+      await doublePress(body);
       await page.waitForFunction(() =>
         document.activeElement?.closest("[data-clip-view]")
       );
@@ -687,6 +695,8 @@ export const checks: Checks = {
         .locator("[data-clip-view-action]", { hasText: "renamed" })
         .waitFor();
       await clipsAre(page, "track-2", "0+32");
+      // Over, it holds nothing back: a press under the pointer is heard again.
+      await fold();
     },
 
   "MIX-019: a channel's Solo, Mute and Arm are its track header's, each moved by the other":

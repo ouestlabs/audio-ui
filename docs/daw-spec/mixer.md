@@ -89,7 +89,7 @@ A track's channel moves by its name: dragged, it takes its place among the other
 Test: apps/daw/test/browser/run.ts "MIX-017"
 
 ### MIX-018 A click on a clip shows it
-A click on a clip, of sound, of notes or of a sequencer, on its title bar or under it, shows it in the panel (MIX-015), in place of the devices or the mixer, and opens a folded panel. The keys stay on the arrangement; a double-click under the title bar, or Enter on the clip, gives them to the clip view. A drag of the clip, of its edges or across it, and a click with Shift, Cmd, Ctrl or Option, leave the panel as it is. Folded, the panel opens 0.3 s after the click: it takes room from the tracks, and a double-click has to end on the clip it began on, so one on the title bar names it.
+A click on a clip, of sound, of notes or of a sequencer, on its title bar or under it, shows it in the panel (MIX-015), in place of the devices or the mixer, and opens a folded panel. The keys stay on the arrangement; a double-click under the title bar, or Enter on the clip, gives them to the clip view. A drag of the clip, of its edges or across it, and a click with Shift, Cmd, Ctrl or Option, leave the panel as it is. The panel opens at the click, with no wait, folded too. Opened, it takes room from the tracks and may lie where the clip was: the second press of a double-click is still the clip's, so one on the title bar names it, and nothing under the pointer hears it.
 Test: apps/daw/test/browser/run.ts "MIX-018"
 
 ### MIX-019 A channel's switches
