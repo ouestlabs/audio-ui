@@ -401,6 +401,10 @@ export async function showDevices(page: Page, name: string) {
 export const deviceSlot = (page: Page, name: string) =>
   page.locator(`[data-slot="device-chain-slot"][aria-label="${name}"]`);
 
+/** The window of the device named `name`, out of the device view. */
+export const deviceWindow = (page: Page, name: string) =>
+  page.locator(`[data-slot="device-window"][aria-label="${name}"]`);
+
 /** Does `step` so many times over, each once the one before is done. */
 export async function times(
   count: number,

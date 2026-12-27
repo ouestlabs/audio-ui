@@ -186,6 +186,7 @@ export const checks: Checks = {
     assert((await cut()) <= 0, `it opens ${await cut()} px short`);
     await dragDown(60);
     assert((await cut()) <= 0, `dragged, it is ${await cut()} px short`);
+    await chain.getByRole("button", { name: "Fold Compressor" }).waitFor();
     await dragDown(500);
     await page.getByRole("button", { name: "Open the panel" }).waitFor();
   },

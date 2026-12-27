@@ -6,6 +6,7 @@ import {
   type Checks,
   deviceNames,
   deviceSlot,
+  deviceWindow,
   dropChord,
   mainReaches,
   open,
@@ -14,7 +15,7 @@ import {
   waitSaved,
 } from "../helpers";
 
-const NAMES = ["Pocket Synth", "Delay", "Reverb", "Rack"];
+const NAMES = ["Pocket Synth", "Delay", "Reverb", "Utility", "Rack"];
 
 const SYNTH = {
   device: "audioui.pocket-synth",
@@ -54,14 +55,38 @@ async function chainIs(page: Page, wanted: string) {
   assert(now === wanted, `the chain reads "${now}", not "${wanted}"`);
 }
 
-/** The middle of a device's title bar, clear of its buttons. */
+/** The device's name in its title bar, in the chain or in its window: clear of its buttons. */
 async function titleOf(page: Page, name: string) {
-  const bar = await deviceSlot(page, name)
+  const title = await deviceSlot(page, name)
+    .or(deviceWindow(page, name))
     .locator('[data-slot="device-header"]')
+    .getByText(name, { exact: true })
     .first()
     .boundingBox();
-  assert(bar, `${name} has a title bar`);
-  return { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2 };
+  assert(title, `${name} has a title bar`);
+  return { x: title.x + title.width / 2, y: title.y + title.height / 2 };
+}
+
+/** The device's window shows the whole device, inside the page. */
+async function wholeOnPage(page: Page, name: string) {
+  const said = await deviceWindow(page, name).evaluate((own) => {
+    const frame = own.getBoundingClientRect();
+    const face = own.firstElementChild?.getBoundingClientRect();
+    const inside =
+      frame.left >= 0 &&
+      frame.top >= 0 &&
+      frame.right <= window.innerWidth &&
+      frame.bottom <= window.innerHeight;
+    const whole =
+      face &&
+      face.height > 100 &&
+      face.height <= frame.height + 1 &&
+      face.width <= frame.width + 1;
+    return inside && whole
+      ? ""
+      : `${frame.width} by ${frame.height} at ${frame.left}, ${frame.top}, for ${face?.width} by ${face?.height}`;
+  });
+  assert(said === "", `the window of ${name} is ${said}`);
 }
 
 const undo = (page: Page) =>
@@ -169,11 +194,12 @@ export const checks: Checks = {
 
   "DEV-004: a device dragged by its title bar over a rack goes in its chain, and out of it onto the track's, each one step of undo":
     async (browser) => {
+      // Short enough for the rack to stay in the chain with it.
       const page = await open(browser, {
-        song: songWith({ "track-3": [SYNTH, DELAY, RACK] }),
+        song: songWith({ "track-3": [SYNTH, UTILITY, RACK] }),
       });
       await showDevices(page, "1 MIDI");
-      await chainIs(page, "Pocket Synth, Delay, Rack");
+      await chainIs(page, "Pocket Synth, Utility, Rack");
       const inner = deviceSlot(page, "Rack").locator(
         '[data-slot="device-chain"]'
       );
@@ -199,24 +225,24 @@ export const checks: Checks = {
       // The names read in the page's order, a rack's devices after it.
       const inRack = (here: boolean) =>
         inner
-          .locator('[aria-label="Delay"]')
+          .locator('[aria-label="Utility"]')
           .first()
           .waitFor({ state: here ? "attached" : "detached" });
-      await carry("Delay", () => titleOf(page, "Rack"));
-      await chainIs(page, "Pocket Synth, Rack, Delay");
+      await carry("Utility", () => titleOf(page, "Rack"));
+      await chainIs(page, "Pocket Synth, Rack, Utility");
       await inRack(true);
-      await carry("Delay", async () => {
+      await carry("Utility", async () => {
         const synth = await deviceSlot(page, "Pocket Synth").boundingBox();
         assert(synth, "the synth is drawn");
         return { x: synth.x + synth.width - 8, y: synth.y + synth.height / 2 };
       });
-      await chainIs(page, "Pocket Synth, Delay, Rack");
+      await chainIs(page, "Pocket Synth, Utility, Rack");
       await inRack(false);
       await undo(page);
-      await chainIs(page, "Pocket Synth, Rack, Delay");
+      await chainIs(page, "Pocket Synth, Rack, Utility");
       await inRack(true);
       await undo(page);
-      await chainIs(page, "Pocket Synth, Delay, Rack");
+      await chainIs(page, "Pocket Synth, Utility, Rack");
       await inRack(false);
     },
 
@@ -274,6 +300,132 @@ export const checks: Checks = {
       assert(there, "the strip is there");
       await page.mouse.click(there.x + 16, there.y + there.height / 2);
       await page.getByRole("button", { name: "Fold Delay" }).waitFor();
+    },
+
+  "DEV-016: a device goes in its own window, stays over the clip, the mixer and the panel folded, and comes back in the chain":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({ "track-3": [SYNTH, DELAY] }),
+      });
+      await showDevices(page, "1 MIDI");
+      const own = deviceWindow(page, "Delay");
+      await page
+        .getByRole("button", { name: "Open Delay in a window" })
+        .click();
+      await own.waitFor();
+      await wholeOnPage(page, "Delay");
+      // Moved by its title bar, then by the keys.
+      const before = await own.boundingBox();
+      const title = await titleOf(page, "Delay");
+      await page.mouse.move(title.x, title.y);
+      await page.mouse.down();
+      await page.mouse.move(title.x + 60, title.y + 40, { steps: 6 });
+      await page.mouse.up();
+      await own.getByRole("button", { name: "Put Delay back" }).focus();
+      await page.keyboard.press("ArrowRight");
+      const moved = await own.boundingBox();
+      assert(
+        before &&
+          moved &&
+          moved.x - before.x === 76 &&
+          moved.y - before.y === 40,
+        `the window went from ${before?.x}, ${before?.y} to ${moved?.x}, ${moved?.y}`
+      );
+      // Its knobs turn there.
+      const feedback = own.getByRole("slider", {
+        exact: true,
+        name: "Feedback",
+      });
+      const was = await feedback.getAttribute("aria-valuetext");
+      await feedback.focus();
+      await page.keyboard.press("ArrowUp");
+      assert(
+        (await feedback.getAttribute("aria-valuetext")) !== was,
+        "its knob turns"
+      );
+      await page.getByRole("tab", { name: "Clip" }).click();
+      await own.waitFor();
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      await own.waitFor();
+      await page.getByRole("button", { name: "Fold the panel" }).click();
+      await own.waitFor();
+      // Another track has its own; a reload brings it back where it was.
+      await page.locator("[data-track-label]", { hasText: "3 Audio" }).click();
+      await own.waitFor({ state: "detached" });
+      await page.locator("[data-track-label]", { hasText: "1 MIDI" }).click();
+      await own.waitFor();
+      await waitSaved(page);
+      await page.reload();
+      await page.locator("[data-track-label]", { hasText: "1 MIDI" }).click();
+      await own.waitFor();
+      const back = await own.boundingBox();
+      assert(
+        back?.x === moved.x && back.y === moved.y,
+        `it comes back at ${back?.x}, ${back?.y}`
+      );
+      await page.getByRole("tab", { name: "Devices" }).click();
+      await own.getByRole("button", { name: "Put Delay back" }).click();
+      await own.waitFor({ state: "detached" });
+      await deviceSlot(page, "Delay")
+        .getByRole("slider", { exact: true, name: "Feedback" })
+        .waitFor();
+    },
+
+  "DEV-016: on a page too short for a device, it opens whole in its window, drawn smaller than its size if it must be":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({ "track-3": [SYNTH, DELAY] }),
+      });
+      await page.setViewportSize({ height: 560, width: 1280 });
+      await showDevices(page, "1 MIDI");
+      await page
+        .getByRole("button", { name: "Open Delay in a window" })
+        .click();
+      await wholeOnPage(page, "Delay");
+      for (const [width, height] of [
+        [900, 330],
+        [420, 700],
+        [1440, 1000],
+      ] as const) {
+        // biome-ignore lint/performance/noAwaitInLoops: one size after the other, as a page is resized.
+        await page.setViewportSize({ height, width });
+        await page.waitForTimeout(200);
+        await wholeOnPage(page, "Delay");
+      }
+      // The page tall enough again, the others are back in the chain by themselves.
+      await deviceSlot(page, "Pocket Synth")
+        .locator('[data-slot="device-header"]')
+        .waitFor();
+    },
+
+  "DEV-016: a rack given a device it is too short for goes in its window, whole, and a device of it is dragged back to the chain":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({ "track-3": [SYNTH, DELAY, RACK] }),
+      });
+      await showDevices(page, "1 MIDI");
+      const own = deviceWindow(page, "Rack");
+      const carry = async (to: { x: number; y: number }) => {
+        const from = await titleOf(page, "Delay");
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(from.x + 30, from.y, { steps: 4 });
+        await page.mouse.move(to.x, to.y, { steps: 10 });
+        await page.mouse.up();
+      };
+      await carry(await titleOf(page, "Rack"));
+      await own.getByText("Delay", { exact: true }).first().waitFor();
+      await wholeOnPage(page, "Rack");
+      await chainIs(page, "Pocket Synth, Rack");
+      const synth = await deviceSlot(page, "Pocket Synth").boundingBox();
+      assert(synth, "the synth is drawn");
+      await carry({
+        x: synth.x + synth.width - 8,
+        y: synth.y + synth.height - 20,
+      });
+      await chainIs(page, "Pocket Synth, Delay, Rack");
+      await undo(page);
+      await chainIs(page, "Pocket Synth, Rack");
     },
 
   "DEV-010: Rack, at the end of a track's chain, puts an empty rack there, one step of undo":
@@ -426,16 +578,17 @@ export const checks: Checks = {
         song: songWith({
           "track-3": [
             rackOf("audioui.instrument-rack", [
-              { devices: [SYNTH, DELAY], id: "chain-1", name: "Chain 1" },
+              { devices: [SYNTH, UTILITY], id: "chain-1", name: "Chain 1" },
             ]),
           ],
         }),
       });
       await showDevices(page, "1 MIDI");
-      const inner = deviceSlot(page, "Instrument rack").locator(
-        '[data-slot="device-chain"]'
-      );
-      await inner.locator('[aria-label="Delay"]').first().waitFor();
+      // The organ is taller than the synth: the rack may go in its window with it.
+      const inner = deviceSlot(page, "Instrument rack")
+        .or(deviceWindow(page, "Instrument rack"))
+        .locator('[data-slot="device-chain"]');
+      await inner.locator('[aria-label="Utility"]').first().waitFor();
       await page
         .getByRole("searchbox", { name: "Search the devices" })
         .or(page.getByLabel("Search the devices"))
@@ -444,7 +597,7 @@ export const checks: Checks = {
       await page
         .getByRole("option", { name: "Organ" })
         .first()
-        .dragTo(inner.locator('[aria-label="Delay"]').first());
+        .dragTo(inner.locator('[aria-label="Utility"]').first());
       await inner
         .locator('[data-slot="device-chain-slot"][aria-label="Organ"]')
         .waitFor();
@@ -454,7 +607,7 @@ export const checks: Checks = {
           slots.map((slot) => slot.getAttribute("aria-label"))
         );
       assert(
-        held.join() === "Organ,Delay",
+        held.join() === "Organ,Utility",
         `the chain holds ${held.join(", ")}`
       );
     },

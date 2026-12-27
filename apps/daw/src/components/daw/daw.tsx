@@ -15,7 +15,10 @@ import {
 import { toast } from "sonner";
 import { Arrangement, headerWidth } from "@/components/audio-ui/arrangement";
 import { Mixer } from "@/components/audio-ui/mixer";
-import { TrackChain } from "@/components/audio-ui/track-chain";
+import {
+  type DeviceWindows,
+  TrackChain,
+} from "@/components/audio-ui/track-chain";
 import { EngineLine, useEngineStatus } from "@/components/daw/engine-line";
 import { LibraryPanel } from "@/components/daw/library-panel";
 import {
@@ -79,6 +82,7 @@ import { MAIN_TRACK, type Tracks } from "@/lib/models/tracks";
 import { positionSourceOf } from "@/lib/models/transport";
 import { bindMonitor, createDeviceNotes, noteInputOf } from "@/lib/note-input";
 import { bindInputMonitor, createMicInput } from "@/lib/record-input";
+import { cn } from "@/lib/utils";
 import { webAudio } from "@/lib/web-audio";
 import { DropOverlay } from "./drop-overlay";
 import { ExportDialog } from "./export-dialog";
@@ -155,13 +159,12 @@ const PANEL_VIEWS: readonly PanelView[] = ["clip", "devices", "mixer"];
 /** The least height of the panel on each view, its bar included: the devices' holds the tallest device whole, so none is cut off. */
 const LEAST: Record<PanelView, ResizableSize> = {
   clip: "10rem",
-  devices: "25.5rem",
+  devices: "26.25rem",
   mixer: "10rem",
 };
 
-/** A window too short for a whole device and the tracks over it: the devices take what they can, and scroll. */
+/** A page too short for a whole device and the tracks over it: the devices' least is the others', and those that do not fit open in their own window. */
 const SHORT = "(max-height: 42rem)";
-const SHORT_LEAST: ResizableSize = "65%";
 const isShort = () => window.matchMedia(SHORT).matches;
 function watchShort(listener: () => void) {
   const query = window.matchMedia(SHORT);
@@ -184,6 +187,7 @@ const CLIP_IN_PANEL =
   "contents *:data-clip-view:contents [&>[data-clip-view]>:first-child]:col-start-1 [&>[data-clip-view]>:first-child]:row-start-1 [&>[data-clip-view]>:first-child]:h-auto [&>[data-clip-view]>:first-child]:min-w-0 [&>[data-clip-view]>:first-child]:border-border [&>[data-clip-view]>:first-child]:border-b [&>[data-clip-view]>:last-child]:col-span-2 [&>[data-clip-view]>:last-child]:row-start-2";
 
 const NONE: readonly ProjectSample[] = [];
+const NO_WINDOWS: DeviceWindows = {};
 const NO_NAMES: readonly SavedName[] = [];
 
 const BY_KEYBOARD = { source: "keyboard" } as const;
@@ -810,6 +814,12 @@ export function Daw({
     },
     [clipView, setKeptFolded, showView, shown]
   );
+  const [windows, setWindows] = useSavedState("deviceWindows", NO_WINDOWS);
+  // A device in its own window stays there whatever the panel shows, folded too.
+  const anyWindow = () =>
+    chained !== undefined &&
+    chains.devices(chained.id).some((device) => device.id in windows);
+  const windowed = useSyncExternalStore(chains.subscribe, anyWindow, anyWindow);
   const short = useSyncExternalStore(watchShort, isShort, () => false);
   // Where the arrangement draws the clip view.
   const [clipHost, setClipHost] = useState<HTMLDivElement | null>(null);
@@ -832,13 +842,23 @@ export function Daw({
       }
     }
   }, [folded, panels]);
-  // Dragged down to its bar, it is folded; dragged up from it, unfolded.
-  const followFold = useCallback(() => {
-    const collapsed = panels.isCollapsed("panel");
-    if (collapsed !== folded) {
-      foldPanel(collapsed);
-    }
-  }, [foldPanel, folded, panels]);
+  // Dragged down to its bar, it is folded; dragged up from it, unfolded. A page resized, or a view with another least, changes neither.
+  const followFold = useCallback(
+    (_layout: number[], { reason }: { reason: string }) => {
+      const collapsed = panels.isCollapsed("panel");
+      if (collapsed === folded) {
+        return;
+      }
+      if (reason !== "resize") {
+        foldPanel(collapsed);
+      } else if (folded) {
+        panels.collapse("panel");
+      } else {
+        panels.expand("panel");
+      }
+    },
+    [foldPanel, folded, panels]
+  );
   const pickView = useCallback(
     (view: unknown) => {
       if (PANEL_VIEWS.includes(view as PanelView)) {
@@ -907,7 +927,8 @@ export function Daw({
 
   return (
     <>
-      <div className="flex h-svh flex-col">
+      {/* On a layer of its own: a device's window is over all of it. */}
+      <div className="isolate flex h-svh flex-col">
         <TopBar
           commands={appCommands}
           exporting={exporting}
@@ -970,9 +991,7 @@ export function Daw({
                 defaultSize={startSize}
                 id="panel"
                 maxSize="70%"
-                minSize={
-                  shown === "devices" && short ? SHORT_LEAST : LEAST[shown]
-                }
+                minSize={short ? LEAST.mixer : LEAST[shown]}
                 style={UNSCROLLED}
               >
                 <Tabs
@@ -996,38 +1015,44 @@ export function Daw({
                       tight={clipOpen}
                     />
                   </div>
-                  {folded ? null : (
-                    <>
-                      <TabsContent
-                        className="cn-audio-panel col-span-2 min-h-0 bg-muted/30"
-                        value="devices"
-                      >
-                        {chained ? (
-                          <TrackChain
-                            chains={chains}
-                            end={<AddRack chains={chains} track={chained.id} />}
-                            onNoteOff={noteOff}
-                            onNoteOn={noteOn}
-                            onPadFiles={padFiles}
-                            played={automated}
-                            tempo={tempo}
-                            track={chained.id}
-                          />
-                        ) : null}
-                      </TabsContent>
-                      <TabsContent
-                        className="cn-audio-panel col-span-2 min-h-0"
-                        value="mixer"
-                      >
-                        <Mixer
-                          levelsOf={levelsOf}
-                          main={volume}
-                          onShowDevices={showDevices}
+                  {folded && !windowed ? null : (
+                    <TabsContent
+                      className={cn(
+                        "cn-audio-panel col-span-2 min-h-0 bg-muted/30",
+                        folded && "hidden"
+                      )}
+                      keepMounted={windowed}
+                      value="devices"
+                    >
+                      {chained ? (
+                        <TrackChain
+                          chains={chains}
+                          end={<AddRack chains={chains} track={chained.id} />}
+                          onNoteOff={noteOff}
+                          onNoteOn={noteOn}
+                          onPadFiles={padFiles}
+                          onWindowsChange={setWindows}
                           played={automated}
-                          tracks={tracks}
+                          tempo={tempo}
+                          track={chained.id}
+                          windows={windows}
                         />
-                      </TabsContent>
-                    </>
+                      ) : null}
+                    </TabsContent>
+                  )}
+                  {folded ? null : (
+                    <TabsContent
+                      className="cn-audio-panel col-span-2 min-h-0"
+                      value="mixer"
+                    >
+                      <Mixer
+                        levelsOf={levelsOf}
+                        main={volume}
+                        onShowDevices={showDevices}
+                        played={automated}
+                        tracks={tracks}
+                      />
+                    </TabsContent>
                   )}
                   {/* Always there: a clip opened gives its notes the keys at once. */}
                   <TabsContent
