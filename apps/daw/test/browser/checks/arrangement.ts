@@ -15,6 +15,7 @@ import {
   open,
   pickClip,
   placeOn,
+  showClip,
   stretch,
   times,
   waitSaved,
@@ -635,6 +636,11 @@ export const checks: Checks = {
       );
       await page.keyboard.press("ControlOrMeta+j");
       await clipsAre(page, "track-4", "0+16");
+      // Joined, the clip view shows its notes, not that it is joined.
+      const view = await showClip(page, "track-4", 0);
+      const notes = view.locator('[data-slot="piano-roll-note"]');
+      await notes.nth(3).waitFor();
+      assert((await notes.count()) === 4, "the clip joined shows its 4 notes");
       await page.keyboard.press("ControlOrMeta+z");
       await clipsAre(page, "track-4", "0+8 8+8");
     },

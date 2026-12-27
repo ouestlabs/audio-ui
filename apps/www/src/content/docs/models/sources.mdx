@@ -53,4 +53,5 @@ sources.setPattern(source.id, [], { steps: 32 }); // two bars, the new steps off
 
 - `patternWith(source, pitches, change)` is the same change as a pure function: the notes and rows it gives.
 - `insert(lane, from, to, { length, name })` makes an empty clip of notes over a stretch, playing a new source of its own, looped across it: one step.
+- `join(parts, { lane, length, name })` makes a new source of the notes clips of notes play, as they sound: loops and transpositions played out.
 - An agent sets a row's steps with `steps` (a source, a pitch, the steps on from 0 and a velocity), the length with `patternLength` and a row's with `rowLength`, and makes a clip with `insert`.

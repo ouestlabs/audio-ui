@@ -1587,14 +1587,17 @@ export function ArrangementBench({
   const clips = useMemo(
     () =>
       createClips({
+        batch: history.batch,
         clipboard,
         confirm,
+        joinNotes: (parts, made, origin) =>
+          sources.join(parts, made, origin).source,
         loopOf: sources.loopOf,
         places: meter,
         selection: selected,
         sequence,
       }),
-    [clipboard, confirm, meter, selected, sequence, sources]
+    [clipboard, confirm, history, meter, selected, sequence, sources]
   );
   picturing.current = (shown) =>
     arrangementPictureOf({
