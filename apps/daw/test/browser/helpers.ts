@@ -243,6 +243,10 @@ export async function clipsAre(page: Page, track: string, wanted: string) {
   assert(now === wanted, `the clips lie at "${now}", not "${wanted}"`);
 }
 
+/** Waits until the song plays: the page's first play wakes the audio first, which takes a slow machine a second. */
+export const started = (page: Page) =>
+  page.getByRole("button", { exact: true, name: "Stop" }).waitFor();
+
 /** Where `beat` is on the lane of `track`, on the page, `down` px from its top. */
 export async function placeOn(
   page: Page,

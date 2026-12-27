@@ -13,6 +13,7 @@ import {
   pictureOf,
   placeOn,
   showClip,
+  started,
   times,
   waitSaved,
 } from "../helpers";
@@ -269,6 +270,7 @@ async function longDrawn(page: Page) {
 async function playedPeak(page: Page) {
   await forgetOutput(page);
   await page.keyboard.press("Space");
+  await started(page);
   await page.waitForTimeout(2500);
   await page.keyboard.press("Space");
   const { samples } = await outputHeard(page);
@@ -615,6 +617,7 @@ export const checks: Checks = {
       page.on("worker", (worker) => workers.push(worker.url()));
       await forgetOutput(page);
       await page.keyboard.press("Space");
+      await started(page);
       await page.waitForTimeout(2500);
       await page.keyboard.press("Space");
       const { samples } = await outputHeard(page);
@@ -662,6 +665,7 @@ export const checks: Checks = {
       assert(undone > 0.5, `${undone} of its clip is drawn once undone`);
       await forgetOutput(page);
       await page.keyboard.press("Space");
+      await started(page);
       await page.waitForTimeout(2500);
       await page.keyboard.press("Space");
       const played = await outputHeard(page);

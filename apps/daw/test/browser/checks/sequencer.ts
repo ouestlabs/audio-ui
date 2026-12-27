@@ -8,6 +8,7 @@ import {
   laneIds,
   open,
   selectTime,
+  started,
   waitSaved,
 } from "../helpers";
 import { forgetOutput, outputHeard, recordOutput } from "../recorder";
@@ -21,6 +22,7 @@ async function peakPlayed(page: Page) {
   await forgetOutput(page);
   await page.keyboard.press("Home");
   await page.keyboard.press("Space");
+  await started(page);
   await page.waitForTimeout(2000);
   await page.keyboard.press("Space");
   const { samples } = await outputHeard(page);

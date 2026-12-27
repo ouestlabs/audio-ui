@@ -11,6 +11,7 @@ import {
   open,
   pickClip,
   placeOn,
+  started,
 } from "../helpers";
 import { forgetOutput, outputHeard, recordOutput } from "../recorder";
 
@@ -78,6 +79,7 @@ export const checks: Checks = {
         `stopped, it waits at the marker: ${await position(page)}`
       );
       await page.keyboard.press("Space");
+      await started(page);
       await page.waitForTimeout(1200);
       const moved = await position(page);
       assert(moved !== "3.1.1", `it plays on from the marker: ${moved}`);
@@ -119,6 +121,7 @@ export const checks: Checks = {
     async (browser) => {
       const page = await open(browser);
       await page.keyboard.press("Space");
+      await started(page);
       await marker(page, 16);
       await page.waitForTimeout(300);
       await page.keyboard.press("Space");
@@ -128,6 +131,7 @@ export const checks: Checks = {
       );
       await page.keyboard.press("Home");
       await page.keyboard.press("Space");
+      await started(page);
       await page.waitForTimeout(300);
       await page.keyboard.press("Space");
       assert(
@@ -150,6 +154,7 @@ export const checks: Checks = {
       const viewport = page.locator("[data-slot=timeline-viewport]");
       const left = () => viewport.evaluate((view) => view.scrollLeft);
       await page.getByRole("button", { exact: true, name: "Play" }).click();
+      await started(page);
       // Playing from the start marker, the view shows it first.
       await page.waitForTimeout(200);
       const before = await left();
@@ -192,6 +197,7 @@ export const checks: Checks = {
         await loop.click();
       }
       await page.getByRole("button", { exact: true, name: "Play" }).click();
+      await started(page);
       await page.waitForTimeout(1500);
       await forgetOutput(page);
       await page.waitForTimeout(500);
@@ -227,6 +233,7 @@ export const checks: Checks = {
   "MID-003: a jump into a held note plays the rest of it": async (browser) => {
     const page = await heldNote(browser);
     await page.getByRole("button", { exact: true, name: "Play" }).click();
+    await started(page);
     await page.waitForTimeout(2500);
     await page.keyboard.press("Home");
     await page.waitForTimeout(300);
@@ -307,6 +314,7 @@ export const checks: Checks = {
         name: "Metronome",
       });
       await page.getByRole("button", { exact: true, name: "Play" }).click();
+      await started(page);
       await page.waitForTimeout(1200);
       assert((await clicks()) === 0, "it clicks while it is off");
       await metronome.click();

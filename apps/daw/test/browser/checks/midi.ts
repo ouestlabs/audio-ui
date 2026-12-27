@@ -9,6 +9,7 @@ import {
   laneIds,
   open,
   showClip,
+  started,
   waitSaved,
 } from "../helpers";
 
@@ -152,6 +153,7 @@ export const checks: Checks = {
         `one commit drew ${opened.most} of the ${opened.notes} parts of notes`
       );
       await page.keyboard.press("Space");
+      await started(page);
       await page.waitForTimeout(800);
       await page.keyboard.press("Space");
       await page.waitForTimeout(300);
