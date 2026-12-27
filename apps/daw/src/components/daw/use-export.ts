@@ -90,7 +90,14 @@ export function useExport({
       );
       const stop = new AbortController();
       const told = toast.loading("Exporting…", {
-        action: { label: "Cancel", onClick: () => stop.abort() },
+        action: {
+          label: "Cancel",
+          // The notice stays, to say the export is canceled: a press on its button takes it away otherwise.
+          onClick: (event) => {
+            event.preventDefault();
+            stop.abort();
+          },
+        },
         duration: Number.POSITIVE_INFINITY,
       });
       // Once it is over, its notice has nothing left to cancel, and goes as any other.
