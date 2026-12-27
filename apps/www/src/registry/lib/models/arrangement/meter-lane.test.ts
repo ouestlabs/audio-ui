@@ -94,6 +94,19 @@ describe("the meter's changes, named on the ruler", () => {
     ]);
   });
 
+  it("gives a signature the room of its bar's number where the ruler leaves that out", () => {
+    const { change, meter } = made();
+    const room = (said: string) =>
+      change(said)?.parentElement?.style.paddingInlineStart;
+    // At 10 px to a quarter note, a bar of 4/4 has room for its number and one of 2/4 does not.
+    meter.signature("4.1.1", "2/4");
+    meter.signature("5.1.1", "4/4");
+    expect(room("Signature 2/4")).toBe("");
+    expect(room("Signature 4/4, 5")).toBe("calc(0.5rem + 1ch)");
+    meter.remove("signature", 14);
+    expect(room("Signature 2/4")).toBe("calc(0.5rem + 1ch)");
+  });
+
   it("lets a field go for another without taking back the one opened since", () => {
     const { change, field, meter } = made();
     key(change("Tempo 100") as HTMLElement, "Enter");

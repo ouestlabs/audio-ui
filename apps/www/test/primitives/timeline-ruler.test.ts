@@ -4,6 +4,7 @@ import {
   formatTime,
   placeOf,
   timeTicks,
+  unnumberedAt,
 } from "@/registry/primitives/timeline/ruler.ts";
 
 const common = { beatsPerBar: 4, beatUnit: 4 };
@@ -115,6 +116,23 @@ describe("the ruler through signature and tempo changes", () => {
         .slice(1)
         .map((at, index) => at - (numbered[index] as number));
       expect(Math.min(...apart)).toBeGreaterThanOrEqual(30);
+    }
+  });
+
+  it("names the signatures whose first bar has no number", () => {
+    const changes = [
+      { at: 32, beatUnit: 4, beatsPerBar: 2 },
+      { at: 34, ...common },
+    ];
+    expect(unnumberedAt(common, changes, 14)).toEqual([32]);
+    expect(unnumberedAt(common, changes, 15)).toEqual([]);
+    for (let perBeat = 0.5; perBeat < 40; perBeat *= 1.1) {
+      const bare = unnumberedAt(common, changes, perBeat);
+      const ticks = barTicks([0, 64], 64 * perBeat, common, changes);
+      for (const at of [0, 32, 34]) {
+        const tick = ticks.find(({ value }) => value === at);
+        expect(tick?.label === null).toBe(bare.includes(at));
+      }
     }
   });
 

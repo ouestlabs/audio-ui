@@ -119,6 +119,17 @@ function firstsNamed(sections: readonly MeterSection[], perQuarter: number) {
   });
 }
 
+/** Where a signature's first bar goes without its number, `perQuarter` px to a quarter note: the places a label has to itself. */
+export function unnumberedAt(
+  signature: TimelineSignature,
+  changes: readonly TimelineSignatureChange[],
+  perQuarter: number
+): number[] {
+  const sections = sectionsOf(signature, changes);
+  const firsts = firstsNamed(sections, perQuarter);
+  return sections.filter((_, index) => !firsts[index]).map(({ at }) => at);
+}
+
 /**
  * The bars and beats of the window `[start, end]`, in quarter notes, drawn
  * over `width` px, through the signature `changes`: labelled by a step that

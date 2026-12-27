@@ -4,6 +4,7 @@ import {
   OFFSET_PROPERTY,
   UNIT_PROPERTY,
 } from "@/registry/primitives/timeline/layout";
+import { unnumberedAt } from "@/registry/primitives/timeline/ruler";
 import type { Meter, MeterKind } from "../meter";
 import type { Transport } from "../transport";
 import { nameField } from "./gestures";
@@ -36,11 +37,12 @@ type Naming =
   | (Named & { phase: "asked" })
   | (Named & { field: HTMLElement; phase: "open" });
 
-/** A place of the changes, as small as the ruler's numbers: after the bar's number on a bar line, else marked by its own line. Cut at the next place, but for the one in use. */
+/** A place of the changes, as small as the ruler's numbers: after the bar's number on a bar line, else marked by its own line. What does not fit whole before the next place wraps to a line out of sight, the first label too, after an empty one; the place in use shows all it has. */
 const PLACE_CLASS =
-  "pointer-events-none absolute inset-y-0 flex overflow-x-clip focus-within:z-10 focus-within:overflow-x-visible items-stretch whitespace-nowrap text-[0.625rem] data-off-bar:border-foreground/40 data-off-bar:border-s";
+  "pointer-events-none absolute inset-y-0 flex w-max flex-wrap items-stretch overflow-clip whitespace-nowrap text-[0.625rem] before:h-full focus-within:z-10 focus-within:flex-nowrap focus-within:overflow-visible data-off-bar:border-foreground/40 data-off-bar:border-s";
+/** Its end padding takes no room, so a label fits once its text does; one after another keeps its distance at its start. */
 const CHANGE_CLASS =
-  "pointer-events-auto flex cursor-ew-resize items-center bg-background px-0.5 tabular-nums outline-none focus-visible:bg-accent data-[kind=signature]:font-medium data-[kind=signature]:text-foreground data-[kind=tempo]:text-muted-foreground data-[own]:cursor-default data-dragging:z-10 data-cut:border-foreground/60 data-cut:border-s data-cut:border-dashed";
+  "pointer-events-auto -me-0.5 flex cursor-ew-resize items-center bg-background px-0.5 not-first:ps-1 tabular-nums outline-none focus-visible:bg-accent data-[kind=signature]:font-medium data-[kind=signature]:text-foreground data-[kind=tempo]:text-muted-foreground data-[own]:cursor-default data-dragging:z-10 data-cut:border-foreground/60 data-cut:border-s data-cut:border-dashed";
 /** The start's own signature and tempo, in a corner of the head. */
 const OWN_CLASS =
   "flex cursor-default items-center px-1 tabular-nums outline-none hover:bg-muted focus-visible:bg-accent data-[kind=signature]:font-medium data-[kind=signature]:text-foreground data-[kind=tempo]:text-muted-foreground";
@@ -355,14 +357,31 @@ export function bindMeterLane(
     return host;
   };
 
+  let { width } = lane.getBoundingClientRect();
+  /** The places whose bar the ruler leaves without its number, at the zoom shown. */
+  let unnumbered: number[] = [];
+  const countNumbers = () => {
+    const [first, ...changes] = meter.get().signatures;
+    unnumbered = first
+      ? unnumberedAt(first, changes, width / meter.length())
+      : [];
+  };
+
+  /** Leaves room for the number the ruler writes at `at`, where it writes one. */
+  const clearNumber = (wrapper: HTMLElement, at: number) => {
+    const numbered =
+      same(meter.barLineNear(at), at) &&
+      !unnumbered.some((bare) => same(bare, at));
+    wrapper.style.paddingInlineStart = numbered
+      ? `calc(0.5rem + ${String(barOf(at)).length}ch)`
+      : "";
+  };
+
   /** Puts a place at `at`: after the number the ruler writes on a bar line, else marked by its own line. */
   function placeAt(wrapper: HTMLElement, at: number) {
     wrapper.style.setProperty(OFFSET_PROPERTY, String(at));
-    const onBar = same(meter.barLineNear(at), at);
-    wrapper.toggleAttribute("data-off-bar", !onBar);
-    wrapper.style.paddingInlineStart = onBar
-      ? `calc(0.5rem + ${String(barOf(at)).length}ch)`
-      : "";
+    wrapper.toggleAttribute("data-off-bar", !same(meter.barLineNear(at), at));
+    clearNumber(wrapper, at);
   }
 
   const wrapperAt = (at: number, index: number) => {
@@ -387,6 +406,7 @@ export function bindMeterLane(
   };
 
   function show() {
+    countNumbers();
     const all = shownList();
     // The start's own in their corner, given one: the ruler has the changes.
     const placed = start ? all.filter((each) => !each.own) : all;
@@ -448,6 +468,19 @@ export function bindMeterLane(
     }
   };
 
+  // A zoom changes the lane's width, and with it which bars have their number.
+  const observer = new ResizeObserver(([entry]) => {
+    width = entry?.contentRect.width ?? width;
+    const before = unnumbered.join();
+    countNumbers();
+    if (unnumbered.join() !== before) {
+      for (const wrapper of lane.children as HTMLCollectionOf<HTMLElement>) {
+        const at = wrapper.style.getPropertyValue(OFFSET_PROPERTY);
+        clearNumber(wrapper, Number(at));
+      }
+    }
+  });
+  observer.observe(lane);
   ruler.addEventListener("dblclick", onDoubleClick);
   const stops = [
     meter.subscribe(() => show()),
@@ -455,6 +488,7 @@ export function bindMeterLane(
   ];
   show();
   return () => {
+    observer.disconnect();
     ruler.removeEventListener("dblclick", onDoubleClick);
     for (const stop of stops) {
       stop();
