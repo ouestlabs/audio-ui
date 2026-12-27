@@ -82,8 +82,8 @@ A clip dragged by its title moves along its track and to a track that takes what
 Test: apps/www/src/registry/lib/models/clips/clip-drag.test.ts; apps/daw/test/browser/run.ts "ARR-019"
 
 ### ARR-020 Consolidate
-Cmd+J makes one clip per track of the time selected, one step of undo. A MIDI track's notes merge into it as they sound, their clip's loop and transposition played out. An audio track's clip plays the parts of the ones it takes in, each where it was: nothing is rendered, and the track sounds the same. It is named after the first clip it takes in, and keeps its colour, its scale and its swing.
-Test: apps/www/src/registry/lib/models/clips/clips.test.ts "joins a stretch into one clip that plays its parts"; apps/daw/test/browser/run.ts "ARR-020"
+Cmd+J makes one clip per track of the time selected, one step of undo. A MIDI track's notes merge into it as they sound, their clip's loop and transposition played out, those of a deactivated clip deactivated: the clip shows them, and they take edits. A clip of notes a project saved in parts opens as one of its own notes. An audio track's clip plays the parts of the ones it takes in, each where it was: nothing is rendered, and the track sounds the same. It is named after the first clip it takes in, and keeps its colour, its scale and its swing.
+Test: apps/www/src/registry/lib/models/clips/clips.test.ts "joins a stretch into one clip that plays its parts"; apps/www/test/registry/lib/arrangement/arrangement-session.test.ts "ARR-020"; apps/daw/test/browser/run.ts "ARR-020"
 
 ### ARR-021 A swipe stays in the workstation
 A sideways swipe on a touchpad scrolls what is under it. At the end of a scroll, or over what does not scroll, nothing happens: the browser does not go back a page.

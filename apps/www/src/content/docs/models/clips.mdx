@@ -31,4 +31,20 @@ clips.swing(60, ["groove"], {}, 0.5); // by eighths
 clips.swing(0, ["groove"]); // straight again
 ```
 
+## Clips joined into one
+
+`consolidate(clips)` makes one clip a track of the clips named or selected, one step of undo. A clip of sound joined plays its `parts`, each where it was. Given `joinNotes`, clips of notes join into one of their own notes, as they sounded, which the clip view shows and edits:
+
+```ts
+const clips = createClips({
+  batch: history.batch,
+  joinNotes: (parts, made, origin) => sources.join(parts, made, origin).source,
+  places,
+  selection,
+  sequence,
+});
+```
+
+## A clip's scale
+
 A clip of notes also keeps its scale (`Item.scale`): the [clip view](/docs/models/clip-view) lights it on its rows as it shows the clip, and writes the one lit there back on it.

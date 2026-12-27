@@ -344,6 +344,17 @@ export interface Sources {
     made?: { id?: string; length?: number; name?: string },
     origin?: ChangeOrigin
   ) => ModelCallResult & { clip?: string; source?: string };
+  /**
+   * Makes a new MIDI source of the notes the clips `parts` play, each where
+   * the clip starts, as they sound: their loops and transpositions played
+   * out, those of a deactivated clip deactivated. It lasts `length` beats.
+   * Refused when one of them plays a sound.
+   */
+  join: (
+    parts: readonly Item[],
+    made: { lane: string; length: number; name?: string },
+    origin?: ChangeOrigin
+  ) => ModelCallResult & { source?: string };
   /** What a clip plays, `audio` or `midi`: its source's kind, a joined clip's parts', or none for a clip with no source given. */
   kindOf: (clip: Item) => SourceKind | undefined;
   readonly label: string;
@@ -764,6 +775,45 @@ export function createSources(options: {
     return `${base}-${count}`;
   };
 
+  /** An id no source has, for the notes of a clip named `name` on `lane`. */
+  const idFor = (lane: string, name: string) =>
+    freeId(`${lane}-${name.toLowerCase().replace(SPACES, "-")}`);
+
+  const join: Sources["join"] = (parts, made, origin = {}) => {
+    if (!parts.every((part) => kindOf(part) === "midi")) {
+      return refuse("Only clips of notes join into one of their notes.");
+    }
+    const name = made.name ?? "Clip";
+    const id = idFor(made.lane, name);
+    const notes = parts.flatMap((part) =>
+      notesOf(part).map(
+        ({ at, muted, pitch, ...held }): Omit<Item, "id"> => ({
+          ...held,
+          lane: String(
+            Math.min(127, Math.max(0, pitch + (part.transpose ?? 0)))
+          ),
+          start: part.start + at,
+          ...(muted || part.muted ? { muted: true } : {}),
+        })
+      )
+    );
+    replace(
+      [
+        ...sources,
+        {
+          id,
+          kind: "midi",
+          length: made.length,
+          name,
+          notes: notes.map((note, index) => ({ ...note, id: `note-${index}` })),
+        },
+      ],
+      origin,
+      "join"
+    );
+    return { ok: true, source: id };
+  };
+
   const insert: Sources["insert"] = (
     lane,
     from,
@@ -781,10 +831,7 @@ export function createSources(options: {
       return refuse("A clip's notes last some beats.");
     }
     const name = made.name ?? "Clip";
-    const id =
-      made.id && !source(made.id)
-        ? made.id
-        : freeId(`${lane}-${name.toLowerCase().replace(SPACES, "-")}`);
+    const id = made.id && !source(made.id) ? made.id : idFor(lane, name);
     return batch(() => {
       replace(
         [...sources, { id, kind: "midi", length, name, notes: [] }],
@@ -987,6 +1034,7 @@ export function createSources(options: {
     get: () => sources,
     id: options.id ?? "sources",
     insert,
+    join,
     kindOf,
     label: options.label ?? "Sources",
     loopOf,

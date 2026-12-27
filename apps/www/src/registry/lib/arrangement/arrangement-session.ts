@@ -204,6 +204,22 @@ export function createArrangementSession(options: {
     places: meter,
     sequence,
   });
+  // A clip of notes saved in parts, as one joined was kept before, is one of its own notes: they show, and take edits.
+  for (const clip of sequence.get()) {
+    const { source } = clip.parts
+      ? sources.join(
+          // What the clip itself transposes or keeps silent stays the clip's.
+          [{ ...clip, muted: false, start: 0, transpose: 0 }],
+          clip
+        )
+      : {};
+    if (source) {
+      const fields = { loop: undefined, offset: undefined, parts: undefined };
+      sequence.edit([
+        { fields: { ...fields, source }, id: clip.id, type: "set" },
+      ]);
+    }
+  }
   const tracks = createTracks({
     automation: points,
     batch: history.batch,
@@ -245,7 +261,10 @@ export function createArrangementSession(options: {
   });
   // A MIDI clip loops its whole source unless it says otherwise: the sources say where a clip loops.
   const clips = createClips({
+    batch: history.batch,
     clipboard,
+    joinNotes: (parts, clip, origin) =>
+      sources.join(parts, clip, origin).source,
     loopOf: sources.loopOf,
     places: meter,
     edgeFade,

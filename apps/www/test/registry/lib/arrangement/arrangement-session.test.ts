@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ParameterDescriptor } from "@/engine/device";
+import { notesOfTrack } from "@/models/player/playback";
 import { type AudioSource, keptOf, type MidiSource } from "@/models/sources";
 import {
   type ArrangementData,
@@ -146,6 +147,113 @@ describe("createArrangementSession", () => {
     session.history.redo();
     expect((session.sources.source("beat") as AudioSource).kept).toBe(kept);
     expect(session.history.canRedo()).toBe(false);
+  });
+
+  test("ARR-020: clips of notes joined are one clip of its own notes, as they sounded, one step", () => {
+    const session = sessionOf(DATA);
+    const heard = () => {
+      const { clips = [], sources } = session.data();
+      return { clips: clips.filter(({ lane }) => lane === "keys"), sources };
+    };
+    const played = () =>
+      notesOfTrack(session.sequence.get(), "keys", session.sources);
+    // Cut in two, its second half two semitones up, then a copy that loops, then one deactivated.
+    session.clips.split(6, ["chords-1"]);
+    const half = heard().clips.find(({ start }) => start === 6)?.id;
+    session.clips.transpose(2, [half]);
+    session.sequence.edit([
+      {
+        item: { lane: "keys", length: 6, source: "chords", start: 8 },
+        type: "add",
+      },
+      {
+        item: {
+          lane: "keys",
+          length: 2,
+          muted: true,
+          source: "chords",
+          start: 14,
+        },
+        type: "add",
+      },
+    ]);
+    session.clips.transpose(5, [
+      heard().clips.find(({ start }) => start === 8)?.id,
+    ]);
+    const before = { ...heard(), played: played() };
+    expect(before.played.map(({ pitch, start }) => [pitch, start])).toEqual([
+      [60, 4],
+      [65, 8],
+      [65, 12],
+    ]);
+    session.selected.selectClips(before.clips.map(({ id }) => id));
+    expect(session.clips.consolidate().ok).toBe(true);
+    const [joined, ...others] = heard().clips;
+    expect(others).toEqual([]);
+    expect(joined).toMatchObject({ length: 12, start: 4 });
+    expect(joined?.parts).toBeUndefined();
+    expect(played()).toEqual(before.played);
+    const source = session.sources.source(joined?.source);
+    expect(source).toMatchObject({ kind: "midi", length: 12 });
+    expect(
+      (source as MidiSource).notes.map(({ lane, muted, start }) => [
+        lane,
+        start,
+        muted ?? false,
+      ])
+    ).toEqual([
+      ["60", 0, false],
+      ["65", 4, false],
+      ["65", 8, false],
+      ["60", 10, true],
+    ]);
+    session.history.undo();
+    expect({ ...heard(), played: played() }).toEqual(before);
+  });
+
+  test("ARR-020: a clip of notes saved in parts comes back as one of its own notes, no step of undo", () => {
+    const part = { lane: "keys", length: 2, source: "chords" };
+    const session = sessionOf({
+      ...DATA,
+      clips: [
+        {
+          id: "joined",
+          lane: "keys",
+          length: 5,
+          name: "Chords",
+          offset: 1,
+          parts: [
+            { ...part, id: "a", start: 0 },
+            { ...part, id: "b", start: 2 },
+            { ...part, id: "c", start: 4 },
+          ],
+          start: 4,
+          transpose: 3,
+        },
+      ],
+    });
+    const [clip] = session.sequence.get();
+    expect(clip).toMatchObject({ length: 5, start: 4, transpose: 3 });
+    expect(clip?.parts).toBeUndefined();
+    expect(clip?.offset).toBeUndefined();
+    expect(session.sources.source(clip?.source)).toMatchObject({
+      length: 5,
+      notes: [
+        { lane: "60", start: 1 },
+        { lane: "60", start: 3 },
+      ],
+    });
+    expect(session.history.undo()).toBeFalsy();
+  });
+
+  test("ARR-020: clips of sound joined play their parts, nothing rendered", () => {
+    const session = sessionOf(DATA);
+    session.clips.split(2, ["beat-1"]);
+    session.selected.select(0, 4, ["Drums"]);
+    session.clips.consolidate();
+    const joined = session.sequence.get().find(({ lane }) => lane === "drums");
+    expect(joined?.parts).toHaveLength(2);
+    expect(session.sources.get()).toEqual([BEAT, CHORDS]);
   });
 
   test("a change of tempo is one step of its history", () => {
