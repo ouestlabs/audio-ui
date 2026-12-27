@@ -9,6 +9,12 @@ import {
 import { act, cleanup, render } from "@testing-library/react";
 
 const { DocsTableOfContents } = await import("@/components/docs/page/toc");
+const { Sidebar, SidebarProvider } = await import(
+  "@/components/site/layout/sidebar"
+);
+
+const PANEL_WIDTH = /(?:^|\s)w-(\d+)(?:\s|$)/;
+const OFFSET_BESIDE_PANEL = /beside-customizer:right-(\d+)(?:\s|$)/;
 
 const nextFrame = () =>
   act(
@@ -19,14 +25,20 @@ const nextFrame = () =>
   );
 
 /** The outline in a router of its own, as a docs page renders it: the headings shown follow the framework the address keeps. */
-async function renderOutline() {
+async function renderOutline(ownHeading?: string) {
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: ["/"] }),
     routeTree: createRootRoute({
       component: () => (
-        <DocsTableOfContents
-          toc={[{ depth: 2, title: "Usage", url: "#usage" }]}
-        />
+        <SidebarProvider sides={["right"]}>
+          <h2 id={ownHeading}>Usage</h2>
+          <DocsTableOfContents
+            toc={[{ depth: 2, title: "Usage", url: "#usage" }]}
+          />
+          <Sidebar side="right" title="Customize">
+            Panel
+          </Sidebar>
+        </SidebarProvider>
       ),
     }),
   });
@@ -63,5 +75,15 @@ describe("the page's outline", () => {
     } finally {
       page.remove();
     }
+  });
+
+  test("sits past the whole width of the customizer's panel while it is open", async () => {
+    const { container } = await renderOutline("usage");
+    const outline = container.querySelector("[data-pinned]");
+    const panel = container.querySelector("#site-customizer");
+    const offset = Number(outline?.className.match(OFFSET_BESIDE_PANEL)?.[1]);
+    const width = Number(panel?.className.match(PANEL_WIDTH)?.[1]);
+    expect(width).toBeGreaterThan(0);
+    expect(offset).toBeGreaterThan(width);
   });
 });
