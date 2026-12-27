@@ -235,7 +235,7 @@ export const checks: Checks = {
   "TRN-007: Cmd+L puts the loop around the time selected or the clips selected, and turns it on":
     async (browser) => {
       const page = await open(browser);
-      await dropChord(page, '[data-track="track-1"]', "chord", 5);
+      await dropChord(page, '[data-track="track-1"]', "chord", 4);
       await clipsAre(page, "track-1", "0+8");
       const loops = (wanted: string) =>
         page.waitForFunction(

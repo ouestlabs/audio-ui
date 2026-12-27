@@ -54,7 +54,7 @@ async function openShortcuts(page: Page) {
 
 /** A clip of twenty seconds on track-1, its middle pressed: the cursor there, and the keys over the lanes. */
 async function clipWithCursor(page: Page) {
-  await dropChord(page, '[data-track="track-1"]', "chord", 20);
+  await dropChord(page, '[data-track="track-1"]', "chord", 16);
   const clip = page
     .locator('[data-track="track-1"] [data-slot="timeline-clip"]')
     .first();

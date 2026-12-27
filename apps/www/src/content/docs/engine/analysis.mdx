@@ -105,7 +105,7 @@ output.connect(meter.input); // only listened to, never heard
 
 Two readings are taken once, as a recording is decoded:
 
-- `analyzeBeat(channels, sampleRate)` reads its tempo with `@audio/beat-detect` and fits the beat grid on its transients, to the sample, so a tempo between whole BPM holds over a long file. It returns `{ estimate, transients }`, the estimate `null` for a sound with no attack (silence, noise), which is what `autoWarp` takes.
+- `analyzeBeat(channels, sampleRate)` reads its tempo with `@audio/beat-detect` and fits the beat grid on its transients, to the sample, so a tempo between whole BPM holds over a long file. It returns `{ estimate, transients }`, the estimate `null` for a sound that does not change at least once a bar (silence, noise, a held chord, a single hit), which is what `autoWarp` takes.
 - `audioChroma(channels, sampleRate)` is how much of its sound lies in each pitch class, C to B, summing to 1: the chroma of `@audio/mir-chroma` on each stretch that is not silence, averaged. It is what a key is read from, with [`detectKeys`](/docs/engine/pitch#keys).
 
 ## Reading a sound

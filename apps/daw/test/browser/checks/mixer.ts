@@ -215,7 +215,7 @@ export const checks: Checks = {
     async (browser) => {
       const page = await open(browser);
       await dropChord(page, '[data-track="track-1"]', "chord", 60);
-      await clipsAre(page, "track-1", "0+95");
+      await clipsAre(page, "track-1", "0+120");
       await page.getByRole("tab", { name: "Mixer" }).click();
       const level = (channel: string) =>
         page
@@ -355,7 +355,7 @@ export const checks: Checks = {
     async (browser) => {
       const page = await open(browser);
       await dropChord(page, '[data-track="track-1"]', "chord", 60);
-      await clipsAre(page, "track-1", "0+95");
+      await clipsAre(page, "track-1", "0+120");
       await page.getByRole("tab", { name: "Mixer" }).click();
       // The taller bar of a header's pair, once it is over (or under) `share` of its height: hidden from a screen reader, the pair says no level.
       const headerReaches = (track: string, share: number, under = false) =>
@@ -389,7 +389,7 @@ export const checks: Checks = {
     async (browser) => {
       const page = await open(browser);
       await dropChord(page, '[data-track="track-1"]', "chord", 60);
-      await clipsAre(page, "track-1", "0+95");
+      await clipsAre(page, "track-1", "0+120");
       await page.getByRole("tab", { name: "Mixer" }).click();
       const reading = (channel: string, name: string) =>
         page
@@ -499,9 +499,9 @@ export const checks: Checks = {
   "MIX-018: a click on a clip's title bar shows it in the clip view, the mixer staying where it is":
     async (browser) => {
       const page = await open(browser);
-      await dropChord(page, '[data-track="track-1"]', "first", 5);
+      await dropChord(page, '[data-track="track-1"]', "first", 4);
       await clipsAre(page, "track-1", "0+8");
-      await dropChord(page, '[data-track="track-2"]', "second", 5);
+      await dropChord(page, '[data-track="track-2"]', "second", 4);
       await clipsAre(page, "track-2", "0+8");
       await page.getByRole("tab", { name: "Mixer" }).click();
       const view = await showClip(page, "track-1", 0);
