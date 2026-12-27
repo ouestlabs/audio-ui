@@ -86,15 +86,15 @@ describe("the meter's changes, named on the ruler", () => {
       return [style.getPropertyValue("--timeline-length"), style.maxWidth];
     });
     const cut = "calc(var(--timeline-unit) * var(--timeline-length))";
-    // The start's own, the tempo at 8, the signature at 12: the last has the rest.
+    // The start's own, the tempo at 8, the signature at 12: the last has the rest of the lane.
     expect(lengths).toStrictEqual([
       ["8", cut],
       ["4", cut],
-      ["0", ""],
+      ["0", "calc(100% - var(--timeline-unit) * var(--timeline-offset))"],
     ]);
   });
 
-  it("gives a signature the room of its bar's number where the ruler leaves that out", () => {
+  it("gives a change the room of its bar's number where the ruler leaves that out", () => {
     const { change, meter } = made();
     const room = (said: string) =>
       change(said)?.parentElement?.style.paddingInlineStart;
@@ -105,6 +105,10 @@ describe("the meter's changes, named on the ruler", () => {
     expect(room("Signature 4/4, 5")).toBe("calc(0.5rem + 1ch)");
     meter.remove("signature", 14);
     expect(room("Signature 2/4")).toBe("calc(0.5rem + 1ch)");
+    // Bars are numbered two by two at this zoom: bar 3 is, bar 2 is not.
+    expect(room("Tempo 100")).toBe("calc(0.5rem + 1ch)");
+    meter.tempo(4, 132);
+    expect(room("Tempo 132")).toBe("");
   });
 
   it("lets a field go for another without taking back the one opened since", () => {

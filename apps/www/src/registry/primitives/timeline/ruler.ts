@@ -119,15 +119,29 @@ function firstsNamed(sections: readonly MeterSection[], perQuarter: number) {
   });
 }
 
-/** Where a signature's first bar goes without its number, `perQuarter` px to a quarter note: the places a label has to itself. */
-export function unnumberedAt(
+/** Whether the ruler writes a number on the bar line at a place, `perQuarter` px to a quarter note: where it does not, a label has the room to itself. */
+export function barNumbers(
   signature: TimelineSignature,
   changes: readonly TimelineSignatureChange[],
   perQuarter: number
-): number[] {
+): (at: number) => boolean {
   const sections = sectionsOf(signature, changes);
   const firsts = firstsNamed(sections, perQuarter);
-  return sections.filter((_, index) => !firsts[index]).map(({ at }) => at);
+  return (at) => {
+    const index = sections.findLastIndex((each) => each.at <= at + 1e-6);
+    const section = sections[index];
+    if (!section || at - section.at < 1e-6) {
+      return firsts[index] ?? false;
+    }
+    const until = sections[index + 1]?.at ?? Number.POSITIVE_INFINITY;
+    const room = LABEL_ROOM / perQuarter;
+    const major = barSteps(section, room).find((step) => step >= room);
+    const count = (at - section.at) / (major ?? section.bar);
+    return (
+      Math.abs(count - Math.round(count)) < 1e-6 &&
+      (until - at) * perQuarter >= NUMBER_ROOM
+    );
+  };
 }
 
 /**

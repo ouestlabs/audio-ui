@@ -4,7 +4,7 @@ import {
   OFFSET_PROPERTY,
   UNIT_PROPERTY,
 } from "@/registry/primitives/timeline/layout";
-import { unnumberedAt } from "@/registry/primitives/timeline/ruler";
+import { barNumbers } from "@/registry/primitives/timeline/ruler";
 import type { Meter, MeterKind } from "../meter";
 import type { Transport } from "../transport";
 import { nameField } from "./gestures";
@@ -358,23 +358,24 @@ export function bindMeterLane(
   };
 
   let { width } = lane.getBoundingClientRect();
-  /** The places whose bar the ruler leaves without its number, at the zoom shown. */
-  let unnumbered: number[] = [];
+  /** Whether the ruler writes a bar's number at a place, at the zoom shown. */
+  let numbered: (at: number) => boolean = () => true;
   const countNumbers = () => {
     const [first, ...changes] = meter.get().signatures;
-    unnumbered = first
-      ? unnumberedAt(first, changes, width / meter.length())
-      : [];
+    if (first && width > 0) {
+      numbered = barNumbers(first, changes, width / meter.length());
+    }
   };
 
   /** Leaves room for the number the ruler writes at `at`, where it writes one. */
   const clearNumber = (wrapper: HTMLElement, at: number) => {
-    const numbered =
-      same(meter.barLineNear(at), at) &&
-      !unnumbered.some((bare) => same(bare, at));
-    wrapper.style.paddingInlineStart = numbered
-      ? `calc(0.5rem + ${String(barOf(at)).length}ch)`
-      : "";
+    const room =
+      same(meter.barLineNear(at), at) && numbered(at)
+        ? `calc(0.5rem + ${String(barOf(at)).length}ch)`
+        : "";
+    if (wrapper.style.paddingInlineStart !== room) {
+      wrapper.style.paddingInlineStart = room;
+    }
   };
 
   /** Puts a place at `at`: after the number the ruler writes on a bar line, else marked by its own line. */
@@ -426,7 +427,7 @@ export function bindMeterLane(
       wrapper.style.setProperty(LENGTH_PROPERTY, String((next ?? at) - at));
       wrapper.style.maxWidth =
         next === undefined
-          ? ""
+          ? `calc(100% - var(${UNIT_PROPERTY}) * var(${OFFSET_PROPERTY}))`
           : `calc(var(${UNIT_PROPERTY}) * var(${LENGTH_PROPERTY}))`;
       const wanted = placed
         .filter((each) => same(each.at, at))
@@ -469,18 +470,18 @@ export function bindMeterLane(
   };
 
   // A zoom changes the lane's width, and with it which bars have their number.
-  const observer = new ResizeObserver(([entry]) => {
-    width = entry?.contentRect.width ?? width;
-    const before = unnumbered.join();
-    countNumbers();
-    if (unnumbered.join() !== before) {
-      for (const wrapper of lane.children as HTMLCollectionOf<HTMLElement>) {
-        const at = wrapper.style.getPropertyValue(OFFSET_PROPERTY);
-        clearNumber(wrapper, Number(at));
-      }
-    }
-  });
-  observer.observe(lane);
+  const observer =
+    typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(([entry]) => {
+          width = entry?.contentRect.width ?? width;
+          countNumbers();
+          for (const wrapper of lane.children as HTMLCollectionOf<HTMLElement>) {
+            const at = wrapper.style.getPropertyValue(OFFSET_PROPERTY);
+            clearNumber(wrapper, Number(at));
+          }
+        });
+  observer?.observe(lane);
   ruler.addEventListener("dblclick", onDoubleClick);
   const stops = [
     meter.subscribe(() => show()),
@@ -488,7 +489,7 @@ export function bindMeterLane(
   ];
   show();
   return () => {
-    observer.disconnect();
+    observer?.disconnect();
     ruler.removeEventListener("dblclick", onDoubleClick);
     for (const stop of stops) {
       stop();

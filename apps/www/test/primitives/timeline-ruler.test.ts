@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import {
+  barNumbers,
   barTicks,
   formatTime,
   placeOf,
   timeTicks,
-  unnumberedAt,
 } from "@/registry/primitives/timeline/ruler.ts";
 
 const common = { beatsPerBar: 4, beatUnit: 4 };
@@ -119,21 +119,23 @@ describe("the ruler through signature and tempo changes", () => {
     }
   });
 
-  it("names the signatures whose first bar has no number", () => {
+  it("knows the bars it writes a number on, at any zoom", () => {
     const changes = [
       { at: 32, beatUnit: 4, beatsPerBar: 2 },
       { at: 34, ...common },
     ];
-    expect(unnumberedAt(common, changes, 14)).toEqual([32]);
-    expect(unnumberedAt(common, changes, 15)).toEqual([]);
+    const bars = [0, 4, 8, 12, 16, 20, 24, 28, 32, 34, 38, 42, 46, 50, 54, 58];
     for (let perBeat = 0.5; perBeat < 40; perBeat *= 1.1) {
-      const bare = unnumberedAt(common, changes, perBeat);
-      const ticks = barTicks([0, 64], 64 * perBeat, common, changes);
-      for (const at of [0, 32, 34]) {
-        const tick = ticks.find(({ value }) => value === at);
-        expect(tick?.label === null).toBe(bare.includes(at));
-      }
+      const numbered = barNumbers(common, changes, perBeat);
+      const drawn = barTicks([0, 64], 64 * perBeat, common, changes)
+        .filter(({ label }) => label !== null)
+        .map(({ value }) => value);
+      expect(bars.filter(numbered)).toEqual(
+        bars.filter((at) => drawn.includes(at))
+      );
     }
+    expect(bars.filter(barNumbers(common, changes, 14))).not.toContain(32);
+    expect(bars.filter(barNumbers(common, changes, 15))).toContain(32);
   });
 
   it("keeps the same numbers as the window scrolls", () => {
