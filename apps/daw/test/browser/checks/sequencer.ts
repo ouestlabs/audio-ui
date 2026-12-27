@@ -1,8 +1,10 @@
-/** The checks of docs/daw-spec/midi.md for a sequencer track (MID-013). */
+/** The checks of docs/daw-spec/midi.md for a sequencer track (MID-013) and a clip made by a double-click (MID-014). */
 import type { Page } from "playwright-core";
 import {
   assert,
   type Checks,
+  clipsAre,
+  clipsOf,
   laneIds,
   open,
   selectTime,
@@ -216,5 +218,52 @@ export const checks: Checks = {
         muted < 0.01,
         `the kick's channel muted is silent: ${muted.toFixed(3)}`
       );
+    },
+  "MID-014: a double-click on a bare lane of notes makes an empty clip a bar long, and selects it":
+    async (browser) => {
+      const page = await open(browser);
+      const before = await laneIds(page);
+      await page.keyboard.press("Control+Alt+Shift+KeyT");
+      await page.waitForFunction(
+        (count) => document.querySelectorAll("[data-track]").length > count,
+        before.length
+      );
+      const sequencer = (await laneIds(page)).find(
+        (id) => !before.includes(id)
+      );
+      assert(sequencer, "a sequencer track was added");
+      const doubleClick = async (track: string) => {
+        const lane = await page
+          .locator(`[data-track="${track}"]`)
+          .boundingBox();
+        assert(lane, `the lane of ${track} is there`);
+        await page.mouse.dblclick(lane.x + 12, lane.y + lane.height / 2);
+      };
+      await doubleClick("track-3");
+      await clipsAre(page, "track-3", "0+4");
+      await doubleClick(sequencer);
+      await clipsAre(page, sequencer, "0+4");
+      await page.keyboard.press("Meta+KeyZ");
+      await clipsAre(page, sequencer, "");
+      await doubleClick("track-1");
+      await doubleClick("return-1");
+      const others = [
+        await clipsOf(page, "track-1"),
+        await clipsOf(page, "return-1"),
+      ];
+      assert(
+        others.join("") === "",
+        `an audio track and a return get none: ${others.join(", ")}`
+      );
+      // On the clip made, a double-click makes no other; the clip view's bar opens it, selected.
+      await doubleClick("track-3");
+      await clipsAre(page, "track-3", "0+4");
+      await doubleClick(sequencer);
+      await clipsAre(page, sequencer, "0+4");
+      await page.locator('[data-clip-view-action="toggle"]').click();
+      await page
+        .locator('[data-clip-view] [data-slot="sequencer-row"]')
+        .first()
+        .waitFor();
     },
 };
