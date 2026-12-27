@@ -66,13 +66,16 @@ interface DeviceWindowProps {
   id: string;
   /** The window was moved. */
   onPlaceChange: (place: DeviceWindowPlace) => void;
+  /** Delete or Backspace was pressed on the window, selected by a press on its title bar, or on its dock button. */
+  onRemove: () => void;
   place: DeviceWindowPlace;
   title: string;
 }
 
 /**
  * A device in its own window over the page, moved by its title bar or by the
- * arrow keys on its dock button. It always shows the whole device: it stays
+ * arrow keys on its dock button. A press on the title bar selects it, outlined,
+ * for Delete to remove the device. It always shows the whole device: it stays
  * inside the page however it is resized, and a page smaller than the device
  * draws it smaller.
  */
@@ -81,6 +84,7 @@ export function DeviceWindow({
   className,
   id,
   onPlaceChange,
+  onRemove,
   place,
   title,
 }: DeviceWindowProps) {
@@ -150,6 +154,7 @@ export function DeviceWindow({
         return;
       }
       event.preventDefault();
+      event.currentTarget.focus({ preventScroll: true });
       const { clientX, clientY } = event;
       let next: DeviceWindowPlace = { x: left, y: top };
       bindDrag(event.currentTarget, event.nativeEvent, {
@@ -183,9 +188,17 @@ export function DeviceWindow({
           x: within(left + step[0], width, page.width),
           y: within(top + step[1], height, page.height),
         });
+      } else if (
+        (event.key === "Delete" || event.key === "Backspace") &&
+        (onDock || event.target === event.currentTarget)
+      ) {
+        event.preventDefault();
+        if (!event.repeat) {
+          onRemove();
+        }
       }
     },
-    [height, left, onPlaceChange, page, top, width]
+    [height, left, onPlaceChange, onRemove, page, top, width]
   );
 
   return createPortal(
@@ -193,6 +206,8 @@ export function DeviceWindow({
       aria-label={title}
       className={cn(
         "rounded-none [--device-radius:0px] fixed overflow-x-auto overflow-y-hidden bg-card shadow-2xl **:data-[slot=device-header]:touch-none",
+        // Selected.
+        "focus:outline-2 focus:outline-primary focus:outline-solid focus:-outline-offset-2",
         // Not `invisible`: it can be given the keys while its panel loads.
         !size.height && "opacity-0"
       )}
@@ -204,6 +219,7 @@ export function DeviceWindow({
       onPointerDownCapture={raise}
       role="dialog"
       style={{ height, left, top, width, zIndex: order }}
+      tabIndex={-1}
     >
       <div
         className={cn("flex w-max origin-top-left flex-col", className)}

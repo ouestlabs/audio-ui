@@ -4,10 +4,12 @@ import {
   addFromLibrary,
   assert,
   type Checks,
+  clipNames,
   deviceNames,
   deviceSlot,
   deviceWindow,
   dropChord,
+  laneIds,
   mainReaches,
   open,
   showDevices,
@@ -246,7 +248,102 @@ export const checks: Checks = {
       await inRack(false);
     },
 
-  "DEV-006: a press on a device's title bar folds it, its on square keeping its place, a press on the strip opens it, and a drag folds nothing":
+  "DEV-004: a press on a device's title bar selects it, and Delete or Backspace removes it alone, in the chain, in a rack or in its window":
+    async (browser) => {
+      const page = await open(browser, {
+        song: songWith({
+          "track-3": [
+            SYNTH,
+            DELAY,
+            rackOf("audioui.rack", [
+              { devices: [UTILITY], id: "chain-1", name: "Chain 1" },
+            ]),
+          ],
+        }),
+      });
+      await showDevices(page, "1 MIDI");
+      await chainIs(page, "Pocket Synth, Delay, Rack, Utility");
+      const lanes = (await laneIds(page)).length;
+      // A clip picked before the device stays.
+      await dropChord(page, '[data-track="track-1"]', "chord", 30);
+      const clip = page.locator("[data-slot=timeline-clip-header]").first();
+      await clip.click();
+      await showDevices(page, "1 MIDI");
+      const press = async (name: string) => {
+        const title = await titleOf(page, name);
+        await page.mouse.click(title.x, title.y);
+      };
+      const selected = (name: string) =>
+        page
+          .locator(
+            `:is([data-slot="device-chain-slot"], [data-slot="device-window"])[aria-label="${name}"]:focus`
+          )
+          .waitFor();
+      // Pressed, it stays open and is outlined.
+      await press("Delay");
+      await selected("Delay");
+      const outline = await deviceSlot(page, "Delay").evaluate(
+        (slot) => getComputedStyle(slot).outlineStyle
+      );
+      assert(outline === "solid", `its outline is ${outline}`);
+      await page.getByRole("button", { name: "Fold Delay" }).waitFor();
+      // A knob turned has the keys: Delete there is the knob's.
+      const feedback = deviceSlot(page, "Delay").getByRole("slider", {
+        exact: true,
+        name: "Feedback",
+      });
+      await feedback.focus();
+      await page.keyboard.press("Delete");
+      await chainIs(page, "Pocket Synth, Delay, Rack, Utility");
+      // So are the keys typed in a field.
+      await press("Delay");
+      await page.getByRole("searchbox").first().fill("ab");
+      await page.keyboard.press("Backspace");
+      await chainIs(page, "Pocket Synth, Delay, Rack, Utility");
+      await page.getByRole("searchbox").first().fill("");
+      await press("Delay");
+      await page.keyboard.press("Delete");
+      await chainIs(page, "Pocket Synth, Rack, Utility");
+      // The one that takes its place is selected.
+      await selected("Rack");
+      await undo(page);
+      await chainIs(page, "Pocket Synth, Delay, Rack, Utility");
+      // In a rack, the device goes and the rack stays.
+      await press("Utility");
+      await selected("Utility");
+      await page.keyboard.press("Backspace");
+      await chainIs(page, "Pocket Synth, Delay, Rack");
+      await undo(page);
+      await chainIs(page, "Pocket Synth, Delay, Rack, Utility");
+      // A clip pressed after a device has the keys.
+      await press("Rack");
+      await clip.click();
+      await page.keyboard.press("Delete");
+      await clip.waitFor({ state: "detached" });
+      await undo(page);
+      await clip.waitFor();
+      await showDevices(page, "1 MIDI");
+      await chainIs(page, "Pocket Synth, Delay, Rack, Utility");
+      // In its window, the same.
+      await page
+        .getByRole("button", { name: "Open Delay in a window" })
+        .click();
+      await deviceWindow(page, "Delay").waitFor();
+      await press("Delay");
+      await selected("Delay");
+      await page.keyboard.press("Delete");
+      await deviceWindow(page, "Delay").waitFor({ state: "detached" });
+      await chainIs(page, "Pocket Synth, Rack, Utility");
+      await undo(page);
+      await deviceWindow(page, "Delay").waitFor();
+      assert(
+        (await clipNames(page)).length === 1 &&
+          (await laneIds(page)).length === lanes,
+        "no clip and no track went with it"
+      );
+    },
+
+  "DEV-006: a double-click on a device's title bar folds it, its on square keeping its place, a press on the strip opens it, and a drag folds nothing":
     async (browser) => {
       const page = await open(browser, {
         song: songWith({ "track-3": [SYNTH, DELAY, REVERB] }),
@@ -266,7 +363,7 @@ export const checks: Checks = {
       };
       const opened = await square("On");
       const title = await titleOf(page, "Delay");
-      await page.mouse.click(title.x, title.y);
+      await page.mouse.dblclick(title.x, title.y);
       await page.getByRole("button", { name: "Unfold Delay" }).waitFor();
       const folded = await square("Delay on");
       assert(

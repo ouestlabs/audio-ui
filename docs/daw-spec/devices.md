@@ -17,7 +17,7 @@ Status: partial: an instrument picked while an audio track is selected makes a M
 Test: apps/www/src/registry/lib/models/chain/chain.test.ts "add a device at rest"; apps/daw/test/browser/run.ts "DEV-003"
 
 ### DEV-004 Moving and removing
-A device is moved by dragging its title bar: a label with its name follows the pointer, hiding nothing, the device shows dimmed where it would land, the others aside, and Escape puts it back. Dragged anywhere over a rack it goes in, and out of one the same way, keeping its automation. A device from the library drops the same way. The chain that would take it lights up, with a line where it lands, its end included; a rack does not go inside itself, and only an instrument rack takes an instrument. It is removed with Backspace or Delete when selected. Each change is one step of undo.
+A device is moved by dragging its title bar: a label with its name follows the pointer, hiding nothing, the device shows dimmed where it would land, the others aside, and Escape puts it back. Dragged anywhere over a rack it goes in, and out of one the same way, keeping its automation. A device from the library drops the same way. The chain that would take it lights up, with a line where it lands, its end included; a rack does not go inside itself, and only an instrument rack takes an instrument. A press on its title bar, outside its buttons, selects it, and it is outlined: Backspace or Delete then removes it, in the chain, in a rack or in its window, and the device that takes its place is selected. A key pressed on one of its controls, or in a field, is that control's. Held down, the key removes one device. Each change is one step of undo.
 Test: apps/www/src/registry/lib/models/chain/chain.test.ts "move, switch, set and remove a device"; apps/www/src/registry/lib/models/chain/chain.test.ts "DEV-004"; apps/daw/test/browser/run.ts "DEV-004"
 
 ### DEV-005 Bypass
@@ -25,7 +25,7 @@ A device switched off passes its input unchanged to the frame, and keeps the lat
 Test: apps/www/test/registry/lib/devices/latency.test.ts (the latency); none yet for the switch (#999)
 
 ### DEV-006 Folding
-The fold button of a device's title bar folds it to a narrow strip, and so does a press on the title bar outside its buttons: a drag of it moves the device instead. A click anywhere on the strip, outside its buttons, unfolds it; a drag of the strip moves the device and leaves it folded. The on square stays where it is, with the same shape. The strip has that square at the top, the device's name down it, and its arrow at the bottom. The fold button ends the title bar, after the button of its window (DEV-016), and is the device's stop for the keyboard: Left and Right move the device, Delete removes it, and a right-click offers the same.
+The fold button of a device's title bar folds it to a narrow strip, and so does a double-click on the title bar outside its buttons: a press on it selects the device (DEV-004), a drag of it moves it. A click anywhere on the strip, outside its buttons, unfolds it; a drag of the strip moves the device and leaves it folded. The on square stays where it is, with the same shape. The strip has that square at the top, the device's name down it, and its arrow at the bottom. The fold button ends the title bar, after the button of its window (DEV-016), and is the device's stop for the keyboard: Left and Right move the device, Delete removes it, and a right-click offers the same.
 Test: apps/daw/test/browser/run.ts "DEV-006"
 
 ### DEV-007 No gap in the sound
