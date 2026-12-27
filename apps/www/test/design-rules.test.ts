@@ -51,7 +51,11 @@ describe("the choices one design allows", () => {
 });
 
 describe("what Get the code gives", () => {
-  const chosen = { preset: DEFAULT_PRESET_CODE, style: "lyra" } as const;
+  const chosen = {
+    preset: DEFAULT_PRESET_CODE,
+    skin: "digital",
+    style: "lyra",
+  } as const;
 
   test("in React, a TanStack Start app in the design, on the ui-sdk base", () => {
     expect(projectCommand("react", chosen)).toBe(
@@ -73,6 +77,27 @@ describe("what Get the code gives", () => {
       const prompt = projectPrompt(framework, chosen);
       expect(prompt).toContain("npx skills add ouestlabs/audio-ui");
       expect(prompt).toContain(projectCommand(framework, chosen));
+      expect(prompt).not.toContain("skin-");
+    }
+  });
+
+  test("a skin is installed with the component, and the prompt says where it goes", () => {
+    const skinned = {
+      ...chosen,
+      axes: ["--audio-depth: 2;"],
+      skin: "hardware",
+    } as const;
+    expect(projectCommand("react", skinned)).toContain(
+      "init @audio-ui/knob @audio-ui/skin-hardware --preset"
+    );
+    expect(projectCommand("vue", skinned)).toBe(
+      "npx @audio-ui/cli add knob skin-hardware --style lyra"
+    );
+    for (const framework of ["react", "vue"] as const) {
+      const prompt = projectPrompt(framework, skinned);
+      expect(prompt).toContain(projectCommand(framework, skinned));
+      expect(prompt).toContain("classes skin-hardware and audio-body");
+      expect(prompt).toContain("--audio-depth: 2;");
     }
   });
 });

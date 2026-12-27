@@ -7,6 +7,7 @@ import {
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { PageTools } from "@/components/site/page-tools";
+import { Button } from "@/components/ui/button";
 import { Knob } from "@/registry/primitives/knob/react";
 import { assert, check } from "./harness.ts";
 
@@ -82,7 +83,10 @@ const router = createRouter({
           Knob.Root,
           { defaultValue: 50 },
           createElement(Knob.Thumb, { "aria-label": "Cutoff" })
-        )
+        ),
+        // The rows that document a component hold its name too.
+        createElement(Button, null, "Knob.Root"),
+        createElement(Button, null, "Knob.Value")
       ),
       createElement(PageTools, { key: "tools" }),
     ],
@@ -122,6 +126,10 @@ check("an agent reads the demo, and turns its knob once allowed", async () => {
   assert(Number(input.value) === 80, `The knob reads ${input.value}.`);
   await turn(20);
   assert(Number(input.value) === 20, "A second turn asked again.");
+  const byKind = await run("act", {
+    steps: [{ action: "setValue", args: [30], ref: "knob" }],
+  });
+  assert(Number(input.value) === 30, `knob is not the knob: ${byKind}`);
 });
 
 check(
