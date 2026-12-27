@@ -791,7 +791,7 @@ function DeviceChainSlot({
       // may wrap it, a rack holds more). It fills the chain's height, and a device taller than the chain keeps its height:
       // the chain scrolls to it.
       flat
-        ? "border-e before:inset-s-[-2px] first:before:inset-s-1 after:inset-e-[-2px] *:h-auto *:min-h-full **:data-frame:rounded-none **:data-frame:border-0 **:data-frame:bg-transparent **:data-[slot=rack-chain]:rounded-none"
+        ? "border-e before:inset-s-[-2px] first:before:inset-s-1 after:inset-e-[-2px] *:h-auto *:min-h-full *:shrink-0 **:data-frame:rounded-none **:data-frame:border-0 **:data-frame:bg-transparent **:data-[slot=rack-chain]:rounded-none"
         : "before:inset-s-[-6px] after:inset-e-[-6px]",
       className,
       // Folded, it is as wide as its strip, whatever width the host gives the panel.

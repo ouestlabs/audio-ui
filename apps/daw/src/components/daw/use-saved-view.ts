@@ -16,7 +16,7 @@ export interface SavedView {
   libraryOpen: boolean;
   libraryShelf: number;
   panelFolded: boolean;
-  panelView: "devices" | "mixer";
+  panelView: "clip" | "devices" | "mixer";
 }
 
 let view: Partial<SavedView> | null = null;

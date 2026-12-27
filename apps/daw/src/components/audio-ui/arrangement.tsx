@@ -47,6 +47,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -1156,7 +1157,7 @@ function ClipNumber({
   );
   return (
     <ParameterField
-      className={CLIP_NUMBER_CLASS}
+      className={cn(CLIP_NUMBER_CLASS, field === "swing" && "w-24")}
       format={signed ? SIGNED : undefined}
       label={label}
       max={range[1]}
@@ -2131,16 +2132,20 @@ function ClipPanel({
  * session's history. `shortcuts` gives its commands other keys, an app's own:
  * keep the object the same between renders. `levelsOf` gives each track's
  * levels, which a thin meter down its header's right edge shows: the same
- * function for every render.
+ * function for every render. `clipViewIn` draws the clip view in an element of
+ * the host's, a tab of a panel it lays out, rather than under the tracks.
  */
 export function Arrangement({
   chains,
+  clipViewIn,
   levelsOf,
   session,
   shortcuts = arrangementShortcuts,
 }: {
   /** The device chains of the session's tracks: with them, a clip on a sequencer track shows its pattern's steps, a row per pad of its drum rack, and its channels are set through them. */
   chains?: DeviceChains;
+  /** The element the clip view is drawn in: under the tracks without it, nowhere while it is `null`. */
+  clipViewIn?: HTMLElement | null;
   /** Each track's levels, as its channel sends them on: no meter in the headers without it. */
   levelsOf?: (track: string) => Levels;
   session: ArrangementSession;
@@ -2282,7 +2287,12 @@ export function Arrangement({
       bindRecordingTake(root, recording),
       bindTransportKeys(root, { meter, recording, transport }, shortcuts),
       // Over the arrangement and the clip view beside it.
-      bindClipView(root.parentElement ?? root, clipView, shortcuts),
+      bindClipView(
+        root.parentElement ?? root,
+        clipView,
+        shortcuts,
+        clipViewIn ?? undefined
+      ),
       bindAutomation(
         root,
         { automation, selection: selected, tracks: own, transport },
@@ -2311,6 +2321,7 @@ export function Arrangement({
     automation,
     axis,
     clipView,
+    clipViewIn,
     clips,
     division,
     markers,
@@ -2350,6 +2361,20 @@ export function Arrangement({
         step: axis.snapStep(sequence.spec.step),
       }),
     [axis, markers, meter, sequence, transport]
+  );
+  const clipPanel = (
+    <ClipPanel
+      batch={session.history.batch}
+      chains={chains}
+      clips={clips}
+      clipView={clipView}
+      editor={editor}
+      sequence={sequence}
+      shortcuts={shortcuts}
+      sources={sources}
+      tracks={own}
+      transport={transport}
+    />
   );
   return (
     <div className="flex h-full w-full flex-col">
@@ -2508,18 +2533,8 @@ export function Arrangement({
           </div>
         </AxisTimeline>
       </div>
-      <ClipPanel
-        batch={session.history.batch}
-        chains={chains}
-        clips={clips}
-        clipView={clipView}
-        editor={editor}
-        sequence={sequence}
-        shortcuts={shortcuts}
-        sources={sources}
-        tracks={own}
-        transport={transport}
-      />
+      {clipViewIn === undefined ? clipPanel : null}
+      {clipViewIn ? createPortal(clipPanel, clipViewIn) : null}
     </div>
   );
 }

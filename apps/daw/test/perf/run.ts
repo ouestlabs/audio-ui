@@ -414,7 +414,7 @@ const measures: Record<string, (browser: Browser) => Promise<string[]>> = {
       .boundingBox();
     assert(clip, "the MIDI clip is there");
     await page.mouse.click(clip.x + 20, clip.y + 6);
-    await page.locator('[data-clip-view-action="toggle"]').click();
+    await page.getByRole("tab", { name: "Clip" }).click();
     const key = page
       .locator("[data-slot=piano-roll-keys]")
       .getByRole("button", { exact: true, name: "C4" });

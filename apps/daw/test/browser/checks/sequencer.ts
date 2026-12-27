@@ -80,7 +80,7 @@ async function patternShown(page: Page) {
   const box = await clip.boundingBox();
   assert(box, "the pattern's clip is drawn");
   await page.mouse.click(box.x + 12, box.y + 6);
-  await page.locator('[data-clip-view-action="toggle"]').click();
+  await page.getByRole("tab", { name: "Clip" }).click();
   await page
     .locator('[data-clip-view] [data-slot="sequencer-row"]')
     .first()
@@ -161,7 +161,7 @@ export const checks: Checks = {
         (await page.locator("[data-clip-view]").getAttribute("data-open")) ===
         null
       ) {
-        await page.locator('[data-clip-view-action="toggle"]').click();
+        await page.getByRole("tab", { name: "Clip" }).click();
       }
       await page
         .locator('[data-clip-view] [data-slot="sequencer-row"]')
@@ -260,7 +260,7 @@ export const checks: Checks = {
       await clipsAre(page, "track-3", "0+4");
       await doubleClick(sequencer);
       await clipsAre(page, sequencer, "0+4");
-      await page.locator('[data-clip-view-action="toggle"]').click();
+      await page.getByRole("tab", { name: "Clip" }).click();
       await page
         .locator('[data-clip-view] [data-slot="sequencer-row"]')
         .first()

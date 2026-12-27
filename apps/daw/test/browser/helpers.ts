@@ -314,7 +314,7 @@ export async function showClip(page: Page, track: string, beat: number) {
   await pickClip(page, track, beat);
   const view = page.locator("[data-clip-view]");
   if ((await view.getAttribute("data-open")) === null) {
-    await page.locator('[data-clip-view-action="toggle"]').click();
+    await page.getByRole("tab", { name: "Clip" }).click();
   }
   await page.locator("[data-clip-view][data-open]").waitFor();
   return view;

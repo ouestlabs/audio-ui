@@ -70,7 +70,7 @@ async function dropped(page: Page) {
     .boundingBox();
   assert(clip, "the loop has a clip");
   await page.mouse.click(clip.x + Math.min(20, clip.width / 2), clip.y + 6);
-  await page.locator('[data-clip-view-action="toggle"]').click();
+  await page.getByRole("tab", { name: "Clip" }).click();
   await page.getByRole("button", { name: "Solo Loop" }).click();
 }
 
