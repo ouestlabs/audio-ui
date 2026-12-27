@@ -50,12 +50,16 @@ function laneOf(put: (meter: Meter) => void) {
       cuts.push(place);
     }
     const boxes = cuts.map((each) => each.getBoundingClientRect());
-    if (boxes.some((box) => top >= box.bottom || bottom <= box.top)) {
-      return 0;
-    }
-    const from = Math.max(left, ...boxes.map((box) => box.left));
-    const to = Math.min(right, ...boxes.map((box) => box.right));
-    return Math.max(0, Math.round((100 * (to - from)) / (right - left)) / 100);
+    const across =
+      Math.min(right, ...boxes.map((box) => box.right)) -
+      Math.max(left, ...boxes.map((box) => box.left));
+    const down =
+      Math.min(bottom, ...boxes.map((box) => box.bottom)) -
+      Math.max(top, ...boxes.map((box) => box.top));
+    const share =
+      (Math.max(0, across) * Math.max(0, down)) /
+      ((right - left) * (bottom - top));
+    return Math.round(100 * share) / 100;
   };
   return { inSight, label, zoomTo };
 }
