@@ -84,7 +84,7 @@ const reaches = (page: Page, place: string) =>
 /** The workstation with a sound of 32 beats on its first audio track, from its start. */
 async function withChord(browser: Browser) {
   const page = await open(browser);
-  await dropChord(page, '[data-track="track-1"]', "chord", 20);
+  await dropChord(page, '[data-track="track-1"]', "chord", 16);
   await clipsAre(page, "track-1", "0+32");
   return page;
 }
@@ -408,7 +408,7 @@ export const checks: Checks = {
   "ARR-014: with Shift, the keys work on the time itself, on every track":
     async (browser) => {
       const page = await withChord(browser);
-      await dropChord(page, '[data-track="track-2"]', "other", 20);
+      await dropChord(page, '[data-track="track-2"]', "other", 16);
       await clipsAre(page, "track-2", "0+32");
       await drag(
         page,

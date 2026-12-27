@@ -118,7 +118,11 @@ export const ENGINE_MODULES: Record<string, LibModule> = {
         dependencies: ["@audio/pitch-yin"],
       },
       recording: {
-        dependencies: ["@audio/beat-detect", "@audio/mir-chroma"],
+        dependencies: [
+          "@audio/beat-detect",
+          "@audio/mir-chroma",
+          "@audio/stft",
+        ],
         modules: ["analysis-beat"],
       },
       report: {

@@ -510,13 +510,13 @@ function reshaped(
     ),
   });
   const rest = partOfLine(line, to, after, parameter, lane);
-  // A point at its end with the line's value there, moved too: the line jumps back after it.
+  // A new point at its end with the line's value there, moved too: the line jumps back after it, to the one there, which keeps its id.
   const [end] = rest;
   return tidy(
     [
       ...partOfLine(line, before, from, parameter, lane),
       ...partOfLine(line, from, to, parameter, lane).map(moved),
-      ...(end ? [moved({ ...end, curve: undefined })] : []),
+      ...(end ? [moved({ ...end, curve: undefined, id: undefined })] : []),
       ...rest,
     ],
     parameter

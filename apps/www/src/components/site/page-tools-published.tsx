@@ -18,8 +18,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useDesign, useSetChoices } from "@/hooks/use-design";
 import { useFramework } from "@/hooks/use-framework";
+import { useSkin } from "@/hooks/use-skin";
 import { publishDemoTools, publishDocsTools } from "@/lib/agents/page-tools";
-import { publishSiteTools } from "@/lib/agents/site-tools";
+import { publishSiteTools, toolForChoice } from "@/lib/agents/site-tools";
 import { pageOfAddress } from "@/lib/docs/content/addresses";
 
 const DEMO = '[data-slot="component-preview"], [data-demo]';
@@ -43,12 +44,15 @@ function useSiteTools() {
   const [framework, chooseFramework] = useFramework();
   const design = useDesign();
   const setDesign = useSetChoices();
+  const [skin, setSkin] = useSkin();
   // A tool is called long after it was published: it reads the page as it is by then.
   const now = useEffectEvent(() => ({
     chooseFramework,
     design,
     framework,
     setDesign,
+    setSkin,
+    skin,
   }));
   useEffect(() => {
     const controller = new AbortController();
@@ -81,6 +85,8 @@ function useSiteTools() {
         scrollTo: (hash) =>
           router.navigate({ hash, replace: true, search: true, to: "." }),
         setDesign: (choices) => now().setDesign(choices),
+        setSkin: (next) => now().setSkin(next),
+        skin: () => now().skin,
       },
       controller.signal
       // Taken back before the browser had them, as React's strict mode does.
@@ -100,11 +106,13 @@ export default function PublishedTools() {
   );
   const demo = useDemo();
   useSiteTools();
+  const [framework] = useFramework();
+  const readFor = useEffectEvent(() => framework);
 
   useEffect(() => {
     const controller = new AbortController();
     // Without the server, the page has its demo's tools alone.
-    publishDocsTools(controller.signal).catch(() => undefined);
+    publishDocsTools(() => readFor(), controller.signal).catch(() => undefined);
     return () => controller.abort();
   }, []);
 
@@ -115,7 +123,7 @@ export default function PublishedTools() {
     return publishDemoTools(() => {
       answer.current ??= new Promise((resolve) => setSettle(() => resolve));
       return answer.current;
-    });
+    }, toolForChoice);
   }, [demo]);
 
   const allow = useCallback(() => {

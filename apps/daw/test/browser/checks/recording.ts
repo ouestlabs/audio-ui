@@ -59,7 +59,7 @@ export const checks: Checks = {
   "REC-004, REC-007, REC-010 and REC-011: a take is drawn as it records, lays a clip over the one under it, plays back, and goes in one undo":
     async (browser) => {
       const page = await open(browser);
-      await dropChord(page, '[data-track="track-1"]', "under", 20);
+      await dropChord(page, '[data-track="track-1"]', "under", 16);
       await clipsAre(page, "track-1", "0+32");
       await page.getByRole("button", { name: "Arm 3 Audio" }).first().click();
       await page

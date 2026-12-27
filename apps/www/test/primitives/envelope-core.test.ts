@@ -33,6 +33,21 @@ describe("the envelope primitive", () => {
     }
   });
 
+  it("says what a point takes when an agent gives nothing", () => {
+    const view = mount(envelope, { defaultValue: points }, markup);
+    try {
+      expect(() => view.api.addPoint(undefined as never)).toThrow(
+        "takes a place"
+      );
+      expect(() =>
+        view.api.removePoint(undefined as never, undefined as never)
+      ).toThrow("counted from 0");
+      expect(view.state.value).toEqual(points);
+    } finally {
+      view.unmount();
+    }
+  });
+
   it("keeps the least number of points it must have", () => {
     const view = mount(envelope, { defaultValue: points }, markup);
     try {

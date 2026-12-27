@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { DRUM_RACK_DEVICE, newDrumRack } from "../chain/rack";
 import { createModelHistory } from "../history";
-import type { Selection } from "../selection";
+import { createMeter } from "../meter";
+import { createSelection, type Selection } from "../selection";
 import { createSequence } from "../sequence";
 import { createSources, type MidiSource } from "../sources";
 import { createTracks } from "../tracks";
 import {
   freePadNote,
+  insertNoteClipAt,
   insertNoteClips,
   newPatternFor,
   trackPadsOf,
@@ -191,5 +193,125 @@ describe("insertNoteClips", () => {
       ).ok;
     expect(run(over(null, ["beats"]))).toBe(false);
     expect(run(over([0, 4], []))).toBe(false);
+  });
+});
+
+describe("insertNoteClipAt", () => {
+  const song = () => {
+    const { sequence, sources, tracks } = arrangement();
+    const history = createModelHistory();
+    history.track(sequence);
+    history.track(sources);
+    const meter = createMeter({
+      length: 32,
+      signatures: [{ at: 16, beatsPerBar: 3, beatUnit: 4 }],
+    });
+    const selection = createSelection({ places: meter, sequence });
+    const at = (track: string, beat: number) =>
+      insertNoteClipAt(
+        {
+          batch: history.batch,
+          meter,
+          selection,
+          sequence,
+          sources,
+          tracks,
+        },
+        { at: beat, track },
+        { source: "mouse" }
+      );
+    const lying = (lane: string) =>
+      sequence
+        .get()
+        .filter((item) => item.lane === lane)
+        .map((item) => [item.start, item.length])
+        .toSorted(([a = 0], [b = 0]) => a - b);
+    return { at, history, lying, sequence, sources };
+  };
+
+  test("an empty clip over the bar the place is in, selected, one step", () => {
+    const { at, history, lying, sequence, sources } = song();
+    const { clips = [], ok } = at("keys", 10.3);
+    expect(ok).toBe(true);
+    expect(lying("keys")).toEqual([
+      [0, 4],
+      [8, 4],
+    ]);
+    expect(sequence.selection()).toEqual(clips);
+    const made = sequence.get().find((item) => item.id === clips[0]);
+    expect(sources.source(made?.source)).toMatchObject({
+      kind: "midi",
+      notes: [],
+    });
+    history.undo();
+    expect(lying("keys")).toEqual([[0, 4]]);
+  });
+
+  test("a bar line begins its bar, and a bar is as long as its signature says", () => {
+    const { at, lying } = song();
+    at("keys", 8);
+    at("keys", 20);
+    expect(lying("keys")).toEqual([
+      [0, 4],
+      [8, 4],
+      [19, 3],
+    ]);
+  });
+
+  test("a new pattern on a sequencer track", () => {
+    const { at, sources } = song();
+    expect(at("beats", 13).ok).toBe(true);
+    expect(sources.source("beats-pattern-3")).toMatchObject({ length: 4 });
+  });
+
+  test("takes the room left beside other clips, and covers none", () => {
+    const { at, lying, sequence } = song();
+    sequence.edit(
+      [
+        { id: "k", fields: { length: 5 }, type: "set" },
+        {
+          item: { lane: "keys", length: 4, name: "Next", start: 7 },
+          type: "add",
+        },
+      ],
+      { reason: "test", source: "programmatic" }
+    );
+    expect(at("keys", 6).ok).toBe(true);
+    expect(lying("keys")).toEqual([
+      [0, 5],
+      [5, 2],
+      [7, 4],
+    ]);
+    expect(at("keys", 2).ok).toBe(false);
+  });
+
+  test("refused on a track that plays no notes", () => {
+    const { sequence, sources } = arrangement();
+    const tracks = createTracks({
+      initial: [
+        { id: "beats", kind: "audio" },
+        { id: "keys", kind: "return" },
+      ],
+      sequence,
+    });
+    const meter = createMeter({ length: 32 });
+    const before = sequence.get();
+    for (const track of ["beats", "keys"]) {
+      expect(
+        insertNoteClipAt(
+          {
+            batch: (change) => change(),
+            meter,
+            selection: createSelection({ places: meter, sequence }),
+            sequence,
+            sources,
+            tracks,
+          },
+          { at: 20, track },
+          {}
+        ).ok
+      ).toBe(false);
+    }
+    expect(sequence.get()).toEqual(before);
   });
 });

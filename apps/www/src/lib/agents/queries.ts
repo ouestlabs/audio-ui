@@ -6,6 +6,11 @@ import {
 } from "@/lib/agents/doc-sections";
 import { siteConfig } from "@/lib/config";
 import { processMdxForLLMs, readRawDoc } from "@/lib/docs/content/docs-text";
+import {
+  type FrameworkId,
+  frameworkOfPage,
+} from "@/lib/docs/content/frameworks";
+import { pageInstall } from "@/lib/docs/content/install-docs";
 import { source } from "@/lib/docs/content/source";
 import {
   getAllCatalogItems,
@@ -27,7 +32,7 @@ export type ComponentKind = (typeof COMPONENT_KINDS)[number];
 /** Catalog items in one page of results. */
 export const CATALOG_PAGE_SIZE = 25;
 
-export function installCommand(name: string) {
+function installCommand(name: string) {
   return `npx shadcn@latest add @audio-ui/${name}`;
 }
 
@@ -39,22 +44,23 @@ function componentPages() {
 
 type ComponentPage = ReturnType<typeof componentPages>[number];
 
-function describe(page: ComponentPage) {
+/** A component, with the command its page gives a framework: React's on a page made for React alone. */
+function describe(page: ComponentPage, framework: FrameworkId = "react") {
   const slug = page.slugs.at(-1) ?? "";
   return {
     description: page.data.description,
     docs: `${siteConfig.url}${page.url}`,
-    install: installCommand(slug),
+    install: pageInstall(page.url, frameworkOfPage(page.url, framework)),
     kind: KIND_OF_PATH.exec(page.path)?.[1],
     name: slug,
     title: page.data.title,
   };
 }
 
-/** Every component, or those of one kind. */
-export function listComponents(kind?: ComponentKind) {
+/** Every component, or those of one kind, installed in `framework`. */
+export function listComponents(kind?: ComponentKind, framework?: FrameworkId) {
   return componentPages()
-    .map(describe)
+    .map((page) => describe(page, framework))
     .filter((item) => !kind || item.kind === kind);
 }
 

@@ -1,8 +1,9 @@
 import { DRUM_RACK_DEVICE, type RackChain } from "../chain/rack";
 import type { ClipView } from "../clip-view";
+import type { Meter } from "../meter";
 import type { ModelCallResult } from "../model";
 import type { ChangeOrigin } from "../parameter";
-import type { Selection } from "../selection";
+import type { Selected, Selection } from "../selection";
 import type { Item, Sequence } from "../sequence";
 import {
   type MidiSource,
@@ -164,7 +165,7 @@ const PATTERN_BEATS = 4;
 export function insertNoteClips(
   models: {
     batch: <T>(run: () => T) => T;
-    selection: Pick<Selection, "get">;
+    selection: { get: () => Pick<Selected, "range" | "tracks"> };
     sources: Pick<Sources, "get" | "insert" | "source">;
     tracks: Pick<Tracks, "kindOf">;
   },
@@ -200,6 +201,50 @@ export function insertNoteClips(
     }
     return { clips, ok: true };
   });
+}
+
+/**
+ * A clip of notes of its own, empty, over the bar a place is in, on a track of
+ * notes: a new pattern on a sequencer track. Next to another clip it takes the
+ * room there is, so it covers none. One step when `batch` makes it one, and
+ * the clip is selected; refused on another kind of track, and on a clip.
+ */
+export function insertNoteClipAt(
+  models: Omit<Parameters<typeof insertNoteClips>[0], "selection"> & {
+    meter: Pick<Meter, "barLineFrom" | "length">;
+    selection: Pick<Selection, "selectClips">;
+    sequence: Pick<Sequence, "get">;
+  },
+  { at, track }: { at: number; track: string },
+  origin: ChangeOrigin
+): ReturnType<typeof insertNoteClips> {
+  const { meter, selection, sequence } = models;
+  let to = meter.barLineFrom(at, 1) ?? meter.length();
+  let from = meter.barLineFrom(to, -1) ?? 0;
+  for (const { lane, length, start } of sequence.get()) {
+    if (lane !== track) {
+      continue;
+    }
+    if (start > at) {
+      to = Math.min(to, start);
+    } else {
+      from = Math.max(from, start + length);
+    }
+  }
+  if (from > at || to <= from) {
+    return { error: "A clip is there already.", ok: false };
+  }
+  const done = insertNoteClips(
+    {
+      ...models,
+      selection: { get: () => ({ range: [from, to], tracks: [track] }) },
+    },
+    origin
+  );
+  if (done.ok && done.clips) {
+    selection.selectClips(done.clips, origin);
+  }
+  return done;
 }
 
 /** The lowest note from 36 up that no pad of `pads` answers: where a new channel goes. */

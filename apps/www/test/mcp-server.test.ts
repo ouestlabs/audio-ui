@@ -44,6 +44,16 @@ describe("the MCP server", () => {
     ]);
   });
 
+  test("list_components gives the command of the framework asked for, React's for a page made for it alone", async () => {
+    const all = JSON.parse(
+      (await call("list_components", { framework: "vue" })).text
+    );
+    expect(all.map((c: { install: string }) => c.install)).toEqual([
+      "npx @audio-ui/cli add knob",
+      "npx shadcn@latest add @audio-ui/compressor",
+    ]);
+  });
+
   test("search_docs answers the matching sections", async () => {
     const { hits } = JSON.parse(
       (await call("search_docs", { query: "log scale" })).text
