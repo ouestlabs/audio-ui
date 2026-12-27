@@ -130,9 +130,9 @@ const onBeats = (clicks: readonly number[]) =>
   clicks.length > 4 &&
   clicks.every((at) => Math.abs(at / 0.5 - Math.round(at / 0.5)) < 0.02);
 
-/** A sound of 20 seconds, 32 beats, on the first audio track, shown in the clip view. */
+/** A sound of 16 seconds, 32 beats, on the first audio track, shown in the clip view. */
 async function shownChord(page: Page) {
-  await dropChord(page, '[data-track="track-1"]', "chord", 20);
+  await dropChord(page, '[data-track="track-1"]', "chord", 16);
   await clipsAre(page, "track-1", "0+32");
   const view = await showClip(page, "track-1", 0);
   const sound = await view
@@ -161,8 +161,8 @@ async function shownChord(page: Page) {
   const select = (from: number, to: number) =>
     drag(
       page,
-      { x: sound.x + (sound.width * from) / 20, y: sound.y + sound.height / 2 },
-      { x: sound.x + (sound.width * to) / 20, y: sound.y + sound.height / 2 }
+      { x: sound.x + (sound.width * from) / 16, y: sound.y + sound.height / 2 },
+      { x: sound.x + (sound.width * to) / 16, y: sound.y + sound.height / 2 }
     );
   return { reads, select, sound, value, view };
 }
@@ -378,7 +378,7 @@ export const checks: Checks = {
   "CLP-020: a clip's waveform is drawn in every column of it, zoomed out and zoomed in":
     async (browser) => {
       const page = await open(browser);
-      await dropChord(page, '[data-track="track-1"]', "chord", 20);
+      await dropChord(page, '[data-track="track-1"]', "chord", 16);
       await clipsAre(page, "track-1", "0+32");
       const body = async () => {
         const from = await placeOn(page, "track-1", 1, 22);
@@ -406,7 +406,7 @@ export const checks: Checks = {
       const page = await open(browser);
       const { reads, sound, view } = await shownChord(page);
       await reads("Clip start", 0);
-      await reads("Clip end", 20);
+      await reads("Clip end", 16);
       const end = await view
         .locator('[data-slot="waveform-region-end"]')
         .boundingBox();
@@ -417,7 +417,7 @@ export const checks: Checks = {
         { x: end.x + end.width / 2, y },
         { x: sound.x + sound.width / 2, y }
       );
-      await reads("Clip end", 10, 0.7);
+      await reads("Clip end", 8, 0.7);
       const [clip] = await clipsShown(page);
       assert(
         clip && Math.abs(clip.length - 16) < 1.2,
@@ -429,7 +429,7 @@ export const checks: Checks = {
   "CLP-006: a sound laid down is faded 4 ms at each edge, and Delete on a fade's handle puts it back there":
     async (browser) => {
       const page = await open(browser);
-      await dropChord(page, '[data-track="track-1"]', "chord", 20);
+      await dropChord(page, '[data-track="track-1"]', "chord", 16);
       await clipsAre(page, "track-1", "0+32");
       const [into, out] = await Promise.all(
         ["chord fade in", "chord fade out"].map(async (name) =>
@@ -458,7 +458,7 @@ export const checks: Checks = {
   "CLP-023: a clip's fade handles sit under its name, and dragged they draw its fades over its body":
     async (browser) => {
       const page = await open(browser);
-      await dropChord(page, '[data-track="track-1"]', "chord", 20);
+      await dropChord(page, '[data-track="track-1"]', "chord", 16);
       await clipsAre(page, "track-1", "0+32");
       await pickClip(page, "track-1", 0);
       const box = async (slot: string) => {
@@ -517,7 +517,7 @@ export const checks: Checks = {
         .evaluate((each) =>
           Number.parseFloat((each as HTMLElement).style.width)
         );
-      const apart = sound.width / ((thumb / 100) * 20 * RATE);
+      const apart = sound.width / ((thumb / 100) * 16 * RATE);
       assert(apart > 12, `two samples are ${apart} px apart`);
       const { drawn } = await pictureOf(page, {
         ...sound,
@@ -542,7 +542,7 @@ export const checks: Checks = {
         spectrogram.sum !== wave.sum && spectrogram.drawn > 0.9,
         `the spectrogram draws ${spectrogram.drawn} of it`
       );
-      await dropChord(page, '[data-track="track-2"]', "other", 20);
+      await dropChord(page, '[data-track="track-2"]', "other", 16);
       await clipsAre(page, "track-2", "0+32");
       await pickClip(page, "track-2", 0);
       await view.getByRole("button", { name: "View: Spectrogram" }).waitFor();
@@ -550,7 +550,7 @@ export const checks: Checks = {
   "KEY-014: Cmd+D pressed again before a copy is drawn copies that copy, one after the other":
     async (browser) => {
       const page = await open(browser);
-      await dropChord(page, '[data-track="track-1"]', "chord", 5);
+      await dropChord(page, '[data-track="track-1"]', "chord", 4);
       await clipsAre(page, "track-1", "0+8");
       await pickClip(page, "track-1", 0);
       await page.evaluate(() => {
@@ -573,7 +573,7 @@ export const checks: Checks = {
 
   "CLP-027: twenty clips each draw their waveform": async (browser) => {
     const page = await open(browser);
-    await dropChord(page, '[data-track="track-1"]', "chord", 5);
+    await dropChord(page, '[data-track="track-1"]', "chord", 4);
     await clipsAre(page, "track-1", "0+8");
     await pickClip(page, "track-1", 0);
     await times(19, async (copy) => {
@@ -718,7 +718,7 @@ export const checks: Checks = {
           .click();
       };
       await reverse();
-      await reads("Clip end", 20, 0.3);
+      await reads("Clip end", 16, 0.3);
       const named = await editsKept(page, 1);
       const files = await samplesKept(page);
       assert(
@@ -767,12 +767,12 @@ export const checks: Checks = {
         return drawn(wanted, other, left - 1);
       };
       // The selection is drawn over the clip too: the picture is taken with it.
-      await select(5, 10);
+      await select(4, 8);
       await page.waitForTimeout(300);
       const before = await picture();
       const edit = async (label: string) => {
         await page.mouse.click(
-          sound.x + (sound.width * 7.5) / 20,
+          sound.x + (sound.width * 6) / 16,
           sound.y + sound.height / 2,
           { button: "right" }
         );
@@ -791,7 +791,7 @@ export const checks: Checks = {
     async (browser) => {
       const page = await open(browser);
       const { reads, select, sound, view } = await shownChord(page);
-      await reads("Clip end", 20);
+      await reads("Clip end", 16);
       const process = async (name: string, value?: string) => {
         await view
           .getByRole("button", { exact: true, name: "Process" })
@@ -803,28 +803,28 @@ export const checks: Checks = {
             .click();
         }
       };
-      await select(5, 10);
+      await select(4, 8);
       await process("Stretch", "2×");
-      await reads("Clip end", 25, 0.3);
-      await page.keyboard.press("ControlOrMeta+z");
       await reads("Clip end", 20, 0.3);
+      await page.keyboard.press("ControlOrMeta+z");
+      await reads("Clip end", 16, 0.3);
       // Nothing selected, a press putting the caret down: what the clip plays.
       await page.mouse.click(
-        sound.x + (sound.width * 15) / 20,
+        sound.x + (sound.width * 12) / 16,
         sound.y + sound.height / 2
       );
       await view
         .locator('[data-slot="waveform-selection"]')
         .waitFor({ state: "hidden" });
       await process("Repeat", "1×");
-      await reads("Clip end", 40, 0.4);
+      await reads("Clip end", 32, 0.4);
       await page.keyboard.press("ControlOrMeta+z");
-      await reads("Clip end", 20, 0.3);
+      await reads("Clip end", 16, 0.3);
       await process("Reverse");
       await page.waitForTimeout(300);
-      await reads("Clip end", 20, 0.3);
+      await reads("Clip end", 16, 0.3);
       await page.keyboard.press("ControlOrMeta+z");
-      await reads("Clip end", 20, 0.3);
+      await reads("Clip end", 16, 0.3);
       const said = await view.locator('[aria-live="polite"]').textContent();
       assert(!said, `the bar says "${said}"`);
     },
@@ -836,25 +836,25 @@ export const checks: Checks = {
       await page.keyboard.press("ControlOrMeta+d");
       await clipsAre(page, "track-1", "0+32 32+32");
       await pickClip(page, "track-1", 0);
-      await reads("Clip end", 20);
-      await select(5, 10);
-      await reads("Selection end", 10, 0.3);
+      await reads("Clip end", 16);
+      await select(4, 8);
+      await reads("Selection end", 8, 0.3);
       await page.keyboard.press("ControlOrMeta+c");
       await page.keyboard.press("Delete");
-      await reads("Clip end", 15, 0.3);
+      await reads("Clip end", 12, 0.3);
       const [first, second] = await clipsShown(page);
       assert(
         first && Math.abs(first.length - 24) < 0.5 && second?.length === 32,
         `the clips are ${first?.length} and ${second?.length} beats long`
       );
       await page.keyboard.press("ControlOrMeta+v");
-      await reads("Clip end", 20, 0.4);
+      await reads("Clip end", 16, 0.4);
       await page.keyboard.press("ControlOrMeta+z");
-      await reads("Clip end", 15, 0.3);
+      await reads("Clip end", 12, 0.3);
       await page.keyboard.press("ControlOrMeta+z");
       await clipsAre(page, "track-1", "0+32 32+32");
       // Escape lets go of the stretch first, and closes a menu: the clip keeps its keys out of both.
-      await select(5, 10);
+      await select(4, 8);
       await page.keyboard.press("Escape");
       await view
         .locator('[data-slot="waveform-selection"]')
