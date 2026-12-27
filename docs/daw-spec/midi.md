@@ -58,5 +58,5 @@ A sequencer track, from Add track, the Track menu or its key (Ctrl+Alt+Shift+T),
 Test: apps/www/src/registry/lib/models/sources/pattern.test.ts; apps/www/src/registry/lib/models/arrangement/clip-steps.test.ts; apps/daw/test/browser/run.ts "MID-013"
 
 ### MID-014 A clip by a double-click
-A double-click on a bare lane of a MIDI track makes an empty clip there, over the bar under the pointer, and selects it; on a sequencer track the clip plays a new pattern. Beside another clip it takes the room there is, and covers none. One step of undo. A double-click on an audio track, a return track or a group makes nothing, and on a clip it opens it, as before.
+A double-click on a bare lane of a MIDI track makes an empty clip there, over the bar under the pointer, and selects it; on a sequencer track the clip plays a new pattern. Beside another clip it takes the room there is, and covers none. One step of undo. A double-click on an audio track, a return track or a group makes nothing, and on a clip it opens it, as a click does (MIX-018).
 Test: apps/www/src/registry/lib/models/arrangement/clip-steps.test.ts "insertNoteClipAt"; apps/daw/test/browser/run.ts "MID-014"

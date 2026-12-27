@@ -3931,6 +3931,43 @@ describe.each([
     expect(document.activeElement).toBe(clipInput("chords"));
   });
 
+  it("opens on a press on a clip, the keys staying where they are, and not on a drag or a press with Shift", async () => {
+    await open();
+    const at = async (slot: string, to: number, shiftKey = false) => {
+      const target = document.querySelector(
+        `[data-slot="timeline-clip"][data-clip="chords"]${slot}`
+      ) as HTMLElement;
+      const init = { bubbles: true, button: 0, clientY: 10, shiftKey };
+      await act(async () => {
+        target.dispatchEvent(
+          new PointerEvent("pointerdown", { ...init, clientX: 10 })
+        );
+        target.dispatchEvent(
+          new PointerEvent("pointerup", { ...init, clientX: to })
+        );
+        target.dispatchEvent(
+          new MouseEvent("click", { ...init, clientX: to, detail: 1 })
+        );
+        await wait(450);
+      });
+    };
+    const header = ' [data-slot="timeline-clip-header"]';
+    await at(header, 40);
+    expect(panel().hasAttribute("data-open")).toBe(false);
+    await at(header, 10, true);
+    expect(panel().hasAttribute("data-open")).toBe(false);
+    await at(header, 10);
+    expect(panel().hasAttribute("data-open")).toBe(true);
+    expect(bar().textContent).toBe("ChordsMIDI");
+    expect(panel().contains(document.activeElement)).toBe(false);
+    await act(async () => {
+      fireEvent.click(bar());
+      await wait(50);
+    });
+    await at("", 10);
+    expect(panel().hasAttribute("data-open")).toBe(true);
+  });
+
   it("follows the clip selected while open, opens with Enter on a clip and closes from its bar", async () => {
     await open();
     await run([{ action: "open", args: ["Chords"], ref: "Clip view" }]);

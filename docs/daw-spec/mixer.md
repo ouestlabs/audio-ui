@@ -88,8 +88,8 @@ Test: apps/daw/test/browser/run.ts "MIX-016"
 A track's channel moves by its name: dragged, it takes its place among the others as it moves, a group with its tracks; or picked up with Space, moved with the arrows, Home and End, dropped with Space or Enter and put back with Escape, each step announced. Enter on a name not picked up still shows the track's devices, and a press that dragged shows nothing. The move is one step of undo. Its row in the arrangement moves with it: there is one order. Returns and the main track stay where they are.
 Test: apps/daw/test/browser/run.ts "MIX-017"
 
-### MIX-018 A clip's title bar shows it
-A click on a clip's title bar, not a drag of it, picks the clip and leaves the panel on the view it shows, the mixer for one; on the clip view, the panel shows the clip picked. A double-click on the clip, Enter on it, or the Clip tab shows it in the panel (MIX-015).
+### MIX-018 A click on a clip shows it
+A click on a clip, of sound, of notes or of a sequencer, on its title bar or under it, shows it in the panel (MIX-015), in place of the devices or the mixer, and opens a folded panel. The keys stay on the arrangement; a double-click under the title bar, or Enter on the clip, gives them to the clip view. A drag of the clip, of its edges or across it, and a click with Shift, Cmd, Ctrl or Option, leave the panel as it is. Folded, the panel opens 0.3 s after the click: it takes room from the tracks, and a double-click has to end on the clip it began on, so one on the title bar names it.
 Test: apps/daw/test/browser/run.ts "MIX-018"
 
 ### MIX-019 A channel's switches

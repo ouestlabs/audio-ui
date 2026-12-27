@@ -95,6 +95,13 @@ const SOUND_SELECTED = `${PANEL} [data-slot="waveform-selection"]:not([hidden])`
 const NOT_BODY =
   '[data-slot="timeline-clip-header"], [data-slot="timeline-clip-fade-in-handle"], [data-slot="timeline-clip-fade-out-handle"], [data-slot="timeline-clip-trim-start"], [data-slot="timeline-clip-trim-end"]';
 
+/** The field over a clip that names it, whose presses are its own. */
+const NAME_FIELD = 'input:not([type="range"])';
+/** How far a pointer goes, in px, before a press is a drag. */
+const CLICK_SLOP = 3;
+/** How long a press waits for a second one, in ms, when what it opens would move the clip from under the pointer. */
+const SECOND_PRESS = 300;
+
 /** What the clip view's bar says and what it shows, the same in every view. `kinds` gives each lane's track kind: a clip on a sequencer track shows its pattern's steps then. */
 export function clipPanelOf(
   clipView: Pick<ClipView, "get" | "shown" | "window">,
@@ -271,11 +278,16 @@ export function trimFromRegion(
  * What opens and closes the clip view, the same for every view: `root` holds
  * the arrangement and, beside it, the clip view's panel (`data-clip-view`),
  * which a view draws under it, out of the arrangement, so its keys are its
- * own. A double-click on a clip's body or Enter on a clip opens it on that
- * clip and gives it the keys; its bar (`data-clip-view-action="toggle"`)
+ * own. A press anywhere on a clip opens it on that clip
+ * once let go, the keys staying where they are; a drag, or a press with a
+ * modifier, does not. A double-click on a clip's body or Enter on a clip gives
+ * it the keys too; its bar (`data-clip-view-action="toggle"`)
  * opens and closes it; Escape there, with no note selected, gives the keys
  * back to the clip. `shortcuts.clipView` gives them other keys. `apart` is
- * what holds the panel when a host draws it out of `root`. Returns how to stop.
+ * what holds the panel when a host draws it out of `root`, with `data-folded`
+ * while opening it would take room from the arrangement: a press then waits
+ * for a second one, so a double-click ends on the clip it began on. Returns
+ * how to stop.
  */
 export function bindClipView(
   root: HTMLElement,
@@ -305,6 +317,44 @@ export function bindClipView(
     );
   const clipOf = (target: Element | null) =>
     target?.closest(CLIP)?.getAttribute("data-clip") ?? undefined;
+
+  let pressed: { at: [number, number]; clip: string } | undefined;
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+  const press = (event: PointerEvent) => {
+    clearTimeout(waiting);
+    const target = event.target as Element | null;
+    const clip = target?.closest(NAME_FIELD) ? undefined : clipOf(target);
+    const plain = !(
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    );
+    pressed =
+      clip && plain && event.button === 0
+        ? { at: [event.clientX, event.clientY], clip }
+        : undefined;
+  };
+  const click = (event: MouseEvent) => {
+    // The second press of a double-click is the double-click's.
+    if (!pressed || event.detail !== 1) {
+      return;
+    }
+    const { at, clip } = pressed;
+    if (
+      Math.hypot(event.clientX - at[0], event.clientY - at[1]) >= CLICK_SLOP
+    ) {
+      return;
+    }
+    const show = () =>
+      clipView.open(clip, { reason: "press", source: "mouse" });
+    const moves = !apart || apart.hasAttribute("data-folded");
+    if (moves && !clipView.get().open) {
+      waiting = setTimeout(show, SECOND_PRESS);
+    } else {
+      show();
+    }
+  };
 
   const doubleClick = (event: MouseEvent) => {
     const target = event.target as Element | null;
@@ -373,12 +423,17 @@ export function bindClipView(
   };
 
   const unsay = sayKeys(root, shortcuts);
+  root.addEventListener("pointerdown", press, true);
+  root.addEventListener("click", click);
   root.addEventListener("dblclick", doubleClick);
   root.addEventListener("keydown", open);
   panelRoot.addEventListener("keydown", back, true);
   panelRoot.addEventListener("click", toggle);
   return () => {
     unsay();
+    clearTimeout(waiting);
+    root.removeEventListener("pointerdown", press, true);
+    root.removeEventListener("click", click);
     root.removeEventListener("dblclick", doubleClick);
     root.removeEventListener("keydown", open);
     panelRoot.removeEventListener("keydown", back, true);

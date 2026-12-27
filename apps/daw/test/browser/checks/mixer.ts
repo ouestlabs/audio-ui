@@ -3,6 +3,7 @@ import {
   addFromLibrary,
   assert,
   type Checks,
+  clipNames,
   clipsAre,
   drag,
   dropChord,
@@ -12,6 +13,7 @@ import {
   placeOn,
   showDevices,
   songWith,
+  stretch,
   times,
   waitSaved,
 } from "../helpers";
@@ -568,42 +570,123 @@ export const checks: Checks = {
       assert(ends.length === 1, `the faders end at ${ends.join(", ")}`);
     },
 
-  "MIX-018: a click on a clip's title bar leaves the panel on its view, and Enter on the clip shows it":
+  "MIX-018: a click on a clip shows it in the panel, whatever it showed, and Enter gives it the keys":
     async (browser) => {
       const page = await open(browser);
-      await dropChord(page, '[data-track="track-1"]', "first", 4);
-      await clipsAre(page, "track-1", "0+8");
-      await dropChord(page, '[data-track="track-2"]', "second", 4);
-      await clipsAre(page, "track-2", "0+8");
+      await dropChord(page, '[data-track="track-1"]', "first", 16);
+      await clipsAre(page, "track-1", "0+32");
+      await dropChord(page, '[data-track="track-2"]', "second", 16);
+      await clipsAre(page, "track-2", "0+32");
       const tab = (name: string) => page.getByRole("tab", { name });
       const named = (name: string) =>
         page
-          .locator('[data-clip-view-action="toggle"]', { hasText: name })
+          .locator("[data-clip-view][data-open] [data-clip-view-action]", {
+            hasText: name,
+          })
           .waitFor();
+      const inPanel = () =>
+        page.evaluate(
+          () => document.activeElement?.closest("[data-clip-view]") !== null
+        );
+      // On its title bar, over the mixer.
       await tab("Mixer").click();
       await pickClip(page, "track-1", 0);
-      assert(
-        (await tab("Mixer").getAttribute("aria-selected")) === "true",
-        "the mixer stays"
-      );
-      await tab("Clip").click();
       await named("first");
-      // Open, it follows the clip picked.
-      await pickClip(page, "track-2", 0);
+      assert(!(await inPanel()), "the keys stay on the arrangement");
+      // Under it, over another clip, then over the devices.
+      const body = await placeOn(page, "track-2", 16);
+      await page.mouse.click(body.x, body.y);
       await named("second");
+      await tab("Devices").click();
+      await page.mouse.click(body.x, body.y);
+      await named("second");
+      assert(!(await inPanel()), "the keys stay on the arrangement");
       await tab("Mixer").click();
       await page
         .locator('[data-track="track-1"] [data-slot="timeline-clip-input"]')
         .press("Enter");
       await named("first");
-      assert(
-        (await tab("Clip").getAttribute("aria-selected")) === "true",
-        "the panel shows the clip"
+      await page.waitForFunction(() =>
+        document.activeElement?.closest("[data-clip-view]")
+      );
+    },
+  "MIX-018: a drag of a clip, of its edge or across it, and a click with Shift leave the panel as it is":
+    async (browser) => {
+      const page = await open(browser);
+      await dropChord(page, '[data-track="track-1"]', "first", 16);
+      await clipsAre(page, "track-1", "0+32");
+      await page.getByRole("tab", { name: "Mixer" }).click();
+      const stays = async (what: string) => {
+        await page.waitForTimeout(500);
+        assert(
+          (await page.locator("[data-clip-view][data-open]").count()) === 0,
+          `${what} leaves the mixer`
+        );
+      };
+      const header = await placeOn(page, "track-1", 8, 8);
+      await drag(page, header, await placeOn(page, "track-1", 24, 8));
+      await clipsAre(page, "track-1", "16+32");
+      await stays("a drag of the clip");
+      const end = await placeOn(page, "track-1", 48, 8);
+      await drag(
+        page,
+        { x: end.x - 2, y: end.y },
+        await placeOn(page, "track-1", 40, 8)
+      );
+      await clipsAre(page, "track-1", "16+24");
+      await stays("a drag of its edge");
+      await drag(
+        page,
+        await placeOn(page, "track-1", 24),
+        await placeOn(page, "track-1", 32)
       );
       assert(
-        (await page.locator('[data-slot="mixer-strip"]').count()) === 0,
-        "in place of the mixer"
+        (await stretch(page)) === "24 to 32",
+        `the time selected is ${await stretch(page)}`
       );
+      await stays("a drag across it");
+      const inside = await placeOn(page, "track-1", 28, 8);
+      await page.keyboard.down("Shift");
+      await page.mouse.click(inside.x, inside.y);
+      await page.keyboard.up("Shift");
+      await stays("a click with Shift");
+    },
+  "MIX-018: a click on a clip opens a folded panel, and a double-click ends on the clip it began on":
+    async (browser) => {
+      const page = await open(browser);
+      // The last track of clips: the panel opens over where it was.
+      await dropChord(page, '[data-track="track-2"]', "second", 16);
+      await clipsAre(page, "track-2", "0+32");
+      const shown = page.locator("[data-clip-view][data-open]");
+      const fold = async () => {
+        await page.getByRole("button", { name: "Fold the panel" }).click();
+        await page.getByRole("button", { name: "Open the panel" }).waitFor();
+        await page.waitForTimeout(300);
+      };
+      await fold();
+      const header = await placeOn(page, "track-2", 16, 8);
+      await page.mouse.dblclick(header.x, header.y, { delay: 40 });
+      const field = page.getByRole("textbox", { name: "Clip name" });
+      await field.fill("renamed");
+      await field.press("Enter");
+      await page.waitForTimeout(500);
+      assert((await clipNames(page)).includes("renamed"), "the clip is named");
+      assert((await shown.count()) === 0, "the panel stays folded");
+      await page.mouse.click(header.x, header.y);
+      await shown.waitFor();
+      await page.locator('[data-clip-view-action="toggle"]').click();
+      await page.getByRole("button", { name: "Open the panel" }).waitFor();
+      await page.waitForTimeout(300);
+      const body = await placeOn(page, "track-2", 16);
+      await page.mouse.dblclick(body.x, body.y, { delay: 40 });
+      await shown.waitFor();
+      await page.waitForFunction(() =>
+        document.activeElement?.closest("[data-clip-view]")
+      );
+      await shown
+        .locator("[data-clip-view-action]", { hasText: "renamed" })
+        .waitFor();
+      await clipsAre(page, "track-2", "0+32");
     },
 
   "MIX-019: a channel's Solo, Mute and Arm are its track header's, each moved by the other":

@@ -1057,6 +1057,7 @@ export function Daw({
                   {/* Always there: a clip opened gives its notes the keys at once. */}
                   <TabsContent
                     className={clipOpen ? CLIP_IN_PANEL : "hidden"}
+                    data-folded={folded ? "" : undefined}
                     keepMounted
                     ref={setClipHost}
                     value="clip"
