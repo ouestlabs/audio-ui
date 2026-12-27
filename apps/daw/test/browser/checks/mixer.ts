@@ -1,5 +1,6 @@
 /** The checks of docs/daw-spec/mixer.md. */
 import {
+  addFromLibrary,
   assert,
   type Checks,
   clipsAre,
@@ -7,8 +8,8 @@ import {
   dropChord,
   mainReaches,
   open,
+  pickClip,
   placeOn,
-  showClip,
   showDevices,
   songWith,
   times,
@@ -118,6 +119,77 @@ export const checks: Checks = {
       );
       assert(opened > 100, `the panel opens ${opened} px tall`);
     },
+  "MIX-015: the panel shows the clip, the devices or the mixer, one at a time, under one bar":
+    async (browser) => {
+      const page = await open(browser);
+      const height = (selector: string) =>
+        page.evaluate(
+          (asked) =>
+            document.querySelector(asked)?.getBoundingClientRect().height ?? 0,
+          selector
+        );
+      const tracks = '[data-slot="timeline-viewport"]';
+      const was = await height(tracks);
+      const views = () =>
+        page.evaluate(() =>
+          [
+            "[data-clip-view][data-open]",
+            '[data-slot="device-chain"]',
+            '[data-slot="mixer-strip"]',
+          ].map((view) => document.querySelector(view) !== null)
+        );
+      for (const [name, shown] of [
+        ["Clip", "true,false,false"],
+        ["Mixer", "false,false,true"],
+        ["Devices", "false,true,false"],
+      ] as const) {
+        // biome-ignore lint/performance/noAwaitInLoops: one tab after the other, as a person presses them.
+        await page.getByRole("tab", { name }).click();
+        await page.waitForTimeout(300);
+        assert(
+          `${await views()}` === shown,
+          `on ${name}, the panel shows ${await views()}`
+        );
+        assert(
+          Math.abs((await height(tracks)) - was) < 2,
+          `on ${name}, the tracks take ${await height(tracks)} px, not ${was}`
+        );
+      }
+      // Folded on the clip, it opens on it again.
+      await page.getByRole("tab", { name: "Clip" }).click();
+      await page.locator('[data-clip-view-action="toggle"]').click();
+      await page.getByRole("button", { name: "Open the panel" }).waitFor();
+      await page.getByRole("button", { name: "Open the panel" }).click();
+      await page.locator("[data-clip-view][data-open]").waitFor();
+    },
+
+  "MIX-015: dragged down, the panel keeps a device whole, then folds": async (
+    browser
+  ) => {
+    const page = await open(browser);
+    await page.locator("[data-track-label]", { hasText: "1 MIDI" }).click();
+    await addFromLibrary(page, "Dynamics", "Compressor");
+    const chain = page.locator('[data-slot="device-chain"]');
+    await chain.getByText("Compressor").first().waitFor();
+    const line = page.locator('main [data-slot="resizable-handle"]');
+    const dragDown = async (by: number) => {
+      const box = await line.boundingBox();
+      assert(box, "the panel has a line to drag");
+      await page.mouse.move(box.x + 400, box.y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 400, box.y + by, { steps: 8 });
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+    };
+    const cut = () =>
+      chain.evaluate((element) => element.scrollHeight - element.clientHeight);
+    assert((await cut()) <= 0, `it opens ${await cut()} px short`);
+    await dragDown(60);
+    assert((await cut()) <= 0, `dragged, it is ${await cut()} px short`);
+    await chain.getByRole("button", { name: "Fold Compressor" }).waitFor();
+    await dragDown(500);
+    await page.getByRole("button", { name: "Open the panel" }).waitFor();
+  },
   "MIX-014: with tracks selected, a channel's fader moves theirs by as much and its Mute mutes them all, one step of undo":
     async (browser) => {
       const page = await open(browser);
@@ -496,26 +568,41 @@ export const checks: Checks = {
       assert(ends.length === 1, `the faders end at ${ends.join(", ")}`);
     },
 
-  "MIX-018: a click on a clip's title bar shows it in the clip view, the mixer staying where it is":
+  "MIX-018: a click on a clip's title bar leaves the panel on its view, and Enter on the clip shows it":
     async (browser) => {
       const page = await open(browser);
       await dropChord(page, '[data-track="track-1"]', "first", 4);
       await clipsAre(page, "track-1", "0+8");
       await dropChord(page, '[data-track="track-2"]', "second", 4);
       await clipsAre(page, "track-2", "0+8");
-      await page.getByRole("tab", { name: "Mixer" }).click();
-      const view = await showClip(page, "track-1", 0);
+      const tab = (name: string) => page.getByRole("tab", { name });
       const named = (name: string) =>
-        page.locator("[data-clip-view]", { hasText: name }).waitFor();
-      await named("first");
-      await showClip(page, "track-2", 0);
-      await named("second");
-      assert((await view.count()) === 1, "one clip view");
+        page
+          .locator('[data-clip-view-action="toggle"]', { hasText: name })
+          .waitFor();
+      await tab("Mixer").click();
+      await pickClip(page, "track-1", 0);
       assert(
-        (await page
-          .getByRole("tab", { name: "Mixer" })
-          .getAttribute("aria-selected")) === "true",
+        (await tab("Mixer").getAttribute("aria-selected")) === "true",
         "the mixer stays"
+      );
+      await tab("Clip").click();
+      await named("first");
+      // Open, it follows the clip picked.
+      await pickClip(page, "track-2", 0);
+      await named("second");
+      await tab("Mixer").click();
+      await page
+        .locator('[data-track="track-1"] [data-slot="timeline-clip-input"]')
+        .press("Enter");
+      await named("first");
+      assert(
+        (await tab("Clip").getAttribute("aria-selected")) === "true",
+        "the panel shows the clip"
+      );
+      assert(
+        (await page.locator('[data-slot="mixer-strip"]').count()) === 0,
+        "in place of the mixer"
       );
     },
 

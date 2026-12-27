@@ -38,6 +38,7 @@ import {
   DeviceChain,
   DeviceChainSlot,
   DeviceChainSlotControls,
+  type DeviceWindowPlace,
 } from "@/registry/bases/audio-ui/elements/device-chain";
 import { MenuCaret } from "@/registry/bases/audio-ui/panels/choice-menu";
 import { DrumRackPanel } from "@/registry/bases/audio-ui/panels/drum-rack-panel";
@@ -535,19 +536,27 @@ function DrumSlot({
   );
 }
 
+/** The devices in their own window, by their id, with where each window is. */
+export type DeviceWindows = Readonly<Record<string, DeviceWindowPlace>>;
+const NO_WINDOWS: DeviceWindows = {};
+
 /** A chain of devices in a row, the track's or a rack's: each moved, removed or added from the library where it is. */
 function Chain({
   className,
   devices,
   end,
+  onWindowChange,
   place,
+  windows,
   ...context
 }: ChainContext & {
   className?: string;
   devices: readonly TrackDevice[];
   /** What closes the chain, after its last device. */
   end?: ReactNode;
+  onWindowChange?: (id: string, place: DeviceWindowPlace | null) => void;
   place: ChainPlace;
+  windows?: DeviceWindows;
 }) {
   const { chains, track } = context;
   const order = useMemo(() => devices.map((device) => device.id), [devices]);
@@ -598,7 +607,9 @@ function Chain({
       onMove={move}
       onReceive={receive}
       onRemove={remove}
+      onWindowChange={onWindowChange}
       order={order}
+      windows={windows}
     >
       {devices.map((device) => {
         if (device.rack && device.device === DRUM_RACK_DEVICE) {
@@ -623,6 +634,9 @@ function Chain({
  * whole turn one step of undo, all through the chains (`createDeviceChains`),
  * so an undo or an agent moves it too. `onNoteOn` and `onNoteOff` play a drum rack's pads; `onPadFiles`
  * takes the recordings dropped on one, for the app to read and put there.
+ * A device or a whole rack goes in its own window, and one the chain is too
+ * short for opens there, so none is ever cut off: `windows` and
+ * `onWindowsChange` keep them past an unmount or a reload.
  */
 export function TrackChain({
   chains,
@@ -630,9 +644,11 @@ export function TrackChain({
   onNoteOff,
   onNoteOn,
   onPadFiles,
+  onWindowsChange,
   played,
   tempo,
   track,
+  windows: windowsProp,
 }: {
   chains: DeviceChains;
   /** What closes the track's chain, after its last device: a button that adds a rack. */
@@ -641,12 +657,16 @@ export function TrackChain({
   onNoteOn?: (pitch: number, velocity: number) => void;
   /** Files dropped on a drum rack's pad, or picked with its Sample button: the drum rack by its id, the pad's note. Without it, a pad takes no file. */
   onPadFiles?: (rack: string, note: number, files: File[]) => void;
+  /** A device was put in its own window, moved in it, or put back in the chain: every window there is now. */
+  onWindowsChange?: (windows: DeviceWindows) => void;
   /** What the automation plays (`createPlayed`), which the controls follow: without it, they stay where they are set. */
   played?: Played;
   /** The tempo a time parameter syncs to. */
   tempo?: Tempo;
   /** The track, by its id. */
   track: string;
+  /** The devices in their own window, controlled. Leave it out and the chain keeps them itself. */
+  windows?: DeviceWindows;
 }) {
   const devices = useSyncExternalStore(
     chains.subscribe,
@@ -654,6 +674,17 @@ export function TrackChain({
     () => chains.devices(track)
   );
   const oneStep = useHold(chains);
+  const [ownWindows, setOwnWindows] = useState(NO_WINDOWS);
+  const windows = windowsProp ?? ownWindows;
+  const changeWindow = useCallback(
+    (id: string, place: DeviceWindowPlace | null) => {
+      const { [id]: _was, ...others } = windows;
+      const next = place ? { ...others, [id]: place } : others;
+      setOwnWindows(next);
+      onWindowsChange?.(next);
+    },
+    [onWindowsChange, windows]
+  );
   return (
     <Chain
       chains={chains}
@@ -664,10 +695,12 @@ export function TrackChain({
       onNoteOff={onNoteOff}
       onNoteOn={onNoteOn}
       onPadFiles={onPadFiles}
+      onWindowChange={changeWindow}
       place={undefined}
       played={played}
       tempo={tempo}
       track={track}
+      windows={windows}
     />
   );
 }

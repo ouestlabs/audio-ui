@@ -274,8 +274,8 @@ export function trimFromRegion(
  * own. A double-click on a clip's body or Enter on a clip opens it on that
  * clip and gives it the keys; its bar (`data-clip-view-action="toggle"`)
  * opens and closes it; Escape there, with no note selected, gives the keys
- * back to the clip. `shortcuts.clipView` gives them other keys. Returns how to
- * stop.
+ * back to the clip. `shortcuts.clipView` gives them other keys. `apart` is
+ * what holds the panel when a host draws it out of `root`. Returns how to stop.
  */
 export function bindClipView(
   root: HTMLElement,
@@ -284,20 +284,22 @@ export function bindClipView(
     clipView: shortcuts = clipViewShortcuts,
   }: {
     clipView?: KeysFor<typeof clipViewShortcuts>;
-  } = {}
+  } = {},
+  apart?: HTMLElement
 ) {
+  const panelRoot = apart ?? root;
   /** Once the view has drawn what it shows: the keys to its notes, or to the start of a sound's stretch. */
   const focusIn = () =>
     requestAnimationFrame(() =>
       requestAnimationFrame(() =>
         (
-          root.querySelector<HTMLElement>(
+          panelRoot.querySelector<HTMLElement>(
             `${PANEL} [data-slot="piano-roll-grid"]`
           ) ??
-          root.querySelector<HTMLElement>(
+          panelRoot.querySelector<HTMLElement>(
             `${PANEL} [data-slot="waveform-region-start-input"]`
           ) ??
-          root.querySelector<HTMLElement>(`${PANEL} ${TOGGLE}`)
+          panelRoot.querySelector<HTMLElement>(`${PANEL} ${TOGGLE}`)
         )?.focus({ preventScroll: true })
       )
     );
@@ -321,7 +323,7 @@ export function bindClipView(
     if (
       !(target?.closest(PANEL) && matchesShortcut(event, shortcuts.back)) ||
       target.closest(MENU) ||
-      root.querySelector(SOUND_SELECTED) ||
+      panelRoot.querySelector(SOUND_SELECTED) ||
       clipView.notes.selection().length > 0
     ) {
       return;
@@ -372,14 +374,14 @@ export function bindClipView(
 
   const unsay = sayKeys(root, shortcuts);
   root.addEventListener("dblclick", doubleClick);
-  root.addEventListener("keydown", back, true);
   root.addEventListener("keydown", open);
-  root.addEventListener("click", toggle);
+  panelRoot.addEventListener("keydown", back, true);
+  panelRoot.addEventListener("click", toggle);
   return () => {
     unsay();
     root.removeEventListener("dblclick", doubleClick);
-    root.removeEventListener("keydown", back, true);
     root.removeEventListener("keydown", open);
-    root.removeEventListener("click", toggle);
+    panelRoot.removeEventListener("keydown", back, true);
+    panelRoot.removeEventListener("click", toggle);
   };
 }

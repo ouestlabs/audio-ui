@@ -344,7 +344,8 @@
     "components/audio-ui/device-browser.tsx"
   ],
   "device-chain": [
-    "components/audio-ui/device-chain.tsx"
+    "components/audio-ui/device-chain.tsx",
+    "components/audio-ui/device-window.tsx"
   ],
   "device-library": [
     "lib/device-library.ts"

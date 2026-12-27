@@ -249,7 +249,7 @@ export const checks: Checks = {
       await clip.locator("[data-slot=timeline-clip-header]").click();
       const view = page.locator("[data-clip-view]");
       if ((await view.getAttribute("data-open")) === null) {
-        await page.locator('[data-clip-view-action="toggle"]').click();
+        await page.getByRole("tab", { name: "Clip" }).click();
       }
       const note = view.locator('[data-slot="piano-roll-note"]');
       await note.click();

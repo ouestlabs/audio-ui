@@ -322,7 +322,7 @@ export async function showClip(page: Page, track: string, beat: number) {
   await pickClip(page, track, beat);
   const view = page.locator("[data-clip-view]");
   if ((await view.getAttribute("data-open")) === null) {
-    await page.locator('[data-clip-view-action="toggle"]').click();
+    await page.getByRole("tab", { name: "Clip" }).click();
   }
   await page.locator("[data-clip-view][data-open]").waitFor();
   return view;
@@ -408,6 +408,10 @@ export async function showDevices(page: Page, name: string) {
 /** The device of the device view named `name`. */
 export const deviceSlot = (page: Page, name: string) =>
   page.locator(`[data-slot="device-chain-slot"][aria-label="${name}"]`);
+
+/** The window of the device named `name`, out of the device view. */
+export const deviceWindow = (page: Page, name: string) =>
+  page.locator(`[data-slot="device-window"][aria-label="${name}"]`);
 
 /** Does `step` so many times over, each once the one before is done. */
 export async function times(
