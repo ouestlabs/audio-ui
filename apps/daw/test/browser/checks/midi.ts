@@ -376,7 +376,7 @@ export const checks: Checks = {
         semitones.join() === "C#4,F4",
         `up a semitone: ${semitones.join()}`
       );
-      await page.keyboard.press("Meta+KeyZ");
+      await page.keyboard.press("ControlOrMeta+KeyZ");
       await view.getByRole("button", { name: SCALE_OFF }).click();
       await page.getByRole("menuitemcheckbox", { name: "Show scale" }).click();
       // Its button closes the scale's menu again.

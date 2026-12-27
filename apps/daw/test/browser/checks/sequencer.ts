@@ -71,7 +71,7 @@ async function patternShown(page: Page) {
   const track = (await laneIds(page)).find((id) => !before.includes(id));
   assert(track, "a track was added");
   await selectTime(page, track, 240);
-  await page.keyboard.press("Meta+Shift+KeyM");
+  await page.keyboard.press("ControlOrMeta+Shift+KeyM");
   const clip = page.locator(
     `[data-track="${track}"] [data-slot="timeline-clip"]`,
     { hasText: "Pattern 1" }
@@ -116,7 +116,7 @@ export const checks: Checks = {
         `${on.Kick}` === "0,8" && `${on.Snare}` === "4",
         `the steps pressed are on: ${JSON.stringify(on)}`
       );
-      await page.keyboard.press("Meta+KeyZ");
+      await page.keyboard.press("ControlOrMeta+KeyZ");
       on = await stepsOn(page);
       assert(
         `${on.Snare}` === "" && `${on.Kick}` === "0,8",
@@ -243,7 +243,7 @@ export const checks: Checks = {
       await clipsAre(page, "track-3", "0+4");
       await doubleClick(sequencer);
       await clipsAre(page, sequencer, "0+4");
-      await page.keyboard.press("Meta+KeyZ");
+      await page.keyboard.press("ControlOrMeta+KeyZ");
       await clipsAre(page, sequencer, "");
       await doubleClick("track-1");
       await doubleClick("return-1");

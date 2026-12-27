@@ -92,7 +92,14 @@ export const checks: Checks = {
   "TRN-002: Shift+Space plays on from where it stopped": async (browser) => {
     const page = await open(browser);
     await page.keyboard.press("Space");
-    await page.waitForTimeout(2200);
+    // The page's first play wakes the audio first, which takes a machine more or less long.
+    const barTwo = async (left: number): Promise<void> => {
+      if (left > 0 && ((await position(page)) ?? "") < "2.1.1") {
+        await page.waitForTimeout(50);
+        await barTwo(left - 1);
+      }
+    };
+    await barTwo(200);
     await page.keyboard.press("Space");
     await page.keyboard.press("Shift+Space");
     await page.waitForTimeout(100);

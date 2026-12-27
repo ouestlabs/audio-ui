@@ -76,7 +76,7 @@ async function dropped(page: Page) {
 
 /** The song exported, its clicks and the pitch of its tone, from 0.15 to 0.45 s. */
 async function heard(page: Page) {
-  await page.keyboard.press("Meta+Shift+KeyR");
+  await page.keyboard.press("ControlOrMeta+Shift+KeyR");
   const downloaded = page.waitForEvent("download", { timeout: 120_000 });
   await page
     .locator('[data-slot="dialog-footer"] button', { hasText: "Export" })
@@ -281,7 +281,7 @@ async function playedPeak(page: Page) {
 
 /** The peak of the song exported as a WAV file of 24-bit samples, over its first `seconds`. */
 async function exportedPeak(page: Page, seconds: number) {
-  await page.keyboard.press("Meta+Shift+KeyR");
+  await page.keyboard.press("ControlOrMeta+Shift+KeyR");
   const downloaded = page.waitForEvent("download", { timeout: 120_000 });
   await page
     .locator('[data-slot="dialog-footer"] button', { hasText: "Export" })
@@ -365,7 +365,7 @@ export const checks: Checks = {
       await page.mouse.move(x(1.2), y, { steps: 4 });
       await page.mouse.up();
       assert((await tempo()) === "100.00", `dragged, ${await tempo()} BPM`);
-      await page.keyboard.press("Meta+KeyZ");
+      await page.keyboard.press("ControlOrMeta+KeyZ");
       assert((await tempo()) === "96.00", `undone, ${await tempo()} BPM`);
       await view.getByRole("slider", { name: "Markers" }).focus();
       await page.keyboard.press("Delete");

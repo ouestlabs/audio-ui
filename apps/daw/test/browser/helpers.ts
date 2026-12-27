@@ -43,6 +43,14 @@ export async function open(
       contentType: "application/json",
     })
   );
+  // 48 kHz whatever the machine's output, so a sound of the checks is not resampled.
+  await page.addInitScript(() => {
+    window.AudioContext = class extends AudioContext {
+      constructor(asked?: AudioContextOptions) {
+        super({ sampleRate: 48_000, ...asked });
+      }
+    };
+  });
   await page.goto(URL);
   await page.waitForSelector("[data-track]", { timeout: 30_000 });
   return page;
