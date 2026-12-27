@@ -82,7 +82,7 @@ const PRESSED_BY_SPACE =
   'button, summary, a[href], input[type="checkbox"], input[type="radio"], input[type="button"], [role="button"], [role="checkbox"], [role="switch"], [role="radio"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]';
 /** Where Space picks among items or answers a dialog: they keep it however the focus came. */
 const PICKS_WITH_SPACE =
-  '[role="menu"], [role="listbox"], [role="tablist"], [role="radiogroup"], [role="dialog"]';
+  '[role="menu"], [role="listbox"], [role="radiogroup"], [role="dialog"]';
 /** Controls of a value, which go to their ends with Home and End. */
 const VALUED = 'input[type="range"], [role="slider"], [role="spinbutton"]';
 
