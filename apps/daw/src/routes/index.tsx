@@ -5,6 +5,7 @@ import { Knob } from "@/components/audio-ui/knob/react";
 import { Daw } from "@/components/daw/daw";
 import { SmallScreenNotice } from "@/components/daw/small-screen-notice";
 import type { OpenedProject } from "@/components/daw/use-project-folder";
+import { saveView } from "@/components/daw/use-saved-view";
 import { recallFolder } from "@/lib/daw/folder";
 import {
   fromOlderDocument,
@@ -202,14 +203,14 @@ function Home() {
     );
   }, []);
   // Another project takes the place of this one: a new workstation, from its own state.
-  const show = useCallback(
-    (opened: OpenedProject) =>
-      setProject((current) => ({
-        ...opened,
-        opened: (current?.opened ?? 0) + 1,
-      })),
-    []
-  );
+  const show = useCallback((opened: OpenedProject) => {
+    // The windows were those of its devices.
+    saveView({ deviceWindows: {} });
+    setProject((current) => ({
+      ...opened,
+      opened: (current?.opened ?? 0) + 1,
+    }));
+  }, []);
   // The notice of the project being read, if one is. The last project asked for is the one shown: another asked for leaves it.
   const reading = useRef<number | string | null>(null);
   const leave = useCallback(() => {

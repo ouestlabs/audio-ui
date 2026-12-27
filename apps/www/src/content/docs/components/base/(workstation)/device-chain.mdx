@@ -190,11 +190,39 @@ const chains = createDeviceChains({ describe: describeDevice, tracks });
   onNoteOff={(pitch) => {}} // a drum rack's pad let go
   onNoteOn={(pitch, velocity) => {}} // a drum rack's pad struck
   onPadFiles={(rack, note, files) => {}} // recordings dropped on a pad: read one, add it as a sound, then chains.pad(...)
+  onWindowsChange={setWindows} // the devices in their own window: keep them to bring them back after a reload
   played={played} // what the automation plays (createPlayed): the knobs move with it
   track="bass"
+  windows={windows} // leave both out and the chain keeps them itself
 />;
 ```
 
+
+## Windows
+
+A flat chain can let a device out in its own window, to keep it in sight beside what else the panel shows. Keep the windows by their slot's id and give them back: a button of the device's title bar puts it in its window, and its strip keeps its place in the chain.
+
+```tsx
+import type { DeviceWindowPlace } from "@/components/audio-ui/device-chain";
+
+const [windows, setWindows] = useState<Record<string, DeviceWindowPlace>>({});
+
+<DeviceChain
+  className="h-96"
+  flat
+  onWindowChange={(id, place) =>
+    setWindows(({ [id]: _was, ...others }) =>
+      place ? { ...others, [id]: place } : others
+    )
+  }
+  order={order}
+  windows={windows}
+>
+  {slots}
+</DeviceChain>;
+```
+
+With windows, a device is never cut off, squashed or scrolled up and down. One the chain is too short for shows as its strip, and a press on it opens the device whole in its window; the chain tall enough again, the device is back in it. One that outgrows the chain as it is edited, such as a rack given a device, goes in its window at once. A window stays inside the page however the page is resized, and is drawn smaller than its size on a page smaller than the device. A rack goes out whole, with the devices in it. A window is drawn by its slot, so it is there for as long as the chain is mounted: keep the chain mounted, hidden, to show the windows without it.
 
 ## Racks
 
@@ -210,10 +238,13 @@ A device can be a rack: chains of devices side by side, summed, with eight macro
 <KeyRow gesture={"Right-click a device"}>Move it left or right, or remove it.</KeyRow>
 <KeyRow gesture={"Click a device's title bar"}>Folds it, outside its buttons: a drag of the title bar moves it instead.</KeyRow>
 <KeyRow gesture={"Fold button"}>Folds the device to a strip with its square, its name down it and its arrow at the bottom; a click anywhere on the strip, outside its buttons, unfolds it.</KeyRow>
+<KeyRow gesture={"Window button"}>With `onWindowChange`, puts the device in its own window; in the window, puts it back in the chain, as a press on its strip does.</KeyRow>
+<KeyRow gesture={"Drag a window by its title bar"}>Moves it, inside the page. `Escape` puts it back.</KeyRow>
+<KeyRow gesture={"Arrow keys on the window's button"}>Move the window by 16 px.</KeyRow>
 <KeyRow gesture={"Drop a device from the library"}>Adds it where it is dropped: between two devices, or at the end.</KeyRow>
 </KeyTable>
 
-Each slot is a group named after its device. Its title bar carries one button, the fold button, "Fold Compressor", which is also the device's stop for the keyboard and says its keys: the arrows move the device, `Delete` removes it. A move or a removal is announced ("Compressor moved to 2 of 3."). After a move the focus stays on the fold button, after a removal it goes to the device that takes the place, and after a fold to the button that unfolds it. The library's list is a list box, and its shelves are toggle buttons.
+Each slot is a group named after its device. Its title bar ends with the fold button, "Fold Compressor", which is also the device's stop for the keyboard and says its keys: the arrows move the device, `Delete` removes it. A move or a removal is announced ("Compressor moved to 2 of 3."). After a move the focus stays on the fold button, after a removal it goes to the device that takes the place, and after a fold to the button that unfolds it. A window is a dialog named after its device, which leaves the page usable: it takes the focus as it opens, and gives it back to the slot. The library's list is a list box, and its shelves are toggle buttons.
 
 ## API reference
 
@@ -226,7 +257,9 @@ Each slot is a group named after its device. Its title bar carries one button, t
 <TypeRow name={"onReceive"} type={"(id: string, index: number) => void"}>A device was dragged here from another chain around or inside this one, such as a rack's: its slot's id, and the index it goes in. Leave it out and none can come.</TypeRow>
 <TypeRow name={"canReceive"} type={"(id: string) => boolean"}>Whether a device of another chain can come here, by its slot's id. Every one by default.</TypeRow>
 <TypeRow name={"onAdd"} type={"(device: string, index: number) => void"}>A device was dropped on the chain from a library: its id, and the index it goes in. Leave it out and nothing can be dropped.</TypeRow>
-<TypeRow name={"flat"} type={"boolean"} default={"false"}>Lays the devices flat on the surface around them, a hairline between each and the next, instead of as cards: as a workstation's device view docks them. Each fills the chain's height; one taller than the chain keeps its own, and the chain scrolls to it.</TypeRow>
+<TypeRow name={"flat"} type={"boolean"} default={"false"}>Lays the devices flat on the surface around them, a hairline between each and the next, instead of as cards: as a workstation's device view docks them. Each fills the chain's height.</TypeRow>
+<TypeRow name={"windows"} type={"Readonly<Record<string, DeviceWindowPlace>>"}>The devices in their own window, by their slot's id, with where each window is, `{ x, y }` in px.</TypeRow>
+<TypeRow name={"onWindowChange"} type={"(id: string, place: DeviceWindowPlace | null) => void"}>A device goes in its own window, at a place, or back in the chain with `null`. With it, a device can leave a flat chain, and one the chain is too short for opens in its window.</TypeRow>
 </TypeTable>
 
 ### DeviceChainSlot
@@ -245,6 +278,6 @@ Each slot is a group named after its device. Its title bar carries one button, t
 ### Parts
 
 <TypeTable title="Components">
-<TypeRow name={"DeviceChainSlotControls"}>The slot's fold button, which the keyboard also moves and removes the device with, for the end of the device's own header.</TypeRow>
+<TypeRow name={"DeviceChainSlotControls"}>The slot's fold button, which the keyboard also moves and removes the device with, for the end of the device's own header, after the button that puts the device in its own window where it can go.</TypeRow>
 <TypeRow name={"DeviceChainAdd"}>The end of the chain: where a device dragged from a library is dropped, and a button that opens the library through `onClick`. Its children replace the words.</TypeRow>
 </TypeTable>

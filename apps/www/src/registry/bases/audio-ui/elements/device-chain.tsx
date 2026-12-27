@@ -1,5 +1,5 @@
 import type { Glyph } from "@audio-ui/icons";
-import { chevronRight } from "@audio-ui/icons/glyphs";
+import { chevronRight, maximize, minimize } from "@audio-ui/icons/glyphs";
 import { GlyphIcon } from "@audio-ui/icons/react";
 import {
   type ComponentProps,
@@ -12,6 +12,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -27,6 +28,11 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { Toggle } from "@/components/ui/toggle";
+import {
+  DEVICE_WINDOW,
+  DeviceWindow,
+  type DeviceWindowPlace,
+} from "@/registry/bases/audio-ui/elements/device-window";
 import { startSortableDrag } from "@/registry/lib/sortable-drag";
 import { cn } from "@/registry/lib/utils";
 
@@ -50,7 +56,15 @@ interface DeviceChainContextValue {
   /** The chain that scrolls: the outermost, around any chain inside a rack. */
   scroller: RefObject<HTMLDivElement | null>;
   startDrag: (event: PointerEvent<HTMLElement>, id: string) => void;
+  /** Puts a slot's device in its own window at a place, or back in the chain: none where devices stay in it, as in a rack, which goes out whole. */
+  toWindow: ((id: string, place: DeviceWindowPlace | null) => void) | null;
+  windows: Readonly<Record<string, DeviceWindowPlace>>;
 }
+
+const NO_WINDOWS: Readonly<Record<string, DeviceWindowPlace>> = {};
+
+/** How a slot shows its device: its panel; its strip, folded or because the chain is too short for the panel; or its strip, the panel in a window. */
+type SlotFace = "folded" | "open" | "short" | "window";
 
 const DeviceChainContext = createContext<DeviceChainContextValue | null>(null);
 
@@ -63,9 +77,12 @@ function useDeviceChain() {
 }
 
 interface SlotContextValue {
-  folded: boolean;
+  /** Puts the device in its own window, where it can go. */
+  detach: (() => void) | null;
+  face: SlotFace;
   index: number;
   title: string;
+  /** Folds or unfolds the device; one in its window goes back in the chain, and one too tall for the chain goes in its window. */
   toggleFold: () => void;
   value: string;
 }
@@ -106,10 +123,13 @@ function slotMiddles(root: HTMLElement): number[] {
  * anywhere on a slot that holds a chain of its own, such as a rack's title bar
  * or its list of chains, that one: over a rack is into the rack. The first
  * 24 px of such a slot are the chain around it, so a device can go before a
- * rack that nothing precedes.
+ * rack that nothing precedes. In a window, it is the chain of the rack there.
  */
 function chainUnder(element: Element | null, x: number) {
-  const over = element?.closest(CHAIN) ?? null;
+  const over =
+    element?.closest(CHAIN) ??
+    element?.closest(DEVICE_WINDOW)?.querySelector(CHAIN) ??
+    null;
   const slot = element?.closest('[data-slot="device-chain-slot"]');
   const inside = slot?.querySelector(CHAIN);
   if (!(slot && inside && over?.contains(inside))) {
@@ -179,7 +199,7 @@ function keyOf(root: HTMLElement | null, id: string | undefined) {
 interface DeviceChainProps extends ComponentProps<"div"> {
   /** Whether a device of another chain can come here, by its slot's id. @default every one */
   canReceive?: (id: string) => boolean;
-  /** Lays the devices flat on the surface around them, a hairline between each and the next, instead of as cards: as a workstation's device view docks them. Each fills the chain's height; one taller than the chain keeps its own, and the chain scrolls to it. */
+  /** Lays the devices flat on the surface around them, a hairline between each and the next, instead of as cards: as a workstation's device view docks them. Each fills the chain's height. */
   flat?: boolean;
   /** A device was dropped on the chain from a library: its id, and the index it goes in. Leave it out and nothing can be dropped. */
   onAdd?: (device: string, index: number) => void;
@@ -189,8 +209,12 @@ interface DeviceChainProps extends ComponentProps<"div"> {
   onReceive?: (id: string, index: number) => void;
   /** A slot was removed. Leave it out and no slot can be. */
   onRemove?: (id: string) => void;
+  /** A device goes in its own window, at a place, or back in the chain with `null`. With it, a device can leave a flat chain, and one the chain is too short for shows as its strip, which opens it in its window: none is ever cut off. */
+  onWindowChange?: (id: string, place: DeviceWindowPlace | null) => void;
   /** The ids of the slots, in the order the sound goes through them. */
   order: readonly string[];
+  /** The devices in their own window, by their slot's id, with where each window is. */
+  windows?: Readonly<Record<string, DeviceWindowPlace>>;
 }
 
 /**
@@ -211,7 +235,9 @@ function DeviceChain({
   onMove,
   onReceive,
   onRemove,
+  onWindowChange,
   order,
+  windows = NO_WINDOWS,
   ...props
 }: DeviceChainProps) {
   const root = useRef<HTMLDivElement>(null);
@@ -333,7 +359,8 @@ function DeviceChain({
           });
           setDragging(id);
         },
-        scroller: scrolling,
+        // In a window, the row that scrolls is the window's own.
+        scroller: view.closest<HTMLElement>(DEVICE_WINDOW) ?? scrolling,
       });
     },
     [scroller]
@@ -374,13 +401,18 @@ function DeviceChain({
       if (!(live.current.onAdd && takesDevice(event))) {
         return;
       }
+      const own = event.currentTarget;
+      const target = event.target as Element;
+      const under = chainUnder(target, event.clientX);
+      // Over the window of a device that holds no chain: nothing takes it there.
+      if (!(under || own.contains(target))) {
+        return;
+      }
       // The innermost chain takes it: one inside a slot has the drop, not the chain around it.
       event.preventDefault();
       event.stopPropagation();
       event.dataTransfer.dropEffect = "copy";
-      const own = event.currentTarget;
       clearAround(own);
-      const under = chainUnder(event.target as Element, event.clientX);
       const inner = under && under !== own ? chainTargets.get(under) : null;
       if (inner?.adds()) {
         setDropIndex(null);
@@ -435,18 +467,23 @@ function DeviceChain({
       remove: onRemove ? remove : null,
       scroller,
       startDrag,
+      toWindow: (!around && flat && onWindowChange) || null,
+      windows,
     }),
     [
+      around,
       dragging,
       dropIndex,
       flat,
       move,
       onMove,
       onRemove,
+      onWindowChange,
       order,
       remove,
       scroller,
       startDrag,
+      windows,
     ]
   );
 
@@ -456,6 +493,10 @@ function DeviceChain({
         className={cn(
           "flex min-h-0 min-w-0 items-stretch",
           !around && "overflow-x-auto overscroll-x-contain",
+          // Its bar always has its place, where the system draws one: coming and going, it would change the height the devices fit in.
+          !around &&
+            flat &&
+            "overflow-x-scroll overflow-y-hidden [scrollbar-width:thin]",
           flat ? "gap-0" : "gap-2 p-2",
           // What a device let go now goes into.
           "data-over:bg-primary/10 data-over:shadow-[inset_0_0_0_2px_var(--primary)]",
@@ -494,6 +535,20 @@ function DeviceChain({
   );
 }
 
+/** What the button of a slot's strip does, said. */
+const STRIP_SAYS: Record<SlotFace, (title: string) => string> = {
+  folded: (title) => `Unfold ${title}`,
+  open: (title) => `Fold ${title}`,
+  short: (title) => `Open ${title} in a window`,
+  window: (title) => `Put ${title} back in the chain`,
+};
+const STRIP_GLYPHS: Record<SlotFace, Glyph> = {
+  folded: chevronRight,
+  open: chevronRight,
+  short: maximize,
+  window: minimize,
+};
+
 /**
  * The slot's fold button, and the device's stop for the keyboard: Left and
  * Right move it, Delete removes it. Dragging the title bar moves it too, a
@@ -501,7 +556,7 @@ function DeviceChain({
  */
 function SlotFold() {
   const { move, remove } = useDeviceChain();
-  const { folded, index, title, toggleFold, value } = useSlot();
+  const { face, index, title, toggleFold, value } = useSlot();
   const handleKey = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>) => {
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
@@ -521,23 +576,13 @@ function SlotFold() {
   const keys = [move && "ArrowLeft ArrowRight", remove && "Delete"]
     .filter(Boolean)
     .join(" ");
-  const arrow = (
-    <GlyphIcon
-      aria-hidden="true"
-      className={cn(
-        "rotate-180 transition-transform",
-        folded && "size-3.5 rotate-0"
-      )}
-      glyph={chevronRight}
-    />
-  );
-  // Folded, the whole strip is what is pressed: this only says so, and is how the keyboard unfolds it.
-  if (folded) {
+  // On the strip, the whole of it is what is pressed: this only says so, and is how the keyboard opens the device.
+  if (face !== "open") {
     return (
       <button
         aria-expanded={false}
         aria-keyshortcuts={keys || undefined}
-        aria-label={`Unfold ${title}`}
+        aria-label={STRIP_SAYS[face](title)}
         className="flex size-6 shrink-0 cursor-pointer items-center justify-center text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         data-device-key={value}
         data-part="device-chain-slot-fold"
@@ -545,7 +590,11 @@ function SlotFold() {
         onKeyDown={handleKey}
         type="button"
       >
-        {arrow}
+        <GlyphIcon
+          aria-hidden="true"
+          className="size-3.5"
+          glyph={STRIP_GLYPHS[face]}
+        />
       </button>
     );
   }
@@ -553,7 +602,7 @@ function SlotFold() {
     <Button
       aria-expanded
       aria-keyshortcuts={keys || undefined}
-      aria-label={`Fold ${title}`}
+      aria-label={STRIP_SAYS.open(title)}
       data-device-key={value}
       data-part="device-chain-slot-fold"
       onClick={toggleFold}
@@ -561,7 +610,28 @@ function SlotFold() {
       size="icon-xs"
       variant="ghost"
     >
-      {arrow}
+      <GlyphIcon
+        aria-hidden="true"
+        className="rotate-180"
+        glyph={chevronRight}
+      />
+    </Button>
+  );
+}
+
+/** In the device's window, the button that puts it back in the chain; the arrow keys on it move the window. */
+function SlotDock() {
+  const { title, toggleFold } = useSlot();
+  return (
+    <Button
+      aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+      aria-label={STRIP_SAYS.window(title)}
+      data-part="device-chain-slot-dock"
+      onClick={toggleFold}
+      size="icon-xs"
+      variant="ghost"
+    >
+      <GlyphIcon aria-hidden="true" glyph={minimize} />
     </Button>
   );
 }
@@ -569,19 +639,32 @@ function SlotFold() {
 /**
  * The slot's fold button, which the keyboard also moves and removes the device
  * with, for the end of the device's own header: the `children` of a panel go
- * there.
+ * there. Where a device can go in its own window, the button that puts it
+ * there is before it; in the window, the one that puts it back.
  */
 function DeviceChainSlotControls({
   className,
   ...props
 }: ComponentProps<"div">) {
+  const { detach, face, title } = useSlot();
   return (
     <div
       className={cn("flex items-center", className)}
       data-slot="device-chain-slot-controls"
       {...props}
     >
-      <SlotFold />
+      {detach && face === "open" ? (
+        <Button
+          aria-label={STRIP_SAYS.short(title)}
+          data-part="device-chain-slot-detach"
+          onClick={detach}
+          size="icon-xs"
+          variant="ghost"
+        >
+          <GlyphIcon aria-hidden="true" glyph={maximize} />
+        </Button>
+      ) : null}
+      {face === "window" ? <SlotDock /> : <SlotFold />}
     </div>
   );
 }
@@ -589,7 +672,7 @@ function DeviceChainSlotControls({
 /** The commands of a slot on a right-click, beside the keys that do them on its fold button. */
 function SlotMenu() {
   const { move, order, remove } = useDeviceChain();
-  const { index, title, value } = useSlot();
+  const { detach, face, index, title, toggleFold, value } = useSlot();
   const moveBack = useCallback(
     () => move?.(value, index - 1, title),
     [index, move, title, value]
@@ -619,7 +702,12 @@ function SlotMenu() {
           </ContextMenuItem>
         </>
       ) : null}
-      {move && remove ? <ContextMenuSeparator /> : null}
+      {detach ? (
+        <ContextMenuItem onSelect={face === "window" ? toggleFold : detach}>
+          {face === "window" ? "Put back in the chain" : "Open in a window"}
+        </ContextMenuItem>
+      ) : null}
+      {(move || detach) && remove ? <ContextMenuSeparator /> : null}
       {remove ? (
         <ContextMenuItem
           data-agent-confirm={`Removes ${title} from the chain`}
@@ -632,6 +720,89 @@ function SlotMenu() {
       ) : null}
     </ContextMenuContent>
   );
+}
+
+/** What a window opens above the chain by, in px: past the bar over it. */
+const ABOVE = 48;
+
+/** Gives the keys to a device's window, once it is drawn. */
+function focusWindow(id: string) {
+  requestAnimationFrame(() =>
+    document
+      .querySelector<HTMLElement>(
+        `${DEVICE_WINDOW}[data-device="${CSS.escape(id)}"] [data-part="device-chain-slot-dock"]`
+      )
+      ?.focus({ preventScroll: true })
+  );
+}
+
+/** The commands of a slot on a right-click, around the slot, where it has any. */
+function SlotCommands({ children, ...props }: ComponentProps<"div">) {
+  const { move, remove } = useDeviceChain();
+  const { detach } = useSlot();
+  return move || remove || detach ? (
+    <ContextMenu>
+      <ContextMenuTrigger render={<div {...props} />}>
+        {children}
+      </ContextMenuTrigger>
+      <SlotMenu />
+    </ContextMenu>
+  ) : (
+    <div {...props}>{children}</div>
+  );
+}
+
+/** A device in its window stays there; one too tall for the chain is its strip, folded or not. */
+function faceOf(out: boolean, short: boolean, folded: boolean): SlotFace {
+  if (out) {
+    return "window";
+  }
+  if (short) {
+    return "short";
+  }
+  return folded ? "folded" : "open";
+}
+
+/**
+ * Tells `check` how tall a slot is and how tall the panel in it asks to be, as
+ * either changes, before the page is painted: no device shows cut off. A slot
+ * that is not drawn, on a view that is not the one shown, tells nothing.
+ */
+function useFit(
+  root: RefObject<HTMLElement | null>,
+  measured: boolean,
+  check: (height: number, tall: number) => void
+) {
+  useLayoutEffect(() => {
+    const slot = root.current;
+    if (!(slot && measured)) {
+      return;
+    }
+    const panel = () => slot.firstElementChild as HTMLElement | null;
+    const measure = () => {
+      if (slot.clientHeight > 0) {
+        check(slot.clientHeight, panel()?.offsetHeight ?? 0);
+      }
+    };
+    measure();
+    const sizes = new ResizeObserver(() => flushSync(measure));
+    const follow = () => {
+      sizes.disconnect();
+      for (const element of [slot, panel()]) {
+        if (element) {
+          sizes.observe(element);
+        }
+      }
+    };
+    follow();
+    // Its panel comes once it is loaded.
+    const panels = new MutationObserver(follow);
+    panels.observe(slot, { childList: true });
+    return () => {
+      sizes.disconnect();
+      panels.disconnect();
+    };
+  }, [check, measured, root]);
 }
 
 interface DeviceChainSlotProps extends Omit<ComponentProps<"div">, "title"> {
@@ -661,6 +832,8 @@ interface DeviceChainSlotProps extends Omit<ComponentProps<"div">, "title"> {
  * and a right-click gives the same commands. Folded, the slot is a narrow strip with
  * its on and off square at the top, its glyph, the device's name down it, and the same
  * controls at the bottom; a click anywhere else on the strip unfolds it. Open, a click on its title bar, outside its buttons, folds it; a drag of the title bar moves it.
+ * Where the chain has windows, a button of the title bar puts the device in its own, its strip keeping its place in the chain. A device the chain is too short for is
+ * its strip too, and opens in its window; one that outgrows the chain as it is edited, a rack given a device, goes there at once.
  */
 function DeviceChainSlot({
   children,
@@ -675,8 +848,16 @@ function DeviceChainSlot({
   value,
   ...props
 }: DeviceChainSlotProps) {
-  const { dragging, dropIndex, flat, move, order, remove, startDrag } =
-    useDeviceChain();
+  const {
+    dragging,
+    dropIndex,
+    flat,
+    order,
+    scroller,
+    startDrag,
+    toWindow,
+    windows,
+  } = useDeviceChain();
   const [ownFolded, setOwnFolded] = useState(defaultFolded);
   const folded = foldedProp ?? ownFolded;
   const root = useRef<HTMLDivElement>(null);
@@ -684,16 +865,93 @@ function DeviceChainSlot({
   const travelled = useRef<boolean>(false);
   const index = order.indexOf(value);
 
+  const place = toWindow ? windows[value] : undefined;
+  // How tall the device is, while the chain is too short for it.
+  const [needs, setNeeds] = useState<number | null>(null);
+  // The last height of the chain the device fit in, or that it was just asked open: too tall for that height, or once asked, it goes in its window.
+  const fitted = useRef<number | "asked">(0);
+  const face = faceOf(place !== undefined, needs !== null, folded);
+  const strip = face !== "open";
+
+  const setFolded = useCallback(
+    (next: boolean) => {
+      setOwnFolded(next);
+      onFoldedChange?.(next);
+    },
+    [onFoldedChange]
+  );
+  /** Opens the window over the chain, above the slot; the window keeps itself on the page. */
+  const openWindow = useCallback(
+    (height: number) => {
+      const slot = root.current;
+      const row = scroller.current;
+      if (slot && row) {
+        toWindow?.(value, {
+          x: slot.getBoundingClientRect().left,
+          y: row.getBoundingClientRect().top - ABOVE - height,
+        });
+      }
+    },
+    [scroller, toWindow, value]
+  );
+  const detach = useCallback(() => {
+    const panel = root.current?.firstElementChild as HTMLElement | null;
+    openWindow(needs ?? panel?.offsetHeight ?? 0);
+    focusWindow(value);
+  }, [needs, openWindow, value]);
   const toggleFold = useCallback(() => {
-    setOwnFolded(!folded);
-    onFoldedChange?.(!folded);
+    if (face === "short") {
+      detach();
+      return;
+    }
+    if (face === "window") {
+      // Drawn in the chain again, it is measured there.
+      setNeeds(null);
+      toWindow?.(value, null);
+    }
+    fitted.current = face === "folded" ? "asked" : 0;
+    setFolded(face === "open");
     // The button that was pressed is gone with the face it was on: the focus goes to the one that takes its place.
     requestAnimationFrame(() =>
       root.current
         ?.querySelector<HTMLElement>('[data-part="device-chain-slot-fold"]')
         ?.focus()
     );
-  }, [folded, onFoldedChange]);
+  }, [detach, face, setFolded, toWindow, value]);
+
+  // The device is in the chain whole or not at all: the chain too short for it, its strip is.
+  const measured = toWindow !== null && (face === "open" || face === "short");
+  const checkFit = useCallback(
+    (height: number, tall: number) => {
+      if (needs !== null) {
+        if (height >= needs) {
+          setNeeds(null);
+        }
+        return;
+      }
+      // Its panel is loading.
+      if (tall === 0) {
+        return;
+      }
+      const { current: last } = fitted;
+      if (tall <= height + 1) {
+        fitted.current = height;
+        return;
+      }
+      fitted.current = 0;
+      if (last !== "asked" && last !== height) {
+        setNeeds(tall);
+        return;
+      }
+      openWindow(tall);
+      if (last === "asked") {
+        focusWindow(value);
+      }
+    },
+    [needs, openWindow, value]
+  );
+  useFit(root, measured, checkFit);
+
   const handlePointerDown = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
       const { clientX, clientY } = event;
@@ -730,21 +988,33 @@ function DeviceChainSlot({
       const onOwnHeader =
         target.closest('[data-slot="device-header"]') !== null &&
         target.closest('[data-slot="device-chain-slot"]') === root.current;
-      if (folded || onOwnHeader) {
+      if (strip || onOwnHeader) {
         toggleFold();
       }
     },
-    [folded, toggleFold]
+    [strip, toggleFold]
   );
   const slot = useMemo<SlotContextValue>(
-    () => ({ folded, index, title, toggleFold, value }),
-    [folded, index, title, toggleFold, value]
+    () => ({
+      detach: toWindow && detach,
+      face,
+      index,
+      title,
+      toggleFold,
+      value,
+    }),
+    [detach, face, index, title, toWindow, toggleFold, value]
+  );
+  const placeWindow = useCallback(
+    (next: DeviceWindowPlace) => toWindow?.(value, next),
+    [toWindow, value]
   );
 
-  const content = folded ? (
+  const content = strip ? (
     <div
-      className="cn-audio-device flex h-full w-8 cursor-pointer flex-col items-center gap-1 border bg-card p-1 [&_button:not([aria-pressed])]:rounded-[max(0px,calc(var(--device-radius,0.5rem)-0.375rem))]"
+      className="cn-audio-device flex h-full w-8 cursor-pointer flex-col items-center gap-1 border bg-card p-1 data-out:text-muted-foreground [&_button:not([aria-pressed])]:rounded-[max(0px,calc(var(--device-radius,0.5rem)-0.375rem))]"
       data-frame=""
+      data-out={face === "window" ? "" : undefined}
       data-slot="device-chain-strip"
     >
       {/* The on square is where the title bar has it, and as it has it: folding doesn't move it. */}
@@ -788,20 +1058,19 @@ function DeviceChainSlot({
       "before:absolute before:inset-y-0 before:z-10 before:hidden before:w-1 before:rounded-full before:bg-primary data-drop:before:block",
       "after:absolute after:inset-y-0 after:z-10 after:hidden after:w-1 after:rounded-full after:bg-primary data-drop-end:after:block",
       // Flat, the device's card gives way to the surface, and a hairline ends it, however deep its frame sits (a panel
-      // may wrap it, a rack holds more). It fills the chain's height, and a device taller than the chain keeps its height:
-      // the chain scrolls to it.
+      // may wrap it, a rack holds more). It fills the chain's height, and keeps its own in a chain too short for it.
       flat
-        ? "border-e before:inset-s-[-2px] first:before:inset-s-1 after:inset-e-[-2px] *:h-auto *:min-h-full **:data-frame:rounded-none **:data-frame:border-0 **:data-frame:bg-transparent **:data-[slot=rack-chain]:rounded-none"
+        ? "border-e before:inset-s-[-2px] first:before:inset-s-1 after:inset-e-[-2px] *:h-auto *:min-h-full *:shrink-0 **:data-frame:rounded-none **:data-frame:border-0 **:data-frame:bg-transparent **:data-[slot=rack-chain]:rounded-none"
         : "before:inset-s-[-6px] after:inset-e-[-6px]",
       className,
       // Folded, it is as wide as its strip, whatever width the host gives the panel.
-      folded && "w-auto"
+      strip && "w-auto"
     ),
     "data-dragging": dragging === value ? "" : undefined,
     "data-drop": dropIndex === index ? "" : undefined,
     "data-drop-end":
       dropIndex === order.length && index === order.length - 1 ? "" : undefined,
-    "data-folded": folded ? "" : undefined,
+    "data-folded": strip ? "" : undefined,
     "data-slot": "device-chain-slot",
     onClick: handleClick,
     onPointerDown: handlePointerDown,
@@ -812,16 +1081,18 @@ function DeviceChainSlot({
 
   return (
     <SlotContext value={slot}>
-      {move || remove ? (
-        <ContextMenu>
-          <ContextMenuTrigger render={<div {...rootProps} />}>
-            {content}
-          </ContextMenuTrigger>
-          <SlotMenu />
-        </ContextMenu>
-      ) : (
-        <div {...rootProps}>{content}</div>
-      )}
+      <SlotCommands {...rootProps}>{content}</SlotCommands>
+      {place ? (
+        <DeviceWindow
+          className={className}
+          id={value}
+          onPlaceChange={placeWindow}
+          place={place}
+          title={title}
+        >
+          {children}
+        </DeviceWindow>
+      ) : null}
     </SlotContext>
   );
 }
@@ -858,6 +1129,7 @@ function DeviceChainAdd({
   );
 }
 
+export type { DeviceWindowPlace };
 export {
   DeviceChain,
   DeviceChainAdd,

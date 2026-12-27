@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { useCallback, useState } from "react";
+import type { DeviceWindowPlace } from "@/registry/bases/audio-ui/elements/device-chain";
 
 mock.module("@/components/icon-placeholder", () => ({
   IconPlaceholder: () => null,
@@ -13,9 +15,12 @@ mock.module("@tanstack/react-router", () => ({
   }) => select({ pathname: "/", search: {} }),
   useNavigate: () => () => undefined,
 }));
-const { DEVICE_DRAG_TYPE, DeviceChain, DeviceChainSlot } = await import(
-  "@/registry/bases/audio-ui/elements/device-chain"
-);
+const {
+  DEVICE_DRAG_TYPE,
+  DeviceChain,
+  DeviceChainSlot,
+  DeviceChainSlotControls,
+} = await import("@/registry/bases/audio-ui/elements/device-chain");
 
 // happy-dom lays nothing out: each test says what is under the pointer.
 document.elementsFromPoint = () => [];
@@ -127,5 +132,84 @@ describe("a rack in a device chain", () => {
     const { inner, outer } = dropFromLibrary(100);
     expect(inner.add).toHaveBeenCalledTimes(1);
     expect(outer.add).not.toHaveBeenCalled();
+  });
+});
+
+/** A flat chain of one device, `room` px tall, whose panel asks for `tall` px, with the windows it is given. */
+function windowed(room: number, tall: number) {
+  const height = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    "offsetHeight"
+  );
+  Object.defineProperties(HTMLElement.prototype, {
+    clientHeight: { configurable: true, get: () => room },
+    offsetHeight: { configurable: true, get: () => tall },
+  });
+  const change = mock();
+  function Host() {
+    const [windows, setWindows] = useState({});
+    const keep = useCallback((id: string, place: DeviceWindowPlace | null) => {
+      change(id, place);
+      setWindows(place ? { [id]: place } : {});
+    }, []);
+    return (
+      <DeviceChain
+        flat
+        onWindowChange={keep}
+        order={["delay"]}
+        windows={windows}
+      >
+        <DeviceChainSlot title="Delay" value="delay">
+          <div data-slot="device-header">
+            <DeviceChainSlotControls />
+          </div>
+        </DeviceChainSlot>
+      </DeviceChain>
+    );
+  }
+  const view = render(<Host />);
+  return {
+    change,
+    restore: () => {
+      Reflect.deleteProperty(HTMLElement.prototype, "clientHeight");
+      Object.defineProperty(
+        HTMLElement.prototype,
+        "offsetHeight",
+        height as PropertyDescriptor
+      );
+    },
+    view,
+  };
+}
+
+describe("windows", () => {
+  test("a device goes in its own window, and back in the chain from its strip", () => {
+    const { change, restore, view } = windowed(400, 365);
+    fireEvent.click(
+      view.getByRole("button", { name: "Open Delay in a window" })
+    );
+    expect(change).toHaveBeenCalledTimes(1);
+    const own = view.getByRole("dialog", { name: "Delay" });
+    expect(own.querySelector('[data-slot="device-header"]')).not.toBeNull();
+    const strip = view.getByRole("group", { name: "Delay" });
+    expect(strip.querySelector('[data-slot="device-header"]')).toBeNull();
+    fireEvent.click(
+      strip.querySelector('[data-part="device-chain-slot-fold"]') as HTMLElement
+    );
+    expect(change.mock.lastCall).toEqual(["delay", null]);
+    expect(view.queryByRole("dialog")).toBeNull();
+    view.getByRole("button", { name: "Fold Delay" });
+    restore();
+  });
+
+  test("a device the chain is too short for is its strip, which opens it in its window", () => {
+    const { change, restore, view } = windowed(140, 365);
+    expect(change).not.toHaveBeenCalled();
+    expect(view.queryByRole("button", { name: "Fold Delay" })).toBeNull();
+    fireEvent.click(
+      view.getByRole("button", { name: "Open Delay in a window" })
+    );
+    view.getByRole("dialog", { name: "Delay" });
+    restore();
   });
 });

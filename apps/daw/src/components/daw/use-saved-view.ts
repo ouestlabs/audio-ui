@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { DeviceWindows } from "@/components/audio-ui/track-chain";
 import type { ExportSettings } from "@/lib/daw/export";
 
 /**
@@ -12,11 +13,12 @@ import type { ExportSettings } from "@/lib/daw/export";
 const KEY = "audio-ui-daw:view";
 
 export interface SavedView {
+  deviceWindows: DeviceWindows;
   exportSettings: ExportSettings;
   libraryOpen: boolean;
   libraryShelf: number;
   panelFolded: boolean;
-  panelView: "devices" | "mixer";
+  panelView: "clip" | "devices" | "mixer";
 }
 
 let view: Partial<SavedView> | null = null;
@@ -35,7 +37,7 @@ function readView(): Partial<SavedView> {
   return view;
 }
 
-function saveView(patch: Partial<SavedView>) {
+export function saveView(patch: Partial<SavedView>) {
   view = { ...readView(), ...patch };
   try {
     localStorage.setItem(KEY, JSON.stringify(view));
