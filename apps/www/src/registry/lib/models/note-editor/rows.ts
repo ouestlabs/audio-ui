@@ -34,16 +34,25 @@ export function bindNoteRows(
   const stop = rows.subscribe(tall);
   let waited = 0;
   let frameId = 0;
+  // The height it opened at: a panel that has just turned to it is not as tall yet as it will be, so it opens again until its height stays.
+  let opened = 0;
   const open = () => {
     const at = scroller();
-    if (at.scrollHeight > at.clientHeight) {
+    const height = at.clientHeight;
+    const drawn = at.scrollHeight > height;
+    if (drawn && height === opened) {
+      return;
+    }
+    if (drawn) {
       const lanes =
         at.querySelector<HTMLElement>(ROLL_LANES)?.offsetHeight ?? 0;
       at.scrollTop = rows.scrollToShow(
         notes.get().map((item) => Number(item.lane)),
-        at.clientHeight - lanes
+        height - lanes
       );
-    } else if (waited < OPEN_FRAMES) {
+      opened = height;
+    }
+    if (waited < OPEN_FRAMES) {
       waited += 1;
       frameId = requestAnimationFrame(open);
     }
