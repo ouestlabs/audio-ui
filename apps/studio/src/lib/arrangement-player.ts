@@ -229,6 +229,12 @@ interface BegunNote {
   note: HeardNote;
 }
 
+/** A note left out, as nobody hears its track: the note, its track, where it begins and its end, as a note begun has them. */
+interface LeftNote extends Pick<BegunNote, "at" | "end" | "note"> {
+  from: number;
+  track: string;
+}
+
 /** Clicks told, each with when it comes on the context's clock. */
 type Clicks = Map<AudioScheduledSourceNode, number>;
 
@@ -555,6 +561,8 @@ export function createArrangementPlayer(models: {
       : models.instrument;
   // The notes begun whose end is not told yet: told once it comes within the scheduler's reach.
   let offs: BegunNote[] = [];
+  // The notes left out and not over: those of a track heard again begin then.
+  let unheard: LeftNote[] = [];
   // The clicks scheduled and not over, the metronome's and the count-in's: a stop takes back those not heard yet.
   const clicks: Clicks = new Map();
   const counts: Clicks = new Map();
@@ -1180,6 +1188,7 @@ export function createArrangementPlayer(models: {
         level(strip, track, played, beat, now);
       }
     }
+    takeIn(now);
   };
   /** The strips leveled once: the others start where their levels are. */
   const leveled = new WeakSet<Strip>();
@@ -1242,6 +1251,7 @@ export function createArrangementPlayer(models: {
       strip.keys?.release(from, held);
     }
     offs = [];
+    unheard = [];
   };
 
   /** Tells the ends that come before `until`, before the notes that begin there. */
@@ -1254,11 +1264,24 @@ export function createArrangementPlayer(models: {
     offs = offs.filter((off) => off.at > until);
   };
 
+  /** Whether what a track plays gets anywhere: it is heard, or what it sounds like before its fader is, in a device it keys or a return that takes it there. */
+  const reaches = (track: string) => {
+    const strip = strips.get(track);
+    return (
+      strip !== undefined &&
+      (tracks.heard(track) ||
+        keyed.some((each) => each.from === strip) ||
+        (tracks.heard(track, true) &&
+          [...strip.sends.values()].some(
+            (send) => send.from === strip.beforeFader
+          )))
+    );
+  };
+
   /** Begins a note at `start`, its chance met or not and its velocity strayed each time round, its end told later. */
   const begin = (
     keys: KeysPlayer,
-    { note, start: at, stop }: ReturnType<typeof notesInRun>[number],
-    loopEnd: number | undefined
+    { at, end, from, note }: Omit<LeftNote, "track">
   ) => {
     const heard = heardOnce(note, Math.random);
     if (!heard) {
@@ -1266,25 +1289,75 @@ export function createArrangementPlayer(models: {
     }
     told += 1;
     const id = String(told);
-    keys.noteOn(heard, id, at);
-    offs.push({ at: stop, end: endOfNote(note, loopEnd), id, keys, note });
+    keys.noteOn(heard, id, from);
+    offs.push({ at, end, id, keys, note });
+  };
+
+  /** Begins the notes of a track, or leaves them out while what it plays gets nowhere: its instrument then has nothing to do. */
+  const beginAll = (
+    track: string,
+    keys: KeysPlayer,
+    list: ReturnType<typeof notesInRun>,
+    loopEnd: number | undefined
+  ) => {
+    const plays = list.length > 0 && reaches(track);
+    for (const { note, start, stop } of list) {
+      const each = {
+        at: stop,
+        end: endOfNote(note, loopEnd),
+        from: start,
+        note,
+      };
+      if (plays) {
+        begin(keys, each);
+      } else {
+        unheard.push({ ...each, track });
+      }
+    }
+  };
+
+  /** Whether a track's instrument is struck. */
+  const struck = (track: string) => {
+    const head = tracks
+      .get()
+      .find((each) => each.id === track)
+      ?.devices?.find((each) => each.instrument);
+    return head !== undefined && STRUCK.has(head.device);
+  };
+
+  /** Begins the notes left out of the tracks heard again: those to come on time, the rest of those held from `now`, not the drums struck before. */
+  const takeIn = (now: number) => {
+    unheard = unheard.filter(({ at }) => at > now);
+    const back = new Set(
+      [...new Set(unheard.map(({ track }) => track))].filter(reaches)
+    );
+    if (back.size === 0) {
+      return;
+    }
+    for (const each of unheard) {
+      const keys = back.has(each.track) && strips.get(each.track)?.keys;
+      if (keys && (each.from >= now || !struck(each.track))) {
+        begin(keys, { ...each, from: Math.max(each.from, now) });
+      }
+    }
+    unheard = unheard.filter(({ track }) => !back.has(track));
   };
 
   /** Plays the rest of the notes held at `from`, in seconds of the arrangement, as the context's clock comes to `when`; not the drums struck before. */
   const chase = (from: number, when: number, loopEnd: number | undefined) => {
     for (const track of tracks.get()) {
       const keys = strips.get(track.id)?.keys;
-      const head = track.devices?.find((each) => each.instrument);
-      if (!keys || (head && STRUCK.has(head.device))) {
+      if (!keys || struck(track.id)) {
         continue;
       }
-      for (const note of notesHeldAt(
-        notes.get(track.id) ?? [],
-        time.beat(from)
-      )) {
-        const stop = when + time.seconds(endOfNote(note, loopEnd)) - from;
-        begin(keys, { note, start: when, stop }, loopEnd);
-      }
+      const held = notesHeldAt(notes.get(track.id) ?? [], time.beat(from)).map(
+        (note) => ({
+          note,
+          start: when,
+          stop: when + time.seconds(endOfNote(note, loopEnd)) - from,
+        })
+      );
+      beginAll(track.id, keys, held, loopEnd);
     }
   };
 
@@ -1292,11 +1365,9 @@ export function createArrangementPlayer(models: {
   const playRun = (run: Run, loopEnd: number | undefined, floor?: number) => {
     for (const [track, list] of notes) {
       const keys = strips.get(track)?.keys;
-      if (!keys) {
-        continue;
-      }
-      for (const each of notesInRun(list, run, time, loopEnd, floor)) {
-        begin(keys, each, loopEnd);
+      if (keys) {
+        const starting = notesInRun(list, run, time, loopEnd, floor);
+        beginAll(track, keys, starting, loopEnd);
       }
     }
   };
@@ -1482,11 +1553,13 @@ export function createArrangementPlayer(models: {
     }
     const loopEnd = next.position < end && next.loop ? loop.end : undefined;
     if (parts / rate >= scheduled) {
-      offs = offs.map((off) => {
-        const ends = endOfNote(off.note, loopEnd);
-        const later = time.seconds(ends) - time.seconds(off.end);
-        return { ...off, at: off.at + later, end: ends };
-      });
+      const ending = <T extends BegunNote | LeftNote>(each: T): T => {
+        const ends = endOfNote(each.note, loopEnd);
+        const later = time.seconds(ends) - time.seconds(each.end);
+        return { ...each, at: each.at + later, end: ends };
+      };
+      offs = offs.map(ending);
+      unheard = unheard.map(ending);
       return;
     }
     silence(parts / rate);

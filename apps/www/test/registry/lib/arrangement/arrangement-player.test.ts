@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
 import { defineDevice } from "@/engine/device";
 import type { ClipPlayerMessage, PlaybackState } from "@/engine/playback";
+import type { Track } from "@/models/tracks";
 import type { Transport } from "@/models/transport";
 import { createArrangementPlayer } from "@/registry/lib/arrangement/arrangement-player";
 import { createArrangementSession } from "@/registry/lib/arrangement/arrangement-session";
@@ -188,6 +189,24 @@ const LATE = playableDevice(
   })
 );
 
+/** An effect another track keys. */
+const KEYED = playableDevice(
+  defineDevice({
+    description: "Listens to another track.",
+    id: "test.keyed",
+    name: "Keyed",
+    parameters: [],
+    sidechain: true,
+  }),
+  (ctx) => ({
+    dispose: () => undefined,
+    input: ctx.createGain(),
+    output: ctx.createGain(),
+    sidechain: ctx.createGain(),
+    update: () => undefined,
+  })
+);
+
 /** Lets what waits for a promise go on. */
 const settled = async () => {
   for (let turn = 0; turn < 50; turn += 1) {
@@ -206,16 +225,18 @@ const later = async (ms: number) => {
  * A track of sound and one of notes, 64 beats at 120 bpm, a note held over
  * the first eight, and their player, its audio not made yet. `first` hears
  * the transport before the player does; `late` puts an effect that looks ahead
- * on the track of sound; `waits` says whether the transport
+ * on the track of sound; `more` tracks come after them; `waits` says whether the transport
  * can wait for it (`hold`), as ours does and an app's own may not.
  */
 function played({
   first,
   late = false,
+  more = [],
   waits = true,
 }: {
   first?: (transport: Transport) => void;
   late?: boolean;
+  more?: Track[];
   waits?: boolean;
 } = {}) {
   const session = createArrangementSession({
@@ -248,6 +269,7 @@ function played({
           kind: "midi",
           name: "Keys",
         },
+        ...more,
       ],
     },
     input: { start: () => Promise.reject(new Error("No input here.")) },
@@ -259,7 +281,7 @@ function played({
   const player = createArrangementPlayer({
     ...session,
     context: () => audio.context as unknown as BaseAudioContext,
-    devices: deviceFinder([KEYS, LATE]),
+    devices: deviceFinder([KEYS, KEYED, LATE]),
     transport: waits ? transport : { ...transport, hold: undefined },
   });
   opened.push(() => {
@@ -545,6 +567,85 @@ describe("createArrangementPlayer, a key held by hand", () => {
     transport.play();
     transport.stop();
     expect(held.size).toBe(0);
+  });
+});
+
+describe("createArrangementPlayer, a track nobody hears", () => {
+  /** What the keys were asked to begin once it plays, their track muted before, or another soloed. */
+  const begun = async (by: "mute" | "solo", more?: Track[]) => {
+    keys = [];
+    const { ready, session, transport } = played({ more });
+    if (by === "mute") {
+      session.tracks.mute("keys", true);
+    } else {
+      session.tracks.solo("drums", true);
+    }
+    transport.play();
+    await ready();
+    return asked().filter((each) => each.startsWith("on"));
+  };
+
+  test("its notes are left out, muted or silenced by a solo", async () => {
+    expect(await begun("mute")).toEqual([]);
+    expect(await begun("solo")).toEqual([]);
+  });
+
+  test("they play while the track keys a device of another", async () => {
+    const ducked: Track = {
+      devices: [{ device: "test.keyed", id: "d", key: "keys", state: {} }],
+      id: "pad",
+      name: "Pad",
+    };
+    expect(await begun("mute", [ducked])).toEqual(["on 0.02"]);
+    expect(await begun("solo", [ducked])).toEqual(["on 0.02"]);
+  });
+
+  test("they play for a return that takes them before the fader, which a mute lets through and a solo elsewhere does not", async () => {
+    const verb: Track = { id: "verb", kind: "return", name: "Reverb" };
+    expect(await begun("mute", [{ ...verb, preFader: true }])).toEqual([
+      "on 0.02",
+    ]);
+    expect(await begun("solo", [{ ...verb, preFader: true }])).toEqual([]);
+    expect(await begun("mute", [verb])).toEqual([]);
+  });
+
+  test("heard again while it plays, the note held then sounds from there, to its end", async () => {
+    const { ready, session, transport } = played();
+    session.tracks.mute("keys", true);
+    transport.play();
+    await ready();
+    await later(1000);
+    expect(held.size).toBe(0);
+    session.tracks.mute("keys", false);
+    await settled();
+    expect(asked().at(-1)).toBe("on 1");
+    expect(held.size).toBe(1);
+    await later(2700);
+    expect(held.size).toBe(1);
+    await later(400);
+    expect(held.size).toBe(0);
+  });
+
+  test("a note begun before its track was muted sounds on, and is not begun twice", async () => {
+    const { session } = await playing();
+    session.tracks.mute("keys", true);
+    await later(1000);
+    session.tracks.mute("keys", false);
+    await later(100);
+    expect(asked().filter((each) => each.startsWith("on"))).toEqual([
+      "on 0.02",
+    ]);
+  });
+
+  test("a note over by then is not heard late", async () => {
+    const { ready, session, transport } = played();
+    session.tracks.mute("keys", true);
+    transport.play();
+    await ready();
+    await later(5000);
+    session.tracks.mute("keys", false);
+    await later(100);
+    expect(asked().filter((each) => each.startsWith("on"))).toEqual([]);
   });
 });
 
