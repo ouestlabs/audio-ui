@@ -440,7 +440,7 @@ export const audioUi: RegistryItem[] = [
   },
   {
     categories: ["device-chain"],
-    dependencies: ["@audio-ui/icons", "@ui-sdk/core"],
+    dependencies: ["@audio-ui/icons", `@ui-sdk/core@${UI_SDK}`],
     description:
       "A track's devices in a row, each drawn by its own panel: moved by drag or by the arrow keys, folded, opened in its own window, switched off and removed, and a device dropped from a library where it goes. Controlled, with no audio in it.",
     files: [
