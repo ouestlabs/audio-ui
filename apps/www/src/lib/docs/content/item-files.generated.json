@@ -1955,6 +1955,8 @@
   "timeline-layout": [
     "components/audio-ui/frame.ts",
     "components/audio-ui/timeline/layout.ts",
+    "components/audio-ui/timeline/meter.ts",
+    "components/audio-ui/timeline/ruler.ts",
     "components/audio-ui/timeline/window.ts",
     "components/audio-ui/timeline/edge-scroll.ts"
   ],

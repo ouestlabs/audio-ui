@@ -78,6 +78,39 @@ describe("the meter's changes, named on the ruler", () => {
     expect(meter.get().tempi.map((each) => each.at)).toStrictEqual([8]);
   });
 
+  it("keeps each change to the stretch before the next one", () => {
+    const { lane, meter } = made();
+    meter.signature("4.1.1", "3/4");
+    const lengths = [...lane.children].map((place) => {
+      const { style } = place as HTMLElement;
+      return [style.getPropertyValue("--timeline-length"), style.maxWidth];
+    });
+    const cut = "calc(var(--timeline-unit) * var(--timeline-length))";
+    // The start's own, the tempo at 8, the signature at 12: the last has the rest of the lane.
+    expect(lengths).toStrictEqual([
+      ["8", cut],
+      ["4", cut],
+      ["0", "calc(100% - var(--timeline-unit) * var(--timeline-offset))"],
+    ]);
+  });
+
+  it("gives a change the room of its bar's number where the ruler leaves that out", () => {
+    const { change, meter } = made();
+    const room = (said: string) =>
+      change(said)?.parentElement?.style.paddingInlineStart;
+    // At 10 px to a quarter note, a bar of 4/4 has room for its number and one of 2/4 does not.
+    meter.signature("4.1.1", "2/4");
+    meter.signature("5.1.1", "4/4");
+    expect(room("Signature 2/4")).toBe("");
+    expect(room("Signature 4/4, 5")).toBe("calc(0.5rem + 1ch)");
+    meter.remove("signature", 14);
+    expect(room("Signature 2/4")).toBe("calc(0.5rem + 1ch)");
+    // Bars are numbered two by two at this zoom: bar 3 is, bar 2 is not.
+    expect(room("Tempo 100")).toBe("calc(0.5rem + 1ch)");
+    meter.tempo(4, 132);
+    expect(room("Tempo 132")).toBe("");
+  });
+
   it("lets a field go for another without taking back the one opened since", () => {
     const { change, field, meter } = made();
     key(change("Tempo 100") as HTMLElement, "Enter");

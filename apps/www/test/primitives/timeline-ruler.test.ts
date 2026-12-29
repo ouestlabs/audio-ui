@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  barNumbers,
   barTicks,
   formatTime,
   placeOf,
@@ -96,6 +97,60 @@ describe("the ruler through signature and tempo changes", () => {
       { at: 8, beatUnit: 8, beatsPerBar: 6 },
     ]);
     expect(close.find(({ label }) => label === "3.2")?.value).toBe(8.5);
+  });
+
+  it("writes no number over another where signatures are close, at any zoom", () => {
+    // 4/4 with a bar of 7/8 and one of 6/8 in it, then the same again later.
+    const changes = [
+      { at: 32, beatUnit: 8, beatsPerBar: 7 },
+      { at: 35.5, beatUnit: 8, beatsPerBar: 6 },
+      { at: 38.5, ...common },
+      { at: 98.5, beatUnit: 8, beatsPerBar: 7 },
+      { at: 102, ...common },
+    ];
+    for (let perBeat = 0.5; perBeat < 120; perBeat *= 1.1) {
+      const numbered = barTicks([0, 160], 160 * perBeat, common, changes)
+        .filter(({ label }) => label !== null)
+        .map(({ value }) => value * perBeat);
+      const apart = numbered
+        .slice(1)
+        .map((at, index) => at - (numbered[index] as number));
+      expect(Math.min(...apart)).toBeGreaterThanOrEqual(30);
+    }
+  });
+
+  it("knows the bars it writes a number on, at any zoom", () => {
+    const changes = [
+      { at: 32, beatUnit: 4, beatsPerBar: 2 },
+      { at: 34, ...common },
+    ];
+    const bars = [0, 4, 8, 12, 16, 20, 24, 28, 32, 34, 38, 42, 46, 50, 54, 58];
+    for (let perBeat = 0.5; perBeat < 40; perBeat *= 1.1) {
+      const numbered = barNumbers(common, changes, perBeat);
+      const drawn = barTicks([0, 64], 64 * perBeat, common, changes)
+        .filter(({ label }) => label !== null)
+        .map(({ value }) => value);
+      expect(bars.filter(numbered)).toEqual(
+        bars.filter((at) => drawn.includes(at))
+      );
+    }
+    expect(bars.filter(barNumbers(common, changes, 14))).not.toContain(32);
+    expect(bars.filter(barNumbers(common, changes, 15))).toContain(32);
+  });
+
+  it("keeps the same numbers as the window scrolls", () => {
+    const changes = [
+      { at: 32, beatUnit: 8, beatsPerBar: 7 },
+      { at: 35.5, ...common },
+    ];
+    const numbered = (start: number) =>
+      barTicks([start, start + 100], 300, common, changes)
+        .filter(({ label, value }) => label !== null && value < 100)
+        .map(({ value }) => value);
+    const whole = numbered(0);
+    for (let start = 0; start < 60; start += 1) {
+      expect(numbered(start)).toEqual(whole.filter((at) => at >= start));
+    }
   });
 
   it("reads the time through a change of tempo", () => {
