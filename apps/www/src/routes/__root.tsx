@@ -212,10 +212,11 @@ const KEPT_CLASSES_SCRIPT = `
   } catch (_) {}
 `;
 
+/** The colors of highlighted code, without the themes' own ground: this sheet is in no layer, so it would win over the site's and cover the panel's. */
 const HIGHLIGHT_THEME_CSS = createThemeCss({
-  dark: githubDarkTheme,
+  dark: { ...githubDarkTheme, background: "transparent" },
   darkSelector: ".dark",
-  light: githubLightTheme,
+  light: { ...githubLightTheme, background: "transparent" },
 });
 
 // The site-wide defaults of the meta tags; a page's own replace them, and its links (canonical, alternates) come from the page alone.

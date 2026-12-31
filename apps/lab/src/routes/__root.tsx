@@ -33,10 +33,11 @@ import appCss from "../styles/globals.css?url";
  */
 const LAYOUT_BOOT_SCRIPT = `(function(){try{var r=document.documentElement;if(localStorage.getItem("lab:navigation")==="false")r.setAttribute("data-nav-closed","");if(localStorage.getItem("lab:details")==="true")r.setAttribute("data-details-open","")}catch(_){}})()`;
 
+/** The colors of highlighted code, without the themes' own ground: this sheet comes after the lab's, so it would cover the dialog's. */
 const HIGHLIGHT_THEME_CSS = createThemeCss({
-  dark: githubDarkTheme,
+  dark: { ...githubDarkTheme, background: "transparent" },
   darkSelector: ".dark",
-  light: githubLightTheme,
+  light: { ...githubLightTheme, background: "transparent" },
 });
 
 export const Route = createRootRoute({
